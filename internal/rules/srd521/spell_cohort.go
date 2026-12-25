@@ -197,7 +197,7 @@ var resistanceChoices = strings.Fields("acid bludgeoning cold fire lightning nec
 var LocateObjectKinds = strings.Fields("book coin document jewelry key ring tool weapon")
 
 func cohortSpellContracts() []CohortSpell {
-	return slices.Concat(cohortSpells, arcaneEyeSpells, eyebiteSpells, circleSpells, arcaneWave2Spells, arcaneWave3Spells, rangerCohortSpells, rangerWave2Spells, rangerWave3Spells, buffSpells, paladinWave3Spells, warlockCohortSpells, warlockAreaSpells, warlockReactionSpells, reactionSpells, bardCohortSpells, bardAreaSpells, coverageAreaSpells, coverageHealSpells, coverageEffectSpells, coverage2Spells(), coverage3Spells, coverage3AreaSpells, storySpellContracts(), coverage4Spells(), coverage5Spells, coverage6Spells, coverage6AreaSpells, coverage7AreaSpells, waitingSpells, gravitySpells, windSpells, quakeSpells, listCircleSpells, listSelfSpells, list2Spells, saveSpells, findSteedSpells, guardianSpells, heldContracts, animateObjectsSpells, arcaneHandSpells)
+	return slices.Concat(cohortSpells, arcaneEyeSpells, eyebiteSpells, circleSpells, arcaneWave2Spells, arcaneWave3Spells, rangerCohortSpells, rangerWave2Spells, rangerWave3Spells, buffSpells, paladinWave3Spells, warlockCohortSpells, warlockAreaSpells, warlockReactionSpells, reactionSpells, bardCohortSpells, bardAreaSpells, coverageAreaSpells, coverageHealSpells, coverageEffectSpells, coverage2Spells(), coverage3Spells, coverage3AreaSpells, storySpellContracts(), coverage4Spells(), coverage5Spells, coverage6Spells, coverage6AreaSpells, coverage7AreaSpells, waitingSpells, gravitySpells, windSpells, quakeSpells, polymorphSpells, listCircleSpells, listSelfSpells, list2Spells, saveSpells, findSteedSpells, guardianSpells, heldContracts, animateObjectsSpells, arcaneHandSpells)
 }
 
 // CohortSpellByID returns a cohort spell's contract.
@@ -239,6 +239,7 @@ func (s CohortSpell) Choices() []SpellChoice {
 	out = append(out, waitingChoices(s.ID)...)
 	out = append(out, windChoices(s.ID)...)
 	out = append(out, arcaneHandChoices(s.ID)...)
+	out = append(out, polymorphChoices(s.ID)...)
 	// A Ritual with a mode of its own lists each mode as a Ritual in its choices.
 	if s.Ritual && s.ID != AlarmSpell && s.ID != LocateAnimalsOrPlants && s.ID != FindFamiliarSpell && s.ID != CommuneNatureSpell {
 		out = append(out, SpellChoice{CohortRitual, "Cast as a Ritual (10 minutes longer; no slot)", true})
@@ -313,7 +314,7 @@ func (s CohortSpell) Choices() []SpellChoice {
 
 // ChoiceRequired reports a spell that cannot be cast without a choice.
 func (s CohortSpell) ChoiceRequired() bool {
-	return s.ID == LegendLoreSpell || s.ID == CommuneNatureSpell || s.ID == LocateObjectSpell || s.ID == LocateCreatureSpell || s.ID == GuidanceSpell || s.ID == ResistanceSpell || s.ID == GreaterRestoration || s.ID == LesserRestoration || s.ID == EnhanceAbilitySpell || s.ID == AlarmSpell || s.ID == SummonDragonSpell || s.ID == AlterSelfSpell || wave2ChoiceRequired(s.ID) || arcaneWave3ChoiceRequired(s.ID) || s.ID == ChromaticOrbSpell || s.ID == BlindnessDeafnessSpell || s.ID == SorcerousBurstSpell || s.ID == CommandSpell || s.ID == FindFamiliarSpell || s.ID == FindSteedSpell || paladinWave3ChoiceRequired(s.ID) || s.ID == HexSpell || s.ID == FireShieldSpell || s.ID == BestowCurseSpell || s.ID == EnlargeReduceSpell || s.ID == DragonsBreathSpell || s.ID == EyebiteSpell || s.ID == SuggestionSpell || s.ID == MassSuggestionSpell || s.ID == ModifyMemorySpell || s.ID == ImprisonmentSpell || s.ID == ConjureElementalSpell || saveChoiceRequired(s.ID) || storyChoiceRequired(s.ID) || s.ID == ArcaneHandSpell
+	return s.ID == LegendLoreSpell || s.ID == CommuneNatureSpell || s.ID == LocateObjectSpell || s.ID == LocateCreatureSpell || s.ID == GuidanceSpell || s.ID == ResistanceSpell || s.ID == GreaterRestoration || s.ID == LesserRestoration || s.ID == EnhanceAbilitySpell || s.ID == AlarmSpell || s.ID == SummonDragonSpell || s.ID == AlterSelfSpell || wave2ChoiceRequired(s.ID) || arcaneWave3ChoiceRequired(s.ID) || s.ID == ChromaticOrbSpell || s.ID == BlindnessDeafnessSpell || s.ID == SorcerousBurstSpell || s.ID == CommandSpell || s.ID == FindFamiliarSpell || s.ID == FindSteedSpell || paladinWave3ChoiceRequired(s.ID) || s.ID == HexSpell || s.ID == FireShieldSpell || s.ID == BestowCurseSpell || s.ID == EnlargeReduceSpell || s.ID == DragonsBreathSpell || s.ID == EyebiteSpell || s.ID == SuggestionSpell || s.ID == MassSuggestionSpell || s.ID == ModifyMemorySpell || s.ID == ImprisonmentSpell || s.ID == ConjureElementalSpell || saveChoiceRequired(s.ID) || storyChoiceRequired(s.ID) || s.ID == ArcaneHandSpell || s.ID == PolymorphSpell
 }
 
 // ParseCohortEntry splits a spell entry and accepts only a listed choice.
@@ -672,6 +673,9 @@ func validCohortConcentration(c *Concentration) bool {
 		return c.Choice == "" && len(c.RecipientIDs) >= 1 && len(c.RecipientIDs) <= BuffTargets(c.Spell, 9)
 	case ConjureElementalSpell:
 		return ElementalDamage(c.Choice) != "" && len(c.RecipientIDs) == 0
+	case PolymorphSpell:
+		_, err := BeastFormRecord(c.Choice)
+		return err == nil && len(c.RecipientIDs) == 1
 	case ProtectionFromEvilAndGoodSpell, ResilientSphereSpell:
 		return c.Choice == "" && len(c.RecipientIDs) == 1
 	}
@@ -1228,7 +1232,7 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 	if spell.Concentrates(slot) {
 		c.Concentration = &Concentration{ID: actionID, Spell: spell.ID, StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + spell.ConcentrationFor(slot)}
 		// Extended Spell doubles the duration, to 24 hours at most.
-		if spell.ID == GreaterInvisibilitySpell || spell.ID == StoneskinSpell || spell.ID == SummonDragonSpell || spell.ID == EyebiteSpell || spell.ID == FlamingSphereSpell {
+		if spell.ID == GreaterInvisibilitySpell || spell.ID == StoneskinSpell || spell.ID == SummonDragonSpell || spell.ID == EyebiteSpell || spell.ID == FlamingSphereSpell || spell.ID == PolymorphSpell {
 			c.Concentration.CastSlotLevel = r.SlotLevel
 		}
 		if HasMetamagic(picks, "extended-spell") {
@@ -1238,7 +1242,7 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 		if spell.ID == ConjureMinorElementalsSpell {
 			c.Concentration.Choice = strconv.Itoa(slot)
 		}
-		if spell.ID == GuidanceSpell || spell.ID == ResistanceSpell || spell.ID == EnhanceAbilitySpell || spell.ID == ProtectionFromEnergySpell || spell.ID == HexSpell || spell.ID == EnlargeReduceSpell || spell.ID == DragonsBreathSpell || spell.ID == AlterSelfSpell || spell.ID == ConjureElementalSpell {
+		if spell.ID == GuidanceSpell || spell.ID == ResistanceSpell || spell.ID == EnhanceAbilitySpell || spell.ID == ProtectionFromEnergySpell || spell.ID == HexSpell || spell.ID == EnlargeReduceSpell || spell.ID == DragonsBreathSpell || spell.ID == AlterSelfSpell || spell.ID == ConjureElementalSpell || spell.ID == PolymorphSpell {
 			c.Concentration.Choice = choice
 		}
 		if item != nil {

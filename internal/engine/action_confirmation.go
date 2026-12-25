@@ -111,6 +111,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if err != nil {
 		return nil, err
 	}
+	shifted, err := game.ReadShifted(ctx, tx, campaignID)
+	if err != nil {
+		return nil, err
+	}
 	prepared, err := game.PrepareStoredAction(ctx, tx, campaign, pc, request.Intent, true)
 	if err == nil && slices.ContainsFunc(append(slices.Clone(request.TargetIDs), request.TargetID), prepared.Apart) {
 		return nil, ErrActionRefresh
@@ -506,17 +510,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			initiative.Instances = append(slices.Clone(initiative.Instances), srd521.SpellInvisibleInstance(invisible))
 		}
 		advantage, disadvantage := srd521.InitiativeCircumstances(sheet, initiative)
-		flight, mist, err := flightFeet(ctx, tx, campaignID, pc.ID, sheet, pc.Stats, prepared.Clock)
+		me, err := fighter(ctx, tx, campaignID, pc, sheet, prepared.Clock)
 		if err != nil {
 			return nil, err
 		}
-		speed, walkBeforeFlight := encounterSpeeds(pc, sheet, prepared.Clock, flight, mist)
-		large, size := largeFormFeet(pc.Stats, prepared.Clock) > 0, ""
-		if large {
-			size = "large"
-		}
+		me.Conditions, me.InitiativeDisadvantage = conditions, disadvantage
 		// A derived Speed, such as Fast Movement's, becomes the turn's movement.
-		encounter, err = combat.NewEncounterWith(combat.EncounterActor{ID: pc.ID, Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Speed: speed, WalkBeforeFlight: walkBeforeFlight, LargeForm: large, Size: size, Exhaustion: sheet.Exhaustion, AttacksPerAction: sheet.AttacksPerAction(), Elusive: srd521.HasFeature(sheet, srd521.FeatureElusive), Courage: srd521.HasFeature(sheet, srd521.FeatureAuraOfCourage) && srd521.PaladinLevel(sheet) >= srd521.AuraOfCourageLevel, Devotion: srd521.HasFeature(sheet, srd521.FeatureAuraOfDevotion) && srd521.PaladinLevel(sheet) >= srd521.AuraOfDevotionLevel, PoisonImmune: srd521.HasFeature(sheet, srd521.FeatureNaturesWard), Grappler: srd521.HasFeat(sheet, srd521.FeatGrappler), Conditions: conditions, Lucky: srd521.HasLuck(sheet), InitiativeDisadvantage: disadvantage}, foes, sheet.Defenses["initiative"].Value, dice, advantage...)
+		encounter, err = combat.NewEncounterWith(me, foes, sheet.Defenses["initiative"].Value, dice, advantage...)
 		if err != nil {
 			return nil, err
 		}
@@ -784,7 +784,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			case srd521.ConjureWoodlandBeingsSpell:
 				narrative = "Conjure Woodland Beings: Disengage with a Bonus Action. Your movement provokes no Opportunity Attacks for the rest of this turn."
 			case combat.CunningActionEntry:
-				narrative = "Cunning Action: Disengage with a Bonus Action. Your movement provokes no Opportunity Attacks for the rest of this turn."
+				narrative = game.CunningName(pc.Stats, request.Intent) + ": Disengage with a Bonus Action. Your movement provokes no Opportunity Attacks for the rest of this turn."
 			case srd521.PatientDefenseEntry:
 				narrative = "Patient Defense: Disengage with a Bonus Action. Your movement provokes no Opportunity Attacks for the rest of this turn."
 			case srd521.PatientDefenseFocusEntry:
@@ -865,7 +865,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				}
 			}
 			if request.Intent.EntryID == combat.CunningActionEntry {
-				narrative = "Cunning Action: Hide with a Bonus Action. " + narrative
+				narrative = game.CunningName(pc.Stats, request.Intent) + ": Hide with a Bonus Action. " + narrative
 			}
 		}
 		if request.Intent.Kind == combat.EncounterMount {
@@ -1161,6 +1161,28 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			narrative = fmt.Sprintf("You spend %d Sorcery Points with no action to restore your Dragon Wings use.", wings.PointsSpent)
 		default:
 			narrative = fmt.Sprintf("Dragon Wings with a Bonus Action: a %d-foot Fly Speed for 1 hour, until campaign second %d. Your Speed this encounter is %d feet.", wings.FlySpeedFeet, wings.EndsAt, wings.FlySpeedFeet)
+		}
+	} else if game.IsFormAttack(request.Intent) {
+		reaction := request.Intent.Kind == combat.EncounterReact
+		if reaction {
+			if encounter.Reaction.Pending.TargetID != request.TargetID {
+				return nil, ErrActionRefresh
+			}
+			if err := encounter.SpendReaction(); err != nil {
+				return nil, ErrActionRefresh
+			}
+		}
+		attack, err := confirmFormAttack(ctx, tx, campaignID, pc, prepared, encounter, request, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = attack, "srd_encounter", attack.Action
+		narrative = attack.Effect
+		if reaction {
+			narrative = "Opportunity attack. " + attack.Effect + " One reaction spent; it recovers at the start of your next turn."
+			if err := emanation.finishWithdrawal(ctx, encounter); err != nil {
+				return nil, err
+			}
 		}
 	} else if request.Intent.Kind == combat.EncounterWildShape && request.TargetID != uuid.Nil {
 		attack, err := confirmWildShapeAttack(ctx, tx, campaignID, pc, prepared, encounter, request, dice)
@@ -3079,6 +3101,21 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, err
 		}
 	}
+	// What this action did may have ended a Polymorph. A creature that dropped has its
+	// own shape again before its Experience Points are counted.
+	if err := settleShapes(ctx, tx, campaignID, encounter); err != nil {
+		return nil, err
+	}
+	if startedActive && encounter != nil && encounter.Status != "active" {
+		if err := syncShapes(ctx, tx, campaignID, encounter, prepared.Clock); err != nil {
+			return nil, err
+		}
+	}
+	over, err := shapesOver(ctx, tx, campaignID, shifted)
+	if err != nil {
+		return nil, err
+	}
+	narrative += over
 	// The end of the encounter hands back thrown weapons and legacy ammunition.
 
 	if startedActive && encounter != nil && encounter.Status != "active" {

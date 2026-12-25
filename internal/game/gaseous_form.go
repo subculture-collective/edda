@@ -45,7 +45,7 @@ func mistGate(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, pc
 
 // mistRefuses is why a cloud of mist can't take intent, or "".
 func mistRefuses(actor uuid.UUID, intent ActionIntent) string {
-	if intent.ItemID != uuid.Nil || srd521.IsEquipment(intent.Kind) || isWildShapeAttack(intent) || IsLightIntent(intent) && intent.Kind != srd521.DismissLight {
+	if intent.ItemID != uuid.Nil || srd521.IsEquipment(intent.Kind) || isWildShapeAttack(intent) || isFormAttack(intent) || IsLightIntent(intent) && intent.Kind != srd521.DismissLight {
 		return srd521.GaseousFormReason
 	}
 	switch intent.Kind {
@@ -196,6 +196,11 @@ func SceneEffects(ctx context.Context, database statedb.DBTX, campaign, actor uu
 			out = append(out, "is in the shape of a "+strings.ToLower(form.Name)+" (Wild Shape): it keeps its mind and can still speak")
 		}
 	}
+	shapes, err := shapeLines(ctx, database, campaign, actor, now)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, shapes...)
 	held, err := etherealCompanyLine(ctx, database, campaign, actor)
 	if err != nil {
 		return nil, err

@@ -216,7 +216,7 @@ func wornNow(stats []byte, now int, matches func(wornItem) bool) (wornItem, bool
 		return wornItem{}, false
 	}
 	items, err := readWornItems(stats)
-	if err != nil || len(items) == 0 || ActiveWildShape(readBuild(stats), now) != nil {
+	if err != nil || len(items) == 0 || Shifted(readBuild(stats), now) {
 		return wornItem{}, false
 	}
 	w := readWearing(stats)

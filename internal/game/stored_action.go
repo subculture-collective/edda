@@ -47,6 +47,8 @@ type MartialTarget struct {
 	Summon *srd521.Summon `json:",omitempty"`
 	// KnockOut is the creature's knock-out and its Short Rest (knock_out.go).
 	KnockOut *srd521.KnockOutRecord `json:",omitempty"`
+	// Shape is the Beast a live Polymorph makes of the creature as it joins a fight.
+	Shape *combat.ShapeFacts `json:",omitempty"`
 	// WisdomRevision fingerprints a Wisdom saving throw ruling, so a changed
 	// one needs a new preview. The ruling itself stays server-only.
 	WisdomRevision string `json:",omitempty"`

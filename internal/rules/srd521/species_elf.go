@@ -50,7 +50,7 @@ func MagicCantSleep(stats []byte, now int) bool {
 	var saved struct {
 		Build *Build `json:"srd521"`
 	}
-	return SpeciesNamed(stats) == "elf" && json.Unmarshal(stats, &saved) == nil && ActiveWildShape(saved.Build, now) == nil
+	return SpeciesNamed(stats) == "elf" && json.Unmarshal(stats, &saved) == nil && !Shifted(saved.Build, now)
 }
 
 // SplitRestCantrip splits the lineage cantrip choice from a rest entry; "" is

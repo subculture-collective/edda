@@ -376,7 +376,7 @@ func PrepareNutritionPlan(ctx context.Context, db statedb.DBTX, c domain.Campaig
 		Build srd521.Build    `json:"srd521"`
 		Air   json.RawMessage `json:"srd521_suffocation"`
 	}
-	if json.Unmarshal(pc.Stats, &env) != nil || len(env.Air) > 0 && string(env.Air) != "null" || srd521.ActiveWildShape(&env.Build, now) != nil || env.Build.Casting != nil && env.Build.Casting.Concentration != nil {
+	if json.Unmarshal(pc.Stats, &env) != nil || len(env.Air) > 0 && string(env.Air) != "null" || srd521.Shifted(&env.Build, now) || env.Build.Casting != nil && env.Build.Casting.Concentration != nil {
 		return nil, nil
 	}
 	if _, pending, _ := readDeclaredFall(pc.Stats); pending {

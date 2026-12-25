@@ -447,8 +447,11 @@ func conditionReason(stats []byte, hp int, encounter *combat.Encounter, intent A
 func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, lock bool) (*StoredAction, error) {
 	if intent.ItemID != uuid.Nil {
 		if reason := itemCastRoute(intent, pc.Stats); reason != "" {
-			return refusedItemCast(ctx, campaign, pc, intent, reason)
+			return refusedAction(ctx, campaign, pc, intent, reason)
 		}
+	}
+	if reason := shapeReason(pc, intent); reason != "" {
+		return refusedAction(ctx, campaign, pc, intent, reason)
 	}
 	if intent.Kind == srd521.SeemingDismiss {
 		return prepareSeemingDismiss(ctx, database, campaign, pc, intent, lock)
@@ -593,9 +596,12 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	switch intent.Kind {
 	case combat.EncounterStart, combat.EncounterReact:
 		base.Kind = srd521.MartialAttack
+		if isFormAttack(intent) {
+			base = ActionIntent{ActorID: intent.ActorID, Kind: srd521.AbilityCheck, Ability: "strength"}
+		}
 		if intent.Kind == combat.EncounterStart && (intent.EntryID == "" || intent.EntryID == srd521.PersistentRageEntry || intent.EntryID == srd521.UncannyMetabolismEntry) {
 			// A character with no supported attack starts without a weapon.
-			if sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err == nil && (sheet.Spellcasting != nil || srd521.IsBarbarianFixture(sheet) || srd521.IsClassFeatureFixture(sheet) || srd521.IsFeatSelectionFixture(sheet) || srd521.HasRemarkableAthlete(sheet)) {
+			if sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err == nil && (InBeastShape(pc.Stats) || sheet.Spellcasting != nil || srd521.IsBarbarianFixture(sheet) || srd521.IsClassFeatureFixture(sheet) || srd521.IsFeatSelectionFixture(sheet) || srd521.HasRemarkableAthlete(sheet)) {
 				base = ActionIntent{ActorID: intent.ActorID, Kind: srd521.AbilityCheck, Ability: "wisdom"}
 			}
 		}
@@ -635,7 +641,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 	}
 	detonate := intent.Kind == combat.EncounterEndPalm && (intent.EntryID == srd521.PalmDetonateEntry || intent.EntryID == srd521.PalmDetonateAttackEntry)
-	if (intent.Kind == combat.EncounterUnarmed || intent.Kind == combat.EncounterDamageChoice || intent.Kind == combat.EncounterRollChoice || intent.Kind == combat.EncounterGiantBoon || detonate || isWildShapeAttack(intent)) && result.Preview.Available {
+	if (intent.Kind == combat.EncounterUnarmed || intent.Kind == combat.EncounterDamageChoice || intent.Kind == combat.EncounterRollChoice || intent.Kind == combat.EncounterGiantBoon || detonate || isWildShapeAttack(intent) || isFormAttack(intent)) && result.Preview.Available {
 		if result.Targets, err = readMartialTargets(ctx, database, campaign, pc, lock); err != nil {
 			return nil, err
 		}
@@ -933,8 +939,8 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			return result, nil
 		}
 	}
-	if intent.Kind == combat.EncounterStart || intent.Kind == srd521.MartialAttack || intent.Kind == combat.EncounterReact || intent.Kind == combat.EncounterUnarmed || isWildShapeAttack(intent) {
-		if (intent.Kind == combat.EncounterUnarmed || isWildShapeAttack(intent)) && !active {
+	if intent.Kind == combat.EncounterStart || intent.Kind == srd521.MartialAttack || intent.Kind == combat.EncounterReact || intent.Kind == combat.EncounterUnarmed || isWildShapeAttack(intent) || isFormAttack(intent) {
+		if (intent.Kind == combat.EncounterUnarmed || isWildShapeAttack(intent) || isFormAttack(intent)) && !active {
 			return unavailable("No supported encounter is active.")
 		}
 		// The actor's own carried Light (#264) raises declared light at the target.
@@ -957,6 +963,14 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			if tremorsense > 0 {
 				p.ExpectedRevision = fmt.Sprintf("felt-v1:%x", sha256.Sum256([]byte(p.ExpectedRevision)))
 			}
+		}
+		reach := 5
+		if isFormAttack(intent) {
+			form, action, _, err := FormAttack(pc.Stats, intent)
+			if err != nil {
+				return unavailable(err.Error())
+			}
+			reach = formReach(form, action)
 		}
 		legal := []MartialTarget{}
 		p.Targets = []ActionTarget{}
@@ -989,7 +1003,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				}
 				target.Space = *encounter.SpaceOf(target.ID)
 			}
-			option := ActionTarget{ID: target.ID, Label: target.Name, DistanceFeet: target.Space.DistanceFeet, ReachFeet: 5}
+			option := ActionTarget{ID: target.ID, Label: target.Name, DistanceFeet: target.Space.DistanceFeet, ReachFeet: reach}
 			if intent.Kind == combat.EncounterStart && target.Bandit != nil {
 				m, _, err := target.Bandit.Record()
 				if err != nil {
@@ -1015,7 +1029,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 					spatialErr = fmt.Errorf("%s", "It is knocked out, and no standing foe here would fight beside it.")
 				}
 			} else {
-				spatialErr = target.Space.Melee()
+				spatialErr = target.Space.Reaches(reach)
 				if weapon, ok := attackWeapon(result.Weapon, intent.EntryID); ok && intent.Kind == srd521.MartialAttack {
 					// The weapon's reach, or its range for a Ranged or thrown weapon.
 					option.ReachFeet = weapon.ReachFeet()
@@ -1337,7 +1351,15 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			return result, forecastEmanation(ctx, database, result, encounter, intent)
 		}
 		weapon, knockOut := ReactionWeapon(intent.EntryID)
-		if weapon != trigger.WeaponID.String() {
+		if trigger.Form != "" {
+			form, action, spares, err := FormAttack(pc.Stats, intent)
+			if err != nil || srd521.FormAttackPrefix+action.ID != trigger.Form {
+				return unavailable(fmt.Sprintf("This Opportunity Attack uses your form's own attack, %s.", trigger.Form))
+			}
+			p.Modifier = nil
+			p.Options = append(p.Options, form.FormAttackText(action.ID))
+			knockOut = spares
+		} else if weapon != trigger.WeaponID.String() {
 			return unavailable("This Opportunity Attack uses the weapon that was offered with it.")
 		}
 		if knockOut {
@@ -1685,7 +1707,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				return unavailable("Patient Defense needs a Monk of level 2 or more.")
 			case intent.EntryID == srd521.PatientDefenseFocusEntry && srd521.FocusLeft(sheet) < 1:
 				return unavailable("Patient Defense's Disengage and Dodge needs 1 Focus Point; none is left.")
-			case cunning && (err != nil || !srd521.HasFeature(sheet, srd521.FeatureCunningAction)):
+			case cunning && (err != nil || !srd521.HasFeature(sheet, srd521.FeatureCunningAction) && !NimbleEscape(pc.Stats, intent)):
 				return unavailable("Cunning Action needs a Rogue of level 2 or more.")
 			case wind && (err != nil || !srd521.HasFeature(sheet, srd521.FeatureMonksFocus)):
 				return unavailable("Step of the Wind needs a Monk of level 2 or more.")
@@ -1915,7 +1937,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 		if cunning {
 			p.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}
-			p.Options = append(p.Options, "Cunning Action: you take this action with your Bonus Action instead of your action.")
+			p.Options = append(p.Options, CunningName(pc.Stats, intent)+": you take this action with your Bonus Action instead of your action.")
 			p.SourceIDs = append(p.SourceIDs, srd521.CunningActionSource)
 		}
 		if intent.Kind == combat.EncounterExtinguish {

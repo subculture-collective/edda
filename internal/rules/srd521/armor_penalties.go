@@ -126,7 +126,7 @@ func (s *CharacterSheet) ArmorCastReason() string {
 // SetAsideArmorInForm ends the penalties on a sheet projected without its Wild
 // Shape form while a form is in force at now.
 func SetAsideArmorInForm(stats []byte, sheet *CharacterSheet, now int) {
-	if sheet != nil && sheet.armor.name != "" && ActiveWildShape(readBuild(stats), now) != nil {
+	if sheet != nil && sheet.armor.name != "" && Shifted(readBuild(stats), now) {
 		setAsideArmor(sheet)
 	}
 }

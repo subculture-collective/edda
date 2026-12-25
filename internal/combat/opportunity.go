@@ -45,7 +45,8 @@ func IsStepKind(kind string) bool {
 	return kind == EncounterStepDash || kind == EncounterStepDashDisengage
 }
 
-// opportunityReach is the reach of every supported foe's melee attack.
+// opportunityReach is the reach of every supported foe's melee attack but some Beasts'
+// (meleeReach).
 const opportunityReach = 5
 
 // Provoker is the foe whose Opportunity Attack the active player's next
@@ -53,19 +54,21 @@ const opportunityReach = 5
 // the focus foe's reach to beyond it. The foe must be standing, have its
 // Reaction, not be Incapacitated or Charmed by the player, be free to make
 // Opportunity Attacks and see the player. Disengage this turn, a grapple the
-// player drags along and any unresolved spatial ruling provoke nothing.
+// player drags along, a shape that provokes none and any unresolved spatial ruling
+// provoke nothing.
 func (e *Encounter) Provoker() *EncounterActor {
-	if e.Status != "active" || !e.Active().Player || e.TimeStopped() || e.Budget.Disengaged || e.Space == nil || e.Space.Validate() != nil || e.dragging() {
+	if e.Status != "active" || !e.Active().Player || e.TimeStopped() || e.Budget.Disengaged || e.player().agile() || e.Space == nil || e.Space.Validate() != nil || e.dragging() {
 		return nil
 	}
-	if *e.Space.DistanceFeet > opportunityReach || max(e.Space.along()+5, e.Space.Rise) <= opportunityReach {
+	reach := e.meleeReach()
+	if *e.Space.DistanceFeet > reach || max(e.Space.along()+5, e.Space.Rise) <= reach {
 		return nil
 	}
 	player, foe := e.player(), e.npc()
 	if foe.Player || foe.Ally || foe.HP <= 0 || foe.ReactionSpent || foe.IsIncapacitated() || !e.CanOpportunityAttack(foe.ID) || e.NPCCharmed() {
 		return nil
 	}
-	if e.Space.Melee() != nil {
+	if e.Space.Behind != nil || !*e.Space.LineOfSight || e.Space.Cover == "total" {
 		return nil
 	}
 	// A roster foe with no melee attack it plays makes no Opportunity Attack.

@@ -106,7 +106,7 @@ func companyFacts(ctx context.Context, database statedb.DBTX, campaignID, caster
 	if len(ids) == 0 {
 		return nil, nil
 	}
-	living, err := database.Query(ctx, `SELECT id,hp,location_id FROM npcs WHERE campaign_id=$1 AND id=ANY($2) AND alive AND hp>0 AND location_id IS NOT NULL`, campaignID, ids)
+	living, err := database.Query(ctx, `SELECT id,hp,location_id,properties FROM npcs WHERE campaign_id=$1 AND id=ANY($2) AND alive AND hp>0 AND location_id IS NOT NULL`, campaignID, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -115,7 +115,8 @@ func companyFacts(ctx context.Context, database statedb.DBTX, campaignID, caster
 	for living.Next() {
 		var id, location uuid.UUID
 		var hp int
-		if err := living.Scan(&id, &hp, &location); err != nil {
+		var properties []byte
+		if err := living.Scan(&id, &hp, &location, &properties); err != nil {
 			return nil, err
 		}
 		m := members[id]
@@ -125,11 +126,20 @@ func companyFacts(ctx context.Context, database statedb.DBTX, campaignID, caster
 		}
 		// Nobody asks about size, so a creature that may be of several is Medium.
 		block.monster.Sizes = []string{commonSize(block.monster.Sizes)}
-		sight := true
-		space := combat.Space{DistanceFeet: &m.Distance, LineOfSight: &sight, Cover: "none"}
-		facts, err := statBlockFacts(m.caster, m.location, space, m.Willing, hp, *block, combat.FoeFacts{Bandit: block.bandit, Beast: block.beast, Foe: block.foe})
+		own, shape := block.monster, CreatureShape(properties)
+		now, err := block.shaped(shape)
 		if err != nil {
 			return nil, err
+		}
+		sight := true
+		space := combat.Space{DistanceFeet: &m.Distance, LineOfSight: &sight, Cover: "none"}
+		facts, err := statBlockFacts(m.caster, m.location, space, m.Willing, hp, now, combat.FoeFacts{Bandit: now.bandit, Beast: now.beast, Foe: now.foe})
+		if err != nil {
+			return nil, err
+		}
+		facts.own = own
+		if shape != nil {
+			facts.shape = shape.Cast
 		}
 		out[id] = facts
 	}

@@ -124,7 +124,8 @@ func initializeAdmittedBandit(ctx context.Context, tx pgx.Tx, campaign, actor uu
 	if actor != b.Actor || target.ID != b.NPC || b.HP != target.HP || b.HP < 1 || b.HP > b.Average || b.Fresh && b.HP != b.Average || encounter == nil || encounter.ID == uuid.Nil {
 		return ErrActionRefresh
 	}
-	facts, ok := encounter.FactsOf(b.NPC)
+	// The ruling is about its own shape, which a Polymorph can hide.
+	facts, ok := encounter.OwnBlocks(b.NPC)
 	if !ok || !sameProfile(facts.Bandit, target.Bandit) || !sameProfile(facts.Beast, target.Beast) || !sameProfile(facts.Foe, target.Foe) ||
 		!slices.ContainsFunc(encounter.Actors, func(a combat.EncounterActor) bool {
 			// A wounded roster foe keeps its stat block's maximum.

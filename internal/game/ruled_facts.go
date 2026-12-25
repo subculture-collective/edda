@@ -17,9 +17,11 @@ import (
 // the active encounter, with the encounter's current facts about it.
 type joinedFoe struct {
 	actor combat.EncounterActor
-	block ruledFoe
-	facts combat.FoeFacts
-	space combat.Space
+	// block is the stat block it has now, own the one the owner ruled: they differ
+	// while a Polymorph gives it a Beast's shape.
+	block, own ruledFoe
+	facts      combat.FoeFacts
+	space      combat.Space
 }
 
 // joinedFoes lists the living creatures of the encounter that rulings admitted
@@ -36,11 +38,18 @@ func joinedFoes(enc *combat.Encounter, rulings map[uuid.UUID]banditAdmission, si
 			continue
 		}
 		facts, ok := enc.FactsOf(x.ID)
+		printed, _ := enc.OwnBlocks(x.ID)
 		space := enc.SpaceOf(x.ID)
-		if !ok || space == nil || !block.matches(facts) {
+		if !ok || space == nil || !block.matches(printed) {
 			continue
 		}
-		out = append(out, joinedFoe{actor: x, block: block, facts: facts, space: *space})
+		own := block
+		if x.Shape != nil && facts.Foe != nil {
+			if block, err = shapedBlock(facts.Foe); err != nil {
+				continue
+			}
+		}
+		out = append(out, joinedFoe{actor: x, block: block, own: own, facts: facts, space: *space})
 	}
 	return out
 }
@@ -53,6 +62,10 @@ type ruledSpellFacts struct {
 	target, profile []byte
 	defense         SpellDefense
 	block           ruledFoe
+	// own is its stat block in its own shape, and shape the Cast of the Polymorph
+	// that gives it another, or "".
+	own   srd521.Monster
+	shape string
 }
 
 // readRuledSpellFacts returns the facts of each living creature the owner ruled
@@ -82,6 +95,10 @@ func readRuledSpellFacts(ctx context.Context, database statedb.DBTX, campaignID,
 		facts, err := statBlockFacts(fighter, rulings[f.actor.ID].location, f.space, false, f.actor.HP, f.block, f.facts)
 		if err != nil {
 			return nil, err
+		}
+		facts.own = f.own.monster
+		if f.actor.Shape != nil {
+			facts.shape = f.actor.Shape.Cast
 		}
 		out[f.actor.ID] = facts
 	}

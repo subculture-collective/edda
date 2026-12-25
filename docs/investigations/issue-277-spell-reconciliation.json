@@ -13,13 +13,13 @@
  },
  "counts": {
   "records": {
-   "supported": 253,
-   "unavailable": 22,
+   "supported": 254,
+   "unavailable": 21,
    "partial": 64
   },
   "mechanic_keys": {
-   "unavailable": 105,
-   "supported": 779,
+   "unavailable": 102,
+   "supported": 782,
    "partial": 236
   }
  },
@@ -8236,21 +8236,55 @@
     "concentration.source-duration",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 698,
-     "tracker": 2157
-    },
-    {
-     "issue": 725,
-     "tracker": 2157
-    },
-    {
-     "issue": 724,
-     "tracker": 2157
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/polymorph.go:applyPolymorph",
+     "internal/rules/srd521/polymorph.go:PolymorphReason",
+     "internal/rules/srd521/polymorph.go:polymorphChoices",
+     "internal/rules/srd521/beast_forms.go:BeastFormRecord",
+     "internal/combat/shape.go:Encounter.TakeShape",
+     "internal/combat/shape.go:Encounter.Refit",
+     "internal/game/polymorph.go:polymorphTargets",
+     "internal/game/polymorph.go:shapeReason",
+     "internal/engine/polymorph.go:polymorph",
+     "internal/engine/polymorph.go:polymorphTakes",
+     "internal/engine/polymorph.go:settleShapes",
+     "internal/engine/polymorph.go:confirmFormAttack",
+     "internal/db/polymorphs.go:SettlePolymorphs"
+    ],
+    "tests": [
+     "internal/rules/srd521/polymorph_test.go:TestPolymorphReplacesTheStatistics",
+     "internal/rules/srd521/polymorph_test.go:TestPolymorphedCharacterIsShifted",
+     "internal/rules/srd521/polymorph_test.go:TestPolymorphLimits",
+     "internal/rules/srd521/polymorph_test.go:TestPolymorphedCreatureKeepsTypeAndHitPoints",
+     "internal/rules/srd521/polymorph_test.go:TestParseFormAttack",
+     "internal/rules/srd521/beast_forms_test.go:TestBeastFormsAreEveryBeastButTheSwarms",
+     "internal/rules/srd521/beast_forms_test.go:TestBeastFormActionsMatchTheStatBlocks",
+     "internal/rules/srd521/beast_forms_test.go:TestBeastFormRiders",
+     "internal/rules/srd521/beast_forms_test.go:TestEveryFormAttacks",
+     "internal/rules/srd521/beast_forms_test.go:TestFormHitNeedsItsRunAndItsSize",
+     "internal/combat/shape_test.go:TestShapeTakesTheStatBlockAndGivesItBack",
+     "internal/combat/shape_test.go:TestShapeOfAFoeOutOfFocus",
+     "internal/combat/shape_test.go:TestShapeAtTheStart",
+     "internal/combat/shape_test.go:TestRefitReplacesTheSheet",
+     "internal/combat/shape_test.go:TestRunCountsStepsStraightToward",
+     "internal/combat/shape_test.go:TestOpportunityReachIsTheStatBlocks",
+     "internal/combat/shape_test.go:TestBesetIsPackTactics",
+     "internal/combat/shape_test.go:TestAFormsGripRestrainsUntilItSlips",
+     "internal/combat/shape_test.go:TestReshapedMidTurnLeavesNoAttack"
+    ],
+    "integration": [
+     "internal/handlers/polymorph_integration_test.go:TestIntegrationPolymorphTurnsAFoe",
+     "internal/handlers/polymorph_integration_test.go:TestIntegrationPolymorphedFoeUsesTheBeastsAttacks",
+     "internal/handlers/polymorph_integration_test.go:TestIntegrationPolymorphOnTheCaster",
+     "internal/handlers/polymorph_integration_test.go:TestIntegrationPolymorphedCharacterFights",
+     "internal/handlers/polymorph_integration_test.go:TestIntegrationPolymorphConstricts",
+     "internal/handlers/polymorph_integration_test.go:TestIntegrationPolymorphInTheStory",
+     "internal/handlers/polymorph_integration_test.go:TestIntegrationPolymorphLastsAnHour"
+    ]
+   },
+   "status": "supported",
    "source_page": 153
   },
   {
@@ -13260,9 +13294,6 @@
     1628,
     1629,
     1630,
-    698,
-    725,
-    724,
     1946,
     1947,
     1948,
@@ -13524,9 +13555,6 @@
     1369,
     1370,
     1371,
-    698,
-    725,
-    724,
     1968,
     1969,
     1970,
@@ -16474,15 +16502,11 @@
    ]
   },
   "ending.polymorph-no-temporary-hit-points": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "polymorph"
    ],
-   "owners": [
-    698,
-    725,
-    724
-   ]
+   "owners": []
   },
   "ending.power-word-heal-conditions": {
    "status": "supported",
@@ -16801,15 +16825,11 @@
    "owners": []
   },
   "healing.polymorph-temporary-hit-points": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "polymorph"
    ],
-   "owners": [
-    698,
-    725,
-    724
-   ]
+   "owners": []
   },
   "healing.power-word-heal-all-hit-points": {
    "status": "supported",
@@ -19232,9 +19252,6 @@
    ],
    "owners": [
     "F10",
-    698,
-    725,
-    724,
     1638,
     1639,
     1640,
@@ -20762,15 +20779,11 @@
    "owners": []
   },
   "transformation.polymorph": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "polymorph"
    ],
-   "owners": [
-    698,
-    725,
-    724
-   ]
+   "owners": []
   },
   "transformation.retained-statistics": {
    "status": "unavailable",

@@ -22,7 +22,8 @@ func (e *Encounter) DefeatedExperience() ([]FoeExperience, error) {
 	}
 	var foes []FoeExperience
 	for _, a := range e.Actors {
-		facts, ok := e.FactsOf(a.ID)
+		// A creature that Polymorph holds is worth what it is in its own shape.
+		facts, ok := e.OwnBlocks(a.ID)
 		if !ok || a.Ally || a.Standing() {
 			continue
 		}

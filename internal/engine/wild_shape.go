@@ -166,6 +166,7 @@ func confirmWildShapeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID
 			texts = append(texts, "The creature is down, so the remaining attacks are not made.")
 			break
 		}
+		inItsShape(encounter, target)
 		ac, err := targetArmorClass(ctx, tx, campaignID, target, prepared.Clock)
 		if err != nil {
 			return nil, err

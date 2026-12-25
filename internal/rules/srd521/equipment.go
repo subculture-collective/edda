@@ -87,7 +87,7 @@ func ChangeEquipment(b *Build, kind, item string, equipped bool, now int) (*Equi
 	if f := b.Features; f != nil && f.ArmorClass != 0 && f.FighterChoices == nil && b.Class != "barbarian" && b.Class != "warlock" {
 		return nil, playerError("This character's saved record fixes its Armor Class, so armor and Shields can't be changed.")
 	}
-	if ActiveWildShape(b, now) != nil {
+	if Shifted(b, now) {
 		return nil, playerError("Leave Wild Shape before changing armor or a Shield.")
 	}
 	suit, isSuit := lookupArmor(item)

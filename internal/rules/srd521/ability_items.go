@@ -258,10 +258,10 @@ type ItemMaximum struct {
 // SettleItemMaximum compares the part of a saved Hit Point maximum that magic
 // items gave with what they give now. It returns the part to save and the new
 // maximum, or nil when nothing changes. Raising the maximum leaves current Hit
-// Points alone. A Wild Shape form keeps the Druid's Hit Points, so nothing moves
+// Points alone. A shape that isn't its own keeps the character's Hit Points, so nothing moves
 // until it ends, and losing an item never takes the last Hit Point of a maximum.
 func SettleItemMaximum(stats []byte, level, hp, maxHP, xp, now int) (gives int, changed *ItemMaximum, err error) {
-	if maxHP < 1 || ActiveWildShape(readBuild(stats), now) != nil {
+	if maxHP < 1 || Shifted(readBuild(stats), now) {
 		return 0, nil, nil
 	}
 	sheet, err := Project(stats, level, hp, maxHP, xp)

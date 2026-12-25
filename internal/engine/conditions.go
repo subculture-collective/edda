@@ -66,7 +66,8 @@ func ApplyConditionChange(ctx context.Context, tx pgx.Tx, campaignID, actorID uu
 	if !receipt.Changed {
 		return receipt, nil
 	}
-	if receipt.After.Unconscious && !before.Unconscious {
+	// The gear of a character in a Beast's shape is part of the Beast.
+	if receipt.After.Unconscious && !before.Unconscious && !game.InBeastShape(stats) {
 		if err = dropHeldObjects(ctx, tx, campaignID, actorID, receipt); err != nil {
 			return nil, err
 		}

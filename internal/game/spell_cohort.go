@@ -48,6 +48,8 @@ type CohortTarget struct {
 	// "reduction" or "curse".
 	Kind          string
 	SphereWilling bool
+	// Shape is what Polymorph asks about the creature.
+	Shape *ShapeTarget `json:",omitempty"`
 	// JumpInvalid records an authoritative refusal that the caster cannot
 	// know before spending the slot. Raw binds it to the preview revision.
 	JumpInvalid bool `json:"-"`
@@ -208,7 +210,9 @@ type CohortPlan struct {
 	Geas *GeasPlan
 	// Curses are the curses a Remove Curse would end on each offered creature.
 	// It is never shown.
-	Curses   map[uuid.UUID]CreatureCurses
+	Curses map[uuid.UUID]CreatureCurses
+	// Form describes the Beast a Polymorph gives, and the creatures it can't turn.
+	Form     []string
 	Area     *CohortArea
 	Teleport *Teleport
 	// Traps are the traps Find Traps senses, disclosed only on confirmation.
@@ -1424,6 +1428,9 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 		case srd521.ResilientSphereSpell:
 			s := encounter.SpaceOf(t.ID)
 			return t.ID != pc.ID && t.Kind != "object" && (!other || s == nil || s.Validate() != nil || s.Cover == "total" || *s.DistanceFeet > srd521.CohortRange(plan.Spell, 0))
+		case srd521.PolymorphSpell:
+			s := encounter.SpaceOf(t.ID)
+			return t.ID != pc.ID && (!other || s == nil || s.Validate() != nil || !*s.LineOfSight || s.Cover == "total" || encounter.Unseen(t.ID) || *s.DistanceFeet > plan.Spell.RangeFeet)
 		case srd521.HolyAuraSpell, srd521.BeaconOfHopeSpell:
 			return false // Read from the encounter: the caster and its allies.
 		case srd521.ShieldOfFaithSpell, srd521.DivineFavorSpell, srd521.DispelEvilAndGoodSpell, srd521.HeroismSpell, srd521.MirrorImageSpell, srd521.FireShieldSpell, srd521.ExpeditiousRetreatSpell, srd521.HasteSpell, srd521.ConjureMinorElementalsSpell:
@@ -1973,6 +1980,8 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 		} else {
 			plan.Targets, err = sphereTargets(ctx, database, campaign, pc, self, lock)
 		}
+	case spell.ID == srd521.PolymorphSpell:
+		blocked, err = polymorphTargets(ctx, database, campaign, pc, plan, self, casting.Concentration, rangeFeet, lock)
 	case spell.ID == srd521.SummonDragonSpell:
 		blocked, err = prepareSummonDragon(ctx, database, campaign, pc, plan, now, lock)
 	case spell.ID == srd521.KnockSpell:
@@ -3197,6 +3206,7 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 	if plan.ArcaneHand != nil {
 		preview.Options = append(preview.Options, plan.ArcaneHand.options...)
 	}
+	preview.Options = append(preview.Options, plan.Form...)
 	if plan.Story != nil && plan.Story.Lift != nil {
 		preview.Options = append(preview.Options, plan.Story.Lift.options...)
 	}

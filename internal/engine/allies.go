@@ -71,21 +71,26 @@ type npcAlly struct {
 	resist  bool
 }
 
+// npcDefence is what a creature has against another one's attack now, and its Armor
+// Class.
+func npcDefence(encounter *combat.Encounter, target uuid.UUID) (*combat.FoeFacts, int, error) {
+	facts := encounter.AllyFacts(target)
+	if facts == nil {
+		bandit, beast := encounter.FoeProfile(target)
+		facts = &combat.FoeFacts{Bandit: bandit, Beast: beast, Foe: encounter.RosterOf(target)}
+	}
+	ac, err := creatureArmorClass(*facts)
+	if err != nil {
+		return nil, 0, ErrActionRefresh
+	}
+	return facts, ac + combat.Space{Cover: encounter.CoverOf(target, "none")}.CoverBonus(), nil
+}
+
 func npcSequence(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, attacker uuid.UUID, facts combat.FoeFacts, target uuid.UUID, one bool, ally npcAlly, dice srd521.Dice) ([]*srd521.AttackReceipt, error) {
 	receipts := []*srd521.AttackReceipt{}
 	if encounter.Disarmed(attacker) {
 		return receipts, nil
 	}
-	targetFacts := encounter.AllyFacts(target)
-	if targetFacts == nil {
-		bandit, beast := encounter.FoeProfile(target)
-		targetFacts = &combat.FoeFacts{Bandit: bandit, Beast: beast, Foe: encounter.RosterOf(target)}
-	}
-	ac, err := creatureArmorClass(*targetFacts)
-	if err != nil {
-		return nil, ErrActionRefresh
-	}
-	ac += combat.Space{Cover: encounter.CoverOf(target, "none")}.CoverBonus()
 	if err := game.MarkSpellInvisible(ctx, tx, campaignID, encounter); err != nil {
 		return nil, err
 	}
@@ -115,18 +120,35 @@ func npcSequence(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter
 	if (one || encounter.Slowed(attacker)) && len(attacks) > 1 {
 		attacks = attacks[:1]
 	}
+	acting := encounter.Active().ID == attacker
+	if acting {
+		attacks = encounter.WithFollow(attacks)
+	}
+	shape := encounter.ShapeOf(attacker)
 	for i := ally.from; i < len(attacks); i++ {
 		id := attacks[i]
 		a, t := encounterActor(encounter, attacker), encounterActor(encounter, target)
-		if a == nil || t == nil || t.HP <= 0 || encounter.Status != "active" {
+		if a == nil || t == nil || t.HP <= 0 || encounter.Status != "active" || encounter.ShapeOf(attacker) != shape || acting && encounter.Budget.Reshaped {
 			break
+		}
+		targetFacts, ac, err := npcDefence(encounter, target)
+		if err != nil {
+			return nil, err
 		}
 		var attack *srd521.AttackReceipt
 		if i == ally.from && ally.waiting != nil {
 			attack = ally.waiting
 		} else {
-			var err error
-			if attack, err = rollNPCAttack(encounter, attacker, target, facts, id, ac, dice); err != nil {
+			if formSkips(encounter, facts.Foe, attacker, target, id, 5) {
+				continue
+			}
+			var body srd521.StruckCreature
+			if shape != nil {
+				if body, err = struck(ctx, tx, campaignID, encounter, attacker, target); err != nil {
+					return nil, err
+				}
+			}
+			if attack, err = rollNPCAttack(encounter, attacker, target, facts, id, ac, body, dice); err != nil {
 				return nil, err
 			}
 			if ally.offer && wardOffered(encounter, targetFacts.Summon, attack) {
@@ -184,6 +206,11 @@ func npcSequence(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter
 			if err := applyQuasitRend(ctx, tx, campaignID, encounter, attacker, target, id, attack, dice); err != nil {
 				return nil, err
 			}
+			follow, err := applyFormHit(ctx, tx, campaignID, encounter, attacker, target, id, attack, dice)
+			if err != nil {
+				return nil, err
+			}
+			attacks = append(attacks, follow...)
 			// These attacks are all melee: a roster foe's was chosen as one.
 			if err := holyAuraRebuke(ctx, tx, campaignID, encounter, dice, a, t, attack, facts.Bandit == nil || meleeFoeAttack(facts.Bandit)); err != nil {
 				return nil, err
@@ -198,15 +225,15 @@ func npcSequence(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter
 
 // rollNPCAttack rolls one attack of a creature's action against another
 // creature, spending whatever the roll uses up. ac is the target's Armor
-// Class.
-func rollNPCAttack(encounter *combat.Encounter, attacker, target uuid.UUID, facts combat.FoeFacts, id string, ac int, dice srd521.Dice) (*srd521.AttackReceipt, error) {
+// Class, and body what a Beast's shape asks about it.
+func rollNPCAttack(encounter *combat.Encounter, attacker, target uuid.UUID, facts combat.FoeFacts, id string, ac int, body srd521.StruckCreature, dice srd521.Dice) (*srd521.AttackReceipt, error) {
 	t := encounterActor(encounter, target)
 	a := encounterActor(encounter, attacker)
 	conditions, err := srd521.ConditionAttack(srd521.Combatant{ID: attacker.String(), Conditions: a.Conditions}, srd521.Combatant{ID: target.String(), Conditions: t.Conditions}, true, encounter.Sees)
 	if err != nil {
 		return nil, ErrActionRefresh
 	}
-	incoming := srd521.IncomingAttack{Advantage: conditions.Advantage, Disadvantage: conditions.Disadvantage, CriticalOnHit: conditions.CriticalOnHit, Sundering: encounter.TakeSundering(target, attacker)}
+	incoming := srd521.IncomingAttack{Advantage: conditions.Advantage, Disadvantage: conditions.Disadvantage, CriticalOnHit: conditions.CriticalOnHit, Sundering: encounter.TakeSundering(target, attacker), Struck: body}
 	incoming.Advantage = append(incoming.Advantage, encounter.AdvantageAgainst(target, attacker).Labels...)
 	mock := encounter.TakeMock(attacker)
 	if mock != "" {
@@ -272,6 +299,9 @@ func rollNPCAttack(encounter *combat.Encounter, attacker, target uuid.UUID, fact
 	}
 	// Its attack roll ends the attacker's Invisibility.
 	encounter.RevealFoe(attacker)
+	if encounter.Active().ID == attacker {
+		encounter.EndRun()
+	}
 	if err := enfeebleDamage(encounter, attacker, attack, dice); err != nil {
 		return nil, err
 	}
@@ -340,10 +370,16 @@ func resumeFoeOnAlly(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encou
 	return npcSequence(ctx, tx, campaignID, encounter, foe.ID, facts, ward.Ally, false, npcAlly{offer: true, from: ward.Index, waiting: ward.Attack, resist: resist}, dice)
 }
 
-// settleNPCMixedHit applies the typed parts of one roster hit to a creature with a
+// settleNPCMixedHit is settleMixedHit for a hit that isn't the player's, which does not
+// trigger its Dark One's Blessing.
+func settleNPCMixedHit(ctx context.Context, tx pgx.Tx, campaign, target uuid.UUID, encounter *combat.Encounter, attack *srd521.AttackReceipt) (int, error) {
+	return settleMixedHit(withCriticalHit(withoutKillTracking(ctx), attack.Outcome == "critical-hit"), tx, campaign, target, encounter, attack)
+}
+
+// settleMixedHit applies the typed parts of one roster hit to a creature with a
 // roster stat block. Mitigation stays type-specific, but HP, death and Undead Fortitude
 // settle once. A later attack or delayed effect still owns its own occurrence.
-func settleNPCMixedHit(ctx context.Context, tx pgx.Tx, campaign, target uuid.UUID, encounter *combat.Encounter, attack *srd521.AttackReceipt) (int, error) {
+func settleMixedHit(ctx context.Context, tx pgx.Tx, campaign, target uuid.UUID, encounter *combat.Encounter, attack *srd521.AttackReceipt) (int, error) {
 	victim, err := readCreatureDamageTarget(ctx, tx, campaign, target, encounter)
 	if err != nil {
 		return 0, err
@@ -382,8 +418,6 @@ func settleNPCMixedHit(ctx context.Context, tx pgx.Tx, campaign, target uuid.UUI
 	if resistance != nil {
 		resistance.Before, resistance.After = before, total
 	}
-	// A non-player's hit does not trigger the player's Dark One's Blessing.
-	ctx = withCriticalHit(withoutKillTracking(ctx), attack.Outcome == "critical-hit")
 	hp, taken, err := victim.commit(ctx, tx, campaign, target, kind, total, encounter)
 	if err != nil {
 		return 0, err

@@ -22,6 +22,10 @@ func isWildShapeAttack(intent ActionIntent) bool {
 // encounter turn: take or replace a known form, leave it (each a Bonus
 // Action), or attack with the form's action. It rolls nothing.
 func prepareWildShape(pc domain.PlayerCharacter, intent ActionIntent, encounter *combat.Encounter, result *StoredAction, p *ActionPreview) {
+	if isFormAttack(intent) {
+		prepareFormAttack(pc, intent, encounter, p)
+		return
+	}
 	unavailable := func(reason string) { p.Available, p.Reason = false, reason }
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 	var envelope struct {

@@ -1,0 +1,568 @@
+package engine
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/db"
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
+	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+)
+
+// Polymorph in play (srd521/polymorph.go; docs/spell-cohort.md). The shape is saved on
+// the creature, and an encounter follows what is saved: settleShapes ends every shape
+// that no longer holds, and syncShapes changes the encounter's facts with it.
+
+// fighter is the character as its sheet has it in a fight. The caller adds its
+// conditions.
+func fighter(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, now int) (combat.EncounterActor, error) {
+	flight, mist, err := flightFeet(ctx, tx, campaignID, pc.ID, sheet, pc.Stats, now)
+	if err != nil {
+		return combat.EncounterActor{}, err
+	}
+	speed, walkBeforeFlight := encounterSpeeds(pc, sheet, now, flight, mist)
+	a := combat.EncounterActor{ID: pc.ID, Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Speed: speed, WalkBeforeFlight: walkBeforeFlight, LargeForm: largeFormFeet(pc.Stats, now) > 0, Exhaustion: sheet.Exhaustion, AttacksPerAction: sheet.AttacksPerAction(), Elusive: srd521.HasFeature(sheet, srd521.FeatureElusive), Courage: srd521.HasFeature(sheet, srd521.FeatureAuraOfCourage) && srd521.PaladinLevel(sheet) >= srd521.AuraOfCourageLevel, Devotion: srd521.HasFeature(sheet, srd521.FeatureAuraOfDevotion) && srd521.PaladinLevel(sheet) >= srd521.AuraOfDevotionLevel, PoisonImmune: srd521.HasFeature(sheet, srd521.FeatureNaturesWard), Grappler: srd521.HasFeat(sheet, srd521.FeatGrappler), Lucky: srd521.HasLuck(sheet)}
+	if a.LargeForm {
+		a.Size = "large"
+	}
+	if p := game.CharacterShape(pc.Stats); p != nil {
+		a.Shape, a.Size = &combat.Shape{Cast: p.Cast, Form: p.Form}, sheet.Size
+	}
+	return a, nil
+}
+
+// settleShapes ends each Polymorph that no longer holds and gives the encounter what
+// the creatures are now. Damage that takes the last Temporary Hit Points, or the
+// caster's Concentration, calls it at once.
+func settleShapes(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter) error {
+	now, err := damageClock(ctx, tx, campaignID, encounter)
+	if err != nil {
+		return err
+	}
+	if _, err := db.SettlePolymorphs(ctx, tx, campaignID, now); err != nil {
+		return err
+	}
+	if !activeEncounter(encounter) {
+		return nil
+	}
+	return syncShapes(ctx, tx, campaignID, encounter, now)
+}
+
+// syncShapes brings an encounter in line with the saved shapes. A creature that changes
+// lets go of what it holds, and the player no longer rides.
+func syncShapes(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, now int) error {
+	saved, err := game.ReadShifted(ctx, tx, campaignID)
+	if err != nil {
+		return err
+	}
+	for i := range encounter.Actors {
+		a := &encounter.Actors[i]
+		var live *srd521.Polymorphed
+		if at := slices.IndexFunc(saved, func(s game.Shifted) bool { return s.ID == a.ID }); at >= 0 {
+			live = &saved[at].Shape
+		}
+		if live == nil && a.Shape == nil || live != nil && a.Shape != nil && a.Shape.Cast == live.Cast {
+			continue
+		}
+		switch {
+		case a.Player:
+			err = refit(ctx, tx, campaignID, encounter, a.ID, now)
+		case live == nil:
+			encounter.LoseShape(a.ID)
+		default:
+			var facts *combat.ShapeFacts
+			if facts, err = creatureShape(encounter, a.ID, live); err == nil {
+				encounter.TakeShape(a.ID, *facts)
+			}
+		}
+		if err != nil {
+			return err
+		}
+		encounter.Slips(a.ID)
+	}
+	return nil
+}
+
+// creatureShape is what p makes of a creature in the encounter.
+func creatureShape(encounter *combat.Encounter, id uuid.UUID, p *srd521.Polymorphed) (*combat.ShapeFacts, error) {
+	facts, ok := encounter.OwnBlocks(id)
+	if !ok {
+		return nil, ErrActionRefresh
+	}
+	own, err := npcRecord(facts)
+	if err != nil || own == nil {
+		return nil, ErrActionRefresh
+	}
+	shape, err := game.BeastFacts(p, *own)
+	if err != nil {
+		return nil, ErrActionRefresh
+	}
+	return shape, nil
+}
+
+// refit gives the player in the encounter what its saved sheet says.
+func refit(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, id uuid.UUID, now int) error {
+	pc := domain.PlayerCharacter{ID: id, CampaignID: campaignID}
+	if err := tx.QueryRow(ctx, `SELECT name,stats,level,hp,max_hp,experience FROM player_characters WHERE id=$1 AND campaign_id=$2`, id, campaignID).Scan(&pc.Name, &pc.Stats, &pc.Level, &pc.HP, &pc.MaxHP, &pc.Experience); err != nil {
+		return err
+	}
+	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+	if err != nil {
+		return ErrActionRefresh
+	}
+	a, err := fighter(ctx, tx, campaignID, pc, sheet, now)
+	if err != nil {
+		return err
+	}
+	encounter.Refit(a)
+	return nil
+}
+
+// shapesOver names the creatures of before that have their own shape again.
+func shapesOver(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, before []game.Shifted) (string, error) {
+	if len(before) == 0 {
+		return "", nil
+	}
+	after, err := game.ReadShifted(ctx, tx, campaignID)
+	if err != nil {
+		return "", err
+	}
+	note := ""
+	for _, s := range before {
+		if slices.ContainsFunc(after, func(o game.Shifted) bool { return o.ID == s.ID }) {
+			continue
+		}
+		name := s.Shape.Form
+		if f, err := s.Shape.Shape(); err == nil {
+			name = f.WithArticle()
+		}
+		note += fmt.Sprintf(" The Polymorph on %s ends: it is no longer %s.", s.Name, name)
+	}
+	return note, nil
+}
+
+// polymorphTakes ends the caster's earlier Polymorph and says whether the new one turns
+// the target: a willing one, or one that fails its Wisdom saving throw.
+func polymorphTakes(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, target game.CohortTarget, encounter *combat.Encounter, sheet *srd521.CharacterSheet, dice srd521.Dice) (bool, error) {
+	// The new cast already took the caster's Concentration, in memory only so far.
+	if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=stats #- '{srd521,casting,concentration}',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND stats#>>'{srd521,casting,concentration,spell}'=$3`, pc.ID, campaignID, srd521.PolymorphSpell); err != nil {
+		return false, err
+	}
+	if err := settleShapes(ctx, tx, campaignID, encounter); err != nil {
+		return false, err
+	}
+	if target.Shape == nil {
+		return false, ErrActionRefresh
+	}
+	if target.Shape.Willing {
+		return true, nil
+	}
+	saver, err := saverFor(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, target.ID, "wisdom", target.Cover, srd521.SpellSaveDC(sheet), encounter)
+	if err != nil {
+		return false, err
+	}
+	// The receipt says how it went, not the target's own numbers.
+	roll, err := saver.Save.Roll(dice)
+	return !roll.Success, err
+}
+
+// polymorph saves the shape on the target of a cast that took hold, gives it the
+// Beast's Hit Points as Temporary Hit Points, and says what became of it.
+func polymorph(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, build *srd521.Build, target game.CohortTarget, held *srd521.Concentration, encounter *combat.Encounter, now int) (string, error) {
+	form, err := srd521.BeastFormRecord(held.Choice)
+	if err != nil {
+		return "", ErrActionRefresh
+	}
+	m := form.Monster
+	shape := &srd521.Polymorphed{Cast: held.ID, Caster: pc.ID.String(), Form: form.Slug, Revision: form.Revision, Until: held.ExpiresAt}
+	outcome := "becomes " + form.WithArticle()
+	character := target.Shape.Own == nil
+	if !character {
+		shape.TempHP = m.HP.Average
+	}
+	raw, err := json.Marshal(shape)
+	if err != nil {
+		return "", err
+	}
+	if character {
+		if target.ID == pc.ID {
+			build.Polymorph = shape // the caster's build may be saved again
+		}
+		if err := guarded(ctx, tx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,polymorph}',$3::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND hp>0`, target.ID, campaignID, raw); err != nil {
+			return "", err
+		}
+		pool, err := grantTempHP(ctx, tx, campaignID, target.ID, m.HP.Average, srd521.PolymorphSource, now)
+		if err != nil {
+			return "", err
+		}
+		outcome += " and " + tempHPOutcome(pool)
+	} else {
+		if err := guarded(ctx, tx, `UPDATE npcs SET properties=jsonb_set(COALESCE(properties,'{}'::jsonb),'{`+srd521.PolymorphKey+`}',$3::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND alive`, target.ID, campaignID, raw); err != nil {
+			return "", err
+		}
+		outcome += fmt.Sprintf(" and has %d Temporary Hit Points", m.HP.Average)
+	}
+	outcome += ", until the spell ends or it has none left"
+	if !activeEncounter(encounter) {
+		return outcome, nil
+	}
+	return outcome, syncShapes(ctx, tx, campaignID, encounter, now)
+}
+
+// absorb takes damage from the Beast's Hit Points of a creature under Polymorph and
+// returns what is left of the damage. Without any left, the creature has its own shape
+// again.
+func (t *creatureDamageTarget) absorb(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.UUID, damage int, encounter *combat.Encounter) (int, error) {
+	if t.shape == nil || damage <= 0 {
+		return damage, nil
+	}
+	taken := min(t.shape.TempHP, damage)
+	t.shape.TempHP -= taken
+	if err := guarded(ctx, tx, `UPDATE npcs SET properties=jsonb_set(properties,'{`+srd521.PolymorphKey+`,temp_hp}',to_jsonb($3::int)),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, creatureID, campaignID, t.shape.TempHP); err != nil {
+		return 0, err
+	}
+	if t.shape.TempHP > 0 {
+		return damage - taken, nil
+	}
+	if err := settleShapes(ctx, tx, campaignID, encounter); err != nil {
+		return 0, err
+	}
+	own, err := readCreatureDamageTarget(ctx, tx, campaignID, creatureID, encounter)
+	if err == nil {
+		*t = *own
+	}
+	return damage - taken, err
+}
+
+// inItsShape gives a prepared target the stat block it has now: between two attacks of
+// one action a Polymorph on it can end.
+func inItsShape(encounter *combat.Encounter, target *game.MartialTarget) {
+	if facts, ok := encounter.FactsOf(target.ID); ok {
+		target.Bandit, target.Beast, target.Foe = facts.Bandit, facts.Beast, facts.Foe
+	}
+}
+
+// confirmFormAttack makes an action of the player's Beast shape: each of its attacks in
+// order, and a snake's Constrict. An attack that can't reach the target is not made, nor
+// one at a creature that is down.
+func confirmFormAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction, encounter *combat.Encounter, request PreparedAction, dice srd521.Dice) (*srd521.FormActionReceipt, error) {
+	target := preparedTarget(prepared, request.TargetID)
+	if target == nil || !activeEncounter(encounter) {
+		return nil, ErrActionRefresh
+	}
+	form, action, knocks, err := game.FormAttack(pc.Stats, request.Intent)
+	if err != nil {
+		return nil, ErrActionRefresh
+	}
+	block, err := game.CharacterShape(pc.Stats).Block(srd521.Monster{Type: "humanoid", HP: form.Monster.HP})
+	if err != nil {
+		return nil, ErrActionRefresh
+	}
+	player, foe := encounterActor(encounter, pc.ID), encounterActor(encounter, target.ID)
+	if player == nil || foe == nil {
+		return nil, ErrActionRefresh
+	}
+	if err := encounter.PlayerAttackRoll(true, false); err != nil {
+		return nil, ErrActionRefresh
+	}
+	m := form.Monster
+	r := &srd521.FormActionReceipt{RulesVersion: "srd-5.2.1", Kind: "form-attack", Form: form.Slug, Action: action.Name, Target: target.Name, TargetID: target.ID.String(), Attacks: []*srd521.AttackReceipt{}, SourceIDs: []string{srd521.PolymorphSource, m.ID}}
+	var texts []string
+	knockedOut := false
+	attacks := slices.Clone(action.Attacks)
+	// A slowed creature can make only one attack.
+	if encounter.Slowed(pc.ID) {
+		attacks = attacks[:1]
+	}
+	for i := 0; i < len(attacks); i++ {
+		id := attacks[i]
+		part, err := form.Part(id)
+		if err != nil {
+			return nil, ErrActionRefresh
+		}
+		if !activeEncounter(encounter) || foe.HP <= 0 || knockedOut || player.Shape == nil {
+			texts = append(texts, "The rest of its attacks are not made.")
+			break
+		}
+		if encounter.Space == nil || encounter.Space.Reaches(form.Reach(id)) != nil {
+			texts = append(texts, fmt.Sprintf("%s: %s is out of its reach.", part.Name, target.Name))
+			continue
+		}
+		if form.SparesHeld(id) && encounter.Grips(pc.ID, target.ID) {
+			texts = append(texts, fmt.Sprintf("%s: it can't target the creature that its Bite holds.", part.Name))
+			continue
+		}
+		if id == srd521.FormConstrict {
+			text, err := constrict(ctx, tx, campaignID, pc, form, encounter, r, dice)
+			if err != nil {
+				return nil, err
+			}
+			texts = append(texts, text)
+			continue
+		}
+		inItsShape(encounter, target)
+		ac, err := targetArmorClass(ctx, tx, campaignID, target, prepared.Clock)
+		if err != nil {
+			return nil, err
+		}
+		// Slow takes 2 off its Armor Class.
+		ac -= encounter.ArmorPenalty(target.ID)
+		facts, conditionSources, err := encounter.PlayerAttack()
+		if err != nil {
+			return nil, ErrActionRefresh
+		}
+		if facts.AttackerBless, err = game.BlessCastID(ctx, tx, campaignID, pc.ID, prepared.Clock); err != nil {
+			return nil, err
+		}
+		if facts.Struck, err = struck(ctx, tx, campaignID, encounter, pc.ID, target.ID); err != nil {
+			return nil, err
+		}
+		attack, err := srd521.ResolveFoeAttack(*block, id, ac, *encounter.Space.DistanceFeet, facts, dice)
+		if err != nil {
+			return nil, ErrActionRefresh
+		}
+		encounter.EndRun()
+		encounter.SpendAdvantageAgainst(target.ID, pc.ID)
+		encounter.EndHide(srd521.HideEndAttack)
+		attack.SourceIDs = append(attack.SourceIDs, conditionSources...)
+		attack.TargetID, attack.Target = r.TargetID, r.Target
+		r.Attacks = append(r.Attacks, attack)
+		text := fmt.Sprintf("%s %s against %s: %s (total %d)", m.Name, part.Name, target.Name, attack.Outcome, attack.Total)
+		if note := attack.RollNote(); note != "" {
+			text += "; " + strings.TrimSuffix(note, ".")
+		}
+		if attack.Outcome == "miss" {
+			attack.Damage = 0
+			texts = append(texts, text+".")
+			continue
+		}
+		hitCtx, knockOut := withCriticalHit(ctx, attack.Outcome == "critical-hit"), (*knockOutStrike)(nil)
+		if knocks {
+			hitCtx, knockOut = withKnockOut(hitCtx, target.ID)
+		}
+		hp, err := settleMixedHit(hitCtx, tx, campaignID, target.ID, encounter, attack)
+		if err != nil {
+			return nil, err
+		}
+		text += ", " + npcDamageNote(attack) + "." + srd521.ResistanceNote(attack.Resistance)
+		if knockOut.landed() {
+			if hp, attack.KnockOut, err = applyKnockOut(ctx, tx, campaignID, request.ActionID, target, encounter, dice); err != nil {
+				return nil, err
+			}
+			attack.SourceIDs = append(attack.SourceIDs, attack.KnockOut.SourceIDs...)
+			text += " " + attack.KnockOut.Effect
+			knockedOut = attack.KnockOut.Applied
+		}
+		encounter.SetHP(target.ID, knockOut.hitPoints(hp))
+		if hp > 0 && !knockedOut {
+			follow, err := applyFormHit(ctx, tx, campaignID, encounter, pc.ID, target.ID, id, attack, dice)
+			if err != nil {
+				return nil, err
+			}
+			attacks = append(attacks, follow...)
+			text += attack.FormHit.Note()
+		}
+		texts = append(texts, text)
+	}
+	r.Effect = strings.Join(texts, " ")
+	return r, nil
+}
+
+// constrict is a snake's squeeze: a Strength saving throw, and on a failure damage and
+// its coils.
+func constrict(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, form srd521.BeastForm, encounter *combat.Encounter, r *srd521.FormActionReceipt, dice srd521.Dice) (string, error) {
+	squeeze, err := form.Squeeze()
+	if err != nil {
+		return "", ErrActionRefresh
+	}
+	target, err := uuid.Parse(r.TargetID)
+	if err != nil {
+		return "", ErrActionRefresh
+	}
+	size, err := sizeInFight(ctx, tx, campaignID, encounter, target)
+	if err != nil {
+		return "", err
+	}
+	if !squeeze.Holds(size) {
+		return fmt.Sprintf("Constrict: %s is too large for it.", r.Target), nil
+	}
+	saver, err := saverFor(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, target, "strength", encounter.Space.Cover, squeeze.DC, encounter)
+	if err != nil {
+		return "", err
+	}
+	roll, err := saver.Save.Roll(dice)
+	if err != nil {
+		return "", err
+	}
+	r.Squeeze = &srd521.SqueezeReceipt{DC: squeeze.DC, Success: roll.Success}
+	if roll.Success {
+		return fmt.Sprintf("Constrict: %s succeeds on its Strength saving throw against DC %d.", r.Target, squeeze.DC), nil
+	}
+	rolled, amount, err := squeeze.Roll(dice)
+	if err != nil {
+		return "", ErrActionRefresh
+	}
+	hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, target, srd521.DamagePart{Type: "bludgeoning", Amount: amount}, encounter)
+	if err != nil {
+		return "", err
+	}
+	r.Squeeze.Dice, r.Squeeze.Damage, r.Squeeze.Resistance = rolled, taken, resisted
+	encounter.SetHP(target, hp)
+	text := fmt.Sprintf("Constrict: %s fails its Strength saving throw against DC %d and takes %d bludgeoning damage.%s", r.Target, squeeze.DC, taken, srd521.ResistanceNote(resisted))
+	if hp <= 0 {
+		return text, nil
+	}
+	note, err := formHold(encounter, pc.ID, target, form, srd521.FormConstrict, size, srd521.FormHit{Grapple: squeeze.Escape})
+	return text + note, err
+}
+
+// sizeInFight is a creature's size as an attack on it reads it. A character that has not
+// said its size is Medium, and a creature whose stat block allows several is the largest.
+func sizeInFight(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, id uuid.UUID) (string, error) {
+	a := encounterActor(encounter, id)
+	if a == nil {
+		return "", ErrActionRefresh
+	}
+	if a.Size != "" {
+		return a.Size, nil
+	}
+	if a.Player {
+		var stats []byte
+		if err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2`, id, campaignID).Scan(&stats); err != nil {
+			return "", err
+		}
+		now, err := damageClock(ctx, tx, campaignID, encounter)
+		if size := srd521.CurrentSize(stats, now); size != "" {
+			return size, err
+		}
+		return "medium", err
+	}
+	facts, _ := encounter.FactsOf(id)
+	m, err := npcRecord(facts)
+	if err != nil || m == nil {
+		return "", err
+	}
+	return srd521.LargestSize(m.Sizes), nil
+}
+
+// struck is what a Beast's stat block asks about the creature it attacks.
+func struck(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, attacker, target uuid.UUID) (srd521.StruckCreature, error) {
+	a, t := encounterActor(encounter, attacker), encounterActor(encounter, target)
+	if a == nil || t == nil {
+		return srd521.StruckCreature{}, ErrActionRefresh
+	}
+	size, err := sizeInFight(ctx, tx, campaignID, encounter, target)
+	s := srd521.StruckCreature{Size: size, Bloodied: 2*t.HP <= t.MaxHP}
+	if encounter.Active().ID == attacker {
+		s.Run = encounter.RunAgainst(target)
+	}
+	// No attack roll has Advantage against an Elusive creature that can act.
+	if !t.Elusive || t.IsIncapacitated() {
+		s.Hurt, s.Beset, s.Fury = t.HP < t.MaxHP, encounter.Beset(attacker, target), 2*a.HP <= a.MaxHP
+	}
+	return s, err
+}
+
+// formSkips reports an attack of a Beast's action that its creature doesn't make at
+// target, feet away: out of its reach, or a tail at the creature its bite holds.
+func formSkips(encounter *combat.Encounter, foe *srd521.FoeStatBlock, attacker, target uuid.UUID, id string, feet int) bool {
+	form := foe.Shape()
+	return form != nil && (form.Reach(id) < feet || form.SparesHeld(id) && encounter.Grips(attacker, target))
+}
+
+// applyFormHit gives the target what a Beast's hit does beyond damage, and says so on
+// the attack's receipt. It returns the attacks that the hit adds to the action.
+func applyFormHit(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, attacker, target uuid.UUID, action string, attack *srd521.AttackReceipt, dice srd521.Dice) ([]string, error) {
+	hit, t, shape := attack.FormHit, encounterActor(encounter, target), encounter.ShapeOf(attacker)
+	if hit == nil || t == nil || shape == nil || attackRedirected(attack) || !activeEncounter(encounter) || !t.Player && t.HP <= 0 {
+		attack.FormHit = nil
+		return nil, nil
+	}
+	form, err := srd521.BeastFormRecord(shape.Form)
+	if err != nil {
+		return nil, ErrActionRefresh
+	}
+	name := t.Name
+	facts, _ := encounter.FactsOf(target)
+	immune := func(condition string) bool {
+		return !t.Player && slices.Contains(game.MartialTarget{Bandit: facts.Bandit, Beast: facts.Beast, Foe: facts.Foe}.ConditionImmunities(), condition)
+	}
+	if hit.Charge && len(hit.ChargeDice) > 0 {
+		hit.Effect += " Its charge adds " + joinFaces(hit.ChargeDice) + "."
+	}
+	if hit.Prone {
+		switch {
+		case t.IsProne():
+			hit.Effect += fmt.Sprintf(" %s is already Prone.", name)
+		case immune(srd521.ConditionProne) || !t.FallProne():
+			hit.Effect += fmt.Sprintf(" %s is immune to Prone.", name)
+		default:
+			hit.Effect += fmt.Sprintf(" %s has the Prone condition.", name)
+		}
+	}
+	if hit.Poisoned {
+		instance := srd521.ConditionInstance{ID: "form-poison:" + uuid.NewString(), Condition: srd521.ConditionPoisoned, Source: form.Monster.ID}
+		applied, err := ApplyConditionInstance(ctx, tx, campaignID, target, encounter, instance, dice)
+		if err != nil {
+			return nil, err
+		}
+		if applied.Applied {
+			encounter.AddTimed(combat.TimedCondition{HolderID: target, InstanceID: instance.ID, Source: instance.Source, EndsOn: attacker, AtStart: true})
+			hit.Effect += fmt.Sprintf(" %s is Poisoned until the start of the %s's next turn.", name, form.Monster.Name)
+		} else {
+			hit.Effect += fmt.Sprintf(" %s is immune to Poisoned.", name)
+		}
+	}
+	if hit.Grapple > 0 {
+		size, err := sizeInFight(ctx, tx, campaignID, encounter, target)
+		if err != nil {
+			return nil, err
+		}
+		note, err := formHold(encounter, attacker, target, form, action, size, *hit)
+		if err != nil {
+			return nil, err
+		}
+		hit.Effect += note
+	}
+	if hit.Follow == "" {
+		return nil, nil
+	}
+	if encounter.Active().ID != attacker || encounter.Slowed(attacker) || encounter.Budget.OneAttack {
+		hit.Follow = ""
+		return nil, nil
+	}
+	hit.Effect += fmt.Sprintf(" It makes one %s attack against %s at once.", capitalWord(hit.Follow), name)
+	encounter.Budget.Follow = hit.Follow
+	return []string{hit.Follow}, nil
+}
+
+// formHold is a Beast's hold on the target: Grappled, and Restrained for as long when
+// the attack says so. One that holds the target already keeps the hold it has.
+func formHold(encounter *combat.Encounter, attacker, target uuid.UUID, form srd521.BeastForm, action, size string, hit srd521.FormHit) (string, error) {
+	t := encounterActor(encounter, target)
+	facts, _ := encounter.FactsOf(target)
+	if !t.Player && slices.Contains(game.MartialTarget{Bandit: facts.Bandit, Beast: facts.Beast, Foe: facts.Foe}.ConditionImmunities(), srd521.ConditionGrappled) {
+		return fmt.Sprintf(" %s is immune to Grappled.", t.Name), nil
+	}
+	if encounter.Grips(attacker, target) {
+		return fmt.Sprintf(" It still holds %s.", t.Name), nil
+	}
+	if t.Size == "" {
+		t.Size = size
+	}
+	hold := srd521.ConditionInstance{ID: "form-hold:" + uuid.NewString(), Condition: srd521.ConditionGrappled, Source: form.Monster.ID, Creator: attacker.String(), Hand: srd521.GrappleHandMain, ReachFeet: form.Reach(action), EscapeDC: hit.Grapple}
+	if err := encounter.Grip(target, hold, hit.Restrained); err != nil {
+		return "", ErrActionRefresh
+	}
+	if hit.Restrained {
+		return fmt.Sprintf(" %s is Grappled (escape DC %d), and Restrained while it is held.", t.Name, hit.Grapple), nil
+	}
+	return fmt.Sprintf(" %s is Grappled (escape DC %d).", t.Name, hit.Grapple), nil
+}

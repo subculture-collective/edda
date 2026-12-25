@@ -30,7 +30,7 @@ func DispelLinksSupported(links []DispelLink) bool {
 		switch l.Effect.Spell {
 		case srd521.BlessSpell:
 			return !l.Linked || !slices.Contains(l.Effect.RecipientIDs, l.Recipient.String())
-		case srd521.GreaterInvisibilitySpell, srd521.StoneskinSpell:
+		case srd521.GreaterInvisibilitySpell, srd521.StoneskinSpell, srd521.PolymorphSpell:
 			return l.Effect.CastSlotLevel < 4 || !slices.Contains(l.Effect.RecipientIDs, l.Recipient.String())
 		case "shield-of-faith":
 			return !l.Linked || l.Effect.RecipientID != l.Recipient.String() && (l.Effect.RecipientID != "" || l.Recipient != l.Caster)

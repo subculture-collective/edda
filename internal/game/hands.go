@@ -145,7 +145,7 @@ func prepareHands(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
 		return nil, err
 	}
-	if srd521.ActiveWildShape(&envelope.Build, now) != nil {
+	if srd521.Shifted(&envelope.Build, now) {
 		return refuse("In a Wild Shape form you have no hands for this: leave the form first.")
 	}
 	held, err := ReadHeldObjects(ctx, database, campaign.ID, pc.ID, lock)
@@ -315,7 +315,7 @@ func castHands(ctx context.Context, database statedb.DBTX, campaignID uuid.UUID,
 	if err != nil {
 		return "", err
 	}
-	if srd521.ActiveWildShape(&envelope.Build, now) != nil {
+	if srd521.Shifted(&envelope.Build, now) {
 		return "", nil
 	}
 	held, err := ReadHeldObjects(ctx, database, campaignID, pc.ID, false)

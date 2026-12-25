@@ -167,9 +167,13 @@ func ApplyReduceDamage(sheet *CharacterSheet, r *AttackReceipt, dice Dice) error
 	return nil
 }
 
-// CharacterSize reads a character's trusted size fact (SizeKey). A missing,
-// unreadable or unknown value is "": the size is not inferred.
+// CharacterSize reads a character's trusted size fact (SizeKey), or the size of the
+// Beast that Polymorph made of it. A missing, unreadable or unknown value is "": the
+// size is not inferred.
 func CharacterSize(stats []byte) string {
+	if f := PolymorphShape(readBuild(stats)); f != nil {
+		return f.Monster.Sizes[0]
+	}
 	var envelope map[string]json.RawMessage
 	var size string
 	if json.Unmarshal(stats, &envelope) != nil || json.Unmarshal(envelope[SizeKey], &size) != nil || !ValidSize(size) {

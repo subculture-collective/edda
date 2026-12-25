@@ -110,7 +110,7 @@ func AirConstitution(pc domain.PlayerCharacter, now int) (int, error) {
 	var env struct {
 		Build srd521.Build `json:"srd521"`
 	}
-	if json.Unmarshal(pc.Stats, &env) != nil || srd521.ActiveWildShape(&env.Build, now) != nil {
+	if json.Unmarshal(pc.Stats, &env) != nil || srd521.Shifted(&env.Build, now) {
 		return 0, fmt.Errorf("Alternate forms need a separate breath ruling.")
 	}
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)

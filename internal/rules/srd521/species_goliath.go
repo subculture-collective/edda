@@ -233,7 +233,7 @@ func ApplyLargeForm(stats []byte, sheet *CharacterSheet, now int) bool {
 		speed := derived(append(slices.Clone(sheet.Speed.Derivation), Term{Label: "Large Form", Value: LargeFormSpeedFeet, SourceID: sheet.species.source()})...)
 		sheet.changeSpeed(sheet.Speed.Value, speed)
 	}
-	if ActiveWildShape(saved.Build, now) != nil {
+	if Shifted(saved.Build, now) {
 		return false
 	}
 	sheet.Capabilities = append(sheet.Capabilities, Capability{LargeFormActive, fmt.Sprintf("Large Form: you are Large, with Advantage on Strength checks and %d feet more Speed, for %d more seconds", LargeFormSpeedFeet, end-now), sheet.species.source(), false})
@@ -255,7 +255,7 @@ func LargeFormChecks(stats []byte, now int) (bool, int) {
 		return false, 0
 	}
 	end, running := LargeFormUntil(saved.Build, now)
-	return running && ActiveWildShape(saved.Build, now) == nil, end
+	return running && !Shifted(saved.Build, now), end
 }
 
 // CurrentSize is the character's size now: its own, or Large in Large Form.

@@ -95,6 +95,9 @@ type FoeStatBlock struct {
 	Size    string `json:"size,omitempty"`
 	// Form is a Quasit's current Shape-Shift form, or "" in its true form.
 	Form string `json:"form,omitempty"`
+	// Kept is what a creature keeps of its own under the stat block of a Beast it
+	// was turned into (polymorph.go), empty for a creature in its own shape.
+	Kept KeptStatistics `json:"kept,omitzero"`
 }
 
 // FoeRosterSlugs lists the roster.
@@ -293,6 +296,9 @@ func priestAcolyteShape(m Monster) bool {
 
 // Record validates the revision before any roll.
 func (p FoeStatBlock) Record() (Monster, error) {
+	if p.Kept.Type != "" {
+		return p.shapeRecord()
+	}
 	m, version, err := FoeRecord(p.Slug)
 	if err != nil {
 		return Monster{}, err
@@ -302,6 +308,33 @@ func (p FoeStatBlock) Record() (Monster, error) {
 		return Monster{}, fmt.Errorf("unsupported %s revision", m.Name)
 	}
 	return m, nil
+}
+
+// shapeRecord is the Beast a spell turned the creature into, with the creature type and
+// Hit Points it keeps.
+func (p FoeStatBlock) shapeRecord() (Monster, error) {
+	f, err := BeastFormRecord(p.Slug)
+	if err != nil {
+		return Monster{}, err
+	}
+	m := f.Monster
+	if p.Version != f.Revision || p.Size != "" || p.Form != "" {
+		return Monster{}, fmt.Errorf("unsupported %s revision", m.Name)
+	}
+	m.Type, m.HP = p.Kept.Type, p.Kept.HP
+	return m, nil
+}
+
+// Shape is the Beast a spell turned the creature into, or nil.
+func (p *FoeStatBlock) Shape() *BeastForm {
+	if p == nil || p.Kept.Type == "" {
+		return nil
+	}
+	f, err := BeastFormRecord(p.Slug)
+	if err != nil {
+		return nil
+	}
+	return &f
 }
 
 // foeAttacks are the attacks each roster foe makes, in the order its turn
@@ -339,6 +372,9 @@ var foeMultiattack = map[string]map[string]int{
 // AttackCount is how many attacks the foe makes with its Attack action when
 // it picks attack id: one, or its Multiattack's count.
 func (p FoeStatBlock) AttackCount(id string) int {
+	if p.Shape() != nil {
+		return len(p.ActionSequence(id, false))
+	}
 	return max(1, foeMultiattack[p.Slug][id])
 }
 
@@ -348,7 +384,7 @@ func (p FoeStatBlock) FoeAttack(id string) (Monster, MonsterAction, error) {
 	if err != nil {
 		return Monster{}, MonsterAction{}, err
 	}
-	if slices.Contains(foeAttacks[p.Slug], id) {
+	if slices.Contains(p.Attacks(), id) {
 		for _, a := range m.Actions {
 			if a.ID == id && a.Attack != nil {
 				return m, a, nil
@@ -359,13 +395,34 @@ func (p FoeStatBlock) FoeAttack(id string) (Monster, MonsterAction, error) {
 }
 
 // Attacks lists the foe's played attacks in the order its turn tries them.
-func (p FoeStatBlock) Attacks() []string { return slices.Clone(foeAttacks[p.Slug]) }
+func (p FoeStatBlock) Attacks() []string {
+	if f := p.Shape(); f != nil {
+		return f.attackIDs()
+	}
+	return slices.Clone(foeAttacks[p.Slug])
+}
 
 // FoeReach is the farthest a foe's played attacks reach without
 // Disadvantage: the longest melee reach or normal range. Its turn approaches
-// until the player is within it.
+// until the player is within it. A creature in a Beast's shape comes close enough
+// for every attack of its Multiattack.
 func (p FoeStatBlock) FoeReach() (int, error) {
 	reach := 0
+	if p.Shape() != nil {
+		if len(p.Attacks()) == 0 {
+			return 5, nil // it has nothing to do there
+		}
+		for i, id := range p.ActionSequence(p.Attacks()[0], false) {
+			_, a, err := p.FoeAttack(id)
+			if err != nil {
+				return 0, err
+			}
+			if at := max(a.Attack.Reach, a.Attack.Range); i == 0 || at < reach {
+				reach = at
+			}
+		}
+		return reach, nil
+	}
 	for _, id := range p.Attacks() {
 		_, a, err := p.FoeAttack(id)
 		if err != nil {
@@ -410,6 +467,12 @@ func ResolveFoeAttack(p FoeStatBlock, actionID string, armorClass, distanceFeet 
 	if actionID == SpriteEnchantingBow && distanceFeet > w.Range {
 		target.Disadvantage = append(slices.Clone(target.Disadvantage), "Long range")
 	}
+	var rider FormRider
+	if f := p.Shape(); f != nil {
+		rider = f.Rider(actionID)
+		shaped, facts := rider.weapon(*w, target)
+		w, target = &shaped, facts
+	}
 	// Fixed damage, such as the Enchanting Bow's 1, has no dice.
 	damage := w.Damage.Modifier
 	if w.Damage.Dice == 0 {
@@ -421,6 +484,9 @@ func ResolveFoeAttack(p FoeStatBlock, actionID string, armorClass, distanceFeet 
 	}
 	r.SourceIDs = targetSources(r, m.ID)
 	if err := rollFoeExtras(p, actionID, r, dice); err != nil {
+		return nil, err
+	}
+	if err := rider.land(r, target.Struck, dice); err != nil {
 		return nil, err
 	}
 	return r, nil

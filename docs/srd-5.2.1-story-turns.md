@@ -451,6 +451,30 @@ copy and it lives on.
 
 The rules are in [the spell notes](spell-cohort.md#clone).
 
+## Another shape
+
+Polymorph turns you, a companion or a foe into a Beast for up to an hour, while you
+concentrate.
+
+1. Choose Polymorph and the Beast. Its Challenge Rating can be no higher than the creature's,
+   or than the level of a character. The preview says who can become it.
+2. Choose the creature and cast the spell. You and your own characters don't resist. Others
+   make a Wisdom save, unless the storyteller has said that they are willing.
+3. The creature has the Beast's numbers and attacks and gains its Hit Points as Temporary Hit
+   Points. It has its own shape again when they are gone, when you stop concentrating or after
+   an hour.
+
+- As a Beast you fight with the actions under **Your Beast's shape** in the action list. You
+  can't cast, speak or use your gear, and you can't rest until you have your own shape again.
+- If you turned yourself into the Beast, damage can break your Concentration. End it yourself
+  with **End concentration**.
+- Some Beasts take a creature down after a straight run of 20 feet or more: approach it, then
+  attack in the same turn.
+- The storyteller knows who is in which shape. What a small bird can carry or a snake can slip
+  through is for the story.
+
+The rules are in [the spell notes](spell-cohort.md#polymorph).
+
 ## Walls
 
 Wall of Force, Forcecage, Wall of Stone, Wall of Ice, Resilient Sphere and Prismatic Wall

@@ -282,7 +282,7 @@ func confirmLargeForm(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc d
 		}
 	}
 	if activeEncounter(encounter) {
-		encounter.SetLargeForm(start, srd521.ActiveWildShape(build, now) != nil)
+		encounter.SetLargeForm(start, srd521.Shifted(build, now))
 	}
 	return r, text, nil
 }
@@ -301,19 +301,20 @@ func expireLargeForm(encounter *combat.Encounter, stats []byte, now int) string 
 		if _, running := srd521.LargeFormUntil(build, now); running {
 			return ""
 		}
-		encounter.SetLargeForm(false, srd521.ActiveWildShape(build, now) != nil)
+		encounter.SetLargeForm(false, srd521.Shifted(build, now))
 		return " Large Form ends: its 10 minutes are over. You are Medium again."
 	}
 	return ""
 }
 
-// largeFormFeet is the Speed a running Large Form adds to the character.
+// largeFormFeet is the Speed a running Large Form adds to the character. It is part of
+// a body that Polymorph replaces.
 func largeFormFeet(stats []byte, now int) int {
 	build, err := speciesBuild(stats)
 	if err != nil {
 		return 0
 	}
-	if _, running := srd521.LargeFormUntil(build, now); running {
+	if _, running := srd521.LargeFormUntil(build, now); running && srd521.PolymorphShape(build) == nil {
 		return srd521.LargeFormSpeedFeet
 	}
 	return 0

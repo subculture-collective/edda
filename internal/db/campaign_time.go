@@ -351,6 +351,9 @@ func ExpireCastingEffects(ctx context.Context, database DBTX, campaign uuid.UUID
 	if _, err := SettleAnimatedObjects(ctx, database, campaign, now); err != nil {
 		return err
 	}
+	if _, err := SettlePolymorphs(ctx, database, campaign, now); err != nil {
+		return err
+	}
 	_, err := database.Exec(ctx, `WITH clock AS (
  SELECT COALESCE((SELECT (t.day-1)::bigint*86400+t.hour*3600+t.minute*60+t.second FROM campaign_time t WHERE t.campaign_id=$1),28800) AS seconds
  )

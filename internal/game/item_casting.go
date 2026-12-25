@@ -378,8 +378,8 @@ func itemCastRoute(intent ActionIntent, stats []byte) string {
 	return ""
 }
 
-// refusedItemCast is an action from an item that no path plays.
-func refusedItemCast(ctx context.Context, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, reason string) (*StoredAction, error) {
+// refusedAction is the preview of an action that no path plays, with the reason.
+func refusedAction(ctx context.Context, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, reason string) (*StoredAction, error) {
 	preview, err := PrepareCharacterAction(ctx, campaign, pc, ActionIntent{ActorID: intent.ActorID, Kind: srd521.AbilityCheck, Ability: "wisdom"})
 	if err != nil {
 		return nil, err
