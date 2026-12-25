@@ -86,3 +86,19 @@ func TestAsideFeet(t *testing.T) {
 		}
 	}
 }
+
+// Whoever keeps the red-hot metal has Disadvantage on ability checks, and not on saving
+// throws.
+func TestSearedChecks(t *testing.T) {
+	seared := *rangerSheet(t)
+	seared.Seared = true
+	for kind, mode := range map[string]string{AbilityCheck: "disadvantage", SavingThrow: "ordinary"} {
+		r, err := ResolveCheck(&seared, Check{Kind: kind, Ability: "wisdom"}, Difficulty{}, cohortFace(7))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if receipt := r.PlayerReceipt(); receipt.Mode != mode || slices.Contains(receipt.DisadvantageFrom, SearedDisadvantage) != (kind == AbilityCheck) || slices.Contains(receipt.SourceIDs, SourceID(HeatMetalSpell)) != (kind == AbilityCheck) {
+			t.Errorf("%s: %+v", kind, receipt)
+		}
+	}
+}

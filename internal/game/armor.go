@@ -53,8 +53,8 @@ func armorCastGate(ctx context.Context, database statedb.DBTX, campaign domain.C
 
 // armorCheckNote adds to a preview the Disadvantage the worn armor, or the strain of a
 // Resurrection, gives the check, saving throw or Initiative the action rolls, and the Advantage a worn
-// item gives it. An attack roll's preview names it with the roll's other circumstances.
-func armorCheckNote(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, result *StoredAction) error {
+// item gives it. In a fight it names the Disadvantage of Heat Metal too. An attack roll's preview names it with the roll's other circumstances.
+func armorCheckNote(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, encounter *combat.Encounter, result *StoredAction) error {
 	ability, skill, roll := intent.Ability, intent.Skill, "this roll"
 	switch intent.Kind {
 	case srd521.AbilityCheck, srd521.SavingThrow, srd521.FallResolve, combat.EncounterEscape:
@@ -83,6 +83,14 @@ func armorCheckNote(ctx context.Context, database statedb.DBTX, campaign domain.
 	if reasons := sheet.Hindered(ability, skill); len(reasons) > 0 {
 		result.Preview.Options = append(result.Preview.Options, "Disadvantage on "+roll+" ("+strings.Join(reasons, "; ")+"): roll two d20s and keep the lower.")
 		result.Preview.SourceIDs = append(result.Preview.SourceIDs, sheet.HinderedBy(ability, skill)...)
+	}
+	switch intent.Kind {
+	case srd521.SavingThrow, srd521.FallResolve, srd521.SaveDamageResolve, combat.EncounterStart:
+	default:
+		if encounter != nil && encounter.Status == "active" && encounter.Seared(pc.ID) {
+			result.Preview.Options = append(result.Preview.Options, "Disadvantage on this check ("+srd521.SearedDisadvantage+"): roll two d20s and keep the lower.")
+			result.Preview.SourceIDs = append(result.Preview.SourceIDs, srd521.SourceID(srd521.HeatMetalSpell))
+		}
 	}
 	for _, helps := range itemRolls(intent, skill) {
 		if item, has := sheet.ItemAdvantage(helps); has {

@@ -312,6 +312,9 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 			}
 		}
 		zone.Grown = srd521.BeadGrowth(concentration, now)
+		if srd521.HasTurns(zone.Spell) {
+			zone.Stage = srd521.SpellTurn(concentration, now)
+		}
 		if move, ok := srd521.AreaMoveOf(zone.Spell); ok && move.Later {
 			// It was cast before the fight, so its caster can move it this turn.
 			zone.Round = 0
@@ -468,6 +471,8 @@ func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encoun
 		return r.spiritStrike(ctx, encounter, caster, zone, actor, trigger)
 	case srd521.ReverseGravitySpell:
 		return r.entersReversal(ctx, encounter, caster, zone, actor)
+	case srd521.TsunamiSpell:
+		return r.waveReaches(ctx, encounter, caster, zone, actor)
 	}
 	if slices.Contains(zone.Spared, id) || zone.Rule().Headwind && !encounter.Headwind(id) {
 		return nil
@@ -754,6 +759,11 @@ func (r *emanationRun) areaTurnEnd(ctx context.Context, encounter *combat.Encoun
 			return err
 		}
 	}
+	if activeEncounter(encounter) {
+		if err := r.waveTurnEnd(ctx, encounter); err != nil {
+			return err
+		}
+	}
 	if s := encounter.Sleep; s != nil && s.TargetID == creature && s.Stage == combat.SleepIncapacitated && activeEncounter(encounter) {
 		if err := r.sleepRepeat(ctx, encounter); err != nil {
 			return err
@@ -846,21 +856,27 @@ func (r *emanationRun) holdRepeat(ctx context.Context, encounter *combat.Encount
 // collapseWeb ends an unanchored Web at the start of its caster's next turn:
 // the zone, the Restrained conditions it gave and the caster's Concentration.
 func (r *emanationRun) collapseWeb(ctx context.Context, encounter *combat.Encounter, now int) error {
+	return r.runsOut(ctx, encounter, now, srd521.WebSpell, "The unanchored web collapses on itself and Web ends.", "Web ended: its webs collapsed.")
+}
+
+// runsOut ends the caster's live zone of a spell before its time, with the Concentration
+// on it. note tells everyone, and reason goes into the receipt.
+func (r *emanationRun) runsOut(ctx context.Context, encounter *combat.Encounter, now int, spell, note, reason string) error {
 	caster, err := r.readAreaCaster(ctx, encounter)
 	if err != nil {
 		return err
 	}
 	endZone(encounter)
-	r.areaNotes = append(r.areaNotes, "The unanchored web collapses on itself and Web ends.")
+	r.areaNotes = append(r.areaNotes, note)
 	var envelope struct {
 		Build srd521.Build `json:"srd521"`
 	}
-	if json.Unmarshal(caster.Stats, &envelope) != nil || envelope.Build.Casting == nil || envelope.Build.Casting.Concentration == nil || envelope.Build.Casting.Concentration.Spell != srd521.WebSpell {
+	if json.Unmarshal(caster.Stats, &envelope) != nil || envelope.Build.Casting == nil || envelope.Build.Casting.Concentration == nil || envelope.Build.Casting.Concentration.Spell != spell {
 		return nil
 	}
 	c := envelope.Build.Casting
 	hp := caster.hpNow(ctx, r.tx, r.campaignID)
-	r.concentration = append(r.concentration, &srd521.EffectReceipt{RulesVersion: "srd-5.2.1", Kind: "concentration-expired", Reason: "Web ended: its webs collapsed.", Before: c.Concentration, TimeBefore: now, TimeAfter: now, HPBefore: hp, HPAfter: hp, SlotsBefore: c.SlotsLeft(), SlotsAfter: c.SlotsLeft(), HitDiceBefore: envelope.Build.HitDice, HitDiceAfter: envelope.Build.HitDice, SourceIDs: []string{srd521.SourceID(srd521.WebSpell)}})
+	r.concentration = append(r.concentration, &srd521.EffectReceipt{RulesVersion: "srd-5.2.1", Kind: "concentration-expired", Reason: reason, Before: c.Concentration, TimeBefore: now, TimeAfter: now, HPBefore: hp, HPAfter: hp, SlotsBefore: c.SlotsLeft(), SlotsAfter: c.SlotsLeft(), HitDiceBefore: envelope.Build.HitDice, HitDiceAfter: envelope.Build.HitDice, SourceIDs: []string{srd521.SourceID(spell)}})
 	c.Concentration = nil
 	if c.SpellCohort != nil {
 		c.SpellCohort.Area = nil
@@ -916,6 +932,9 @@ func (r *emanationRun) areaTurnStart(ctx context.Context, encounter *combat.Enco
 			spell, _ := srd521.CohortSpellByID(z.Spell)
 			r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s rolls %d feet away from you. The GM says who stands in it now.", spell.Label, srd521.DriftFeet))
 		}
+	}
+	if err := r.stormTurnStart(ctx, encounter); err != nil || !activeEncounter(encounter) {
+		return err
 	}
 	expired := encounter.ExpireAfflictions()
 	if err := recordCharmEnded(ctx, r.tx, r.campaignID, expired); err != nil {
@@ -1004,6 +1023,9 @@ func (r *emanationRun) areaTurnStart(ctx context.Context, encounter *combat.Enco
 func (r *emanationRun) zoneTurnStart(ctx context.Context, encounter *combat.Encounter) error {
 	if !activeEncounter(encounter) || encounter.AlertSwap {
 		return nil
+	}
+	if err := r.swims(ctx, encounter); err != nil {
+		return err
 	}
 	creature := encounter.Active().ID
 	for _, z := range encounter.Zones() {

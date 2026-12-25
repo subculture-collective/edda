@@ -44,6 +44,8 @@ const (
 	HeatMetalSpell = "heat-metal"
 	HeatWeapon     = "heat-weapon"
 	HeatArmor      = "heat-armor"
+	// HeatObject heats any other manufactured metal object, which the player names.
+	HeatObject = "heat-object"
 
 	// CalmEmotionsSpell is a level 2 Action, range 60 feet, a 20-foot-radius
 	// Sphere, Concentration up to 1 minute.
@@ -99,6 +101,7 @@ func saveChoices(id string) []SpellChoice {
 		return []SpellChoice{
 			{ID: HeatWeapon, Label: "Heat the metal weapon it holds"},
 			{ID: HeatArmor, Label: "Heat the metal armor it wears"},
+			{ID: HeatObject, Label: "Heat another metal object you can see: say which one"},
 			{ID: CohortRepeat, Label: "Deal the damage again (Bonus Action; no slot)", Slotless: true},
 		}
 	}
@@ -173,6 +176,17 @@ func RollContagion(dice Dice) ([]int, int, error) { return RollCohortDice(contag
 // HeatMetalDice is how many d8 Heat Metal deals with slot.
 func HeatMetalDice(slot int) int { return max(2, slot) }
 
+// HeatedObject is a metal object that a live Heat Metal keeps red-hot, with the creatures
+// that are in contact with it.
+type HeatedObject struct {
+	What string `json:"what"`
+	// Touching are all of them. Held are those that can drop it, and Worn those that hold or
+	// wear it and can't.
+	Touching []string `json:"touching,omitempty"`
+	Held     []string `json:"held,omitempty"`
+	Worn     []string `json:"worn,omitempty"`
+}
+
 // metalWeapons and metalArmor are the manufactured metal objects among the
 // Gear a stat block prints. A weapon with a wooden shaft or stock and a Shield
 // are left out: the SRD doesn't say they are metal.
@@ -203,6 +217,7 @@ func HeatedGear(gear []string, choice string) string {
 // Labels of the Disadvantage these spells give a creature's rolls.
 const (
 	HeatMetalDisadvantage = "Heat Metal: it still holds or wears the red-hot metal, so it has Disadvantage"
+	SearedDisadvantage    = "Heat Metal: you still hold or wear the red-hot metal"
 	ContagionDisadvantage = "Contagion: Disadvantage on saving throws with the ability chosen at the cast"
 )
 

@@ -64,7 +64,7 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 	}
 
 	ruling, ruled := ReadAreaRuling(b.pc.Stats, b.pc.CurrentLocationID, spell, slot)
-	stands := ruled && ruling.Stands(b.pc.CurrentLocationID, b.enc)
+	stands := ruled && ruling.Stands(b.pc.CurrentLocationID, b.enc) && (live || !ruling.spent())
 	if !stands && !live {
 		var reason string
 		if ruling, reason, err = ruledFightArea(b.ctx, b.db, b.campaign.ID, b.pc, spell, slot); err != nil {
@@ -139,7 +139,9 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 			form.Fields = append(form.Fields, f)
 		}
 	}
-	if area.UpTo {
+	// A wave that stands already is as long as it was.
+	resizes := area.UpTo && !(live && srd521.HasTurns(spell.ID))
+	if resizes {
 		f := SceneField{ID: fieldSize, Label: sizeLabel(spell.ID), Kind: SceneNumber, Min: 1, Max: size, Value: []string{strconv.Itoa(size)}}
 		if ruling.Size != nil {
 			f.Value = []string{strconv.Itoa(*ruling.Size)}
@@ -193,6 +195,10 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 	}
 	if gust && !live {
 		gustFlames(form, ruling)
+	}
+	readStorm, err := b.stormArea(form, spell, known, creatures, ruling)
+	if err != nil {
+		return nil, err
 	}
 	if sphere {
 		b.sphereLight(form, creatures, ruling)
@@ -250,9 +256,11 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 		clear, hidden := true, false
 		r := AreaRuling{Profile: areaProfile, Location: *b.pc.CurrentLocationID, Hidden: &hidden, ClearPath: &clear, Distance: &distance, Size: &size, Creatures: inside,
 			Half: v.ids(fieldHalf), ThreeQuarters: v.ids(fieldThree), Objects: v.ids(fieldObjects), Anchor: v.one(fieldAnchor), Pose: ScenePose(b.pc.CurrentLocationID, b.enc)}
-		if area.UpTo {
+		if resizes {
 			length := v.number(fieldSize)
 			r.Size = &length
+		} else if area.UpTo && ruling.Size != nil {
+			r.Size = ruling.Size
 		}
 		// Cover matters only to a creature in the area.
 		outside := func(id uuid.UUID) bool { return !slices.Contains(inside, id) }
@@ -277,6 +285,9 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 		}
 		if quake {
 			r.Quake = quakeAnswers(v, live, inside, ruling.Quake)
+		}
+		if err := readStorm(v, &r); err != nil {
+			return nil, err
 		}
 		if sphere {
 			// Whoever is within 5 feet of the sphere is in its Bright Light anyway.
@@ -327,6 +338,7 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 		if spell.ID == srd521.CalmEmotionsSpell {
 			out.Text += calmText(creatures, r)
 		}
+		out.Text += stormText(spell.ID, creatures, r.Storm)
 		if sunlight != nil {
 			overlap := v.one(fieldOverlap) == yes
 			sunlight.DarknessOverlap = &overlap
@@ -462,6 +474,9 @@ func areaDistance(inside []uuid.UUID, feet map[uuid.UUID]int, fromCaster bool, s
 // areaText describes an area for the owner.
 func areaText(spell srd521.CohortSpell, area srd521.AreaSpell, size int) string {
 	away := fmt.Sprintf(" within %d feet", spell.RangeFeet)
+	if srd521.HasTurns(spell.ID) {
+		away = " within 1 mile"
+	}
 	switch area.Shape {
 	case "sphere", "cylinder":
 		if spell.ID == srd521.ReverseGravitySpell {
@@ -493,7 +508,7 @@ func areaText(spell srd521.CohortSpell, area srd521.AreaSpell, size int) string 
 
 func sizeLabel(spell string) string {
 	switch spell {
-	case srd521.WindWallSpell:
+	case srd521.WindWallSpell, srd521.TsunamiSpell:
 		return "Length of the wall in feet"
 	case srd521.WallOfFireSpell, srd521.BladeBarrierSpell, srd521.WallOfThornsSpell:
 		return "Length of the wall in feet, or the width of a ring"

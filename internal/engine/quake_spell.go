@@ -334,8 +334,8 @@ func applyQuake(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.Pl
 			return false, err
 		}
 	}
-	var lasts bool
-	if err := tx.QueryRow(ctx, `SELECT COALESCE(stats#>>'{srd521,casting,concentration,id}'=$1,false) FROM player_characters WHERE id=$2 AND campaign_id=$3`, q.cast, pc.ID, campaign).Scan(&lasts); err != nil {
+	lasts, err := concentrates(ctx, tx, campaign, pc.ID, q.cast)
+	if err != nil {
 		return false, err
 	}
 	// Outside a fight the turn is over at once, and the fissures open with it.

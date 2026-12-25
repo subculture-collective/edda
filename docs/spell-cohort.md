@@ -984,7 +984,7 @@ Code: `list_spells.go` in `internal/rules/srd521`, `internal/game` and `internal
 | Spell | Resolves as |
 |---|---|
 | Spirit Guardians (3, Cleric) | Concentration up to 10 minutes. The zone follows the caster and reads each foe's distance in the encounter, so it needs no area ruling. Its damage is Radiant, or Necrotic when the character's saved alignment is evil. Allies are always spared. `spirit-guardians:spare-foes` is the same cast with the foes you designate as unaffected. The older [isolated fixture](spirit-guardians.md) keeps its own path. |
-| Call Lightning (3, Druid) | Concentration up to 10 minutes. Each bolt has a ruled area of its own. `call-lightning:repeat` calls another with a Magic action and no slot. |
+| Call Lightning (3, Druid) | Concentration up to 10 minutes. Each bolt has a ruled area of its own. `call-lightning:repeat` calls another with a Magic action and no slot. The area form of the cast asks whether the caster is outdoors in a storm; heavy rain in the [scene's weather](gm-rulings.md) makes that yes until the storyteller says otherwise. If so, this bolt and every later one of the cast deal 1d10 more. |
 | Cloudkill (5, Sorcerer, Wizard), Incendiary Cloud (8, Druid, Sorcerer, Wizard) | A Heavily Obscured 20-foot-radius Sphere. It rolls 10 feet away at the start of each of the caster's turns: the game says so and asks the owner who stands in it now, and a creature it rolls onto saves then. `cloudkill:disperse` and `incendiary-cloud:disperse` end the spell once the owner rules that a strong wind reaches it. |
 | Wall of Fire (4, Druid, Sorcerer, Wizard) | Creatures in it save as it appears. Later damage allows no save: when a creature enters the wall, and when it ends its turn in the wall or within 10 feet of the hot side. Both can happen on one turn. The owner names the creatures by the hot side (`near_ids`). |
 | Blade Barrier (6, Cleric) | Difficult Terrain. A creature saves as it appears, when it enters and when it ends its turn there, once per turn. A higher slot adds nothing. |
@@ -1003,7 +1003,6 @@ Two answers of the owner are new, both on the caster:
 
 **Not modelled.**
 
-- Call Lightning's extra 1d10 under a storm that is already in the sky.
 - Any other suggestion, one that is completed before the spell ends, and whether the creature hears
   and understands the caster.
 - The sight and cover that the walls block. The owner rules both for each creature.
@@ -1308,6 +1307,62 @@ Limits:
 Tests: `quake_spell_test.go` in `internal/rules/srd521` and `internal/game`, `quake_test.go`
 in `internal/combat`, and `quake_spell_integration_test.go`.
 
+## Storm of Vengeance and Tsunami
+
+Source: SRD 5.2.1 PDF pp. 165 and 171, CC-BY-4.0; the restrictions are Edda adaptations.
+Item: #2349 F09. Code: `storm_spells.go` in `internal/rules/srd521`,
+`internal/game` and `internal/engine`, and `storm.go` in `internal/combat`.
+
+Two spells of Druids with a range of 1 mile that do something else on each later turn of
+their caster. In a fight that turn comes by itself at the start of the caster's turn. Outside
+one the player lets it come with `storm-of-vengeance:next-turn` or `tsunami:next-turn`, which
+takes 6 seconds and no slot. The area form asks who is under the cloud or in the wave, and
+the caster can be among them.
+
+**Storm of Vengeance** (level 9): Concentration up to 1 minute, a cloud with a 300-foot
+radius.
+
+| Turn | What happens to everyone under the cloud |
+|---|---|
+| 1, the cast | A Constitution save, or 2d6 Thunder damage and the Deafened condition until the spell ends. |
+| 2 | 4d6 Acid damage. |
+| 3 | Up to six creatures that the player chooses take 10d6 Lightning damage, or half on a successful Dexterity save. In a fight the first foes under the cloud are chosen until the player says otherwise. |
+| 4 | 2d6 Bludgeoning damage. |
+| 5 to 10 | 1d6 Cold damage. The area is Difficult Terrain and Heavily Obscured, and nobody there makes a ranged attack with a weapon. Foes walk up to their enemy instead. |
+
+**Tsunami** (level 8): 1 minute of casting, then Concentration up to 6 rounds. The player
+chooses how high the wave rises, up to 300 feet.
+
+- As it appears, each creature in it makes a Strength save against 6d10 Bludgeoning damage,
+  half on a success.
+- On each later turn the wave and whoever is in it move 50 feet away from the caster. Each
+  Huge or smaller creature in it makes a Strength save or takes the wave's damage: 5d10 on
+  turn 2 and 1d10 less on each turn after that. A creature that the storyteller puts in the
+  wave later saves then, once a round.
+- At the end of the turn the wave is 50 feet lower. At 0 feet the spell ends.
+- A creature that starts its turn in the wave makes a Strength (Athletics) check against the
+  caster's spell save DC. If it fails, it can't move on that turn.
+
+When the caster's own damage breaks its Concentration, the spell ends at once and nobody
+stays Deafened by it.
+
+Limits:
+
+- Edda keeps no map. The storyteller says who is under the cloud and who is in the wave or in
+  its way. A creature that leaves the wave, and one that falls from it, are the storyteller's
+  to play.
+- The lightning strikes creatures. Objects that it hits are only told.
+- The swim check is rolled at the start of the turn, whether the creature wants to move or
+  not. Swim Speeds and the rules for fighting under water aren't applied.
+- What the wind does to flames and gas is told, not played.
+- Outside a fight the turns follow the campaign's clock. Turns that pass while something else
+  takes time don't happen. A Deafened character stays so for the whole minute, even if the
+  caster stops earlier, and nobody else is recorded as Deafened.
+- Careful, Empowered and Heightened Spell are refused.
+
+Tests: `storm_spells_test.go` in `internal/rules/srd521`, `storm_test.go` in
+`internal/combat`, and `storm_spells_integration_test.go`.
+
 ## Mass Heal, Regenerate, the Resurrections and Reincarnate
 
 - **Mass Heal** shares 700 Hit Points in the order the creatures are chosen:
@@ -1403,7 +1458,8 @@ Seven spells that decide where a creature is or what it does
 (#2153 and #2156; #2349 F07 and F09). Source: SRD 5.2.1 PDF pp. 112, 114,
 117, 119, 125, 139 and 148, CC-BY-4.0; the restrictions are Edda adaptations. All
 seven are
-**encounter only** and take the creatures of the active encounter. Code:
+**encounter only** and take the creatures of the active encounter, except that Heat
+Metal can heat [any metal object](#heat-metal-on-any-object) outside a fight too. Code:
 `save_spells.go` in `internal/rules/srd521`, `internal/combat`, `internal/game`
 and `internal/engine`.
 
@@ -1414,7 +1470,7 @@ and `internal/engine`.
 | Divine Word (7, Cleric) | A Bonus Action, any number of creatures. A creature that fails suffers the row of the SRD's table for its current Hit Points. A Celestial, an Elemental, a Fey or a Fiend that fails also leaves the encounter. |
 | Contagion (5, Cleric, Druid) | The option is the ability whose saves have Disadvantage while the creature is Poisoned: `contagion:wisdom`. It saves again at the end of each of its turns until it has three successes or three failures. |
 | Compulsion (4, Bard) | Any number of creatures. `compulsion:compel-away` and `compulsion:compel-toward` are the Bonus Action that names the direction. `compulsion:compel-aside` sends them to one side, which takes a creature farther off as it goes, by the Pythagorean theorem to the nearest 5 feet. Each Charmed creature moves that way on its next turn, saves again and takes the rest of its turn; it can't attack the caster. |
-| Heat Metal (2, Bard, Druid) | `heat-metal:heat-weapon` or `heat-metal:heat-armor`; `heat-metal:repeat` deals the damage again for a Bonus Action and no slot. A creature that takes the damage saves or drops the weapon. One that keeps the metal has Disadvantage on attack rolls and ability checks until the caster's next turn starts. |
+| Heat Metal (2, Bard, Druid) | `heat-metal:heat-weapon` or `heat-metal:heat-armor`; `heat-metal:repeat` deals the damage again for a Bonus Action and no slot. A creature that takes the damage saves or drops the weapon. One that keeps the metal has Disadvantage on attack rolls and ability checks until the caster's next turn starts. `heat-metal:heat-object` heats [anything else made of metal](#heat-metal-on-any-object). |
 | Calm Emotions (2, Bard, Cleric) | A ruled area (`srd521_spell_areas`). A foe that fails is Indifferent and stands down until it takes damage or sees an ally take damage. The caster and the Humanoid allies in the area are Immune to Charmed and Frightened, and ones they have are suppressed. The form of the area asks which creatures get the other effect of the two. An ally that is Indifferent stands down too; how an Indifferent caster shows it is up to the player. `calm-emotions:calm-ward` is the same cast around the caster, for its own side only, and needs no area. |
 
 A creature that leaves for its own plane is not defeated: it gives no
@@ -1427,15 +1483,42 @@ condition early, so the save never comes up.
 
 **Not modelled.**
 
-- Heat Metal: an object that isn't a metal weapon or armor in the creature's
-  stat block. A Shield, and a weapon with a wooden shaft or stock, are left
-  out. A creature picks a dropped weapon up again as its turn starts.
+- `heat-metal:heat-weapon` and `heat-metal:heat-armor` leave out a Shield, and a
+  weapon with a wooden shaft or stock. Heat those as an object. A creature picks
+  a dropped weapon up again as its turn starts.
 - Calm Emotions: calming a creature that isn't in the encounter.
 - Banishment: a Sorcerer's Heightened, Extended and Twinned Spell. The preview
   refuses them.
 
 Tests: `save_spells_test.go` in `internal/rules/srd521` and `internal/combat`,
 and `save_spells_integration_test.go`.
+
+### Heat Metal on any object
+
+`heat-metal:heat-object` (#2349 F09) heats one manufactured metal object that the caster can
+see within 60 feet, in a fight or outside one: a gate, a chain, a creature's shield or a
+character's own armor. Code: `heat_object.go` in `internal/game` and `internal/engine`.
+
+- The player names the object. The storyteller says whether the spell can heat it, who is in
+  contact with it, who of them holds it and can let go, and who holds or wears it and can't
+  be rid of it at once.
+- Everybody in contact with it takes the same 2d8 Fire damage, and 1d8 more for each slot
+  level above 2. The caster can be one of them, and can lose its Concentration that way.
+- Whoever takes the damage and can let go makes a Constitution save or drops the object. One
+  that keeps it, or can't be rid of it, has Disadvantage on attack rolls and ability checks
+  until the start of the caster's next turn. That goes for a player character too.
+- `heat-metal:repeat` burns those who still touch the object. The storyteller can say again
+  who that is and whether the object is still within 60 feet. In a fight it is a Bonus Action
+  on a later turn. Outside one it takes 6 seconds, and there is time for nine of them.
+
+Limits:
+
+- Edda keeps the names of those in contact and nothing else about the object. A weapon that a
+  creature drops this way stays in its attacks, so use `heat-metal:heat-weapon` for a weapon
+  in its stat block. A character's own item stays equipped.
+- Outside a fight the Disadvantage is told, not applied.
+
+Tests: `heat_object_test.go` in `internal/game` and `heat_object_integration_test.go`.
 
 ## Story spells
 

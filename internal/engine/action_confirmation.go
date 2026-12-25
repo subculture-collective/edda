@@ -420,6 +420,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		encounter.SetClock(prepared.Clock)
 	}
 	startedActive := encounter != nil && encounter.Status == "active"
+	if startedActive && sheet != nil {
+		sheet.Seared = encounter.Seared(pc.ID)
+	}
 	raging := encounter != nil && encounter.PlayerRage() != nil
 	// A zone, Sleep or hail follows the caster's Concentration and rulings.
 	if startedActive && request.Intent.Kind != combat.EncounterStart {

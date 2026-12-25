@@ -128,6 +128,7 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	delete(stats, "srd521_dream_ruling")
 	delete(stats, "srd521_ward_spring")
 	delete(stats, "srd521_ground_ruling")
+	delete(stats, "srd521_heat_ruling")
 	delete(stats, game.WardDaysKey)
 	// The records of creatures that a spell holds have their saving throws.
 	delete(stats, game.StoryMagicKey)

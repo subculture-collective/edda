@@ -72,6 +72,19 @@ func TestHeatMetalOnTheEncounter(t *testing.T) {
 	}
 }
 
+// A character that keeps the red-hot metal attacks with Disadvantage.
+func TestSearedPlayerAttacksWithDisadvantage(t *testing.T) {
+	e, p, _ := meleeEncounter(t, 30)
+	before, _, err := e.PlayerAttack()
+	if err != nil || slices.Contains(before.Disadvantage, srd521.SearedDisadvantage) {
+		t.Fatalf("%+v %v", before, err)
+	}
+	e.AddTurnEffect(TurnEffect{ID: "cast-1:seared", Kind: TurnEffectSeared, Spell: srd521.HeatMetalSpell, CasterID: p, TargetID: p}, 1)
+	if seared, sources, err := e.PlayerAttack(); err != nil || !slices.Contains(seared.Disadvantage, srd521.SearedDisadvantage) || !slices.Contains(sources, srd521.SourceID(srd521.HeatMetalSpell)) {
+		t.Fatalf("%+v %v %v", seared, sources, err)
+	}
+}
+
 func TestCalmSuppressesCharmedAndFrightened(t *testing.T) {
 	e, p, n := meleeEncounter(t, 30)
 	addInstance(t, player(e), srd521.ConditionInstance{ID: "scare", Condition: srd521.ConditionFrightened, Creator: n.String()})

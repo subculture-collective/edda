@@ -284,7 +284,7 @@ func (a AreaSpell) SizeAt(spellLevel, slot int) int {
 // IsCircleSpell reports a spell this file owns, or an item power, which works
 // like one.
 func IsCircleSpell(id string) bool {
-	return IsItemPower(id) || !IsArcaneUtility(id) && slices.ContainsFunc(slices.Concat(circleSpells, arcaneWave2Spells, arcaneWave3Spells, warlockAreaSpells, bardAreaSpells, coverageAreaSpells, coverage2AttackSpells, coverage2AreaSpells, coverage3AreaSpells, coverage4AttackSpells, coverage4AreaSpells, coverage6AreaSpells, coverage7AreaSpells, waitingSpells, gravitySpells, windSpells, movingSpells, conjuredSpirits, quakeSpells, listCircleSpells, saveSpells, heldContracts), func(s CohortSpell) bool { return s.ID == id })
+	return IsItemPower(id) || !IsArcaneUtility(id) && slices.ContainsFunc(slices.Concat(circleSpells, arcaneWave2Spells, arcaneWave3Spells, warlockAreaSpells, bardAreaSpells, coverageAreaSpells, coverage2AttackSpells, coverage2AreaSpells, coverage3AreaSpells, coverage4AttackSpells, coverage4AreaSpells, coverage6AreaSpells, coverage7AreaSpells, waitingSpells, gravitySpells, windSpells, movingSpells, conjuredSpirits, quakeSpells, stormSpells, listCircleSpells, saveSpells, heldContracts), func(s CohortSpell) bool { return s.ID == id })
 }
 
 // SourceID is a spell's source ID, or that of the item whose power it is.
@@ -384,6 +384,11 @@ type DamageRoll struct {
 // RollAreaDamage rolls an area spell's damage once, for a caster of total
 // level casting with slot (0 for a cantrip).
 func RollAreaDamage(spell CohortSpell, level, slot int, dice Dice) ([]DamageRoll, error) {
+	return RollAreaDamageWith(spell, level, slot, 0, dice)
+}
+
+// RollAreaDamageWith is RollAreaDamage with extra dice of the first damage type.
+func RollAreaDamageWith(spell CohortSpell, level, slot, extra int, dice Dice) ([]DamageRoll, error) {
 	area, ok := AreaSpellByID(spell.ID)
 	if !ok || len(area.Damage) == 0 || (spell.Level == 0) != (slot == 0) || (slot != 0 && (slot < spell.Level || slot > 9)) {
 		return nil, fmt.Errorf("unsupported area damage")
@@ -395,6 +400,9 @@ func RollAreaDamage(spell CohortSpell, level, slot int, dice Dice) ([]DamageRoll
 			count *= CantripTier(level)
 		} else if (i == 0 || area.SlotAll) && !area.Fixed {
 			count += (slot - spell.Level) * max(1, area.SlotDice)
+		}
+		if i == 0 {
+			count += extra
 		}
 		rolls, total, _, err := RollSpellDamage(count, d.Sides, d.Type, dice)
 		if err != nil {
@@ -685,6 +693,12 @@ type AreaCast struct {
 	// that explodes later: whom it spares, and its damage type.
 	Careful []string `json:"careful,omitempty"`
 	Type    string   `json:"type,omitempty"`
+	// Storm marks a Call Lightning that took control of a storm that was already there:
+	// each bolt deals StormBonusDice more dice.
+	Storm bool `json:"storm,omitempty"`
+	// Heat is the object a Heat Metal keeps red-hot. It is nil when the metal belongs to
+	// a creature of the fight, which keeps it then.
+	Heat *HeatedObject `json:"heat,omitempty"`
 }
 
 // AreaSaveReceipt is the public account of one later save a zone or Sleep

@@ -1649,6 +1649,10 @@ func (e *Encounter) PlayerAttackFrom(distance int) (srd521.IncomingAttack, []str
 		facts.Disadvantage = append(facts.Disadvantage, reason)
 		facts.SourceIDs = append(facts.SourceIDs, DodgeSource)
 	}
+	if e.Seared(e.player().ID) {
+		facts.Disadvantage = append(facts.Disadvantage, srd521.SearedDisadvantage)
+		facts.SourceIDs = append(facts.SourceIDs, srd521.SourceID(srd521.HeatMetalSpell))
+	}
 	if reason := e.vexAdvantage(e.npc().ID); reason != "" {
 		facts.Advantage = append(facts.Advantage, reason)
 		facts.SourceIDs = append(facts.SourceIDs, srd521.MasterySource(srd521.MasteryVex))

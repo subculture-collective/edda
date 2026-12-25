@@ -171,6 +171,9 @@ type AreaRuling struct {
 	// Quake is what an Earthquake shakes besides creatures, and where its fissures open.
 	// No other spell states it.
 	Quake *QuakeRuling `json:"quake,omitempty"`
+	// Storm is what the spells that bring a storm or a wave need besides. No other spell
+	// states it.
+	Storm *StormRuling `json:"storm,omitempty"`
 	// Bright and Dim are the creatures farther than 5 feet from a Flaming Sphere that its
 	// light reaches. No other spell states them.
 	Bright []uuid.UUID `json:"bright_ids,omitempty"`
@@ -226,7 +229,7 @@ func ReadAreaRuling(stats []byte, location *uuid.UUID, spell srd521.CohortSpell,
 	if spell.ID == srd521.EarthquakeSpell {
 		keys = append(keys, "quake")
 	}
-	if !exactFieldsWith(raw, keys, "pose", "sleepless_ids", "near_ids", fieldFlames, "bright_ids", "dim_ids", fieldWater, "swimming_ids", "healed_ids", "calmed_ids") || json.Unmarshal(raw, &r) != nil || (spell.ID == srd521.WebSpell && !slices.Contains([]string{srd521.WebAnchored, srd521.WebSurface, srd521.WebUnanchored}, r.Anchor)) || (spell.ID == srd521.WindWallSpell && (r.Grounded == nil || !*r.Grounded)) {
+	if !exactFieldsWith(raw, keys, "pose", "sleepless_ids", "near_ids", fieldFlames, "bright_ids", "dim_ids", fieldWater, "swimming_ids", "healed_ids", "calmed_ids", "storm") || json.Unmarshal(raw, &r) != nil || (spell.ID == srd521.WebSpell && !slices.Contains([]string{srd521.WebAnchored, srd521.WebSurface, srd521.WebUnanchored}, r.Anchor)) || (spell.ID == srd521.WindWallSpell && (r.Grounded == nil || !*r.Grounded)) {
 		return r, false
 	}
 	reach := spell.RangeFeet
@@ -280,7 +283,7 @@ func ReadAreaRuling(stats []byte, location *uuid.UUID, spell srd521.CohortSpell,
 	if spell.ID == srd521.ReverseGravitySpell && (r.Top == nil || *r.Top < 1 || *r.Top > srd521.ReverseGravityHeight || slices.ContainsFunc(r.Near, func(id uuid.UUID) bool { return !slices.Contains(r.Creatures, id) })) {
 		return r, false
 	}
-	if spell.ID == srd521.EarthquakeSpell && !r.Quake.valid(r.Creatures) {
+	if spell.ID == srd521.EarthquakeSpell && !r.Quake.valid(r.Creatures) || !r.Storm.valid(spell.ID, r.Creatures) {
 		return r, false
 	}
 	return r, true
@@ -680,7 +683,7 @@ func readCohortArea(ctx context.Context, database statedb.DBTX, campaign domain.
 	}
 	ruling, ok := ReadAreaRuling(pc.Stats, pc.CurrentLocationID, spell, slot)
 	// A cloud starts within range, however far it has rolled since.
-	ok = ok && (area.FromCaster || *ruling.Distance <= spell.RangeFeet)
+	ok = ok && (area.FromCaster || *ruling.Distance <= spell.RangeFeet) && !ruling.spent()
 	if !ok || !ruling.Stands(pc.CurrentLocationID, enc) {
 		derived, reason, err := ruledFightArea(ctx, database, campaign.ID, pc, spell, slot)
 		if err != nil || reason != "" {
@@ -876,6 +879,8 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 		return prepareGlobe(ctx, database, campaign, pc, plan, casting, now, lock)
 	case srd521.MovesArea(choice):
 		return prepareAreaMove(ctx, database, campaign, pc, plan, casting, now, lock)
+	case choice == srd521.NextTurn:
+		return prepareNextTurn(ctx, database, campaign, pc, plan, casting, now, lock)
 	case spell.ID == srd521.DragonsBreathSpell && choice != srd521.CohortRepeat:
 		// The recipient must be a willing character the caster can touch. It
 		// uses its own later Magic action while the caster concentrates.
@@ -1131,6 +1136,8 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 			}
 			plan.Targets = append(plan.Targets, contacts...)
 		}
+	case choice == srd521.HeatObject, spell.ID == srd521.HeatMetalSpell && choice == srd521.CohortRepeat && casting.SpellCohort.Area.Heat != nil:
+		return prepareHeatObject(ctx, database, campaign, pc, plan, casting, now, sees, lock)
 	case spell.ID == srd521.HeatMetalSpell:
 		return prepareHeatMetal(ctx, database, campaign, pc, plan, casting, ranged, sees, lock)
 	case choice == srd521.CalmWard:
@@ -1174,12 +1181,19 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 				return reason, err
 			}
 		}
+		if spell.ID == srd521.CallLightningSpell {
+			if choice == srd521.CohortRepeat {
+				plan.Storm = casting.SpellCohort.Area.Storm
+			} else if plan.Storm, reason, err = underStorm(ctx, database, campaign.ID, pc.CurrentLocationID, plan.Area.Ruling); reason != "" || err != nil {
+				return reason, err
+			}
+		}
 		switch {
-		case restrains(spell.ID) && slices.ContainsFunc(plan.Area.Creatures, func(t CohortTarget) bool {
+		case (restrains(spell.ID) || spell.ID == srd521.TsunamiSpell) && slices.ContainsFunc(plan.Area.Creatures, func(t CohortTarget) bool {
 			return t.Kind == "creature" && t.Defense.Strength == nil
 		}):
-			// Entangle and Black Tentacles read a Strength saving throw; a creature without a
-			// ruled modifier would be spared by a guess.
+			// Entangle, Black Tentacles and Tsunami read a Strength saving throw; a creature
+			// without a ruled modifier would be spared by a guess.
 			return unresolvedArea, nil
 		case spell.ID == srd521.ZoneOfTruthSpell && slices.ContainsFunc(plan.Area.Creatures, func(t CohortTarget) bool {
 			return t.Kind == "creature" && t.Defense.Charisma == nil
@@ -1391,6 +1405,8 @@ func circleExcluded(plan *CohortPlan, encounter *combat.Encounter, pc domain.Pla
 	switch {
 	case plan.Globe != nil || plan.Choice == srd521.HoldGlobe:
 		return false // Read from the encounter: the caster, or an ally beside it.
+	case plan.Heat != nil:
+		return false // The storyteller says who is in contact with the object.
 	case plan.Choice == srd521.CohortShake || plan.Choice == srd521.CohortDisperse || srd521.Compels(plan.Choice):
 		return t.ID != pc.ID
 	case plan.Choice == srd521.CalmWard:

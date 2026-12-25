@@ -376,6 +376,11 @@ func ResolveCheck(sheet *CharacterSheet, check Check, difficulty Difficulty, dic
 		receipt.DisadvantageFrom = append(receipt.DisadvantageFrom, "Reduce")
 		receipt.SourceIDs = append(receipt.SourceIDs, EnlargeSource)
 	}
+	if sheet.Seared && check.Kind == AbilityCheck {
+		check.Disadvantage = true
+		receipt.DisadvantageFrom = append(receipt.DisadvantageFrom, SearedDisadvantage)
+		receipt.SourceIDs = append(receipt.SourceIDs, SourceID(HeatMetalSpell))
+	}
 	count := 1
 	if check.Advantage || check.Disadvantage {
 		receipt.SourceIDs = append(receipt.SourceIDs, prefix+"d20-tests/advantage-disadvantage")
