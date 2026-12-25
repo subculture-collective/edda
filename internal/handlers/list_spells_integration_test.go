@@ -4,6 +4,7 @@ package handlers_test
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -254,6 +255,60 @@ func TestIntegrationDissonantWhispers(t *testing.T) {
 		t.Fatalf("failed: %+v at %d", failed, e.encounter().DistanceTo(rival))
 	}
 	e.wantHP(rival, "179")
+}
+
+// A creature that flees from the whispers provokes the caster's Opportunity
+// Attack, on the caster's own turn, which goes on afterwards.
+func TestIntegrationDissonantWhispersOpportunityAttack(t *testing.T) {
+	for _, decline := range []bool{false, true} {
+		e, rival := newListSpellEnv(t, "Whispers and a sword", srd521.DissonantWhispersSpell)
+		sword := e.rangerWeapon("shortsword", "Shortsword")
+		cast := e.cast(srd521.DissonantWhispersSpell, 1, rival)
+		if enc := e.encounter(); !enc.WhispersPending() || enc.DistanceTo(rival) != 5 || !strings.HasSuffix(cast.Results[0].Outcome, "it uses its Reaction to flee from you") {
+			t.Fatalf("no decision: %+v", cast.Results)
+		}
+		if p := e.prepare(game.ActionIntent{ActorID: e.mira, Kind: combat.EncounterEndTurn}); p.Available {
+			t.Fatal("the turn ended before the decision")
+		}
+		react := game.ActionIntent{ActorID: e.mira, Kind: combat.EncounterReact, EntryID: sword.String()}
+		p := e.prepare(react)
+		if !p.Available || !strings.Contains(e.encode(p.Options), "before the creature flees from your Dissonant Whispers") {
+			t.Fatalf("offer: %+v", p)
+		}
+		want := "191"
+		var text string
+		if decline {
+			text = e.action(combat.EncounterDecline).Narrative
+		} else {
+			e.dice.queue = []int{15, 4}
+			attack := receiptAs[srd521.AttackReceipt](t, e.confirm(e.request(react, rival)))
+			if want = strconv.Itoa(191 - attack.Damage); attack.Outcome != "hit" || attack.Damage == 0 {
+				t.Fatalf("attack: %+v", attack)
+			}
+		}
+		enc := e.encounter()
+		if enc.DistanceTo(rival) != 35 || enc.WhispersPending() || !enc.Active().Player || enc.Round != 1 || !enc.Budget.BonusAction || enc.Budget.Action || enc.Reaction.Available != decline || !e.actorOf(rival).ReactionSpent {
+			t.Fatalf("afterwards at %d, %+v %+v: %s", enc.DistanceTo(rival), enc.Budget, enc.Reaction, text)
+		}
+		if decline && !strings.Contains(text, "Rival uses its Reaction to move 30 feet away from you.") {
+			t.Fatal(text)
+		}
+		e.wantHP(rival, want)
+	}
+}
+
+// The one it flees from is aimed at, though the caster fights another as well.
+func TestIntegrationDissonantWhispersAmongSeveral(t *testing.T) {
+	e, pair := startSavePair(t, "Whispers to one of two", srd521.FoeSkeleton, 5, srd521.DissonantWhispersSpell)
+	e.rangerWeapon("shortsword", "Shortsword")
+	e.cast(srd521.DissonantWhispersSpell, 1, pair[1])
+	if enc := e.encounter(); !enc.WhispersPending() || enc.Reaction.Pending.TargetID != pair[1] || enc.DistanceTo(pair[1]) != 5 {
+		t.Fatalf("no decision: %+v", enc.Reaction)
+	}
+	e.action(combat.EncounterDecline)
+	if enc := e.encounter(); enc.DistanceTo(pair[0]) != 5 || enc.DistanceTo(pair[1]) != 35 || e.actorOf(pair[0]).ReactionSpent {
+		t.Fatalf("at %d and %d", enc.DistanceTo(pair[0]), enc.DistanceTo(pair[1]))
+	}
 }
 
 func TestIntegrationSuggestions(t *testing.T) {

@@ -88,6 +88,8 @@ func TestTUIFight(t *testing.T) {
 		"/fight large-form end":                           {Kind: combat.EncounterLargeForm, EntryID: "end"},
 		"/fight mist end":                                 {Kind: srd521.EndGaseousForm},
 		"/fight shape end":                                {Kind: srd521.EndAnimalShape},
+		"/fight cloud turn":                               {Kind: srd521.WindWalkTurn},
+		"/fight cloud turn all":                           {Kind: srd521.WindWalkTurn, EntryID: "all"},
 		"/fight stones-endurance":                         {Kind: combat.EncounterStonesEndurance},
 		"/fight storms-thunder":                           {Kind: combat.EncounterStormsThunder},
 		"/fight hide":                                     {Kind: combat.EncounterHide},

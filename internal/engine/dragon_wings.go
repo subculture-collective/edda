@@ -97,7 +97,7 @@ func flyingSpeed(walk, flight int, mist bool) (speed, walkBeforeFlight int) {
 }
 
 // flightFeet is the greatest Fly Speed a character has from a Fly spell, a flying
-// item it uses or Dragon Wings, or 0. A Potion of Flying gives no more than the
+// item it uses, Wind Walk or Dragon Wings, or 0. A Potion of Flying gives no more than the
 // character's own Speed, so it changes no budget. mist reports Gaseous Form, whose
 // own Fly Speed replaces every other way to move.
 func flightFeet(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, sheet *srd521.CharacterSheet, stats []byte, now int) (flight int, mist bool, err error) {
@@ -125,6 +125,9 @@ func flightFeet(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, s
 	}
 	if shape := srd521.PolymorphShape(envelope.Build); shape != nil {
 		flight = max(flight, shape.Monster.Speeds["fly"])
+	}
+	if srd521.WindWalkOn(stats, now).IsCloud(now) {
+		flight = max(flight, srd521.WindWalkFlyFeet)
 	}
 	if flight > 0 {
 		flight += largeFormFeet(stats, now)

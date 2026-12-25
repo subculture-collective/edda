@@ -28,11 +28,19 @@ type grip struct {
 
 // heldGrip starts the record of a casting.
 func heldGrip(plan *game.CohortPlan, caster, cast uuid.UUID, slot, dc, now int) *grip {
-	g := &grip{caster: caster, StoryMagic: game.StoryMagic{Cast: cast, Spell: plan.Spell.ID, Choice: plan.Choice, Slot: slot, At: now, DC: dc, What: heldWords(plan), Order: heldOrder(plan)}}
+	g := &grip{caster: caster, StoryMagic: game.StoryMagic{Cast: cast, Spell: plan.Spell.ID, Choice: heldChoice(plan), Slot: slot, At: now, DC: dc, What: heldWords(plan), Order: heldOrder(plan)}}
 	if plan.Spell.Concentration == 0 && !g.Contract().Dispelled {
 		g.Until = now + srd521.AfflictionSeconds(plan.Spell.ID, slot)
 	}
 	return g
+}
+
+// heldChoice is the caster's choice, or what a phantasm does to the creature.
+func heldChoice(plan *game.CohortPlan) string {
+	if plan.Spell.ID == srd521.PhantasmalForceSpell && plan.Held != nil {
+		return plan.Held.Harm
+	}
+	return plan.Choice
 }
 
 // heldWords are what the caster suggested or did to a memory, or "".
@@ -130,7 +138,7 @@ func materializeHeld(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, encount
 			m := &h.Magic[i]
 			a, ok := srd521.AfflictionByID(m.Spell)
 			instance, valid := srd521.AfflictionInstance(m.Spell, m.Choice, m.Cast.String(), h.Caster.String())
-			if !ok || !valid || len(m.Held) == 0 || !m.Live(h.Concentration, now) {
+			if !ok || !valid && m.Spell != srd521.PhantasmalForceSpell || len(m.Held) == 0 || !m.Live(h.Concentration, now) {
 				continue
 			}
 			until := m.Until
@@ -146,12 +154,14 @@ func materializeHeld(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, encount
 				}
 				// Unconscious requires Prone.
 				actor.Prone = actor.Prone || instance.Condition == srd521.ConditionUnconscious
-				applied, err := ApplyConditionInstance(ctx, tx, campaign, one.ID, encounter, instance, dice)
-				if err != nil {
-					return err
-				}
-				if !applied.Applied {
-					continue
+				if valid {
+					applied, err := ApplyConditionInstance(ctx, tx, campaign, one.ID, encounter, instance, dice)
+					if err != nil {
+						return err
+					}
+					if !applied.Applied {
+						continue
+					}
 				}
 				record := combat.Affliction{CastID: m.Cast.String(), Spell: m.Spell, CasterID: h.Caster, TargetID: one.ID, InstanceID: instance.ID, Source: a.Source, DC: m.DC, DamageEnds: a.DamageEnds, Concentration: a.Concentration, Order: m.Order, Choice: m.Choice, What: m.What, SaveModifier: one.Save, Persistent: m.Contract().Dispelled, Slot: m.Slot}
 				if a.DamageSave {
@@ -199,7 +209,7 @@ func carryHeld(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, encounter *co
 		if i < 0 {
 			spell, _ := srd521.HeldSpellByID(a.Spell)
 			g := &grip{caster: a.CasterID, StoryMagic: game.StoryMagic{Cast: cast, Spell: a.Spell, Choice: a.Choice, Slot: a.Slot, At: now, DC: a.DC, What: a.What}}
-			if srd521.Suggested(a.Order) {
+			if srd521.Suggested(a.Order) || a.Order == srd521.PhantasmStudied {
 				g.Order = a.Order
 			}
 			if spell.Concentration == 0 && !spell.Dispelled {

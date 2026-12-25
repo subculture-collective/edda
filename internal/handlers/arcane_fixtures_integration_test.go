@@ -357,7 +357,7 @@ func TestIntegrationWizardChangesSpellsAsALongRestFinishes(t *testing.T) {
 	swap := srd521.LongRestEntry("", srd521.LongRestChoices{Prepare: []string{"shield", "sleep"}, Drop: "acid-splash", Add: "fire-bolt"})
 	for reason, entry := range map[string]string{
 		"a spell outside the book": srd521.LongRestEntry("", srd521.LongRestChoices{Prepare: []string{"shield", "fireball"}}),
-		"a cantrip off the list":   srd521.LongRestEntry("", srd521.LongRestChoices{Drop: "acid-splash", Add: "phantasmal-force"}),
+		"a cantrip off the list":   srd521.LongRestEntry("", srd521.LongRestChoices{Drop: "acid-splash", Add: "aid"}),
 		"a stopped rest":           "stopped-after-3+prepare=shield",
 		"a bad spelling":           "+prepare=shield,,sleep",
 	} {

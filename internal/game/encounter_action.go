@@ -199,6 +199,11 @@ func PrepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 	}
 	if held == "" {
+		if held, err = cloudGate(ctx, database, campaign.ID, pc, intent, result); err != nil {
+			return nil, err
+		}
+	}
+	if held == "" {
 		if held, err = etherealGate(ctx, database, campaign.ID, pc, intent, result); err != nil {
 			return nil, err
 		}
@@ -563,6 +568,9 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	}
 	if intent.Kind == srd521.EndGaseousForm {
 		return prepareEndGaseousForm(ctx, database, campaign, pc, intent)
+	}
+	if intent.Kind == srd521.WindWalkTurn {
+		return prepareWindWalkTurn(ctx, database, campaign, pc, intent)
 	}
 	if intent.Kind == srd521.EndAnimalShape {
 		return prepareEndAnimalShape(ctx, database, campaign, pc, intent)
@@ -1347,10 +1355,13 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			return unavailable("Choose or decline the pending reaction before continuing.")
 		}
 		trigger := encounter.Reaction.Pending
-		if intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || encounter.Active().Player || encounter.Active().ID != trigger.TargetID {
+		if intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || !trigger.Whispers && encounter.Active().ID != trigger.TargetID {
 			return unavailable("This reaction trigger is unavailable.")
 		}
 		p.Options = []string{"Opportunity attack before the visible foe leaves your reach. Declining spends no reaction. The NPC withdrawal then resumes."}
+		if trigger.Whispers {
+			p.Options = []string{"Opportunity attack before the creature flees from your Dissonant Whispers. Declining spends no reaction. The creature then flees, and your turn goes on."}
+		}
 		p.CostStatus = "encounter"
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/combat/opportunity-attacks", "srd-5.2.1:content/combat/reactions")
 		if intent.Kind == combat.EncounterDecline {
@@ -2147,7 +2158,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 // forecastEmanation previews the Spirit Guardians saves and halved movement of
 // one confirmed encounter action.
 func forecastEmanation(ctx context.Context, database statedb.DBTX, result *StoredAction, encounter *combat.Encounter, intent ActionIntent) error {
-	if encounter.Emanation == nil {
+	if encounter.Emanation == nil || encounter.WhispersPending() {
 		return nil
 	}
 	forecast := emanationForecast{database: database, members: result.encounterMembers, preview: result.Preview}

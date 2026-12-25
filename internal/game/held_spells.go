@@ -1,6 +1,7 @@
 package game
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -23,11 +24,18 @@ const (
 	// suggestion in the player's own words.
 	heldGoes  = "goes"
 	heldStays = "stays"
+
+	// What a creature does on its turns, if there is a fight, about a phantasm
+	// that it perceives, and what a harmless phantasm does to it.
+	phantasmStudies = "studies"
+	phantasmFights  = "fights"
+	phantasmSafe    = "harmless"
 )
 
 func init() {
 	cohortRules[srd521.ModifyMemorySpell] = "A creature you can see within 30 feet makes a Wisdom saving throw, with Advantage while you fight it. On a failure you change what it remembers of an event of the last 24 hours that lasted no more than 10 minutes: make it forget the event, let it recall it with perfect clarity, change its details, or give it a memory of an event that never happened. A slot of level 6 reaches back 7 days, level 7 30 days, level 8 365 days and level 9 any time. The storyteller says whether the memory can take root. In a fight it is Charmed and Incapacitated while you concentrate, up to 1 minute, and the memory takes hold when you end your concentration on a later turn; damage to it, or another spell cast on it, ends the spell and changes nothing. Remove Curse or Greater Restoration restores the true memory."
-	cohortEncounterSpells = append(cohortEncounterSpells, srd521.ModifyMemorySpell)
+	cohortRules[srd521.PhantasmalForceSpell] = "A creature you can see within 60 feet makes an Intelligence saving throw. On a failure it perceives an object, a creature or some other phenomenon that you describe and that nobody else perceives, no larger than a 10-foot Cube, and takes it for real while you concentrate, up to 1 minute. A dangerous phantasm deals 2d8 Psychic damage to the creature now and as each of your turns starts, while the creature is in it or within 5 feet of it. The creature can take a Study action to examine it: an Intelligence (Investigation) check against your spell save DC that succeeds ends the spell. The storyteller says whether the phantasm is dangerous, whether the creature can get away from it and whether the creature examines it."
+	cohortEncounterSpells = append(cohortEncounterSpells, srd521.ModifyMemorySpell, srd521.PhantasmalForceSpell)
 }
 
 // HeldOne is one creature a held spell has a grip on outside a fight. In a fight
@@ -190,19 +198,33 @@ type heldRuling struct {
 	What     string      `json:"what"`
 	Possible bool        `json:"possible"`
 	Why      string      `json:"why"`
-	// Does is what a creature that follows the suggestion does in a fight.
+	// Does is what a creature that follows the suggestion, or perceives the
+	// phantasm, does in a fight.
 	Does string `json:"does"`
+	// Harm is what a dangerous phantasm does to the creature.
+	Harm string `json:"harm,omitempty"`
 }
 
 // Order is the order a creature follows on its turns in a fight.
 func (r *heldRuling) Order() string {
 	switch {
+	case r != nil && r.Spell == srd521.PhantasmalForceSpell && r.Does == phantasmStudies:
+		return srd521.PhantasmStudied
 	case r == nil || !srd521.IsSuggestionSpell(r.Spell):
 		return ""
 	case r.Does == heldGoes:
 		return srd521.SuggestLeave
 	}
 	return srd521.SuggestWait
+}
+
+// heldAsked is the choice that the answer about a casting is for. Phantasmal Force
+// has none of its own: one cast with Spell Mastery asks the same.
+func heldAsked(spell srd521.CohortSpell, choice string) string {
+	if spell.ID == srd521.PhantasmalForceSpell {
+		return ""
+	}
+	return choice
 }
 
 func heldSlot(spell srd521.CohortSpell, slot int) int {
@@ -217,18 +239,22 @@ func readHeldRuling(stats []byte, location *uuid.UUID, spell srd521.CohortSpell,
 	var stored map[string]json.RawMessage
 	var r heldRuling
 	if location == nil || json.Unmarshal(stats, &stored) != nil ||
-		!exactFields(stored[heldRulingKey], "profile", "location_id", "spell", "choice", "slot", "who", "what", "possible", "why", "does") || json.Unmarshal(stored[heldRulingKey], &r) != nil {
+		!exactFieldsWith(stored[heldRulingKey], []string{"profile", "location_id", "spell", "choice", "slot", "who", "what", "possible", "why", "does"}, "harm") || json.Unmarshal(stored[heldRulingKey], &r) != nil {
 		return nil
 	}
-	if r.Profile != heldRulingProfile || r.Location != *location || r.Spell != spell.ID || r.Choice != choice || r.Slot != heldSlot(spell, slot) || r.What == "" || len(r.Who) == 0 ||
+	if r.Profile != heldRulingProfile || r.Location != *location || r.Spell != spell.ID || r.Choice != heldAsked(spell, choice) || r.Slot != heldSlot(spell, slot) || r.What == "" || len(r.Who) == 0 ||
 		choice == srd521.SuggestWords && !srd521.SuggestionValid(r.What) || r.Possible && srd521.IsSuggestionSpell(spell.ID) && r.Does != heldGoes && r.Does != heldStays {
+		return nil
+	}
+	if phantasm := spell.ID == srd521.PhantasmalForceSpell; r.Harm != "" && !(phantasm && r.Possible && srd521.PhantasmHurts(r.Harm)) || phantasm && r.Possible && r.Does != phantasmStudies && r.Does != phantasmFights {
 		return nil
 	}
 	return &r
 }
 
-// heldForm asks what a Suggestion says, or what Modify Memory does to a memory,
-// and whether that works on the creatures it is for.
+// heldForm asks what a Suggestion says, what Modify Memory does to a memory, what
+// ends an Imprisonment or what a phantasm is, and whether that works on the
+// creatures it is for.
 func (b *sceneBuilder) heldForm(s SceneSubject, spell srd521.CohortSpell) (*SceneForm, error) {
 	found, err := readCohortCreatures(b.ctx, b.db, b.campaign, b.pc, cohortNeeds{rangeFeet: spell.RangeFeet, visible: true}, b.lock)
 	if err != nil {
@@ -252,6 +278,17 @@ func (b *sceneBuilder) heldForm(s SceneSubject, spell srd521.CohortSpell) (*Scen
 	form := &SceneForm{Title: "What you suggest", Help: "Describe a course of activity. It must sound achievable and must not obviously deal damage to the creature or its allies. For example: “Fetch the key to the vault and give it to me.”", Fields: []SceneField{who, what, possible, why, does}}
 	slot := heldSlot(spell, s.SlotLevel)
 	switch spell.ID {
+	case srd521.PhantasmalForceSpell:
+		form.Title = "What the creature perceives"
+		form.Help = "Describe an object, a creature or some other phenomenon, no larger than a 10-foot Cube, and where it is. Only the creature you cast the spell on perceives it, with its sound, its temperature and whatever else belongs to it. A phantasm of something dangerous can hurt it. For example: “A cage of burning bars closes around it.”"
+		form.Fields[1].Label = "What it perceives, and where"
+		form.Fields[2].Label = "Is this one object, creature or other phenomenon, no larger than a 10-foot Cube, and can it be where the character puts it?"
+		harm := SceneField{ID: "harm", about: "what", When: &SceneWhen{Field: "possible", Option: yes}, Label: "If it were real, would it hurt the creature, which is in it or within 5 feet of it?", Kind: SceneOne, Options: []SceneOption{
+			{ID: phantasmSafe, Label: "No: it is harmless, or too far away"}, {ID: srd521.PhantasmStands, Label: "Yes, until the creature moves away from it"}, {ID: srd521.PhantasmHunts, Label: "Yes, and the creature can't get away: it follows it, or closes it in"}}}
+		form.Fields[4].Label = "What the creature does on its turns if there is a fight"
+		form.Fields[4].Options = []SceneOption{
+			{ID: phantasmStudies, Label: "It takes a Study action to examine it, until it knows it for an illusion"}, {ID: phantasmFights, Label: "It takes it for real and goes on fighting"}}
+		form.Fields = append(form.Fields, harm)
 	case srd521.ImprisonmentSpell:
 		form.Title = "What ends the Imprisonment"
 		form.Help = "Name something that somebody can see happen: an offering at the temple of your god, the rescue of your true love, the defeat of a certain monster. The spell ends when it happens."
@@ -292,6 +329,9 @@ func (b *sceneBuilder) heldForm(s SceneSubject, spell srd521.CohortSpell) (*Scen
 		if now.Does != "" {
 			form.Fields[4].Value = []string{now.Does}
 		}
+		if spell.ID == srd521.PhantasmalForceSpell && now.Possible {
+			form.Fields[5].Value = []string{cmp.Or(now.Harm, phantasmSafe)}
+		}
 	}
 	form.own = func(v SceneAnswers) error {
 		if s.Choice == srd521.SuggestWords && v.one("what") != "" && !srd521.SuggestionValid(v.one("what")) {
@@ -303,8 +343,8 @@ func (b *sceneBuilder) heldForm(s SceneSubject, spell srd521.CohortSpell) (*Scen
 		if err := form.own(v); err != nil {
 			return nil, err
 		}
-		return heldRuling{Profile: heldRulingProfile, Location: *b.pc.CurrentLocationID, Spell: spell.ID, Choice: s.Choice, Slot: slot, Who: v.ids("who"),
-			What: v.one("what"), Possible: v.one("possible") == yes, Why: v.one("why"), Does: v.one("does")}, nil
+		return heldRuling{Profile: heldRulingProfile, Location: *b.pc.CurrentLocationID, Spell: spell.ID, Choice: heldAsked(spell, s.Choice), Slot: slot, Who: v.ids("who"),
+			What: v.one("what"), Possible: v.one("possible") == yes, Why: v.one("why"), Does: v.one("does"), Harm: strings.TrimPrefix(v.one("harm"), phantasmSafe)}, nil
 	})
 	settled := form.answer
 	form.answer = func(v SceneAnswers) (*SceneRuling, error) {
@@ -313,6 +353,10 @@ func (b *sceneBuilder) heldForm(s SceneSubject, spell srd521.CohortSpell) (*Scen
 			return nil, err
 		}
 		ruling.Text = "The GM ruled that " + spell.Label + " can do this: “" + v.one("what") + "”."
+		ruling.Text += map[string]string{
+			srd521.PhantasmStands: " It hurts the creature until the creature moves away from it.",
+			srd521.PhantasmHunts:  " It hurts the creature, which can't get away from it.",
+		}[v.one("harm")]
 		if v.one("possible") == no {
 			ruling.Text = "The GM ruled that " + spell.Label + " can't do this: “" + v.one("what") + "”. " + sentence(v.one("why"))
 		}
@@ -340,6 +384,9 @@ func prepareHeld(pc domain.PlayerCharacter, plan *CohortPlan, slot int, fight bo
 		if spell.ID == srd521.ImprisonmentSpell {
 			return "Say whom you imprison and what ends the spell, and ask the storyteller whether that can happen."
 		}
+		if spell.ID == srd521.PhantasmalForceSpell {
+			return "Say whom you deceive and what it perceives, and ask the storyteller whether that can be."
+		}
 		return "Say what you suggest and to whom, and ask the storyteller whether it can work."
 	}
 	if !plan.Held.Possible {
@@ -357,6 +404,11 @@ func (r *heldRuling) said() string {
 		return "The memory: “" + r.What + "”."
 	case r.Spell == srd521.ImprisonmentSpell:
 		return "What ends it: “" + r.What + "”."
+	case r.Spell == srd521.PhantasmalForceSpell:
+		return "What it perceives: “" + r.What + "”." + map[string]string{
+			srd521.PhantasmStands: " It deals 2d8 Psychic damage now and as each of your turns starts, until the creature moves away from it.",
+			srd521.PhantasmHunts:  " It deals 2d8 Psychic damage now and as each of your turns starts.",
+		}[r.Harm]
 	}
 	return "You suggest: “" + r.What + "”."
 }

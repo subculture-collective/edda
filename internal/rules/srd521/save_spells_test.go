@@ -71,7 +71,18 @@ func TestSaveSpellChoices(t *testing.T) {
 			t.Errorf("%s needs a choice and has none", spell.ID)
 		}
 	}
+	if got := saveChoices(CompulsionSpell); len(got) != 3 || slices.ContainsFunc(got, func(c SpellChoice) bool { return !c.Slotless || !Compels(c.ID) }) || Compels(ContagionSpell) {
+		t.Errorf("Compulsion: %+v", got)
+	}
 	if got := saveChoices(ContagionSpell); len(got) != 6 || !slices.ContainsFunc(got, func(c SpellChoice) bool { return c.ID == "wisdom" }) {
 		t.Errorf("Contagion: %+v", got)
+	}
+}
+
+func TestAsideFeet(t *testing.T) {
+	for _, c := range []struct{ from, moved, want int }{{5, 0, 5}, {5, 5, 5}, {5, 10, 10}, {5, 30, 30}, {30, 5, 30}, {30, 15, 35}, {30, 30, 40}, {0, 20, 20}} {
+		if got := AsideFeet(c.from, c.moved); got != c.want {
+			t.Errorf("%d feet away and %d to one side: %d feet, want %d", c.from, c.moved, got, c.want)
+		}
 	}
 }

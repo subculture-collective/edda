@@ -201,6 +201,9 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 		form.Help += " The lights shine only on creatures that you can see, so leave out the others."
 		form.Fields = append([]SceneField{b.lightsField(known, creatures, ruling)}, form.Fields...)
 	}
+	if spell.ID == srd521.CalmEmotionsSpell {
+		form.Fields = append([]SceneField{b.calmField(known, creatures, ruling)}, form.Fields...)
+	}
 	if spell.ID == srd521.FreezingSphereSpell {
 		form.Fields = append(form.Fields, waterFields(creatures, ruling)...)
 	}
@@ -287,6 +290,9 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 		if spell.ID == srd521.ConjureCelestialSpell {
 			r.Healed = slices.DeleteFunc(v.ids(fieldHealed), outside)
 		}
+		if spell.ID == srd521.CalmEmotionsSpell {
+			r.Calmed = append([]uuid.UUID{}, slices.DeleteFunc(v.ids(fieldCalmed), outside)...)
+		}
 		if spell.ID == srd521.FreezingSphereSpell && v.one(fieldWater) == yes {
 			r.Water, r.Swimming = true, slices.DeleteFunc(v.ids(fieldSwimming), outside)
 		}
@@ -317,6 +323,9 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 			out.Text += waterText(creatures, r)
 		} else if spell.ID == srd521.ConjureCelestialSpell && len(inside) > 0 {
 			out.Text += " " + lightsText(r, slices.DeleteFunc(slices.Clone(known), func(t CohortTarget) bool { return outside(t.ID) }))
+		}
+		if spell.ID == srd521.CalmEmotionsSpell {
+			out.Text += calmText(creatures, r)
 		}
 		if sunlight != nil {
 			overlap := v.one(fieldOverlap) == yes
@@ -511,17 +520,21 @@ func labelOf(options []SceneOption, id uuid.UUID) string {
 // areaNames says who stands somewhere: "nobody stands", "Rat stands", "Rat and
 // Bat stand".
 func areaNames(options []SceneOption, ids []uuid.UUID, verb string) string {
-	names := []string{}
-	for _, id := range ids {
-		names = append(names, labelOf(options, id))
-	}
-	switch len(names) {
+	switch len(ids) {
 	case 0:
 		return "nobody " + verb + "s"
 	case 1:
-		return names[0] + " " + verb + "s"
+		return labelOf(options, ids[0]) + " " + verb + "s"
 	}
-	return joinNames(names) + " " + verb
+	return labelsOf(options, ids) + " " + verb
+}
+
+func labelsOf(options []SceneOption, ids []uuid.UUID) string {
+	names := make([]string, len(ids))
+	for i, id := range ids {
+		names[i] = labelOf(options, id)
+	}
+	return joinNames(names)
 }
 
 func idStrings(ids []uuid.UUID) []string {

@@ -57,10 +57,9 @@ var BardSpellCounts = [10]int{10, 23, 22, 17, 10, 17, 8, 11, 6, 5}
 // bardPrepared is the Prepared Spells column of the Bard table (PDF p. 31).
 var bardPrepared = [20]int{4, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16, 16, 17, 17, 18, 18, 19, 20, 21, 22}
 
-// BardSpell is one printed Bard list entry. Membership is list metadata: it
-// grants no casting by itself. The pinned spell records of Phantasmal Force
-// name the Bard in their header, but the printed list does not, so it is not a
-// member; the printed list governs.
+// BardSpell is one Bard list entry: a printed one, or Phantasmal Force
+// (phantasmalForceEntry). Membership is list metadata: it grants no casting by
+// itself.
 type BardSpell struct {
 	ID            string `json:"id"`
 	Name          string `json:"name"`
@@ -91,10 +90,12 @@ var bardSpells = sync.OnceValues(func() (map[string]BardSpell, error) {
 	if counts != BardSpellCounts {
 		return nil, fmt.Errorf("Bard spell list has %v entries per level, want %v", counts, BardSpellCounts)
 	}
+	p := phantasmalForceEntry
+	byID[p.ID] = BardSpell{ID: p.ID, Name: p.Name, Level: p.Level, School: p.School, CastingTime: p.CastingTime, Concentration: p.Concentration}
 	return byID, nil
 })
 
-// BardListSpell returns the printed Bard entry for a spell ID. A spell the
+// BardListSpell returns the Bard entry for a spell ID. A spell the
 // list does not name is not a member; an alias or a different source version
 // is never matched.
 func BardListSpell(id string) (BardSpell, bool) {
@@ -106,7 +107,7 @@ func BardListSpell(id string) (BardSpell, bool) {
 	return s, ok
 }
 
-// BardSpellList returns the printed Bard list, ordered by level then ID. It is
+// BardSpellList returns the Bard list, ordered by level then ID. It is
 // empty if the embedded list is invalid.
 func BardSpellList() []BardSpell {
 	byID, err := bardSpells()

@@ -129,7 +129,7 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	}
 	// A creature on another plane takes no part in the fight.
 	if encounter.Away(encounter.Active().ID) {
-		if err := mazeEscape(ctx, tx, campaignID, encounter, emanation); err != nil {
+		if err := emanation.mazeEscape(ctx, encounter); err != nil {
 			return nil, nil, err
 		}
 		return receipts, effects, emanation.endTurn(ctx, encounter)
@@ -225,6 +225,14 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			return nil, nil, err
 		}
 		if spent {
+			return receipts, effects, emanation.endTurn(ctx, encounter)
+		}
+	}
+	// One that perceives a phantasm may spend its action on examining it.
+	if resume == nil && !cast {
+		if spent, err := emanation.phantasmStudied(ctx, encounter); err != nil {
+			return nil, nil, err
+		} else if spent {
 			return receipts, effects, emanation.endTurn(ctx, encounter)
 		}
 	}
@@ -536,7 +544,8 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			}
 		}
 		if !resumed || resume.fated {
-			if encounter.Reaction.Available && !player.IsIncapacitated() && !attackRedirected(attack) {
+			// Wind Walk leaves a cloud no Reaction.
+			if encounter.Reaction.Available && !player.IsIncapacitated() && player.Wards.Cloud == "" && !attackRedirected(attack) {
 				sheet, err := playerSheet(ctx, tx, campaignID, player.ID)
 				if err != nil {
 					return nil, nil, err
@@ -996,6 +1005,12 @@ func offerOpportunity(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, enco
 	if encounter.Status != "active" || encounter.Active().Player || encounter.Active().Effects().SpeedZero || encounter.Space == nil || encounter.Space.Validate() != nil || encounter.Space.Cover != "none" || *encounter.Space.DistanceFeet != 5 {
 		return false, nil
 	}
+	return openOpportunity(ctx, tx, campaignID, encounter, emanation, &combat.ReactionTrigger{TargetID: encounter.Active().ID, Flee: flee})
+}
+
+// openOpportunity suspends the focus's step out of the player's reach, as
+// trigger describes it, when the player can answer it with an Opportunity Attack.
+func openOpportunity(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, emanation *emanationRun, trigger *combat.ReactionTrigger) (bool, error) {
 	var player *combat.EncounterActor
 	for i := range encounter.Actors {
 		if encounter.Actors[i].Player {
@@ -1023,8 +1038,11 @@ func offerOpportunity(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, enco
 	if weapon == uuid.Nil && form == "" || !encounter.Reaction.Available || player.IsIncapacitated() || !encounter.CanOpportunityAttack(player.ID) {
 		return false, nil
 	}
-	encounter.Reaction.Pending = &combat.ReactionTrigger{ID: uuid.New(), TargetID: encounter.Active().ID, WeaponID: weapon, Form: form, SpaceRevision: encounter.Space.Revision, Flee: flee}
-	emanation.recordSpeed(encounter)
+	trigger.ID, trigger.WeaponID, trigger.Form, trigger.SpaceRevision = uuid.New(), weapon, form, encounter.Space.Revision
+	encounter.Reaction.Pending = trigger
+	if emanation != nil {
+		emanation.recordSpeed(encounter)
+	}
 	return true, nil
 }
 
@@ -1063,8 +1081,8 @@ func offerDamaged(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounte
 	if taken <= 0 || encounter.Status != "active" || encounter.Reaction == nil || !encounter.Reaction.Available || encounter.Reaction.Pending != nil || player.IsIncapacitated() || encounter.Space == nil {
 		return false, nil
 	}
-	// A creature in another shape has none of these Reactions.
-	if player.Shape != nil {
+	// A creature in another shape has none of these Reactions, nor has a wisp of cloud.
+	if player.Shape != nil || player.Wards.Cloud != "" {
 		return false, nil
 	}
 	pc := domain.PlayerCharacter{ID: player.ID, CampaignID: campaignID}

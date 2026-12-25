@@ -78,7 +78,8 @@ type Trip struct {
 	// Planes goes to another plane. Any other chosen destination is on the
 	// caster's own plane.
 	Planes bool
-	// Stay leaves everyone where they are, on the Border Ethereal of the place.
+	// Stay leaves everyone where they are: on the Border Ethereal of the place, or
+	// as a cloud.
 	Stay bool
 	// Alone takes nobody but the caster.
 	Alone bool
@@ -113,6 +114,10 @@ func (s StorySpell) Trip(choice string, slot int) (Trip, bool) {
 	case EtherealnessSpell:
 		if !StoryUse(choice) {
 			return etherealTrip(slot), true
+		}
+	case WindWalkSpell:
+		if !StoryUse(choice) {
+			return Trip{Stay: true, Company: windWalkCompany, Feet: windWalkFeet}, true
 		}
 	}
 	return Trip{}, false

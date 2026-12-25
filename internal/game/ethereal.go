@@ -29,7 +29,8 @@ const (
 	etherealAgainReason  = "You are on the Ethereal Plane already. Cast there, the spell would end at once."
 )
 
-// EtherealOne is a creature that Etherealness holds on the Ethereal Plane.
+// EtherealOne is a creature that Etherealness holds on the Ethereal Plane, or that a Wind
+// Walk holds.
 type EtherealOne struct {
 	ID   uuid.UUID `json:"id"`
 	Name string    `json:"name"`

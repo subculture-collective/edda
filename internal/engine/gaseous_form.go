@@ -15,14 +15,16 @@ import (
 // from the live Gaseous Form.
 func enterMist(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, encounter *combat.Encounter) error {
 	if actor := encounterActor(encounter, actorID); actor != nil {
-		actor.EndProne()
+		if !actor.Conditions.IsUnconscious() {
+			actor.EndProne()
+		}
 	}
 	var stats []byte
 	if err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, actorID, campaignID).Scan(&stats); err != nil {
 		return err
 	}
 	conditions := game.ReadConditions(stats)
-	if !conditions.IsProne() {
+	if !conditions.IsProne() || conditions.IsUnconscious() {
 		return nil
 	}
 	conditions.EndProne()

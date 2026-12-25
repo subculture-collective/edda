@@ -287,6 +287,9 @@ func (r *emanationRun) stepped(ctx context.Context, encounter *combat.Encounter,
 // advances. A save that would share this moment with another effect on the
 // same creature has no supported order, so the whole action is refused.
 func (r *emanationRun) endTurn(ctx context.Context, encounter *combat.Encounter) error {
+	if err := r.leavesPhantasm(ctx, encounter); err != nil {
+		return err
+	}
 	if label := encounter.TakeBarred(); label != "" {
 		r.areaNotes = append(r.areaNotes, fmt.Sprintf("The %s holds %s back.", label, encounter.Active().Name))
 	}
@@ -386,8 +389,17 @@ func (r *emanationRun) recordSpeed(encounter *combat.Encounter) {
 
 // finishWithdrawal consumes the pending NPC movement once, then ends its turn
 // and returns control to the player. A changed or unclear path, or too little
-// movement, cancels the step rather than guessing.
+// movement, cancels the step rather than guessing. A creature that Dissonant
+// Whispers makes flee does so on the player's turn, which goes on.
 func (r *emanationRun) finishWithdrawal(ctx context.Context, encounter *combat.Encounter) error {
+	if encounter.WhispersPending() {
+		id := encounter.Reaction.Pending.TargetID
+		encounter.Reaction.Pending = nil
+		if encounter.Living(id) {
+			r.areaNotes = append(r.areaNotes, actorName(encounter, id)+" "+fleeWords(encounter, id)+".")
+		}
+		return nil
+	}
 	// A Command Flee keeps moving away as far as its movement allows.
 	flee := encounter.Reaction.Pending != nil && encounter.Reaction.Pending.Flee
 	encounter.Reaction.Pending = nil
@@ -407,6 +419,12 @@ func (r *emanationRun) finishWithdrawal(ctx context.Context, encounter *combat.E
 			return err
 		}
 		return r.endTurn(ctx, encounter)
+	}
+	if flee && encounter.Budget.Commanded == srd521.CompelAside {
+		if err := r.aside(ctx, r.tx, encounter, true); err != nil {
+			return err
+		}
+		return r.compulsionRepeat(ctx, encounter)
 	}
 	r.noteSpeed(encounter)
 	// Retaining position is safe when the step is refused.

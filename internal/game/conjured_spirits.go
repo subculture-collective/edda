@@ -29,17 +29,23 @@ const fieldHealed = "healed"
 // otherwise, the Healing Light shines on the caster, on the other characters and on
 // whoever fights beside them.
 func (b *sceneBuilder) lightsField(known []CohortTarget, creatures []SceneOption, ruling AreaRuling) SceneField {
-	healed := slices.Clone(ruling.Healed)
-	healed = slices.DeleteFunc(healed, func(id uuid.UUID) bool {
+	healed := b.withFriends(known, ruling.Healed)
+	return SceneField{ID: fieldHealed, Player: true, Label: "Whom the Healing Light shines on. The Searing Light burns anyone else in the pillar", Kind: SceneMany, Options: creatures, Value: idStrings(healed)}
+}
+
+// withFriends are the chosen creatures that are still here, and after them the
+// caster, the other characters and whoever fights beside them.
+func (b *sceneBuilder) withFriends(known []CohortTarget, chosen []uuid.UUID) []uuid.UUID {
+	out := slices.DeleteFunc(slices.Clone(chosen), func(id uuid.UUID) bool {
 		return !slices.ContainsFunc(known, func(t CohortTarget) bool { return t.ID == id })
 	})
 	for _, t := range known {
 		friend := t.Kind == "self" || t.Kind == "character" || b.fighting() && b.enc.IsAlly(t.ID)
-		if friend && !slices.Contains(healed, t.ID) {
-			healed = append(healed, t.ID)
+		if friend && !slices.Contains(out, t.ID) {
+			out = append(out, t.ID)
 		}
 	}
-	return SceneField{ID: fieldHealed, Player: true, Label: "Whom the Healing Light shines on. The Searing Light burns anyone else in the pillar", Kind: SceneMany, Options: creatures, Value: idStrings(healed)}
+	return out
 }
 
 // Heals reports a creature in a pillar on which the Healing Light shines.

@@ -21,15 +21,14 @@ slots and no public API writes it.
 |---|---|
 | Ability | Charisma. Spell attack bonus is Proficiency Bonus plus Charisma; save DC is 8 plus both. |
 | Slots | The full caster table in the class feature ledger. |
-| List | The printed Bard list: 129 entries, `testdata/bard_spell_list.json`, read from SRD pp. 33-35. Identity is the exact spell ID. Membership is selection data and grants no casting; a listed spell with no cohort effect can't be prepared. The pinned spell records name the Bard in Phantasmal Force's header, but the printed list does not, so it is not a member. A test checks level, school, Ritual and Concentration against every pinned record that has one. |
+| List | The printed Bard list: 129 entries, `testdata/bard_spell_list.json`, read from SRD pp. 33-35. Identity is the exact spell ID. Membership is selection data and grants no casting; a listed spell with no cohort effect can't be prepared. Phantasmal Force is a member too: the printed list leaves it out, but its own entry names the Bard ([why](spell-cohort.md#phantasmal-force)). A test checks level, school, Ritual and Concentration against every pinned record that has one. |
 | Prepared | Distinct cohort spells: 2, 3 or 4 cantrips (levels 1, 4, 10) from the Bard list, and `BardPreparedCount(level)` leveled spells (4 at level 1, 9 at level 5, 22 at level 20), each of a level the Bard has slots for. |
 | Focus | The Musical Instrument replaces only a Material component that has no price and isn't consumed. The fixture wears no armor. |
 | Rituals | Any prepared spell with the Ritual tag casts as a Ritual: no slot, 10 minutes longer, no upcast. |
 | No free casts | Spell Mastery and Signature Spells are the Wizard's, Natural Recovery the Druid's, Divine Intervention the Cleric's. |
 
-Of the 129 listed spells, 38 can be cast here: the cohort spells already on the
-list, plus Healing Word, Vicious Mockery, Power Word Heal and Power Word Kill
-below. The rest can be listed but not prepared.
+Every listed spell that has a cohort effect can be prepared and cast. The rest can be
+listed but not prepared.
 
 ## Choosing and changing spells (#513)
 
@@ -118,8 +117,7 @@ handles the four Ability Score Improvement choices and the level 19 Epic Boon.
 
 ## Not covered
 
-- Dissonant Whispers and other listed spells without a cohort effect.
-- Production Bard and College of Lore eligibility (#501).
+- Listed spells without a cohort effect ([the spell reconciliation](investigations/issue-277-spell-reconciliation.md) names them).
 
 ## Verification
 

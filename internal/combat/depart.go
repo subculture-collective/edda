@@ -38,8 +38,9 @@ func (e *Encounter) AtPeace() bool {
 			continue
 		}
 		if !slices.ContainsFunc(e.Afflictions, func(x Affliction) bool {
-			// A creature in the chains of Imprisonment can still fight.
-			return x.TargetID == a.ID && !x.FoeCast && x.Spell != srd521.ModifyMemorySpell && x.Choice != srd521.PrisonChains && srd521.IsHeldSpell(x.Spell)
+			// A creature in the chains of Imprisonment, or one that sees a
+			// phantasm, can still fight.
+			return x.TargetID == a.ID && !x.FoeCast && x.Spell != srd521.ModifyMemorySpell && x.Spell != srd521.PhantasmalForceSpell && x.Choice != srd521.PrisonChains && srd521.IsHeldSpell(x.Spell)
 		}) {
 			return false
 		}

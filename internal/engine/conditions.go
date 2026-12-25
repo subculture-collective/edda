@@ -334,6 +334,9 @@ func ExpireConditionInstance(ctx context.Context, tx pgx.Tx, campaignID, creatur
 // returned receipt. Conditions from other sources stay, including an
 // Incapacitated flag. Storage follows ApplyConditionChange: the active
 // encounter's player actor, otherwise stats.srd521_conditions.
+//
+// Contagion lets its target save to stay Poisoned. Only a character casts it, on
+// a foe, and this never reaches a foe, so that save has no occasion here.
 func EndConditionsByEffect(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, encounter *combat.Encounter, event srd521.ConditionEndEvent) (*srd521.ConditionEndReceipt, error) {
 	var stats []byte
 	err := tx.QueryRow(ctx, `SELECT p.stats FROM player_characters p JOIN campaigns c ON c.id=p.campaign_id WHERE p.id=$1 AND p.campaign_id=$2 AND c.rules_version=$3 FOR UPDATE OF p`, actorID, campaignID, string(domain.RulesVersionSRD521)).Scan(&stats)

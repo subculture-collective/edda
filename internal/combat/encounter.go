@@ -747,30 +747,59 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 	if err := e.slowTurn(actor, kind); err != nil {
 		return err
 	}
+	if err := e.cloudTurn(actor, kind); err != nil {
+		return err
+	}
 	return e.spend(actor, kind)
 }
 
+// cloudTurn refuses everything a wisp of cloud (Wind Walk) can't spend an action on: it
+// only Dashes, or begins to take its own shape again.
+func (e *Encounter) cloudTurn(actor uuid.UUID, kind string) error {
+	if e.Status != "active" || e.Active().ID != actor || !e.Active().Player || e.Active().Wards.Cloud == "" ||
+		slices.Contains([]string{EncounterDash, EncounterBonusDash, EncounterStepDash, srd521.WindWalkTurn}, kind) {
+		return nil
+	}
+	spent, err := e.trySpend(actor, kind)
+	if err != nil || spent == nil {
+		return err
+	}
+	if before, after := e.Budget, *spent; before.Action && !after.Action || before.SurgeAction && !after.SurgeAction || before.HasteAction && !after.HasteAction || before.BonusAction && !after.BonusAction {
+		return errors.New(srd521.WindWalkReason)
+	}
+	return nil
+}
+
+// trySpend is the budget after a spend tried on a detached copy, so that the real
+// encounter changes only if it is allowed. It is nil when the copy refuses, which the real
+// encounter does in its own words.
+func (e *Encounter) trySpend(actor uuid.UUID, kind string) (*TurnBudget, error) {
+	raw, err := json.Marshal(e)
+	if err != nil {
+		return nil, err
+	}
+	var trial Encounter
+	if err := json.Unmarshal(raw, &trial); err != nil {
+		return nil, err
+	}
+	if trial.spend(actor, kind) != nil {
+		return nil, nil
+	}
+	return &trial.Budget, nil
+}
+
 // slowTurn refuses the second of an action and a Bonus Action on the turn of a
-// player a live Slow holds. It tries the spend on a detached copy to see which
-// of the two it would take, so the real encounter changes only if it is allowed;
-// a spend the copy refuses is left for the real one to refuse in its own words.
+// player a live Slow holds.
 func (e *Encounter) slowTurn(actor uuid.UUID, kind string) error {
 	if e.Status != "active" || e.Active().ID != actor || !e.Active().Player || !e.Slowed(actor) {
 		return nil
 	}
-	raw, err := json.Marshal(e)
-	if err != nil {
+	spent, err := e.trySpend(actor, kind)
+	if err != nil || spent == nil {
 		return err
 	}
-	var trial Encounter
-	if err := json.Unmarshal(raw, &trial); err != nil {
-		return err
-	}
-	if trial.spend(actor, kind) != nil {
-		return nil
-	}
-	action := e.Budget.Action && !trial.Budget.Action || e.Budget.SurgeAction && !trial.Budget.SurgeAction
-	bonus := e.Budget.BonusAction && !trial.Budget.BonusAction
+	action := e.Budget.Action && !spent.Action || e.Budget.SurgeAction && !spent.SurgeAction
+	bonus := e.Budget.BonusAction && !spent.BonusAction
 	switch {
 	case action && bonus:
 		return errors.New(srd521.SlowTurnRefusal)
@@ -871,7 +900,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 		if err := e.spendAction(true); err != nil {
 			return err
 		}
-	case srd521.TirelessKind, srd521.EndGaseousForm, EncounterChannelDivinity, EncounterLandsAid, EncounterSanctuary:
+	case srd521.TirelessKind, srd521.EndGaseousForm, srd521.WindWalkTurn, EncounterChannelDivinity, EncounterLandsAid, EncounterSanctuary:
 		// A Magic action: Action Surge's extra action can't be one.
 		if err := e.spendAction(false); err != nil {
 			return err

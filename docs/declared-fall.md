@@ -42,6 +42,9 @@ ruling the GM must adjudicate any fall separately.
 
 [Gaseous Form](spell-cohort.md#gaseous-form) works the same way: `flying: true` is
 accepted while it lasts, and the creature falls from the recorded height when it ends.
+[Wind Walk](spell-cohort.md#wind-walk) accepts it while the character is a cloud. They
+fall when they have their own shape again. When the spell itself ends they sink 600 feet
+first, and fall only the rest.
 
 ### Unsupported declarations
 
@@ -50,8 +53,8 @@ The following cases require adjudication before any roll.
 
 - a missing or negative height, or a missing landing;
 - any other landing, such as acid or lava;
-- an unknown flight, creature or prevention fact, flight without an active Fly or
-  Gaseous Form spell, landing on a creature or a predeclared fall prevention effect
+- an unknown flight, creature or prevention fact, flight without an active Fly, Gaseous
+  Form or Wind Walk spell, landing on a creature or a predeclared fall prevention effect
 - any field the slice does not know;
 - an active encounter, or an actor at 0 HP.
 

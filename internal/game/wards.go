@@ -16,14 +16,18 @@ import (
 )
 
 // StoredWards reads the ward spells saved on a character and its live Gaseous
-// Form. A creature that is not a character has none.
+// Form. A creature that is not a character has only Wind Walk.
 func StoredWards(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, now int) (srd521.Wards, error) {
 	var stats []byte
 	if err := database.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2`, actor, campaign).Scan(&stats); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return srd521.Wards{}, nil
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return srd521.Wards{}, err
 		}
-		return srd521.Wards{}, err
+		walk, err := ReadWindWalk(ctx, database, campaign, actor, now)
+		if err != nil || !walk.IsCloud(now) {
+			return srd521.Wards{}, err
+		}
+		return srd521.Wards{Cloud: walk.Cast}, nil
 	}
 	wards, err := srd521.StoredWards(stats, actor.String(), now)
 	if err != nil {

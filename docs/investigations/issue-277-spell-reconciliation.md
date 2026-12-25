@@ -38,10 +38,10 @@ besides its saves, damage and conditions, and for where a
 
 | | Supported | Partial | Unavailable | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Spell records | 266 | 61 | 12 | 339 |
-| Mechanic keys | 837 | 221 | 62 | 1,120 |
+| Spell records | 272 | 57 | 10 | 339 |
+| Mechanic keys | 864 | 201 | 55 | 1,120 |
 
-Of the records that resolve, 326 go through the shared spell cohort
+Of the records that resolve, 328 go through the shared spell cohort
 (`CohortSpellByID`). The other one, Bless, casts through its own code for each
 class that lists it (`class-casting`). Generic keys such as
 `components.material` and `concentration.source-duration` are partial: some of
@@ -57,7 +57,7 @@ tracker items come first; their numbers are in the JSON.
   the Wizard (#2153), Sorcerer (#2151), Warlock (#2154), Ranger (#2155),
   Paladin (#2156), Cleric (#2159) and Druid (#2157) trackers, plus #382, #359
   and #2051.
-- 41 records, which no open item owned, are owned by nine
+- 35 records, which no open item owned, are owned by seven
   one-PR items in tracker [#2349](https://github.com/subculture-collective/edda/issues/2349):
 
 | Item | Scope |
@@ -69,8 +69,6 @@ tracker items come first; their numbers are in the JSON.
 | F06 | Restoration and revival: Regenerate, Reincarnate, Resurrection, True Resurrection |
 | F07 | Wards and holy areas: Forbiddance, Hallow |
 | F09 | Storms and hazards: Call Lightning, Storm of Vengeance, Tsunami, Heat Metal |
-| F10 | Mind-affecting: Calm Emotions, Compulsion, Dissonant Whispers, Phantasmal Force, Contagion |
-| F11 | Travel: Wind Walk |
 
 ## Deduplication
 
@@ -83,7 +81,7 @@ tracker items come first; their numbers are in the JSON.
 ## Qualification gate
 
 `qualification_gate` in the JSON lists every owner as a blocker of #279: 414
-tracker items, follow-up items F01–F04, F06, F07 and F09–F11, and tracker #2349. Read back on
+tracker items, follow-up items F01–F04, F06, F07 and F09, and tracker #2349. Read back on
 2026-12-02, #279 already has 100 native blocked-by relations, which is GitHub's
 limit, so no new native edge could be added. The JSON keeps the 100 native
 relations as read and is the mapping of record. Unknown: whether the class

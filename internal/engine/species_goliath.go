@@ -40,7 +40,7 @@ func offerGiantHit(encounter *combat.Encounter, stats []byte, sheet *srd521.Char
 	if target != nil {
 		reason = game.GiantBoonReason(id, encounter, *target)
 	}
-	if reason != "" && !encounter.Active().Player {
+	if reason != "" && (!encounter.Active().Player || encounter.WhispersPending()) {
 		return ""
 	}
 	encounter.OpenGiantHit(actionID, targetID, critical)

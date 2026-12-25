@@ -31,9 +31,14 @@ var gaseousFormSaves = []string{"strength", "dexterity", "constitution"}
 
 // GaseousFormResistances are the mist's: weapons do half damage to it.
 func GaseousFormResistances(cast string) []ResistanceSource {
+	return weaponResistances(GaseousFormSpell, "Gaseous Form", cast)
+}
+
+// weaponResistances are the Resistances a spell gives against weapons.
+func weaponResistances(spell, name, cast string) []ResistanceSource {
 	out := make([]ResistanceSource, 0, 3)
 	for _, kind := range []string{"bludgeoning", "piercing", "slashing"} {
-		out = append(out, ResistanceSource{ID: "gaseous-form:" + cast + ":" + kind, DamageType: kind, Name: "Gaseous Form", Origin: SourceID(GaseousFormSpell), Ends: "when Gaseous Form ends"})
+		out = append(out, ResistanceSource{ID: spell + ":" + cast + ":" + kind, DamageType: kind, Name: name, Origin: SourceID(spell), Ends: "when " + name + " ends"})
 	}
 	return out
 }

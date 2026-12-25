@@ -46,7 +46,7 @@ func spellNamed(sheet *CharacterSheet, id string) *Spell {
 }
 
 func TestSorcererListIsTheOneHundredThirtyEightPrintedEntries(t *testing.T) {
-	if n := SorcererSpellCount(); n != 138 {
+	if n := SorcererSpellCount(); n != 138+1 {
 		t.Fatalf("Sorcerer list has %d entries", n)
 	}
 	for id, level := range map[string]int{"fire-bolt": 0, "sorcerous-burst": 0, "burning-hands": 1, "detect-magic": 1, "web": 2, "fireball": 3, "insect-plague": 5, "wish": 9} {
@@ -117,7 +117,7 @@ func TestSorcererEntitlementNegatives(t *testing.T) {
 		"repeat":             {FireballSpell, FireballSpell},
 		"above its slots":    {ConeOfColdSpell},
 		"too many cantrips":  {FireBoltSpell, RayOfFrostSpell, ShockingGraspSpell, AcidSplashSpell, MendingSpell, "light"},
-		"not a cohort spell": {"phantasmal-force"},
+		"not a cohort spell": {"no-such-spell"},
 	} {
 		g := arcaneCaster(sorcerer(t, 5, 16), spells...)
 		if _, err := g.project(); err == nil {

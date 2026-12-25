@@ -99,6 +99,10 @@ func npcSequence(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter
 	if err := game.MarkSpellInvisible(ctx, tx, campaignID, encounter); err != nil {
 		return nil, err
 	}
+	// A wisp of cloud can't attack (Wind Walk).
+	if a := encounterActor(encounter, attacker); a != nil && a.Wards.Cloud != "" {
+		return receipts, nil
+	}
 	attacks := []string{""}
 	if facts.Beast != nil {
 		_, actions, err := facts.Beast.Record()
@@ -348,7 +352,7 @@ func wardOffered(encounter *combat.Encounter, s *srd521.Summon, attack *srd521.A
 		return false
 	}
 	if !slices.ContainsFunc(encounter.Actors, func(a combat.EncounterActor) bool {
-		return a.Player && a.ID.String() == s.CasterID && a.HP > 0 && !a.IsIncapacitated()
+		return a.Player && a.ID.String() == s.CasterID && a.HP > 0 && !a.IsIncapacitated() && a.Wards.Cloud == ""
 	}) {
 		return false
 	}
@@ -467,6 +471,8 @@ func resolveAllyTurn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encou
 	switch {
 	case ally.IsIncapacitated() || ally.CantTakeActions():
 		note = " " + ally.Name + " can't act and holds its turn."
+	case encounter.Budget.Commanded == srd521.ConfusionIdle:
+		// Calm Emotions made it Indifferent, which its turn's start told.
 	case encounter.WakeByAlly(ally.ID):
 		note = " " + ally.Name + " takes an action to wake you."
 	case ally.IsDragonSpirit():

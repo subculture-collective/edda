@@ -305,6 +305,25 @@ weapons you threw stay behind. The rules are in
 The rules are in
 [the spell notes](spell-cohort.md#etherealness-blink-and-time-stop).
 
+## Travel as a cloud
+
+**Wind Walk** makes your character and up to ten willing creatures within 30 feet wisps
+of cloud for 8 hours. You fly 300 feet a turn, or about 30 miles in an hour: say in the
+story where you go. Weapons do half damage to a cloud, and it can't be knocked Prone. All
+it can do besides moving is Dash, or take its own shape again.
+
+- **Take your own shape again** takes 1 minute, and you are Stunned until it is done. In a
+  fight that is ten rounds. Outside one, **Take your own shapes again** does it for
+  everybody who is with you.
+- **Become a cloud again** also takes 1 minute, as often as you like while the spell
+  lasts. You are not Stunned meanwhile.
+- Land first. If you have your own shape again in the air, you fall. When the 8 hours run
+  out, or the caster dismisses the spell, you sink up to 600 feet gently and fall the
+  rest.
+
+In the terminal use `/fight cloud turn`, and `/fight cloud turn all` for everybody. The
+rules are in [the spell notes](spell-cohort.md#wind-walk).
+
 ## Spells that hold a creature
 
 Charm Person, Charm Monster, Dominate Beast, Person and Monster, Suggestion, Mass
@@ -336,6 +355,26 @@ command it from the sheet.
   happens or somebody casts Dispel Magic with a level 9 slot.
 
 The rules are in [the spell notes](spell-cohort.md#held-spells).
+
+## A phantasm in one mind
+
+Phantasmal Force makes one creature perceive something that isn't there, in the story or
+in a fight. Bards, Sorcerers and Wizards can prepare it.
+
+1. Say whom you deceive and what it perceives: an object, a creature or something else, no
+   larger than a 10-foot Cube.
+2. The storyteller says whether that can work and whether the phantasm is dangerous: a
+   cage of fire stays in its place, a hunting wolf follows. It also decides whether the
+   creature would examine the phantasm or fight on.
+3. Cast it. The creature makes an Intelligence save.
+
+- A dangerous phantasm deals 2d8 Psychic damage at once and as each of your turns starts.
+  One that stays in its place stops hurting once the creature has got away from it.
+- A creature that examines the phantasm uses its action for an Intelligence
+  (Investigation) check against your spell save DC. If it succeeds, the spell ends.
+- The spell lasts up to 1 minute while you concentrate.
+
+The rules are in [the spell notes](spell-cohort.md#phantasmal-force).
 
 ## Dreams
 

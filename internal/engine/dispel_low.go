@@ -117,6 +117,11 @@ func confirmDispelOngoing(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, ta
 			return err
 		}
 		outcome = "ends on " + target.Name
+	} else if o.Spell == srd521.WindWalkSpell {
+		if err := game.LeaveWindWalk(ctx, tx, campaign, o.Caster, o.Cast, target.ID, r.TimeBefore); err != nil {
+			return err
+		}
+		outcome = "ends on " + target.Name
 	} else if o.Fight {
 		ended, err := game.EndOngoing(ctx, tx, campaign, encounter, o, target.ID)
 		if err != nil {

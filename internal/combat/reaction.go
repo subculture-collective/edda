@@ -48,6 +48,10 @@ type ReactionTrigger struct {
 	// Flee says the NPC follows Command's Flee: after the decision it keeps
 	// moving away, not one step.
 	Flee bool `json:"flee,omitempty"`
+	// Whispers says that the creature flees from the player's Dissonant Whispers
+	// with its own Reaction, on the player's turn. After the decision it flees,
+	// and the player's turn goes on.
+	Whispers bool `json:"whispers,omitempty"`
 	// Deflect is set instead of a weapon when the NPC's attack hit and waits,
 	// before any damage, for the player's Deflect Attacks decision. TargetID is
 	// then the attacker.
@@ -238,11 +242,17 @@ func (e *Encounter) SpendRebuke() error {
 	return nil
 }
 
+// WhispersPending reports a creature that waits, before it flees from Dissonant
+// Whispers, for the player's Opportunity Attack decision.
+func (e *Encounter) WhispersPending() bool {
+	return e.Reaction != nil && e.Reaction.Pending != nil && e.Reaction.Pending.Whispers
+}
+
 // SpendReaction requires the exact pending ordinary opportunity-attack trigger,
 // or a damaging hit Berserker Retaliation answers.
 // The shared engine validates equipment, current scene and target as well.
 func (e *Encounter) SpendReaction() error {
-	if e.Status != "active" || e.Active().Player || e.Reaction == nil || !e.Reaction.Available || e.Reaction.Pending == nil || e.Reaction.Pending.Deflect != nil || e.Reaction.Pending.CuttingWords != nil || e.Reaction.Pending.Shield != nil || e.Reaction.Pending.FoeSpell != nil || e.Reaction.Pending.Fate != nil || e.Reaction.Pending.FamiliarWard != nil || e.Space == nil {
+	if e.Status != "active" || e.Active().Player && !e.WhispersPending() || e.Reaction == nil || !e.Reaction.Available || e.Reaction.Pending == nil || e.Reaction.Pending.Deflect != nil || e.Reaction.Pending.CuttingWords != nil || e.Reaction.Pending.Shield != nil || e.Reaction.Pending.FoeSpell != nil || e.Reaction.Pending.Fate != nil || e.Reaction.Pending.FamiliarWard != nil || e.Space == nil {
 		return fmt.Errorf("No eligible reaction is pending.")
 	}
 	if d := e.Reaction.Pending.Damaged; d != nil && !d.Retaliate {

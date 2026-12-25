@@ -10,9 +10,8 @@ import (
 
 // The Wizard spell list (SRD 5.2.1 PDF pp. 79-82; adapted, see Attribution).
 // It holds the 217 printed Wizard entries with their source level, school and
-// Ritual, Concentration and Material flags. Membership is list metadata only:
-// it grants no casting, and a spell's header listing a class does not add it
-// here (Phantasmal Force's header names the Wizard, the printed list does not).
+// Ritual, Concentration and Material flags, and Phantasmal Force
+// (phantasmalForceEntry). Membership is list metadata only: it grants no casting.
 
 //go:embed testdata/wizard_spell_list.json
 var wizardSpellListJSON []byte
@@ -42,10 +41,11 @@ var wizardSpells = sync.OnceValues(func() (map[string]WizardSpell, error) {
 		}
 		byID[s.ID] = s
 	}
+	byID[phantasmalForceEntry.ID] = phantasmalForceEntry
 	return byID, nil
 })
 
-// WizardSpellList returns the printed Wizard list, ordered by level then ID.
+// WizardSpellList returns the Wizard list, ordered by level then ID.
 func WizardSpellList() []WizardSpell {
 	byID, err := wizardSpells()
 	if err != nil {
@@ -70,7 +70,7 @@ func WizardSpellList() []WizardSpell {
 	return out
 }
 
-// WizardListSpell returns the printed Wizard entry for a spell ID.
+// WizardListSpell returns the Wizard entry for a spell ID.
 func WizardListSpell(id string) (WizardSpell, bool) {
 	byID, err := wizardSpells()
 	if err != nil {

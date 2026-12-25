@@ -20,6 +20,7 @@ const fightUsage = "Use /fight to list creatures, or /fight TARGET-ID [WEAPON-ID
 	"Dragonborn: /fight breath cone|line, or wings [dismiss]. Orc: /fight rush. Goliath: /fight boon [TARGET-ID] after a hit, jaunt, or large-form [end].\n" +
 	"Undead you raised: /fight animate-dead attack|dodge or create-undead attack|dodge commands them with a Bonus Action, and finger-of-death attack|dodge orders Zombies with no action. Objects you animated: /fight animate-objects attack|dodge. A giant insect: /fight giant-insect attack|dodge, with no action. An object that True Polymorph made a creature: /fight true-polymorph attack|dodge, with no action. Your servants: /fight planar-ally attack|dodge, planar-binding attack|dodge and simulacrum attack|dodge, also with no action.\n" +
 	"In Gaseous Form, in a fight or not: /fight mist end. In the shape that Animal Shapes gave you: /fight shape end.\n" +
+	"Under Wind Walk, to become a cloud or take your own shape again: /fight cloud turn, or outside a fight with everybody it holds: /fight cloud turn all.\n" +
 	"In a Beast's shape: /fight form ACTION [TARGET-ID] with an action of the shape, such as multiattack or bite; add +knock-out to spare the creature. /fight nimble disengage or nimble hide takes a big cat's Bonus Action, and a Rogue's. For an opportunity attack: /fight react form-attack:ACTION.\n" +
 	"Then /confirm-fight or /cancel-fight."
 
@@ -49,6 +50,8 @@ var fightMoves = map[string]game.ActionIntent{
 	"storms-thunder":   {Kind: combat.EncounterStormsThunder},
 	"mist end":         {Kind: srd521.EndGaseousForm},
 	"shape end":        {Kind: srd521.EndAnimalShape},
+	"cloud turn":       {Kind: srd521.WindWalkTurn},
+	"cloud turn all":   {Kind: srd521.WindWalkTurn, EntryID: srd521.WindWalkAll},
 	"nimble disengage": {Kind: combat.EncounterDisengage, EntryID: combat.CunningActionEntry},
 	"nimble hide":      {Kind: combat.EncounterHide, EntryID: combat.CunningActionEntry},
 	"stop":             {Kind: combat.EncounterStandDown},

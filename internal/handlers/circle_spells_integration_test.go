@@ -130,6 +130,8 @@ type areaOptions struct {
 	anchor string
 	// near lists who stands by a Wall of Fire's hot side.
 	near []uuid.UUID
+	// calmed lists whom Calm Emotions keeps from being Charmed or Frightened.
+	calmed []uuid.UUID
 }
 
 // area rules the caster's area for spell.
@@ -147,6 +149,9 @@ func (e *circleEnv) area(spell string, o areaOptions) {
 	}
 	if o.near != nil {
 		ruling["near_ids"] = o.near
+	}
+	if o.calmed != nil {
+		ruling["calmed_ids"] = o.calmed
 	}
 	e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_spell_areas}',COALESCE(stats->'srd521_spell_areas','{}'::jsonb)||jsonb_build_object($2::text,$3::jsonb)) WHERE id=$1`, e.mira, spell, e.encode(ruling))
 }

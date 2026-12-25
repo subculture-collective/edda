@@ -75,6 +75,8 @@ type Wards struct {
 	HolyAura  string
 	// Mist is a live Gaseous Form or the potion's.
 	Mist string
+	// Cloud is the Wind Walk that makes the creature a cloud now.
+	Cloud string
 	// Sanctuary guards the creature, and SanctuaryDC is its caster's spell save DC.
 	Sanctuary   string
 	SanctuaryDC int
@@ -126,7 +128,8 @@ func WardSource(label string) string {
 }
 
 // Immune names the ward that gives immunity to a condition, or "": Mind Blank
-// to Charmed, Heroes' Feast to Frightened and Poisoned, Gaseous Form to Prone.
+// to Charmed, Heroes' Feast to Frightened and Poisoned, Gaseous Form and Wind Walk
+// to Prone.
 func (w Wards) Immune(condition string) string {
 	switch condition {
 	case ConditionCharmed:
@@ -140,6 +143,9 @@ func (w Wards) Immune(condition string) string {
 	case ConditionProne:
 		if w.Mist != "" {
 			return GaseousFormSpell
+		}
+		if w.Cloud != "" {
+			return WindWalkSpell
 		}
 	}
 	return ""
@@ -158,7 +164,7 @@ func PsychicImmunity(amount int) *ResistanceReceipt {
 }
 
 // Resistances are the damage Resistances the wards give: Heroes' Feast's to
-// Poison, and Gaseous Form's to weapons.
+// Poison, and Gaseous Form's and Wind Walk's to weapons.
 func (w Wards) Resistances() []ResistanceSource {
 	var out []ResistanceSource
 	if w.Feast != "" {
@@ -166,6 +172,9 @@ func (w Wards) Resistances() []ResistanceSource {
 	}
 	if w.Mist != "" {
 		out = append(out, GaseousFormResistances(w.Mist)...)
+	}
+	if w.Cloud != "" {
+		out = append(out, WindWalkResistances(w.Cloud)...)
 	}
 	return out
 }
@@ -194,6 +203,9 @@ func StoredWards(stats []byte, recipient string, now int) (Wards, error) {
 	}
 	if feast != nil && feast.StartedAt <= now && now < feast.ExpiresAt {
 		w.Feast = feast.CastID
+	}
+	if walk := WindWalkOn(stats, now); walk.IsCloud(now) {
+		w.Cloud = walk.Cast
 	}
 	return w, nil
 }

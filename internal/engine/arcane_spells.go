@@ -106,10 +106,11 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 	holds := heldGrip(plan, pc.ID, request.ActionID, r.SlotLevel, dc, r.TimeAfter)
 	instance, ok := srd521.AfflictionInstance(spell.ID, plan.Choice, request.ActionID.String(), pc.ID.String())
 	// Maze and three of Imprisonment's prisons take a creature away without giving
-	// it a condition.
-	if !ok && spell.ID != srd521.MazeSpell && !srd521.PrisonHides(plan.Choice) {
+	// it a condition, and Phantasmal Force only deceives it.
+	if !ok && spell.ID != srd521.MazeSpell && spell.ID != srd521.PhantasmalForceSpell && !srd521.PrisonHides(plan.Choice) {
 		return ErrActionRefresh
 	}
+	took := false
 	for _, t := range targets {
 		if t.Kind != "creature" || fight && encounterActor(encounter, t.ID) == nil || t.Defense == nil {
 			return ErrActionRefresh
@@ -181,6 +182,18 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 			outcome = saveWord(false, a.Ability)
 		}
 		one := game.HeldOne{ID: t.ID, Name: t.Name, Save: t.Defense.Wisdom}
+		if srd521.PhantasmHurts(holds.Choice) {
+			harm, err := phantasmStrikes(ctx, tx, campaignID, t.ID, encounter, request.ActionID.String(), dice)
+			if err != nil {
+				return err
+			}
+			r.Dice, r.Total = harm.rolls, harm.total
+			outcome += fmt.Sprintf(" and takes %d psychic damage%s", harm.Taken, harm.Note)
+			if harm.Killed || fight && !activeEncounter(encounter) {
+				r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome + ": it falls"})
+				continue
+			}
+		}
 		if !fight {
 			condition := srd521.AfflictionCondition(spell.ID, plan.Choice)
 			immune, err := game.ConditionImmune(ctx, tx, campaignID, t.ID, condition)
@@ -202,8 +215,8 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 						return err
 					}
 				}
-				holds.Held = append(holds.Held, one)
-				outcome += ": it " + srd521.AfflictionLine(spell.ID, plan.Choice)
+				holds.Held, took = append(holds.Held, one), true
+				outcome += ": it " + srd521.AfflictionLine(spell.ID, holds.Choice)
 			}
 			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
 			continue
@@ -242,7 +255,7 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 			}
 			record := combat.Affliction{CastID: request.ActionID.String(), Spell: spell.ID, CasterID: pc.ID, TargetID: t.ID, InstanceID: instance.ID, Source: a.Source, Ability: ability, DamageSave: damageSave, DC: dc, DamageEnds: a.DamageEnds, Concentration: a.Concentration, Order: holds.Order, What: holds.What}
 			if spell.ID == srd521.ContagionSpell || srd521.IsHeldSpell(spell.ID) {
-				record.Choice = plan.Choice
+				record.Choice = holds.Choice
 			}
 			if a.DamageSave {
 				record.SaveModifier = one.Save
@@ -258,11 +271,12 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 				}
 				holds.Held = append(holds.Held, one)
 			}
-			outcome += ": it " + srd521.AfflictionLine(spell.ID, plan.Choice)
+			took = true
+			outcome += ": it " + srd521.AfflictionLine(spell.ID, holds.Choice)
 		}
 		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
 	}
-	plan.HoldsNobody = !fight && len(holds.Held) == 0
+	plan.HoldsNobody = srd521.IsHeldSpell(spell.ID) && !took
 	return holds.keep(ctx, tx, campaignID)
 }
 

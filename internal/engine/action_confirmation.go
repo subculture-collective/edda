@@ -1252,6 +1252,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, err
 		}
 		receipt, tool, label, narrative = ended, "srd_encounter", "End Gaseous Form", ended.Reason
+	} else if request.Intent.Kind == srd521.WindWalkTurn {
+		turned, err := turnWindWalk(ctx, tx, campaignID, pc, prepared, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label, narrative = turned, "srd_encounter", "Wind Walk", turned.Reason
 	} else if request.Intent.Kind == srd521.EndAnimalShape {
 		ended, err := leaveAnimalShape(ctx, tx, campaignID, pc, prepared)
 		if err != nil {
@@ -2748,6 +2754,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			if err := emanation.zoneTurnStart(ctx, encounter); err != nil {
 				return nil, err
 			}
+			if err := emanation.phantasmTurn(ctx, encounter); err != nil {
+				return nil, err
+			}
 		}
 		// The player's action may have broken a foe's Invisibility.
 		if err := emanation.settleFoeInvisibility(ctx, encounter); err != nil {
@@ -2955,6 +2964,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 					return nil, err
 				}
 				narrative += " With no one to wake you, you sleep until the Sting's hour has passed."
+			}
+		}
+		if startedActive && encounter.Status != "active" {
+			if err := finishWindWalk(ctx, tx, campaignID, pc.ID); err != nil {
+				return nil, err
 			}
 		}
 		// A duration that ended with the round also ends the Emanation.
@@ -3211,6 +3225,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if risen != "" {
 		narrative += " " + risen
 	}
+	walked, err := settleWindWalk(ctx, tx, campaignID, pc, prepared.Clock, encounter)
+	if err != nil {
+		return nil, err
+	}
+	narrative += walked
 	if err := settleFlight(ctx, tx, campaignID, pc.ID, sheet, encounter); err != nil {
 		return nil, err
 	}

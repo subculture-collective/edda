@@ -36,6 +36,9 @@ func reactionSpellReady(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid
 	if mist, err := game.GaseousFormOn(ctx, tx, campaignID, actorID, now); err != nil || mist != nil {
 		return false, err // a cloud of mist can't cast
 	}
+	if srd521.WindWalkOn(pc.Stats, now).IsCloud(now) {
+		return false, nil // nor can a wisp of cloud
+	}
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 	if err != nil {
 		return false, nil

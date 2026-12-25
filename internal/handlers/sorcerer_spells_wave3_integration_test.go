@@ -145,8 +145,9 @@ func TestIntegrationDominatePersonCharmsAHumanoid(t *testing.T) {
 	}
 	f.endTurnAnyway()
 
-	// A level 6 slot lasts 10 minutes, a level 8 slot 8 hours. A success on the
-	// save leaves nothing, and a creature charmed already is not charmed twice.
+	// A level 6 slot lasts 10 minutes, a level 8 slot 8 hours. A success on the save
+	// leaves nothing to concentrate on, and a creature charmed already is not charmed
+	// twice.
 	for slot, seconds := range map[int]int{6: 600, 8: 28800} {
 		got := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(f.previewIntent(dominate(slot)), f.target), 3, 3))
 		if c := f.concentrationOf(); c == nil || c.Spell != srd521.DominatePersonSpell || c.ExpiresAt-c.StartedAt != seconds || got.SlotLevel != slot {
@@ -155,8 +156,8 @@ func TestIntegrationDominatePersonCharmsAHumanoid(t *testing.T) {
 		f.endTurnAnyway()
 	}
 	saved := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(f.previewIntent(dominate(5)), f.target), 20, 20))
-	if c := f.concentrationOf(); len(saved.Results) != 1 || !strings.Contains(saved.Results[0].Outcome, "succeeds on the Wisdom save: no effect") || c == nil || c.ExpiresAt-c.StartedAt != 60 {
-		t.Fatalf("success: %+v %+v", saved.Results, f.concentrationOf())
+	if c := f.concentrationOf(); len(saved.Results) != 1 || !strings.Contains(saved.Results[0].Outcome, "succeeds on the Wisdom save: no effect") || c != nil {
+		t.Fatalf("success: %+v %+v", saved.Results, c)
 	}
 }
 
@@ -167,8 +168,9 @@ func TestIntegrationDominatePersonEndsWithConcentration(t *testing.T) {
 	f.act(combat.EncounterStart, "", f.target, 18, 1)
 	f.humanoid(true)
 	f.roll(f.request(f.previewIntent(castIntent(srd521.DominatePersonSpell, 5)), f.target), 3, 3)
-	if !f.foe().HasFromSource(srd521.ConditionCharmed, srd521.DominatePersonSource) {
-		t.Fatal("not charmed")
+	// A level 5 slot lasts 1 minute.
+	if c := f.concentrationOf(); c == nil || c.ExpiresAt-c.StartedAt != 60 || !f.foe().HasFromSource(srd521.ConditionCharmed, srd521.DominatePersonSource) {
+		t.Fatalf("not charmed for a minute: %+v", c)
 	}
 	// Its turn: a charmed creature rolls no attack against its charmer.
 	turn := f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: combat.EncounterEndTurn}), uuid.Nil))
