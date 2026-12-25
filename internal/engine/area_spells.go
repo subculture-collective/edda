@@ -1479,6 +1479,9 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Ice Storm", Outcome: "the hailstones make the ruled Cylinder Difficult Terrain until the end of your next turn"})
 	}
 	if !activeEncounter(encounter) {
+		if spell.ID == srd521.IceStormSpell {
+			return hails(ctx, tx, campaignID, pc, request.ActionID, r)
+		}
 		return nil
 	}
 	members := ruledMembers(encounter, ruled.Ruling)

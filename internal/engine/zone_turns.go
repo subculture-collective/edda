@@ -19,11 +19,16 @@ type zoneTurn struct {
 	now int
 	// held are whom the area holds since before the turn.
 	held []game.HeldOne
+	// walks says who travels over the thorns of a Spike Growth.
+	walks *game.StormRuling
 }
 
 // confirmZoneTurn has the area meet whoever the storyteller says is there. The caster comes
 // last, since its own damage can end the spell.
 func confirmZoneTurn(ctx context.Context, z *zoneTurn, area *game.CohortArea, r *srd521.CohortCastReceipt) error {
+	if z.walks = area.Ruling.Storm; z.walks == nil {
+		return ErrActionRefresh
+	}
 	rule, _ := srd521.ZoneRuleFor(z.spell.ID)
 	lasts := area.Ruling.Anchor != srd521.WebUnanchored
 	if !lasts {
@@ -41,6 +46,8 @@ func confirmZoneTurn(ctx context.Context, z *zoneTurn, area *game.CohortArea, r 
 		}
 		if len(area.Creatures) == 0 {
 			told += ", and nobody is in it"
+		} else if z.spell.ID == srd521.SpikeGrowthSpell && len(z.walks.Walks) == 0 {
+			told += ", and nobody moves over the thorns"
 		}
 		z.tell(uuid.Nil, z.spell.Label, told)
 		for _, last := range []bool{false, true} {
@@ -117,6 +124,9 @@ func (z *zoneTurn) meets(ctx context.Context, id uuid.UUID) error {
 	if err != nil || v == nil {
 		return err
 	}
+	if z.spell.ID == srd521.SpikeGrowthSpell {
+		return z.pricks(ctx, v)
+	}
 	saved, says := false, ""
 	if !rule.Sure {
 		saver, err := saverFor(ctx, z.tx, z.campaign, z.caster, z.location, id, area.Ability, "none", z.dc, z.encounter)
@@ -160,6 +170,39 @@ func (z *zoneTurn) meets(ctx context.Context, id uuid.UUID) error {
 	}
 	z.tell(id, v.name, strings.Join(slices.DeleteFunc([]string{says, hurt, after}, func(s string) bool { return s == "" }), "; "))
 	return nil
+}
+
+// pricks has a creature travel over the thorns of a Spike Growth, unless it searches the
+// ground first and notices them.
+func (z *zoneTurn) pricks(ctx context.Context, v *quakeVictim) error {
+	if z.walks == nil || !slices.Contains(z.walks.Walks, v.id) {
+		return nil
+	}
+	says := ""
+	if slices.Contains(z.walks.Searches, v.id) {
+		modifier, known, err := game.NoticeCheck(ctx, z.tx, z.campaign, v.id)
+		if err != nil {
+			return err
+		}
+		if !known {
+			return ErrActionRefresh
+		}
+		notices, err := (srd521.AreaSave{DC: z.dc, Modifier: modifier}).Resolve(z.dice)
+		if err != nil {
+			return err
+		}
+		if notices {
+			z.tell(v.id, v.name, "searches the ground, notices the thorns and stays off them")
+			return nil
+		}
+		says = "searches the ground and notices nothing; "
+	}
+	d := srd521.ThornDamage(z.walks.Feet)
+	_, total, _, err := srd521.RollSpellDamage(d.Count, d.Sides, d.Type, z.dice)
+	if err != nil {
+		return err
+	}
+	return z.hurts(ctx, v, says+fmt.Sprintf("travels %d feet over the thorns and ", z.walks.Feet), d.Type, total)
 }
 
 // fails gives a creature what the area does to one that failed its save besides the

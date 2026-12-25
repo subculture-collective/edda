@@ -385,8 +385,8 @@ func (r *emanationRun) deafen(ctx context.Context, encounter *combat.Encounter, 
 }
 
 // thorns makes each creature ruled inside Spike Growth take 2d4 Piercing
-// damage for every 5 feet it has just traveled. Standing there, or being ruled
-// inside, takes nothing.
+// damage for every 5 feet it has just traveled along the ground, pushed and dragged
+// too. Standing there, being ruled inside, jumping and flying take nothing.
 func (r *emanationRun) thorns(ctx context.Context, encounter *combat.Encounter) error {
 	if err := r.crossWalls(ctx, encounter); err != nil {
 		return err
@@ -398,7 +398,7 @@ func (r *emanationRun) thorns(ctx context.Context, encounter *combat.Encounter) 
 				break
 			}
 			actor := encounterActor(encounter, step.ID)
-			if actor == nil || actor.HP <= 0 {
+			if actor == nil || actor.HP <= 0 || actor.Height > 0 {
 				break
 			}
 			// Damage to the caster can end the Concentration on the way.

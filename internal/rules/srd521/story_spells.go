@@ -435,7 +435,7 @@ func (s StorySpell) Uses(hidden bool) []SpellChoice {
 	}
 	// A caster dismisses a spell with a time span; what Awaken, Power Word Stun and a
 	// spell without a duration did stays, and ending concentration has a button of its own.
-	if s.Concentration == 0 && s.ID != AwakenSpell && s.ID != PowerWordStunSpell && !IsAfterEffect(s.ID) && (s.Seconds > 0 || s.ID == CreationSpell) {
+	if s.Concentration == 0 && s.ID != AwakenSpell && s.ID != PowerWordStunSpell && s.ID != IceStormSpell && !IsAfterEffect(s.ID) && (s.Seconds > 0 || s.ID == CreationSpell) {
 		use(StoryEnd, "Dismiss "+s.Label+" (no action)")
 	}
 	return out

@@ -66,3 +66,11 @@ func HeldInstance(spell, choice, cast, caster string) (i ConditionInstance, ok b
 	}
 	return AfflictionInstance(spell, choice, cast, caster)
 }
+
+// hailstones are what Ice Storm leaves on the ground "until the end of your next turn"
+// (SRD 5.2.1 PDF p. 141), which outside a fight is a round. Nothing dispels or dismisses
+// them.
+func hailstones() (StorySpell, bool) {
+	spell, ok := CohortSpellByID(IceStormSpell)
+	return StorySpell{CohortSpell: spell, Seconds: SaveSeconds, Effect: "Hailstones make the ground of an area 20 feet in radius Difficult Terrain."}, ok
+}

@@ -432,9 +432,9 @@ func TestIntegrationRangerEntangle(t *testing.T) {
 	rival := e.creature("Rival", 200, 5, "none")
 	e.exec(`UPDATE npcs SET properties=properties||jsonb_build_object('srd521_target',jsonb_build_object('profile','unarmored-fixture-v1','actor_id',$2::text,'distance_feet',5)) WHERE id=$1`, rival, e.mira.String())
 
-	// Outside an encounter the restraint's escape isn't tracked.
+	// The creature's Strength saving throw must be ruled outside an encounter too.
 	e.area("entangle", areaOptions{distance: 90, size: 20, creatures: []uuid.UUID{rival}})
-	e.unavailable("entangle", 1, "active encounter")
+	e.unavailable("entangle", 1, "can't resolve")
 	e.confirm(e.request(game.ActionIntent{ActorID: e.mira, Kind: combat.EncounterStart}, rival))
 	if !e.encounter().Active().Player {
 		e.action(combat.EncounterEndTurn)

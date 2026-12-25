@@ -205,11 +205,7 @@ func handFits(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, pc
 // escapeModifiers are a creature's modifiers for Strength (Athletics) and Dexterity
 // (Acrobatics) checks. known is false when nothing says how strong it is.
 func escapeModifiers(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, facts *CreatureFacts) (athletics, acrobatics int, known bool, err error) {
-	var target []byte
-	if err := database.QueryRow(ctx, `SELECT properties->'srd521_target' FROM npcs WHERE id=$1 AND campaign_id=$2`, facts.ID, campaign).Scan(&target); err != nil {
-		return 0, 0, false, fmt.Errorf("read the creature: %w", err)
-	}
-	block, err := creatureBlock(ctx, database, campaign, facts.ID, target)
+	block, err := ownBlock(ctx, database, campaign, facts.ID)
 	switch {
 	case err != nil:
 		return 0, 0, false, err
@@ -226,6 +222,15 @@ func escapeModifiers(ctx context.Context, database statedb.DBTX, campaign uuid.U
 		return *facts.Defense.Strength, facts.Dex, true, nil
 	}
 	return 0, facts.Dex, false, nil
+}
+
+// ownBlock is the stat block of a creature, or nil when it has none.
+func ownBlock(ctx context.Context, database statedb.DBTX, campaign, id uuid.UUID) (*srd521.Monster, error) {
+	var target []byte
+	if err := database.QueryRow(ctx, `SELECT properties->'srd521_target' FROM npcs WHERE id=$1 AND campaign_id=$2`, id, campaign).Scan(&target); err != nil {
+		return nil, fmt.Errorf("read the creature: %w", err)
+	}
+	return creatureBlock(ctx, database, campaign, id, target)
 }
 
 // AthleticsCheck is a creature's modifier for a Strength (Athletics) check, when a stat

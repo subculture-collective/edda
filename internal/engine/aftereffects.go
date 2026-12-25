@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -56,6 +57,51 @@ func leaves(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.Player
 		return fmt.Sprintf("it is immune to the %s condition", abilityLabel(a.Condition)), nil
 	}
 	return a.Words, g.keep(ctx, tx, campaign)
+}
+
+// hails records outside a fight the ground that an Ice Storm covers with hailstones.
+func hails(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, cast uuid.UUID, r *srd521.CohortCastReceipt) error {
+	h, location, place, err := game.ReadCasterMagic(ctx, tx, campaign, pc.ID)
+	if err != nil {
+		return err
+	}
+	h.Magic = slices.DeleteFunc(h.Magic, func(m game.StoryMagic) bool { return m.Spell == srd521.IceStormSpell })
+	h.Magic = append(h.Magic, game.StoryMagic{Cast: cast, Spell: srd521.IceStormSpell, Slot: r.SlotLevel, Location: location, Place: place, At: r.TimeAfter, Until: r.TimeAfter + srd521.SaveSeconds})
+	return game.SaveHeldMagic(ctx, tx, campaign, h)
+}
+
+// materializeHail brings the hailstones of an Ice Storm into the encounter that has just
+// started. They melt as the first turn of its caster ends.
+func materializeHail(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, encounter *combat.Encounter) error {
+	now, err := damageClock(ctx, tx, campaign, encounter)
+	if err != nil {
+		return err
+	}
+	for _, actor := range encounter.Actors {
+		if !actor.Player {
+			continue
+		}
+		h, location, _, err := game.ReadCasterMagic(ctx, tx, campaign, actor.ID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			// A character who is nowhere has no spell on any ground.
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		i := slices.IndexFunc(h.Magic, func(m game.StoryMagic) bool { return m.Spell == srd521.IceStormSpell })
+		if i < 0 {
+			continue
+		}
+		if m := h.Magic[i]; m.Location == location && m.Live(nil, now) {
+			encounter.Hail = &combat.SpellHail{CasterID: actor.ID}
+		}
+		h.Magic = slices.Delete(h.Magic, i, i+1)
+		if err := game.SaveHeldMagic(ctx, tx, campaign, h); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // bringAfterEffect puts what a spell left on a creature into the encounter that has just

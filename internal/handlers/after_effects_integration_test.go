@@ -242,3 +242,39 @@ func TestIntegrationVitriolicSphereOutsideAFight(t *testing.T) {
 		t.Fatalf("Bram lost %d and Tam %d", a, b)
 	}
 }
+
+// The hailstones of an Ice Storm lie on the ground for 6 seconds, and in a fight that
+// starts by then until the end of the caster's first turn.
+func TestIntegrationIceStormOutsideAFight(t *testing.T) {
+	s := heldTable(t, "druid", "Zombie", []string{srd521.IceStormSpell, srd521.DispelMagicLow}, []string{"Bram", "Rex"})
+	s.holdsFocus()
+	storm := func() {
+		t.Helper()
+		s.exec(`UPDATE npcs SET hp=200 WHERE campaign_id=$1`, s.campaign)
+		has(t, s.bursts(srd521.IceStormSpell, 4, []string{"Bram"}, fails(6+1)...), "the hailstones make the ruled Cylinder Difficult Terrain until the end of your next turn")
+	}
+	ground := "Hailstones make the ground of an area 20 feet in radius Difficult Terrain"
+	storm()
+	s.mustTell("has cast Ice Storm")
+	s.mustTell(ground)
+	if p := s.previewIntent(castIntent(srd521.DispelMagicLow, 3)); slices.ContainsFunc(p.Targets, func(c game.ActionTarget) bool { return strings.Contains(c.Label, "Ice Storm") }) {
+		t.Fatalf("Dispel Magic can't melt hailstones: %+v", p.Targets)
+	}
+	s.refused(castIntent(srd521.IceStormSpell+":"+srd521.StoryEnd, 0), "")
+	s.later(6)
+	if got := s.tells(); strings.Contains(got, ground) {
+		t.Fatalf("they melted: %s", got)
+	}
+
+	storm()
+	s.exec(`UPDATE npcs SET hp=15 WHERE campaign_id=$1`, s.campaign)
+	s.against(20, map[string]string{"Bram": "zombie", "Rex": "zombie"})
+	if h := s.encounter().Hail; h == nil || !slices.Equal(h.Members, []uuid.UUID{s.names["Bram"]}) || strings.Contains(s.tells(), ground) {
+		t.Fatalf("in the fight: %+v", h)
+	}
+	// They are gone before Bram walks up and attacks beside Rex.
+	s.ends(2, 2)
+	if h := s.encounter().Hail; h != nil {
+		t.Fatalf("after the caster's turn: %+v", h)
+	}
+}

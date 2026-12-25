@@ -1265,7 +1265,7 @@ func (e *Encounter) Approach(within int) (int, bool, error) {
 	return max(start.along()-e.Space.along(), start.Rise-e.Space.Rise), *e.Space.DistanceFeet <= within, nil
 }
 
-// Travel is one creature's own movement in feet.
+// Travel is how far one creature moved over the ground, by itself or by force.
 type Travel struct {
 	ID   uuid.UUID
 	Feet int
@@ -1464,6 +1464,7 @@ func (e *Encounter) ForcefulPush(feet int) error {
 		return err
 	}
 	e.Space = &space
+	e.travel(e.other().ID, feet)
 	e.noteGhastStenchMove(e.other().ID, true)
 	e.EndGrapples()
 	return nil
@@ -1790,6 +1791,7 @@ func (e *Encounter) Push() error {
 		return err
 	}
 	e.Space = &space
+	e.travel(e.other().ID, 5)
 	e.noteGhastStenchMove(e.other().ID, true)
 	e.EndGrapples()
 	return nil

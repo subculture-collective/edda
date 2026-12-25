@@ -10,7 +10,7 @@ import "slices"
 // (Grease and Zone of Truth) do that only in a fight.
 var zoneTurns = []string{
 	BlackTentaclesSpell, BladeBarrierSpell, CloudkillSpell, FlamingSphereSpell, GustOfWindSpell, IncendiaryCloudSpell, InsectPlagueSpell,
-	MoonbeamSpell, SleetStormSpell, StinkingCloudSpell, WallOfFireSpell, WallOfThornsSpell, WebSpell,
+	MoonbeamSpell, SleetStormSpell, SpikeGrowthSpell, StinkingCloudSpell, WallOfFireSpell, WallOfThornsSpell, WebSpell,
 }
 
 // ZoneTurns reports a spell whose area meets its creatures again on each later turn
@@ -33,4 +33,14 @@ func ZoneDamage(spell CohortSpell, slot int) DamageDice {
 		d.Type = rule.LaterType
 	}
 	return d
+}
+
+// ThornFeetMost is how far a creature can be said to travel over the thorns of a Spike
+// Growth in 6 seconds.
+const ThornFeetMost = 120
+
+// ThornDamage is what the thorns of a Spike Growth deal to a creature that travels feet
+// over them: 2d4 for every 5 feet.
+func ThornDamage(feet int) DamageDice {
+	return DamageDice{Count: feet / 5 * 2, Sides: 4, Type: "piercing"}
 }

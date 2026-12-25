@@ -187,6 +187,9 @@ func LastingSpellByID(id string) (StorySpell, bool) {
 	if id == ArcaneHandSpell {
 		return arcaneHand()
 	}
+	if id == IceStormSpell {
+		return hailstones()
+	}
 	if id == EnlargeReduceSpell {
 		return resizeStory()
 	}

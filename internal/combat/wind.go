@@ -32,6 +32,7 @@ func (e *Encounter) Blast(id uuid.UUID, feet int) int {
 	}
 	now.EyebiteFlight = nil
 	e.give(id, now)
+	e.travel(id, moved)
 	e.unseat(id)
 	e.leave(id)
 	e.drag(id)

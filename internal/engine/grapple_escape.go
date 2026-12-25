@@ -64,12 +64,15 @@ func resolveEscape(encounter *combat.Encounter, sheet *srd521.CharacterSheet, sk
 
 // escapeNarrative tells how the check against what holds the player went.
 func escapeNarrative(held string, escaped bool) string {
-	switch {
-	case strings.HasPrefix(held, "web:"):
-		if escaped {
-			return "Escape attempt: you break free of the webs."
+	for _, spell := range []string{srd521.WebSpell, srd521.EntangleSpell, srd521.BlackTentaclesSpell} {
+		if what := srd521.ZoneHoldName(spell); strings.HasPrefix(held, srd521.ZoneHold(spell, "").ID) {
+			if escaped {
+				return "Escape attempt: you break free of the " + what + "."
+			}
+			return "Escape attempt: you are still Restrained by the " + what + "."
 		}
-		return "Escape attempt: you are still Restrained by the webs."
+	}
+	switch {
 	case strings.HasPrefix(held, srd521.EscapableInstancePrefix(srd521.RubbleSource)):
 		if escaped {
 			return "Escape attempt: you dig yourself out of the rubble."

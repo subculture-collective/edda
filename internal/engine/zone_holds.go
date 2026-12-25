@@ -125,6 +125,24 @@ func (g *grip) escapes(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, locat
 	return now + after, nil
 }
 
+// struggles is the turn in a fight of a creature that makes no attack while the area
+// holds it: it takes its action to break free. It reports that the creature got free.
+func (r *emanationRun) struggles(ctx context.Context, encounter *combat.Encounter) (bool, error) {
+	zone, creature := encounter.Zone, encounter.Active()
+	if encounter.Status != "active" || zone == nil || !srd521.HoldsInZone(zone.Spell) || zone.DC < 1 || creature.IsIncapacitated() || creature.CantTakeActions() {
+		return false, nil
+	}
+	held, what := srd521.ZoneHold(zone.Spell, zone.CastID), srd521.ZoneHoldName(zone.Spell)
+	stuck := func() bool {
+		return slices.ContainsFunc(creature.Instances, func(i srd521.ConditionInstance) bool { return i.ID == held.ID })
+	}
+	if !stuck() {
+		return false, nil
+	}
+	_, err := r.breaksFree(ctx, encounter, held, zone.DC, zone.Spell, "break free of the "+what, "breaks free of the "+what)
+	return err == nil && !stuck(), err
+}
+
 // carryZoneHolds hands whom the area of a Web, an Entangle or Black Tentacles still
 // holds at the end of a fight to its caster, while the caster concentrates on it. It
 // returns the conditions that the player's character keeps.

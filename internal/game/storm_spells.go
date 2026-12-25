@@ -24,6 +24,9 @@ const (
 	fieldBolts  = "bolts"
 	fieldHeight = "wave_height"
 	fieldStorm  = "storm"
+	fieldWalks  = "walks"
+	fieldFeet   = "thorn_feet"
+	fieldSearch = "searches"
 )
 
 // StormRuling is what a spell that brings a storm or a wave needs besides who is in its
@@ -39,6 +42,11 @@ type StormRuling struct {
 	Height int `json:"height_feet,omitempty"`
 	// Turn is the turn of the live spell that the ruling was made on, and 0 before the cast.
 	Turn int `json:"turn,omitempty"`
+	// Walks are the creatures that travel Feet over the thorns of a Spike Growth in the next
+	// 6 seconds, and Searches those of them that search the ground first.
+	Walks    []uuid.UUID `json:"walk_ids,omitempty"`
+	Feet     int         `json:"feet,omitempty"`
+	Searches []uuid.UUID `json:"search_ids,omitempty"`
 }
 
 // valid reports a ruling that spell can use over these creatures.
@@ -50,12 +58,20 @@ func (s *StormRuling) valid(spell string, creatures []uuid.UUID) bool {
 	if s.Turn < 0 {
 		return false
 	}
+	among := func(ids, all []uuid.UUID) bool {
+		return !repeats(ids) && !slices.ContainsFunc(ids, func(id uuid.UUID) bool { return !slices.Contains(all, id) })
+	}
+	if spell == srd521.SpikeGrowthSpell {
+		return !sky && !bolts && !wave && among(s.Walks, creatures) && among(s.Searches, s.Walks) && s.Feet <= srd521.ThornFeetMost && (s.Feet >= 5 || s.Feet == 0 && len(s.Walks) == 0)
+	}
+	if len(s.Walks) > 0 || s.Feet != 0 || len(s.Searches) > 0 {
+		return false
+	}
 	switch spell {
 	case srd521.CallLightningSpell:
 		return !bolts && !wave && s.Turn == 0
 	case srd521.StormOfVengeanceSpell:
-		return !sky && !wave && len(s.Bolts) <= srd521.StormBolts && !repeats(s.Bolts) &&
-			!slices.ContainsFunc(s.Bolts, func(id uuid.UUID) bool { return !slices.Contains(creatures, id) })
+		return !sky && !wave && len(s.Bolts) <= srd521.StormBolts && among(s.Bolts, creatures)
 	case srd521.TsunamiSpell:
 		return !sky && !bolts && s.Height > 0 && s.Height <= srd521.TsunamiHeight && s.Height%srd521.TsunamiShrink == 0
 	}
@@ -144,9 +160,20 @@ func prepareNextTurn(ctx context.Context, database statedb.DBTX, campaign domain
 			ruling.Creatures = append(slices.Clip(ruling.Creatures), id)
 		}
 	}
-	area, reason, err := resolveArea(ctx, database, campaign, pc, spell, ruling, enc, spell.ID != srd521.StormOfVengeanceSpell && spell.ID != srd521.WallOfFireSpell, lock)
+	saves := spell.ID != srd521.StormOfVengeanceSpell && spell.ID != srd521.WallOfFireSpell && spell.ID != srd521.SpikeGrowthSpell
+	area, reason, err := resolveArea(ctx, database, campaign, pc, spell, ruling, enc, saves, lock)
 	if err != nil || area == nil {
 		return reason, err
+	}
+	if spell.ID == srd521.SpikeGrowthSpell {
+		for _, t := range area.Creatures {
+			if !slices.Contains(ruling.Storm.Searches, t.ID) {
+				continue
+			}
+			if _, known, err := NoticeCheck(ctx, database, campaign.ID, t.ID); err != nil || !known {
+				return "Edda doesn't know how well " + t.Name + " notices things.", err
+			}
+		}
 	}
 	plan.Area, plan.RepeatSlot, plan.Turn = area, cast.SlotLevel, turn
 	plan.Targets = []CohortTarget{{ID: pc.ID, Kind: "area", Name: spell.Label + ": " + area.Names(), Raw: pc.Stats}}
@@ -271,8 +298,14 @@ func (b *sceneBuilder) stormArea(form *SceneForm, spell srd521.CohortSpell, know
 	}
 	if srd521.ZoneTurns(spell.ID) && turn > 0 && !b.fighting() {
 		b.zoneTurnForm(form, spell.ID, was.Turn != turn)
-		return func(_ SceneAnswers, r *AreaRuling) error {
+		if spell.ID == srd521.SpikeGrowthSpell {
+			b.thornFields(form, creatures, was)
+		}
+		return func(v SceneAnswers, r *AreaRuling) error {
 			r.Storm = &StormRuling{Turn: turn}
+			if spell.ID == srd521.SpikeGrowthSpell {
+				r.Storm.walks(v, r.Creatures)
+			}
 			return nil
 		}, nil
 	}
@@ -287,6 +320,12 @@ func stormText(spell string, creatures []SceneOption, s *StormRuling) string {
 		return " The caster is outdoors in a storm."
 	case len(s.Bolts) > 0:
 		return " Lightning will strike " + labelsOf(creatures, s.Bolts) + "."
+	case len(s.Walks) > 0:
+		out := fmt.Sprintf(" %s will travel %d feet over the thorns", labelsOf(creatures, s.Walks), s.Feet)
+		if len(s.Searches) > 0 {
+			out += ", and " + labelsOf(creatures, s.Searches) + " will search the ground first"
+		}
+		return out + "."
 	case spell == srd521.TsunamiSpell && s.Turn == 0:
 		return fmt.Sprintf(" The wave rises %d feet high.", s.Height)
 	}

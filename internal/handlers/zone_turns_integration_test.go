@@ -177,3 +177,53 @@ func TestIntegrationDruidAreasGoOnOutsideAFight(t *testing.T) {
 		has(t, got, area.got)
 	}
 }
+
+// The thorns of a Spike Growth hurt whoever the storyteller says walks over them, unless
+// it searches the ground first and notices them.
+func TestIntegrationSpikeGrowthOutsideAFight(t *testing.T) {
+	s := heldTable(t, "druid", "Bandit", []string{srd521.SpikeGrowthSpell}, []string{"Bram", "Tam"})
+	s.holdsFocus()
+	s.exec(`UPDATE npcs SET hp=200 WHERE campaign_id=$1`, s.campaign)
+	thorns := srd521.SpikeGrowthSpell
+	s.lays(thorns, 2, game.SceneAnswers{"inside": {"Bram"}})
+	both := []string{"Bram", "Tam"}
+
+	says, got := s.waits(thorns, game.SceneAnswers{"inside": both, "walks": {"Bram"}, "thorn_feet": {"20"}}, fails(7, 4)...)
+	has(t, says, "6 seconds pass. Each creature that travels over the thorns takes 2d4 Piercing damage for every 5 feet, 8d4 for 20 feet: Bram.")
+	has(t, got, "Spike Growth: 6 seconds pass", "Bram: travels 20 feet over the thorns and takes 11 Piercing damage")
+	if a, b := s.hp(s.names["Bram"]), s.hp(s.names["Tam"]); a != 189 || b != 200 {
+		t.Fatalf("Bram has %d and Tam %d", a, b)
+	}
+
+	// A bandit has no skill for it.
+	says, got = s.waits(thorns, game.SceneAnswers{"inside": both, "walks": both, "searches": both, "thorn_feet": {"5"}}, 16, 1, 1, 17)
+	has(t, says, "2d4 for 5 feet: Bram and Tam. First searching the ground: Bram and Tam. One that succeeds on a DC 17 Wisdom (Perception or Survival) check notices the thorns and stays off them.")
+	has(t, got, "Bram: searches the ground and notices nothing; travels 5 feet over the thorns and takes 2 Piercing damage", "Tam: searches the ground, notices the thorns and stays off them")
+
+	_, got = s.waits(thorns, game.SceneAnswers{"inside": both, "walks": {}})
+	has(t, got, "6 seconds pass, and nobody moves over the thorns")
+
+	// Its own thorns can break the caster's Concentration.
+	s.exec(`UPDATE player_characters SET hp=max_hp WHERE id=$1`, s.actor)
+	_, got = s.waits(thorns, game.SceneAnswers{"inside": {"me"}, "walks": {"me"}, "thorn_feet": {"5"}}, 1, 1, 1)
+	has(t, got, s.name()+": travels 5 feet over the thorns and takes 2 Piercing damage")
+	if c := s.concentrationOf(); c != nil {
+		t.Fatalf("still concentrating: %+v", c)
+	}
+}
+
+// In a fight a push over the thorns hurts as walking does.
+func TestIntegrationSpikeGrowthHurtsWhoeverIsPushed(t *testing.T) {
+	s := travelTable(t, "druid", srd521.SpikeGrowthSpell, srd521.ThunderwaveSpell)
+	s.against(10, map[string]string{"Bram": "brown-bear"})
+	s.sturdy("Bram")
+	s.lands(srd521.SpikeGrowthSpell, 2, game.SceneAnswers{"inside": {"Bram"}})
+	has(t, s.ends(1, 1, 1, 1), "Bram travels 5 feet in the Spike Growth and takes 2 piercing damage.")
+	s.refill()
+	was := s.hp(s.names["Bram"])
+	got := s.roll(s.request(s.previewIntent(castIntent(srd521.ThunderwaveSpell, 1)), s.actor), fails(1+2+4)...).Narrative
+	has(t, got, "pushed 10 feet", "Bram travels 5 feet in the Spike Growth")
+	if s.feet("Bram") != 15 || strings.Count(got, "in the Spike Growth") != 2 || was-s.hp(s.names["Bram"]) != 2+4 {
+		t.Fatalf("Bram is %d feet away and lost %d: %s", s.feet("Bram"), was-s.hp(s.names["Bram"]), got)
+	}
+}

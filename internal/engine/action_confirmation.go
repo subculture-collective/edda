@@ -557,6 +557,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err := wakeSleepers(ctx, tx, campaignID, encounter); err != nil {
 			return nil, err
 		}
+		if err := materializeHail(ctx, tx, campaignID, encounter); err != nil {
+			return nil, err
+		}
 		if err := materializeWards(ctx, tx, campaignID, encounter, dice); err != nil {
 			return nil, err
 		}
