@@ -230,7 +230,9 @@ func TestHoldMonsterTargetsAndSource(t *testing.T) {
 	if !IsHoldSpell(HoldMonsterSpell) || !IsHoldSpell(HoldPersonSpell) || IsHoldSpell(SleepSpell) {
 		t.Error("hold spells")
 	}
-	if HoldSource(HoldMonsterSpell) != HoldMonsterSource || HoldSource(HoldPersonSpell) != HoldPersonSource {
+	monster, _ := AfflictionByID(HoldMonsterSpell)
+	person, _ := AfflictionByID(HoldPersonSpell)
+	if monster.Source != HoldMonsterSource || person.Source != HoldPersonSource {
 		t.Error("hold sources")
 	}
 }

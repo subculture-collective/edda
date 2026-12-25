@@ -32,6 +32,9 @@ const (
 	phantasmSafe    = "harmless"
 )
 
+// laterSaves says how a creature repeats its saves where nobody's turns are tracked.
+const laterSaves = " Outside a fight it repeats the save about every 6 seconds of game time."
+
 func init() {
 	cohortRules[srd521.ModifyMemorySpell] = "A creature you can see within 30 feet makes a Wisdom saving throw, with Advantage while you fight it. On a failure you change what it remembers of an event of the last 24 hours that lasted no more than 10 minutes: make it forget the event, let it recall it with perfect clarity, change its details, or give it a memory of an event that never happened. A slot of level 6 reaches back 7 days, level 7 30 days, level 8 365 days and level 9 any time. The storyteller says whether the memory can take root. In a fight it is Charmed and Incapacitated while you concentrate, up to 1 minute, and the memory takes hold when you end your concentration on a later turn; damage to it, or another spell cast on it, ends the spell and changes nothing. Remove Curse or Greater Restoration restores the true memory."
 	cohortRules[srd521.PhantasmalForceSpell] = "A creature you can see within 60 feet makes an Intelligence saving throw. On a failure it perceives an object, a creature or some other phenomenon that you describe and that nobody else perceives, no larger than a 10-foot Cube, and takes it for real while you concentrate, up to 1 minute. A dangerous phantasm deals 2d8 Psychic damage to the creature now and as each of your turns starts, while the creature is in it or within 5 feet of it. The creature can take a Study action to examine it: an Intelligence (Investigation) check against your spell save DC that succeeds ends the spell. The storyteller says whether the phantasm is dangerous, whether the creature can get away from it and whether the creature examines it."
@@ -47,11 +50,21 @@ type HeldOne struct {
 	Save int `json:"save,omitempty"`
 	// Hurt says it has taken damage that the spell has not answered yet.
 	Hurt bool `json:"hurt,omitempty"`
-	// Character marks a character in the grip of a ward, Part the effect of the
-	// ward that holds it and Until the campaign second that ends the hold, or 0.
+	// Heightened gives it Disadvantage on every save against the spell.
+	Heightened bool `json:"heightened,omitempty"`
+	// Character marks a character in the grip of a ward and Part the effect of the
+	// ward that holds it.
 	Character bool   `json:"character,omitempty"`
 	Part      string `json:"part,omitempty"`
-	Until     int    `json:"until,omitempty"`
+	// Until is the campaign second that ends the hold, or 0 when the spell's own end
+	// does. For a spell whose save the creature repeats it is the second at which one
+	// succeeds, which nobody may be told before.
+	Until int `json:"until,omitempty"`
+}
+
+// Freed reports a creature whose repeated save has ended a held spell on it by now.
+func (m StoryMagic) Freed(one HeldOne, now int) bool {
+	return m.Ward == nil && one.Until > 0 && now >= one.Until
 }
 
 // heldNames names whom the spell holds, or is "".
@@ -448,9 +461,10 @@ func boundLines(ctx context.Context, database statedb.DBTX, campaign, actor uuid
 	return out, rows.Err()
 }
 
-// inFight reports a cast that the encounter keeps on a creature.
-func inFight(encounter *combat.Encounter, cast uuid.UUID) bool {
-	return encounter != nil && encounter.Status == "active" && slices.ContainsFunc(encounter.Afflictions, func(a combat.Affliction) bool { return a.OfCast(cast.String()) })
+// InFight reports a cast that the encounter keeps on a creature.
+func InFight(encounter *combat.Encounter, cast uuid.UUID) bool {
+	return encounter != nil && encounter.Status == "active" && (slices.ContainsFunc(encounter.Afflictions, func(a combat.Affliction) bool { return a.OfCast(cast.String()) }) ||
+		slices.ContainsFunc(encounter.TurnEffects, func(t combat.TurnEffect) bool { return t.ID == cast.String() }))
 }
 
 // releaseHeld lets one creature go from a spell that holds several, when which
@@ -475,9 +489,9 @@ func prepareStandDown(intent ActionIntent, encounter *combat.Encounter, p *Actio
 		return
 	}
 	if !encounter.AtPeace() {
-		p.Available, p.Reason = false, "Somebody still fights you. You can end the fight once everyone left standing is held by a charm or a suggestion of yours, or is an object."
+		p.Available, p.Reason = false, "Somebody still fights you. You can end the fight once everyone left standing is held by a charm or a suggestion of yours, sleeps under your Sleep, or is an object."
 		return
 	}
 	p.Modifier, p.Targets, p.Costs = nil, []ActionTarget{}, []ActionCost{}
-	p.Options = []string{"End the fight. It takes no action. Whoever you charmed stays charmed, and whoever you made an object stays one, for as long as the spell lasts."}
+	p.Options = []string{"End the fight. It takes no action. Whoever you charmed stays charmed, whoever you put to sleep stays asleep, and whoever you made an object stays one, for as long as the spell lasts."}
 }

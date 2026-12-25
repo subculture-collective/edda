@@ -1,6 +1,7 @@
 package combat
 
 import (
+	"errors"
 	"slices"
 	"strings"
 
@@ -8,9 +9,9 @@ import (
 	"github.com/google/uuid"
 )
 
-// Affliction is one creature's condition from a spell that lasts a fixed span
-// without Concentration (Blindness/Deafness, Charm Person, Charm Monster). The
-// condition instance itself is on the actor; this record says what ends it.
+// Affliction is one creature's condition from a spell, such as Hold Person,
+// Sleep, Blindness/Deafness or Charm Person. The condition instance itself is on
+// the actor; this record says what ends it.
 // EndsRound and EndsTurn name the turn at which a fixed span runs out.
 // Power Word Stun has no round deadline; its repeating save can end it.
 type Affliction struct {
@@ -32,6 +33,8 @@ type Affliction struct {
 	// OrderTarget the creature it names.
 	Order       string    `json:"order,omitempty"`
 	OrderTarget uuid.UUID `json:"order_target,omitzero"`
+	// Heightened gives the target Disadvantage on every save against this cast.
+	Heightened bool `json:"heightened,omitempty"`
 	// DamageEnds marks a spell the caster's damage ends on this target.
 	DamageEnds bool `json:"damage_ends,omitempty"`
 	// Concentration marks a spell that lasts only while the caster concentrates
@@ -89,16 +92,20 @@ func (a Affliction) powerWordStunSaveOnly() bool {
 		a.InstanceID == srd521.PowerWordStunSpell+":"+a.CastID
 }
 
-// powerWordStunOrphan checks the condition itself, not whether the target
-// happens to be Stunned by another effect. A separate ending may already have
-// removed this instance without touching the encounter's repeat-save records.
-func (e *Encounter) powerWordStunOrphan(a Affliction) bool {
-	if !a.powerWordStunSaveOnly() {
+// orphan reports a Power Word Stun or hold spell whose condition is gone. It
+// checks the condition itself, not whether the target happens to be Stunned or
+// Paralyzed by another effect. A separate ending may already have removed this
+// instance without touching the encounter's repeat-save records.
+func (e *Encounter) orphan(a Affliction) bool {
+	condition := srd521.ConditionStunned
+	if srd521.IsHoldSpell(a.Spell) {
+		condition = srd521.ConditionParalyzed
+	} else if !a.powerWordStunSaveOnly() {
 		return false
 	}
 	actor := e.actor(a.TargetID)
 	return actor == nil || !slices.ContainsFunc(actor.Instances, func(c srd521.ConditionInstance) bool {
-		return c.ID == a.InstanceID && c.Source == a.Source && c.Condition == srd521.ConditionStunned
+		return c.ID == a.InstanceID && c.Source == a.Source && c.Condition == condition
 	})
 }
 
@@ -186,10 +193,10 @@ func (e *Encounter) PetrifyForever(target uuid.UUID, castID string) bool {
 }
 
 // ExpireAfflictions ends the afflictions whose span has run out at the turn that
-// has just started, and returns them. Already-ended Power Word Stun records
+// has just started, and returns them. Already-ended Power Word Stun and hold records
 // are retired silently, without reporting expiration or removing any condition.
 func (e *Encounter) ExpireAfflictions() []Affliction {
-	e.Afflictions = slices.DeleteFunc(e.Afflictions, e.powerWordStunOrphan)
+	e.Afflictions = slices.DeleteFunc(e.Afflictions, e.orphan)
 	var due []Affliction
 	for _, a := range e.Afflictions {
 		if a.powerWordStunSaveOnly() || a.Persistent {
@@ -211,7 +218,7 @@ func (e *Encounter) ExpireAfflictions() []Affliction {
 func (e *Encounter) AfflictionsOn(target uuid.UUID) []Affliction {
 	var out []Affliction
 	for _, a := range e.Afflictions {
-		if a.TargetID == target && a.Ability != "" && !e.powerWordStunOrphan(a) {
+		if a.TargetID == target && a.Ability != "" && !e.orphan(a) {
 			out = append(out, a)
 		}
 	}
@@ -325,6 +332,41 @@ func (e *Encounter) HealingBlocked(target uuid.UUID) bool {
 	return e != nil && e.Status == "active" && (e.actor(target).simulacrum() || e.turnEffectOn(target, TurnEffectWound) != nil || e.turnEffectOn(target, TurnEffectRottingFist) != nil || slices.ContainsFunc(e.Timed, func(t TimedCondition) bool {
 		return t.HolderID == target && t.InstanceID == healBlock && t.Source == srd521.ChillTouchSource
 	}))
+}
+
+// FallAsleep makes a creature that failed Sleep's second save Unconscious in
+// place of Incapacitated, which also makes it Prone. It saves no more: damage or
+// somebody who shakes it awake ends the spell on it.
+func (e *Encounter) FallAsleep(target uuid.UUID, castID string) error {
+	i := slices.IndexFunc(e.Afflictions, func(a Affliction) bool {
+		return a.TargetID == target && a.CastID == castID && a.Spell == srd521.SleepSpell && a.Ability != ""
+	})
+	actor := e.actor(target)
+	if i < 0 || actor == nil {
+		return errors.New("no Sleep is waiting for its second save on that creature")
+	}
+	a := &e.Afflictions[i]
+	after, _ := actor.Without(func(c srd521.ConditionInstance) bool { return c.ID == a.InstanceID && c.Source == a.Source })
+	after.Prone = true
+	asleep := srd521.SleepUnconscious(castID)
+	after, err := after.WithInstance(asleep)
+	if err != nil {
+		return err
+	}
+	actor.Conditions, a.InstanceID, a.Ability = after, asleep.ID, ""
+	return nil
+}
+
+// SleepersWithin lists the creatures under Sleep within feet of the player: the
+// ones the player can shake awake.
+func (e *Encounter) SleepersWithin(feet int) []Affliction {
+	var out []Affliction
+	for _, a := range e.Afflictions {
+		if d := e.DistanceTo(a.TargetID); a.Spell == srd521.SleepSpell && d >= 0 && d <= feet {
+			out = append(out, a)
+		}
+	}
+	return out
 }
 
 // EndFoeCasts ends the spells a foe cast on the player that need its

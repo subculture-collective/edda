@@ -195,18 +195,8 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 		}
 		return r.syncAreas(ctx, encounter)
 	}
-	if encounter.Sleep != nil && (!live || concentration.ID != encounter.Sleep.CastID) {
-		target, _ := encounter.EndSleep()
-		r.areaNotes = append(r.areaNotes, fmt.Sprintf("Sleep ends on %s: its concentration ended.", actorName(encounter, target)))
-	}
-	if encounter.Hold != nil && (!live || concentration.ID != encounter.Hold.CastID) {
-		label := encounter.Hold.Label()
-		for _, id := range encounter.EndHolds() {
-			r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s ends on %s: its concentration ended.", label, actorName(encounter, id)))
-		}
-	}
-	// A condition that needs the caster's concentration (Flesh to Stone's
-	// Restrained) goes with it.
+	// A condition that needs the caster's concentration, such as Hold Person's
+	// Paralyzed, goes with it.
 	for _, a := range slices.Clone(encounter.Afflictions) {
 		if a.Concentration && (!live || !a.OfCast(concentration.ID)) {
 			// Flesh to Stone held for its whole minute leaves the creature
@@ -764,16 +754,6 @@ func (r *emanationRun) areaTurnEnd(ctx context.Context, encounter *combat.Encoun
 			return err
 		}
 	}
-	if s := encounter.Sleep; s != nil && s.TargetID == creature && s.Stage == combat.SleepIncapacitated && activeEncounter(encounter) {
-		if err := r.sleepRepeat(ctx, encounter); err != nil {
-			return err
-		}
-	}
-	if h := encounter.Hold; h != nil && slices.Contains(h.Targets, creature) && activeEncounter(encounter) {
-		if err := r.holdRepeat(ctx, encounter, creature); err != nil {
-			return err
-		}
-	}
 	for _, a := range encounter.AfflictionsOn(creature) {
 		if !activeEncounter(encounter) {
 			break
@@ -799,57 +779,6 @@ func (r *emanationRun) areaTurnEnd(ctx context.Context, encounter *combat.Encoun
 		}
 		encounter.EndHail()
 	}
-	return nil
-}
-
-// holdRepeat is a held creature's Wisdom save at the end of its turn. On a
-// success the spell ends on it; its Paralyzed instance goes and no other does.
-func (r *emanationRun) holdRepeat(ctx context.Context, encounter *combat.Encounter, creature uuid.UUID) error {
-	h := encounter.Hold
-	caster, err := r.readAreaCaster(ctx, encounter)
-	if err != nil {
-		return err
-	}
-	spell := srd521.HoldPersonSpell
-	if h.Spell != "" {
-		spell = h.Spell
-	}
-	actor := encounterActor(encounter, creature)
-	instance := combat.HoldInstanceOf(spell, h.CastID)
-	if caster.ID != h.CasterID || caster.Build.Casting == nil || caster.Build.Casting.Concentration == nil ||
-		caster.Build.Casting.Concentration.ID != h.CastID || caster.Build.Casting.Concentration.Spell != spell ||
-		actor == nil || !slices.ContainsFunc(actor.Instances, func(i srd521.ConditionInstance) bool {
-		return i.ID == instance.ID && i.Source == instance.Source && i.Condition == instance.Condition
-	}) {
-		encounter.EndHold(creature)
-		return nil
-	}
-	saver, err := saverFor(ctx, r.tx, r.campaignID, h.CasterID, caster.Location, creature, "wisdom", "none", h.DC, encounter)
-	if err != nil {
-		return err
-	}
-	heightened := h.Heightened == creature.String()
-	saver.Save.Disadvantage = saver.Save.Disadvantage || heightened
-	save, err := saver.Save.Roll(r.dice)
-	if err != nil {
-		return err
-	}
-	name := actorName(encounter, creature)
-	label := h.Label()
-	receipt := &srd521.AreaSaveReceipt{RulesVersion: "srd-5.2.1", CastID: h.CastID, Spell: spell, CreatureID: creature.String(), Creature: name, Trigger: "repeat", Success: save.Success, Dice: save.Dice, SourceIDs: []string{srd521.SourceID(spell)}}
-	if heightened {
-		receipt.SourceIDs = append(receipt.SourceIDs, srd521.HeightenedSpellSource)
-	}
-	if save.Success {
-		encounter.EndHold(creature)
-		receipt.Reason = fmt.Sprintf("%s succeeds on the repeated Wisdom save: %s ends on it.", name, label)
-	} else {
-		receipt.Reason = fmt.Sprintf("%s fails the repeated Wisdom save and stays Paralyzed.", name)
-	}
-	if heightened {
-		receipt.Reason += " Heightened Spell imposed Disadvantage."
-	}
-	r.areaSaves = append(r.areaSaves, receipt)
 	return nil
 }
 
@@ -882,36 +811,6 @@ func (r *emanationRun) runsOut(ctx context.Context, encounter *combat.Encounter,
 		c.SpellCohort.Area = nil
 	}
 	return saveCaster(ctx, r.tx, r.campaignID, caster.ID, &envelope.Build, hp)
-}
-
-// sleepRepeat is the sleeper's second Wisdom save at the end of its turn.
-func (r *emanationRun) sleepRepeat(ctx context.Context, encounter *combat.Encounter) error {
-	s := encounter.Sleep
-	caster, err := r.readAreaCaster(ctx, encounter)
-	if err != nil {
-		return err
-	}
-	saver, err := saverFor(ctx, r.tx, r.campaignID, s.CasterID, caster.Location, s.TargetID, "wisdom", "none", s.DC, encounter)
-	if err != nil {
-		return err
-	}
-	ok, err := saver.Save.Resolve(r.dice)
-	if err != nil {
-		return err
-	}
-	name := actorName(encounter, s.TargetID)
-	receipt := &srd521.AreaSaveReceipt{RulesVersion: "srd-5.2.1", CastID: s.CastID, Spell: srd521.SleepSpell, CreatureID: s.TargetID.String(), Creature: name, Trigger: "repeat", Success: ok, SourceIDs: []string{srd521.SourceID(srd521.SleepSpell)}}
-	if ok {
-		encounter.EndSleep()
-		receipt.Reason = fmt.Sprintf("%s succeeds on the repeated Wisdom save: Sleep ends on it.", name)
-	} else {
-		if err := encounter.FallAsleep(); err != nil {
-			return ErrActionRefresh
-		}
-		receipt.Reason = fmt.Sprintf("%s fails the repeated Wisdom save and falls Unconscious (Prone) for the duration, until it takes damage or is shaken awake.", name)
-	}
-	r.areaSaves = append(r.areaSaves, receipt)
-	return nil
 }
 
 // areaTurnStart resolves what the start of the new active creature's turn

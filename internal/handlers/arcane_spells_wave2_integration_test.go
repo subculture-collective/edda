@@ -220,7 +220,7 @@ func TestIntegrationSunburst(t *testing.T) {
 func TestIntegrationHoldMonster(t *testing.T) {
 	e := newCircleEnv(t, "Hold Monster")
 	e.entitle("hold-monster")
-	e.unavailable("hold-monster", 5, "active encounter")
+	e.unavailable("hold-monster", 5, "No eligible known target")
 	// Unlike Hold Person, any creature qualifies: the rival isn't ruled Humanoid.
 	rival := startWaveEncounter(t, e, false)
 	e.unavailable("hold-monster", 4, "level 5")
@@ -229,8 +229,8 @@ func TestIntegrationHoldMonster(t *testing.T) {
 	if !strings.Contains(held.Results[0].Outcome, "fails the Wisdom save") || !strings.Contains(held.Results[0].Outcome, "Paralyzed condition") || e.concentrating() != "hold-monster" || !e.actorOf(rival).HasFromSource(srd521.ConditionParalyzed, srd521.HoldMonsterSource) {
 		t.Fatalf("Hold Monster: %+v", held)
 	}
-	if hold := e.encounter().Hold; hold == nil || hold.Spell != "hold-monster" || len(hold.Targets) != 1 {
-		t.Fatalf("hold: %+v", e.encounter().Hold)
+	if len(e.encounter().Afflictions) != 1 || gripOf(e.encounter(), "hold-monster") == nil {
+		t.Fatalf("hold: %+v", e.encounter().Afflictions)
 	}
 	// A failed save at the end of its turn keeps it held; a success ends the
 	// spell on it and names Hold Monster.
@@ -239,7 +239,7 @@ func TestIntegrationHoldMonster(t *testing.T) {
 		t.Fatalf("failed repeat: %+v", turn.Saves)
 	}
 	turn = e.endTurnWith(20)
-	if len(turn.Saves) != 1 || !turn.Saves[0].Success || !strings.Contains(turn.Saves[0].Reason, "Hold Monster ends on it") || e.actorOf(rival).Has(srd521.ConditionParalyzed) || e.encounter().Hold != nil {
+	if len(turn.Saves) != 1 || !turn.Saves[0].Success || !strings.Contains(turn.Saves[0].Reason, "Hold Monster ends on it") || e.actorOf(rival).Has(srd521.ConditionParalyzed) || gripOf(e.encounter(), "hold-monster") != nil {
 		t.Fatalf("successful repeat: %+v", turn.Saves)
 	}
 	// A level 6 slot takes up to two creatures, and a new concentration ends it.
@@ -265,7 +265,7 @@ func TestIntegrationPowerWordStun(t *testing.T) {
 	e := newCircleEnv(t, "Power Word Stun")
 	e.entitle("power-word-stun")
 	e.promoteTo(15)
-	e.unavailable("power-word-stun", 8, "active encounter")
+	e.unavailable("power-word-stun", 8, "No eligible known target")
 	rival := startWaveEncounter(t, e, false)
 	e.unavailable("power-word-stun", 7, "level 8")
 

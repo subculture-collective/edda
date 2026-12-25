@@ -2855,7 +2855,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		stung := 0
 		if startedActive && encounter.Status != "active" {
 			// The completed encounter hands the player's conditions back to the actor.
-			if err := carryHeld(ctx, tx, campaignID, encounter); err != nil {
+			if err := carryHeld(ctx, tx, campaignID, pc.CurrentLocationID, encounter, dice); err != nil {
 				return nil, err
 			}
 			if err := carryWards(ctx, tx, campaignID, encounter); err != nil {

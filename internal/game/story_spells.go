@@ -128,7 +128,7 @@ func (m StoryMagic) Ended(now int) bool { return m.Until > 0 && now >= m.Until }
 
 // left is how long it lasts, in words, or "" where the caster can't know.
 func (m StoryMagic) left(now int) string {
-	if m.Until <= now || m.Spell == srd521.SecretChestSpell {
+	if m.Until <= now || m.Spell == srd521.SecretChestSpell || m.Spell == srd521.PowerWordStunSpell {
 		return ""
 	}
 	return srd521.TimeLeft(m.Until - now)
@@ -274,6 +274,7 @@ func StoryMagicOn(stats []byte, location *uuid.UUID, now int) []StoryMagic {
 	var out []StoryMagic
 	for _, m := range append(stored.Magic, stored.Here...) {
 		spell, ok := srd521.LastingSpellByID(m.Spell)
+		m.Held = slices.DeleteFunc(m.Held, func(one HeldOne) bool { return m.Freed(one, now) })
 		if !ok || !spell.Lasts() || m.At > now || srd521.IsHeldSpell(m.Spell) && len(m.Held) == 0 || spell.Ward && (m.Ward == nil || !m.settledWard(now)) || spell.Serves && m.Servant == nil {
 			continue
 		}
@@ -1213,7 +1214,7 @@ func (s *StoryService) EndMagic(ctx context.Context, campaign, actor uuid.UUID, 
 		if err != nil {
 			return nil, err
 		}
-		if inFight(encounter, ended.Cast) || (ended.Wall != nil || shapes || ended.Wind != nil) && encounter != nil && encounter.Status == "active" {
+		if InFight(encounter, ended.Cast) || (ended.Wall != nil || shapes || ended.Wind != nil) && encounter != nil && encounter.Status == "active" {
 			return nil, fmt.Errorf("the fight's own rules decide when %s ends", end.Spell)
 		}
 	}

@@ -344,6 +344,8 @@ func (s StorySpell) EffectFor(choice string, slot int) string {
 		return prisonEffect(choice)
 	case PhantasmalForceSpell:
 		return phantasmStory(choice)
+	case BlindnessDeafnessSpell:
+		return senseEffect(choice)
 	case EnlargeReduceSpell:
 		return resizeEffect(choice)
 	case CloneSpell:
@@ -431,9 +433,9 @@ func (s StorySpell) Uses(hidden bool) []SpellChoice {
 	case PlanarBindingSpell, SimulacrumSpell, PlanarAllySpell:
 		out = append(out, servesUses(s.ID)...)
 	}
-	// A caster dismisses a spell with a time span; what Awaken did stays, and
-	// ending concentration has a button of its own.
-	if s.Concentration == 0 && s.ID != AwakenSpell && (s.Seconds > 0 || s.ID == CreationSpell) {
+	// A caster dismisses a spell with a time span; what Awaken and Power Word Stun
+	// did stays, and ending concentration has a button of its own.
+	if s.Concentration == 0 && s.ID != AwakenSpell && s.ID != PowerWordStunSpell && (s.Seconds > 0 || s.ID == CreationSpell) {
 		use(StoryEnd, "Dismiss "+s.Label+" (no action)")
 	}
 	return out

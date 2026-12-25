@@ -7,13 +7,13 @@ import (
 )
 
 func TestHeldSpells(t *testing.T) {
-	for _, id := range []string{CharmPersonSpell, CharmMonsterSpell, DominateBeastSpell, DominatePersonSpell, DominateMonsterSpell, SuggestionSpell, MassSuggestionSpell, ModifyMemorySpell} {
+	for _, id := range []string{CharmPersonSpell, CharmMonsterSpell, DominateBeastSpell, DominatePersonSpell, DominateMonsterSpell, SuggestionSpell, MassSuggestionSpell, ModifyMemorySpell, HoldPersonSpell, HoldMonsterSpell, SleepSpell, BlindnessDeafnessSpell, PowerWordStunSpell, IrresistibleDanceSpell} {
 		s, ok := LastingSpellByID(id)
 		if !IsHeldSpell(id) || !ok || s.Label == "" {
 			t.Errorf("%s: %+v", id, s)
 		}
 	}
-	for _, id := range []string{HoldPersonSpell, UnseenServantSpell, ""} {
+	for _, id := range []string{FleshToStoneSpell, UnseenServantSpell, ""} {
 		if IsHeldSpell(id) {
 			t.Errorf("%q holds a creature", id)
 		}
@@ -36,6 +36,62 @@ func TestHeldSpells(t *testing.T) {
 	}
 	if HeldAsks(ModifyMemorySpell, "") || HeldAsks(SuggestionSpell, SuggestLeave) || !HeldAsks(MassSuggestionSpell, SuggestWords) {
 		t.Error("the wrong castings ask the storyteller")
+	}
+}
+
+// The spells whose creatures save again on each of their turns.
+func TestTurnHolds(t *testing.T) {
+	for _, c := range []struct {
+		spell, choice, condition, ability, effect string
+		seconds                                   int
+		concentration, humanoid, wakes            bool
+	}{
+		{HoldPersonSpell, "", ConditionParalyzed, "wisdom", "Paralyzed", 60, true, true, false},
+		{HoldMonsterSpell, "", ConditionParalyzed, "wisdom", "Paralyzed", 60, true, false, false},
+		{SleepSpell, "", ConditionIncapacitated, "wisdom", "asleep", 60, true, false, true},
+		{BlindnessDeafnessSpell, ConditionBlinded, ConditionBlinded, "constitution", "Blinded", 60, false, false, false},
+		{BlindnessDeafnessSpell, ConditionDeafened, ConditionDeafened, "constitution", "Deafened", 60, false, false, false},
+		{PowerWordStunSpell, "", ConditionStunned, "constitution", "Stunned", 0, false, false, false},
+		{IrresistibleDanceSpell, "", ConditionCharmed, "wisdom", "dances", 60, true, false, false},
+	} {
+		a, ok := AfflictionByID(c.spell)
+		if !ok || !a.Repeat || a.Ability != c.ability || a.Seconds != c.seconds || a.Concentration != c.concentration || a.Humanoid != c.humanoid || a.DamageEnds != c.wakes || a.Source != SourceID(c.spell) {
+			t.Errorf("%s: %+v", c.spell, a)
+		}
+		if i, ok := AfflictionInstance(c.spell, c.choice, "cast", "caster"); !ok || i.Condition != c.condition || i.Source != a.Source || (i.Creator != "") != (c.condition == ConditionCharmed) {
+			t.Errorf("%s: %+v", c.spell, i)
+		}
+		s, _ := HeldSpellByID(c.spell)
+		effect := s.Effect
+		if c.choice != "" {
+			effect = senseEffect(c.choice)
+		}
+		if !strings.Contains(effect, c.effect) {
+			t.Errorf("%s: %s", c.spell, effect)
+		}
+	}
+	if stun, _ := HeldSpellByID(PowerWordStunSpell); stun.Seconds != StunSpan {
+		t.Errorf("Power Word Stun lasts %d seconds", stun.Seconds)
+	}
+}
+
+func TestRepeatedSaves(t *testing.T) {
+	for _, c := range []struct {
+		faces      []int
+		rounds, at int
+		save       AreaSave
+	}{
+		{[]int{10}, 10, 6, AreaSave{DC: 12, Modifier: 2}},
+		{[]int{1, 9, 20}, 10, 18, AreaSave{DC: 12, Modifier: 2}},
+		{[]int{1, 2, 3}, 3, 0, AreaSave{DC: 12, Modifier: 2}},
+		{nil, 0, 0, AreaSave{DC: 12, Modifier: 2}},
+		// A Heightened Spell rolls each of them twice.
+		{[]int{20, 1, 15, 16}, 10, 12, AreaSave{DC: 12, Modifier: 2, Disadvantage: true}},
+	} {
+		dice := &faceDice{faces: c.faces}
+		if got, err := RepeatedSaves(c.save, c.rounds, dice); err != nil || got != c.at || len(dice.faces) != 0 {
+			t.Errorf("%+v: free after %d seconds, %d dice left (%v)", c, got, len(dice.faces), err)
+		}
 	}
 }
 

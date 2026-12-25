@@ -278,7 +278,7 @@ func holdPlayer(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter 
 		return nil
 	}
 	cast := uuid.NewString()
-	instance := combat.HoldInstanceOf(srd521.HoldPersonSpell, cast)
+	instance, _ := srd521.AfflictionInstance(srd521.HoldPersonSpell, "", cast, "")
 	applied, err := ApplyConditionInstance(ctx, tx, campaignID, player.ID, encounter, instance, dice)
 	if err != nil {
 		return err

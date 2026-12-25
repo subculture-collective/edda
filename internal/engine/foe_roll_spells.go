@@ -15,8 +15,12 @@ import (
 // confirmFoeRoll rolls each chosen creature's save against Bane, Ray of
 // Enfeeblement, Hideous Laughter, Bestow Curse or Irresistible Dance and leaves the spell's turn effect on it
 // (combat.TurnEffect), bound to the caster's Concentration for up to 1 minute.
-func confirmFoeRoll(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, spell srd521.CohortSpell, choice string, targets []game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
+func confirmFoeRoll(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, targets []game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
+	spell, choice := plan.Spell, plan.Choice
 	if !activeEncounter(encounter) {
+		if spell.ID == srd521.IrresistibleDanceSpell {
+			return danceOutside(ctx, tx, campaignID, pc, plan, targets, request, r, dc, dice)
+		}
 		return ErrActionRefresh
 	}
 	ability := srd521.FoeRollSave(spell.ID)
@@ -73,7 +77,7 @@ func confirmFoeRoll(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			encounter.AddDance(t.ID, pc.ID, cast)
 			outcome += ": it dances comically until the end of its next turn and must spend all its movement dancing in place"
 		case spell.ID == srd521.IrresistibleDanceSpell:
-			instance := srd521.ConditionInstance{ID: "irresistible-dance:" + cast, Condition: srd521.ConditionCharmed, Source: srd521.SourceID(spell.ID), Creator: pc.ID.String()}
+			instance, _ := srd521.AfflictionInstance(spell.ID, "", cast, pc.ID.String())
 			applied, err := ApplyConditionInstance(ctx, tx, campaignID, t.ID, encounter, instance, dice)
 			if err != nil {
 				return err
@@ -82,9 +86,8 @@ func confirmFoeRoll(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 				outcome += ": it is immune to the Charmed condition"
 				break
 			}
-			effect.Kind, effect.Ability, effect.DC, effect.Choice = combat.TurnEffectDanceFailure, "wisdom", dc, instance.ID
-			encounter.AddTurnEffect(effect, srd521.EncounterRoundsPerMinute)
-			outcome += ": while Charmed, it dances in place, has Disadvantage on Dexterity saving throws and attack rolls, and other creatures have Advantage on attacks against it. On each of its turns it can spend its action to repeat the Wisdom save, ending the spell on itself on success"
+			encounter.AddTurnEffect(danceEffect(cast, pc.ID, t.ID, dc, instance.ID), srd521.EncounterRoundsPerMinute)
+			outcome += danceLine
 		case ok:
 			outcome += ": it doesn't laugh"
 		default:

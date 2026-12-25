@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -13,12 +14,17 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// The charms, the Dominate spells and the suggestions hold a creature in two
-// places. In a fight the encounter keeps an affliction for it, whose turns and
-// damage end the spell. Outside one the caster keeps a record of whom the spell
-// holds. A creature is in one place at a time: the start of a fight moves it into
-// the encounter (materializeHeld), and the end of the fight moves it back
-// (carryHeld).
+// The charms, Hold Person and the other held spells (srd521.IsHeldSpell) hold a
+// creature in two places. In a fight the encounter keeps an affliction for it,
+// whose turns and damage end the spell. Outside one the caster keeps a record of
+// whom the spell holds. A creature is in one place at a time: the start of a fight
+// moves it into the encounter (materializeHeld), and the end of the fight moves it
+// back (carryHeld).
+//
+// Many of these spells let the creature save again at the end of each of its turns.
+// Outside a fight nobody's turns are tracked, so those saves are rolled as soon as
+// the spell takes hold (repeats), and the record keeps the campaign second that
+// frees the creature. The first the player hears of it is the time it happens.
 
 // grip is one casting of a held spell with whom it took hold of.
 type grip struct {
@@ -32,7 +38,44 @@ func heldGrip(plan *game.CohortPlan, caster, cast uuid.UUID, slot, dc, now int) 
 	if plan.Spell.Concentration == 0 && !g.Contract().Dispelled {
 		g.Until = now + srd521.AfflictionSeconds(plan.Spell.ID, slot)
 	}
+	if plan.Spell.ID == srd521.PowerWordStunSpell {
+		g.Until = now + srd521.StunSpan
+	}
 	return g
+}
+
+// mostRepeats is how many repeated saves are rolled for a spell without a
+// duration. Whoever fails them all can't succeed.
+const mostRepeats = 1000
+
+// repeats rolls the saves that creature one repeats with ability during the next
+// seconds. It returns the campaign second at which one succeeds, or 0.
+func (g *grip) repeats(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, location *uuid.UUID, one game.HeldOne, ability string, seconds int, dice srd521.Dice) (int, error) {
+	if g.Spell == srd521.PowerWordStunSpell {
+		seconds = mostRepeats * srd521.SaveSeconds
+	}
+	saver, err := saverFor(ctx, tx, campaign, g.caster, location, one.ID, ability, "none", g.DC, nil)
+	if errors.Is(err, ErrActionRefresh) {
+		// The caster has left it behind.
+		saver, err = &areaSaver{Save: srd521.AreaSave{DC: g.DC, Modifier: one.Save}}, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	saver.Save.Disadvantage = saver.Save.Disadvantage || one.Heightened
+	after, err := srd521.RepeatedSaves(saver.Save, seconds/srd521.SaveSeconds, dice)
+	if err != nil || after == 0 {
+		return 0, err
+	}
+	return g.At + after, nil
+}
+
+// repeatModifier is a creature's modifier for the save it repeats.
+func repeatModifier(d *game.SpellDefense, ability string) int {
+	if ability == "constitution" {
+		return d.Constitution
+	}
+	return d.Wisdom
 }
 
 // heldChoice is the caster's choice, or what a phantasm does to the creature.
@@ -148,9 +191,17 @@ func materializeHeld(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, encount
 			away := []game.HeldOne{}
 			for _, one := range m.Held {
 				actor := encounterActor(encounter, one.ID)
-				if actor == nil {
+				// settleHeld tells whom a repeated save has freed by now.
+				if actor == nil || m.Freed(one, now) {
 					away = append(away, one)
 					continue
+				}
+				instance, ability := instance, ""
+				if a.Repeat {
+					ability = a.Ability
+				}
+				if m.Spell == srd521.SleepSpell && one.Until == 0 {
+					instance, ability = srd521.SleepUnconscious(m.Cast.String()), ""
 				}
 				// Unconscious requires Prone.
 				actor.Prone = actor.Prone || instance.Condition == srd521.ConditionUnconscious
@@ -163,11 +214,16 @@ func materializeHeld(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, encount
 						continue
 					}
 				}
-				record := combat.Affliction{CastID: m.Cast.String(), Spell: m.Spell, CasterID: h.Caster, TargetID: one.ID, InstanceID: instance.ID, Source: a.Source, DC: m.DC, DamageEnds: a.DamageEnds, Concentration: a.Concentration, Order: m.Order, Choice: m.Choice, What: m.What, SaveModifier: one.Save, Persistent: m.Contract().Dispelled, Slot: m.Slot}
+				record := combat.Affliction{CastID: m.Cast.String(), Spell: m.Spell, CasterID: h.Caster, TargetID: one.ID, InstanceID: instance.ID, Source: a.Source, Ability: ability, DC: m.DC, Heightened: one.Heightened, DamageEnds: a.DamageEnds, Concentration: a.Concentration, Order: m.Order, Choice: m.Choice, What: m.What, SaveModifier: one.Save, Persistent: m.Contract().Dispelled, Slot: m.Slot}
 				if a.DamageSave {
 					record.DamageSave = a.Ability
 				}
-				encounter.StartAffliction(record, max(1, (until-now)/6))
+				rounds := max(1, (until-now)/srd521.SaveSeconds)
+				if m.Spell == srd521.IrresistibleDanceSpell {
+					encounter.AddTurnEffect(danceEffect(m.Cast.String(), h.Caster, one.ID, m.DC, instance.ID), rounds)
+					continue
+				}
+				encounter.StartAffliction(record, rounds)
 			}
 			m.Held = away
 		}
@@ -185,8 +241,9 @@ func withoutEmpty(magic []game.StoryMagic) []game.StoryMagic {
 }
 
 // carryHeld hands the creatures that spells still hold at the end of a fight to
-// their casters. It runs before the encounter forgets its afflictions.
-func carryHeld(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, encounter *combat.Encounter) error {
+// their casters. The fight was at location. It runs before the encounter forgets
+// its afflictions.
+func carryHeld(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, location *uuid.UUID, encounter *combat.Encounter, dice srd521.Dice) error {
 	now, err := damageClock(ctx, tx, campaign, encounter)
 	if err != nil {
 		return err
@@ -199,7 +256,13 @@ func carryHeld(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, encounter *co
 		return nil
 	}
 	grips := []*grip{}
-	for _, a := range encounter.Afflictions {
+	held := slices.Clone(encounter.Afflictions)
+	for _, t := range encounter.TurnEffects {
+		if t.Kind == combat.TurnEffectDanceFailure {
+			held = append(held, combat.Affliction{CastID: t.ID, Spell: t.Spell, CasterID: t.CasterID, TargetID: t.TargetID, Ability: t.Ability, DC: t.DC, EndsRound: t.EndsRound})
+		}
+	}
+	for _, a := range held {
 		actor, caster := in(a.TargetID), in(a.CasterID)
 		cast, err := uuid.Parse(a.CastID)
 		if err != nil || a.FoeCast || a.Spell == srd521.ModifyMemorySpell || !srd521.IsHeldSpell(a.Spell) || actor == nil || actor.HP <= 0 || caster == nil || !caster.Player {
@@ -212,12 +275,25 @@ func carryHeld(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, encounter *co
 			if srd521.Suggested(a.Order) || a.Order == srd521.PhantasmStudied {
 				g.Order = a.Order
 			}
-			if spell.Concentration == 0 && !spell.Dispelled {
-				g.Until = now + 6*max(1, a.EndsRound-encounter.Round)
+			switch {
+			case a.Spell == srd521.PowerWordStunSpell:
+				g.Until = now + srd521.StunSpan
+			case spell.Concentration == 0 && !spell.Dispelled:
+				g.Until = now + srd521.SaveSeconds*max(1, a.EndsRound-encounter.Round)
 			}
 			i, grips = len(grips), append(grips, g)
 		}
-		grips[i].Held = append(grips[i].Held, game.HeldOne{ID: a.TargetID, Name: actor.Name, Save: a.SaveModifier})
+		one := game.HeldOne{ID: a.TargetID, Name: actor.Name, Save: a.SaveModifier, Heightened: a.Heightened}
+		if a.Ability != "" {
+			seconds := srd521.SaveSeconds * max(1, a.EndsRound-encounter.Round)
+			if a.Spell == srd521.SleepSpell {
+				seconds = srd521.SaveSeconds
+			}
+			if one.Until, err = grips[i].repeats(ctx, tx, campaign, location, one, a.Ability, seconds, dice); err != nil {
+				return err
+			}
+		}
+		grips[i].Held = append(grips[i].Held, one)
 	}
 	for _, g := range grips {
 		if err := g.keep(ctx, tx, campaign); err != nil {
@@ -255,7 +331,7 @@ func settleHeld(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, encounter *c
 			if m.Held, err = s.settle(*m); err != nil {
 				return "", err
 			}
-			if len(m.Held) == 0 && m.Contract().Concentration > 0 {
+			if len(m.Held) == 0 && m.Contract().Concentration > 0 && !game.InFight(encounter, m.Cast) {
 				over = append(over, m.Cast)
 			}
 		}
@@ -310,6 +386,9 @@ func (s *heldSettling) settle(m game.StoryMagic) ([]game.HeldOne, error) {
 		}
 		switch {
 		case !alive:
+			continue
+		case m.Freed(one, s.now):
+			s.notes += fmt.Sprintf(" %s succeeds on a repeated %s save: %s ends on it.", one.Name, abilityLabel(a.Ability), label)
 			continue
 		case one.Hurt && a.DamageSave:
 			save, err := srd521.AreaSave{DC: m.DC, Modifier: one.Save, Advantage: true}.Resolve(s.dice)

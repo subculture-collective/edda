@@ -159,93 +159,6 @@ func (e *Encounter) Collapsed() bool {
 	return z != nil && z.Spell == srd521.WebSpell && z.Anchor == srd521.WebUnanchored && e.Active().ID == z.CasterID && (e.Round != z.Round || e.Turn != z.Turn)
 }
 
-// HoldEffect is the caster's live Hold Person: the creatures it holds, each
-// with one Paralyzed instance from this cast, and the caster's save DC.
-type HoldEffect struct {
-	CastID string `json:"cast_id"`
-	// Spell is the hold spell; empty means Hold Person.
-	Spell    string      `json:"spell,omitempty"`
-	CasterID uuid.UUID   `json:"caster_id"`
-	DC       int         `json:"dc"`
-	Targets  []uuid.UUID `json:"targets"`
-	// Heightened is the one held creature affected by this cast's Metamagic.
-	Heightened string `json:"heightened,omitempty"`
-}
-
-// HoldInstance is the Paralyzed instance Hold Person gives one creature.
-func HoldInstance(castID string) srd521.ConditionInstance {
-	return HoldInstanceOf(srd521.HoldPersonSpell, castID)
-}
-
-// HoldInstanceOf is the Paralyzed instance a hold spell gives one creature.
-func HoldInstanceOf(spell, castID string) srd521.ConditionInstance {
-	return srd521.ConditionInstance{ID: spell + ":" + castID, Condition: srd521.ConditionParalyzed, Source: srd521.HoldSource(spell)}
-}
-
-// Label is the hold spell's name.
-func (h HoldEffect) Label() string {
-	if h.Spell == srd521.HoldMonsterSpell {
-		return "Hold Monster"
-	}
-	return "Hold Person"
-}
-
-// StartHold records that the caster holds target, whose instance the engine has
-// already applied.
-func (e *Encounter) StartHold(target uuid.UUID, effect HoldEffect) {
-	if e.Hold == nil || e.Hold.CastID != effect.CastID {
-		effect.Targets = nil
-		e.Hold = &effect
-	}
-	if effect.Heightened == target.String() {
-		e.Hold.Heightened = effect.Heightened
-	}
-	if !slices.Contains(e.Hold.Targets, target) {
-		e.Hold.Targets = append(e.Hold.Targets, target)
-	}
-}
-
-// EndHold ends Hold Person on one creature and only on it: its own instance
-// goes, and any other source of Paralyzed stays. It reports whether the spell
-// held it.
-func (e *Encounter) EndHold(target uuid.UUID) bool {
-	if e.Hold == nil || !slices.Contains(e.Hold.Targets, target) {
-		return false
-	}
-	if a := e.actor(target); a != nil {
-		a.Conditions, _ = a.Without(func(i srd521.ConditionInstance) bool {
-			return i.ID == HoldInstanceOf(holdSpell(e.Hold), e.Hold.CastID).ID
-		})
-	}
-	if e.Hold.Heightened == target.String() {
-		e.Hold.Heightened = ""
-	}
-	e.Hold.Targets = slices.DeleteFunc(e.Hold.Targets, func(id uuid.UUID) bool { return id == target })
-	if len(e.Hold.Targets) == 0 {
-		e.Hold = nil
-	}
-	return true
-}
-
-func holdSpell(h *HoldEffect) string {
-	if h.Spell == "" {
-		return srd521.HoldPersonSpell
-	}
-	return h.Spell
-}
-
-// EndHolds ends Hold Person on every creature it holds and returns them.
-func (e *Encounter) EndHolds() []uuid.UUID {
-	if e.Hold == nil {
-		return nil
-	}
-	ended := slices.Clone(e.Hold.Targets)
-	for _, id := range ended {
-		e.EndHold(id)
-	}
-	return ended
-}
-
 // TimedCondition is a condition instance its spell ends at the end of a turn:
 // Stinking Cloud's poison at the end of the creature's current turn, Ray of
 // Sickness's at the end of the caster's next turn. Round and Turn name the turn
@@ -382,27 +295,6 @@ type SpellHail struct {
 	Turn     int         `json:"turn"`
 }
 
-// Sleep stages: Incapacitated until the end of the target's next turn, then
-// Unconscious for the duration.
-const (
-	SleepIncapacitated = "incapacitated"
-	SleepUnconscious   = "unconscious"
-)
-
-// SleepEffect is the caster's live Sleep on one actor. Its condition instances
-// are on the actor; the caster's Concentration owns the cast.
-type SleepEffect struct {
-	CastID   string    `json:"cast_id"`
-	CasterID uuid.UUID `json:"caster_id"`
-	TargetID uuid.UUID `json:"target_id"`
-	DC       int       `json:"dc"`
-	Stage    string    `json:"stage"`
-}
-
-func sleepInstance(castID, condition string) srd521.ConditionInstance {
-	return srd521.ConditionInstance{ID: "sleep:" + castID + ":" + condition, Condition: condition, Source: srd521.SleepSource}
-}
-
 func (e *Encounter) actor(id uuid.UUID) *EncounterActor {
 	for i := range e.Actors {
 		if e.Actors[i].ID == id {
@@ -527,22 +419,6 @@ func (e *Encounter) EndHail() {
 	}
 }
 
-// StartSleep makes target Incapacitated through Sleep's source-bound instance.
-func (e *Encounter) StartSleep(target uuid.UUID, effect SleepEffect) error {
-	a := e.actor(target)
-	if a == nil || a.Player || e.Sleep != nil {
-		return fmt.Errorf("Sleep needs the encounter's other creature and no Sleep already live")
-	}
-	after, err := a.WithInstance(sleepInstance(effect.CastID, srd521.ConditionIncapacitated))
-	if err != nil {
-		return err
-	}
-	a.Conditions = after
-	effect.TargetID, effect.Stage = target, SleepIncapacitated
-	e.Sleep = &effect
-	return nil
-}
-
 // FallProne gives the actor the Prone condition and reports whether it did: a
 // cloud of mist (Gaseous Form) is immune to it.
 func (a *EncounterActor) FallProne() bool {
@@ -551,52 +427,6 @@ func (a *EncounterActor) FallProne() bool {
 	}
 	a.Prone = true
 	return true
-}
-
-// FallAsleep replaces Sleep's Incapacitated instance with Unconscious, which
-// also makes the actor Prone.
-func (e *Encounter) FallAsleep() error {
-	if e.Sleep == nil || e.Sleep.Stage != SleepIncapacitated {
-		return fmt.Errorf("no Sleep is waiting for its second save")
-	}
-	a := e.actor(e.Sleep.TargetID)
-	if a == nil {
-		return fmt.Errorf("the sleeper is not in this encounter")
-	}
-	after, _ := a.Without(func(i srd521.ConditionInstance) bool { return i.Source == srd521.SleepSource })
-	after.Prone = true
-	after, err := after.WithInstance(sleepInstance(e.Sleep.CastID, srd521.ConditionUnconscious))
-	if err != nil {
-		return err
-	}
-	a.Conditions = after
-	e.Sleep.Stage = SleepUnconscious
-	return nil
-}
-
-// EndSleep ends Sleep on its target and only Sleep: its instances go, and any
-// other Unconscious or Incapacitated source stays. It reports whether a Sleep
-// ended, and the target.
-func (e *Encounter) EndSleep() (uuid.UUID, bool) {
-	if e.Sleep == nil {
-		return uuid.Nil, false
-	}
-	target := e.Sleep.TargetID
-	if a := e.actor(target); a != nil {
-		a.Conditions, _ = a.Without(func(i srd521.ConditionInstance) bool { return i.Source == srd521.SleepSource })
-	}
-	e.Sleep = nil
-	return target, true
-}
-
-// WakeOnDamage ends Sleep on id if it is the sleeper. Damage ends the spell on
-// its target.
-func (e *Encounter) WakeOnDamage(id uuid.UUID) bool {
-	if e == nil || e.Sleep == nil || e.Sleep.TargetID != id {
-		return false
-	}
-	_, ended := e.EndSleep()
-	return ended
 }
 
 // EndFriendshipOnDamage ends Animal Friendship on a creature that took damage.
@@ -721,8 +551,8 @@ func (e *Encounter) StopIfPinned() {
 // it before it hands the player's conditions back, so none outlives the turn
 // order that would end it.
 func (e *Encounter) EndSpellConditions() {
-	for _, source := range []string{srd521.ElementalSource, srd521.GhoulSource, srd521.GhastSource, srd521.MummyGlareSource, srd521.QuasitRendSource, srd521.QuasitScareSource, srd521.SpriteBowSource, srd521.WebSource, srd521.EntangleSource, srd521.BlackTentaclesSource, srd521.RubbleSource, srd521.IceSource, srd521.SilenceSource, srd521.AnimalFriendshipSource, srd521.StinkingCloudSource, srd521.RayOfSicknessSource, srd521.ConjureFeySource, srd521.HoldPersonSource, srd521.HoldMonsterSource, srd521.PowerWordStunSource, srd521.SunburstSource, srd521.ColorSpraySource, srd521.BlindnessDeafnessSource, srd521.CharmPersonSource, srd521.CharmMonsterSource, srd521.DominateBeastSource, srd521.DominatePersonSource, srd521.DominateMonsterSource, srd521.EnsnaringStrikeSource, srd521.CunningPoisonSource, srd521.CunningKnockOutSource, srd521.CunningObscureSource, srd521.SourceID(srd521.HasteSpell), srd521.SourceID(srd521.ArcaneHandSpell)} {
+	for _, source := range []string{srd521.ElementalSource, srd521.GhoulSource, srd521.GhastSource, srd521.MummyGlareSource, srd521.QuasitRendSource, srd521.QuasitScareSource, srd521.SpriteBowSource, srd521.WebSource, srd521.EntangleSource, srd521.BlackTentaclesSource, srd521.RubbleSource, srd521.IceSource, srd521.SilenceSource, srd521.AnimalFriendshipSource, srd521.StinkingCloudSource, srd521.RayOfSicknessSource, srd521.ConjureFeySource, srd521.SleepSource, srd521.HoldPersonSource, srd521.HoldMonsterSource, srd521.PowerWordStunSource, srd521.SunburstSource, srd521.ColorSpraySource, srd521.BlindnessDeafnessSource, srd521.CharmPersonSource, srd521.CharmMonsterSource, srd521.DominateBeastSource, srd521.DominatePersonSource, srd521.DominateMonsterSource, srd521.EnsnaringStrikeSource, srd521.CunningPoisonSource, srd521.CunningKnockOutSource, srd521.CunningObscureSource, srd521.SourceID(srd521.HasteSpell), srd521.SourceID(srd521.ArcaneHandSpell)} {
 		e.EndSource(source)
 	}
-	e.Hold, e.Afflictions = nil, nil
+	e.Afflictions = nil
 }

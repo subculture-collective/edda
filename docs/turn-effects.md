@@ -13,11 +13,11 @@ which its span runs out.
   records on a fallen foe. Then each `start` record on the creature whose turn
   it is resolves. At the end of a turn each `end` record resolves. The engine
   does this in `areaTurnStart` and `areaTurnEnd` (`engine/turn_effects.go`),
-  next to the zone, Hold, Sleep and affliction saves.
+  next to the zone and affliction saves.
 - A record bound to Concentration ends when the caster's Concentration on that
   cast ends or another Concentration replaces it (`syncAreas`).
 - A newer record from the same cast on the same creature replaces the older.
-- Older spells keep their own records (Hold, Sleep, afflictions, zones), so
+- Older spells keep their own records (afflictions, zones), so
   stored encounters load and play unchanged. An encounter without
   `turn_effects` saves none.
 

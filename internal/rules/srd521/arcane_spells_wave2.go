@@ -64,14 +64,6 @@ func HoldTargets(spell string, slot int) int {
 	return HoldPersonTargets(slot)
 }
 
-// HoldSource is the trusted source of the Paralyzed instance a hold spell gives.
-func HoldSource(spell string) string {
-	if spell == HoldMonsterSpell {
-		return HoldMonsterSource
-	}
-	return HoldPersonSource
-}
-
 // CreatureSave reports a spell that saves one visible creature for damage:
 // Blight, Disintegrate and Finger of Death.
 func CreatureSave(id string) bool {

@@ -637,7 +637,7 @@ type Encounter struct {
 	Vexed *VexState `json:"vexed,omitempty"`
 	// RageEnded says why the player's last Rage ended.
 	RageEnded string `json:"rage_ended,omitempty"`
-	// Zone, Hail, Sleep and Hold are the caster's live Circle spell effects;
+	// Zone and Hail are the caster's live Circle spell effects;
 	// Timed are condition instances a spell ends on its own schedule.
 	Zone *SpellZone `json:"zone,omitempty"`
 	Hail *SpellHail `json:"hail,omitempty"`
@@ -648,8 +648,6 @@ type Encounter struct {
 	// rounds: Grease and Zone of Truth. They are read beside Zone and never
 	// replace it; a new cast of the same spell replaces its earlier one.
 	Ground []*SpellZone     `json:"ground,omitempty"`
-	Sleep  *SleepEffect     `json:"sleep,omitempty"`
-	Hold   *HoldEffect      `json:"hold,omitempty"`
 	Timed  []TimedCondition `json:"timed,omitempty"`
 	Violet []VioletRay      `json:"prismatic_violet,omitempty"`
 	// Afflictions are the fixed-span, non-Concentration conditions spells gave.
