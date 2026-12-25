@@ -220,13 +220,11 @@ func SceneEffects(ctx context.Context, database statedb.DBTX, campaign, actor uu
 	if err != nil {
 		return nil, err
 	}
-	objects, err := readAnimated(ctx, database, campaign, actor, now)
+	fleeting, err := fleetingLines(ctx, database, campaign, actor, now)
 	if err != nil {
 		return nil, err
 	}
-	if len(objects) > 0 {
-		out = append(out, "objects it has given life to, for a minute at most, which fight on its side: "+strings.Join(objects, ", "))
-	}
+	out = append(out, fleeting...)
 	story, err := storyMagicLines(ctx, database, campaign, actor, now)
 	return slices.Concat(out, undead, story), err
 }

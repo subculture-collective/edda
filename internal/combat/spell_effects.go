@@ -464,7 +464,8 @@ func (a *EncounterActor) SaveConditions() srd521.Conditions {
 }
 
 // clearTurnStart ends the effects that last until the start of the active
-// actor's turn. It runs before the turn's budget is set.
+// actor's turn. It runs before the turn's budget is set, and for a defeated creature when
+// its turn would have come.
 func (e *Encounter) clearTurnStart() {
 	active := e.Active().ID
 	for i := range e.Actors {
@@ -485,6 +486,9 @@ func (e *Encounter) clearTurnStart() {
 		}
 		if e.Actors[i].ChilledBy == active {
 			e.Actors[i].ChilledBy = uuid.Nil
+		}
+		if e.Actors[i].WebbedBy == active {
+			e.Actors[i].WebbedBy = uuid.Nil
 		}
 	}
 	e.Active().NoOpportunity, e.Active().ReactionSpent = false, false
@@ -711,7 +715,7 @@ func (e *Encounter) StopIfPinned() {
 // it before it hands the player's conditions back, so none outlives the turn
 // order that would end it.
 func (e *Encounter) EndSpellConditions() {
-	for _, source := range []string{srd521.ElementalSource, srd521.GhoulSource, srd521.GhastSource, srd521.MummyGlareSource, srd521.QuasitRendSource, srd521.QuasitScareSource, srd521.SpriteBowSource, srd521.WebSource, srd521.EntangleSource, srd521.BlackTentaclesSource, srd521.RubbleSource, srd521.IceSource, srd521.SilenceSource, srd521.AnimalFriendshipSource, srd521.StinkingCloudSource, srd521.RayOfSicknessSource, srd521.HoldPersonSource, srd521.HoldMonsterSource, srd521.PowerWordStunSource, srd521.SunburstSource, srd521.ColorSpraySource, srd521.BlindnessDeafnessSource, srd521.CharmPersonSource, srd521.CharmMonsterSource, srd521.DominateBeastSource, srd521.DominatePersonSource, srd521.DominateMonsterSource, srd521.EnsnaringStrikeSource, srd521.CunningPoisonSource, srd521.CunningKnockOutSource, srd521.CunningObscureSource, srd521.SourceID(srd521.HasteSpell), srd521.SourceID(srd521.ArcaneHandSpell)} {
+	for _, source := range []string{srd521.ElementalSource, srd521.GhoulSource, srd521.GhastSource, srd521.MummyGlareSource, srd521.QuasitRendSource, srd521.QuasitScareSource, srd521.SpriteBowSource, srd521.WebSource, srd521.EntangleSource, srd521.BlackTentaclesSource, srd521.RubbleSource, srd521.IceSource, srd521.SilenceSource, srd521.AnimalFriendshipSource, srd521.StinkingCloudSource, srd521.RayOfSicknessSource, srd521.ConjureFeySource, srd521.HoldPersonSource, srd521.HoldMonsterSource, srd521.PowerWordStunSource, srd521.SunburstSource, srd521.ColorSpraySource, srd521.BlindnessDeafnessSource, srd521.CharmPersonSource, srd521.CharmMonsterSource, srd521.DominateBeastSource, srd521.DominatePersonSource, srd521.DominateMonsterSource, srd521.EnsnaringStrikeSource, srd521.CunningPoisonSource, srd521.CunningKnockOutSource, srd521.CunningObscureSource, srd521.SourceID(srd521.HasteSpell), srd521.SourceID(srd521.ArcaneHandSpell)} {
 		e.EndSource(source)
 	}
 	e.Hold, e.Afflictions = nil, nil

@@ -197,6 +197,10 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 	if sphere {
 		b.sphereLight(form, creatures, ruling)
 	}
+	if spell.ID == srd521.ConjureCelestialSpell {
+		form.Help += " The lights shine only on creatures that you can see, so leave out the others."
+		form.Fields = append([]SceneField{b.lightsField(known, creatures, ruling)}, form.Fields...)
+	}
 	if spell.ID == srd521.FreezingSphereSpell {
 		form.Fields = append(form.Fields, waterFields(creatures, ruling)...)
 	}
@@ -280,6 +284,9 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 				}
 			}
 		}
+		if spell.ID == srd521.ConjureCelestialSpell {
+			r.Healed = slices.DeleteFunc(v.ids(fieldHealed), outside)
+		}
 		if spell.ID == srd521.FreezingSphereSpell && v.one(fieldWater) == yes {
 			r.Water, r.Swimming = true, slices.DeleteFunc(v.ids(fieldSwimming), outside)
 		}
@@ -308,6 +315,8 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 			out.Text += " " + capitalized(areaNames(creatures, r.Near, "stand")) + " within 10 feet of its hot side."
 		} else if r.Water {
 			out.Text += waterText(creatures, r)
+		} else if spell.ID == srd521.ConjureCelestialSpell && len(inside) > 0 {
+			out.Text += " " + lightsText(r, slices.DeleteFunc(slices.Clone(known), func(t CohortTarget) bool { return outside(t.ID) }))
 		}
 		if sunlight != nil {
 			overlap := v.one(fieldOverlap) == yes

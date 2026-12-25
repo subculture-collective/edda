@@ -64,6 +64,8 @@ func SpentScene(spell, choice string) string {
 		return srd521.SteedSceneKey
 	case srd521.AnimateObjectsSpell:
 		return objectsRulingKey
+	case srd521.GiantInsectSpell:
+		return insectSpaceKey
 	case srd521.DelayedBlastSpell:
 		if choice == srd521.BeadTouch {
 			return beadTouchKey
@@ -160,11 +162,12 @@ func (b *sceneBuilder) creatures(feet int) ([]CohortTarget, []SceneOption, map[u
 }
 
 func (b *sceneBuilder) spellForm(s SceneSubject, spell srd521.CohortSpell) (*SceneForm, error) {
+	if striker, ok := srd521.StrikerOf(spell.ID); ok && s.Choice == srd521.CohortRepeat {
+		return b.strikerForm(spell, striker)
+	}
 	switch {
 	case s.Choice == srd521.CohortDisperse:
 		return b.wind(), nil
-	case spell.ID == srd521.SpiritualWeaponSpell && s.Choice == srd521.CohortRepeat:
-		return b.weaponReachForm()
 	case spell.ID == srd521.WebSpell && s.Choice == sceneFire:
 		return b.webFire()
 	case s.Choice == srd521.BeadTouch:
@@ -201,6 +204,8 @@ func (b *sceneBuilder) spellForm(s SceneSubject, spell srd521.CohortSpell) (*Sce
 		return b.steed(s.Choice)
 	case spell.ID == srd521.AnimateObjectsSpell:
 		return b.objects(), nil
+	case spell.ID == srd521.GiantInsectSpell:
+		return b.insectSpace(), nil
 	case spell.ID == srd521.GeasSpell && s.Choice != srd521.GeasDisobeyed:
 		return b.geas()
 	case srd521.HeldAsks(spell.ID, s.Choice):

@@ -41,16 +41,21 @@ func TestSummonedCreaturesMitigateSpellDamage(t *testing.T) {
 	}
 }
 
-func TestRevertedNote(t *testing.T) {
-	object := func(name string, damage int) db.RevertedObject { return db.RevertedObject{Name: name, Damage: damage} }
-	for want, objects := range map[string][]db.RevertedObject{
+func TestGoneNote(t *testing.T) {
+	object := func(name string, damage int) db.GoneSummon {
+		return db.GoneSummon{Name: name, Source: srd521.AnimateObjectsSpell, Damage: damage}
+	}
+	insect := db.GoneSummon{Name: "Mira's giant wasp", Source: srd521.GiantInsectSpell}
+	for want, objects := range map[string][]db.GoneSummon{
 		"": nil,
 		"Animated chair is an ordinary object again.":                                                                            {object("Animated chair", 0)},
 		"Animated chair and Animated stool are ordinary objects again.":                                                          {object("Animated chair", 0), object("Animated stool", 0)},
 		"Animated chair is an ordinary object again, and takes the 5 damage that was left.":                                      {object("Animated chair", 5)},
 		"Animated jug is an ordinary object again, and takes the 5 damage that was left. A, B and C are ordinary objects again.": {object("A", 0), object("B", 0), object("Animated jug", 5), object("C", 0)},
+		"Mira's giant wasp disappears.":                                                                                          {insect},
+		"Mira's giant wasp disappears. Animated chair is an ordinary object again.":                                              {object("Animated chair", 0), insect},
 	} {
-		if got := revertedNote(objects); got != want {
+		if got := goneNote(objects); got != want {
 			t.Errorf("%q, want %q", got, want)
 		}
 	}

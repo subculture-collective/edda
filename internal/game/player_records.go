@@ -335,7 +335,7 @@ func applySavedEffects(ctx context.Context, database statedb.DBTX, pc statedb.Pl
 	if err := projectUndead(ctx, database, campaignID, actor.ID, sheet, now); err != nil {
 		return err
 	}
-	if err := projectAnimated(ctx, database, campaignID, actor.ID, sheet, now); err != nil {
+	if err := projectFleeting(ctx, database, campaignID, actor.ID, sheet, now); err != nil {
 		return err
 	}
 	// A Wild Shape form's Armor Class is the base Shield of Faith adds to.

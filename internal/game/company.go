@@ -209,6 +209,12 @@ func (b *sceneBuilder) knownHere(alive bool) ([]sceneCreature, error) {
 		return nil, err
 	}
 	defer rows.Close()
+	allies := map[uuid.UUID]*ServantRecord{}
+	for _, m := range StoryMagicOn(b.pc.Stats, b.pc.CurrentLocationID, b.now) {
+		if m.free() {
+			allies[m.Servant.ID] = m.Servant
+		}
+	}
 	var out []sceneCreature
 	for rows.Next() {
 		var c sceneCreature
@@ -223,6 +229,10 @@ func (b *sceneBuilder) knownHere(alive bool) ([]sceneCreature, error) {
 		}
 		if !c.serves {
 			c.block = blockRuled(slug, version)
+		}
+		if ally := allies[c.ID]; ally != nil {
+			c.block = blockRuled(ally.Block, ally.Version)
+			c.serves = c.block != nil
 		}
 		out = append(out, c)
 	}

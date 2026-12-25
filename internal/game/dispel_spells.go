@@ -98,7 +98,8 @@ func prepareOngoing(ctx context.Context, database statedb.DBTX, campaign domain.
 	}
 	for _, c := range casters {
 		for _, m := range StoryMagicOn(c.stats, c.location, now) {
-			if m.Servant != nil {
+			// Nothing is left of Planar Ally's magic to dispel.
+			if m.Servant != nil && m.Spell != srd521.PlanarAllySpell {
 				plan.Ongoing[m.Servant.ID] = append(plan.Ongoing[m.Servant.ID], OngoingSpell{Caster: c.id, Cast: m.Cast.String(), Spell: m.Spell, Level: ongoingLevel(m.Spell, m.Slot), Service: true})
 			}
 		}

@@ -271,8 +271,8 @@ func (t *creatureDamageTarget) commit(ctx context.Context, tx pgx.Tx, campaignID
 		recordKill(ctx, creatureID)
 		// A spell the creature cast on the player ends with its Concentration.
 		encounter.EndFoeCasts(creatureID)
-		// A steed at 0 Hit Points disappears. An animated object is an object
-		// again (settleObjects), which takes the damage that was left.
+		// A steed at 0 Hit Points disappears, and a giant insect. An animated object is
+		// an object again (settleFleeting), which takes the damage that was left.
 		if t.summon != nil && t.summon.SharesInitiative() {
 			gone := map[string]any{}
 			if t.summon.Animated() {

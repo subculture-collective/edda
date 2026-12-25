@@ -17,8 +17,8 @@ const (
 	AnimateObjectsCommandFeet = 500
 	AnimateObjectsSeconds     = 60
 
-	// RevertedObjectKey marks the row of an object the spell no longer animates
-	// (db.SettleAnimatedObjects). Its damage field is what was left when the
+	// RevertedObjectKey marks the row of an object the spell no longer animates, or of a
+	// giant insect that is gone (db.SettleFleeting). Its damage field is what was left when the
 	// object dropped to 0 Hit Points: it carries over to the object.
 	RevertedObjectKey = "srd521_reverted_object"
 
@@ -69,12 +69,12 @@ func (s Summon) Animated() bool { return s.Source == AnimateObjectsSpell }
 
 // Commanded reports a creature its caster commands, with a Bonus Action or a word, and
 // that takes the Dodge action without a command.
-func (s Summon) Commanded() bool { return s.Raised() || s.Animated() || s.Transformed() || s.Serves() }
+func (s Summon) Commanded() bool { return s.Raised() || s.Fleeting() || s.Transformed() || s.Serves() }
 
 // SharesInitiative reports a creature that acts on its caster's Initiative
 // count, right after the caster.
 func (s Summon) SharesInitiative() bool {
-	return s.Steed() || s.Animated() || s.Transformed() || s.Copied()
+	return s.Steed() || s.Fleeting() || s.Transformed() || s.Copied()
 }
 
 // animatedObjectRecord is the Animated Object at the bond's size.

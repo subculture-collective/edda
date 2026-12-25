@@ -28,10 +28,13 @@ func confirmSpellAttacks(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 		return confirmRays(ctx, tx, campaignID, pc, sheet, plan, targets, encounter, request, r, dice)
 	}
 	if plan.Spell.ID != srd521.ChromaticOrbSpell {
-		if _, err := confirmSpellAttack(ctx, tx, campaignID, pc, sheet, plan, targets[0], encounter, request, r, dice); err != nil || plan.Spell.ID != srd521.SpiritualWeaponSpell {
+		if _, err := confirmSpellAttack(ctx, tx, campaignID, pc, sheet, plan, targets[0], encounter, request, r, dice); err != nil {
 			return err
 		}
-		return placeSpiritualWeapon(ctx, tx, campaignID, pc, targets[0], encounter, r)
+		if _, strikes := srd521.StrikerOf(plan.Spell.ID); !strikes {
+			return nil
+		}
+		return placeStriker(ctx, tx, campaignID, pc, targets[0], encounter, r)
 	}
 	for i, t := range targets {
 		rolled, err := confirmSpellAttack(ctx, tx, campaignID, pc, sheet, plan, t, encounter, request, r, dice)

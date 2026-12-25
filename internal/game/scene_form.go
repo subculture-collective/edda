@@ -543,7 +543,7 @@ func (b *sceneBuilder) form(s SceneSubject, feet int) (*SceneForm, error) {
 			return b.truePolymorph(s)
 		case srd521.GivesShape(spell.ID):
 			return b.shapes(s)
-		case spell.ID == srd521.PlanarBindingSpell || spell.ID == srd521.SimulacrumSpell:
+		case spell.ID == srd521.PlanarBindingSpell || spell.ID == srd521.SimulacrumSpell || spell.ID == srd521.PlanarAllySpell:
 			return b.service(s)
 		}
 		return b.story(s)

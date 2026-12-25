@@ -179,6 +179,9 @@ type AreaRuling struct {
 	// the surface that freezes. No other spell states them.
 	Water    bool        `json:"water,omitempty"`
 	Swimming []uuid.UUID `json:"swimming_ids,omitempty"`
+	// Healed are the creatures of a Conjure Celestial's Cylinder on which the Healing
+	// Light shines. The Searing Light shines on the others. No other spell states them.
+	Healed []uuid.UUID `json:"healed_ids,omitempty"`
 	// Pose is the ScenePose the ruling was made for. A cast reads the ruling only
 	// while the creatures still stand there. A ruling without one has no limit.
 	Pose string `json:"pose,omitempty"`
@@ -219,7 +222,7 @@ func ReadAreaRuling(stats []byte, location *uuid.UUID, spell srd521.CohortSpell,
 	if spell.ID == srd521.EarthquakeSpell {
 		keys = append(keys, "quake")
 	}
-	if !exactFieldsWith(raw, keys, "pose", "sleepless_ids", "near_ids", fieldFlames, "bright_ids", "dim_ids", fieldWater, "swimming_ids") || json.Unmarshal(raw, &r) != nil || (spell.ID == srd521.WebSpell && !slices.Contains([]string{srd521.WebAnchored, srd521.WebSurface, srd521.WebUnanchored}, r.Anchor)) || (spell.ID == srd521.WindWallSpell && (r.Grounded == nil || !*r.Grounded)) {
+	if !exactFieldsWith(raw, keys, "pose", "sleepless_ids", "near_ids", fieldFlames, "bright_ids", "dim_ids", fieldWater, "swimming_ids", "healed_ids") || json.Unmarshal(raw, &r) != nil || (spell.ID == srd521.WebSpell && !slices.Contains([]string{srd521.WebAnchored, srd521.WebSurface, srd521.WebUnanchored}, r.Anchor)) || (spell.ID == srd521.WindWallSpell && (r.Grounded == nil || !*r.Grounded)) {
 		return r, false
 	}
 	reach := spell.RangeFeet
@@ -262,6 +265,9 @@ func ReadAreaRuling(stats []byte, location *uuid.UUID, spell srd521.CohortSpell,
 		return r, false
 	}
 	if r.Water && spell.ID != srd521.FreezingSphereSpell || len(r.Swimming) > 0 && !r.Water || slices.ContainsFunc(r.Swimming, func(id uuid.UUID) bool { return !slices.Contains(r.Creatures, id) }) {
+		return r, false
+	}
+	if len(r.Healed) > 0 && (spell.ID != srd521.ConjureCelestialSpell || slices.ContainsFunc(r.Healed, func(id uuid.UUID) bool { return !slices.Contains(r.Creatures, id) })) {
 		return r, false
 	}
 	if spell.ID == srd521.ReverseGravitySpell && (r.Top == nil || *r.Top < 1 || *r.Top > srd521.ReverseGravityHeight || slices.ContainsFunc(r.Near, func(id uuid.UUID) bool { return !slices.Contains(r.Creatures, id) })) {
@@ -828,9 +834,9 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 	_, attacks := srd521.AttackSpellByID(spell.ID)
 	area, hasArea := srd521.AreaSpellByID(spell.ID)
 	ranged := cohortNeeds{rangeFeet: rangeFeet, visible: true}
-	if spell.ID == srd521.SpiritualWeaponSpell {
-		// The range is the weapon's: it attacks a creature beside it, and once it
-		// floats it has no range from its caster.
+	if _, strikes := srd521.StrikerOf(spell.ID); strikes {
+		// The range is the weapon's or the spirit's: it attacks a creature beside it,
+		// and once it is there it has no range from its caster.
 		ranged.rangeFeet += weaponAttackFeet
 		ranged.anywhere = choice == srd521.CohortRepeat
 	}
@@ -1105,8 +1111,8 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 		if spell.ID == srd521.DisintegrateSpell {
 			err = rayTargets(ctx, database, campaign, pc, plan, now, lock)
 		}
-		if spell.ID == srd521.SpiritualWeaponSpell {
-			if reason, err := prepareSpiritualWeapon(ctx, database, campaign, pc, plan, casting); reason != "" || err != nil {
+		if _, strikes := srd521.StrikerOf(spell.ID); strikes {
+			if reason, err := prepareStriker(ctx, database, campaign, pc, plan, casting); reason != "" || err != nil {
 				return reason, err
 			}
 		}
@@ -1396,7 +1402,7 @@ func circleExcluded(plan *CohortPlan, encounter *combat.Encounter, pc domain.Pla
 		if !other || s == nil || s.Validate() != nil || !*s.LineOfSight || s.Cover == "total" || encounter.Unseen(t.ID) {
 			return true
 		}
-		if spell.ID == srd521.SpiritualWeaponSpell {
+		if _, strikes := srd521.StrikerOf(spell.ID); strikes {
 			return plan.Choice != srd521.CohortRepeat && *s.DistanceFeet > srd521.CohortRange(spell, 0)+weaponAttackFeet
 		}
 		return *s.DistanceFeet > srd521.CohortRange(spell, 0)

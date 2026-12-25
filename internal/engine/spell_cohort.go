@@ -526,6 +526,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if err := confirmAnimatedObjects(ctx, tx, campaignID, pc, plan, sheet, encounter, request, r); err != nil {
 			return nil, err
 		}
+	case spell.ID == srd521.GiantInsectSpell:
+		if err := confirmGiantInsect(ctx, tx, campaignID, pc, plan, sheet, encounter, request, r); err != nil {
+			return nil, err
+		}
 	case spell.ID == srd521.GuardianOfFaithSpell:
 		if err := confirmGuardian(ctx, tx, campaignID, pc, request, sheet.Spellcasting.Item, r); err != nil {
 			return nil, err

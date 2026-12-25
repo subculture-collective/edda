@@ -80,10 +80,10 @@ type Summon struct {
 	Investment string `json:"investment,omitempty"`
 	// Dismissed marks a familiar the caster sent to a pocket dimension.
 	Dismissed bool `json:"dismissed,omitempty"`
-	// A steed and an animated object keep the cast's slot level and the caster's
-	// spell attack bonus. An animated object keeps the caster's spellcasting
-	// ability modifier too; a steed, the save DC and whether its Bonus Action is
-	// spent until a Long Rest.
+	// A steed, an animated object and a giant insect keep the cast's slot level and the
+	// caster's spell attack bonus. An animated object keeps the caster's spellcasting
+	// ability modifier too, and a steed and an insect the save DC. A steed also keeps
+	// whether its Bonus Action is spent until a Long Rest.
 	Slot        int  `json:"slot,omitempty"`
 	Modifier    int  `json:"modifier,omitempty"`
 	AttackBonus int  `json:"attack_bonus,omitempty"`
@@ -119,7 +119,7 @@ func (s Summon) Validate() error {
 		return fmt.Errorf("unsupported summon")
 	}
 	if s.Size != "" && s.Source != CreateUndeadSpell && !s.Animated() && !s.Transformed() && !s.Copied() || !s.SharesInitiative() && (s.Slot != 0 || s.AttackBonus != 0) ||
-		!s.Animated() && s.Modifier != 0 || !s.Steed() && (s.SaveDC != 0 || s.BonusSpent) || !s.Serves() && (s.MaxHP != 0 || s.Stays) {
+		!s.Animated() && s.Modifier != 0 || !s.Steed() && (s.SaveDC != 0 && !s.Insect() || s.BonusSpent) || !s.Serves() && (s.MaxHP != 0 || s.Stays) {
 		return fmt.Errorf("unsupported summon")
 	}
 	switch s.Source {
@@ -131,11 +131,11 @@ func (s Summon) Validate() error {
 		if s.Kind != SummonZombie || s.ControlledUntil != 0 || s.Type != "" || s.Dismissed || s.ChainForm || s.WildCompanion {
 			return fmt.Errorf("unsupported summon")
 		}
-	case AnimateDeadSpell, CreateUndeadSpell, AnimateObjectsSpell, TruePolymorphSpell:
+	case AnimateDeadSpell, CreateUndeadSpell, AnimateObjectsSpell, TruePolymorphSpell, GiantInsectSpell:
 		if s.Type != "" || s.Dismissed || s.ChainForm || s.WildCompanion {
 			return fmt.Errorf("unsupported summon")
 		}
-	case PlanarBindingSpell, SimulacrumSpell:
+	case PlanarAllySpell, PlanarBindingSpell, SimulacrumSpell:
 		if !s.servantValid() {
 			return fmt.Errorf("unsupported summon")
 		}
@@ -176,6 +176,9 @@ func (s Summon) Record() (Monster, error) {
 	}
 	if s.Animated() {
 		return animatedObjectRecord(s)
+	}
+	if s.Insect() {
+		return insectRecord(s)
 	}
 	if s.Source == FindFamiliarSpell {
 		c, err := SmallCreature(s.Kind)

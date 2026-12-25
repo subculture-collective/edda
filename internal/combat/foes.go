@@ -330,6 +330,7 @@ func (e *Encounter) nextTurn() {
 		if a := e.Active(); a.Player || a.HP > 0 || !e.Multi() {
 			return
 		}
+		e.clearTurnStart()
 	}
 }
 

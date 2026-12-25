@@ -287,23 +287,25 @@ func ExpireDraconicManifestations(ctx context.Context, database DBTX, campaign u
 	return err
 }
 
-// RevertedObject is an object that Animate Objects no longer animates. Damage is
-// what was left when it dropped to 0 Hit Points: it carries over to the object.
-type RevertedObject struct {
+// GoneSummon is a creature that its spell no longer keeps: an object that Animate Objects
+// no longer animates, or a giant insect. Damage is what was left when an object dropped to 0
+// Hit Points: it carries over to the object.
+type GoneSummon struct {
 	ID     uuid.UUID
 	Name   string
+	Source string
 	Damage int
 }
 
-// settleAnimatedObjectsSQL turns the objects Animate Objects animated back into
-// ordinary ones: those at 0 Hit Points, and all of a cast whose minute or
+// settleFleetingSQL turns the objects Animate Objects animated back into ordinary ones, and
+// takes giant insects away: those at 0 Hit Points, and all of a cast whose time or
 // Concentration is over. The row stays, out of every scene, so old receipts can
 // name it; srd521_reverted_object marks it (srd521.RevertedObjectKey), and no
 // character list shows it again.
-const settleAnimatedObjectsSQL = `
+const settleFleetingSQL = `
 WITH due AS (
-  SELECT n.id FROM npcs n
-  WHERE n.campaign_id = $1 AND n.properties#>>'{srd521_summon,source}' = 'animate-objects' AND (
+  SELECT n.id, n.properties#>>'{srd521_summon,source}' AS source FROM npcs n
+  WHERE n.campaign_id = $1 AND n.properties#>>'{srd521_summon,source}' IN ('animate-objects', 'giant-insect') AND (
     NOT n.alive OR n.hp <= 0 OR (n.properties#>>'{srd521_summon,controlled_until}')::bigint <= $2
     OR NOT EXISTS (
       SELECT 1 FROM player_characters p
@@ -317,21 +319,21 @@ SET alive = false, hp = 0, location_id = NULL,
     updated_at = clock_timestamp()
 FROM due d
 WHERE n.id = d.id AND n.campaign_id = $1
-RETURNING n.id, n.name, COALESCE((n.properties#>>'{srd521_reverted_object,damage}')::int, 0)
+RETURNING n.id, n.name, d.source, COALESCE((n.properties#>>'{srd521_reverted_object,damage}')::int, 0)
 `
 
-// SettleAnimatedObjects ends Animate Objects on every object it no longer holds
-// at campaign second now, and returns them by name.
-func SettleAnimatedObjects(ctx context.Context, database DBTX, campaignID uuid.UUID, now int) ([]RevertedObject, error) {
-	rows, err := database.Query(ctx, settleAnimatedObjectsSQL, ToPgUUID(campaignID), now)
+// SettleFleeting ends Animate Objects and Giant Insect on every creature they no longer
+// keep at campaign second now, and returns them by name.
+func SettleFleeting(ctx context.Context, database DBTX, campaignID uuid.UUID, now int) ([]GoneSummon, error) {
+	rows, err := database.Query(ctx, settleFleetingSQL, ToPgUUID(campaignID), now)
 	if err != nil {
 		return nil, err
 	}
-	reverted, err := pgx.CollectRows(rows, pgx.RowToStructByPos[RevertedObject])
-	slices.SortFunc(reverted, func(a, b RevertedObject) int {
+	gone, err := pgx.CollectRows(rows, pgx.RowToStructByPos[GoneSummon])
+	slices.SortFunc(gone, func(a, b GoneSummon) int {
 		return cmp.Or(strings.Compare(a.Name, b.Name), strings.Compare(a.ID.String(), b.ID.String()))
 	})
-	return reverted, err
+	return gone, err
 }
 
 // ExpireCastingEffects runs in the same transaction as spell replacement,
@@ -348,7 +350,7 @@ func ExpireCastingEffects(ctx context.Context, database DBTX, campaign uuid.UUID
 	if err := database.QueryRow(ctx, `SELECT COALESCE((SELECT (t.day-1)::bigint*86400+t.hour*3600+t.minute*60+t.second FROM campaign_time t WHERE t.campaign_id=$1),28800)`, ToPgUUID(campaign)).Scan(&now); err != nil {
 		return err
 	}
-	if _, err := SettleAnimatedObjects(ctx, database, campaign, now); err != nil {
+	if _, err := SettleFleeting(ctx, database, campaign, now); err != nil {
 		return err
 	}
 	if _, err := SettlePolymorphs(ctx, database, campaign, now); err != nil {

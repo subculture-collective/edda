@@ -448,6 +448,8 @@ func confirmCircle(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 		return confirmSleep(ctx, tx, campaignID, pc, targets, encounter, request, r, dc, dice)
 	case spell.ID == srd521.SlowSpell:
 		return confirmSlow(ctx, tx, campaignID, pc, targets, encounter, request, r, dc, dice)
+	case spell.ID == srd521.ConjureCelestialSpell:
+		return shineLights(ctx, tx, campaignID, pc, sheet, plan, area, encounter, request, r, dice)
 	case hasArea:
 		return confirmArea(ctx, tx, campaignID, pc, plan, area, encounter, request, r, dc, srd521.PotentCantripBonus(sheet, spell), dice)
 	default:
@@ -951,6 +953,15 @@ func finishResolvedSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.U
 		} else {
 			outcome += "; " + srd521.ChillTouchBlocksHealing + " (no turn order is tracked outside encounters)"
 		}
+	case srd521.ConjureFeySpell:
+		if h.Killed {
+			break
+		}
+		fear, err := feyFrightens(ctx, tx, campaignID, pc, t, encounter, request, dice)
+		if err != nil {
+			return nil, err
+		}
+		outcome += fear
 	case srd521.RayOfSicknessSpell:
 		switch {
 		case actor == nil || !activeEncounter(encounter):

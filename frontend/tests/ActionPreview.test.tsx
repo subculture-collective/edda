@@ -1062,11 +1062,11 @@ it('offers the command of each spell whose creatures obey the caster', async () 
   const maker = { ...sheet, spellcasting: undefined, capabilities: [{ id: 'undead:true-polymorph', label: 'Your creatures from True Polymorph: Owl (glass bottle)', source_id: 's' }] } as unknown as CharacterSheetProjection;
   render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="shelf" actorId="hero" sheet={maker} /></QueryClientProvider>);
   expect(options()).toEqual(['combat-command-undead:true-polymorph:attack', 'combat-command-undead:true-polymorph:dodge']);
-  // So do the servants of Planar Binding and Simulacrum.
+  // So do the servants of Planar Ally, Planar Binding and Simulacrum, and a giant insect.
   cleanup();
-  const lord = { ...sheet, spellcasting: undefined, capabilities: [{ id: 'undead:planar-binding', label: 'Your servants from Planar Binding: Sprite', source_id: 's' }, { id: 'undead:simulacrum', label: 'Your servants from Simulacrum: Simulacrum of Mira', source_id: 's' }] } as unknown as CharacterSheetProjection;
+  const lord = { ...sheet, spellcasting: undefined, capabilities: [{ id: 'undead:giant-insect', label: 'Your giant insect: Hero’s giant wasp', source_id: 's' }, { id: 'undead:planar-ally', label: 'Your servants from Planar Ally: Vesh', source_id: 's' }, { id: 'undead:planar-binding', label: 'Your servants from Planar Binding: Sprite', source_id: 's' }, { id: 'undead:simulacrum', label: 'Your servants from Simulacrum: Simulacrum of Mira', source_id: 's' }] } as unknown as CharacterSheetProjection;
   render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="circle" actorId="hero" sheet={lord} /></QueryClientProvider>);
-  expect(options()).toEqual(['planar-binding', 'simulacrum'].flatMap((spell) => [`combat-command-undead:${spell}:attack`, `combat-command-undead:${spell}:dodge`]));
+  expect(options()).toEqual(['planar-ally', 'planar-binding', 'simulacrum', 'giant-insect'].flatMap((spell) => [`combat-command-undead:${spell}:attack`, `combat-command-undead:${spell}:dodge`]));
 });
 
 it('offers Draconic Spirit orders only with Summon Dragon and sends no target', async () => {
