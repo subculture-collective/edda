@@ -29,6 +29,8 @@ const (
 	// DeathByDust leaves no body: every supported revival and Speak with Dead
 	// refuse it.
 	DeathByDust = "dust"
+	// DeathRisen leaves no body either: it walks as Finger of Death's Zombie.
+	DeathRisen = "risen"
 
 	RevivifyMaxSeconds      = 60
 	RevivifyDiamondID       = "diamond"

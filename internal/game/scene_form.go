@@ -513,7 +513,7 @@ func (b *sceneBuilder) form(s SceneSubject, feet int) (*SceneForm, error) {
 		return b.area(spell, 0)
 	}
 	spell, ok := srd521.CohortSpellByID(s.Spell)
-	if !ok || s.SlotLevel != 0 && (s.SlotLevel < spell.Level || s.SlotLevel > 9) || s.Choice == srd521.CohortShake {
+	if !ok || s.SlotLevel != 0 && (s.SlotLevel < spell.Level || s.SlotLevel > 9) || s.Choice == srd521.CohortShake || quietGlobe(s.Choice) {
 		return nil, nil
 	}
 	if spell.ID == srd521.MistyStepSpell {
@@ -544,7 +544,7 @@ func (b *sceneBuilder) form(s SceneSubject, feet int) (*SceneForm, error) {
 	}
 	spell.AreaFeet = feet
 	area, isArea := srd521.AreaSpellByID(spell.ID)
-	isArea = isArea && area.Shape != "creature" && area.Shape != "emanation"
+	isArea = isArea && area.Shape != "creature" && area.Shape != "emanation" && s.Choice != srd521.GiveGlobe
 	if isArea && spell.ID != srd521.AlarmSpell || slices.Contains(companySpells, spell.ID) || srd521.HeldAsks(spell.ID, s.Choice) {
 		if form, err := b.companyFirst(); form != nil || err != nil {
 			return form, err
@@ -552,6 +552,9 @@ func (b *sceneBuilder) form(s SceneSubject, feet int) (*SceneForm, error) {
 	}
 	if form, err := b.spellForm(s, spell); form != nil || err != nil {
 		return form, err
+	}
+	if srd521.MovesArea(s.Choice) || s.Choice == srd521.ThrowGlobe || s.Choice == sceneGlobe {
+		return nil, nil // Nothing is there to move or throw.
 	}
 	if isArea {
 		slot := s.SlotLevel

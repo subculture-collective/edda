@@ -196,6 +196,11 @@ func SceneEffects(ctx context.Context, database statedb.DBTX, campaign, actor uu
 			out = append(out, "is in the shape of a "+strings.ToLower(form.Name)+" (Wild Shape): it keeps its mind and can still speak")
 		}
 	}
+	if b != nil {
+		if globe := liveGlobe(b.Casting, now); globe != nil {
+			out = append(out, globeLine(globe, actor, now))
+		}
+	}
 	shapes, err := shapeLines(ctx, database, campaign, actor, now)
 	if err != nil {
 		return nil, err

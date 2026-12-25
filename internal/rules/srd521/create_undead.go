@@ -112,12 +112,14 @@ func (s Summon) Roster() *FoeStatBlock {
 	return &FoeStatBlock{Slug: s.Kind, Version: s.Version, Size: s.Size}
 }
 
-// Raised reports an undead its caster raised from remains and commands with a
-// Bonus Action.
-func (s Summon) Raised() bool { return s.Source == AnimateDeadSpell || s.Source == CreateUndeadSpell }
+// Raised reports an undead its caster raised from remains and commands: with a Bonus
+// Action, or for Finger of Death's Zombie with no action.
+func (s Summon) Raised() bool {
+	return s.Source == AnimateDeadSpell || s.Source == CreateUndeadSpell || s.Source == FingerOfDeathSpell
+}
 
-// CommandFeet is how far a spell's Bonus Action reaches the creatures it made, or 0
-// for a spell that has no such command.
+// CommandFeet is how far a spell's command reaches the creatures it made, or 0 for a
+// spell that has none.
 func CommandFeet(spell string) int {
 	switch spell {
 	case AnimateDeadSpell:
@@ -126,12 +128,13 @@ func CommandFeet(spell string) int {
 		return CreateUndeadCommandFeet
 	case AnimateObjectsSpell:
 		return AnimateObjectsCommandFeet
+	case FingerOfDeathSpell:
+		return FingerOfDeathCommandFeet
 	}
 	return 0
 }
 
-// UndeadCommand reads the entry of the Bonus Action that commands the creatures of
-// one spell: "attack" for Animate Dead's, "create-undead:attack" for Create
+// UndeadCommand reads the entry of the command to the creatures of one spell: "attack" for Animate Dead's, "create-undead:attack" for Create
 // Undead's, "animate-objects:attack" for Animate Objects'.
 func UndeadCommand(entry string) (spell, command string, ok bool) {
 	spell, command, named := strings.Cut(entry, ":")

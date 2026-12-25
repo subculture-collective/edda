@@ -256,6 +256,13 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			if plan.Daylight.Darkness != "" {
 				casting.Concentration, fixture.Area = nil, nil
 			}
+		case srd521.FreezingSphereSpell:
+			if plan.Choice == srd521.HoldGlobe {
+				if pc.CurrentLocationID == nil {
+					return nil, ErrActionRefresh
+				}
+				fixture.Globe = srd521.NewGlobe(request.ActionID.String(), pc.ID.String(), pc.Name, pc.CurrentLocationID.String(), r.SlotLevel, srd521.SpellSaveDC(sheet), r.TimeAfter)
+			}
 		case srd521.ProduceFlameSpell:
 			// A new flame ends the caster's earlier one.
 			if plan.Choice == "" {
@@ -395,8 +402,8 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			metamagic = plan.Metamagic.Plan
 		}
 		dice = srd521.PowerSpell(&envelope.Build, sheet, spell, metamagic, overchannel, dice)
-	} else if srd521.BeadChoice(plan.Choice) {
-		// The bead's damage is rolled now, long after the cast.
+	} else if srd521.BeadChoice(plan.Choice) || plan.Choice == srd521.ThrowGlobe {
+		// The damage of a bead or a held globe is rolled now, after the cast.
 		dice = srd521.PowerSpell(&envelope.Build, sheet, spell, nil, false, dice)
 	}
 	if err := saveCaster(ctx, tx, campaignID, pc.ID, &envelope.Build, pc.HP); err != nil {
@@ -531,8 +538,12 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if err := confirmBead(ctx, tx, campaignID, pc, &envelope.Build, sheet, plan, encounter, request, r, dice); err != nil {
 			return nil, err
 		}
-	case plan.Choice == srd521.GustTurn:
-		if err := confirmGustTurn(ctx, tx, campaignID, pc, plan, encounter, r, dice); err != nil {
+	case plan.Choice == srd521.HoldGlobe || srd521.GlobeUse(plan.Choice):
+		if err := confirmGlobe(ctx, tx, campaignID, pc, &envelope.Build, plan, first, encounter, r, dice); err != nil {
+			return nil, err
+		}
+	case srd521.MovesArea(plan.Choice):
+		if err := confirmAreaMove(ctx, tx, campaignID, pc, sheet, plan, encounter, request, r, dice); err != nil {
 			return nil, err
 		}
 	case srd521.ConjuredChoice(plan.Choice):
@@ -605,10 +616,6 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		}
 	case spell.ID == srd521.MageHandSpell:
 		if err := confirmMageHand(ctx, tx, campaignID, pc, plan, request, r); err != nil {
-			return nil, err
-		}
-	case spell.ID == srd521.FlamingSphereSpell:
-		if err := confirmFlamingSphere(ctx, tx, campaignID, pc, plan, request, r); err != nil {
 			return nil, err
 		}
 	case spell.ID == srd521.MinorIllusionSpell:

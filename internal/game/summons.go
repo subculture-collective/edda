@@ -198,14 +198,16 @@ func prepareRaising(ctx context.Context, database statedb.DBTX, campaign domain.
 }
 
 // undeadSources is the condition on an NPC row n that a raising spell made it.
-const undeadSources = `n.properties->'` + srd521.SummonKey + `'->>'source' IN ('` + srd521.AnimateDeadSpell + `','` + srd521.CreateUndeadSpell + `')`
+const undeadSources = `n.properties->'` + srd521.SummonKey + `'->>'source' IN ('` + srd521.AnimateDeadSpell + `','` + srd521.CreateUndeadSpell + `','` + srd521.FingerOfDeathSpell + `')`
 
 // raisedUndead is an undead a character raised, with the campaign second its
-// control ends or ended.
+// control ends or ended, or 0 for control without an end.
 type raisedUndead struct {
 	Name, Spell string
 	Until       int
 }
+
+func (u raisedUndead) obeys(now int) bool { return u.Until == 0 || u.Until > now }
 
 // readRaised reads the undead at a character's place that it raised.
 func readRaised(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID) ([]raisedUndead, error) {
@@ -227,9 +229,12 @@ func undeadLines(ctx context.Context, database statedb.DBTX, campaign, actor uui
 	}
 	var obey, loose, out []string
 	for _, u := range raised {
-		if u.Until > now {
+		switch {
+		case u.Until == 0:
+			obey = append(obey, u.Name+" (for good)")
+		case u.obeys(now):
 			obey = append(obey, fmt.Sprintf("%s (for another %s)", u.Name, srd521.TimeLeft(u.Until-now)))
-		} else {
+		default:
 			loose = append(loose, u.Name)
 		}
 	}
@@ -243,7 +248,7 @@ func undeadLines(ctx context.Context, database statedb.DBTX, campaign, actor uui
 }
 
 // UndeadCapability is the sheet's entry for the undead a raising spell made that
-// obey the character, or for its animated objects, which a Bonus Action can command.
+// obey the character, or for its animated objects, which it can command in a fight.
 func UndeadCapability(spell string) string { return "undead:" + spell }
 
 // projectUndead lists the undead beside a character that obey it on its sheet.
@@ -254,13 +259,17 @@ func projectUndead(ctx context.Context, database statedb.DBTX, campaign, actor u
 	}
 	names, order := map[string][]string{}, []string{}
 	for _, u := range raised {
-		if u.Until <= now {
+		if !u.obeys(now) {
 			continue
 		}
 		if len(names[u.Spell]) == 0 {
 			order = append(order, u.Spell)
 		}
-		names[u.Spell] = append(names[u.Spell], fmt.Sprintf("%s (%s left)", u.Name, srd521.TimeLeft(u.Until-now)))
+		name := u.Name
+		if u.Until > 0 {
+			name = fmt.Sprintf("%s (%s left)", name, srd521.TimeLeft(u.Until-now))
+		}
+		names[u.Spell] = append(names[u.Spell], name)
 	}
 	for _, id := range order {
 		spell, _ := srd521.CohortSpellByID(id)
@@ -277,7 +286,7 @@ func releaseUndead(ctx context.Context, database statedb.DBTX, campaign, locatio
 		return err
 	}
 	if _, err := database.Exec(ctx, `UPDATE npcs n SET properties=n.properties-'`+srd521.SummonKey+`'-'srd521_target',updated_at=clock_timestamp()
- WHERE n.campaign_id=$1 AND n.location_id=$2 AND n.alive AND `+undeadSources+` AND (n.properties->'`+srd521.SummonKey+`'->>'controlled_until')::int<=$3`, campaign, location, now); err != nil {
+ WHERE n.campaign_id=$1 AND n.location_id=$2 AND n.alive AND `+undeadSources+` AND (n.properties->'`+srd521.SummonKey+`'->>'controlled_until')::int BETWEEN 1 AND $3`, campaign, location, now); err != nil {
 		return fmt.Errorf("release undead: %w", err)
 	}
 	return nil
@@ -297,8 +306,9 @@ func CommandableSummons(encounter *combat.Encounter, pc uuid.UUID, spell string)
 	return out
 }
 
-// prepareSummonCommand previews a Bonus Action's command to the undead the player
-// raised, or the objects it animated, with one spell. Every one within the spell's
+// prepareSummonCommand previews a command to the undead the player raised, or the
+// objects it animated, with one spell. It is a Bonus Action, except that Finger of
+// Death's Zombies follow a spoken order, which costs nothing. Every one within the spell's
 // reach follows the same command: "attack" (go to the nearest foe and attack it, on
 // its turn) or "dodge".
 func prepareSummonCommand(p *ActionPreview, intent ActionIntent, encounter *combat.Encounter, pc domain.PlayerCharacter) {
@@ -313,11 +323,14 @@ func prepareSummonCommand(p *ActionPreview, intent ActionIntent, encounter *comb
 	spell, _ := srd521.CohortSpellByID(source)
 	p.SourceIDs = []string{srd521.SourceID(source)}
 	undead := CommandableSummons(encounter, pc.ID, source)
+	spoken := source == srd521.FingerOfDeathSpell
 	switch {
 	case len(undead) == 0:
 		p.Reason = fmt.Sprintf("No creature you made with %s is in this encounter within %d feet of you.", spell.Label, srd521.CommandFeet(source))
-	case !encounter.Budget.BonusAction:
+	case !spoken && !encounter.Budget.BonusAction:
 		p.Reason = "bonus action already spent"
+	case spoken && encounter.Silenced(pc.ID):
+		p.Reason = "They can't hear an order from inside a Silence."
 	default:
 		names := make([]string, len(undead))
 		for i, a := range undead {
@@ -329,6 +342,9 @@ func prepareSummonCommand(p *ActionPreview, intent ActionIntent, encounter *comb
 		}
 		p.Options = []string{fmt.Sprintf("%s: the command goes to %s. Until it is done, each of them %s on each of its turns. With no command it takes the Dodge action.", spell.Label, strings.Join(names, ", "), what)}
 		p.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}
+		if spoken {
+			p.Costs = []ActionCost{}
+		}
 		p.Available, p.Reason = true, ""
 	}
 }

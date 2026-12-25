@@ -190,7 +190,7 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			return receipts, effects, emanation.endTurn(ctx, encounter)
 		}
 	}
-	// One that is buried in rubble digs itself out.
+	// One that rubble or ice holds tries to get free.
 	if resume == nil && !cast {
 		if dug, err := emanation.digsOut(ctx, encounter); err != nil {
 			return nil, nil, err

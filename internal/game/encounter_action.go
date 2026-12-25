@@ -147,20 +147,6 @@ func PrepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			return nil, err
 		}
 	}
-	if result.Preview.Available && intent.Kind == combat.EncounterStart {
-		clock, err := ReadSpellClock(ctx, database, campaign.ID)
-		if err != nil {
-			return nil, err
-		}
-		live, err := SceneHasLiveSphere(ctx, database, campaign.ID, pc, clock)
-		if err != nil {
-			return nil, err
-		}
-		if live {
-			result.Preview.Available = false
-			result.Preview.Reason = "Edda can’t play a Flaming Sphere that was cast before the fight. End its Concentration before you start an encounter."
-		}
-	}
 	championInitiative := false
 	if intent.Kind == combat.EncounterStart && intent.EntryID == "" {
 		sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
@@ -1614,13 +1600,16 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 		held := encounter.Escapable()
 		if held != nil && srd521.EscapableSpellSource(held.Source) && intent.Skill != "athletics" {
-			return unavailable("Webs, grasping plants and rubble are escaped with a Strength (Athletics) check.")
+			return unavailable("Webs, grasping plants, rubble and ice are escaped with a Strength (Athletics) check.")
 		}
 		p.Targets = []ActionTarget{}
 		p.Costs = []ActionCost{{ResourceID: "action", Amount: 1}}
 		p.Options = []string{"Escape: the server rolls this check against the grappler's escape DC. On a success the grapple ends; either way the action is spent."}
 		if held != nil && held.Source == srd521.RubbleSource {
 			p.Options = []string{fmt.Sprintf("Escape: a DC %d Strength (Athletics) check digs you out of the rubble. Either way the action is spent.", srd521.RubbleDC)}
+		}
+		if held != nil && held.Source == srd521.IceSource {
+			p.Options = []string{"Escape: a Strength (Athletics) check against the caster's spell save DC breaks you out of the ice. Either way the action is spent."}
 		}
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rules-glossary/grappled")
 		if intent.Ability == "strength" {

@@ -91,10 +91,10 @@ func (e *Encounter) free(a *EncounterActor) int {
 	return max(m.Speeds["climb"], m.Speeds["fly"])
 }
 
-// Buried is the rubble that holds the active creature, or nil.
-func (e *Encounter) Buried() *srd521.ConditionInstance {
+// Trapped is the rubble or the ice that holds the active creature, or nil.
+func (e *Encounter) Trapped() *srd521.ConditionInstance {
 	for _, i := range e.Active().Instances {
-		if i.Condition == srd521.ConditionRestrained && i.Source == srd521.RubbleSource {
+		if i.Condition == srd521.ConditionRestrained && srd521.TrappedDC(i) > 0 {
 			return &i
 		}
 	}

@@ -2,7 +2,6 @@ package game
 
 import (
 	"encoding/json"
-	"slices"
 	"testing"
 
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
@@ -46,43 +45,5 @@ func TestGustOfWindRuling(t *testing.T) {
 	}
 	if r, ok := read(srd521.LightningBoltSpell, func(f map[string]any) { f["size_feet"] = 100 }); ok {
 		t.Errorf("another spell counts flames: %+v", r)
-	}
-}
-
-func TestTheLineThatTheWindTurnsTo(t *testing.T) {
-	location, a, b := uuid.New(), uuid.New(), uuid.New()
-	cast := &srd521.AreaCast{CastID: uuid.NewString(), SlotLevel: 2}
-	stats := func(change func(map[string]any)) []byte {
-		turned := map[string]any{"profile": gustTurnProfile, "location_id": location, "cast_id": cast.CastID, "area": gustRuling(location, nil, b)}
-		if change != nil {
-			change(turned)
-		}
-		raw, _ := json.Marshal(map[string]any{spellAreasKey: map[string]any{srd521.GustOfWindSpell: gustRuling(location, nil, a)}, gustTurnKey: turned})
-		return raw
-	}
-	r, ok := readGustTurn(stats(nil), &location, nil, cast)
-	if !ok || !slices.Equal(r.Creatures, []uuid.UUID{b}) {
-		t.Fatalf("%+v %t", r, ok)
-	}
-	// The wind blows along the first Line until it turns.
-	spell, _ := srd521.CohortSpellByID(srd521.GustOfWindSpell)
-	if now, ok := ReadAreaRuling(stats(nil), &location, spell, 2); !ok || !slices.Equal(now.Creatures, []uuid.UUID{a}) {
-		t.Fatalf("the wind blows at %v", now.Creatures)
-	}
-	for name, change := range map[string]func(map[string]any){
-		"another cast":    func(f map[string]any) { f["cast_id"] = uuid.NewString() },
-		"another place":   func(f map[string]any) { f["location_id"] = uuid.New() },
-		"another profile": func(f map[string]any) { f["profile"] = "srd521-gust-turn-v2" },
-		"another area":    func(f map[string]any) { f["area"].(map[string]any)["size_feet"] = 30 },
-	} {
-		if r, ok := readGustTurn(stats(change), &location, nil, cast); ok {
-			t.Errorf("%s: %+v", name, r)
-		}
-	}
-	if _, ok := readGustTurn(stats(nil), nil, nil, cast); ok {
-		t.Error("nowhere")
-	}
-	if SpentScene(srd521.GustOfWindSpell, srd521.GustTurn) != gustTurnKey || SpentScene(srd521.GustOfWindSpell, "") == gustTurnKey {
-		t.Error("the wrong ruling is spent")
 	}
 }

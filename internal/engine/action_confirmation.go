@@ -938,7 +938,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		tool, label = "srd_encounter", "Draconic Spirit command"
 		narrative = "You command your Draconic Spirit to " + request.Intent.EntryID + " on its next turn. This costs no action."
 	} else if request.Intent.Kind == combat.EncounterCommandUndead {
-		// The Bonus Action was spent above.
+		// The Bonus Action was spent above; an order to Finger of Death's Zombies has none.
 		source, command, ok := srd521.UndeadCommand(request.Intent.EntryID)
 		spell, _ := srd521.CohortSpellByID(source)
 		commanded := game.CommandableSummons(encounter, pc.ID, source)
@@ -955,7 +955,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if command == srd521.SummonCommandDodge {
 			what = "takes the Dodge action on each of its turns"
 		}
-		narrative = fmt.Sprintf("With a Bonus Action you command %s: until the task is done, each %s.", strings.Join(names, ", "), what)
+		how := "With a Bonus Action you command"
+		if source == srd521.FingerOfDeathSpell {
+			how = "You order"
+		}
+		narrative = fmt.Sprintf("%s %s: until the task is done, each %s.", how, strings.Join(names, ", "), what)
 	} else if request.Intent.Kind == combat.EncounterCommandFamiliar {
 		// The Bonus Action was spent above.
 		familiar := game.InvestedFamiliar(encounter, pc.ID)
@@ -3186,6 +3190,20 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	}
 	if objects != "" {
 		narrative += " " + objects
+	}
+	if !activeEncounter(encounter) {
+		burst, err := settleGlobes(ctx, tx, campaignID, dice)
+		if err != nil {
+			return nil, err
+		}
+		narrative += burst
+	}
+	risen, err := raiseTheSlain(ctx, tx, campaignID, encounter)
+	if err != nil {
+		return nil, err
+	}
+	if risen != "" {
+		narrative += " " + risen
 	}
 	if err := settleFlight(ctx, tx, campaignID, pc.ID, sheet, encounter); err != nil {
 		return nil, err

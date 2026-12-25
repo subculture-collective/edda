@@ -312,9 +312,10 @@ func exactFields(raw []byte, names ...string) bool {
 // EscapableSpellSource reports what holds a creature Restrained until it escapes
 // with a Strength (Athletics) check: the webs of Web, the grasping plants of
 // Entangle and the tentacles of Black Tentacles, against the caster's spell save
-// DC, and the rubble of an Earthquake, against RubbleDC.
+// DC, and the rubble of an Earthquake or the ice of a Freezing Sphere, against
+// TrappedDC.
 func EscapableSpellSource(source string) bool {
-	return source == WebSource || source == EntangleSource || source == BlackTentaclesSource || source == RubbleSource
+	return source == WebSource || source == EntangleSource || source == BlackTentaclesSource || source == RubbleSource || source == IceSource
 }
 
 // EscapableInstancePrefix is the ID prefix of a spell's escapable Restrained
@@ -327,6 +328,8 @@ func EscapableInstancePrefix(source string) string {
 		return "black-tentacles:"
 	case RubbleSource:
 		return "rubble:"
+	case IceSource:
+		return "ice:"
 	}
 	return "web:"
 }

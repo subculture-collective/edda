@@ -72,6 +72,20 @@ WHERE c.campaign_id = $1 AND c.stats#>>'{srd521,casting,concentration,spell}' = 
 	polymorphSource = "srd-5.2.1:content/spells/polymorph"
 )
 
+// ReleasePolymorph makes the Polymorph on one creature run out at once. SettlePolymorphs
+// then ends it.
+func ReleasePolymorph(ctx context.Context, database DBTX, campaignID, id uuid.UUID) error {
+	for _, q := range []string{
+		`UPDATE player_characters SET stats = jsonb_set(stats, '{srd521,polymorph,until}', '0'), updated_at = clock_timestamp() WHERE id = $1 AND campaign_id = $2 AND stats#>'{srd521,polymorph}' IS NOT NULL`,
+		`UPDATE npcs SET properties = jsonb_set(properties, '{srd521_polymorph,until}', '0'), updated_at = clock_timestamp() WHERE id = $1 AND campaign_id = $2 AND properties ? 'srd521_polymorph'`,
+	} {
+		if _, err := database.Exec(ctx, q, ToPgUUID(id), ToPgUUID(campaignID)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // SettlePolymorphs gives every creature that a Polymorph no longer holds at campaign
 // second now its own shape back, and returns them by name. A caster whose Polymorph
 // holds nobody stops concentrating on it.

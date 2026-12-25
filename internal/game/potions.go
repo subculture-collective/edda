@@ -52,6 +52,9 @@ func preparePotion(sheet *srd521.CharacterSheet, potion srd521.Potion, weapons [
 		if potion.ID == srd521.PotionOfSpeedID && !fighting {
 			return "Haste is played in an encounter: drink the " + potion.Name + " during one."
 		}
+		if fighting && potion.Spell == srd521.GaseousFormSpell && encounter.HeldTrue(p.Intent.ActorID) {
+			return srd521.MoonbeamHolds
+		}
 		if potion.ID == srd521.PotionOfSpeedID && encounter.Hasted(p.Intent.ActorID) {
 			return "You are already hasted, and equal effects don't add up."
 		}

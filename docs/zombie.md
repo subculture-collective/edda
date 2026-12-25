@@ -21,4 +21,4 @@ neither the Ogre Zombie nor any other Undead.
 
 Animate Dead raises a Zombie from a corpse ([summoned creatures](summons.md)).
 In an encounter it attacks with Slam, and Undead Fortitude applies to the
-damage a foe's attack deals it. Finger of Death is not implemented.
+damage a foe's attack deals it. [Finger of Death](summons.md#finger-of-death-1323) raises one too.

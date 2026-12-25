@@ -30,24 +30,29 @@ func (r *emanationRun) readAreaCaster(ctx context.Context, encounter *combat.Enc
 		if !a.Player {
 			continue
 		}
-		c := &areaCaster{ID: a.ID}
-		err := r.tx.QueryRow(ctx, `SELECT current_location_id,stats,level,hp,max_hp,experience FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, a.ID, r.campaignID).Scan(&c.Location, &c.Stats, &c.Level, &c.HP, &c.MaxHP, &c.XP)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, ErrActionRefresh
-		}
-		if err != nil {
-			return nil, err
-		}
-		var envelope struct {
-			Build srd521.Build `json:"srd521"`
-		}
-		if json.Unmarshal(c.Stats, &envelope) != nil {
-			return nil, ErrActionRefresh
-		}
-		c.Build = envelope.Build
-		return c, nil
+		return loadAreaCaster(ctx, r.tx, r.campaignID, a.ID)
 	}
 	return nil, ErrActionRefresh
+}
+
+// loadAreaCaster reads one character's saved casting state.
+func loadAreaCaster(ctx context.Context, tx pgx.Tx, campaign, id uuid.UUID) (*areaCaster, error) {
+	c := &areaCaster{ID: id}
+	err := tx.QueryRow(ctx, `SELECT current_location_id,stats,level,hp,max_hp,experience FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, id, campaign).Scan(&c.Location, &c.Stats, &c.Level, &c.HP, &c.MaxHP, &c.XP)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrActionRefresh
+	}
+	if err != nil {
+		return nil, err
+	}
+	var envelope struct {
+		Build srd521.Build `json:"srd521"`
+	}
+	if json.Unmarshal(c.Stats, &envelope) != nil {
+		return nil, ErrActionRefresh
+	}
+	c.Build = envelope.Build
+	return c, nil
 }
 
 // saveDC is the caster's spell save DC.
@@ -181,6 +186,12 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 		}
 		return r.syncAreas(ctx, encounter)
 	}
+	if globe := srd521.HeldGlobeOf(&caster.Build); globe.Due(now) {
+		if err := r.globeTimesOut(ctx, encounter, caster, *globe); err != nil || !activeEncounter(encounter) {
+			return err
+		}
+		return r.syncAreas(ctx, encounter)
+	}
 	if encounter.Sleep != nil && (!live || concentration.ID != encounter.Sleep.CastID) {
 		target, _ := encounter.EndSleep()
 		r.areaNotes = append(r.areaNotes, fmt.Sprintf("Sleep ends on %s: its concentration ended.", actorName(encounter, target)))
@@ -298,8 +309,8 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 			}
 		}
 		zone.Grown = srd521.BeadGrowth(concentration, now)
-		if zone.Spell == srd521.GustOfWindSpell {
-			// It was cast before the fight, so its caster can turn it this turn.
+		if move, ok := srd521.AreaMoveOf(zone.Spell); ok && move.Later {
+			// It was cast before the fight, so its caster can move it this turn.
 			zone.Round = 0
 		}
 		syncWaiting(encounter, caster, zone)
@@ -479,6 +490,9 @@ func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encoun
 		return nil
 	}
 	zone.Saved[mark] = key
+	if zone.Spell == srd521.MoonbeamSpell && trigger == srd521.ZoneEnters {
+		zone.Bound = slices.DeleteFunc(zone.Bound, func(b uuid.UUID) bool { return b == id })
+	}
 	if zone.Spell == srd521.GuardianOfFaithSpell {
 		return r.guardianStrike(ctx, encounter, caster, zone, id, trigger)
 	}
@@ -625,11 +639,32 @@ func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encoun
 			}
 			receipt.Damage = h.Taken
 			receipt.Reason += fmt.Sprintf(" It takes %d %s damage.", h.Taken, rolls[0].Type) + h.Note
+			if zone.Spell == srd521.MoonbeamSpell && !ok && !h.Killed {
+				if err := r.beamBinds(ctx, encounter, zone, id, receipt); err != nil {
+					return err
+				}
+			}
 		} else {
 			receipt.Reason += " It takes no damage."
 		}
 	}
 	r.areaSaves = append(r.areaSaves, receipt)
+	return nil
+}
+
+// beamBinds gives a creature that failed its save against a Moonbeam its true form, which
+// it then keeps until it leaves the beam.
+func (r *emanationRun) beamBinds(ctx context.Context, encounter *combat.Encounter, zone *combat.SpellZone, id uuid.UUID, receipt *srd521.AreaSaveReceipt) error {
+	was, err := trueForm(ctx, r.tx, r.campaignID, id, encounter)
+	if err != nil {
+		return err
+	}
+	if was {
+		receipt.Reason += " It" + strings.TrimPrefix(srd521.MoonbeamTrueForm, "; it") + "."
+	}
+	if !slices.Contains(zone.Bound, id) {
+		zone.Bound = append(zone.Bound, id)
+	}
 	return nil
 }
 
@@ -881,6 +916,10 @@ func (r *emanationRun) areaTurnStart(ctx context.Context, encounter *combat.Enco
 		}
 		if a.Petrified != "" {
 			r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s ends, and %s stays Petrified.", label, actorName(encounter, a.TargetID)))
+			continue
+		}
+		if a.Source == srd521.IceSource {
+			r.areaNotes = append(r.areaNotes, fmt.Sprintf("The ice that holds %s is gone.", actorName(encounter, a.TargetID)))
 			continue
 		}
 		if a.Spell == srd521.PrismaticWallSpell {

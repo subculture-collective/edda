@@ -102,6 +102,7 @@ func TestTUIFight(t *testing.T) {
 		"/fight cutting-words damage":                     {Kind: combat.EncounterCuttingWords, EntryID: "damage"},
 		"/fight animate-dead attack":                      {Kind: combat.EncounterCommandUndead, EntryID: "attack"},
 		"/fight create-undead dodge":                      {Kind: combat.EncounterCommandUndead, EntryID: "create-undead:dodge"},
+		"/fight finger-of-death attack":                   {Kind: combat.EncounterCommandUndead, EntryID: "finger-of-death:attack"},
 		"/fight animate-objects attack":                   {Kind: combat.EncounterCommandUndead, EntryID: "animate-objects:attack"},
 		"/fight nimble hide":                              {Kind: combat.EncounterHide, EntryID: "cunning-action"},
 		"/fight form bite+knock-out " + m.target.String(): {Kind: combat.EncounterWildShape, EntryID: "form-attack:bite+knock-out"},

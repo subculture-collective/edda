@@ -475,6 +475,22 @@ concentrate.
 
 The rules are in [the spell notes](spell-cohort.md#polymorph).
 
+## Areas that you move, and a globe that you keep
+
+You can roll a Flaming Sphere, move a Moonbeam and turn a Gust of Wind after the cast.
+
+1. Choose the spell's second entry in the action list, such as rolling the sphere.
+2. Say who is where it goes, and **ask the storyteller**.
+3. Confirm the move. It takes the Bonus Action or the action that the preview names.
+
+Freezing Sphere can wait in your hand. Choose to hold the globe when you cast it. Your sheet
+then lists what you can do with it: throw it, hand it over, set it down or take it back.
+After a minute it explodes wherever it is.
+
+The rules are in the spell notes, under
+[areas that move](spell-cohort.md#areas-that-move) and
+[Freezing Sphere](spell-cohort.md#freezing-sphere).
+
 ## Walls
 
 Wall of Force, Forcecage, Wall of Stone, Wall of Ice, Resilient Sphere and Prismatic Wall

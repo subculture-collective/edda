@@ -1052,6 +1052,11 @@ it('offers the command of each spell whose creatures obey the caster', async () 
   const animator = { ...sheet, spellcasting: undefined, capabilities: [{ id: 'undead:animate-objects', label: 'Your animated objects: Animated broom', source_id: 's' }] } as unknown as CharacterSheetProjection;
   render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="workshop" actorId="hero" sheet={animator} /></QueryClientProvider>);
   expect(options()).toEqual(['combat-command-undead:animate-objects:attack', 'combat-command-undead:animate-objects:dodge']);
+  // The zombie of a Finger of Death obeys for good, without the spell.
+  cleanup();
+  const slayer = { ...sheet, spellcasting: undefined, capabilities: [{ id: 'undead:finger-of-death', label: 'Your zombie', source_id: 's' }] } as unknown as CharacterSheetProjection;
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="morgue" actorId="hero" sheet={slayer} /></QueryClientProvider>);
+  expect(options()).toEqual(['combat-command-undead:finger-of-death:attack', 'combat-command-undead:finger-of-death:dodge']);
 });
 
 it('offers Draconic Spirit orders only with Summon Dragon and sends no target', async () => {

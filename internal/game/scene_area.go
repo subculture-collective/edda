@@ -54,7 +54,7 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 	if err != nil {
 		return nil, err
 	}
-	gravity, quake := spell.ID == srd521.ReverseGravitySpell, spell.ID == srd521.EarthquakeSpell
+	gravity, quake, sphere := spell.ID == srd521.ReverseGravitySpell, spell.ID == srd521.EarthquakeSpell, spell.ID == srd521.FlamingSphereSpell
 	if gravity && b.fighting() {
 		feet = alongGround(feet, b.enc)
 	}
@@ -88,8 +88,18 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 		creatures = nil
 		form.Title, form.Help = "The area Alarm wards", "Alarm wards a door, a window or an area no larger than a "+strconv.Itoa(size)+"-foot Cube within "+strconv.Itoa(spell.RangeFeet)+" feet."
 	}
-	form.Fields = []SceneField{{ID: fieldInside, Label: "Creatures in the area", Kind: SceneMany, Options: creatures, Value: idStrings(ruling.Creatures)}}
-	if area.Ability == "dexterity" && len(creatures) > 0 && spell.ID != srd521.ConjureElementalSpell && !gravity && !quake {
+	inside := "Creatures in the area"
+	if sphere {
+		inside = "Creatures within 5 feet of the sphere"
+		form.Title = "Who is near the Flaming Sphere"
+		form.Help = "The sphere is 5 feet across and appears in an unoccupied space on the ground within 60 feet. A creature that ends its turn within 5 feet of it saves against its fire. Edda keeps no map, so say who is that near."
+		if live {
+			form.Title = "Who is near your Flaming Sphere now"
+			form.Help = "A creature that ends its turn within 5 feet of your Flaming Sphere saves against its fire. Edda keeps no map, so say who is that near now."
+		}
+	}
+	form.Fields = []SceneField{{ID: fieldInside, Label: inside, Kind: SceneMany, Options: creatures, Value: idStrings(ruling.Creatures)}}
+	if area.Ability == "dexterity" && len(creatures) > 0 && spell.ID != srd521.ConjureElementalSpell && !gravity && !quake && !sphere {
 		// An area from the caster starts where the declared cover is measured.
 		if area.FromCaster && !stands && b.fighting() {
 			for _, a := range b.enc.Actors {
@@ -122,7 +132,7 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 			objects = slices.DeleteFunc(objects, func(o CohortTarget) bool { return !o.Burning })
 		}
 		if len(objects) > 0 {
-			f := SceneField{ID: fieldObjects, Label: "Objects in the area", Kind: SceneMany, Value: idStrings(ruling.Objects)}
+			f := SceneField{ID: fieldObjects, Label: map[bool]string{false: "Objects in the area", true: "Objects the sphere touches"}[sphere], Kind: SceneMany, Value: idStrings(ruling.Objects)}
 			for _, o := range objects {
 				f.Options = append(f.Options, SceneOption{ID: o.ID.String(), Label: o.Name})
 			}
@@ -183,6 +193,12 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 	}
 	if gust && !live {
 		gustFlames(form, ruling)
+	}
+	if sphere {
+		b.sphereLight(form, creatures, ruling)
+	}
+	if spell.ID == srd521.FreezingSphereSpell {
+		form.Fields = append(form.Fields, waterFields(creatures, ruling)...)
 	}
 	if spell.ID == srd521.SleepSpell {
 		f := SceneField{ID: fieldSleepless, Within: fieldInside, Label: "Creatures that never sleep, such as elves (they succeed automatically)", Kind: SceneMany, Value: idStrings(ruling.Sleepless)}
@@ -255,6 +271,18 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 		if quake {
 			r.Quake = quakeAnswers(v, live, inside, ruling.Quake)
 		}
+		if sphere {
+			// Whoever is within 5 feet of the sphere is in its Bright Light anyway.
+			r.Bright, r.Dim = slices.DeleteFunc(v.ids(fieldBright), func(id uuid.UUID) bool { return slices.Contains(inside, id) }), slices.DeleteFunc(v.ids(fieldDim), func(id uuid.UUID) bool { return slices.Contains(inside, id) })
+			for _, id := range r.Dim {
+				if slices.Contains(r.Bright, id) {
+					return nil, fmt.Errorf("%s is in the sphere's Bright Light or in its Dim Light, not in both.", labelOf(creatures, id))
+				}
+			}
+		}
+		if spell.ID == srd521.FreezingSphereSpell && v.one(fieldWater) == yes {
+			r.Water, r.Swimming = true, slices.DeleteFunc(v.ids(fieldSwimming), outside)
+		}
 		if v.one(fieldFlames) != "" {
 			flames := v.number(fieldFlames)
 			r.Flames = &flames
@@ -264,6 +292,9 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 			return nil, err
 		}
 		out := &SceneRuling{Facts: map[string]any{spellAreasKey: areas}, Text: "The GM ruled that " + areaNames(creatures, inside, "stand") + " in the area of " + spell.Label + "."}
+		if sphere {
+			out.Text = "The GM ruled that " + areaNames(creatures, inside, "stand") + " within 5 feet of the Flaming Sphere."
+		}
 		if spell.ID == srd521.AlarmSpell {
 			out.Text = fmt.Sprintf("The GM ruled on the area Alarm wards, %d feet on a side.", *r.Size)
 		}
@@ -275,6 +306,8 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 			out.Text += quakeText(func(id uuid.UUID) string { return labelOf(creatures, id) }, r.Quake)
 		} else if len(r.Near) > 0 {
 			out.Text += " " + capitalized(areaNames(creatures, r.Near, "stand")) + " within 10 feet of its hot side."
+		} else if r.Water {
+			out.Text += waterText(creatures, r)
 		}
 		if sunlight != nil {
 			overlap := v.one(fieldOverlap) == yes
@@ -374,6 +407,9 @@ func (b *sceneBuilder) liveSubjects() []SceneSubject {
 	}
 	if srd521.DecodeMelded(b.pc.Stats, b.now) != nil {
 		out = append(out, SceneSubject{Spell: srd521.MeldStoneSpell})
+	}
+	if b.strayGlobe() != nil {
+		out = append(out, SceneSubject{Spell: srd521.FreezingSphereSpell, Choice: sceneGlobe})
 	}
 	if b.enc.LiveSanctuary() != nil {
 		out = append(out, SceneSubject{Spell: SceneSanctuary, Choice: sceneLive})

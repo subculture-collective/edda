@@ -306,6 +306,7 @@ func applySavedEffects(ctx context.Context, database statedb.DBTX, pc statedb.Pl
 	}
 	if json.Unmarshal(pc.Stats, &cast) == nil {
 		srd521.AddItemFollowUps(sheet, cast.Build, now)
+		srd521.AddGlobeUses(sheet, cast.Build, actor.ID.String(), now)
 	}
 	if err := projectCircleKnowledge(ctx, database, campaignID, actor, sheet, now); err != nil {
 		return err

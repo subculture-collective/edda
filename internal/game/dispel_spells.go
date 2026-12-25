@@ -85,7 +85,7 @@ func prepareOngoing(ctx context.Context, database statedb.DBTX, campaign domain.
 	}
 	if encounter != nil && encounter.Status == "active" {
 		for _, a := range encounter.Afflictions {
-			if spell, ok := srd521.CohortSpellByID(a.Spell); !ok || spell.Level == 0 || a.Persistent || a.Spell == srd521.PrismaticSpraySpell || a.Spell == srd521.PrismaticWallSpell || a.Spell == srd521.PowerWordStunSpell || a.Spell == srd521.DivineWordSpell {
+			if spell, ok := srd521.CohortSpellByID(a.Spell); !ok || spell.Level == 0 || a.Persistent || a.Source == srd521.IceSource || a.Spell == srd521.PrismaticSpraySpell || a.Spell == srd521.PrismaticWallSpell || a.Spell == srd521.PowerWordStunSpell || a.Spell == srd521.DivineWordSpell {
 				continue
 			}
 			cast, _, _ := strings.Cut(a.CastID, ":")

@@ -710,6 +710,10 @@ func SpendKind(intent ActionIntent) string {
 	if intent.Kind == srd521.OilDouse {
 		return combat.EncounterForgoAttack
 	}
+	// A spoken order to Finger of Death's Zombies is as free as one to a dragon spirit.
+	if spell, _, _ := srd521.UndeadCommand(intent.EntryID); intent.Kind == combat.EncounterCommandUndead && spell == srd521.FingerOfDeathSpell {
+		return combat.EncounterCommandDragon
+	}
 	// Dismantling a clockwork device is a Utilize action; the other species
 	// actions a fight allows take a Bonus Action.
 	if verb, _ := srd521.ParseClockworkEntry(intent.EntryID); intent.Kind == srd521.SpeciesAction && verb == "dismantle" {

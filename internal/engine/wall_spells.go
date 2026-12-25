@@ -438,8 +438,13 @@ func disintegrateMagic(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, on []
 // dustCreature records that a creature that Disintegrate or a Rotting Fist killed left no body, so only
 // True Resurrection brings it back.
 func dustCreature(ctx context.Context, tx pgx.Tx, campaign, creature uuid.UUID) error {
+	return causeOfDeath(ctx, tx, campaign, creature, srd521.DeathByDust)
+}
+
+// causeOfDeath changes what the record of a creature's death says it died of.
+func causeOfDeath(ctx context.Context, tx pgx.Tx, campaign, creature uuid.UUID, cause string) error {
 	_, err := tx.Exec(ctx, `UPDATE npcs SET properties=jsonb_set(properties,'{`+srd521.DeathRecordKey+`,cause}',to_jsonb($3::text)),updated_at=clock_timestamp() WHERE campaign_id=$1 AND id=$2 AND properties ? '`+srd521.DeathRecordKey+`'`,
-		campaign, creature, srd521.DeathByDust)
+		campaign, creature, cause)
 	return err
 }
 

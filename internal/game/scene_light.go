@@ -66,5 +66,5 @@ func PlayerLight(ctx context.Context, database statedb.DBTX, campaignID, actorID
 	if slices.ContainsFunc(StoryMagicOn(stats, location, now), func(m StoryMagic) bool { return m.Wall != nil && m.WallFacts().Layered }) {
 		level = combat.LightBright
 	}
-	return DaylightOn(stats, location, now, actorID, level), true, nil
+	return LitOn(stats, location, now, actorID, level), true, nil
 }

@@ -329,8 +329,8 @@ can be entitled to them too.
 | Spell | Resolves as |
 |---|---|
 | Disintegrate (6) | One creature the caster sees within 60 feet makes a Dexterity save: 10d6 + 40 Force on a failure (+3d6 for each slot level above 6), nothing on a success. Damage that brings it to 0 Hit Points leaves only dust: of the revival spells, only True Resurrection works on it then. The storyteller plays the gear that turns to dust with it. It also destroys [walls of magical force and stone](#walls-and-cages), and with the choice `object` whatever else the player names. |
-| Finger of Death (7) | One creature the caster sees within 60 feet makes a Constitution save: 7d8 + 30 Necrotic, half on a success. A higher slot adds nothing. |
-| Freezing Sphere (6) | A 60-foot-radius Sphere at a ruled point within 300 feet. Constitution save, 10d6 Cold, half on a success; +1d6 for each slot level above 6. |
+| Finger of Death (7) | One creature the caster sees within 60 feet makes a Constitution save: 7d8 + 30 Necrotic, half on a success. A higher slot adds nothing. A Humanoid that it kills rises as the caster's [Zombie](summons.md#finger-of-death-1323). |
+| Freezing Sphere (6) | A 60-foot-radius Sphere at a ruled point within 300 feet. Constitution save, 10d6 Cold, half on a success; +1d6 for each slot level above 6. It can freeze water, and the caster can hold it back: see [Freezing Sphere](#freezing-sphere). |
 | Shatter (2) | A 10-foot-radius Sphere at a ruled point within 60 feet. Constitution save, 3d8 Thunder, half on a success; +1d8 for each slot level above 2. |
 | Sunburst (8) | A 60-foot-radius Sphere at a ruled point within 150 feet. Constitution save, 12d6 Radiant and Blinded for 1 minute on a failure, half damage and no condition on a success. In an encounter the Blinded instance is source-bound and the creature saves Constitution again at the end of each of its turns; a success ends only this instance. Outside an encounter no turn order ends it, so the receipt says so. |
 | Vitriolic Sphere (4) | A 20-foot-radius Sphere at a ruled point within 150 feet. Dexterity save: 10d4 Acid now and 5d4 Acid at the end of the creature's next turn on a failure; half of the first damage and nothing later on a success. +2d4 for each slot level above 4, to the first damage only. The later damage is a delayed event and needs an encounter that tracks the creature's turns; otherwise the receipt says it does not apply. |
@@ -355,7 +355,7 @@ creature or one for each strike; the preview's `max_targets` is the strike count
 encounter part of Sunburst and Vitriolic Sphere exist only while an encounter
 tracks turns. Shatter's Construct Disadvantage and its damage to unworn,
 unattended nonmagical objects come from the [third wave](#third-wave-of-sorcerer-and-wizard-spells)'s
-`construct` and `magical` rulings. Finger of Death makes no zombie. A creature's escape from Black Tentacles
+`construct` and `magical` rulings. A creature's escape from Black Tentacles
 is the player's own `escape` action; Edda's NPC does not try to break free.
 Magic Missile's Shield immunity has no model.
 
@@ -695,7 +695,7 @@ path. Nothing here grants production casting.
 | Spell | What it does |
 |---|---|
 | Inflict Wounds (1, Cleric) | An Action: a creature in touch (within 5 feet) makes a Constitution save, taking 2d10 Necrotic damage, or half on a success; +1d10 for each slot level above 1. It is an area-table entry like Blight, so it can be cast in an encounter at the foe the encounter declares within 5 feet. |
-| Moonbeam (2, Druid) | An Action, Concentration up to 1 minute: a ruled 5-foot-radius Cylinder within 120 feet, Dim Light (Lightly Obscured). A creature in it makes a Constitution save, taking 2d10 Radiant damage, or half on a success; +1d10 for each slot level above 2. It saves again when it enters first on a turn and when it ends its turn there, once per turn, like Insect Plague. **Not played:** moving the beam with a Magic action, and a shape-shifted creature reverting. |
+| Moonbeam (2, Druid) | An Action, Concentration up to 1 minute: a ruled 5-foot-radius Cylinder within 120 feet, Dim Light (Lightly Obscured). A creature in it makes a Constitution save, taking 2d10 Radiant damage, or half on a success; +1d10 for each slot level above 2. It saves again when it enters first on a turn and when it ends its turn there, once per turn, like Insect Plague. [Areas that move](#areas-that-move) covers moving the beam and what it does to a shape-shifted creature. |
 | Heal (6, Cleric and Druid) | An Action: one creature regains 70 Hit Points, 10 more for each slot level above 6, and its Blinded, Deafened and Poisoned conditions end from every source through the [condition-ending adapter](source-bound-conditions.md). It rolls nothing. Targets are the caster and its owner's other characters, the creatures that have saved conditions; a creature that is not a character is not offered. Outside encounters only. |
 | Comprehend Languages (1), Speak with Animals (1), See Invisibility (2), Tongues (3), Telepathic Bond (5), True Seeing (6), Jump (1) | A stored timed effect on each recipient that the sheet lists as a capability, like Water Breathing: 1 hour, except Speak with Animals (10 minutes) and Jump (1 minute). Comprehend Languages, Speak with Animals and Telepathic Bond can be cast as a Ritual. Self spells take the caster alone; Tongues, True Seeing and Jump take the caster and its owner's other characters in touch, and Telepathic Bond up to eight in sight within 30 feet. Jump touches one more creature for each slot level above 1 and is a Bonus Action. True Seeing consumes mushroom powder worth 25+ GP (`srd521_id: mushroom-powder`, `value_gp`). Outside encounters only. **Not played:** languages, written text, telepathy, and sight. See Invisibility and True Seeing are sight in an encounter: see the [second wave](#second-spell-coverage-wave). |
 
@@ -845,9 +845,7 @@ its earlier one. They end when their span runs out; they live in the encounter a
 are not tracked afterwards. Zone of Truth's lie is the GM's judgement, not an
 engine check. Flame Blade's free hand isn't tracked, so casting it with full
 hands isn't refused. Weird's and Meteor Swarm's targets come from rulings, not
-geometry. Flaming Sphere, True Strike and
-Magic Circle stay open: they need movement, creature size, a granted action or a
-weapon attack made inside a cast.
+geometry.
 
 Tests: `spell_coverage4_test.go`, `spell_coverage4_integration_test.go`.
 
@@ -1131,6 +1129,95 @@ Limits:
 
 Tests: `wind_spell_test.go` in `internal/rules/srd521` and `internal/game`, `wind_test.go` in
 `internal/combat`, and `wind_spell_integration_test.go`.
+
+## Areas that move
+
+Source: SRD 5.2.1 PDF pp. 132 and 150, CC-BY-4.0; the restrictions are Edda adaptations.
+Item: #1330. Code: `moving_areas.go` in `internal/rules/srd521`, `internal/game` and
+`internal/engine`.
+
+The caster of a Flaming Sphere, a Moonbeam or a [Gust of Wind](#gust-of-wind) can move it
+while it lasts. The move has an entry of its own in the action panel. Its form asks who is
+where the area goes, and the answer changes nothing until the player confirms the move.
+
+**Flaming Sphere** (level 2; Druid, Sorcerer and Wizard) is a 5-foot-diameter sphere on
+unoccupied ground within 60 feet, for up to 1 minute of Concentration.
+
+- **Its heat.** A creature that ends its turn within 5 feet of the sphere makes a Dexterity
+  save: 2d6 Fire damage, or half as much on a success. Each slot level above 2 adds 1d6. The
+  cast itself hurts nobody. Loose flammable objects that it touches start burning.
+- **`flaming-sphere:sphere-roll`** is a Bonus Action that rolls it up to 30 feet, also on the
+  turn of the cast. When it is rolled into a creature, that one saves at once and the sphere
+  stops there. That save is one of its own, so the creature saves again if it ends its turn
+  there.
+- **Its light** is asked for only when Edda knows how light the scene is.
+
+**Moonbeam** (level 2, Druid):
+
+- **`moonbeam:move-beam`** is a Magic action on a later turn that moves the beam up to 60
+  feet. Whoever it moves onto saves at once, unless it saved against the beam that turn.
+- **Shape-shifters.** A creature that fails the save has its true form back, and can't
+  shape-shift until it leaves the beam. That ends Wild Shape, Polymorph and a foe's own
+  Shape-Shift.
+
+Limits:
+
+- Edda keeps no map. The storyteller says who is near, and the sphere can be rolled over a
+  gap or up a slope only in the story.
+- Outside a fight nobody ends a turn, so only the cast of Moonbeam, a ram and a move of the
+  beam hurt somebody. The beam doesn't keep a creature from shape-shifting again there.
+- Careful, Empowered and Heightened Spell are refused for both.
+
+Tests: `moving_areas_test.go` in `internal/game` and `moving_areas_integration_test.go`.
+
+## Freezing Sphere
+
+Source: SRD 5.2.1 PDF p. 134, CC-BY-4.0; the restrictions are Edda adaptations. Items: #1338
+and #1339. Code: `freezing_sphere.go` in `internal/rules/srd521`, `internal/game` and
+`internal/engine`, and `held_globe.go` in `internal/game`.
+
+A level 6 spell of Sorcerers and Wizards.
+
+- **Water.** Its area form asks whether the globe strikes a body of water, and who swims on
+  the surface there. The water freezes 6 inches deep over a 30-foot square for 1 minute. In a
+  fight a swimmer is Restrained until it makes a Strength (Athletics) check against the
+  caster's spell save DC as an action, or the ice is gone. The character uses Escape for
+  that. Foes and allies spend their action on it when they can reach the DC at all.
+- **`freezing-sphere:hold-globe`** casts the spell and leaves the globe in the caster's hand.
+  It hurts nobody yet. It keeps its slot level and its save DC, also those of an item.
+- **The sheet** lists what the caster can do with a live globe, without another slot:
+
+| Choice | Does |
+|---|---|
+| `throw-globe` | The holder throws it up to 40 feet. It shatters as a normal cast would. For the caster in a fight this is an action. An ally throws it as its action, on its own next turn. |
+| `give-globe` | A creature within 5 feet takes it. |
+| `drop-globe` | The caster sets it down, and it doesn't shatter. |
+| `take-globe` | The caster picks it up, or takes it back from a creature within 5 feet. |
+
+- **After 1 minute** the globe explodes where it is. In a fight that is as soon as its
+  minute is over. Outside one it is with the next confirmed action, or with the storyteller's tool that
+  lets the time pass, whose result tells it (`freezing_sphere`).
+- **Who is near it.** While the caster has the globe, Edda goes by the distances from the
+  caster. For a globe that somebody else has, or that lies on the ground, a form asks who is
+  within 60 feet of it.
+
+Limits:
+
+- The SRD doesn't name the action of throwing. A sling is not offered: its normal range is
+  shorter than the throw.
+- A caster has one held globe at a time. It takes up no hand.
+- Handing the globe over takes no action. In a fight only an ally takes it. An ally throws it
+  at the creatures that were ruled near the place when it was told to.
+- The caster's own allies in a fight aren't in its area.
+- A globe that explodes by itself freezes no water. When its caster has left the place, the
+  storyteller is told and plays it.
+- A creature with no stat block, or whose distance nobody stated, is left to the storyteller.
+- Outside a fight the ice is told and gives nobody a condition.
+- Careful, Empowered, Heightened and Distant Spell are refused for a globe that is held back,
+  and Sculpt Spells doesn't apply to it. Empowered Evocation does.
+
+Tests: `freezing_sphere_test.go` in `internal/rules/srd521` and `internal/game`, and
+`freezing_sphere_integration_test.go`.
 
 ## Earthquake
 
@@ -1581,8 +1668,8 @@ Limits:
   Wind's push and what Suggestion says.
 - Outside a fight a condition lasts its full time: Edda rolls no repeated saves there.
 - Player characters other than the acting one can't be named in `spring_ward`.
-- A character whom a stored Disintegrate drops to 0 Hit Points makes death saves as usual,
-  and Edda makes no Zombie when Finger of Death kills a Humanoid. The storyteller plays it.
+- A character whom a stored Disintegrate drops to 0 Hit Points makes death saves as usual.
+- A stored Freezing Sphere freezes no water, and nobody can hold it back.
 - Edda doesn't measure areas, or whether a glyph was moved more than 10 feet.
 - Spells without a question for the storyteller, such as Misty Step and Blink, don't check
   for a Private Sanctum.

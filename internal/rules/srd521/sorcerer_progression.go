@@ -86,7 +86,7 @@ func sorcererLevelChoices(b *Build, level int) []CasterLevelChoice {
 			oldSpells = append(oldSpells, id)
 		}
 	}
-	for _, spell := range append(cohortSpellContracts(), FlamingSphereContract()) {
+	for _, spell := range cohortSpellContracts() {
 		id := spell.ID
 		listed, ok := SorcererListSpell(id)
 		if !ok || slices.Contains(held, id) || sorcererChoosable(id, level, always, listed.Level == 0) != nil {

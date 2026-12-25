@@ -112,7 +112,7 @@ func fightSide(encounter *combat.Encounter, self CohortTarget, feet int) []Cohor
 	side := []CohortTarget{self}
 	for _, ally := range encounter.Allies() {
 		space := encounter.SpaceOf(ally.ID)
-		if encounter.Living(ally.ID) && space != nil && space.Validate() == nil && space.Cover != "total" && *space.DistanceFeet <= feet {
+		if encounter.IsAlly(ally.ID) && !encounter.Away(ally.ID) && space != nil && space.Validate() == nil && space.Cover != "total" && *space.DistanceFeet <= feet {
 			side = append(side, CohortTarget{ID: ally.ID, Kind: "creature", Name: ally.Name, Distance: *space.DistanceFeet})
 		}
 	}

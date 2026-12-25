@@ -500,6 +500,16 @@ func confirmCreatureSave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 			}
 		}
 	}
+	if spell.ID == srd521.FingerOfDeathSpell && h.Killed && humanoidSlain(encounter, t, saver) {
+		rises := srd521.Rises{CasterID: pc.ID.String(), CastID: request.ActionID.String(), Feet: t.Distance}
+		if activeEncounter(encounter) {
+			rises.Turn = turnKey(encounter)
+			outcome += "; it rises as your Zombie at the start of your next turn"
+		}
+		if err := markToRise(ctx, tx, campaignID, id, rises); err != nil {
+			return err
+		}
+	}
 	if spell.ID == srd521.DissonantWhispersSpell && !ok && !h.Killed {
 		outcome += whispersFlight(encounter, id)
 	}
@@ -1016,9 +1026,10 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 	if ruled == nil {
 		return ErrActionRefresh
 	}
-	// An area that waits hurts nobody and lights nothing as it appears.
+	// An area that waits hurts nobody and lights nothing as it appears, but a Flaming
+	// Sphere lights what it touches.
 	if area.Waits {
-		area.Damage, area.Ignites = nil, false
+		area.Damage, area.Ignites = nil, spell.ID == srd521.FlamingSphereSpell
 	}
 	if spell.ID == srd521.SunburstSpell {
 		if err := endSunburstDarkness(ctx, tx, campaignID, pc, plan, encounter, r); err != nil {
@@ -1029,7 +1040,7 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 	if len(area.Damage) > 0 {
 		var err error
 		slot := r.SlotLevel
-		if plan.Choice == srd521.CohortRepeat {
+		if plan.Choice == srd521.CohortRepeat || srd521.MovesArea(plan.Choice) {
 			slot = plan.RepeatSlot
 		}
 		if rolls, err = srd521.RollAreaDamage(spell, plan.Level, slot, dice); err != nil {
@@ -1059,6 +1070,10 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		}
 	}
 	castSaved := []uuid.UUID{}
+	// bound are the creatures that failed a save against a Moonbeam or a Zone of Truth as
+	// it reached them, and holding those that hold on to something fixed under Reverse
+	// Gravity.
+	var bound, holding []uuid.UUID
 	if area.Ability != "" && len(rolls) > 0 {
 		for _, t := range ruled.Creatures {
 			saver, err := saverFor(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, t.ID, area.Ability, t.Cover, dc, encounter)
@@ -1163,6 +1178,16 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 				}
 				outcome += note
 			}
+			if !ok && spell.ID == srd521.MoonbeamSpell && !h.Killed {
+				was, err := trueForm(ctx, tx, campaignID, t.ID, encounter)
+				if err != nil {
+					return err
+				}
+				if was {
+					outcome += srd521.MoonbeamTrueForm
+				}
+				bound = append(bound, t.ID)
+			}
 			entry := srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome, HPBefore: h.HPBefore, HPAfter: h.HPAfter}
 			if spell.ID == srd521.ConeOfColdSpell && h.Killed {
 				if err := freeze(ctx, tx, campaignID, t.ID, saver.Character, request); err != nil {
@@ -1178,9 +1203,6 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			return err
 		}
 	}
-	// truthBound are the creatures that failed a Zone of Truth save when it appeared, and
-	// holding those that hold on to something fixed under Reverse Gravity.
-	var truthBound, holding []uuid.UUID
 	switch area.Effect {
 	case srd521.EffectExposed:
 		if err := applyFaerieFire(ctx, tx, campaignID, pc, area, ruled, encounter, request, r, dc, dice); err != nil {
@@ -1200,7 +1222,7 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		}
 	case srd521.EffectTruth:
 		var err error
-		if truthBound, err = applyTruth(ctx, tx, campaignID, pc, area, ruled, encounter, r, dc, dice); err != nil {
+		if bound, err = applyTruth(ctx, tx, campaignID, pc, area, ruled, encounter, r, dc, dice); err != nil {
 			return err
 		}
 	case srd521.EffectReverse:
@@ -1238,6 +1260,12 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		for _, o := range started {
 			r.Results = append(r.Results, srd521.CohortResult{TargetID: o.ID.String(), Target: o.Name, Outcome: "starts burning"})
 		}
+	}
+	if srd521.MovesArea(plan.Choice) {
+		if len(bound) > 0 && activeEncounter(encounter) && encounter.Zone != nil && encounter.Zone.Spell == spell.ID {
+			encounter.Zone.Bound = append(encounter.Zone.Bound, bound...)
+		}
+		return nil
 	}
 	if area.Objects && len(rolls) > 0 {
 		// Nonmagical objects that are neither worn nor carried take the damage in
@@ -1348,13 +1376,23 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 	case srd521.InsectPlagueSpell:
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Insect Plague", Outcome: "locusts fill the ruled Sphere, Lightly Obscured and Difficult Terrain, for up to 10 minutes"})
 	case srd521.MoonbeamSpell:
-		r.Results = append(r.Results, srd521.CohortResult{Target: "Moonbeam", Outcome: "a silvery beam of pale light fills the ruled 5-foot-radius Cylinder with Dim Light, Lightly Obscured, for up to 1 minute; a creature that enters first on a turn or ends its turn there saves again once per turn; moving the beam is not played"})
+		r.Results = append(r.Results, srd521.CohortResult{Target: "Moonbeam", Outcome: "a silvery beam of pale light fills the ruled 5-foot-radius Cylinder with Dim Light, Lightly Obscured, for up to 1 minute; a creature that enters first on a turn or ends its turn there saves again once per turn"})
 	case srd521.BlackTentaclesSpell:
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Black Tentacles", Outcome: fmt.Sprintf("squirming tentacles fill the ruled %d-foot square, Difficult Terrain, for up to 1 minute; a creature that enters or ends its turn there saves once per turn; ruled in it: %s", *ruled.Ruling.Size, ruled.Names())})
 	case srd521.CallLightningSpell, srd521.CloudkillSpell, srd521.IncendiaryCloudSpell, srd521.WallOfFireSpell, srd521.BladeBarrierSpell, srd521.WallOfThornsSpell:
 		r.Results = append(r.Results, srd521.CohortResult{Target: spell.Label, Outcome: listAreaOutcome(encounter, plan)})
+	case srd521.FlamingSphereSpell:
+		r.Results = append(r.Results, srd521.CohortResult{Target: spell.Label, Outcome: sphereOutcome(plan)})
 	case srd521.ConjureElementalSpell, srd521.DelayedBlastSpell:
 		r.Results = append(r.Results, srd521.CohortResult{Target: spell.Label, Outcome: waitingOutcome(plan, r.SlotLevel)})
+	case srd521.FreezingSphereSpell:
+		if ruled.Ruling.Water {
+			ice, err := globe{cast: request.ActionID.String(), caster: pc.ID, dc: dc, swimming: ruled.Ruling.Swimming}.freezes(ctx, tx, campaignID, encounter, dice)
+			if err != nil {
+				return err
+			}
+			r.Results = append(r.Results, ice...)
+		}
 	case srd521.IceStormSpell:
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Ice Storm", Outcome: "the hailstones make the ruled Cylinder Difficult Terrain until the end of your next turn"})
 	}
@@ -1372,14 +1410,14 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			span = srd521.ExtendedOwnedSpellDuration(srd521.GreaseSpell)
 		}
 		rounds := span / 6
-		zone := &combat.SpellZone{CastID: request.ActionID.String(), Spell: spell.ID, CasterID: pc.ID, Slot: r.SlotLevel, ItemDC: plan.Item.LaterDC(), Members: members, Saved: map[string]string{}, Round: encounter.Round, Turn: encounter.Turn, DC: dc, EndsRound: encounter.Round + rounds, EndsTurn: encounter.Turn, Bound: truthBound}
+		zone := &combat.SpellZone{CastID: request.ActionID.String(), Spell: spell.ID, CasterID: pc.ID, Slot: r.SlotLevel, ItemDC: plan.Item.LaterDC(), Members: members, Saved: map[string]string{}, Round: encounter.Round, Turn: encounter.Turn, DC: dc, EndsRound: encounter.Round + rounds, EndsTurn: encounter.Turn, Bound: bound}
 		// The appearance save counts as these creatures' save for the turn.
 		for _, id := range members {
 			zone.Saved[id.String()] = turnKey(encounter)
 		}
 		encounter.AddGround(zone)
 	case srd521.ZoneSpell(spell.ID):
-		zone := &combat.SpellZone{CastID: request.ActionID.String(), Spell: spell.ID, CasterID: pc.ID, Slot: r.SlotLevel, ItemDC: plan.Item.LaterDC(), Members: members, Near: ruledNear(encounter, ruled.Ruling), Saved: map[string]string{}, Anchor: ruled.Ruling.Anchor, Round: encounter.Round, Turn: encounter.Turn, DC: dc}
+		zone := &combat.SpellZone{CastID: request.ActionID.String(), Spell: spell.ID, CasterID: pc.ID, Slot: r.SlotLevel, ItemDC: plan.Item.LaterDC(), Members: members, Bound: bound, Near: ruledNear(encounter, ruled.Ruling), Saved: map[string]string{}, Anchor: ruled.Ruling.Anchor, Round: encounter.Round, Turn: encounter.Turn, DC: dc}
 		if rule := zone.Rule(); (rule.Damage && !rule.Sure) || spell.ID == srd521.BlackTentaclesSpell {
 			// The appearance save counts as these creatures' save for the turn.
 			for _, id := range castSaved {

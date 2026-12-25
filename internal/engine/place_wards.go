@@ -80,6 +80,12 @@ func (w *wardSpring) on(creatures []wardCreature) ([]srd521.CohortResult, error)
 		}
 		results = append(results, srd521.CohortResult{TargetID: c.ID.String(), Target: c.Name, Outcome: outcome})
 	}
+	// Outside a fight whoever a Finger of Death killed rises at once.
+	if w.strike.Source == srd521.FingerOfDeathSpell && !activeEncounter(w.encounter) {
+		if _, err := raiseTheSlain(w.ctx, w.tx, w.campaign, nil); err != nil {
+			return nil, err
+		}
+	}
 	return results, w.keep()
 }
 
@@ -175,11 +181,15 @@ func (w *wardSpring) affect(c wardCreature) (string, error) {
 	case saved && len(w.damage) == 0:
 		return outcome + ": it isn't affected", nil
 	case down && s.Slain != "" && !c.Character:
-		w.note += " " + s.Slain
-		if s.Source == srd521.DisintegrateSpell {
-			return outcome, dustCreature(w.ctx, w.tx, w.campaign, c.ID)
+		if s.Source == srd521.FingerOfDeathSpell {
+			if w.kind(c) != "humanoid" {
+				return outcome, nil
+			}
+			w.note += " " + s.Slain
+			return outcome, markToRise(w.ctx, w.tx, w.campaign, c.ID, srd521.Rises{CasterID: w.caster.String(), CastID: w.ward.Cast.String()})
 		}
-		return outcome, nil
+		w.note += " " + s.Slain
+		return outcome, dustCreature(w.ctx, w.tx, w.campaign, c.ID)
 	case saved || down:
 		return outcome, nil
 	case !s.Holds():

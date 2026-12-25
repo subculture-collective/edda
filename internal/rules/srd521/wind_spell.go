@@ -29,14 +29,6 @@ func init() {
 	zoneRules[GustOfWindSpell] = ZoneRule{Triggers: []string{ZoneTurnEnd}, Headwind: true}
 }
 
-// windChoices are the later use of a live Gust of Wind.
-func windChoices(id string) []SpellChoice {
-	if id != GustOfWindSpell {
-		return nil
-	}
-	return []SpellChoice{{ID: GustTurn, Label: "Turn the wind in another direction (Bonus Action)", Slotless: true}}
-}
-
 // BlowOut rolls for each of a number of protected flames whether the wind puts it out. It
 // returns the d100 rolls and how many go out.
 func BlowOut(flames int, dice Dice) (rolls []int, out int, err error) {

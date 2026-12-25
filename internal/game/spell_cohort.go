@@ -159,6 +159,7 @@ type CohortPlan struct {
 	Message          *MessageState
 	WordsPair        *WordsPair
 	Bead             *BeadPlan
+	Globe            *GlobePlan
 	MagicAura        *MagicAuraPlan
 	Sending          *SendingState
 	Script           *ScriptPlan
@@ -172,7 +173,6 @@ type CohortPlan struct {
 	DancingLights    *DancingLightsPlan
 	MageHand         *MageHandPlan
 	Pack             *PackPlacement
-	FlamingSphere    *FlamingSpherePlan
 	// The recipient spends its action, using the concentrating caster's DC.
 	DragonBreathDC     int
 	DragonBreathCastID string
@@ -212,8 +212,10 @@ type CohortPlan struct {
 	// It is never shown.
 	Curses map[uuid.UUID]CreatureCurses
 	// Form describes the Beast a Polymorph gives, and the creatures it can't turn.
-	Form     []string
-	Area     *CohortArea
+	Form []string
+	Area *CohortArea
+	// Struck are the creatures that save at once because a live area moved onto them.
+	Struck   []CohortTarget
 	Teleport *Teleport
 	// Traps are the traps Find Traps senses, disclosed only on confirmation.
 	Traps []TrapFinding
@@ -600,6 +602,14 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 	if s.Cohort.Choice == srd521.BeadExplode {
 		if encounter.Active().ID != actor || encounter.Active().IsIncapacitated() {
 			return errors.New("command refused: you end the spell on your turn, while you are not Incapacitated")
+		}
+		return nil
+	}
+	// Of what its caster does with a held Freezing Sphere, only throwing it takes an action.
+	// An ally throws it on its own turn.
+	if srd521.GlobeUse(s.Cohort.Choice) && (s.Cohort.Choice != srd521.ThrowGlobe || s.Cohort.Globe != nil && s.Cohort.Globe.Ordered) {
+		if encounter.Active().ID != actor || encounter.Active().IsIncapacitated() {
+			return errors.New("command refused: you handle the globe on your turn, while you are not Incapacitated")
 		}
 		return nil
 	}
@@ -1496,7 +1506,6 @@ var cohortRules = map[string]string{
 	srd521.MageHandSpell:                  "A spectral hand lasts up to 1 minute within 30 feet. It can carry up to 10 pounds. It cannot attack or activate magic items.",
 	srd521.ConjureAnimalsSpell:            "Magic action, 60 feet, V/S, Concentration up to 10 minutes. One Large intangible pack appears in a visible, unoccupied space. A verified distance of 5 feet or less gives the caster Advantage on Strength saving throws. In an encounter a creature you can see saves Dexterity, once a turn, when the pack comes within 10 feet of it, when it enters that space or when it ends its turn there: 3d10 Slashing damage on a failure, none on a success, +1d10 for each slot level above 3. You may spare a creature. After you move on your turn you may move the pack up to 30 feet to a ruled destination.",
 	srd521.ConjureWoodlandBeingsSpell:     "Magic action, Self, V/S, Concentration up to 10 minutes. Spirits flit in a 10-foot Emanation around you. In an encounter a creature you can see saves Wisdom, once a turn, when it enters the Emanation or ends its turn there: 5d8 Force damage on a failure, half on a success, +1d8 for each slot level above 4. You may spare a creature. While the spell lasts you can also Disengage with a Bonus Action.",
-	srd521.FlamingSphereSpell:             "Action, 60 feet, V/S/M wax, Concentration 1 minute. Stationary 5-foot-diameter sphere in actual unoccupied ground, Bright Light 20 feet and Dim Light 20 feet farther. Actual contact ignites known unattended flammable objects. Placement does not damage creatures. Movement and combat damage remain unavailable.",
 	srd521.DarknessSpell:                  "Magical Darkness fills a ruled 15-foot-radius Sphere at a point within 60 feet, Concentration up to 10 minutes. Darkvision can't see through it, nonmagical light can't illuminate it, and Devil's Sight can. A creature ruled inside can't be seen by one without Devil's Sight: attacks against it have Disadvantage and its own attacks Advantage. A Continual Flame on an object you carry is dispelled when you are ruled inside. Making the darkness from an object is not offered.",
 	srd521.PhantasmalKillerSpell:          "A creature you can see within 120 feet makes a Wisdom saving throw, Concentration up to 1 minute. Failure: 4d10 Psychic damage, and Disadvantage on ability checks and attack rolls for the duration; at the end of each of its turns it saves again, taking the damage again on a failure and ending the spell on a success. Success: half damage, and the spell ends. +1d10 for each slot level above 4. Encounter only.",
 	srd521.CommandSpell:                   "Each creature you can see within 60 feet, one for each slot level, makes a Wisdom saving throw or follows your one-word command on its next turn: Approach (it moves toward you and ends its turn within 5 feet of you), Drop (it drops what it holds and ends its turn), Flee (it spends its turn moving away from you), Grovel (it falls Prone and ends its turn) or Halt (it doesn't move and takes no action or Bonus Action). Encounter only.",
@@ -1568,8 +1577,8 @@ var cohortRules = map[string]string{
 	srd521.BlackTentaclesSpell:            "A 20-foot square of ground at a ruled point within 90 feet fills with tentacles and becomes Difficult Terrain; concentration up to 1 minute. Each creature in it makes a Strength saving throw, taking 3d6 Bludgeoning damage and becoming Restrained until the spell ends on a failure. A creature saves once per turn when it enters or ends its turn there. A Restrained creature can use an action for a Strength (Athletics) check against your spell save DC to break free. Encounter only.",
 	srd521.DisintegrateSpell:              "A creature you can see within 60 feet makes a Dexterity saving throw, taking 10d6 + 40 Force damage on a failure and nothing on a success; +3d6 for each slot level above 6. A creature this damage reduces to 0 Hit Points is disintegrated: nothing but fine dust remains. The ray can hit a creation of magical force instead, such as a Wall of Force, or a nonmagical object: one that is Large or smaller turns to dust, and a 10-foot Cube of a bigger one.",
 	srd521.EldritchBlastSpell:             "A beam of crackling energy: a ranged spell attack against a creature you can see within 120 feet, dealing 1d10 Force damage on a hit. Two beams at character level 5, three at 11 and four at 17, each its own attack roll. Name one creature to send every beam at it, or one entry for each beam. Objects are not offered.",
-	srd521.FingerOfDeathSpell:             "A creature you can see within 60 feet makes a Constitution saving throw, taking 7d8 + 30 Necrotic damage on a failure and half on a success. The Humanoid it kills does not rise as a zombie here.",
-	srd521.FreezingSphereSpell:            "Each creature in a 60-foot-radius Sphere at a ruled point within 300 feet makes a Constitution saving throw, taking 10d6 Cold damage, or half on a success; +1d6 for each slot level above 6. Water is not frozen and the sphere is not held.",
+	srd521.FingerOfDeathSpell:             "A creature you can see within 60 feet makes a Constitution saving throw, taking 7d8 + 30 Necrotic damage on a failure and half on a success. A Humanoid it kills rises as a Zombie at the start of your next turn, or at once outside a fight. It stays until something destroys it, joins your fights and follows your spoken orders within 60 feet, attack or dodge, which take no action.",
+	srd521.FreezingSphereSpell:            "Each creature in a 60-foot-radius Sphere at a ruled point within 300 feet makes a Constitution saving throw, taking 10d6 Cold damage, or half on a success; +1d6 for each slot level above 6. Where it strikes a body of water, a 30-foot square of the surface freezes 6 inches deep for 1 minute and traps whoever swims there: Restrained until a Strength (Athletics) check as an action, against your spell save DC, or until the ice is gone.",
 	srd521.HoldMonsterSpell:               "A creature you can see within 90 feet makes a Wisdom saving throw or is Paralyzed; concentration up to 1 minute. At the end of each of its turns it saves again, ending the spell on itself on a success. +1 target for each slot level above 5. Encounter only.",
 	srd521.MagicMissileSpell:              "Three darts of magical force, each at a creature you can see within 120 feet, each dealing 1d4 + 1 Force damage; they strike at once and never miss. +1 dart for each slot level above 1. Name one creature to send every dart at it, or one entry for each dart.",
 	srd521.PowerWordStunSpell:             "A creature you can see within 60 feet with 150 Hit Points or fewer is Stunned; one with more has its Speed reduced to 0 until the start of your next turn. No saving throw at first. A Stunned creature saves Constitution at the end of each of its turns, ending the spell on itself on a success. Encounter only.",
@@ -1801,10 +1810,6 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 		preview.Reason = "Choose this cantrip without a slot or Metamagic."
 		return result, nil
 	}
-	if spell.ID == srd521.FlamingSphereSpell && (intent.SlotLevel < 2 || len(srd521.MetamagicPicks(intent.EntryID)) > 0) {
-		preview.Reason = "Cast Flaming Sphere with a level 2 or higher slot and no Metamagic."
-		return result, nil
-	}
 	if spell.ID == srd521.MinorIllusionSpell && len(srd521.MetamagicPicks(intent.EntryID)) > 0 {
 		preview.Reason = "Metamagic can't be used with Minor Illusion."
 		return result, nil
@@ -2010,8 +2015,6 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 		blocked, err = prepareDancingLights(ctx, database, campaign, pc, plan, now, lock)
 	case spell.ID == srd521.MageHandSpell:
 		blocked, err = prepareMageHand(ctx, database, campaign, pc, plan, now, lock)
-	case spell.ID == srd521.FlamingSphereSpell:
-		blocked, err = prepareFlamingSphere(ctx, database, campaign, pc, plan, now, lock)
 	case srd521.IsStorySpell(spell.ID) || spell.ID == srd521.DisintegrateSpell && choice == srd521.DisintegrateObject:
 		blocked, err = prepareStory(ctx, database, campaign, pc, plan, self, intent.SlotLevel, now, lock)
 	case srd521.IsArcaneUtility(spell.ID):
@@ -2711,7 +2714,7 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 				blocked = "Rain requires a known physical flame exposure ruling before igniting this object."
 			}
 		}
-		if area, ok := srd521.AreaSpellByID(spell.ID); ok && area.Ignites && plan.Area != nil && (!area.Waits || plan.Bead != nil) {
+		if area, ok := srd521.AreaSpellByID(spell.ID); ok && area.Ignites && plan.Area != nil && (!area.Waits || plan.Bead != nil || spell.ID == srd521.FlamingSphereSpell) {
 			objects := plan.Area.Objects
 			if plan.Bead != nil && plan.Bead.Landing != nil {
 				objects = slices.Concat(objects, plan.Bead.Landing.Objects)
@@ -2881,8 +2884,8 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 	if plan.Pack != nil {
 		revision = append(revision, plan.Pack)
 	}
-	if plan.FlamingSphere != nil {
-		revision = append(revision, plan.FlamingSphere)
+	if len(plan.Struck) > 0 {
+		revision = append(revision, plan.Struck)
 	}
 	if plan.FamiliarTouch != nil {
 		revision = append(revision, plan.FamiliarTouch)
@@ -2979,6 +2982,9 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 	}
 	if plan.Bead != nil {
 		revision = append(revision, *plan.Bead)
+	}
+	if plan.Globe != nil {
+		revision = append(revision, *plan.Globe)
 	}
 	if magicRevision != "" {
 		revision = append(revision, magicRevision)
@@ -3216,7 +3222,15 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 	if spell.ID == srd521.EarthquakeSpell && plan.Area != nil {
 		preview.Options = append(preview.Options, plan.quakeOption())
 	}
-	if spell.ID == srd521.GustOfWindSpell && plan.Area != nil {
+	if choice == srd521.HoldGlobe {
+		preview.Options = append(preview.Options, holdOption(srd521.SpellSaveDC(sheet), intent.SlotLevel))
+	}
+	if water := plan.Area.waterOption(); water != "" {
+		preview.Options = append(preview.Options, water)
+	}
+	if plan.Area != nil && srd521.MovesArea(choice) {
+		preview.Options = append(preview.Options, plan.moveOption())
+	} else if plan.Area != nil && spell.ID == srd521.GustOfWindSpell {
 		preview.Options = append(preview.Options, "In the Line: "+plan.Area.Names()+".")
 	}
 	if srd521.FollowUp(choice) {
@@ -3224,8 +3238,15 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 			preview.Reason = "This option spends no slot."
 			return result, nil
 		}
-		if srd521.HandLater(choice) || choice == srd521.GustTurn {
+		if srd521.HandLater(choice) {
 			preview.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}
+		}
+		if move, _ := srd521.AreaMoveOf(spell.ID); srd521.MovesArea(choice) {
+			cost := "magic-action"
+			if move.Casting == srd521.CastingBonusAction {
+				cost = "bonus-action"
+			}
+			preview.Costs = []ActionCost{{ResourceID: cost, Amount: 1}}
 		}
 		if _, changing := srd521.AlterSelfChange(choice); changing {
 			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
@@ -3237,6 +3258,11 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 		switch choice {
 		case srd521.BeadExplode, srd521.BeadTouch:
 			preview.Options = plan.beadOptions(sheet)
+		case srd521.ThrowGlobe, srd521.GiveGlobe, srd521.DropGlobe, srd521.TakeGlobe:
+			preview.Options = plan.globeOptions(pc.ID, sheet)
+			if choice == srd521.ThrowGlobe && plan.Globe != nil && plan.Globe.By == pc.ID {
+				preview.Costs = []ActionCost{{ResourceID: "action", Amount: 1}}
+			}
 		case srd521.MeldLeave:
 			preview.Costs = []ActionCost{{ResourceID: "movement", Amount: srd521.MeldExitFeet}}
 		case srd521.StoryStep:

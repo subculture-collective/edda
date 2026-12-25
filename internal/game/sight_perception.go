@@ -114,12 +114,9 @@ func prepareSightPerception(ctx context.Context, database statedb.DBTX, campaign
 	if emitter != nil {
 		identity = append(identity, emitter)
 	}
-	sphere, err := ReadFlamingSphereMark(ctx, database, campaign.ID, pc, clock)
-	if err != nil {
-		return nil, err
-	}
-	if sphere != nil {
-		identity = append(identity, sphere)
+	shed, shedBy := AreaLight(pc.Stats, pc.CurrentLocationID, clock, target.ID)
+	if shed != "" {
+		identity = append(identity, shed, shedBy)
 	}
 	dancing, err := ReadLiveDancingLightsMark(ctx, database, campaign.ID, pc, clock)
 	if err != nil {
@@ -143,7 +140,10 @@ func prepareSightPerception(ctx context.Context, database statedb.DBTX, campaign
 	p.Targets = []ActionTarget{{ID: target.ID, Label: target.Name, DistanceFeet: target.Space.DistanceFeet}}
 	space, lit := illuminate(target.Space, emitter)
 	space, bullseyeLit := BullseyeAt(bullseye, *target, space)
-	space, sphereLit := SphereLightAt(sphere, *target, space)
+	areaLit := brighter(shed, space.Light) != space.Light
+	if areaLit {
+		space.Light = shed
+	}
 	space, dancingLit := DancingLightsAt(dancing, *target, space)
 	w, err := ReadScenePrecipitation(ctx, database, campaign.ID, pc.CurrentLocationID)
 	if err != nil {
@@ -193,9 +193,8 @@ func prepareSightPerception(ctx context.Context, database statedb.DBTX, campaign
 		darkvision += ", lit by Dancing Lights"
 		sight.SourceIDs = append(sight.SourceIDs, srd521.DancingLightsSource)
 	}
-	if sphereLit {
-		darkvision += ", lit by the actual stationary Flaming Sphere"
-		sight.SourceIDs = append(sight.SourceIDs, srd521.FlamingSphereSource)
+	if areaLit {
+		darkvision += ", lit by your " + shedBy
 	}
 	if bullseyeLit {
 		darkvision += ", lit inside your actual Bullseye Lantern cone"

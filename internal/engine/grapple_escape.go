@@ -26,9 +26,9 @@ var escapeSkills = map[string]string{"athletics": "strength", "acrobatics": "dex
 // resolveEscape rolls the active player's Strength (Athletics) or Dexterity
 // (Acrobatics) check against its first grapple's escape DC and ends that
 // grapple on a success. A web's or Entangle's Restrained condition takes Athletics only,
-// against the caster's spell save DC, and rubble's against a DC of its own. Freedom of Movement escapes a nonmagical
-// restraint with no check. The caller has already spent the action, or the 5
-// feet of movement.
+// against the caster's spell save DC, and that of rubble or ice against the DC they
+// have. Freedom of Movement escapes a nonmagical restraint with no check. The caller has
+// already spent the action, or the 5 feet of movement.
 // A raging Barbarian with Primal Knowledge may name Strength for the
 // Acrobatics check.
 func resolveEscape(encounter *combat.Encounter, sheet *srd521.CharacterSheet, skill, chosen string, freed *srd521.ConditionInstance, dice srd521.Dice) (*EscapeReceipt, error) {
@@ -75,6 +75,11 @@ func escapeNarrative(held string, escaped bool) string {
 			return "Escape attempt: you dig yourself out of the rubble."
 		}
 		return "Escape attempt: you are still buried in the rubble."
+	case strings.HasPrefix(held, srd521.EscapableInstancePrefix(srd521.IceSource)):
+		if escaped {
+			return "Escape attempt: you break out of the ice."
+		}
+		return "Escape attempt: you are still trapped in the ice."
 	case escaped:
 		return "Escape attempt: you escape the grapple."
 	}
@@ -90,8 +95,8 @@ func escapeDifficulty(encounter *combat.Encounter, skill string) (grapple *srd52
 		return nil, 0, "", false
 	}
 	dc, glossary = grapple.EscapeDC, "grappled"
-	if grapple.Source == srd521.RubbleSource {
-		return grapple, srd521.RubbleDC, "restrained", skill == "athletics"
+	if dc := srd521.TrappedDC(*grapple); dc > 0 {
+		return grapple, dc, "restrained", skill == "athletics"
 	}
 	if srd521.EscapableSpellSource(grapple.Source) {
 		z := encounter.Zone

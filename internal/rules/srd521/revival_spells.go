@@ -71,12 +71,15 @@ func DeadSeconds(data []byte, now int) (int, bool) {
 	return now - death.DiedAt, true
 }
 
-// LeftNoBody reports a creature that is dust: no spell raises its remains.
+// LeftNoBody reports a creature that is dust, or whose body walks as a Zombie: no
+// spell raises its remains.
 func LeftNoBody(data []byte) bool {
 	var death DeathRecord
 	found, err := strictKey(data, DeathRecordKey, &death)
-	return found && err == nil && death.Cause == DeathByDust
+	return found && err == nil && bodiless(death.Cause)
 }
+
+func bodiless(cause string) bool { return cause == DeathByDust || cause == DeathRisen }
 
 // Resurrectable reports whether spell can return the creature whose stats or
 // properties these are at campaign second now. It needs a recorded death that
@@ -99,7 +102,7 @@ func Resurrectable(data []byte, now int, spell string) bool {
 	}
 	limit, cause := ResurrectionMaxSeconds, slices.Contains(revivableCauses, death.Cause) && !*facts.UndeadAtDeath
 	if spell == TrueResurrectionSpell {
-		limit, cause = TrueResurrectionMaxSeconds, slices.Contains(revivableCauses, death.Cause) || death.Cause == DeathByDust
+		limit, cause = TrueResurrectionMaxSeconds, slices.Contains(revivableCauses, death.Cause) || bodiless(death.Cause)
 	}
 	return cause && *facts.SpiritWilling && death.Profile == deathRecordProfile && death.DiedAt >= 0 && death.DiedAt <= now && RevivalElapsed(death.DiedAt, now, reposes) <= limit
 }

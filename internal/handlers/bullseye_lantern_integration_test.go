@@ -107,7 +107,7 @@ func TestIntegrationBullseyeLantern(t *testing.T) {
 	f.must(testPool.QueryRow(ctx, `SELECT stats->'srd521_bullseye_beam' FROM player_characters WHERE id=$1`, f.actor).Scan(&raw))
 	var forged game.BullseyeMark
 	f.must(json.Unmarshal(raw, &forged))
-	forged.Targets = append(forged.Targets, game.SphereLiveLight{ID: out, Distance: 10, Revision: "forged"})
+	forged.Targets = append(forged.Targets, game.BullseyeTarget{ID: out, Distance: 10, Revision: "forged"})
 	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_bullseye_beam}',$2::jsonb) WHERE id=$1`, f.actor, encodeJSON(t, forged))
 	if b.sight(bright).Available {
 		t.Fatal("forged mark")
