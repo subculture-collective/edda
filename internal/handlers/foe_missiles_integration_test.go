@@ -134,19 +134,25 @@ func TestIntegrationHellishRebukeAfterMagicMissile(t *testing.T) {
 	}
 }
 
-// A creature that fails Sanctuary's save loses the spell it casts at its bearer.
+// A creature that fails Sanctuary's save loses the damaging spell it casts at its bearer.
+// Hold Person deals no damage, so Sanctuary doesn't stop it.
 func TestIntegrationSanctuaryAgainstFoeSpells(t *testing.T) {
-	for block, says := range map[string]string{
-		"night-hag":       "Bram casts Magic Missile at you. Sanctuary: Wisdom saving throw 4",
-		"cultist-fanatic": "Bram casts Hold Person at you. Sanctuary: Wisdom saving throw 6",
-	} {
+	for block, stopped := range map[string]bool{"night-hag": true, "cultist-fanatic": false} {
 		s := travelTable(t, "cleric", srd521.SanctuarySpell)
 		s.refill()
 		s.roll(s.request(s.previewIntent(castIntent(srd521.SanctuarySpell, 1)), s.actor))
 		hp := s.myHP()
-		has(t, s.against(30, map[string]string{"Bram": block}), says, "Bram loses the spell.")
+		story := s.against(30, map[string]string{"Bram": block})
 		if s.myHP() != hp || !s.encounter().Active().Player || s.encounter().Reaction.Pending != nil {
-			t.Fatalf("%s: %d Hit Points lost", block, hp-s.myHP())
+			t.Fatalf("%s: %d Hit Points lost; %s", block, hp-s.myHP(), story)
+		}
+		if stopped {
+			has(t, story, "Bram casts Magic Missile at you. Sanctuary: Wisdom saving throw 4", "Bram loses the spell.")
+			continue
+		}
+		has(t, story, "Bram casts Hold Person on ")
+		if strings.Contains(story, "Sanctuary") {
+			t.Fatal(story)
 		}
 	}
 }

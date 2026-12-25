@@ -50,8 +50,8 @@ func (e *emanationRun) foeCasts(ctx context.Context, encounter *combat.Encounter
 	default:
 		return false, nil
 	}
-	// A creature that Sanctuary's save keeps from its target loses the spell.
-	if spell != srd521.HealingWordSpell {
+	// Sanctuary guards against a damaging spell: a creature that fails its save loses it.
+	if spell == srd521.MagicMissileSpell {
 		note, lost, err := sanctuaryHolds(ctx, tx, campaignID, encounter, dice, foe, encounterPlayer(encounter))
 		if err != nil {
 			return false, err

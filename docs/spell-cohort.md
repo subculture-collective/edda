@@ -1440,8 +1440,10 @@ a fight the caster only.
 - **Before each attack** on the target, an Opportunity Attack too, a foe makes a Wisdom
   save against the DC of the casting. When it fails, it loses that attack. The SRD also lets
   it choose another target, which a foe in Edda doesn't do.
-- **Areas** still affect the target, as the SRD says. No foe in Edda aims a damaging spell at
-  one creature, and Hold Person deals no damage, so Sanctuary doesn't stop it.
+- **Before a damaging spell** at the target, a [Night Hag's Magic
+  Missile](foe-roster.md#the-night-hags-magic-missile), the foe makes the same save and loses the
+  spell when it fails. Hold Person deals no damage, so Sanctuary doesn't stop it.
+- **Areas** still affect the target, as the SRD says.
 - **It ends** when the target makes an attack roll, casts a spell or deals damage. The
   preview of such an action says so.
 

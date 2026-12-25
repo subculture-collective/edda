@@ -225,8 +225,9 @@ needs no components, so nothing answers it.
 A foe with Magic Resistance, such as the hag, rolls its save against Counterspell with
 Advantage.
 
-A foe that casts Hold Person or Magic Missile at you while you have Sanctuary makes the
-spell's Wisdom save first, and loses its spell on a failure.
+A foe that casts Magic Missile at you while you have
+[Sanctuary](spell-cohort.md#sanctuary) makes the spell's Wisdom save first, and loses
+its spell on a failure. Hold Person deals no damage, so Sanctuary doesn't stop it.
 
 ## Holy Ward
 
