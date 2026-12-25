@@ -256,25 +256,63 @@ func prepareAnimateObjects(ctx context.Context, database statedb.DBTX, campaign 
 	return "", nil
 }
 
-// readAnimated reads the objects at a character's place that it animated.
-func readAnimated(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, now int) ([]string, error) {
-	rows, err := database.Query(ctx, `SELECT n.name FROM npcs n
+// fleeting is a creature of a character that is gone when its spell ends: an animated object
+// or a giant insect.
+type fleeting struct {
+	Name, Spell string
+	Until       int
+}
+
+// readFleeting reads the objects at a character's place that it animated, and its giant
+// insect.
+func readFleeting(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, now int) ([]fleeting, error) {
+	rows, err := database.Query(ctx, `SELECT n.name,n.properties->'`+srd521.SummonKey+`'->>'source',(n.properties->'`+srd521.SummonKey+`'->>'controlled_until')::int FROM npcs n
  JOIN player_characters c ON c.id=$2 AND c.campaign_id=n.campaign_id AND c.current_location_id=n.location_id
- WHERE n.campaign_id=$1 AND n.alive AND n.hp>0 AND n.properties->'`+srd521.SummonKey+`'->>'source'='`+srd521.AnimateObjectsSpell+`' AND n.properties->'`+srd521.SummonKey+`'->>'caster_id'=$2::uuid::text
+ WHERE n.campaign_id=$1 AND n.alive AND n.hp>0 AND n.properties->'`+srd521.SummonKey+`'->>'source' IN ('`+srd521.AnimateObjectsSpell+`','`+srd521.GiantInsectSpell+`') AND n.properties->'`+srd521.SummonKey+`'->>'caster_id'=$2::uuid::text
  AND (n.properties->'`+srd521.SummonKey+`'->>'controlled_until')::int>$3 ORDER BY n.name,n.id`, campaign, actor, now)
 	if err != nil {
 		return nil, fmt.Errorf("read animated objects: %w", err)
 	}
-	return pgx.CollectRows(rows, pgx.RowTo[string])
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[fleeting])
 }
 
-// projectAnimated lists the objects beside a character that it animated on its
-// sheet, whose entry a Bonus Action can command.
-func projectAnimated(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, sheet *srd521.CharacterSheet, now int) error {
-	names, err := readAnimated(ctx, database, campaign, actor, now)
-	if err != nil || len(names) == 0 {
+// fleetingLines tell the storyteller of a character's animated objects and giant insect.
+func fleetingLines(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, now int) ([]string, error) {
+	found, err := readFleeting(ctx, database, campaign, actor, now)
+	if err != nil {
+		return nil, err
+	}
+	var objects, out []string
+	for _, f := range found {
+		if f.Spell == srd521.AnimateObjectsSpell {
+			objects = append(objects, f.Name)
+			continue
+		}
+		out = append(out, fmt.Sprintf("a giant insect it summoned, which obeys it and fights on its side while it concentrates, for another %s at most: %s", srd521.TimeLeft(f.Until-now), f.Name))
+	}
+	if len(objects) > 0 {
+		out = append(out, "objects it has given life to, for a minute at most, which fight on its side: "+strings.Join(objects, ", "))
+	}
+	return out, nil
+}
+
+// projectFleeting lists the objects beside a character that it animated, and its giant
+// insect, on its sheet. Their entries say that it can command them in a fight.
+func projectFleeting(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, sheet *srd521.CharacterSheet, now int) error {
+	found, err := readFleeting(ctx, database, campaign, actor, now)
+	if err != nil {
 		return err
 	}
-	sheet.Capabilities = append(sheet.Capabilities, srd521.Capability{ID: UndeadCapability(srd521.AnimateObjectsSpell), Label: "Your animated objects: " + strings.Join(names, ", "), SourceID: srd521.SourceID(srd521.AnimateObjectsSpell)})
+	var objects []string
+	for _, f := range found {
+		if f.Spell == srd521.AnimateObjectsSpell {
+			objects = append(objects, f.Name)
+			continue
+		}
+		sheet.Capabilities = append(sheet.Capabilities, srd521.Capability{ID: UndeadCapability(f.Spell), Label: fmt.Sprintf("Your giant insect: %s (%s left)", f.Name, srd521.TimeLeft(f.Until-now)), SourceID: srd521.SourceID(f.Spell)})
+	}
+	if len(objects) > 0 {
+		sheet.Capabilities = append(sheet.Capabilities, srd521.Capability{ID: UndeadCapability(srd521.AnimateObjectsSpell), Label: "Your animated objects: " + strings.Join(objects, ", "), SourceID: srd521.SourceID(srd521.AnimateObjectsSpell)})
+	}
 	return nil
 }

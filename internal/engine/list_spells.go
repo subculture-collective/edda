@@ -68,9 +68,9 @@ func whispersFlight(encounter *combat.Encounter, id uuid.UUID) string {
 	return fmt.Sprintf("; it uses its Reaction to move %d feet away from you", feet)
 }
 
-// placeSpiritualWeapon saves where the weapon floats after its attack: beside
-// its target, or nowhere known when the target fell.
-func placeSpiritualWeapon(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, t game.CohortTarget, encounter *combat.Encounter, r *srd521.CohortCastReceipt) error {
+// placeStriker saves where a Spiritual Weapon or a Fey spirit is after its attack:
+// beside its target, or nowhere known when the target fell.
+func placeStriker(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, t game.CohortTarget, encounter *combat.Encounter, r *srd521.CohortCastReceipt) error {
 	if r.After == nil {
 		return ErrActionRefresh
 	}

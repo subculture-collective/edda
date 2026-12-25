@@ -259,10 +259,8 @@ func TestSpellItemsMatchTheCatalogue(t *testing.T) {
 	}
 }
 
-// #2357 I25: the staffs match their catalogue records. What Edda doesn't play is
-// named here.
+// #2357 I25: the staffs match their catalogue records.
 func TestStaffsMatchTheCatalogue(t *testing.T) {
-	unplayed := map[string][]string{StaffOfInsectsID: {"giant-insect"}}
 	type cost struct {
 		Spell  string `json:"spell"`
 		Charge int    `json:"charge_cost"`
@@ -327,15 +325,6 @@ func TestStaffsMatchTheCatalogue(t *testing.T) {
 				}
 				if d.Cure.Max > 0 {
 					want[CureWoundsSpell] = itemSpell{cost: d.Cure.Per, most: d.Cure.Per * d.Cure.Max}
-				}
-				for _, s := range unplayed[id] {
-					if _, printed := want[s]; !printed {
-						t.Errorf("%s: %s is not printed", id, s)
-					}
-					if _, played := CohortSpellByID(s); played {
-						t.Errorf("%s: Edda casts %s now", id, s)
-					}
-					delete(want, s)
 				}
 				for _, s := range item.spells {
 					w, printed := want[s.id]

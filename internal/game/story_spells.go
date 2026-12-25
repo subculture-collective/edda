@@ -180,6 +180,8 @@ func (m StoryMagic) uses(now int) []srd521.SpellChoice {
 			return m.Servant == nil || !m.Servant.here
 		case srd521.StoryRepair:
 			return m.Servant.missing() == 0
+		case srd521.StoryBargain:
+			return !m.free() || !m.Servant.here
 		}
 		return !m.lifts(c.ID)
 	})
@@ -289,7 +291,7 @@ func StoryMagicOn(stats []byte, location *uuid.UUID, now int) []StoryMagic {
 		case m.Hidden:
 		case m.Spell == srd521.BlinkSpell && now == m.Until:
 			// The turn on which its caster last comes back.
-		case m.Until == 0 && !spell.Dispelled && !m.permanent(), m.Ended(now):
+		case m.Until == 0 && !spell.Dispelled && !m.permanent() && !m.free(), m.Ended(now):
 			continue
 		}
 		if spell.Here && (location == nil || *location != m.Location) {
@@ -628,6 +630,9 @@ func (p *StoryPlan) rules(choice string, slot int, metamagic *CohortMetamagic) s
 	}
 	switch choice {
 	case srd521.StoryEnd:
+		if p.Spell.ID == srd521.PlanarAllySpell {
+			return "Your ally goes back to its home plane at once. It keeps what you paid it. It takes no action."
+		}
 		return "End it now. It takes no action." + p.Return.rules()
 	case srd521.StoryBlinkBack:
 		return "You are back from the Ethereal Plane. Choose a free space that you can see within 10 feet of the one you left, before you do anything else this turn."
@@ -663,7 +668,7 @@ func (p *StoryPlan) rules(choice string, slot int, metamagic *CohortMetamagic) s
 		return p.Spell.EffectFor(choice, slot) + p.cloneRules(choice) + " It takes no action."
 	case srd521.StoryShift:
 		return p.shapeRules()
-	case srd521.StoryOrder, srd521.StoryRepair:
+	case srd521.StoryOrder, srd521.StoryRepair, srd521.StoryBargain:
 		return p.Spell.EffectFor(choice, slot) + p.servantRules(choice) + " It takes no action."
 	}
 	spell := p.Spell
@@ -792,6 +797,9 @@ func prepareStory(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		return prepareHound(ctx, database, campaign, plan)
 	}
 	if !spell.StoryAsks(plan.Choice) {
+		if spell.ID == srd521.PlanarAllySpell {
+			return waitsForPeace(ctx, database, campaign.ID)
+		}
 		if spell.Barrier && !srd521.StoryUse(plan.Choice) {
 			return prepareBarrier(ctx, database, campaign, pc, plan, lock)
 		}
@@ -1002,7 +1010,7 @@ func projectStoryMagic(ctx context.Context, database statedb.DBTX, campaign uuid
 					continue
 				}
 			}
-			if spell.Stays || spell.Serves && use.ID != srd521.StoryEnd {
+			if spell.Stays || spell.Serves && (use.ID != srd521.StoryEnd || spell.ID == srd521.PlanarAllySpell) {
 				if fighting, err := fight(); err != nil {
 					return err
 				} else if fighting {
@@ -1094,6 +1102,9 @@ func endStoryMagic(ctx context.Context, database statedb.DBTX, campaign, actor u
 		return err
 	}
 	if err := EndWardHolds(ctx, database, campaign, ended.Cast, ended.Held); err != nil {
+		return err
+	}
+	if err := SendHome(ctx, database, campaign, ended); err != nil {
 		return err
 	}
 	return SaveStoryMagic(ctx, database, campaign, actor, slices.Delete(live, i, i+1))

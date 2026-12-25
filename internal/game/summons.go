@@ -200,7 +200,7 @@ func prepareRaising(ctx context.Context, database statedb.DBTX, campaign domain.
 // undeadSources is the condition on an NPC row n that a raising spell made it, or True
 // Polymorph out of an object, or that it serves a caster (service_spells.go): it obeys its
 // caster for a time and stays afterwards.
-const undeadSources = `n.properties->'` + srd521.SummonKey + `'->>'source' IN ('` + srd521.AnimateDeadSpell + `','` + srd521.CreateUndeadSpell + `','` + srd521.FingerOfDeathSpell + `','` + srd521.TruePolymorphSpell + `','` + srd521.PlanarBindingSpell + `','` + srd521.SimulacrumSpell + `')`
+const undeadSources = `n.properties->'` + srd521.SummonKey + `'->>'source' IN ('` + srd521.AnimateDeadSpell + `','` + srd521.CreateUndeadSpell + `','` + srd521.FingerOfDeathSpell + `','` + srd521.TruePolymorphSpell + `','` + srd521.PlanarBindingSpell + `','` + srd521.PlanarAllySpell + `','` + srd521.SimulacrumSpell + `')`
 
 // raisedUndead is such a creature of a character, with the campaign second its
 // control ends or ended, or 0 for control without an end.
@@ -328,8 +328,8 @@ func CommandableSummons(encounter *combat.Encounter, pc uuid.UUID, spell string)
 
 // prepareSummonCommand previews a command to the undead the player raised, or the
 // objects it animated, with one spell. It is a Bonus Action, except that Finger of
-// Death's Zombies, True Polymorph's creatures and servants follow a spoken order, which
-// costs nothing. Every one within the spell's reach follows the same command: "attack" (go to the nearest foe and attack it, on
+// Death's Zombies, True Polymorph's creatures, giant insects and servants follow a spoken
+// order, which costs nothing. Every one within the spell's reach follows the same command: "attack" (go to the nearest foe and attack it, on
 // its turn) or "dodge".
 func prepareSummonCommand(p *ActionPreview, intent ActionIntent, encounter *combat.Encounter, pc domain.PlayerCharacter) {
 	p.Available, p.Modifier = false, nil

@@ -337,7 +337,7 @@ pp. 205–206 and 215–251). The rules are the table `spellItems` in
 | Staff of Fire | by a Druid, Sorcerer, Warlock or Wizard | Burning Hands for 1 charge, Fireball for 3, Wall of Fire for 4 | |
 | Staff of Frost | by a Druid, Sorcerer, Warlock or Wizard | Fog Cloud for 1 charge, Ice Storm or Wall of Ice for 4, Cone of Cold for 5 | |
 | Staff of Healing | by a Bard, Cleric or Druid | Cure Wounds for 1 charge a level, up to 4; Lesser Restoration for 2; Mass Cure Wounds for 5 | |
-| Staff of Swarming Insects | by a Bard, Cleric, Druid, Sorcerer, Warlock or Wizard | Insect Plague for 5 charges | |
+| Staff of Swarming Insects | by a Bard, Cleric, Druid, Sorcerer, Warlock or Wizard | Giant Insect for 4 charges, Insect Plague for 5 | |
 | Staff of the Woodlands | by a Druid | Animal Friendship or Speak with Animals for 1 charge; Barkskin, Locate Animals or Plants or Pass without Trace for 2; Speak with Plants for 3; Wall of Thorns for 6 | |
 | Eyes of Charming | yes | Charm Person at level 1 for 1 charge, one level higher for each extra charge, up to 3 | 13 |
 | Medallion of Thoughts | yes | Detect Thoughts for 1 charge | 13 |
@@ -524,7 +524,7 @@ merged into a Wild Shape form.
   effect, because Edda plays neither.
 - The paralyzing ray reaches creatures in the active encounter only.
 - Some staffs lack a property: the Staff of
-  Swarming Insects' Giant Insect and Insect Cloud, the Staff of the Woodlands'
+  Swarming Insects' Insect Cloud, the Staff of the Woodlands'
   Tree Form, and the Staff of Charming's Reflect Enchantment and Resist
   Enchantment.
 - The greater Crystal Balls cast Scrying only. What they add at the spell's sensor

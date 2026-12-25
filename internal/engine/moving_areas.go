@@ -30,10 +30,16 @@ func confirmAreaMove(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc doma
 		zone = encounter.Zone
 		zone.Members = ruledMembers(encounter, plan.Area.Ruling)
 	}
+	move, _ := srd521.AreaMoveOf(plan.Spell.ID)
+	if zone != nil && move.Casting == "" {
+		zone.PackMoved = turnKey(encounter)
+	}
 	outcome := "the beam moves up to 60 feet; in it now: "
 	switch plan.Spell.ID {
 	case srd521.GustOfWindSpell:
 		return blowsAlong(ctx, tx, campaign, "the wind turns and blows along another Line from you", plan.Area, r, dice)
+	case srd521.ConjureCelestialSpell:
+		outcome = "the pillar of light moves up to 30 feet; in it now: "
 	case srd521.FlamingSphereSpell:
 		outcome = "the sphere rolls up to 30 feet; within 5 feet of it now: "
 		if len(plan.Struck) > 0 {
@@ -41,7 +47,7 @@ func confirmAreaMove(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc doma
 		}
 	}
 	r.Results = append(r.Results, srd521.CohortResult{Target: plan.Spell.Label, Outcome: outcome + plan.Area.Names()})
-	if zone != nil && plan.Spell.ID == srd521.MoonbeamSpell {
+	if zone != nil && move.Catches {
 		// A creature saves against the beam once a turn. The sphere's ram is a save of its own.
 		for _, t := range plan.Struck {
 			zone.Saved[t.ID.String()] = turnKey(encounter)
@@ -51,6 +57,9 @@ func confirmAreaMove(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc doma
 	// The area strikes whoever it moved onto as any other area spell does.
 	struck, ruled := *plan, *plan.Area
 	ruled.Creatures, struck.Area, area.Waits = plan.Struck, &ruled, false
+	if plan.Spell.ID == srd521.ConjureCelestialSpell {
+		return shineLights(ctx, tx, campaign, pc, sheet, &struck, area, encounter, request, r, dice)
+	}
 	if len(plan.Struck) == 0 {
 		area.Damage = nil
 	}

@@ -3190,7 +3190,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		return nil, err
 	}
 	narrative += ended
-	objects, err := settleObjects(ctx, tx, campaignID, encounter)
+	objects, err := settleFleeting(ctx, tx, campaignID, encounter)
 	if err != nil {
 		return nil, err
 	}

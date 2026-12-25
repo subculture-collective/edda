@@ -543,22 +543,44 @@ GP or more and twelve hours with the creature within 10 feet of you.
 To give either of them another order, choose the spell and **Give it another order**. In a fight,
 order it to attack or to dodge from the action list. It dodges until you do.
 
-The rules are in [the spell notes](spell-cohort.md#planar-binding-and-simulacrum).
+**Planar Ally** asks a god or another power to send you help. It takes 10 minutes and no material.
+
+1. Choose Planar Ally and say whom you beseech. You can ask for a creature by name.
+2. **Ask the storyteller** whether anything comes, then cast the spell. What comes is a Celestial,
+   an Elemental or a Fiend, and it doesn't have to help you.
+3. Choose **Ask your ally for a service**. Say what you want it to do, and whether it comes along. The
+   storyteller says whether it agrees, for how long and what it wants for that. You pay the gold at
+   once.
+
+- A task that takes minutes costs about 100 GP a minute, hours 1,000 GP an hour, and days 10,000 GP a
+  day. It can ask for less, or for something else.
+- Once it has agreed, it fights beside you as a bound creature does. It goes home when the time is
+  over.
+- You can choose **Send your ally home** before that.
+
+The rules are in the spell notes for
+[Planar Binding and Simulacrum](spell-cohort.md#planar-binding-and-simulacrum) and for
+[Planar Ally](spell-cohort.md#planar-ally).
 
 ## Areas that you move, and a globe that you keep
 
-You can roll a Flaming Sphere, move a Moonbeam and turn a Gust of Wind after the cast.
+You can roll a Flaming Sphere, move a Moonbeam or the pillar of a Conjure Celestial, and turn a Gust
+of Wind after the cast.
 
 1. Choose the spell's second entry in the action list, such as rolling the sphere.
 2. Say who is where it goes, and **ask the storyteller**.
-3. Confirm the move. It takes the Bonus Action or the action that the preview names.
+3. Confirm the move. It takes the Bonus Action or the action that the preview names. The pillar
+   takes neither, but in a fight you can move it only on a turn on which you moved.
+
+For the pillar you also say whom its light heals. It burns the others.
 
 Freezing Sphere can wait in your hand. Choose to hold the globe when you cast it. Your sheet
 then lists what you can do with it: throw it, hand it over, set it down or take it back.
 After a minute it explodes wherever it is.
 
 The rules are in the spell notes, under
-[areas that move](spell-cohort.md#areas-that-move) and
+[areas that move](spell-cohort.md#areas-that-move),
+[Conjure Celestial](spell-cohort.md#conjured-spirits-and-a-giant-insect) and
 [Freezing Sphere](spell-cohort.md#freezing-sphere).
 
 ## Walls

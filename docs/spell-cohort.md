@@ -1170,6 +1170,48 @@ Limits:
 
 Tests: `moving_areas_test.go` in `internal/game` and `moving_areas_integration_test.go`.
 
+## Conjured spirits and a giant insect
+
+Source: SRD 5.2.1 PDF pp. 118, 135 and 136, CC-BY-4.0; the restrictions are Edda adaptations.
+Item: #2349 F08, with [Planar Ally](#planar-ally). Code: `conjured_spirits.go` and
+`giant_insect.go` in `internal/rules/srd521`, `internal/game` and `internal/engine`. All three
+spells take Concentration, up to 10 minutes.
+
+**Conjure Fey** (level 6, Druid) works as [Spiritual Weapon](#clouds-walls-lightning-suggestions-and-a-floating-weapon)
+does, in a fight. The spirit attacks a creature within 65 feet of the caster: 3d12 plus the
+spellcasting ability modifier in Psychic damage, and 1d12 more for each slot level above 6.
+
+- A creature that it hits is Frightened until the start of the caster's next turn, of the caster
+  and of the spirit. Edda measures the fear from the caster.
+- **`conjure-fey:repeat`** is a Bonus Action on a later turn that teleports the spirit up to 30
+  feet and attacks again. Once anybody has moved, the storyteller says whom it can reach.
+- Heat Metal's Bonus Action waits for a later turn in the same way.
+
+**Conjure Celestial** (level 7, Cleric) is a pillar of light, a 10-foot-radius, 40-foot-high
+Cylinder within 90 feet, in a fight or outside one.
+
+- **Two lights.** The storyteller says who is in the pillar, and the player chooses whom of them
+  the Healing Light heals: 4d12 plus the spellcasting ability modifier. The Searing Light shines on
+  the others, who make a Dexterity save against 6d12 Radiant damage. Each slot level above 7 adds
+  1d12 to both.
+- **When.** As the pillar appears, when it moves onto somebody, when a creature enters it and when
+  a creature ends its turn in it, once for each creature on a turn.
+- **`conjure-celestial:move-pillar`** moves it up to 30 feet, once on each turn on which the caster
+  has moved. It takes no action.
+
+**Giant Insect** (level 4, Druid) summons a giant centipede, spider or wasp in a space within 60
+feet that the caster names. Its stat block, turns and attacks are in the
+[summon notes](summons.md#giant-insect).
+
+Limits:
+
+- Outside a fight nobody ends a turn, so the pillar shines only when it appears or moves.
+- In a fight the form for the pillar offers the caster and the foes, and no summoned ally.
+- Careful, Empowered and Heightened Spell are refused.
+
+Tests: `conjured_spirits_test.go` in `internal/rules/srd521`, `giant_insect_test.go` in
+`internal/combat`, `conjured_spirits_integration_test.go` and `giant_insect_integration_test.go`.
+
 ## Freezing Sphere
 
 Source: SRD 5.2.1 PDF p. 134, CC-BY-4.0; the restrictions are Edda adaptations. Items: #1338
@@ -1997,7 +2039,7 @@ and 162. Items: #1628 to #1630, #1972 to #1975 and #2004. Code: `service_spells.
   near enough for the whole casting, and for Simulacrum whether there is ice or snow. A creature
   that saves is not bound, and the jewel is gone.
 - **The servant.** The casting has a `servant` record, and the creature a
-  [summon record](summons.md#planar-binding-and-simulacrum). `SettlePolymorphs` ends each of them
+  [summon record](summons.md#planar-ally-planar-binding-and-simulacrum). `SettlePolymorphs` ends each of them
   when the other is gone.
 - **The copy** is a new NPC. It takes the stat block and the Hit Points that the original has when
   the casting ends, so nothing that happens to the original later changes it. It is a Construct,
@@ -2016,8 +2058,8 @@ and 162. Items: #1628 to #1630, #1972 to #1975 and #2004. Code: `service_spells.
 Limits:
 
 - A player's character can't be copied. The preview says so.
-- No spell in Edda summons a Celestial, an Elemental, a Fey or a Fiend for a limited time, so
-  Planar Binding has no other spell's duration to extend. The storyteller is told the rule.
+- Edda extends no other spell's duration for Planar Binding. The storyteller is told the rule. An
+  ally from [Planar Ally](#planar-ally) that is bound serves for the time of the binding.
 - In a fight nobody can name an ally as the target of Dispel Magic, so a servant is released by its
   caster, or when its time is up. A bound creature then takes the Dodge action until the fight is
   over, and what it does next is the storyteller's.
@@ -2027,6 +2069,43 @@ Limits:
 - Careful, Empowered and Heightened Spell are refused.
 
 Tests: `service_spells_test.go` in `internal/rules/srd521`, `service_spells_integration_test.go`,
+`tui/fight_test.go` and `frontend/tests/ActionPreview.test.tsx`.
+
+### Planar Ally
+
+Planar Ally (6, Cleric) asks a god or another power for help, and that being sends a creature
+([for players](srd-5.2.1-story-turns.md#creatures-that-serve-you)). Source: SRD 5.2.1 PDF p. 152.
+Item: #2349 F08. Code: `planar_ally.go` in `internal/rules/srd521`, `internal/game` and
+`internal/engine`, and `internal/db/polymorphs.go`. It takes 10 minutes and no material.
+
+- **The casting.** The caster says whom they beseech, and can name a creature. The storyteller says
+  whether anything comes, and which Celestial, Elemental or Fiend with a stat block it is. The
+  player reads its name and whether it is a Celestial, an Elemental or a Fiend.
+- **It is free** when it appears. The caster's record knows it, and the creature has no
+  [summon record](summons.md#planar-ally-planar-binding-and-simulacrum): it obeys nobody and is
+  nobody's ally in a fight. It stays where it is when the caster leaves.
+- **The bargain** is the later use `bargain`, without an action. The caster says which service they
+  ask for and whether the creature comes along. The storyteller says whether it agrees, for how long
+  it serves at most (60 minutes, 24 hours or 10 days) and what it wants. The form names the
+  SRD's prices: 100 GP a minute, 1,000 GP an hour and 10,000 GP a day, less for a task that suits
+  the creature or holds no danger. Edda takes the gold from the caster's coins at once. Anything
+  else the creature wants is the storyteller's to collect.
+- **Its service** works as Planar Binding's does: the creature fights on the caster's side with an
+  Initiative of its own, and takes orders. It never turns against the bargain because of the spell,
+  and no save is made.
+- **It goes home** when its time is over, when the caster sends it (`end`), and when the
+  storyteller ends the spell because the task is done or the two can't agree. Its row stays without
+  a location, and it keeps its Hit Points and what it was paid.
+- **Planar Binding** can bind it, whether it has agreed to a service or not. It is no ally then.
+
+Limits:
+
+- Dispel Magic does nothing to an ally, because the spell is Instantaneous.
+- Bargaining and sending it home wait until a fight is over. When its time runs out in a fight, it
+  goes home at once and keeps an empty place in the turn order.
+- A bargain can't be extended. Cast the spell again.
+
+Tests: `conjured_spirits_test.go` in `internal/rules/srd521`, `planar_ally_integration_test.go`,
 `tui/fight_test.go` and `frontend/tests/ActionPreview.test.tsx`.
 
 ### Walls and cages

@@ -631,12 +631,22 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 	if s.Cohort.Choice == srd521.CohortDisperse || srd521.ConjuredChoice(s.Cohort.Choice) || s.Cohort.Choice == srd521.BeadTouch || s.Cohort.Choice == srd521.MessageReadReply || s.Cohort.Choice == srd521.MessageDismiss {
 		return nil
 	}
+	// A pillar of light goes along with its caster's own movement.
+	if move, _ := srd521.AreaMoveOf(s.Cohort.Spell.ID); srd521.MovesArea(s.Cohort.Choice) && move.Casting == "" {
+		if encounter.Active().ID != actor || encounter.Budget.Moved == 0 {
+			return errors.New("command refused: the pillar moves when you move on your turn")
+		}
+		return nil
+	}
 	// Letting go of a Flame Blade takes no action.
 	if s.Cohort.Choice == srd521.CohortRelease {
 		return nil
 	}
 	if s.Cohort.Metamagic.Has("quickened-spell") {
 		encounter.Budget.Quickened = true
+	}
+	if srd521.UsedLater(s.Cohort.Spell.ID) && s.Cohort.Choice != srd521.CohortRepeat {
+		encounter.Budget.LaterUse = s.Cohort.Spell.ID
 	}
 	bonus := s.Cohort.Spell.CastingFor(s.Cohort.Choice) == srd521.CastingBonusAction
 	switch {
@@ -1375,7 +1385,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 	}
 	plan.Targets = slices.DeleteFunc(plan.Targets, func(t CohortTarget) bool {
 		other := slices.ContainsFunc(encounter.Actors, func(a combat.EncounterActor) bool { return !a.Player && !a.Ally && a.ID == t.ID })
-		if srd521.ConjuredChoice(plan.Choice) || plan.Spell.ID == srd521.FindSteedSpell || plan.Spell.ID == srd521.GuardianOfFaithSpell || plan.Spell.ID == srd521.AnimateObjectsSpell {
+		if srd521.ConjuredChoice(plan.Choice) || plan.Spell.ID == srd521.FindSteedSpell || plan.Spell.ID == srd521.GuardianOfFaithSpell || plan.Spell.ID == srd521.AnimateObjectsSpell || plan.Spell.ID == srd521.GiantInsectSpell {
 			return false // These targets are spaces or objects, or were read from the encounter.
 		}
 		if srd521.IsCircleSpell(plan.Spell.ID) {
@@ -2328,6 +2338,8 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 		blocked, err = prepareSteed(ctx, database, campaign, pc, plan, lock)
 	case spell.ID == srd521.AnimateObjectsSpell:
 		blocked, err = prepareAnimateObjects(ctx, database, campaign, pc, plan, sheet)
+	case spell.ID == srd521.GiantInsectSpell:
+		blocked = prepareGiantInsect(pc, plan)
 	case spell.ID == srd521.GreaterRestoration:
 		var found []CohortTarget
 		if found, err = characters(cohortNeeds{rangeFeet: rangeFeet}); err != nil {
@@ -3243,6 +3255,8 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 		preview.Options = append(preview.Options, plan.moveOption())
 	} else if plan.Area != nil && spell.ID == srd521.GustOfWindSpell {
 		preview.Options = append(preview.Options, "In the Line: "+plan.Area.Names()+".")
+	} else if plan.Area != nil && spell.ID == srd521.ConjureCelestialSpell && len(plan.Area.Creatures) > 0 {
+		preview.Options = append(preview.Options, lightsText(plan.Area.Ruling, plan.Area.Creatures))
 	}
 	if srd521.FollowUp(choice) {
 		if intent.SlotLevel != 0 {
@@ -3257,7 +3271,9 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 			if move.Casting == srd521.CastingBonusAction {
 				cost = "bonus-action"
 			}
-			preview.Costs = []ActionCost{{ResourceID: cost, Amount: 1}}
+			if preview.Costs = nil; move.Casting != "" {
+				preview.Costs = []ActionCost{{ResourceID: cost, Amount: 1}}
+			}
 		}
 		if _, changing := srd521.AlterSelfChange(choice); changing {
 			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}

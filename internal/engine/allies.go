@@ -61,6 +61,11 @@ func npcAttacks(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter 
 	return npcSequence(ctx, tx, campaignID, encounter, attacker, facts, target, one, npcAlly{}, dice)
 }
 
+// npcMelee says that attack id of a creature with these facts is a melee attack.
+func npcMelee(facts combat.FoeFacts, id string) bool {
+	return id != srd521.InsectWeb && (facts.Bandit == nil || meleeFoeAttack(facts.Bandit))
+}
+
 // npcAlly is how a sequence treats a hit on the player's invested familiar.
 // offer lets it wait for the player's Reaction; from and waiting resume at the
 // hit that waited, halved when resist is set.
@@ -116,6 +121,10 @@ func npcSequence(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter
 		if id := combat.MeleeAttackOn(facts.Foe, npcType(encounter, target), held); id != "" {
 			attacks = facts.Foe.ActionSequence(id, false)
 		}
+	}
+	// A giant spider has its webs for a foe out of its reach.
+	if facts.Summon != nil && facts.Summon.Insect() {
+		attacks = facts.Summon.InsectAttacks(insectAttack(encounter, attacker, target))
 	}
 	if (one || encounter.Slowed(attacker)) && len(attacks) > 1 {
 		attacks = attacks[:1]
@@ -206,13 +215,20 @@ func npcSequence(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter
 			if err := applyQuasitRend(ctx, tx, campaignID, encounter, attacker, target, id, attack, dice); err != nil {
 				return nil, err
 			}
+			if attack.Condition == srd521.InsectWebbed {
+				if hp > 0 {
+					encounter.Web(target, attacker)
+				} else {
+					attack.Condition = ""
+				}
+			}
 			follow, err := applyFormHit(ctx, tx, campaignID, encounter, attacker, target, id, attack, dice)
 			if err != nil {
 				return nil, err
 			}
 			attacks = append(attacks, follow...)
-			// These attacks are all melee: a roster foe's was chosen as one.
-			if err := holyAuraRebuke(ctx, tx, campaignID, encounter, dice, a, t, attack, facts.Bandit == nil || meleeFoeAttack(facts.Bandit)); err != nil {
+			// A roster foe's attack was chosen as a melee one.
+			if err := holyAuraRebuke(ctx, tx, campaignID, encounter, dice, a, t, attack, npcMelee(facts, id)); err != nil {
 				return nil, err
 			}
 		} else {
@@ -229,7 +245,8 @@ func npcSequence(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter
 func rollNPCAttack(encounter *combat.Encounter, attacker, target uuid.UUID, facts combat.FoeFacts, id string, ac int, body srd521.StruckCreature, dice srd521.Dice) (*srd521.AttackReceipt, error) {
 	t := encounterActor(encounter, target)
 	a := encounterActor(encounter, attacker)
-	conditions, err := srd521.ConditionAttack(srd521.Combatant{ID: attacker.String(), Conditions: a.Conditions}, srd521.Combatant{ID: target.String(), Conditions: t.Conditions}, true, encounter.Sees)
+	near := facts.Summon == nil || !facts.Summon.Insect() || encounter.InReach(attacker, target, 5)
+	conditions, err := srd521.ConditionAttack(srd521.Combatant{ID: attacker.String(), Conditions: a.Conditions}, srd521.Combatant{ID: target.String(), Conditions: t.Conditions}, near, encounter.Sees)
 	if err != nil {
 		return nil, ErrActionRefresh
 	}
@@ -287,6 +304,8 @@ func rollNPCAttack(encounter *combat.Encounter, attacker, target uuid.UUID, fact
 	// A summon Create Undead made attacks with its roster stat block.
 	case facts.Foe != nil:
 		attack, err = srd521.ResolveFoeAttack(*facts.Foe, id, ac, 5, incoming, dice)
+	case facts.Summon != nil && facts.Summon.Insect():
+		attack, err = srd521.ResolveInsectAttack(*facts.Summon, id, ac, incoming, dice)
 	case facts.Summon != nil:
 		attack, err = srd521.ResolveSummonAttack(*facts.Summon, ac, incoming, dice)
 	case facts.Beast != nil:
@@ -466,12 +485,18 @@ func resolveAllyTurn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encou
 	default:
 		foe := steedQuarry(encounter, ally, encounter.EngagedFoe(ally.ID))
 		if foe == nil {
+			foe = webQuarry(encounter, ally)
+		}
+		if foe == nil {
 			var err error
 			if foe, way, note, err = allyClosesIn(ctx, encounter, ally, emanation); err != nil {
 				return nil, "", "", err
 			}
 		}
 		if foe == nil {
+			if err := emanation.insectSpew(ctx, encounter, ally, uuid.Nil); err != nil {
+				return nil, "", "", err
+			}
 			break
 		}
 		if ally.Foe == nil {
@@ -487,6 +512,9 @@ func resolveAllyTurn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encou
 			if err := emanation.allyGlare(ctx, encounter, ally.ID, foe.ID); err != nil {
 				return nil, "", "", err
 			}
+		}
+		if err := emanation.insectSpew(ctx, encounter, ally, foe.ID); err != nil {
+			return nil, "", "", err
 		}
 	}
 	// A familiar's command is one Attack action; a raised undead keeps its
@@ -508,7 +536,7 @@ func allyClosesIn(ctx context.Context, encounter *combat.Encounter, ally *combat
 	// Dazed moves or acts.
 	familiar := ally.Foe != nil && ally.Foe.Summon != nil && ally.Foe.Summon.Familiar()
 	dazed := encounter.Budget.Dazed
-	went := encounter.CloseIn(!familiar && !dazed)
+	went := encounter.CloseIn(!familiar && !dazed && !firesWebs(ally))
 	switch {
 	case went.Foe == nil:
 		return nil, "", " " + ally.Name + " holds its turn: it can't get to a foe.", nil
@@ -528,6 +556,11 @@ func allyClosesIn(ctx context.Context, encounter *combat.Encounter, ally *combat
 	}
 	if err := emanation.thorns(ctx, encounter); err != nil {
 		return nil, "", "", err
+	}
+	if !went.Beside && !dazed && activeEncounter(encounter) && ally.HP > 0 && !ally.IsIncapacitated() {
+		if near := webQuarry(encounter, ally); near != nil {
+			return near, way, "", nil
+		}
 	}
 	if !went.Beside || went.Dashed || dazed && went.Feet > 0 || !activeEncounter(encounter) || ally.HP <= 0 || ally.IsIncapacitated() {
 		return nil, way, "", nil

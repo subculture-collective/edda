@@ -28,6 +28,12 @@ type ServantRecord struct {
 	// Of is the creature a simulacrum copies, and Friends who else it is Friendly to.
 	Of      string `json:"of,omitempty"`
 	Friends string `json:"friends,omitempty"`
+	// Block and Version are the stat block of an ally that Planar Ally brought, Feet how far
+	// from the caster it appeared, and Paid what it got for its service.
+	Block   string `json:"stat_block,omitempty"`
+	Version string `json:"version,omitempty"`
+	Feet    int    `json:"distance_feet,omitempty"`
+	Paid    string `json:"paid,omitempty"`
 
 	// What settleServants reads: its Hit Points and a simulacrum's maximum, whether it is
 	// where its caster is or on another plane, where that is, whether it stays there, and
@@ -55,6 +61,9 @@ type servantRuling struct {
 	Friends string `json:"friends,omitempty"`
 	// Points are the Hit Points of a repair.
 	Points int `json:"points,omitempty"`
+	// Ally is what a Planar Ally brings, and Bargain what it asks for a service.
+	Ally    *allyRuling    `json:"ally,omitempty"`
+	Bargain *bargainRuling `json:"bargain,omitempty"`
 }
 
 // ServantPlan is what a casting makes, or a later use does with a servant.
@@ -66,7 +75,11 @@ type ServantPlan struct {
 	Stays      bool
 	Friends    string
 	Points     int
-	// Coins pay for a repair, and After is what is left of them.
+	// Feet is how far from the caster an ally appears. Seconds is how long it serves then,
+	// and Paid what for.
+	Feet, Seconds int
+	Paid          string
+	// Coins pay for a repair or an ally, and After is what is left of them.
 	Coins *CoinHolding
 	After srd521.Coins
 }
@@ -95,8 +108,10 @@ func settleStory(ctx context.Context, database statedb.DBTX, campaign uuid.UUID,
 			return fmt.Errorf("read the servant: %w", err)
 		}
 		summon, err := srd521.DecodeSummon(bond)
-		if err != nil || summon == nil || summon.CastID != m.Cast.String() {
+		if free := m.free(); err != nil || free != (summon == nil) || !free && summon.CastID != m.Cast.String() {
 			continue
+		} else if free {
+			summon = &srd521.Summon{}
 		}
 		var stored struct {
 			Build srd521.Build `json:"srd521"`
@@ -117,11 +132,14 @@ func (m StoryMagic) servantNotes() []string {
 		return nil
 	}
 	out := []string{s.Name + " serves you"}
+	if m.free() {
+		out = []string{s.Name + " waits to hear what you ask of it"}
+	}
 	if m.Spell == srd521.SimulacrumSpell {
 		out = []string{fmt.Sprintf("of %s, %d of %d Hit Points", s.Of, s.hp, s.max)}
 	}
 	switch {
-	case s.here && s.stays:
+	case s.here && (s.stays || m.free()):
 		out = append(out, "it stays here when you leave")
 	case !s.here && s.place != "":
 		out = append(out, "at "+s.place)
@@ -132,6 +150,9 @@ func (m StoryMagic) servantNotes() []string {
 // servantLine tells the storyteller about a servant, as what the character has.
 func (m StoryMagic) servantLine(now int) string {
 	s, out := m.Servant, ""
+	if m.Spell == srd521.PlanarAllySpell {
+		return m.allyLine(now)
+	}
 	if m.Spell == srd521.SimulacrumSpell {
 		out = fmt.Sprintf("has a simulacrum of %s, “%s”: a Construct made of snow, with the statistics %s had then and %d of %d Hit Points. It is Friendly to the character", s.Of, s.Name, s.Of, s.hp, s.max)
 		if s.Friends != "" {
@@ -199,8 +220,13 @@ const (
 func (b *sceneBuilder) service(s SceneSubject) (*SceneForm, error) {
 	choice := storyChoice(s.Choice)
 	spell, _ := srd521.StorySpellByID(s.Spell)
-	if !spell.StoryAsks(choice) {
+	switch {
+	case !spell.StoryAsks(choice):
 		return nil, nil
+	case choice == srd521.StoryBargain:
+		return b.bargain(spell)
+	case spell.ID == srd521.PlanarAllySpell:
+		return b.ally(spell)
 	}
 	of := SceneField{ID: "of", Player: true, Label: "The creature you bind", Kind: SceneOne}
 	if spell.ID == srd521.SimulacrumSpell {
@@ -328,6 +354,9 @@ func (b *sceneBuilder) service(s SceneSubject) (*SceneForm, error) {
 func prepareService(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, plan *CohortPlan, lock bool) (string, error) {
 	story := plan.Story
 	spell, r := story.Spell, story.Ruling
+	if spell.ID == srd521.PlanarAllySpell {
+		return prepareAlly(ctx, database, campaign, pc, plan, lock)
+	}
 	if srd521.StoryUse(plan.Choice) {
 		return prepareServantUse(ctx, database, campaign, pc, plan, lock)
 	}
@@ -406,14 +435,24 @@ func prepareServantUse(ctx context.Context, database statedb.DBTX, campaign doma
 	if holding == nil {
 		return reason, nil
 	}
-	price := int64(r.Servant.Points*srd521.SimulacrumPointGP) * srd521.GoldValueCP
+	gp := r.Servant.Points * srd521.SimulacrumPointGP
+	if ok, err := story.Servant.pay(holding, gp); ok || err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("That takes components worth %d GP, and you have %s.", gp, holding.Coins), nil
+}
+
+// pay takes gp from the character's coins, or returns false when they aren't enough.
+func (p *ServantPlan) pay(holding *CoinHolding, gp int) (bool, error) {
+	price := int64(gp) * srd521.GoldValueCP
 	paid, change, ok := holding.Coins.SuggestPayment(price)
 	if !ok {
-		return fmt.Sprintf("That takes components worth %d GP, and you have %s.", r.Servant.Points*srd521.SimulacrumPointGP, holding.Coins), nil
+		return false, nil
 	}
-	story.Servant.Coins = holding
-	story.Servant.After, err = holding.Coins.Pay(price, paid, change)
-	return "", err
+	p.Coins = holding
+	var err error
+	p.After, err = holding.Coins.Pay(price, paid, change)
+	return true, err
 }
 
 // servantRules say in a preview what a casting makes, or a later use does.
@@ -427,6 +466,8 @@ func (p *StoryPlan) servantRules(choice string) string {
 		stays = " It stays where it is when you leave."
 	}
 	switch {
+	case p.Spell.ID == srd521.PlanarAllySpell:
+		return s.allyRules(choice, p.Ruling.What) + stays
 	case choice == srd521.StoryRepair:
 		return fmt.Sprintf(" You restore %d Hit Points to %s for components worth %d GP, bought from your coins. It stays within 5 feet of you for that.", s.Points, s.Name, s.Points*srd521.SimulacrumPointGP)
 	case choice == srd521.StoryOrder:

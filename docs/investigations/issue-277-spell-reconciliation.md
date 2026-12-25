@@ -38,10 +38,10 @@ besides its saves, damage and conditions, and for where a
 
 | | Supported | Partial | Unavailable | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Spell records | 262 | 61 | 16 | 339 |
-| Mechanic keys | 815 | 223 | 82 | 1,120 |
+| Spell records | 266 | 61 | 12 | 339 |
+| Mechanic keys | 837 | 221 | 62 | 1,120 |
 
-Of the records that resolve, 322 go through the shared spell cohort
+Of the records that resolve, 326 go through the shared spell cohort
 (`CohortSpellByID`). The other one, Bless, casts through its own code for each
 class that lists it (`class-casting`). Generic keys such as
 `components.material` and `concentration.source-duration` are partial: some of
@@ -53,11 +53,11 @@ Every partial or unavailable record has at least one owner, and every key
 inherits the owners of its records that are not supported. Existing open
 tracker items come first; their numbers are in the JSON.
 
-- 72 tracker items own records: mostly the `Resolve <spell> …` items in
+- 71 tracker items own records: mostly the `Resolve <spell> …` items in
   the Wizard (#2153), Sorcerer (#2151), Warlock (#2154), Ranger (#2155),
-  Paladin (#2156), Cleric (#2159) and Druid (#2157) trackers, plus #382, #359,
-  #2051 and #184.
-- 45 records, which no open item owned, are owned by ten
+  Paladin (#2156), Cleric (#2159) and Druid (#2157) trackers, plus #382, #359
+  and #2051.
+- 41 records, which no open item owned, are owned by nine
   one-PR items in tracker [#2349](https://github.com/subculture-collective/edda/issues/2349):
 
 | Item | Scope |
@@ -68,7 +68,6 @@ tracker items come first; their numbers are in the JSON.
 | F04 | Shield against an Opportunity Attack hit, Counterspell against a foe's other spells |
 | F06 | Restoration and revival: Regenerate, Reincarnate, Resurrection, True Resurrection |
 | F07 | Wards and holy areas: Forbiddance, Hallow |
-| F08 | Summons and forms: Conjure Celestial, Conjure Fey, Planar Ally, Giant Insect |
 | F09 | Storms and hazards: Call Lightning, Storm of Vengeance, Tsunami, Heat Metal |
 | F10 | Mind-affecting: Calm Emotions, Compulsion, Dissonant Whispers, Phantasmal Force, Contagion |
 | F11 | Travel: Wind Walk |
@@ -78,14 +77,13 @@ tracker items come first; their numbers are in the JSON.
 - Find Familiar (#181) resolves through the spell cohort.
 - The spell-created creatures of #185 keep their class tracker items: Animate
   Objects #1243–#1246, Find Steed #918–#921 and Summon Dragon #1437–#1443.
-- Giant Insect keeps catalogue item #184 and gains implementation item F08.
 - The condition, timing and rest decisions (#268–#272) own no spells here. Each
   spell that needs one of them is owned by the items above.
 
 ## Qualification gate
 
 `qualification_gate` in the JSON lists every owner as a blocker of #279: 414
-tracker items, follow-up items F01–F04 and F06–F11, and tracker #2349. Read back on
+tracker items, follow-up items F01–F04, F06, F07 and F09–F11, and tracker #2349. Read back on
 2026-12-02, #279 already has 100 native blocked-by relations, which is GitHub's
 limit, so no new native edge could be added. The JSON keeps the 100 native
 relations as read and is the mapping of record. Unknown: whether the class

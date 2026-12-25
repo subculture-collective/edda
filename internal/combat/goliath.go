@@ -111,6 +111,11 @@ func (e *Encounter) Chill(target, by uuid.UUID) {
 	e.changeSpeed(target, func(a *EncounterActor) { a.ChilledBy = by })
 }
 
+// Web takes all of target's Speed until the start of the giant spider by's next turn.
+func (e *Encounter) Web(target, by uuid.UUID) {
+	e.changeSpeed(target, func(a *EncounterActor) { a.WebbedBy = by })
+}
+
 // changeSpeed changes the actor and, on its own turn, the movement it has left
 // by the change to its Speed.
 func (e *Encounter) changeSpeed(id uuid.UUID, change func(*EncounterActor)) {

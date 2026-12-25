@@ -112,9 +112,9 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 		return err
 	}
 	if slices.ContainsFunc(encounter.Allies(), func(a combat.EncounterActor) bool {
-		return a.Foe != nil && a.Foe.Summon != nil && a.Foe.Summon.Animated()
+		return a.Foe != nil && a.Foe.Summon != nil && a.Foe.Summon.Fleeting()
 	}) {
-		note, err := settleObjects(ctx, r.tx, r.campaignID, encounter)
+		note, err := settleFleeting(ctx, r.tx, r.campaignID, encounter)
 		if err != nil {
 			return err
 		}
@@ -476,6 +476,13 @@ func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encoun
 			return nil
 		}
 	}
+	// Its caster shines a light only on a creature that it can see.
+	if zone.Spell == srd521.ConjureCelestialSpell {
+		c := encounterActor(encounter, zone.CasterID)
+		if c == nil || c.Has(srd521.ConditionBlinded) || id != zone.CasterID && encounter.Unseen(id) {
+			return nil
+		}
+	}
 	key := turnKey(encounter)
 	if zone.Saved == nil {
 		zone.Saved = map[string]string{}
@@ -492,6 +499,11 @@ func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encoun
 	zone.Saved[mark] = key
 	if zone.Spell == srd521.MoonbeamSpell && trigger == srd521.ZoneEnters {
 		zone.Bound = slices.DeleteFunc(zone.Bound, func(b uuid.UUID) bool { return b == id })
+	}
+	if zone.Spell == srd521.ConjureCelestialSpell {
+		if shone, err := r.healingLight(ctx, encounter, caster, zone, actor, trigger); shone || err != nil {
+			return err
+		}
 	}
 	if zone.Spell == srd521.GuardianOfFaithSpell {
 		return r.guardianStrike(ctx, encounter, caster, zone, id, trigger)

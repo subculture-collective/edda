@@ -131,13 +131,14 @@ SET stats = CASE WHEN k.magic IS NULL THEN c.stats - 'srd521_story_magic' ELSE j
 FROM kept k
 WHERE c.id = k.id AND k.magic IS DISTINCT FROM c.stats->'srd521_story_magic'`
 
-	// A creature serves its caster through Planar Binding or Simulacrum while the caster's
-	// record of the spell lasts, and a bound one no longer than its time. A bound creature
-	// is then nobody's ally. A simulacrum melts, as it does at 0 Hit Points.
+	// A creature serves its caster through Planar Binding, Planar Ally or Simulacrum while the
+	// caster's record of the spell lasts, and only a simulacrum has no other end. A bound
+	// creature is then nobody's ally, and an ally goes back to its home plane. A simulacrum
+	// melts, as it does at 0 Hit Points.
 	endServiceSQL = `
 WITH due AS (
-  SELECT n.id, n.properties#>>'{srd521_summon,source}' = 'simulacrum' AS melts FROM npcs n
-  WHERE n.campaign_id = $1 AND n.properties#>>'{srd521_summon,source}' IN ('planar-binding', 'simulacrum') AND (
+  SELECT n.id, n.properties#>>'{srd521_summon,source}' = 'simulacrum' AS melts, n.properties#>>'{srd521_summon,source}' = 'planar-ally' AS leaves FROM npcs n
+  WHERE n.campaign_id = $1 AND n.properties#>>'{srd521_summon,source}' IN ('planar-ally', 'planar-binding', 'simulacrum') AND (
     (NOT n.alive OR COALESCE(n.hp, 1) <= 0) AND n.properties#>>'{srd521_summon,source}' = 'simulacrum'
     OR n.alive AND ((n.properties#>>'{srd521_summon,controlled_until}')::bigint BETWEEN 1 AND $2 OR NOT EXISTS (
       SELECT 1 FROM player_characters c
@@ -147,19 +148,21 @@ WITH due AS (
 UPDATE npcs n SET
   properties = CASE WHEN d.melts THEN ` + revertedObject + ` ELSE n.properties - 'srd521_summon' - 'srd521_target' END,
   alive = n.alive AND NOT d.melts, hp = CASE WHEN d.melts THEN 0 ELSE n.hp END,
-  location_id = CASE WHEN d.melts THEN NULL ELSE n.location_id END, updated_at = clock_timestamp()
+  location_id = CASE WHEN d.melts OR d.leaves THEN NULL ELSE n.location_id END, updated_at = clock_timestamp()
 FROM due d
 WHERE n.id = d.id AND n.campaign_id = $1`
 
-	// Without a living servant the spell is over for its caster too.
+	// Without a living servant the spell is over for its caster too. An ally that hasn't agreed
+	// to a service has no bond, and one that another spell binds is no longer an ally.
 	endServantlessMagicSQL = `
 WITH kept AS (
   SELECT c.id, (
     SELECT jsonb_agg(m ORDER BY n) FROM jsonb_array_elements(c.stats->'srd521_story_magic') WITH ORDINALITY AS e(m, n)
-    WHERE m->>'spell' NOT IN ('planar-binding', 'simulacrum') OR EXISTS (
-      SELECT 1 FROM npcs s WHERE s.campaign_id = $1 AND s.alive AND s.properties#>>'{srd521_summon,cast_id}' = m->>'cast_id')) AS magic
+    WHERE m->>'spell' NOT IN ('planar-ally', 'planar-binding', 'simulacrum') OR EXISTS (
+      SELECT 1 FROM npcs s WHERE s.campaign_id = $1 AND s.alive AND (s.properties#>>'{srd521_summon,cast_id}' = m->>'cast_id'
+        OR m->>'spell' = 'planar-ally' AND NOT m ? 'until' AND s.id::text = m#>>'{servant,id}' AND NOT s.properties ? 'srd521_summon'))) AS magic
   FROM player_characters c
-  WHERE c.campaign_id = $1 AND (c.stats->'srd521_story_magic' @> '[{"spell": "planar-binding"}]' OR c.stats->'srd521_story_magic' @> '[{"spell": "simulacrum"}]')
+  WHERE c.campaign_id = $1 AND (c.stats->'srd521_story_magic' @> '[{"spell": "planar-ally"}]' OR c.stats->'srd521_story_magic' @> '[{"spell": "planar-binding"}]' OR c.stats->'srd521_story_magic' @> '[{"spell": "simulacrum"}]')
 )
 UPDATE player_characters c
 SET stats = CASE WHEN k.magic IS NULL THEN c.stats - 'srd521_story_magic' ELSE jsonb_set(c.stats, '{srd521_story_magic}', k.magic) END,
@@ -187,6 +190,14 @@ func ReleasePolymorph(ctx context.Context, database DBTX, campaignID, id uuid.UU
 		}
 	}
 	return nil
+}
+
+// SendHome takes the creature that a cast of Planar Ally brought back to its home plane:
+// its row stays, in no place. Nobody sends home one that another spell binds.
+func SendHome(ctx context.Context, database DBTX, campaignID, id uuid.UUID, cast string) error {
+	_, err := database.Exec(ctx, `UPDATE npcs SET location_id = NULL, properties = properties - 'srd521_summon' - 'srd521_target', updated_at = clock_timestamp()
+WHERE id = $1 AND campaign_id = $2 AND alive AND COALESCE(properties#>>'{srd521_summon,cast_id}', $3) = $3`, ToPgUUID(id), ToPgUUID(campaignID), cast)
+	return err
 }
 
 // SettlePolymorphs gives every creature that its spell no longer holds at campaign

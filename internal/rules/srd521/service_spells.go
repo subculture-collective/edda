@@ -5,18 +5,21 @@ import (
 	"slices"
 )
 
-// Planar Binding and Simulacrum give a character a creature that serves it (SRD 5.2.1
-// PDF pp. 152 and 162; adapted, see Attribution). A bound creature is one of the story,
-// and a simulacrum is a new one. Both are summons (summons.go) for as long as the spell
-// lasts: they obey, and fight on their caster's side with a stat block of the foe roster.
+// Planar Ally, Planar Binding and Simulacrum give a character a creature that serves it
+// (SRD 5.2.1 PDF pp. 152 and 162; adapted, see Attribution). A bound creature is one of the
+// story, a simulacrum is a new one, and an ally is one that another power sends: it serves
+// only once the two have agreed on a price (planar_ally.go). All are summons (summons.go)
+// for as long as they serve: they obey, and fight on their caster's side with a stat block
+// of the foe roster.
 const (
 	PlanarBindingSpell = "planar-binding"
 	SimulacrumSpell    = "simulacrum"
 
-	// StoryOrder gives a servant another order, and StoryRepair mends a simulacrum
-	// after its caster's Long Rest. Neither takes an action.
-	StoryOrder  = "order"
-	StoryRepair = "repair"
+	// StoryOrder gives a servant another order, StoryRepair mends a simulacrum after its
+	// caster's Long Rest, and StoryBargain asks an ally for a service. None takes an action.
+	StoryOrder   = "order"
+	StoryRepair  = "repair"
+	StoryBargain = "bargain"
 
 	BindingJewelID    = "binding-jewel"
 	BindingJewelMinGP = 1000
@@ -34,6 +37,8 @@ const (
 )
 
 var serviceSpells = []StorySpell{
+	{CohortSpell: CohortSpell{ID: PlanarAllySpell, Label: "Planar Ally", Level: 6, Casting: CastingTenMinutes, RangeFeet: 60, Somatic: true}, Serves: true,
+		Asks: "Whom you beseech, and by name the creature you want if you know one", Check: "Does your character know that being, and does it send help?"},
 	{CohortSpell: CohortSpell{ID: PlanarBindingSpell, Label: "Planar Binding", Level: 5, Casting: CastingHour, RangeFeet: 60, Somatic: true, MaterialText: "a jewel worth 1,000+ GP, consumed", Costly: true}, Seconds: storyDay, Serves: true,
 		Asks: "What you order the creature to do first", Check: "Is the creature within 60 feet of you for the whole hour of the casting?"},
 	{CohortSpell: CohortSpell{ID: SimulacrumSpell, Label: "Simulacrum", Level: 7, Casting: CastingTwelveHours, RangeFeet: 5, Somatic: true, MaterialText: "powdered ruby worth 1,500+ GP, consumed", Costly: true}, Dispelled: true, Once: true, Serves: true,
@@ -44,9 +49,14 @@ var serviceSpells = []StorySpell{
 var bindingDays = map[int]int{5: 1, 6: 10, 7: 30, 8: 180, 9: 366}
 
 // servesUse reports a later use of a servant.
-func servesUse(choice string) bool { return choice == StoryOrder || choice == StoryRepair }
+func servesUse(choice string) bool {
+	return choice == StoryOrder || choice == StoryRepair || choice == StoryBargain
+}
 
 func servesUses(id string) []SpellChoice {
+	if id == PlanarAllySpell {
+		return []SpellChoice{{ID: StoryBargain, Label: "Ask your ally for a service (no action)", Slotless: true}, {ID: StoryEnd, Label: "Send your ally home (no action)", Slotless: true}}
+	}
 	out := []SpellChoice{{ID: StoryOrder, Label: "Give it another order (no action)", Slotless: true}}
 	if id == SimulacrumSpell {
 		out = append(out, SpellChoice{ID: StoryRepair, Label: "Repair it as you take a Long Rest", Slotless: true})
@@ -57,6 +67,10 @@ func servesUses(id string) []SpellChoice {
 // servesEffect is what a casting or a later use does.
 func servesEffect(id, choice string) string {
 	switch {
+	case choice == StoryBargain:
+		return "The creature does what the two agreed on, for the payment it asked, and then goes back to its home plane."
+	case id == PlanarAllySpell:
+		return "The being the caster beseeches sends a Celestial, an Elemental or a Fiend loyal to it, and perhaps not the one the caster asked for. The creature is free to do as it likes. The caster can ask it for a service in exchange for payment. It goes back to its home plane once the service is done or its time is over, and at once if the two can't agree."
 	case choice == StoryOrder:
 		return "The creature follows the new order from now on."
 	case choice == StoryRepair:
@@ -84,11 +98,15 @@ func ServesReason(spell, name string, own Monster) string {
 // NewBoundCreature is the bond of a creature with this stat block that caster has bound
 // until campaign second until.
 func NewBoundCreature(slug, caster, cast string, until int) (Summon, error) {
+	return newBond(PlanarBindingSpell, slug, caster, cast, until)
+}
+
+func newBond(spell, slug, caster, cast string, until int) (Summon, error) {
 	_, version, err := FoeRecord(slug)
 	if err != nil {
 		return Summon{}, err
 	}
-	s := Summon{Profile: SummonProfile, Kind: slug, Version: version, Source: PlanarBindingSpell, CasterID: caster, CastID: cast, ControlledUntil: until}
+	s := Summon{Profile: SummonProfile, Kind: slug, Version: version, Source: spell, CasterID: caster, CastID: cast, ControlledUntil: until}
 	return s, s.Validate()
 }
 
@@ -107,12 +125,14 @@ func NewSimulacrum(slug, size string, maxHP int, caster, cast string) (Summon, M
 	return s, m, err
 }
 
-// Bound reports a creature that Planar Binding holds, and Copied one that Simulacrum made.
+// Bound reports a creature that Planar Binding holds, Hired one that Planar Ally brought
+// and that has agreed to a service, and Copied one that Simulacrum made.
 func (s Summon) Bound() bool  { return s.Source == PlanarBindingSpell }
+func (s Summon) Hired() bool  { return s.Source == PlanarAllySpell }
 func (s Summon) Copied() bool { return s.Source == SimulacrumSpell }
 
-// Serves reports either.
-func (s Summon) Serves() bool { return s.Bound() || s.Copied() }
+// Serves reports any of them.
+func (s Summon) Serves() bool { return s.Bound() || s.Hired() || s.Copied() }
 
 // Released reports a bound creature that something freed in the middle of a fight. It
 // takes the Dodge action until the fight is over. Release does that.
@@ -124,16 +144,16 @@ const releasedUntil = 1
 
 // servantValid checks what only a servant's bond has.
 func (s Summon) servantValid() bool {
-	return s.Type == "" && !s.Dismissed && !s.ChainForm && !s.WildCompanion && s.Slot == 0 && s.AttackBonus == 0 && s.Copied() == (s.MaxHP > 0) && s.Bound() == (s.ControlledUntil > 0)
+	return s.Type == "" && !s.Dismissed && !s.ChainForm && !s.WildCompanion && s.Slot == 0 && s.AttackBonus == 0 && s.Copied() == (s.MaxHP > 0) && s.Copied() == (s.ControlledUntil == 0)
 }
 
-// servantRecord is a servant's stat block: a bound creature's own, or that of a copy.
+// servantRecord is a servant's stat block: its own, or that of a copy.
 func servantRecord(s Summon) (Monster, error) {
 	m, err := s.Roster().Record()
 	if err != nil {
 		return Monster{}, err
 	}
-	if s.Bound() {
+	if !s.Copied() {
 		return m, nil
 	}
 	original, _, err := FoeRecord(s.Kind)

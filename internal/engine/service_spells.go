@@ -20,12 +20,15 @@ import (
 func castService(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, story *game.StoryPlan, target game.CohortTarget, cast *game.StoryMagic, dc int, encounter *combat.Encounter, dice srd521.Dice) (srd521.CohortResult, error) {
 	result := srd521.CohortResult{TargetID: target.ID.String(), Target: target.Name}
 	plan := story.Servant
-	if plan == nil || target.Shape == nil || activeEncounter(encounter) {
+	if plan == nil || target.Shape == nil && cast.Spell != srd521.PlanarAllySpell || activeEncounter(encounter) {
 		return result, ErrActionRefresh
 	}
 	// The next casting is another choice.
 	if err := game.ForgetStoryRuling(ctx, tx, campaign, pc.ID); err != nil {
 		return result, err
+	}
+	if cast.Spell == srd521.PlanarAllySpell {
+		return callAlly(ctx, tx, campaign, pc, plan, cast)
 	}
 	if cast.Spell == srd521.SimulacrumSpell {
 		return copyCreature(ctx, tx, campaign, pc, plan, target, cast)
@@ -51,7 +54,7 @@ func castService(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.P
 		return result, ErrActionRefresh
 	}
 	summon.Stays = plan.Stays
-	bond, facts, err := servantFacts(pc.ID, target, summon)
+	bond, facts, err := servantFacts(pc.ID, target.Distance, summon)
 	if err != nil {
 		return result, err
 	}
@@ -74,7 +77,7 @@ func copyCreature(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 		return refused, ErrActionRefresh
 	}
 	summon.Stays = plan.Stays
-	bond, facts, err := servantFacts(pc.ID, target, summon)
+	bond, facts, err := servantFacts(pc.ID, target.Distance, summon)
 	if err != nil {
 		return refused, err
 	}
@@ -83,8 +86,7 @@ func copyCreature(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 		campaign, name, fmt.Sprintf("A copy of %s that %s made of ice and snow.", target.Name, pc.Name), hp, *pc.CurrentLocationID, bond, facts).Scan(&id); err != nil {
 		return refused, err
 	}
-	// The player saw it take shape: the row is known to the scene.
-	if _, err := tx.Exec(ctx, `INSERT INTO session_logs(campaign_id,turn_number,player_input,input_type,llm_response,npcs_involved) SELECT $1,COALESCE(MAX(turn_number),0)+1,'Simulacrum','game_action','A copy takes shape out of the snow.',$2::uuid[] FROM session_logs WHERE campaign_id=$1`, campaign, []uuid.UUID{id}); err != nil {
+	if err := logSummoned(ctx, tx, campaign, "Simulacrum", "A copy takes shape out of the snow.", id); err != nil {
 		return refused, err
 	}
 	cast.Servant = &game.ServantRecord{ID: id, Name: name, Of: target.Name, Friends: plan.Friends}
@@ -92,10 +94,11 @@ func copyCreature(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 }
 
 // syncServants brings an encounter in line with who still serves: a simulacrum whose spell
-// is over has melted, and a bound creature takes no more orders.
+// is over has melted, and a bound creature takes no more orders. An ally that goes home is
+// settleFleeting's to tell of.
 func syncServants(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, encounter *combat.Encounter) error {
 	for _, a := range encounter.Allies() {
-		if a.HP <= 0 || a.Foe == nil || a.Foe.Summon == nil || !a.Foe.Summon.Serves() || a.Foe.Summon.Released() {
+		if a.HP <= 0 || a.Foe == nil || a.Foe.Summon == nil || !a.Foe.Summon.Serves() || a.Foe.Summon.Hired() || a.Foe.Summon.Released() {
 			continue
 		}
 		var serves bool
@@ -130,16 +133,17 @@ func isSimulacrum(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, t game.Coh
 }
 
 // servantFacts are a servant's bond and its ruling as its caster's ally, for its row.
-func servantFacts(caster uuid.UUID, target game.CohortTarget, summon srd521.Summon) (bond, facts []byte, err error) {
+func servantFacts(caster uuid.UUID, feet int, summon srd521.Summon) (bond, facts []byte, err error) {
 	if bond, err = json.Marshal(summon); err != nil {
 		return nil, nil, err
 	}
-	facts, err = game.SummonTargetFacts(caster, game.CohortTarget{Distance: target.Distance, Cover: "none"}, summon.Roster())
+	facts, err = game.SummonTargetFacts(caster, game.CohortTarget{Distance: feet, Cover: "none"}, summon.Roster())
 	return bond, facts, err
 }
 
-// useServant gives the servant of m another order, or mends a simulacrum.
-func useServant(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, story *game.StoryPlan, choice string, m *game.StoryMagic) (srd521.CohortResult, error) {
+// useServant gives the servant of m another order, mends a simulacrum, or takes an ally into
+// service at campaign second now.
+func useServant(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, story *game.StoryPlan, choice string, m *game.StoryMagic, now int) (srd521.CohortResult, error) {
 	s, plan := m.Servant, story.Servant
 	if s == nil || plan == nil {
 		return srd521.CohortResult{}, ErrActionRefresh
@@ -153,14 +157,20 @@ func useServant(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.Pl
 		result.Outcome = "follows a new order: “" + m.What + "”"
 		return result, guarded(ctx, tx, `UPDATE npcs SET properties=jsonb_set(properties,'{`+srd521.SummonKey+`,stays}',to_jsonb($3::boolean)),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND alive AND properties->'`+srd521.SummonKey+`'->>'cast_id'=$4`, s.ID, campaign, plan.Stays, m.Cast.String())
 	}
-	if plan.Coins == nil || plan.Points < 1 {
+	if choice == srd521.StoryRepair && (plan.Coins == nil || plan.Points < 1) {
 		return result, ErrActionRefresh
+	}
+	if plan.Coins == nil {
+		return hireAlly(ctx, tx, campaign, pc, plan, story.Ruling.What, m, now)
 	}
 	if paid, err := game.WriteCoinHolding(ctx, tx, campaign, pc.ID, plan.Coins, plan.After); err != nil || !paid {
 		if err == nil {
 			err = ErrActionRefresh
 		}
 		return result, err
+	}
+	if choice == srd521.StoryBargain {
+		return hireAlly(ctx, tx, campaign, pc, plan, story.Ruling.What, m, now)
 	}
 	var hp int
 	if err := tx.QueryRow(ctx, `UPDATE npcs SET hp=hp+$3,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND alive AND hp+$3<=$4 RETURNING hp`, s.ID, campaign, plan.Points, plan.MaxHP).Scan(&hp); err != nil {

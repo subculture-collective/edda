@@ -706,6 +706,8 @@ func npcTurnNarrative(attacks []*srd521.AttackReceipt, effects []*srd521.EffectR
 			narrative += " " + cmp.Or(attack.Target, "You") + " is cursed by Rotting Fist."
 		case srd521.RottingFistHeld:
 			narrative += " " + cmp.Or(attack.Target, "You") + " is already cursed by a Rotting Fist."
+		case srd521.InsectWebbed:
+			narrative += " " + attack.Target + " has a Speed of 0 until the start of the spider's next turn."
 		case srd521.RottingFistDust:
 			narrative += " " + attack.Target + " dies and turns to dust."
 		}

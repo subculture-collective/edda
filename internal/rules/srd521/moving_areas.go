@@ -32,7 +32,8 @@ var movingSpells = []CohortSpell{
 // AreaMove is how the caster of a lasting area moves it.
 type AreaMove struct {
 	Choice, Label string
-	// Does says it in a receipt, and Casting is the action that it takes.
+	// Does says it in a receipt, and Casting is the action that it takes. One without an
+	// action goes along when its caster moves, once a turn.
 	Does, Casting string
 	// Rams marks an area that stops at the first creature whose space it enters. That
 	// creature saves at once, apart from the save at the end of its own turn.
@@ -57,15 +58,18 @@ func AreaMoveOf(spell string) (AreaMove, bool) {
 
 // CostName is the action that the move takes.
 func (m AreaMove) CostName() string {
-	if m.Casting == CastingBonusAction {
+	switch m.Casting {
+	case CastingBonusAction:
 		return "Bonus Action"
+	case "":
+		return "no action"
 	}
 	return "Magic action"
 }
 
 // MovesArea reports a later use of a live spell that moves its area.
 func MovesArea(choice string) bool {
-	return choice == SphereRoll || choice == GustTurn || choice == BeamMove
+	return choice == SphereRoll || choice == GustTurn || choice == BeamMove || choice == PillarMove
 }
 
 // moveChoices are the later use of a live area that moves.

@@ -116,6 +116,14 @@ func prepareAreaMove(ctx context.Context, database statedb.DBTX, campaign domain
 	if enc != nil && enc.Status == "active" && enc.Zone != nil && enc.Zone.CastID == cast.CastID {
 		zone = enc.Zone
 	}
+	if move.Casting == "" && enc != nil && enc.Status == "active" {
+		switch {
+		case enc.Active().ID != pc.ID || enc.Budget.Moved == 0:
+			return "You can " + move.Does + " when you move on your turn: move first.", nil
+		case zone != nil && zone.PackMoved == enc.TurnKey():
+			return "You have already moved the pillar on this turn.", nil
+		}
+	}
 	if move.Later && zone != nil && zone.Round == enc.Round && zone.Turn == enc.Turn {
 		return "You can " + move.Does + " on your later turns, not on the turn you cast the spell.", nil
 	}
@@ -155,6 +163,8 @@ func moveUnruled(spell string) string {
 		return "The GM has to say who stands in the Line once the wind has turned."
 	case srd521.FlamingSphereSpell:
 		return "The GM has to say who is near the sphere once it has rolled."
+	case srd521.ConjureCelestialSpell:
+		return "The GM has to say who stands in the pillar once it has moved."
 	}
 	return "The GM has to say who stands in the beam once it has moved."
 }
@@ -166,6 +176,8 @@ func moveTarget(spell string) string {
 		return "The wind: "
 	case srd521.FlamingSphereSpell:
 		return "The sphere, near: "
+	case srd521.ConjureCelestialSpell:
+		return "The pillar: "
 	}
 	return "The beam: "
 }
@@ -178,6 +190,8 @@ func (p *CohortPlan) moveOption() string {
 		return "In the Line: " + p.Area.Names() + "."
 	case srd521.FlamingSphereSpell:
 		out = "Within 5 feet of the sphere then: "
+	case srd521.ConjureCelestialSpell:
+		out = "In the pillar then: "
 	}
 	out += p.Area.Names() + "."
 	if len(p.Struck) == 0 {
@@ -189,6 +203,9 @@ func (p *CohortPlan) moveOption() string {
 	}
 	if p.Spell.ID == srd521.FlamingSphereSpell {
 		return out + " It rolls into " + names[0] + ", who saves at once, and stops there."
+	}
+	if p.Spell.ID == srd521.ConjureCelestialSpell {
+		return out + " It moves onto " + joinNames(names) + ". " + lightsText(p.Area.Ruling, p.Struck)
 	}
 	return out + " It moves onto " + joinNames(names) + ", and each saves at once."
 }
@@ -218,6 +235,10 @@ func (b *sceneBuilder) areaMove(spell srd521.CohortSpell) (*SceneForm, error) {
 		form.Title = "Where the Flaming Sphere rolls"
 		form.Help = "The sphere rolls up to 30 feet along the ground, over barriers up to 5 feet tall and pits up to 10 feet wide. It stops at the first creature whose space it enters. Edda keeps no map, so say who is near the sphere then."
 		said = "The GM ruled on where your Flaming Sphere can roll to: "
+	case srd521.ConjureCelestialSpell:
+		form.Title = "Who is in the pillar once it moves"
+		form.Help = "When you move on your turn, your pillar of light moves up to 30 feet, and a light shines at once on each creature that it moves onto. The pillar is a Cylinder with a 10-foot radius. Edda keeps no map, so say who stands in it then. The lights shine only on creatures that you can see, so leave out the others."
+		said = "The GM ruled on where your pillar of light can move to: "
 	default:
 		form.Title = "Who is in the beam once it moves"
 		form.Help = "Your Moonbeam moves up to 60 feet, and a creature that it moves onto saves at once. The beam is a Cylinder with a 5-foot radius. Edda keeps no map, so say who stands in it then."
@@ -234,6 +255,10 @@ func (b *sceneBuilder) areaMove(spell srd521.CohortSpell) (*SceneForm, error) {
 			form.Fields[i].Value = idStrings(now.Area.Bright)
 		case fieldDim:
 			form.Fields[i].Value = idStrings(now.Area.Dim)
+		case fieldHealed:
+			if ok {
+				form.Fields[i].Value = idStrings(now.Area.Healed)
+			}
 		}
 	}
 	move, _ := srd521.AreaMoveOf(spell.ID)
@@ -307,7 +332,7 @@ func AreaLight(stats []byte, location *uuid.UUID, now int, id uuid.UUID) (level,
 	if json.Unmarshal(stats, &env) != nil {
 		return "", ""
 	}
-	for _, spell := range []string{srd521.FlamingSphereSpell, srd521.MoonbeamSpell} {
+	for _, spell := range []string{srd521.FlamingSphereSpell, srd521.MoonbeamSpell, srd521.ConjureCelestialSpell} {
 		cast := liveAreaCast(env.Build.Casting, spell, now)
 		if cast == nil {
 			continue
@@ -317,7 +342,7 @@ func AreaLight(stats []byte, location *uuid.UUID, now int, id uuid.UUID) (level,
 		inside := slices.Contains(r.Creatures, id)
 		switch {
 		case !ok:
-		case spell == srd521.FlamingSphereSpell && (inside || slices.Contains(r.Bright, id)):
+		case spell == srd521.FlamingSphereSpell && (inside || slices.Contains(r.Bright, id)), spell == srd521.ConjureCelestialSpell && inside:
 			return combat.LightBright, contract.Label
 		case spell == srd521.FlamingSphereSpell && slices.Contains(r.Dim, id), spell == srd521.MoonbeamSpell && inside:
 			return combat.LightDim, contract.Label

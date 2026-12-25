@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
@@ -33,8 +34,9 @@ func init() {
 }
 
 const (
-	// WeaponPlaceKey, in the caster's stats, says where its Spiritual Weapon was
-	// left: beside the creature it last attacked, in the ScenePose of the time.
+	// WeaponPlaceKey, in the caster's stats, says where its Spiritual Weapon or its
+	// Fey spirit was left: beside the creature it last attacked, in the ScenePose of
+	// the time.
 	WeaponPlaceKey = "srd521_spiritual_weapon"
 	// weaponReachKey holds the owner's answer about whom it can reach now.
 	weaponReachKey     = "srd521_spiritual_weapon_reach"
@@ -44,7 +46,7 @@ const (
 	weaponAttackFeet = 5
 )
 
-// WeaponPlace is the place of a live Spiritual Weapon.
+// WeaponPlace is the place of a live Spiritual Weapon or Fey spirit.
 type WeaponPlace struct {
 	Cast   string    `json:"cast_id"`
 	Target uuid.UUID `json:"target_id"`
@@ -59,10 +61,10 @@ type weaponReach struct {
 	Creatures []uuid.UUID `json:"creature_ids"`
 }
 
-// spiritualWeaponReach lists the creatures the weapon of cast can attack after
-// moving up to 20 feet: the owner's answer, or, while nobody has moved, the
+// strikerReach lists the creatures the weapon or spirit of cast can attack after it
+// has moved: the owner's answer, or, while nobody has moved, the
 // creature it already floats beside. ok is false when somebody has moved since.
-func spiritualWeaponReach(stats []byte, location *uuid.UUID, enc *combat.Encounter, cast string) ([]uuid.UUID, bool) {
+func strikerReach(stats []byte, location *uuid.UUID, enc *combat.Encounter, cast string) ([]uuid.UUID, bool) {
 	var stored struct {
 		Place *WeaponPlace `json:"srd521_spiritual_weapon"`
 		Reach *weaponReach `json:"srd521_spiritual_weapon_reach"`
@@ -103,22 +105,26 @@ func prepareSparedFoes(ctx context.Context, database statedb.DBTX, campaign doma
 	return "", nil
 }
 
-// prepareSpiritualWeapon turns the visible creatures into the ones the weapon
-// can attack. It attacks from beside its target, so cover from the caster
+// prepareStriker turns the visible creatures into the ones a Spiritual Weapon or a
+// Fey spirit can attack. It attacks from beside its target, so cover from the caster
 // doesn't count.
-func prepareSpiritualWeapon(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, plan *CohortPlan, casting *srd521.CastingBuild) (string, error) {
+func prepareStriker(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, plan *CohortPlan, casting *srd521.CastingBuild) (string, error) {
+	striker, _ := srd521.StrikerOf(plan.Spell.ID)
 	if plan.Choice == srd521.CohortRepeat {
 		enc, err := ReadEncounter(ctx, database, campaign.ID)
 		if err != nil {
 			return "", err
 		}
-		reach, ok := spiritualWeaponReach(pc.Stats, pc.CurrentLocationID, enc, casting.Concentration.ID)
+		if reason := usedLater(enc, pc.ID, plan.Spell); reason != "" {
+			return reason, nil
+		}
+		reach, ok := strikerReach(pc.Stats, pc.CurrentLocationID, enc, casting.Concentration.ID)
 		if !ok {
-			return "The GM has to say which creatures your weapon can reach now.", nil
+			return "The GM has to say which creatures your " + striker.Name + " can reach now.", nil
 		}
 		plan.Targets = slices.DeleteFunc(plan.Targets, func(t CohortTarget) bool { return !slices.Contains(reach, t.ID) })
 		if len(plan.Targets) == 0 {
-			return "Your weapon can reach no creature you can see.", nil
+			return "Your " + striker.Name + " can reach no creature you can see.", nil
 		}
 	}
 	for i := range plan.Targets {
@@ -127,9 +133,9 @@ func prepareSpiritualWeapon(ctx context.Context, database statedb.DBTX, campaign
 	return "", nil
 }
 
-// weaponReachForm asks whom a live Spiritual Weapon can reach.
-func (b *sceneBuilder) weaponReachForm() (*SceneForm, error) {
-	if b.build.Casting == nil || b.build.Casting.Concentration == nil || b.build.Casting.Concentration.Spell != srd521.SpiritualWeaponSpell {
+// strikerForm asks whom a live Spiritual Weapon or Fey spirit can reach.
+func (b *sceneBuilder) strikerForm(spell srd521.CohortSpell, striker srd521.ConjuredStriker) (*SceneForm, error) {
+	if b.build.Casting == nil || b.build.Casting.Concentration == nil || b.build.Casting.Concentration.Spell != spell.ID {
 		return nil, nil
 	}
 	cast := b.build.Casting.Concentration.ID
@@ -140,16 +146,20 @@ func (b *sceneBuilder) weaponReachForm() (*SceneForm, error) {
 	options = slices.DeleteFunc(options, func(o SceneOption) bool {
 		return !slices.ContainsFunc(known, func(t CohortTarget) bool { return t.Kind == "creature" && t.ID.String() == o.ID })
 	})
-	now, _ := spiritualWeaponReach(b.pc.Stats, b.pc.CurrentLocationID, b.enc, cast)
-	form := &SceneForm{Title: "Whom your Spiritual Weapon can reach", Help: "The weapon moves up to 20 feet and attacks a creature within 5 feet of it. Edda keeps no map, so say who is close enough to it.",
-		Fields: []SceneField{{ID: fieldInside, Label: "Creatures within 25 feet of the weapon", Kind: SceneMany, Options: options, Value: idStrings(now)}}}
-	return b.settle(form, weaponReachKey, "The GM ruled on whom the Spiritual Weapon can reach.", func(stats []byte) bool {
-		_, ok := spiritualWeaponReach(stats, b.pc.CurrentLocationID, b.enc, cast)
+	now, _ := strikerReach(b.pc.Stats, b.pc.CurrentLocationID, b.enc, cast)
+	what := spell.Label
+	if spell.ID == srd521.ConjureFeySpell {
+		what = "Fey spirit"
+	}
+	form := &SceneForm{Title: "Whom your " + what + " can reach", Help: fmt.Sprintf("The %s %s up to %d feet and attacks a creature within 5 feet of it. Edda keeps no map, so say who is close enough to it.", striker.Name, striker.Moves, striker.Feet),
+		Fields: []SceneField{{ID: fieldInside, Label: fmt.Sprintf("Creatures within %d feet of the %s", striker.Feet+weaponAttackFeet, striker.Name), Kind: SceneMany, Options: options, Value: idStrings(now)}}}
+	return b.settle(form, weaponReachKey, "The GM ruled on whom the "+what+" can reach.", func(stats []byte) bool {
+		_, ok := strikerReach(stats, b.pc.CurrentLocationID, b.enc, cast)
 		return !ok
 	}, func(v SceneAnswers) (any, error) {
 		inside := v.ids(fieldInside)
 		if len(inside) == 0 {
-			return nil, errors.New("Choose at least one creature the weapon can reach.")
+			return nil, errors.New("Choose at least one creature the " + striker.Name + " can reach.")
 		}
 		return weaponReach{Profile: weaponReachProfile, Location: *b.pc.CurrentLocationID, Cast: cast, Pose: ScenePose(b.pc.CurrentLocationID, b.enc), Creatures: inside}, nil
 	}), nil

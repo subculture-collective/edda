@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "supported": 262,
-   "unavailable": 16,
+   "supported": 266,
+   "unavailable": 12,
    "partial": 61
   },
   "mechanic_keys": {
-   "unavailable": 82,
-   "supported": 815,
-   "partial": 223
+   "unavailable": 62,
+   "supported": 837,
+   "partial": 221
   }
  },
  "deduplication": {
@@ -452,7 +452,6 @@
    "F04",
    "F06",
    "F07",
-   "F08",
    "F09",
    "F10",
    "F11"
@@ -680,22 +679,6 @@
    "pages": [
     133,
     138
-   ]
-  },
-  {
-   "item": "F08",
-   "title": "Resolve the summoning and form spells",
-   "scope": "Conjure Celestial, Conjure Fey, Planar Ally, Spiritual Weapon, Giant Insect and Animal Shapes need spell-created creatures or forms. Giant Insect stat blocks come from #184; follow the spell-created creature control of #185.",
-   "records": [
-    "srd-5.2.1:content/spells/conjure-celestial",
-    "srd-5.2.1:content/spells/conjure-fey",
-    "srd-5.2.1:content/spells/planar-ally",
-    "srd-5.2.1:content/spells/giant-insect"
-   ],
-   "pages": [
-    118,
-    135,
-    152
    ]
   },
   {
@@ -1077,9 +1060,9 @@
      "internal/game/animate_objects.go:prepareAnimateObjects",
      "internal/game/summons.go:prepareSummonCommand",
      "internal/engine/animate_objects.go:confirmAnimatedObjects",
-     "internal/engine/animate_objects.go:settleObjects",
+     "internal/engine/animate_objects.go:settleFleeting",
      "internal/combat/dragon.go:Encounter.JoinAlly",
-     "internal/db/campaign_time.go:SettleAnimatedObjects"
+     "internal/db/campaign_time.go:SettleFleeting"
     ],
     "tests": [
      "internal/rules/srd521/animate_objects_test.go:TestAnimatedObjectMatchesTheSource",
@@ -2705,13 +2688,28 @@
     "scaling.per-slot",
     "concentration.source-duration"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "F08",
-     "tracker": 2349
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/conjured_spirits.go:HealingLight",
+     "internal/rules/srd521/moving_areas.go:AreaMoveOf",
+     "internal/game/conjured_spirits.go:sceneBuilder.lightsField",
+     "internal/game/conjured_spirits.go:AreaRuling.Heals",
+     "internal/engine/conjured_spirits.go:shineLights",
+     "internal/engine/conjured_spirits.go:pillarOutcome",
+     "internal/engine/conjured_spirits.go:emanationRun.healingLight"
+    ],
+    "tests": [
+     "internal/rules/srd521/conjured_spirits_test.go:TestConjuredSpiritContracts",
+     "internal/rules/srd521/conjured_spirits_test.go:TestHealingLight"
+    ],
+    "integration": [
+     "internal/handlers/conjured_spirits_integration_test.go:TestIntegrationConjureCelestial",
+     "internal/handlers/conjured_spirits_integration_test.go:TestIntegrationConjureCelestialHealsAtTheEndOfATurn",
+     "internal/handlers/conjured_spirits_integration_test.go:TestIntegrationConjureCelestialOutsideAFight"
+    ]
+   },
+   "status": "supported",
    "source_page": 118
   },
   {
@@ -2765,13 +2763,25 @@
     "scaling.per-slot",
     "concentration.source-duration"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "F08",
-     "tracker": 2349
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/conjured_spirits.go:StrikerOf",
+     "internal/rules/srd521/conjured_spirits.go:UsedLater",
+     "internal/rules/srd521/conjured_spirits.go:strikesAgain",
+     "internal/game/conjured_spirits.go:usedLater",
+     "internal/game/list_spells.go:strikerReach",
+     "internal/game/list_spells.go:sceneBuilder.strikerForm",
+     "internal/engine/conjured_spirits.go:feyFrightens"
+    ],
+    "tests": [
+     "internal/rules/srd521/conjured_spirits_test.go:TestConjuredSpiritContracts"
+    ],
+    "integration": [
+     "internal/handlers/conjured_spirits_integration_test.go:TestIntegrationConjureFey"
+    ]
+   },
+   "status": "supported",
    "source_page": 118
   },
   {
@@ -5526,17 +5536,43 @@
     "scaling.stat-block-spell-level",
     "concentration.source-duration"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 184,
-     "tracker": 2164
-    },
-    {
-     "item": "F08",
-     "tracker": 2349
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/giant_insect.go:NewGiantInsect",
+     "internal/rules/srd521/giant_insect.go:insectRecord",
+     "internal/rules/srd521/giant_insect.go:Summon.InsectAttacks",
+     "internal/rules/srd521/giant_insect.go:ResolveInsectAttack",
+     "internal/game/giant_insect.go:sceneBuilder.insectSpace",
+     "internal/game/giant_insect.go:prepareGiantInsect",
+     "internal/engine/giant_insect.go:confirmGiantInsect",
+     "internal/engine/giant_insect.go:firesWebs",
+     "internal/engine/giant_insect.go:webQuarry",
+     "internal/engine/giant_insect.go:insectAttack",
+     "internal/engine/giant_insect.go:emanationRun.insectSpew",
+     "internal/combat/goliath.go:Encounter.Web",
+     "internal/combat/closing.go:Encounter.InSight",
+     "internal/combat/closing.go:Encounter.InReach",
+     "internal/db/campaign_time.go:SettleFleeting"
+    ],
+    "tests": [
+     "internal/rules/srd521/conjured_spirits_test.go:TestConjuredSpiritContracts",
+     "internal/rules/srd521/conjured_spirits_test.go:TestGiantInsectRecord",
+     "internal/rules/srd521/conjured_spirits_test.go:TestGiantInsectAttacks",
+     "internal/combat/giant_insect_test.go:TestGiantInsectReachesTenFeet",
+     "internal/combat/giant_insect_test.go:TestInSightIsTheNearestFoe",
+     "internal/combat/giant_insect_test.go:TestOnlyAWaspFlies",
+     "internal/combat/giant_insect_test.go:TestAWebLastsToTheSpidersNextTurn"
+    ],
+    "integration": [
+     "internal/handlers/giant_insect_integration_test.go:TestIntegrationGiantInsectInTheStory",
+     "internal/handlers/giant_insect_integration_test.go:TestIntegrationGiantSpiderFights",
+     "internal/handlers/giant_insect_integration_test.go:TestIntegrationGiantCentipedeFights",
+     "internal/handlers/giant_insect_integration_test.go:TestIntegrationGiantInsectsAgainstAFlyingFoe",
+     "internal/handlers/giant_insect_integration_test.go:TestIntegrationStaffCastsGiantInsect"
+    ]
+   },
+   "status": "supported",
    "source_page": 135
   },
   {
@@ -8170,13 +8206,36 @@
     "negotiation.planar-ally-service",
     "cast.ten-minutes"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "F08",
-     "tracker": 2349
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/planar_ally.go:AllyNames",
+     "internal/rules/srd521/planar_ally.go:AllyNamed",
+     "internal/rules/srd521/planar_ally.go:NewHiredAlly",
+     "internal/game/planar_ally.go:sceneBuilder.ally",
+     "internal/game/planar_ally.go:sceneBuilder.bargain",
+     "internal/game/planar_ally.go:prepareAlly",
+     "internal/game/planar_ally.go:JoinCompany",
+     "internal/game/planar_ally.go:SendHome",
+     "internal/engine/planar_ally.go:callAlly",
+     "internal/engine/planar_ally.go:hireAlly",
+     "internal/db/polymorphs.go:SendHome",
+     "internal/db/polymorphs.go:SettlePolymorphs"
+    ],
+    "tests": [
+     "internal/rules/srd521/conjured_spirits_test.go:TestPlanarAlly"
+    ],
+    "integration": [
+     "internal/handlers/planar_ally_integration_test.go:TestIntegrationPlanarAllyComes",
+     "internal/handlers/planar_ally_integration_test.go:TestIntegrationPlanarAllyBargains",
+     "internal/handlers/planar_ally_integration_test.go:TestIntegrationStorytellerPlaysAPlanarAlly",
+     "internal/handlers/planar_ally_integration_test.go:TestIntegrationPlanarAllyServesForNothing",
+     "internal/handlers/planar_ally_integration_test.go:TestIntegrationPlanarAllyDies",
+     "internal/handlers/planar_ally_integration_test.go:TestIntegrationPlanarBindingOnAnAlly",
+     "internal/handlers/planar_ally_integration_test.go:TestIntegrationPlanarAllyInAFight"
+    ]
+   },
+   "status": "supported",
    "source_page": 152
   },
   {
@@ -10309,7 +10368,7 @@
    "evidence": {
     "code": [
      "internal/rules/srd521/list_spells.go:SpiritualWeaponSpell",
-     "internal/engine/list_spells.go:placeSpiritualWeapon"
+     "internal/engine/list_spells.go:placeStriker"
     ],
     "tests": [
      "internal/rules/srd521/list_spells_test.go:TestListSpellDamage",
@@ -11852,13 +11911,11 @@
    ]
   },
   "action.bonus-action-repeat-attack": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "conjure-fey"
    ],
-   "owners": [
-    "F08"
-   ]
+   "owners": []
   },
   "action.bonus-end-transformation": {
    "status": "supported",
@@ -12077,14 +12134,12 @@
    "owners": []
   },
   "area.cylinder-10-radius-40-high": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "conjure-celestial",
     "flame-strike"
    ],
-   "owners": [
-    "F08"
-   ]
+   "owners": []
   },
   "area.cylinder-cloud-60-radius-10-tall": {
    "status": "partial",
@@ -12348,8 +12403,7 @@
     "vampiric-touch"
    ],
    "owners": [
-    "F02",
-    "F08"
+    "F02"
    ]
   },
   "attack.ranged-spell": {
@@ -12727,8 +12781,7 @@
     "F07",
     1605,
     1606,
-    1917,
-    "F08"
+    1917
    ]
   },
   "cast.twelve-hours": {
@@ -13021,13 +13074,11 @@
    "owners": []
   },
   "choice.light-per-creature": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "conjure-celestial"
    ],
-   "owners": [
-    "F08"
-   ]
+   "owners": []
   },
   "choice.magic-mouth-trigger-and-repeat": {
    "status": "supported",
@@ -13660,13 +13711,11 @@
     "F02",
     "F09",
     "F10",
-    "F08",
     "F03",
     944,
     1594,
     1343,
     1344,
-    184,
     "F01",
     1369,
     1370,
@@ -13792,13 +13841,11 @@
    "owners": []
   },
   "condition.conjure-fey-frightened": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "conjure-fey"
    ],
-   "owners": [
-    "F08"
-   ]
+   "owners": []
   },
   "condition.contact-other-plane-incapacitated": {
    "status": "supported",
@@ -13888,14 +13935,11 @@
    "owners": []
   },
   "condition.giant-insect-venomous-spew-poisoned": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "giant-insect"
    ],
-   "owners": [
-    184,
-    "F08"
-   ]
+   "owners": []
   },
   "condition.grappled-spell-save-dc": {
    "status": "supported",
@@ -14347,14 +14391,11 @@
    "owners": []
   },
   "control.giant-insect-verbal-commands": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "giant-insect"
    ],
-   "owners": [
-    184,
-    "F08"
-   ]
+   "owners": []
   },
   "control.levitate-altitude": {
    "status": "supported",
@@ -14549,14 +14590,11 @@
    "owners": []
   },
   "creature.giant-insect-stat-block": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "giant-insect"
    ],
-   "owners": [
-    184,
-    "F08"
-   ]
+   "owners": []
   },
   "creature.natural-plant-becomes-plant-creature": {
    "status": "supported",
@@ -14766,13 +14804,11 @@
    "owners": []
   },
   "damage.conjure-celestial-searing-light": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "conjure-celestial"
    ],
-   "owners": [
-    "F08"
-   ]
+   "owners": []
   },
   "damage.conjure-elemental-initial": {
    "status": "supported",
@@ -14789,13 +14825,11 @@
    "owners": []
   },
   "damage.conjure-fey-psychic": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "conjure-fey"
    ],
-   "owners": [
-    "F08"
-   ]
+   "owners": []
   },
   "damage.conjure-minor-elementals-extra": {
    "status": "partial",
@@ -15059,34 +15093,25 @@
    ]
   },
   "damage.giant-insect-poison-jab-piercing": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "giant-insect"
    ],
-   "owners": [
-    184,
-    "F08"
-   ]
+   "owners": []
   },
   "damage.giant-insect-poison-jab-poison": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "giant-insect"
    ],
-   "owners": [
-    184,
-    "F08"
-   ]
+   "owners": []
   },
   "damage.giant-insect-web-bolt": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "giant-insect"
    ],
-   "owners": [
-    184,
-    "F08"
-   ]
+   "owners": []
   },
   "damage.glyph-explosive-rune": {
    "status": "partial",
@@ -16845,13 +16870,11 @@
    ]
   },
   "healing.conjure-celestial-healing-light": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "conjure-celestial"
    ],
-   "owners": [
-    "F08"
-   ]
+   "owners": []
   },
   "healing.cure-wounds": {
    "status": "supported",
@@ -17215,15 +17238,12 @@
    "owners": []
   },
   "initiative.shared-after-caster": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "animate-objects",
     "giant-insect"
    ],
-   "owners": [
-    184,
-    "F08"
-   ]
+   "owners": []
   },
   "interaction.delayed-blast-bead-touch": {
    "status": "supported",
@@ -17315,13 +17335,11 @@
    "owners": []
   },
   "light.conjure-celestial-bright-light": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "conjure-celestial"
    ],
-   "owners": [
-    "F08"
-   ]
+   "owners": []
   },
   "light.continual-flame": {
    "status": "supported",
@@ -17615,13 +17633,11 @@
    "owners": []
   },
   "movement.conjure-fey-teleport": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "conjure-fey"
    ],
-   "owners": [
-    "F08"
-   ]
+   "owners": []
   },
   "movement.dancing-lights-bonus-action": {
    "status": "supported",
@@ -17839,13 +17855,11 @@
    ]
   },
   "negotiation.planar-ally-service": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "planar-ally"
    ],
-   "owners": [
-    "F08"
-   ]
+   "owners": []
   },
   "object.arcane-hand-ac-20-caster-hit-point-maximum": {
    "status": "supported",
@@ -18854,7 +18868,6 @@
    "owners": [
     "F09",
     "F03",
-    "F08",
     "F02"
    ]
   },
@@ -19556,7 +19569,6 @@
    "owners": [
     "F03",
     "F09",
-    "F08",
     "F10",
     1880,
     "F02"
@@ -19634,14 +19646,11 @@
    ]
   },
   "scaling.stat-block-spell-level": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "giant-insect"
    ],
-   "owners": [
-    184,
-    "F08"
-   ]
+   "owners": []
   },
   "scaling.targets-per-slot": {
    "status": "partial",
@@ -20100,13 +20109,11 @@
    "owners": []
   },
   "summon.fey-spirit-medium": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "conjure-fey"
    ],
-   "owners": [
-    "F08"
-   ]
+   "owners": []
   },
   "summon.find-familiar": {
    "status": "supported",
@@ -20140,14 +20147,11 @@
    ]
   },
   "summon.giant-insect": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "giant-insect"
    ],
-   "owners": [
-    184,
-    "F08"
-   ]
+   "owners": []
   },
   "summon.guardian-of-faith-guardian": {
    "status": "supported",
@@ -20189,22 +20193,18 @@
    ]
   },
   "summon.pillar-of-light": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "conjure-celestial"
    ],
-   "owners": [
-    "F08"
-   ]
+   "owners": []
   },
   "summon.planar-ally": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "planar-ally"
    ],
-   "owners": [
-    "F08"
-   ]
+   "owners": []
   },
   "summon.spectral-pack-large": {
    "status": "supported",

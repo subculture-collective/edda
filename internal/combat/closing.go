@@ -3,6 +3,7 @@ package combat
 import (
 	"slices"
 
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
 )
 
@@ -61,7 +62,42 @@ func (e *Encounter) setDistance(a *EncounterActor, feet int) {
 	a.Foe = &facts
 }
 
-// way is how far ally a has to go to stand within 5 feet of foe, or -1 when it can't:
+// reach is how near ally a goes to a foe to attack it.
+func reach(a *EncounterActor) int {
+	if a.Foe != nil && a.Foe.Summon != nil && a.Foe.Summon.Insect() {
+		return srd521.InsectJabFeet
+	}
+	return 5
+}
+
+// InReach reports two creatures of a fight within feet of each other, on the line or by a
+// ruling.
+func (e *Encounter) InReach(a, b uuid.UUID, feet int) bool {
+	if e.Parted(a, b) || e.shelled(a, b) {
+		return false
+	}
+	along := e.gap(a, b)
+	return e.within5(a, b) || along >= 0 && max(along, e.rise(a, b)) <= feet
+}
+
+// InSight is the nearest foe within feet of an ally that the ally can see, with nothing
+// between them, or the first of several in initiative order. It is nil without one.
+func (e *Encounter) InSight(ally uuid.UUID, feet int) *EncounterActor {
+	var nearest *EncounterActor
+	least := 0
+	for i := range e.Actors {
+		foe := &e.Actors[i]
+		away := max(e.gap(ally, foe.ID), e.rise(ally, foe.ID))
+		if !e.standing(foe.ID) || e.gap(ally, foe.ID) < 0 || away > feet || nearest != nil && away >= least ||
+			e.Parted(ally, foe.ID) || e.shelled(ally, foe.ID) || !e.CanSee(ally, foe.ID) {
+			continue
+		}
+		nearest, least = foe, away
+	}
+	return nearest
+}
+
+// way is how far ally a has to go to have foe within its reach, or -1 when it can't:
 // it can't see the foe, something stands between them, the foe frightens it, or one of
 // them is up in the air and the ally doesn't fly.
 func (e *Encounter) way(a *EncounterActor, foe EncounterActor) int {
@@ -74,11 +110,11 @@ func (e *Encounter) way(a *EncounterActor, foe EncounterActor) int {
 		e.conditionsOf(*a).CanApproach(foe.ID.String()) != "" {
 		return -1
 	}
-	rise := e.rise(a.ID, foe.ID)
-	if rise > 5 && !e.flies(a) || e.adrift(a) != "" {
+	rise, near := e.rise(a.ID, foe.ID), reach(a)
+	if rise > near && !e.flies(a) || e.adrift(a) != "" {
 		return -1
 	}
-	return max(0, (feet-5+4)/5*5, rise-5)
+	return max(0, (feet-near+4)/5*5, rise-near)
 }
 
 // Quarry is the foe that an ally with nobody to fight beside it goes to, and how far that
@@ -116,7 +152,7 @@ func (e *Encounter) CanReach(ally uuid.UUID) bool {
 type Closing struct {
 	// Foe is the quarry, or nil when there is none that the ally can go to.
 	Foe *EncounterActor
-	// Feet is how far the ally went, and Beside says it stands within 5 feet now.
+	// Feet is how far the ally went, and Beside says it has the foe within its reach now.
 	Feet   int
 	Beside bool
 	// Dashed says it took the Dash action for it.
@@ -157,7 +193,7 @@ func (e *Encounter) CloseIn(dash bool) Closing {
 	if went.Feet > 0 {
 		e.leave(a.ID)
 	}
-	if went.Beside = went.Feet == feet; went.Beside {
+	if went.Beside = went.Feet == feet; went.Beside && e.gap(a.ID, foe.ID) <= 5 {
 		a.Beside = foe.ID
 	}
 	return went

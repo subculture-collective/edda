@@ -248,7 +248,7 @@ func storyChoiceRequired(id string) bool { return len(storyChoices(id)) > 0 }
 
 // Lasts reports a spell whose effect goes on after the casting.
 func (s StorySpell) Lasts() bool {
-	return s.Seconds > 0 || s.Dispelled || s.Concentration > 0 || s.ID == CreationSpell || s.Stays
+	return s.Seconds > 0 || s.Dispelled || s.Concentration > 0 || s.ID == CreationSpell || s.Stays || s.Serves
 }
 
 // Span is how long a casting with choice at slot lasts in seconds, extended by
@@ -284,8 +284,11 @@ func (s StorySpell) AsksFor(choice string) string {
 	if s.ID == CloneSpell && cloneUse(choice) {
 		return cloneAsks(choice)
 	}
-	if choice == StoryOrder {
+	switch choice {
+	case StoryOrder:
 		return "What you order it to do now"
+	case StoryBargain:
+		return "The service you ask it for"
 	}
 	return s.Asks
 }
@@ -306,6 +309,9 @@ func (s StorySpell) CheckFor(choice string, slot int) string {
 	}
 	if s.Lift {
 		return liftCheck(s.ID, choice)
+	}
+	if choice == StoryBargain {
+		return allyAgrees
 	}
 	return s.Check
 }
@@ -416,7 +422,7 @@ func (s StorySpell) Uses(hidden bool) []SpellChoice {
 		out = append(out, cloneUses()...)
 	case ShapechangeSpell, AnimalShapesSpell:
 		out = append(out, shapeUses(s.ID)...)
-	case PlanarBindingSpell, SimulacrumSpell:
+	case PlanarBindingSpell, SimulacrumSpell, PlanarAllySpell:
 		out = append(out, servesUses(s.ID)...)
 	}
 	// A caster dismisses a spell with a time span; what Awaken did stays, and

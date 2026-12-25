@@ -198,7 +198,7 @@ var (
 		StaffOfFrostID: castingStaff("turns to water and is gone", itemSpell{id: ConeOfColdSpell, cost: 5}, itemSpell{id: FogCloudSpell, cost: 1}, itemSpell{id: IceStormSpell, cost: 4}, itemSpell{id: WallOfIceSpell, cost: 4}).resisting("cold"),
 		StaffOfHealingID: {recharge: recharge{max: 10, die: 6, plus: 4}, staff: true, classes: []string{"bard", "cleric", "druid"}, ends: "vanishes in a flash of light, lost forever",
 			spells: []itemSpell{{id: CureWoundsSpell, cost: 1, most: 4}, {id: LesserRestoration, cost: 2}, {id: MassCureWoundsSpell, cost: 5}}},
-		StaffOfInsectsID: castingStaff("is consumed by a swarm of insects, which then disperses", itemSpell{id: InsectPlagueSpell, cost: 5}),
+		StaffOfInsectsID: castingStaff("is consumed by a swarm of insects, which then disperses", itemSpell{id: GiantInsectSpell, cost: 4}, itemSpell{id: InsectPlagueSpell, cost: 5}),
 		StaffOfCharmingID: {recharge: recharge{max: 10, die: 8, plus: 2}, staff: true, classes: staffClasses, ends: "crumbles to dust and is gone",
 			spells: []itemSpell{{id: CharmPersonSpell, cost: 1}, {id: CommandSpell, cost: 1}, {id: ComprehendLanguagesSpell, cost: 1}}},
 		StaffOfWoodlandsID: {recharge: recharge{max: 6, die: 6}, staff: true, weapon: 2, held: wornEffect{spellAttack: 2}, classes: []string{"druid"}, ends: "loses its magic and is an ordinary Quarterstaff", plain: true,

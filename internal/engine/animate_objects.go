@@ -2,7 +2,6 @@ package engine
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -31,30 +30,20 @@ func confirmAnimatedObjects(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID
 		if err != nil {
 			return ErrActionRefresh
 		}
-		bond, err := json.Marshal(summon)
-		if err != nil {
-			return err
-		}
-		facts, err := game.SummonTargetFacts(pc.ID, game.CohortTarget{Distance: o.Feet, Cover: "none"}, nil)
-		if err != nil {
-			return err
-		}
 		name := "Animated " + o.Name
 		if names[name]++; names[name] > 1 {
 			name = fmt.Sprintf("%s (%d)", name, names[name])
 		}
-		hp, id := m.HP.Average, uuid.Nil
-		if err := tx.QueryRow(ctx, `INSERT INTO npcs(campaign_id,name,hp,location_id,properties) VALUES($1,$2,$3,$4,jsonb_build_object('`+srd521.SummonKey+`',$5::jsonb,'srd521_target',$6::jsonb)) RETURNING id`, campaignID, name, hp, *pc.CurrentLocationID, bond, facts).Scan(&id); err != nil {
+		hp := m.HP.Average
+		id, err := placeSummon(ctx, tx, campaignID, pc, name, hp, o.Feet, summon)
+		if err != nil {
 			return err
 		}
 		ids = append(ids, id)
-		feet, sight := o.Feet, true
-		joining = append(joining, combat.EncounterActor{ID: id, Name: name, Ally: true, HP: hp, MaxHP: hp, Speed: m.Speeds["walk"], Size: o.Kind,
-			Foe: &combat.FoeFacts{Summon: &summon, Space: &combat.Space{DistanceFeet: &feet, LineOfSight: &sight, Cover: "none", Revision: summon.CastID}}})
+		joining = append(joining, summonedActor(id, name, hp, m.Speeds["walk"], o.Kind, o.Feet, summon))
 		r.Results = append(r.Results, srd521.CohortResult{TargetID: id.String(), Target: name, Outcome: fmt.Sprintf("comes to life %d feet from you with AC %d and %d Hit Points", o.Feet, m.AC, hp), HPAfter: &hp})
 	}
-	// The player saw them come to life: the rows are known to the scene.
-	if _, err := tx.Exec(ctx, `INSERT INTO session_logs(campaign_id,turn_number,player_input,input_type,llm_response,npcs_involved) SELECT $1,COALESCE(MAX(turn_number),0)+1,'Animate Objects','game_action','Objects come to life.',$2::uuid[] FROM session_logs WHERE campaign_id=$1`, campaignID, ids); err != nil {
+	if err := logSummoned(ctx, tx, campaignID, "Animate Objects", "Objects come to life.", ids...); err != nil {
 		return err
 	}
 	if activeEncounter(encounter) {
@@ -65,45 +54,55 @@ func confirmAnimatedObjects(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID
 	return nil
 }
 
-// settleObjects turns the objects Animate Objects no longer holds back into
-// ordinary ones: those at 0 Hit Points, and all of a cast whose Concentration or
-// minute is over. In an encounter each keeps its place in the turn order at 0 Hit
-// Points, where it does nothing. The note says what became of them.
-func settleObjects(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter) (string, error) {
+// settleFleeting turns the objects Animate Objects no longer holds back into
+// ordinary ones, and has giant insects disappear: those at 0 Hit Points, and all of a cast
+// whose Concentration or time is over. An ally of Planar Ally whose service is over has gone
+// home. In an encounter each keeps its place in the turn order at 0 Hit Points, where it
+// does nothing. The note says what became of them.
+func settleFleeting(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter) (string, error) {
 	now, err := damageClock(ctx, tx, campaignID, encounter)
 	if err != nil {
 		return "", err
 	}
-	reverted, err := db.SettleAnimatedObjects(ctx, tx, campaignID, now)
+	gone, err := db.SettleFleeting(ctx, tx, campaignID, now)
 	if err != nil {
 		return "", err
 	}
 	if activeEncounter(encounter) {
 		// The clock may have ended some before the encounter heard of it.
 		for _, a := range encounter.Allies() {
-			if a.HP <= 0 || a.Foe == nil || a.Foe.Summon == nil || !a.Foe.Summon.Animated() {
+			if a.HP <= 0 || a.Foe == nil || a.Foe.Summon == nil || !a.Foe.Summon.Fleeting() && !a.Foe.Summon.Hired() {
 				continue
 			}
-			var alive bool
-			if err := tx.QueryRow(ctx, `SELECT alive FROM npcs WHERE id=$1 AND campaign_id=$2`, a.ID, campaignID).Scan(&alive); err != nil {
+			// An ally that goes home lives on. It has lost its bond.
+			var serves bool
+			if err := tx.QueryRow(ctx, `SELECT alive AND properties ? '`+srd521.SummonKey+`' FROM npcs WHERE id=$1 AND campaign_id=$2`, a.ID, campaignID).Scan(&serves); err != nil {
 				return "", err
 			}
-			if alive {
+			if serves {
 				continue
 			}
 			encounter.SetHP(a.ID, 0)
-			if !slices.ContainsFunc(reverted, func(o db.RevertedObject) bool { return o.ID == a.ID }) {
-				reverted = append(reverted, db.RevertedObject{ID: a.ID, Name: a.Name})
+			if !slices.ContainsFunc(gone, func(o db.GoneSummon) bool { return o.ID == a.ID }) {
+				gone = append(gone, db.GoneSummon{ID: a.ID, Name: a.Name, Source: a.Foe.Summon.Source})
 			}
 		}
 	}
-	return revertedNote(reverted), nil
+	return goneNote(gone), nil
 }
 
-// revertedNote says which objects are ordinary ones again.
-func revertedNote(reverted []db.RevertedObject) string {
+// goneNote says which objects are ordinary ones again, and which insects and allies are gone.
+func goneNote(gone []db.GoneSummon) string {
 	var whole, notes []string
-	for _, o := range reverted {
+	for _, o := range gone {
+		if o.Source == srd521.GiantInsectSpell {
+			notes = append(notes, o.Name+" disappears.")
+			continue
+		}
+		if o.Source == srd521.PlanarAllySpell {
+			notes = append(notes, o.Name+" goes back to its home plane.")
+			continue
+		}
 		if o.Damage > 0 {
 			notes = append(notes, fmt.Sprintf("%s is an ordinary object again, and takes the %d damage that was left.", o.Name, o.Damage))
 			continue

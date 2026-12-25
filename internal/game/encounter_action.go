@@ -1155,7 +1155,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				p.Options = append(p.Options, fmt.Sprintf("%s fights on your side: it shares your Initiative and takes its turn right after yours. It follows your last command (a Bonus Action on your turn) or, with none, takes the Dodge action.", ally.Name))
 				continue
 			}
-			if ally.Summon != nil && ally.Summon.Transformed() {
+			if ally.Summon != nil && (ally.Summon.Transformed() || ally.Summon.Insect()) {
 				p.Options = append(p.Options, fmt.Sprintf("%s fights on your side: it shares your Initiative and takes its turn right after yours. It follows your last spoken order (no action, on your turn) or, with none, takes the Dodge action.", ally.Name))
 				continue
 			}

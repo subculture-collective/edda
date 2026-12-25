@@ -285,6 +285,9 @@ type EncounterActor struct {
 	// Speed until the start of its next turn. LargeForm marks a player in Large
 	// Form (goliath.go).
 	ChilledBy uuid.UUID `json:"chilled_by,omitzero"`
+	// WebbedBy is the giant spider whose Web Bolt leaves the actor with a Speed of 0
+	// until the start of the spider's next turn.
+	WebbedBy  uuid.UUID `json:"webbed_by,omitzero"`
 	LargeForm bool      `json:"large_form,omitempty"`
 	// Hidden is the player's Hide state: the DC to find it (hide.go).
 	Hidden *HideState `json:"hidden,omitempty"`
@@ -397,6 +400,9 @@ type TurnBudget struct {
 	SpellSlotSpent bool `json:"spell_slot_spent,omitempty"`
 	// LeveledCast records an actual level 1+ cast, including slot-free items.
 	LeveledCast bool `json:"leveled_cast,omitempty"`
+	// LaterUse is the spell cast on this turn that its caster can use again only on
+	// later turns, or "".
+	LaterUse string `json:"later_use,omitempty"`
 	// Quickened says the actor used Quickened Spell this turn: no level 1 or
 	// higher spell follows on it.
 	Quickened      bool `json:"quickened,omitempty"`
@@ -2126,7 +2132,7 @@ func actorSpeed(actor EncounterActor) int {
 	if actor.HasteSpell {
 		speed *= 2
 	}
-	if actor.Lethargic || actor.Dancing || actor.HasFromSource(srd521.ConditionCharmed, srd521.SourceID(srd521.IrresistibleDanceSpell)) {
+	if actor.WebbedBy != uuid.Nil && !actor.FreeMovement || actor.Lethargic || actor.Dancing || actor.HasFromSource(srd521.ConditionCharmed, srd521.SourceID(srd521.IrresistibleDanceSpell)) {
 		speed = 0
 	}
 	return speed

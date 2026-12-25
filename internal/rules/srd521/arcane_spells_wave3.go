@@ -142,7 +142,7 @@ func IsDivination(id string) bool {
 
 // IsRepeatSpell reports a spell with a repeat action while it is live.
 func IsRepeatSpell(id string) bool {
-	return id == VampiricTouchSpell || id == SunbeamSpell || id == FlameBladeSpell || id == DragonsBreathSpell || id == CallLightningSpell || id == SpiritualWeaponSpell || id == HeatMetalSpell
+	return id == VampiricTouchSpell || id == SunbeamSpell || id == FlameBladeSpell || id == DragonsBreathSpell || id == CallLightningSpell || strikesAgain(id)
 }
 
 // arcaneWave3Choices are the third wave's explicit options.

@@ -107,6 +107,9 @@ func prepareHeatMetal(ctx context.Context, database statedb.DBTX, campaign domai
 	}
 	plan.MaxTargets = 1
 	repeat := plan.Choice == srd521.CohortRepeat
+	if reason := usedLater(encounter, pc.ID, plan.Spell); repeat && reason != "" {
+		return reason, nil
+	}
 	// The cast needs sight of the object; dealing the damage again only range.
 	if !repeat && !sees {
 		return "", nil

@@ -2,8 +2,8 @@
 
 A summoned creature is a creature a spell made. It is bound to its caster and
 to the cast that made it, fights on the caster's side, and keeps the stat block
-the spell names. Animate Dead, Animate Objects, Create Undead, Find Familiar, Find Steed
-and Finger of Death make them. SRD 5.2.1 PDF pp. 108-109, 121-122, 130, 131, 287-288, 300, 309, 316, 325-326, 341, 343-344 and
+the spell names. Animate Dead, Animate Objects, Create Undead, Find Familiar, Find Steed,
+Finger of Death and Giant Insect make them. SRD 5.2.1 PDF pp. 108-109, 121-122, 130, 131, 287-288, 300, 309, 316, 325-326, 341, 343-344 and
 345-364, adapted; see the
 [source pin and attribution](srd-5.2.1-conformance.md).
 
@@ -178,6 +178,38 @@ carrying something, belong to the story.
 Tests: `animate_objects_test.go` in `internal/rules/srd521` and `internal/engine`,
 `join_test.go` in `internal/combat` and `animate_objects_integration_test.go`.
 
+## Giant Insect
+
+- Cohort spell `giant-insect`: level 4, for the Druid (#2349 F08). An action, 60 feet, V, S,
+  Concentration up to 10 minutes. The choice is `centipede`, `spider` or `wasp`. The
+  [Staff of Swarming Insects](item-activation.md) casts it too.
+- **The space.** The storyteller or the GM says where the Large insect appears. In a fight it joins
+  right after the caster.
+- **Stat block** (SRD 5.2.1 PDF p. 136). AC 11 + the spell's level. 30 Hit Points, and 10 more for
+  each level above 4. Speed and Climb Speed 40 feet, and a wasp also has a Fly Speed of 40 feet.
+- **Orders.** `combat-command-undead` with entry `giant-insect:attack` or `giant-insect:dodge` is a
+  spoken order within 60 feet. It costs no action. Without an order the insect takes the Dodge
+  action.
+- **Attacks.** Half as many as the spell's level, rounded down, with the caster's spell attack
+  modifier. Poison Jab reaches 10 feet: 1d6 + 3 + the spell's level Piercing damage and 1d4 Poison
+  damage. A spider stays where it is while it sees a foe within 60 feet, and fires Web Bolts at one
+  out of its reach: 1d10 + 3 + the spell's level Bludgeoning damage, and the target's Speed is 0
+  until the start of the spider's next turn. A web brings down a creature that flies.
+- **Venomous Spew.** A centipede uses its Bonus Action after its attacks on the foe it struck, or on
+  the nearest one within 10 feet. A foe that fails a Constitution save against the caster's spell
+  save DC is Poisoned until the start of the centipede's next turn.
+- **How it ends.** The insect disappears at 0 Hit Points, and when the Concentration or the time
+  ends. In a fight it keeps its place in the turn order at 0 Hit Points and does nothing. What it did
+  to a foe still ends when its next turn would have started.
+
+Limits: the SRD names no distance for an order, so 60 feet is Edda's choice. When its target drops,
+the insect makes no more attacks on that turn. Spider Climb has no effect of its own, because Edda
+keeps no map.
+
+Code: `giant_insect.go` in `internal/rules/srd521`, `internal/game` and `internal/engine`, and
+`closing.go` in `internal/combat`. Tests: `conjured_spirits_test.go` in `internal/rules/srd521`,
+`giant_insect_test.go` in `internal/combat` and `giant_insect_integration_test.go`.
+
 ## True Polymorph (#1641)
 
 - An object that [True Polymorph](spell-cohort.md#true-polymorph) turns into a creature gets an
@@ -198,28 +230,30 @@ attacks that an ally of its stat block can make, which leaves out ranged attacks
 Tests: `true_polymorph_test.go` in `internal/rules/srd521` and
 `true_polymorph_integration_test.go`.
 
-## Planar Binding and Simulacrum
+## Planar Ally, Planar Binding and Simulacrum
 
-- A creature that [Planar Binding or Simulacrum](spell-cohort.md#planar-binding-and-simulacrum)
+- A creature that [Planar Ally](spell-cohort.md#planar-ally),
+  [Planar Binding or Simulacrum](spell-cohort.md#planar-binding-and-simulacrum)
   puts in a caster's service has a summon record with that spell as its `source` and the casting
-  as its `cast_id`. `controlled_until` is the end of a binding, and 0 for a simulacrum. `max_hp` is
-  a simulacrum's Hit Point maximum.
-- **Turns.** A bound creature rolls its own Initiative. A simulacrum acts right after its caster.
-  Without an order both take the Dodge action.
-- **Orders.** `combat-command-undead` with entry `planar-binding:attack`, `planar-binding:dodge`,
-  `simulacrum:attack` or `simulacrum:dodge` is a spoken order within 60 feet. It costs no action.
+  as its `cast_id`. `controlled_until` is the end of a binding or of an ally's service, and 0 for a
+  simulacrum. `max_hp` is a simulacrum's Hit Point maximum. An ally gets the record when it agrees
+  to a service.
+- **Turns.** An ally and a bound creature roll their own Initiative. A simulacrum acts right after
+  its caster. Without an order all three take the Dodge action.
+- **Orders.** `combat-command-undead` with the spell and `attack` or `dodge`, such as
+  `planar-ally:attack`, is a spoken order within 60 feet. It costs no action.
 - **`stays`** in the record keeps a servant where it is when its caster goes elsewhere. Every other
   summoned creature goes along, whether the storyteller moves the caster or the player travels from
   the character sheet.
 - **How it ends.** A simulacrum melts at 0 Hit Points. Its row stays without a location, marked
   `srd521_reverted_object`. A bound creature loses its summon record and is an ordinary creature of
-  the scene.
+  the scene. An ally goes home: it loses its record and its location, and lives on.
 
 Limits: the SRD names no distance for an order, so 60 feet is Edda's choice. A servant makes the
 attacks that an ally of its stat block can make, which leaves out ranged attacks.
 
-Tests: `service_spells_test.go` in `internal/rules/srd521` and
-`service_spells_integration_test.go`.
+Tests: `service_spells_test.go` and `conjured_spirits_test.go` in `internal/rules/srd521`,
+`service_spells_integration_test.go` and `planar_ally_integration_test.go`.
 
 ## Small creatures (#1648-#1673, #1675-#1677)
 
@@ -376,7 +410,9 @@ uses it: no offered form forces a saving throw.
 - The TUI has no command entry for a familiar's attack. The web offers it to a Warlock with
   the invocation. Both command raised undead and animated objects: the web's action list,
   and `/fight animate-dead attack|dodge`, `/fight create-undead attack|dodge`,
-  `/fight animate-objects attack|dodge` and `/fight true-polymorph attack|dodge`.
+  `/fight animate-objects attack|dodge`, `/fight giant-insect attack|dodge`,
+  `/fight true-polymorph attack|dodge`, `/fight planar-ally attack|dodge`,
+  `/fight planar-binding attack|dodge` and `/fight simulacrum attack|dodge`.
 
 ## Offline spell-created creature catalogue (#184)
 

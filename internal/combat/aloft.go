@@ -150,6 +150,10 @@ func (e *Encounter) flies(a *EncounterActor) bool {
 		m, err := block.Record()
 		return err == nil && m.Speeds["fly"] > 0
 	}
+	if a.Foe != nil && a.Foe.Summon != nil {
+		m, err := a.Foe.Summon.Record()
+		return err == nil && m.Speeds["fly"] > 0
+	}
 	return false
 }
 

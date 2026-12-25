@@ -261,6 +261,12 @@ func useStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.Play
 		return springInFight(ctx, tx, campaign, pc.ID, *pc.CurrentLocationID, *m, plan.Story.Spring, encounter, r, dice)
 	case srd521.StoryEnd:
 		outcome = "is over" + about
+		if err := game.SendHome(ctx, tx, campaign, *m); err != nil {
+			return err
+		}
+		if m.Spell == srd521.PlanarAllySpell {
+			outcome = m.Servant.Name + " goes back to its home plane"
+		}
 		if m.Ward != nil {
 			endWardInFight(encounter, m.Cast)
 			if err := game.EndWardHolds(ctx, tx, campaign, m.Cast, m.Held); err != nil {
@@ -324,8 +330,8 @@ func useStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.Play
 		return useClone(ctx, tx, campaign, pc, plan.Choice, live, i, encounter, r)
 	case srd521.StoryHound, srd521.StoryImage:
 		outcome = directs(plan, target, encounter)
-	case srd521.StoryOrder, srd521.StoryRepair:
-		one, err := useServant(ctx, tx, campaign, pc, plan.Story, plan.Choice, m)
+	case srd521.StoryOrder, srd521.StoryRepair, srd521.StoryBargain:
+		one, err := useServant(ctx, tx, campaign, pc, plan.Story, plan.Choice, m, r.TimeAfter)
 		if err != nil {
 			return err
 		}
