@@ -69,11 +69,13 @@ func (s Summon) Animated() bool { return s.Source == AnimateObjectsSpell }
 
 // Commanded reports a creature its caster commands, with a Bonus Action or a word, and
 // that takes the Dodge action without a command.
-func (s Summon) Commanded() bool { return s.Raised() || s.Animated() || s.Transformed() }
+func (s Summon) Commanded() bool { return s.Raised() || s.Animated() || s.Transformed() || s.Serves() }
 
 // SharesInitiative reports a creature that acts on its caster's Initiative
 // count, right after the caster.
-func (s Summon) SharesInitiative() bool { return s.Steed() || s.Animated() || s.Transformed() }
+func (s Summon) SharesInitiative() bool {
+	return s.Steed() || s.Animated() || s.Transformed() || s.Copied()
+}
 
 // animatedObjectRecord is the Animated Object at the bond's size.
 func animatedObjectRecord(s Summon) (Monster, error) {

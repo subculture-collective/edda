@@ -39,7 +39,7 @@ func storyRecords(t *testing.T) map[string]SpellRecord {
 
 func TestStorySpellContractsMatchTheSource(t *testing.T) {
 	records := storyRecords(t)
-	casting := map[string]string{CastingAction: "action", CastingMinute: "1-minute", CastingTenMinutes: "10-minutes", CastingHour: "1-hour", CastingEightHours: "8-hours"}
+	casting := map[string]string{CastingAction: "action", CastingMinute: "1-minute", CastingTenMinutes: "10-minutes", CastingHour: "1-hour", CastingEightHours: "8-hours", CastingTwelveHours: "12-hours"}
 	for _, id := range StorySpellIDs() {
 		s, _ := StorySpellByID(id)
 		r, ok := records[id]
@@ -81,10 +81,11 @@ func TestStorySpellContractsMatchTheSource(t *testing.T) {
 		}
 		// What a ward does depends on what it holds, a wall and its question on its
 		// shape, what Control Water needs on its effect, and two of the barriers, the
-		// lift spells and Clone on how they are cast. A shape spell asks who becomes what,
+		// lift spells and Clone on how they are cast. A service has its texts in
+		// servesEffect. A shape spell asks who becomes what,
 		// and True Polymorph's effect depends on the answer.
 		asks := s.Asks != ""
-		if (s.Effect == "") != (s.Ward || s.Wall || s.Lift || s.Stays || s.Barrier && s.ID != AntilifeShellSpell || s.ID == TruePolymorphSpell) || asks != (s.Check != "" || s.Wall || s.Lift || s.Shape || s.ID == ControlWaterSpell) {
+		if (s.Effect == "") != (s.Ward || s.Wall || s.Lift || s.Stays || s.Serves || s.Barrier && s.ID != AntilifeShellSpell || s.ID == TruePolymorphSpell) || asks != (s.Check != "" || s.Wall || s.Lift || s.Shape || s.ID == ControlWaterSpell) {
 			t.Errorf("%s doesn't say what it does or asks", id)
 		}
 	}

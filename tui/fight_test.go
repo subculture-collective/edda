@@ -104,6 +104,8 @@ func TestTUIFight(t *testing.T) {
 		"/fight animate-dead attack":                      {Kind: combat.EncounterCommandUndead, EntryID: "attack"},
 		"/fight create-undead dodge":                      {Kind: combat.EncounterCommandUndead, EntryID: "create-undead:dodge"},
 		"/fight finger-of-death attack":                   {Kind: combat.EncounterCommandUndead, EntryID: "finger-of-death:attack"},
+		"/fight simulacrum attack":                        {Kind: combat.EncounterCommandUndead, EntryID: "simulacrum:attack"},
+		"/fight planar-binding dodge":                     {Kind: combat.EncounterCommandUndead, EntryID: "planar-binding:dodge"},
 		"/fight true-polymorph dodge":                     {Kind: combat.EncounterCommandUndead, EntryID: "true-polymorph:dodge"},
 		"/fight animate-objects attack":                   {Kind: combat.EncounterCommandUndead, EntryID: "animate-objects:attack"},
 		"/fight nimble hide":                              {Kind: combat.EncounterHide, EntryID: "cunning-action"},

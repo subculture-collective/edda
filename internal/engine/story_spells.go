@@ -149,6 +149,16 @@ func confirmStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 			return err
 		}
 	}
+	if spell.Serves {
+		one, err := castService(ctx, tx, campaign, pc, story, first, &cast, dc, encounter, dice)
+		if err != nil {
+			return err
+		}
+		if raised = append(raised, one); cast.Servant == nil {
+			r.Results = append(r.Results, raised...)
+			return nil
+		}
+	}
 	outcome := storySaid(cast) + spell.EffectFor(cast.Choice, slot)
 	if cast.Clone != nil {
 		outcome = "a clone of " + cast.Clone.Name + ". " + outcome
@@ -314,6 +324,13 @@ func useStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.Play
 		return useClone(ctx, tx, campaign, pc, plan.Choice, live, i, encounter, r)
 	case srd521.StoryHound, srd521.StoryImage:
 		outcome = directs(plan, target, encounter)
+	case srd521.StoryOrder, srd521.StoryRepair:
+		one, err := useServant(ctx, tx, campaign, pc, plan.Story, plan.Choice, m)
+		if err != nil {
+			return err
+		}
+		r.Results = append(r.Results, one)
+		return game.SaveStoryMagic(ctx, tx, campaign, pc.ID, live)
 	case srd521.StoryShift:
 		shifted, err := shiftShapes(ctx, tx, campaign, pc, build, plan.Story.Shapes, m, encounter, r.TimeAfter)
 		if err != nil {

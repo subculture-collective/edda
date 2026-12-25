@@ -23,6 +23,9 @@ func LayOnHandsTargetOf(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet,
 			return srd521.LayOnHandsTarget{ID: pc.ID.String(), Self: true, HP: sheet.HP.Value, MaxHP: sheet.MaxHP.Value, Conditions: actor.Conditions.Clone()}, true
 		case actor.Ally && actor.ID == id && actor.HP > 0:
 			target := srd521.LayOnHandsTarget{ID: id.String(), HP: actor.HP, MaxHP: actor.MaxHP, Conditions: actor.Conditions.Clone()}
+			if encounter.HealingBlocked(id) {
+				target.MaxHP = target.HP
+			}
 			if d := encounter.DistanceTo(id); d >= 0 {
 				target.DistanceFeet = &d
 			}

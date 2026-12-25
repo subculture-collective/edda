@@ -1479,6 +1479,10 @@ func healCohortTarget(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, t ga
 	active := encounter != nil && encounter.Status == "active"
 	// Another creature's Hit Points stay private.
 	if t.Kind == "creature" {
+		if copied, err := isSimulacrum(ctx, tx, campaignID, t); err != nil || copied {
+			entry.Outcome = onlyRepaired
+			return entry, err
+		}
 		if encounter.HealingBlocked(t.ID) {
 			entry.Outcome = "can't regain Hit Points until the end of the caster's next turn"
 			return entry, nil
@@ -1588,12 +1592,12 @@ func healSpellRecipients(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 		if err != nil {
 			return err
 		}
-		if beacon != "" {
+		if beacon != "" && entry.Outcome != onlyRepaired {
 			entry.Outcome += "; Beacon of Hope gives the maximum"
 		}
 		restored := entry.HPAfter != nil && entry.HPBefore != nil && *entry.HPAfter > *entry.HPBefore
 		if t.Kind == "creature" {
-			restored = t.HP < t.MaxHP && !encounter.HealingBlocked(t.ID)
+			restored = t.HP < t.MaxHP && !encounter.HealingBlocked(t.ID) && entry.Outcome != onlyRepaired
 		}
 		if extra > 0 && restored {
 			entry.Outcome += fmt.Sprintf("; Disciple of Life adds %d", extra)

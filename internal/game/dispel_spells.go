@@ -29,8 +29,9 @@ type OngoingSpell struct {
 	Level  int
 	// Fight says the encounter keeps it.
 	Fight bool
-	// Shape says that it gives the target another shape.
-	Shape bool
+	// Shape says that it gives the target another shape, and Service that it makes the
+	// target serve its caster. A fight changes nothing about either.
+	Shape, Service bool
 	// Refuses is why this slot can't end it, or "".
 	Refuses string
 }
@@ -91,6 +92,17 @@ func prepareOngoing(ctx context.Context, database statedb.DBTX, campaign domain.
 			plan.Ongoing[s.ID] = append(plan.Ongoing[s.ID], OngoingSpell{Caster: caster, Cast: s.Shape.Cast, Spell: s.Shape.Spell, Level: ongoingLevel(s.Shape.Spell, s.Shape.Level), Shape: true})
 		}
 	}
+	casters, err := magicCasters(ctx, database, campaign.ID, lock)
+	if err != nil {
+		return err
+	}
+	for _, c := range casters {
+		for _, m := range StoryMagicOn(c.stats, c.location, now) {
+			if m.Servant != nil {
+				plan.Ongoing[m.Servant.ID] = append(plan.Ongoing[m.Servant.ID], OngoingSpell{Caster: c.id, Cast: m.Cast.String(), Spell: m.Spell, Level: ongoingLevel(m.Spell, m.Slot), Service: true})
+			}
+		}
+	}
 	encounter, err := ReadEncounter(ctx, database, campaign.ID)
 	if err != nil {
 		return err
@@ -111,17 +123,13 @@ func prepareOngoing(ctx context.Context, database statedb.DBTX, campaign domain.
 	if pc.CurrentLocationID == nil {
 		return nil
 	}
-	casters, err := magicCasters(ctx, database, campaign.ID, lock)
-	if err != nil {
-		return err
-	}
 	for _, c := range casters {
 		with := c.location != nil && *c.location == *pc.CurrentLocationID
 		for _, m := range StoryMagicOn(c.stats, c.location, now) {
 			one := OngoingSpell{Caster: c.id, Cast: m.Cast.String(), Spell: m.Spell, Level: ongoingLevel(m.Spell, m.Slot)}
 			name := m.label(now)
 			switch {
-			case slices.Contains(undispelled, m.Spell) || m.Wall != nil && m.lastingWall():
+			case slices.Contains(undispelled, m.Spell) || m.Servant != nil || m.Wall != nil && m.lastingWall():
 				continue
 			case m.Spell == srd521.ImprisonmentSpell:
 				// Only the prison or the statuette will do.

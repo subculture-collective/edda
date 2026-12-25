@@ -41,7 +41,11 @@ func confirmMassHeal(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc do
 			}
 		}
 		missing := max(0, maxHP-hp)
-		blocked := t.Kind == "creature" && encounter.HealingBlocked(t.ID)
+		copied, err := isSimulacrum(ctx, tx, campaignID, t)
+		if err != nil {
+			return err
+		}
+		blocked := copied || t.Kind == "creature" && encounter.HealingBlocked(t.ID)
 		share := min(missing, pool)
 		if blocked {
 			share = 0
@@ -142,6 +146,9 @@ func confirmRegenerate(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 		return err
 	}
 	return healSpellRecipients(ctx, tx, campaignID, pc, sheet, targets, r, encounter, dice, maximum, func(t game.CohortTarget, entry *srd521.CohortResult) error {
+		if entry.Outcome == onlyRepaired {
+			return nil
+		}
 		record := srd521.RegenerateRecord{CastID: request.ActionID.String(), EndsAt: r.TimeAfter + srd521.RegenerateSeconds, PaidAt: r.TimeAfter}
 		query := `UPDATE player_characters SET stats=jsonb_set(stats,'{` + srd521.RegenerateKey + `}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`
 		if t.Kind == "creature" {

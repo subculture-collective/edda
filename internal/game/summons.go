@@ -198,8 +198,9 @@ func prepareRaising(ctx context.Context, database statedb.DBTX, campaign domain.
 }
 
 // undeadSources is the condition on an NPC row n that a raising spell made it, or True
-// Polymorph out of an object: it obeys its caster for a time and stays afterwards.
-const undeadSources = `n.properties->'` + srd521.SummonKey + `'->>'source' IN ('` + srd521.AnimateDeadSpell + `','` + srd521.CreateUndeadSpell + `','` + srd521.FingerOfDeathSpell + `','` + srd521.TruePolymorphSpell + `')`
+// Polymorph out of an object, or that it serves a caster (service_spells.go): it obeys its
+// caster for a time and stays afterwards.
+const undeadSources = `n.properties->'` + srd521.SummonKey + `'->>'source' IN ('` + srd521.AnimateDeadSpell + `','` + srd521.CreateUndeadSpell + `','` + srd521.FingerOfDeathSpell + `','` + srd521.TruePolymorphSpell + `','` + srd521.PlanarBindingSpell + `','` + srd521.SimulacrumSpell + `')`
 
 // raisedUndead is such a creature of a character, with the campaign second its
 // control ends or ended, or 0 for control without an end.
@@ -232,6 +233,8 @@ func undeadLines(ctx context.Context, database statedb.DBTX, campaign, actor uui
 	var obey, loose, made, out []string
 	for _, u := range raised {
 		switch {
+		case (srd521.Summon{Source: u.Spell}).Serves():
+			// servantLine tells of these.
 		case u.Spell == srd521.TruePolymorphSpell:
 			// shapeLines tell of the ones that no longer obey.
 			if u.obeys(now) {
@@ -286,6 +289,8 @@ func projectUndead(ctx context.Context, database statedb.DBTX, campaign, actor u
 		what := "undead"
 		if id == srd521.TruePolymorphSpell {
 			what = "creatures"
+		} else if (srd521.Summon{Source: id}).Serves() {
+			what = "servants"
 		}
 		sheet.Capabilities = append(sheet.Capabilities, srd521.Capability{ID: UndeadCapability(id), Label: fmt.Sprintf("Your %s from %s: %s", what, spell.Label, strings.Join(names[id], ", ")), SourceID: srd521.SourceID(id)})
 	}
@@ -307,12 +312,12 @@ func releaseUndead(ctx context.Context, database statedb.DBTX, campaign, locatio
 	return nil
 }
 
-// CommandableSummons are the living creatures the player made with spell in the
+// CommandableSummons are the living creatures the player made or bound with spell in the
 // encounter, within the reach of the spell's commands.
 func CommandableSummons(encounter *combat.Encounter, pc uuid.UUID, spell string) []combat.EncounterActor {
 	var out []combat.EncounterActor
 	for _, a := range encounter.Allies() {
-		if f := a.Foe; f != nil && f.Summon != nil && f.Summon.Source == spell && f.Summon.CasterID == pc.String() && a.HP > 0 {
+		if f := a.Foe; f != nil && f.Summon != nil && f.Summon.Source == spell && f.Summon.CasterID == pc.String() && !f.Summon.Released() && a.HP > 0 {
 			if d := encounter.DistanceTo(a.ID); d >= 0 && d <= srd521.CommandFeet(spell) {
 				out = append(out, a)
 			}
@@ -323,9 +328,8 @@ func CommandableSummons(encounter *combat.Encounter, pc uuid.UUID, spell string)
 
 // prepareSummonCommand previews a command to the undead the player raised, or the
 // objects it animated, with one spell. It is a Bonus Action, except that Finger of
-// Death's Zombies and True Polymorph's creatures follow a spoken order, which costs
-// nothing. Every one within the spell's
-// reach follows the same command: "attack" (go to the nearest foe and attack it, on
+// Death's Zombies, True Polymorph's creatures and servants follow a spoken order, which
+// costs nothing. Every one within the spell's reach follows the same command: "attack" (go to the nearest foe and attack it, on
 // its turn) or "dodge".
 func prepareSummonCommand(p *ActionPreview, intent ActionIntent, encounter *combat.Encounter, pc domain.PlayerCharacter) {
 	p.Available, p.Modifier = false, nil
@@ -341,6 +345,8 @@ func prepareSummonCommand(p *ActionPreview, intent ActionIntent, encounter *comb
 	undead := CommandableSummons(encounter, pc.ID, source)
 	spoken := srd521.SpokenOrder(source)
 	switch {
+	case len(undead) == 0 && (srd521.Summon{Source: source}).Serves():
+		p.Reason = fmt.Sprintf("No creature that serves you through %s is in this encounter within %d feet of you.", spell.Label, srd521.CommandFeet(source))
 	case len(undead) == 0:
 		p.Reason = fmt.Sprintf("No creature you made with %s is in this encounter within %d feet of you.", spell.Label, srd521.CommandFeet(source))
 	case !spoken && !encounter.Budget.BonusAction:

@@ -92,6 +92,10 @@ type Summon struct {
 	// FromItem marks a steed an item's casting summoned: it keeps the item's
 	// attack bonus and save DC when the caster's own change.
 	FromItem bool `json:"from_item,omitempty"`
+	// MaxHP is the Hit Point maximum of a simulacrum.
+	MaxHP int `json:"max_hp,omitempty"`
+	// Stays says that a servant keeps to where it is when its caster goes elsewhere.
+	Stays bool `json:"stays,omitempty"`
 }
 
 // DecodeSummon strictly reads a stored summon. Missing is none.
@@ -114,8 +118,8 @@ func (s Summon) Validate() error {
 	if s.Profile != SummonProfile || s.CasterID == "" || s.CastID == "" || s.ControlledUntil < 0 || !s.commandAllowed() || (s.Investment != "" && (s.Source != FindFamiliarSpell || !slices.Contains(investmentMovements, s.Investment))) {
 		return fmt.Errorf("unsupported summon")
 	}
-	if s.Size != "" && s.Source != CreateUndeadSpell && !s.Animated() && !s.Transformed() || !s.SharesInitiative() && (s.Slot != 0 || s.AttackBonus != 0) ||
-		!s.Animated() && s.Modifier != 0 || !s.Steed() && (s.SaveDC != 0 || s.BonusSpent) {
+	if s.Size != "" && s.Source != CreateUndeadSpell && !s.Animated() && !s.Transformed() && !s.Copied() || !s.SharesInitiative() && (s.Slot != 0 || s.AttackBonus != 0) ||
+		!s.Animated() && s.Modifier != 0 || !s.Steed() && (s.SaveDC != 0 || s.BonusSpent) || !s.Serves() && (s.MaxHP != 0 || s.Stays) {
 		return fmt.Errorf("unsupported summon")
 	}
 	switch s.Source {
@@ -129,6 +133,10 @@ func (s Summon) Validate() error {
 		}
 	case AnimateDeadSpell, CreateUndeadSpell, AnimateObjectsSpell, TruePolymorphSpell:
 		if s.Type != "" || s.Dismissed || s.ChainForm || s.WildCompanion {
+			return fmt.Errorf("unsupported summon")
+		}
+	case PlanarBindingSpell, SimulacrumSpell:
+		if !s.servantValid() {
 			return fmt.Errorf("unsupported summon")
 		}
 	case FindFamiliarSpell:
@@ -186,6 +194,9 @@ func (s Summon) Record() (Monster, error) {
 	if s.Transformed() {
 		return transformedRecord(s)
 	}
+	if s.Serves() {
+		return servantRecord(s)
+	}
 	if foe := s.Roster(); foe != nil {
 		if _, ok := undeadRaised[s.Kind]; !ok {
 			return Monster{}, fmt.Errorf("unsupported summon")
@@ -218,7 +229,7 @@ func (s Summon) Controls(caster string, now int) bool {
 	switch s.Source {
 	case FindFamiliarSpell:
 		return s.CasterID == caster && !s.Dismissed
-	case FindSteedSpell, FingerOfDeathSpell:
+	case FindSteedSpell, FingerOfDeathSpell, SimulacrumSpell:
 		return s.CasterID == caster
 	}
 	return s.CasterID == caster && now < s.ControlledUntil
