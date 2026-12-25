@@ -171,6 +171,14 @@ func confirmStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 		// Blink ends for a caster who is on the Ethereal Plane already.
 		live = slices.DeleteFunc(slices.Clone(live), func(m game.StoryMagic) bool { return m.Spell == srd521.BlinkSpell })
 	}
+	if spell.ID == srd521.WindWalkSpell {
+		var with string
+		var err error
+		if live, with, err = takeToWind(ctx, tx, campaign, pc, story.Trip, live, &cast); err != nil {
+			return err
+		}
+		outcome = with + outcome
+	}
 	switch {
 	case cast.Ready > 0:
 		outcome += fmt.Sprintf(" The change is complete in %s.", srd521.TimeLeft(cast.Ready-r.TimeAfter))
@@ -272,6 +280,12 @@ func useStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.Play
 			if err := game.EndWardHolds(ctx, tx, campaign, m.Cast, m.Held); err != nil {
 				return err
 			}
+		}
+		if m.Spell == srd521.WindWalkSpell {
+			if err := game.EndWindWalk(ctx, tx, campaign, m.Cast.String(), uuid.Nil, r.TimeAfter); err != nil {
+				return err
+			}
+			outcome = "is over for everybody it holds. Whoever is in the air sinks up to 600 feet, gently"
 		}
 		if m.Spell == srd521.EtherealnessSpell {
 			over := *m

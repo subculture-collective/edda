@@ -201,7 +201,7 @@ func (e *Engine) DeclareFall(ctx context.Context, campaignID, ownerID, actorID u
 	if fall.ID != "" {
 		return nil, RulingRefusal{Reason: "The server assigns the fall id."}
 	}
-	// A flying declaration records altitude while Fly, Gaseous Form, a flying item
+	// A flying declaration records altitude while Fly, Gaseous Form, Wind Walk, a flying item
 	// or Draconic Flight is active. The ordinary fall belongs to the later instant when flight is lost.
 	aloft := fall.Flying != nil && *fall.Flying
 	means := "Fly"
@@ -220,6 +220,8 @@ func (e *Engine) DeclareFall(ctx context.Context, campaignID, ownerID, actorID u
 		}
 		if mist != nil {
 			means = "Gaseous Form"
+		} else if srd521.WindWalkOn(pc.Stats, now).IsCloud(now) {
+			means = "Wind Walk"
 		} else if len(sources) == 0 {
 			var envelope struct {
 				Build *srd521.Build `json:"srd521"`
@@ -228,7 +230,7 @@ func (e *Engine) DeclareFall(ctx context.Context, campaignID, ownerID, actorID u
 				return nil, RulingRefusal{Reason: "This character's flight can't be read."}
 			}
 			if _, out := srd521.DraconicFlightUntil(envelope.Build, now); !out {
-				return nil, RulingRefusal{Reason: "Flight without an active Fly spell, Potion of Flying, Gaseous Form, flying item or Draconic Flight needs a GM ruling."}
+				return nil, RulingRefusal{Reason: "Flight without an active Fly spell, Potion of Flying, Gaseous Form, Wind Walk, flying item or Draconic Flight needs a GM ruling."}
 			}
 			means = "Draconic Flight"
 		} else if sources[0].Item != nil {

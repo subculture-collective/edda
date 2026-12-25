@@ -204,6 +204,11 @@ func SceneEffects(ctx context.Context, database statedb.DBTX, campaign, actor uu
 			out = append(out, globeLine(globe, actor, now))
 		}
 	}
+	winds, err := windWalkLines(ctx, database, campaign, actor, now)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, winds...)
 	shapes, err := shapeLines(ctx, database, campaign, actor, now)
 	if err != nil {
 		return nil, err

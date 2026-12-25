@@ -40,7 +40,7 @@ type OngoingSpell struct {
 // caster or chest is on another plane, the ones that have happened already, and the ones
 // that give a creature another shape, which it targets on the creature. A wall says so
 // itself.
-var undispelled = []string{srd521.EtherealnessSpell, srd521.BlinkSpell, srd521.SecretChestSpell, srd521.AwakenSpell, srd521.CloneSpell, srd521.ShapechangeSpell, srd521.AnimalShapesSpell, srd521.TruePolymorphSpell}
+var undispelled = []string{srd521.EtherealnessSpell, srd521.BlinkSpell, srd521.SecretChestSpell, srd521.AwakenSpell, srd521.CloneSpell, srd521.ShapechangeSpell, srd521.AnimalShapesSpell, srd521.TruePolymorphSpell, srd521.WindWalkSpell}
 
 // ongoingLevel is the level a spell was cast at: the slot, or its own level when
 // nothing recorded one.
@@ -95,6 +95,15 @@ func prepareOngoing(ctx context.Context, database statedb.DBTX, campaign domain.
 	casters, err := magicCasters(ctx, database, campaign.ID, lock)
 	if err != nil {
 		return err
+	}
+	walkers, err := windWalkers(ctx, database, campaign.ID, now)
+	if err != nil {
+		return err
+	}
+	for _, w := range walkers {
+		if caster, err := uuid.Parse(w.Walk.Caster); err == nil {
+			plan.Ongoing[w.ID] = append(plan.Ongoing[w.ID], OngoingSpell{Caster: caster, Cast: w.Walk.Cast, Spell: srd521.WindWalkSpell, Level: ongoingLevel(srd521.WindWalkSpell, w.Walk.Slot), Shape: true})
+		}
 	}
 	for _, c := range casters {
 		for _, m := range StoryMagicOn(c.stats, c.location, now) {

@@ -124,6 +124,9 @@ func checkGear(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, p
 	} else if mist != nil {
 		return gear, "the character is a cloud of mist and can't use " + name, nil
 	}
+	if srd521.WindWalkOn(pc.Stats, now).IsCloud(now) {
+		return gear, "the character is a wisp of cloud and can't use " + name, nil
+	}
 	rows, err := database.Query(ctx, `SELECT id,name,properties FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 ORDER BY created_at,id`, db.ToPgUUID(campaign), pc.ID)
 	if err != nil {
 		return gear, "", fmt.Errorf("read the inventory: %w", err)

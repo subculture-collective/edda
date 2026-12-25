@@ -88,6 +88,9 @@ type StoryMagic struct {
 	// Ethereal are the creatures Etherealness holds on the Ethereal Plane, the
 	// caster among them.
 	Ethereal []EtherealOne `json:"ethereal,omitempty"`
+	// Wind are the creatures that a Wind Walk holds, the caster among them. What it does
+	// to each is kept on the creature (srd521.WindWalk).
+	Wind []EtherealOne `json:"wind,omitempty"`
 	// Held are the creatures a held spell has a grip on, DC the save against it
 	// and Order what they do on their turns in a fight.
 	Held  []HeldOne `json:"held,omitempty"`
@@ -187,10 +190,10 @@ func (m StoryMagic) uses(now int) []srd521.SpellChoice {
 	})
 }
 
-// company names whom Etherealness holds besides its caster, or "".
+// company names whom Etherealness or Wind Walk holds besides its caster, or "".
 func (m StoryMagic) company() string {
 	names := []string{}
-	for _, one := range m.Ethereal {
+	for _, one := range slices.Concat(m.Ethereal, m.Wind) {
 		if !one.Caster {
 			names = append(names, one.Name)
 		}
@@ -240,7 +243,7 @@ func (m StoryMagic) line(now int, here bool) string {
 		out += " The chest is in this world now."
 	case m.Spell == srd521.CreationSpell:
 		out += " It is already there: don't give it as an item."
-	case m.company() != "":
+	case m.Spell == srd521.EtherealnessSpell && m.company() != "":
 		out += " With the character on the Ethereal Plane: " + m.company() + "."
 	}
 	out += m.wardLine(now) + m.wallLine() + m.barrierLine() + m.handLine() + m.liftLine() + m.cloneLine(now)
@@ -274,7 +277,7 @@ func StoryMagicOn(stats []byte, location *uuid.UUID, now int) []StoryMagic {
 		}
 		switch {
 		case spell.Wall && m.Wall == nil, spell.Barrier && m.Barrier == nil, m.Spell == srd521.ArcaneHandSpell && (m.Hand == nil || m.Hand.HP < 1), m.Spell == srd521.LevitateSpell && m.Lift == nil, spell.Stays && m.Clone == nil,
-			m.Spell == srd521.AnimalShapesSpell && (m.Shape == nil || len(m.Shape.Ones) == 0):
+			m.Spell == srd521.AnimalShapesSpell && (m.Shape == nil || len(m.Shape.Ones) == 0), m.Spell == srd521.WindWalkSpell && len(m.Wind) == 0:
 			continue
 		case m.permanent(), spell.Stays:
 		case spell.Concentration > 0:
@@ -978,7 +981,7 @@ func storyMagicLines(ctx context.Context, database statedb.DBTX, campaign, actor
 }
 
 // storyFollows are the story spells that stay with the caster.
-var storyFollows = []string{srd521.FloatingDiskSpell, srd521.UnseenServantSpell, srd521.PhantomSteedSpell, srd521.SecretChestSpell, srd521.CreationSpell, srd521.AwakenSpell, srd521.FindThePathSpell, srd521.ControlWeatherSpell, srd521.TreeStrideSpell, srd521.BlinkSpell, srd521.EtherealnessSpell, srd521.DreamSpell, srd521.ProjectImageSpell, srd521.TelekinesisSpell, srd521.ContingencySpell, srd521.ShapechangeSpell, srd521.AnimalShapesSpell, srd521.TruePolymorphSpell}
+var storyFollows = []string{srd521.WindWalkSpell, srd521.FloatingDiskSpell, srd521.UnseenServantSpell, srd521.PhantomSteedSpell, srd521.SecretChestSpell, srd521.CreationSpell, srd521.AwakenSpell, srd521.FindThePathSpell, srd521.ControlWeatherSpell, srd521.TreeStrideSpell, srd521.BlinkSpell, srd521.EtherealnessSpell, srd521.DreamSpell, srd521.ProjectImageSpell, srd521.TelekinesisSpell, srd521.ContingencySpell, srd521.ShapechangeSpell, srd521.AnimalShapesSpell, srd521.TruePolymorphSpell}
 
 // projectStoryMagic lists a character's live story spells on the sheet, with
 // what they can still do.
@@ -1107,6 +1110,11 @@ func endStoryMagic(ctx context.Context, database statedb.DBTX, campaign, actor u
 	if err := SendHome(ctx, database, campaign, ended); err != nil {
 		return err
 	}
+	if ended.Wind != nil {
+		if err := endWindWalkNow(ctx, database, campaign, ended.Cast.String()); err != nil {
+			return err
+		}
+	}
 	return SaveStoryMagic(ctx, database, campaign, actor, slices.Delete(live, i, i+1))
 }
 
@@ -1177,12 +1185,12 @@ func (s *StoryService) EndMagic(ctx context.Context, campaign, actor uuid.UUID, 
 	}
 	ended := live[found]
 	shapes := ended.Contract().Shape || ended.Servant != nil
-	if len(ended.Held) > 0 || ended.Wall != nil || shapes {
+	if len(ended.Held) > 0 || ended.Wall != nil || shapes || ended.Wind != nil {
 		encounter, err := ReadEncounter(ctx, s.db, campaign)
 		if err != nil {
 			return nil, err
 		}
-		if inFight(encounter, ended.Cast) || (ended.Wall != nil || shapes) && encounter != nil && encounter.Status == "active" {
+		if inFight(encounter, ended.Cast) || (ended.Wall != nil || shapes || ended.Wind != nil) && encounter != nil && encounter.Status == "active" {
 			return nil, fmt.Errorf("the fight's own rules decide when %s ends", end.Spell)
 		}
 	}
@@ -1211,6 +1219,9 @@ func (s *StoryService) EndMagic(ctx context.Context, campaign, actor uuid.UUID, 
 			_, err := db.SettlePolymorphs(ctx, s.db, campaign, now)
 			return map[string]any{"name": ended.Contract().Label, "reason": end.Reason, "what": "its hold on " + one.Name}, err
 		}
+	}
+	if j := slices.IndexFunc(ended.Wind, func(one EtherealOne) bool { return strings.EqualFold(one.Name, end.Which) }); j >= 0 {
+		return map[string]any{"name": ended.Contract().Label, "reason": end.Reason, "what": "its hold on " + ended.Wind[j].Name}, LeaveWindWalk(ctx, s.db, campaign, actor, ended.Cast.String(), ended.Wind[j].ID, now)
 	}
 	if one := live[found].releaseHeld(end.Which); one != nil {
 		if err := RecordCharmOver(ctx, s.db, campaign, actor, ended, []HeldOne{*one}, 0); err != nil {

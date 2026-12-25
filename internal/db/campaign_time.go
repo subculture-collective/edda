@@ -339,9 +339,10 @@ func SettleFleeting(ctx context.Context, database DBTX, campaignID uuid.UUID, no
 // ExpireCastingEffects runs in the same transaction as spell replacement,
 // dismissal, concentration loss or clock advancement. When the last Fly ends,
 // promote the ruled landing to the existing fall/Feather Fall reaction flow.
-// A second caster can sustain flight, and so can a Potion of Flying, Gaseous Form,
+// A second caster can sustain flight, and so can a Potion of Flying, Gaseous Form, Wind Walk,
 // a flying item or a Dragonborn's own Draconic Flight. Manifested Dragon Wings can stop a fall,
-// and Winged Boots whose hour is over land their wearer.
+// Winged Boots whose hour is over land their wearer, and a Wind Walk that is over lets a cloud
+// sink 600 feet first.
 func ExpireCastingEffects(ctx context.Context, database DBTX, campaign uuid.UUID) error {
 	if err := ExpireDraconicManifestations(ctx, database, campaign); err != nil {
 		return err
@@ -356,15 +357,19 @@ func ExpireCastingEffects(ctx context.Context, database DBTX, campaign uuid.UUID
 	if _, err := SettlePolymorphs(ctx, database, campaign, now); err != nil {
 		return err
 	}
+	if err := SettleWindWalks(ctx, database, campaign, now); err != nil {
+		return err
+	}
 	_, err := database.Exec(ctx, `WITH clock AS (
  SELECT COALESCE((SELECT (t.day-1)::bigint*86400+t.hour*3600+t.minute*60+t.second FROM campaign_time t WHERE t.campaign_id=$1),28800) AS seconds
  )
  UPDATE player_characters p SET stats=(p.stats-'srd521_fly_landing') ||
  CASE WHEN (p.stats#>>'{srd521,features,dragon_wings_until}')::bigint>clock.seconds OR p.stats#>'{srd521_fly_landing,gentle}' IS NOT NULL
- THEN '{}'::jsonb ELSE jsonb_build_object('srd521_fall',p.stats->'srd521_fly_landing') END,updated_at=clock_timestamp()
+ THEN '{}'::jsonb ELSE jsonb_build_object('srd521_fall',(p.stats->'srd521_fly_landing')-'sunk'||jsonb_build_object('height_feet',(p.stats#>>'{srd521_fly_landing,height_feet}')::int-COALESCE((p.stats#>>'{srd521_fly_landing,sunk}')::int,0))) END,updated_at=clock_timestamp()
  FROM clock
  WHERE p.campaign_id=$1 AND p.stats ? 'srd521_fly_landing' AND NOT p.stats ? 'srd521_fall'
  AND COALESCE((p.stats#>>'{srd521,species,flight_until}')::bigint,0)<=clock.seconds
+ AND NOT COALESCE((SELECT `+windWalkCloudSQL+` FROM (SELECT p.stats->'srd521_wind_walk' AS w, clock.seconds AS s) walk),false)
  AND NOT EXISTS (
  SELECT 1 FROM jsonb_array_elements(COALESCE(p.stats->'srd521_potions','[]'::jsonb)) e
  WHERE e->>'spell' IN ('fly','gaseous-form') AND (e->>'started_at')::bigint<=clock.seconds AND (e->>'expires_at')::bigint>clock.seconds)
@@ -379,6 +384,6 @@ func ExpireCastingEffects(ctx context.Context, database DBTX, campaign uuid.UUID
 	}
 	// Something else still holds these characters up, so their next landing is an
 	// ordinary one.
-	_, err = database.Exec(ctx, `UPDATE player_characters SET stats=stats #- '{srd521_fly_landing,gentle}',updated_at=clock_timestamp() WHERE campaign_id=$1 AND stats#>'{srd521_fly_landing,gentle}' IS NOT NULL`, ToPgUUID(campaign))
+	_, err = database.Exec(ctx, `UPDATE player_characters SET stats=stats #- '{srd521_fly_landing,gentle}' #- '{srd521_fly_landing,sunk}',updated_at=clock_timestamp() WHERE campaign_id=$1 AND stats->'srd521_fly_landing' ?| ARRAY['gentle','sunk']`, ToPgUUID(campaign))
 	return err
 }

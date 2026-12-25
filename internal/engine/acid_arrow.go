@@ -105,6 +105,13 @@ func readCreatureDamageTarget(ctx context.Context, tx pgx.Tx, campaignID, creatu
 	if err != nil {
 		return nil, err
 	}
+	now, err := damageClock(ctx, tx, campaignID, encounter)
+	if err != nil {
+		return nil, err
+	}
+	if walk := srd521.WindWalkOn(properties, now); walk.IsCloud(now) {
+		resistances = append(resistances, srd521.WindWalkResistances(walk.Cast)...)
+	}
 	// A roster foe's stat block has its own Immunities, Vulnerabilities and
 	// Resistances.
 	foe, block, err := game.RosterFoe(target)

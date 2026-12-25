@@ -126,8 +126,10 @@ type StoredAction struct {
 	JumpCasts map[uuid.UUID][]uuid.UUID `json:"-"`
 	// EndsPotionMist says leaving Gaseous Form ends a potion's, with a Bonus Action.
 	EndsPotionMist bool
-	Light          *srd521.LightEffect
-	LightItem      string
+	// WindWalk is who changes form with a WindWalkTurn.
+	WindWalk  *WindWalkPlan `json:"-"`
+	Light     *srd521.LightEffect
+	LightItem string
 	// LightFocus is a held focus that supplies this one Light.
 	LightFocus    bool
 	Door          *KnownDoor

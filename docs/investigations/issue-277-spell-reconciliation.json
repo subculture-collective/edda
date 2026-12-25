@@ -13,13 +13,13 @@
  },
  "counts": {
   "records": {
-   "supported": 266,
-   "unavailable": 12,
+   "supported": 267,
+   "unavailable": 11,
    "partial": 61
   },
   "mechanic_keys": {
-   "unavailable": 62,
-   "supported": 837,
+   "unavailable": 59,
+   "supported": 840,
    "partial": 221
   }
  },
@@ -453,8 +453,7 @@
    "F06",
    "F07",
    "F09",
-   "F10",
-   "F11"
+   "F10"
   ],
   "note": "Gate #279 cannot qualify a spell until every owner below is done. Closing #277 establishes no playable support.",
   "blocked_by_tracker": 2349,
@@ -715,17 +714,6 @@
     119,
     124,
     151
-   ]
-  },
-  {
-   "item": "F11",
-   "title": "Resolve the travel and utility spells",
-   "scope": "Wind Walk needs travel in another form.",
-   "records": [
-    "srd-5.2.1:content/spells/wind-walk"
-   ],
-   "pages": [
-    174
    ]
   }
  ],
@@ -11751,13 +11739,43 @@
     "cast.one-minute",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "F11",
-     "tracker": 2349
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/wind_walk.go:WindWalkOn",
+     "internal/rules/srd521/wind_walk.go:WindWalk.IsCloud",
+     "internal/rules/srd521/wind_walk.go:WindWalk.Turn",
+     "internal/rules/srd521/wind_walk.go:WindWalk.Stun",
+     "internal/rules/srd521/wind_walk.go:WindWalkResistances",
+     "internal/rules/srd521/wards.go:StoredWards",
+     "internal/rules/srd521/wards.go:Wards.Immune",
+     "internal/db/wind_walk.go:SettleWindWalks",
+     "internal/game/wind_walk.go:prepareWindWalkTurn",
+     "internal/game/wind_walk.go:cloudGate",
+     "internal/game/wind_walk.go:EndWindWalk",
+     "internal/game/wind_walk.go:LeaveWindWalk",
+     "internal/engine/wind_walk.go:takeToWind",
+     "internal/engine/wind_walk.go:turnWindWalk",
+     "internal/engine/wind_walk.go:finishWindWalk",
+     "internal/engine/wind_walk.go:settleWindWalk",
+     "internal/combat/encounter.go:Encounter.cloudTurn"
+    ],
+    "tests": [
+     "internal/rules/srd521/wind_walk_test.go:TestWindWalkCompany",
+     "internal/rules/srd521/wind_walk_test.go:TestWindWalkChangesForm",
+     "internal/rules/srd521/wind_walk_test.go:TestWindWalkOnACreature",
+     "internal/rules/srd521/wind_walk_test.go:TestACloudsWards",
+     "internal/combat/wind_walk_test.go:TestACloudOnlyMovesDashesOrChanges",
+     "internal/combat/wind_walk_test.go:TestACloudMakesNoOpportunityAttack"
+    ],
+    "integration": [
+     "internal/handlers/wind_walk_integration_test.go:TestIntegrationWindWalk",
+     "internal/handlers/wind_walk_integration_test.go:TestIntegrationWindWalkFallsAndMoves",
+     "internal/handlers/wind_walk_integration_test.go:TestIntegrationWindWalkInAFight",
+     "internal/handlers/wind_walk_integration_test.go:TestIntegrationWindWalkOnAnAlly"
+    ]
+   },
+   "status": "supported",
    "source_page": 174
   },
   {
@@ -12695,8 +12713,7 @@
     1931,
     "F06",
     1422,
-    "F09",
-    "F11"
+    "F09"
    ]
   },
   "cast.plant-growth-casting-time-choice": {
@@ -13492,8 +13509,7 @@
     1443,
     1422,
     1429,
-    1430,
-    "F11"
+    1430
    ]
   },
   "components.priced-consumed-material": {
@@ -14282,13 +14298,11 @@
    "owners": []
   },
   "condition.wind-walk-reverting-stunned": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "wind-walk"
    ],
-   "owners": [
-    "F11"
-   ]
+   "owners": []
   },
   "construct.automatic-success": {
    "status": "supported",
@@ -17846,13 +17860,11 @@
    "owners": []
   },
   "movement.wind-walk-descent": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "wind-walk"
    ],
-   "owners": [
-    "F11"
-   ]
+   "owners": []
   },
   "negotiation.planar-ally-service": {
    "status": "supported",
@@ -20824,13 +20836,11 @@
    "owners": []
   },
   "transformation.wind-walk-cloud-form": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "wind-walk"
    ],
-   "owners": [
-    "F11"
-   ]
+   "owners": []
   },
   "transport.banishment": {
    "status": "supported",

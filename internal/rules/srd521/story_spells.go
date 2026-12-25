@@ -111,8 +111,8 @@ type StorySpell struct {
 // storySpells are the spells that change the scene, the travel spells, those that
 // take the caster out of the world, Dream, the wards on places, the walls, the barriers,
 // the spells that the caster directs, the ones that lift, Contingency, Clone, the
-// ones that give other shapes and those that give a servant.
-var storySpells = slices.Concat(sceneSpells, travelSpells, etherealSpells, dreamSpells, placeWardSpells, wallSpells, barrierSpells, directedSpells, liftSpells, contingencySpells, cloneSpells, shapeSpells, serviceSpells)
+// ones that give other shapes, those that give a servant and Wind Walk.
+var storySpells = slices.Concat(sceneSpells, travelSpells, etherealSpells, dreamSpells, placeWardSpells, wallSpells, barrierSpells, directedSpells, liftSpells, contingencySpells, cloneSpells, shapeSpells, serviceSpells, cloudSpells)
 
 var sceneSpells = []StorySpell{
 	{CohortSpell: CohortSpell{ID: FloatingDiskSpell, Label: "Floating Disk", Level: 1, Casting: CastingAction, Ritual: true, RangeFeet: 30, Somatic: true, MaterialText: "a drop of mercury"}, Seconds: storyHour,

@@ -199,6 +199,11 @@ func PrepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 	}
 	if held == "" {
+		if held, err = cloudGate(ctx, database, campaign.ID, pc, intent, result); err != nil {
+			return nil, err
+		}
+	}
+	if held == "" {
 		if held, err = etherealGate(ctx, database, campaign.ID, pc, intent, result); err != nil {
 			return nil, err
 		}
@@ -563,6 +568,9 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	}
 	if intent.Kind == srd521.EndGaseousForm {
 		return prepareEndGaseousForm(ctx, database, campaign, pc, intent)
+	}
+	if intent.Kind == srd521.WindWalkTurn {
+		return prepareWindWalkTurn(ctx, database, campaign, pc, intent)
 	}
 	if intent.Kind == srd521.EndAnimalShape {
 		return prepareEndAnimalShape(ctx, database, campaign, pc, intent)

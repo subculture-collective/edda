@@ -215,6 +215,16 @@ func applyBuffState(ctx context.Context, database statedb.DBTX, campaign, actor 
 	if sheet.Wards.Mist != "" {
 		sheet.FlySpeed, sheet.ClimbSpeed, sheet.SwimSpeed = srd521.GaseousFormFlyFeet, 0, 0
 	}
+	if walk := srd521.WindWalkOn(stored, now); walk != nil {
+		id := srd521.WindWalkOwnShape
+		if walk.IsCloud(now) {
+			id = srd521.WindWalkCloud
+			if sheet.Wards.Mist == "" {
+				sheet.FlySpeed = max(sheet.FlySpeed, srd521.WindWalkFlyFeet)
+			}
+		}
+		sheet.Capabilities = append(sheet.Capabilities, srd521.Capability{ID: id, Label: walk.Label(now), SourceID: srd521.SourceID(srd521.WindWalkSpell), Playable: !walk.Changing(now)})
+	}
 	// A live Enlarge increases size by one category.
 	sheet.Size = srd521.CharacterSize(stored)
 	if large {

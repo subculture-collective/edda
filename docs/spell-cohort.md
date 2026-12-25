@@ -1419,6 +1419,7 @@ contracts are in `internal/rules/srd521/story_spells.go`: the text the preview, 
 sheet and the storyteller share, how long the spell lasts, what it asks and its
 later uses. Five more also [move the caster](#travel-spells), and
 [three](#etherealness-blink-and-time-stop) take the caster out of reach or out of time.
+[Wind Walk](#wind-walk) makes the caster and their company clouds.
 [Held spells](#held-spells) use the same record for the creatures they hold.
 
 | Spell | Asks | Lasts | Later uses |
@@ -1569,6 +1570,47 @@ Limits:
 
 Tests: `ethereal_spells_test.go`, `internal/combat/ethereal_test.go` and
 `ethereal_integration_test.go`.
+
+### Wind Walk
+
+A level 6 Druid spell of 1 minute that turns the caster and up to ten willing creatures
+within 30 feet into wisps of cloud for 8 hours
+([for players](srd-5.2.1-story-turns.md#travel-as-a-cloud)). Source: SRD 5.2.1 PDF
+p. 174. Code: `wind_walk.go` in `internal/rules/srd521`, `internal/db`, `internal/game`
+and `internal/engine`.
+
+- **Who.** The storyteller rules who is close enough, as for Etherealness. The caster's
+  casting lists them, and each has their own `srd521_wind_walk` with the form they are
+  in, because each changes on their own. A new casting takes a creature over from an
+  older one.
+- **A cloud** has a Fly Speed of 300 feet and hovers, Resistance to Bludgeoning,
+  Piercing and Slashing damage, and Immunity to Prone. `cloudGate` and, in a fight,
+  `Encounter.Spend` refuse everything that costs an action, a Bonus Action or a Reaction,
+  except the Dash and the change of form. Moving, talking and what costs nothing stay.
+- **Changing.** `wind-walk-turn` takes a Magic action, and 1 minute later the creature
+  has the other form. A cloud that takes its own shape again stays a cloud and is Stunned
+  meanwhile, which ends its Concentration. A creature that becomes a cloud again is not
+  Stunned.
+  - Outside a fight the minute passes at once. With the entry `all`, every companion at
+    the same location who is in the same form changes too.
+  - In a fight each changes only itself, over ten rounds. If the fight ends while a cloud
+    takes its own shape again, the rest of the minute passes.
+- **In the air.** Whoever has their own shape again and a recorded height falls, unless
+  something else holds them up. When the spell itself ends, a cloud sinks 600 feet
+  gently and falls the rest.
+- **Ending it.** The caster dismisses it for everybody at no cost. Dispel Magic ends it on
+  its target, and so does the storyteller's `end_magic` when it names one creature.
+- **Far travel.** The storyteller tells how far they get, at about 30 miles an hour.
+  Travel by the hour on foot is refused.
+
+Limits:
+
+- An ally that is a cloud keeps the Speed of its stat block in a fight, and makes no
+  attacks.
+- A foe that is a cloud isn't played.
+
+Tests: `wind_walk_test.go` in `internal/rules/srd521` and `internal/combat`, and
+`wind_walk_integration_test.go`.
 
 ### Held spells
 

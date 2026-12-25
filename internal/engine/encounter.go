@@ -536,7 +536,8 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			}
 		}
 		if !resumed || resume.fated {
-			if encounter.Reaction.Available && !player.IsIncapacitated() && !attackRedirected(attack) {
+			// Wind Walk leaves a cloud no Reaction.
+			if encounter.Reaction.Available && !player.IsIncapacitated() && player.Wards.Cloud == "" && !attackRedirected(attack) {
 				sheet, err := playerSheet(ctx, tx, campaignID, player.ID)
 				if err != nil {
 					return nil, nil, err
@@ -1063,8 +1064,8 @@ func offerDamaged(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounte
 	if taken <= 0 || encounter.Status != "active" || encounter.Reaction == nil || !encounter.Reaction.Available || encounter.Reaction.Pending != nil || player.IsIncapacitated() || encounter.Space == nil {
 		return false, nil
 	}
-	// A creature in another shape has none of these Reactions.
-	if player.Shape != nil {
+	// A creature in another shape has none of these Reactions, nor has a wisp of cloud.
+	if player.Shape != nil || player.Wards.Cloud != "" {
 		return false, nil
 	}
 	pc := domain.PlayerCharacter{ID: player.ID, CampaignID: campaignID}

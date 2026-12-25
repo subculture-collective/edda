@@ -305,6 +305,25 @@ weapons you threw stay behind. The rules are in
 The rules are in
 [the spell notes](spell-cohort.md#etherealness-blink-and-time-stop).
 
+## Travel as a cloud
+
+**Wind Walk** makes your character and up to ten willing creatures within 30 feet wisps
+of cloud for 8 hours. You fly 300 feet a turn, or about 30 miles in an hour: say in the
+story where you go. Weapons do half damage to a cloud, and it can't be knocked Prone. All
+it can do besides moving is Dash, or take its own shape again.
+
+- **Take your own shape again** takes 1 minute, and you are Stunned until it is done. In a
+  fight that is ten rounds. Outside one, **Take your own shapes again** does it for
+  everybody who is with you.
+- **Become a cloud again** also takes 1 minute, as often as you like while the spell
+  lasts. You are not Stunned meanwhile.
+- Land first. If you have your own shape again in the air, you fall. When the 8 hours run
+  out, or the caster dismisses the spell, you sink up to 600 feet gently and fall the
+  rest.
+
+In the terminal use `/fight cloud turn`, and `/fight cloud turn all` for everybody. The
+rules are in [the spell notes](spell-cohort.md#wind-walk).
+
 ## Spells that hold a creature
 
 Charm Person, Charm Monster, Dominate Beast, Person and Monster, Suggestion, Mass

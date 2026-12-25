@@ -244,7 +244,7 @@ func isFormAttack(intent ActionIntent) bool {
 var shapeKinds = []string{
 	combat.EncounterStart, combat.EncounterEndTurn, combat.EncounterMove, combat.EncounterJump, combat.EncounterApproach, combat.EncounterRetreat,
 	combat.EncounterDropProne, combat.EncounterStand, combat.EncounterExtinguish, combat.EncounterDash, combat.EncounterDodge, combat.EncounterDisengage,
-	combat.EncounterHide, combat.EncounterEscape, combat.EncounterStandDown, combat.EncounterDecline, combat.EncounterRollChoice, combat.EncounterDamageChoice, combat.EncounterAlertSwap,
+	combat.EncounterHide, combat.EncounterEscape, combat.EncounterStandDown, srd521.WindWalkTurn, combat.EncounterDecline, combat.EncounterRollChoice, combat.EncounterDamageChoice, combat.EncounterAlertSwap,
 	srd521.AbilityCheck, srd521.SavingThrow, srd521.SaveDamageResolve, srd521.FailedSaveChoice, srd521.FallResolve, srd521.DeathSave, srd521.TempHPChoice, srd521.EndConcentration,
 }
 
