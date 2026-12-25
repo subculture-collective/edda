@@ -17,7 +17,7 @@ import (
 // confirmStory casts a prepared story spell, or uses a live one. It pays the
 // consumed material, keeps what lasts and says what happens. The storyteller
 // plays the rest.
-func confirmStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, first game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
+func confirmStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, build *srd521.Build, plan *game.CohortPlan, first game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
 	story := plan.Story
 	if story == nil || pc.CurrentLocationID == nil || story.Spell.StoryAsks(plan.Choice) && (story.Ruling == nil || !story.Ruling.Possible) {
 		return ErrActionRefresh
@@ -27,7 +27,7 @@ func confirmStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 		journey = &traveller{ctx: ctx, tx: tx, campaign: campaign, pc: pc, spell: story.Spell, plan: story.Trip, encounter: encounter, action: request.ActionID, receipt: r, dice: dice}
 	}
 	if srd521.StoryUse(plan.Choice) {
-		return useStory(ctx, tx, campaign, pc, plan, first, encounter, journey, request.ActionID, r, dice)
+		return useStory(ctx, tx, campaign, pc, build, plan, first, encounter, journey, request.ActionID, r, dice)
 	}
 	if story.Trip != nil && !story.Trip.Trip.Link && !story.Trip.Trip.Stay {
 		return journey.confirm()
@@ -134,6 +134,12 @@ func confirmStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 		}
 		cast.Barrier, cast.DC = story.Barrier, dc
 	}
+	if spell.Shape {
+		var err error
+		if live, raised, err = castShapes(ctx, tx, campaign, pc, build, story, live, &cast, encounter, r.TimeAfter); err != nil {
+			return err
+		}
+	}
 	outcome := storySaid(cast) + spell.EffectFor(cast.Choice, slot)
 	if cast.Clone != nil {
 		outcome = "a clone of " + cast.Clone.Name + ". " + outcome
@@ -191,7 +197,7 @@ func storyDelay(spell string, dice srd521.Dice) (int, error) {
 }
 
 // useStory ends, commands or changes the live story spell the target names.
-func useStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, target game.CohortTarget, encounter *combat.Encounter, journey *traveller, action uuid.UUID, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
+func useStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, build *srd521.Build, plan *game.CohortPlan, target game.CohortTarget, encounter *combat.Encounter, journey *traveller, action uuid.UUID, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
 	live, cast := slices.Clone(plan.Story.Live), target.ID
 	if post, ok := houndPost(plan, target.ID); ok {
 		if err := encounter.PostHound(post.Cast, post.Beside); err != nil {
@@ -299,6 +305,13 @@ func useStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.Play
 		return useClone(ctx, tx, campaign, pc, plan.Choice, live, i, encounter, r)
 	case srd521.StoryHound, srd521.StoryImage:
 		outcome = directs(plan, target, encounter)
+	case srd521.StoryShift:
+		shifted, err := shiftShapes(ctx, tx, campaign, pc, build, plan.Story.Shapes, m, encounter, r.TimeAfter)
+		if err != nil {
+			return err
+		}
+		r.Results = append(r.Results, shifted...)
+		return game.SaveStoryMagic(ctx, tx, campaign, pc.ID, live)
 	default:
 		effect := srd521.WaterAgain(plan.Choice)
 		if effect == "" {

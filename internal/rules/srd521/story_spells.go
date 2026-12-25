@@ -102,12 +102,15 @@ type StorySpell struct {
 	Lift bool
 	// Stays marks an instantaneous spell whose product Edda keeps track of (clone.go).
 	Stays bool
+	// Shape marks a spell that gives creatures other shapes (shape_spells.go).
+	Shape bool
 }
 
 // storySpells are the spells that change the scene, the travel spells, those that
 // take the caster out of the world, Dream, the wards on places, the walls, the barriers,
-// the spells that the caster directs, the ones that lift, Contingency and Clone.
-var storySpells = slices.Concat(sceneSpells, travelSpells, etherealSpells, dreamSpells, placeWardSpells, wallSpells, barrierSpells, directedSpells, liftSpells, contingencySpells, cloneSpells)
+// the spells that the caster directs, the ones that lift, Contingency, Clone and the
+// ones that give other shapes.
+var storySpells = slices.Concat(sceneSpells, travelSpells, etherealSpells, dreamSpells, placeWardSpells, wallSpells, barrierSpells, directedSpells, liftSpells, contingencySpells, cloneSpells, shapeSpells)
 
 var sceneSpells = []StorySpell{
 	{CohortSpell: CohortSpell{ID: FloatingDiskSpell, Label: "Floating Disk", Level: 1, Casting: CastingAction, Ritual: true, RangeFeet: 30, Somatic: true, MaterialText: "a drop of mercury"}, Seconds: storyHour,
@@ -398,6 +401,8 @@ func (s StorySpell) Uses(hidden bool) []SpellChoice {
 		out = append(out, liftUses(s.ID)...)
 	case CloneSpell:
 		out = append(out, cloneUses()...)
+	case ShapechangeSpell, AnimalShapesSpell:
+		out = append(out, shapeUses(s.ID)...)
 	}
 	// A caster dismisses a spell with a time span; what Awaken did stays, and
 	// ending concentration has a button of its own.
@@ -410,7 +415,7 @@ func (s StorySpell) Uses(hidden bool) []SpellChoice {
 // StoryUse reports a later use of a live story spell.
 func StoryUse(choice string) bool {
 	switch choice {
-	case StoryEnd, StoryCommand, StoryWeather, StoryArea, StoryRecall, StoryHide, StoryStep, StoryStride, StoryBlinkBack, StoryEnterDream, StorySpring, StoryRoll, StoryHound, StoryImage:
+	case StoryEnd, StoryCommand, StoryWeather, StoryArea, StoryRecall, StoryHide, StoryStep, StoryStride, StoryBlinkBack, StoryEnterDream, StorySpring, StoryRoll, StoryHound, StoryImage, StoryShift:
 		return true
 	}
 	return WaterAgain(choice) != "" || liftLater(choice) || cloneUse(choice)
@@ -436,7 +441,7 @@ func (s StorySpell) StoryAsks(choice string) bool {
 	if s.Lift {
 		return LiftTells(choice)
 	}
-	return s.Asks != "" && (!StoryUse(choice) || StoryAgain(choice) || cloneUse(choice))
+	return s.Asks != "" && (!StoryUse(choice) || StoryAgain(choice) || cloneUse(choice) || choice == StoryShift)
 }
 
 // WeatherDelay rolls the 1d4 x 10 minutes Control Weather's change takes.

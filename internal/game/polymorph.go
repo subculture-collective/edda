@@ -1,6 +1,7 @@
 package game
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -28,8 +29,8 @@ type ShapeTarget struct {
 	Limit string
 	// Own is a creature's stat block in its own shape; a character has none.
 	Own *srd521.Monster
-	// Cast is the live Polymorph it is under already.
-	Cast string
+	// Live is the shape that a spell gives it already.
+	Live *srd521.Polymorphed
 }
 
 // CreatureShape is the live Polymorph written on a creature's properties, or nil.
@@ -52,24 +53,26 @@ func CharacterShape(stats []byte) *srd521.Polymorphed {
 	return stored.Build.Shape
 }
 
-// Shifted is a creature that Polymorph holds.
+// Shifted is a creature in the shape that Polymorph or another shape spell gives it.
 type Shifted struct {
-	ID    uuid.UUID
-	Name  string
-	Shape srd521.Polymorphed
+	ID   uuid.UUID
+	Name string
+	// Character says it has a character sheet.
+	Character bool
+	Shape     srd521.Polymorphed
 }
 
-// ReadShifted lists the creatures of the campaign that Polymorph holds.
+// ReadShifted lists the creatures of the campaign in such a shape.
 func ReadShifted(ctx context.Context, db statedb.DBTX, campaign uuid.UUID) ([]Shifted, error) {
-	rows, err := db.Query(ctx, `SELECT id,name,stats#>'{srd521,polymorph}' FROM player_characters WHERE campaign_id=$1 AND stats#>'{srd521,polymorph}' IS NOT NULL
-UNION ALL SELECT id,name,properties->'`+srd521.PolymorphKey+`' FROM npcs WHERE campaign_id=$1 AND properties ? '`+srd521.PolymorphKey+`' ORDER BY 2,1`, campaign)
+	rows, err := db.Query(ctx, `SELECT id,name,true,stats#>'{srd521,polymorph}' FROM player_characters WHERE campaign_id=$1 AND stats#>'{srd521,polymorph}' IS NOT NULL
+UNION ALL SELECT id,name,false,properties->'`+srd521.PolymorphKey+`' FROM npcs WHERE campaign_id=$1 AND properties ? '`+srd521.PolymorphKey+`' ORDER BY 2,1`, campaign)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Shifted, error) {
 		var s Shifted
 		var raw []byte
-		if err := row.Scan(&s.ID, &s.Name, &raw); err != nil {
+		if err := row.Scan(&s.ID, &s.Name, &s.Character, &raw); err != nil {
 			return s, err
 		}
 		return s, json.Unmarshal(raw, &s.Shape)
@@ -82,22 +85,30 @@ func shapeLines(ctx context.Context, db statedb.DBTX, campaign, actor uuid.UUID,
 	if err != nil {
 		return nil, err
 	}
-	const lasts = "keeps its personality and has the beast's body, senses and wits, can't speak or cast spells, and its gear is part of the shape"
-	var out, others []string
+	lasts := map[string]string{
+		srd521.PolymorphSpell:    "keeps its personality and has the beast's body, senses and wits, can't speak or cast spells, and its gear is part of the shape",
+		srd521.ShapechangeSpell:  "keeps its mind and its speech, casts its spells, and has that creature's body and senses; its gear has changed to fit or lies on the ground",
+		srd521.AnimalShapesSpell: "keeps its mind and its languages and has the beast's body and senses, can't cast spells, and its gear is part of the shape",
+	}
+	var out []string
+	others := map[string][]string{}
 	for _, s := range all {
 		form, err := s.Shape.Shape()
 		if err != nil || s.Shape.Until <= now {
 			continue
 		}
-		what := strings.ToLower(form.WithArticle())
+		what, spell := strings.ToLower(form.WithArticle()), s.Shape.SpellID()
 		if s.ID == actor {
-			out = append(out, fmt.Sprintf("is %s (Polymorph, for another %s at most): it %s", what, srd521.TimeLeft(s.Shape.Until-now), lasts))
+			out = append(out, fmt.Sprintf("is %s (%s, for another %s at most): it %s", what, s.Shape.Label(), srd521.TimeLeft(s.Shape.Until-now), lasts[spell]))
 			continue
 		}
-		others = append(others, fmt.Sprintf("%s, now %s, for another %s at most", s.Name, what, srd521.TimeLeft(s.Shape.Until-now)))
+		others[spell] = append(others[spell], fmt.Sprintf("%s, now %s, for another %s at most", s.Name, what, srd521.TimeLeft(s.Shape.Until-now)))
 	}
-	if len(others) > 0 {
-		out = append(out, "creatures that Polymorph has turned into beasts: "+strings.Join(others, "; ")+". Each "+lasts)
+	for _, spell := range []string{srd521.PolymorphSpell, srd521.ShapechangeSpell, srd521.AnimalShapesSpell} {
+		if len(others[spell]) > 0 {
+			label := (&srd521.Polymorphed{Spell: spell}).Label()
+			out = append(out, "creatures in the shape that "+label+" gave them: "+strings.Join(others[spell], "; ")+". Each "+lasts[spell])
+		}
 	}
 	return out, nil
 }
@@ -148,57 +159,13 @@ func polymorphTargets(ctx context.Context, db statedb.DBTX, c domain.Campaign, p
 	if conditions.Has(srd521.ConditionBlinded) {
 		return "Polymorph needs a creature you can see.", nil
 	}
-	self.Shape = &ShapeTarget{Willing: true, Limit: srd521.PolymorphLimit(pc.Level)}
-	all := []CohortTarget{self}
-	needs := cohortNeeds{rangeFeet: rangeFeet, visible: true}
-	party, err := readCohortCharacters(ctx, db, c, pc, needs, lock)
-	if err != nil {
-		return "", err
-	}
-	for _, t := range party {
-		var stored map[string]json.RawMessage
-		if t.HP <= 0 || json.Unmarshal(t.Raw, &stored) != nil {
-			continue
-		}
-		var level int
-		if err := db.QueryRow(ctx, `SELECT level FROM player_characters WHERE id=$1 AND campaign_id=$2`, t.ID, c.ID).Scan(&level); err != nil {
-			return "", err
-		}
-		f, ok := parseSpellTarget(stored[spellTargetKey], pc.ID, pc.CurrentLocationID, false)
-		if !ok {
-			continue
-		}
-		t.Shape = &ShapeTarget{Willing: *f.Willing, Limit: srd521.PolymorphLimit(level)}
-		if live := CharacterShape(t.Raw); live != nil {
-			t.Shape.Cast = live.Cast
-		}
-		all = append(all, t)
-	}
-	creatures, err := readCohortCreatures(ctx, db, c, pc, needs, lock)
-	if err != nil {
-		return "", err
-	}
-	ruled, err := readRuledSpellFacts(ctx, db, c.ID, pc.ID)
-	if err != nil {
-		return "", err
-	}
 	form, err := srd521.BeastFormRecord(plan.Choice)
 	if err != nil {
 		return "Choose the Beast that the creature becomes.", nil
 	}
-	var refused []string
-	for _, t := range creatures {
-		facts, known := ruled[t.ID]
-		f, ok := parseSpellTarget(t.Raw, pc.ID, pc.CurrentLocationID, true)
-		if !ok {
-			continue
-		}
-		if !known {
-			refused = append(refused, fmt.Sprintf("Edda has no stat block to give %s back.", t.Name))
-			continue
-		}
-		t.Shape = &ShapeTarget{Willing: *f.Willing, Limit: facts.own.CR, Own: &facts.own, Cast: facts.shape}
-		all = append(all, t)
+	all, refused, err := shapeable(ctx, db, c, pc, self, cohortNeeds{rangeFeet: rangeFeet, visible: true}, lock)
+	if err != nil {
+		return "", err
 	}
 	own := ""
 	if held != nil {
@@ -207,10 +174,7 @@ func polymorphTargets(ctx context.Context, db statedb.DBTX, c domain.Campaign, p
 	plan.MaxTargets = 1
 	for _, t := range all {
 		reason := srd521.PolymorphReason(plan.Choice, t.Name, t.Shape.Limit)
-		if reason == "" && t.Shape.Cast != "" && t.Shape.Cast != own {
-			reason = fmt.Sprintf("%s is already in the shape of another caster's Polymorph.", t.Name)
-		}
-		if reason != "" {
+		if reason = cmp.Or(reason, t.Shape.heldElsewhere(t.Name, own)); reason != "" {
 			refused = append(refused, reason)
 			continue
 		}
@@ -245,7 +209,21 @@ var shapeKinds = []string{
 	srd521.AbilityCheck, srd521.SavingThrow, srd521.SaveDamageResolve, srd521.FailedSaveChoice, srd521.FallResolve, srd521.DeathSave, srd521.TempHPChoice, srd521.EndConcentration,
 }
 
-// shapeReason names why a character in a Beast's shape can't take intent, or "".
+// shapechangeKinds are what else a caster can do in the shape that Shapechange gives:
+// cast its spells, direct what they made and use its gear.
+var shapechangeKinds = []string{
+	srd521.SpellCast, combat.EncounterShield, combat.EncounterCounterspell, srd521.CounterspellReact, combat.EncounterHellishRebuke,
+	srd521.ConsumableUse, srd521.ItemUse, srd521.DetectMagicStudy, srd521.SeemingDismiss,
+	combat.EncounterCommandFamiliar, combat.EncounterCommandDragon, combat.EncounterCommandUndead, combat.EncounterMount,
+}
+
+// ownShapes reports a later use of the actor's own Animal Shapes, which casts nothing.
+func ownShapes(intent ActionIntent) bool {
+	spell, choice, ok := srd521.ParseCohortEntry(intent.EntryID)
+	return ok && intent.Kind == srd521.SpellCast && spell.ID == srd521.AnimalShapesSpell && srd521.StoryUse(choice)
+}
+
+// shapeReason names why a character in another shape can't take intent, or "".
 func shapeReason(pc domain.PlayerCharacter, intent ActionIntent) string {
 	live := CharacterShape(pc.Stats)
 	if live == nil {
@@ -258,14 +236,23 @@ func shapeReason(pc domain.PlayerCharacter, intent ActionIntent) string {
 	if isFormAttack(intent) {
 		return ""
 	}
-	name := form.WithArticle()
-	switch {
-	case intent.Kind == srd521.ShortRest || intent.Kind == srd521.LongRest || intent.Kind == srd521.TravelHour:
-		return fmt.Sprintf("You are %s until the Polymorph ends, within the hour. Wait for your own shape first.", name)
+	name, spell, animal := form.WithArticle(), "the Polymorph", live.Spell == srd521.AnimalShapesSpell
+	if live.Spell != "" {
+		spell = live.Label()
+	}
+	switch rests := intent.Kind == srd521.ShortRest || intent.Kind == srd521.LongRest || intent.Kind == srd521.TravelHour; {
+	case live.Shapechanged() && slices.Contains(shapechangeKinds, intent.Kind), animal && (rests || intent.Kind == srd521.EndAnimalShape || ownShapes(intent)):
+		return ""
+	case rests:
+		return fmt.Sprintf("You are %s until %s ends, within the hour. Wait for your own shape first.", name, spell)
+	case intent.Kind == srd521.SpellCast && animal:
+		return fmt.Sprintf("You are %s: you can't cast spells until %s ends.", name, spell)
 	case intent.Kind == srd521.SpellCast:
-		return fmt.Sprintf("You are %s: you can't speak or cast spells until the Polymorph ends.", name)
+		return fmt.Sprintf("You are %s: you can't speak or cast spells until %s ends.", name, spell)
+	case live.Shapechanged() && !slices.Contains(shapeKinds, intent.Kind):
+		return fmt.Sprintf("You are %s until %s ends: you can cast your spells and act as that creature can, and your other abilities wait.", name, spell)
 	case !slices.Contains(shapeKinds, intent.Kind) || intent.ItemID != uuid.Nil:
-		return fmt.Sprintf("You are %s until the Polymorph ends: your gear and your own abilities wait, and you act as the Beast can.", name)
+		return fmt.Sprintf("You are %s until %s ends: your gear and your own abilities wait, and you act as the Beast can.", name, spell)
 	}
 	_, sight := SightPerceptionTarget(intent.EntryID)
 	nimble := intent.EntryID == combat.CunningActionEntry && form.NimbleEscape() && (intent.Kind == combat.EncounterDisengage || intent.Kind == combat.EncounterHide)
@@ -350,7 +337,7 @@ func prepareFormAttack(pc domain.PlayerCharacter, intent ActionIntent, encounter
 		return
 	}
 	p.Modifier, p.CostStatus = nil, "encounter"
-	p.SourceIDs = []string{srd521.PolymorphSource, form.Monster.ID}
+	p.SourceIDs = []string{CharacterShape(pc.Stats).Source(), form.Monster.ID}
 	p.Options = nil
 	if len(action.Attacks) > 1 {
 		p.Options = append(p.Options, fmt.Sprintf("Multiattack: %d attacks. One that doesn't reach the creature is not made.", len(action.Attacks)))

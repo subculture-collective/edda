@@ -19,7 +19,7 @@ const fightUsage = "Use /fight to list creatures, or /fight TARGET-ID [WEAPON-ID
 	"When a creature gives you a reaction: /fight react [WEAPON-ID], shield SLOT, counterspell SLOT, rebuke [SLOT], deflect, uncanny-dodge, cutting-words attack|damage, hunters-defense, stones-endurance or storms-thunder; /fight decline turns it down. To cast from a Spell Scroll, give scroll:ITEM-ID in place of SLOT.\n" +
 	"Dragonborn: /fight breath cone|line, or wings [dismiss]. Orc: /fight rush. Goliath: /fight boon [TARGET-ID] after a hit, jaunt, or large-form [end].\n" +
 	"Undead you raised: /fight animate-dead attack|dodge or create-undead attack|dodge commands them with a Bonus Action, and finger-of-death attack|dodge orders Zombies with no action. Objects you animated: /fight animate-objects attack|dodge.\n" +
-	"In Gaseous Form, in a fight or not: /fight mist end.\n" +
+	"In Gaseous Form, in a fight or not: /fight mist end. In the shape that Animal Shapes gave you: /fight shape end.\n" +
 	"In a Beast's shape: /fight form ACTION [TARGET-ID] with an action of the shape, such as multiattack or bite; add +knock-out to spare the creature. /fight nimble disengage or nimble hide takes a big cat's Bonus Action, and a Rogue's. For an opportunity attack: /fight react form-attack:ACTION.\n" +
 	"Then /confirm-fight or /cancel-fight."
 
@@ -48,6 +48,7 @@ var fightMoves = map[string]game.ActionIntent{
 	"stones-endurance": {Kind: combat.EncounterStonesEndurance},
 	"storms-thunder":   {Kind: combat.EncounterStormsThunder},
 	"mist end":         {Kind: srd521.EndGaseousForm},
+	"shape end":        {Kind: srd521.EndAnimalShape},
 	"nimble disengage": {Kind: combat.EncounterDisengage, EntryID: combat.CunningActionEntry},
 	"nimble hide":      {Kind: combat.EncounterHide, EntryID: combat.CunningActionEntry},
 	"stop":             {Kind: combat.EncounterStandDown},

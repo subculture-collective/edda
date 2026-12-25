@@ -16,9 +16,10 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Polymorph in play (srd521/polymorph.go; docs/spell-cohort.md). The shape is saved on
-// the creature, and an encounter follows what is saved: settleShapes ends every shape
-// that no longer holds, and syncShapes changes the encounter's facts with it.
+// Polymorph, Shapechange and Animal Shapes in play (srd521/polymorph.go and
+// shape_spells.go; docs/spell-cohort.md). The shape is saved on the creature, and an
+// encounter follows what is saved: settleShapes ends every shape that no longer holds,
+// and syncShapes changes the encounter's facts with it.
 
 // fighter is the character as its sheet has it in a fight. The caller adds its
 // conditions.
@@ -68,7 +69,7 @@ func syncShapes(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter 
 		if at := slices.IndexFunc(saved, func(s game.Shifted) bool { return s.ID == a.ID }); at >= 0 {
 			live = &saved[at].Shape
 		}
-		if live == nil && a.Shape == nil || live != nil && a.Shape != nil && a.Shape.Cast == live.Cast {
+		if live == nil && a.Shape == nil || live != nil && a.Shape != nil && a.Shape.Cast == live.Cast && a.Shape.Form == live.Form {
 			continue
 		}
 		switch {
@@ -143,7 +144,11 @@ func shapesOver(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, before []g
 		if f, err := s.Shape.Shape(); err == nil {
 			name = f.WithArticle()
 		}
-		note += fmt.Sprintf(" The Polymorph on %s ends: it is no longer %s.", s.Name, name)
+		spell := "The Polymorph"
+		if s.Shape.Spell != "" {
+			spell = s.Shape.Label()
+		}
+		note += fmt.Sprintf(" %s on %s ends: it is no longer %s.", spell, s.Name, name)
 	}
 	return note, nil
 }
@@ -180,47 +185,59 @@ func polymorph(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.P
 	if err != nil {
 		return "", ErrActionRefresh
 	}
-	m := form.Monster
 	shape := &srd521.Polymorphed{Cast: held.ID, Caster: pc.ID.String(), Form: form.Slug, Revision: form.Revision, Until: held.ExpiresAt}
-	outcome := "becomes " + form.WithArticle()
-	character := target.Shape.Own == nil
-	if !character {
-		shape.TempHP = m.HP.Average
-	}
-	raw, err := json.Marshal(shape)
+	pool, err := takeShape(ctx, tx, campaignID, pc.ID, build, target.ID, target.Shape.Own == nil, shape, true, now)
 	if err != nil {
 		return "", err
 	}
-	if character {
-		if target.ID == pc.ID {
-			build.Polymorph = shape // the caster's build may be saved again
-		}
-		if err := guarded(ctx, tx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,polymorph}',$3::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND hp>0`, target.ID, campaignID, raw); err != nil {
-			return "", err
-		}
-		pool, err := grantTempHP(ctx, tx, campaignID, target.ID, m.HP.Average, srd521.PolymorphSource, now)
-		if err != nil {
-			return "", err
-		}
-		outcome += " and " + tempHPOutcome(pool)
-	} else {
-		if err := guarded(ctx, tx, `UPDATE npcs SET properties=jsonb_set(COALESCE(properties,'{}'::jsonb),'{`+srd521.PolymorphKey+`}',$3::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND alive`, target.ID, campaignID, raw); err != nil {
-			return "", err
-		}
-		outcome += fmt.Sprintf(" and has %d Temporary Hit Points", m.HP.Average)
-	}
-	outcome += ", until the spell ends or it has none left"
+	outcome := "becomes " + form.WithArticle() + pool + ", until the spell ends or it has none left"
 	if !activeEncounter(encounter) {
 		return outcome, nil
 	}
 	return outcome, syncShapes(ctx, tx, campaignID, encounter, now)
 }
 
+// takeShape saves the shape that a spell of caster gives a creature. first says that it
+// also gains the Hit Points of the shape as Temporary Hit Points, and the text says so. A
+// character has a sheet; build is the caster's, which may be saved again.
+func takeShape(ctx context.Context, tx pgx.Tx, campaignID, caster uuid.UUID, build *srd521.Build, id uuid.UUID, character bool, shape *srd521.Polymorphed, first bool, now int) (string, error) {
+	form, err := shape.Shape()
+	if err != nil {
+		return "", ErrActionRefresh
+	}
+	hp := form.Monster.HP.Average
+	if !character && first {
+		shape.TempHP = hp
+	}
+	raw, err := json.Marshal(shape)
+	if err != nil {
+		return "", err
+	}
+	if !character {
+		err := guarded(ctx, tx, `UPDATE npcs SET properties=jsonb_set(COALESCE(properties,'{}'::jsonb),'{`+srd521.PolymorphKey+`}',$3::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND alive`, id, campaignID, raw)
+		if err != nil || !first {
+			return "", err
+		}
+		return fmt.Sprintf(" and has %d Temporary Hit Points", hp), nil
+	}
+	if id == caster {
+		build.Polymorph = shape
+	}
+	if err := guarded(ctx, tx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,polymorph}',$3::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND hp>0`, id, campaignID, raw); err != nil || !first {
+		return "", err
+	}
+	pool, err := grantTempHP(ctx, tx, campaignID, id, hp, shape.Source(), now)
+	if err != nil {
+		return "", err
+	}
+	return " and " + tempHPOutcome(pool), nil
+}
+
 // absorb takes damage from the Beast's Hit Points of a creature under Polymorph and
 // returns what is left of the damage. Without any left, the creature has its own shape
 // again.
 func (t *creatureDamageTarget) absorb(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.UUID, damage int, encounter *combat.Encounter) (int, error) {
-	if t.shape == nil || damage <= 0 {
+	if t.shape == nil || t.shape.TempHP <= 0 || damage <= 0 {
 		return damage, nil
 	}
 	taken := min(t.shape.TempHP, damage)
@@ -228,7 +245,7 @@ func (t *creatureDamageTarget) absorb(ctx context.Context, tx pgx.Tx, campaignID
 	if err := guarded(ctx, tx, `UPDATE npcs SET properties=jsonb_set(properties,'{`+srd521.PolymorphKey+`,temp_hp}',to_jsonb($3::int)),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, creatureID, campaignID, t.shape.TempHP); err != nil {
 		return 0, err
 	}
-	if t.shape.TempHP > 0 {
+	if t.shape.TempHP > 0 || !t.shape.Breaks() {
 		return damage - taken, nil
 	}
 	if err := settleShapes(ctx, tx, campaignID, encounter); err != nil {
@@ -273,7 +290,7 @@ func confirmFormAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 		return nil, ErrActionRefresh
 	}
 	m := form.Monster
-	r := &srd521.FormActionReceipt{RulesVersion: "srd-5.2.1", Kind: "form-attack", Form: form.Slug, Action: action.Name, Target: target.Name, TargetID: target.ID.String(), Attacks: []*srd521.AttackReceipt{}, SourceIDs: []string{srd521.PolymorphSource, m.ID}}
+	r := &srd521.FormActionReceipt{RulesVersion: "srd-5.2.1", Kind: "form-attack", Form: form.Slug, Action: action.Name, Target: target.Name, TargetID: target.ID.String(), Attacks: []*srd521.AttackReceipt{}, SourceIDs: []string{game.CharacterShape(pc.Stats).Source(), m.ID}}
 	var texts []string
 	knockedOut := false
 	attacks := slices.Clone(action.Attacks)

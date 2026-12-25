@@ -17,6 +17,7 @@ const (
 	WandOfFireballsID      = "wand-of-fireballs"
 	WandOfLightningBoltsID = "wand-of-lightning-bolts"
 	WandOfParalysisID      = "wand-of-paralysis"
+	WandOfPolymorphID      = "wand-of-polymorph"
 	WandOfWebID            = "wand-of-web"
 
 	BootsOfLevitationID     = "boots-of-levitation"
@@ -175,6 +176,7 @@ var (
 		WandOfFireballsID:      castingWand(true, itemSpell{id: FireballSpell, cost: 1, most: 3, dc: 15}),
 		WandOfLightningBoltsID: castingWand(true, itemSpell{id: LightningBoltSpell, cost: 1, most: 3, dc: 15}),
 		WandOfParalysisID:      castingWand(true, itemSpell{id: WandOfParalysisID, cost: 1, dc: 15}),
+		WandOfPolymorphID:      castingWand(true, itemSpell{id: PolymorphSpell, cost: 1, dc: 15}),
 		WandOfWebID:            castingWand(true, itemSpell{id: WebSpell, cost: 1, dc: 13}),
 
 		BootsOfLevitationID:   {place: placeWorn, slot: slotFeet, spells: []itemSpell{{id: LevitateSpell, choices: []string{FloatSelf}}}},

@@ -311,14 +311,14 @@ func (p FoeStatBlock) Record() (Monster, error) {
 	return m, nil
 }
 
-// shapeRecord is the Beast a spell turned the creature into, with the creature type and
+// shapeRecord is the creature a spell turned this one into, with the creature type and
 // Hit Points it keeps.
 func (p FoeStatBlock) shapeRecord() (Monster, error) {
-	f, err := BeastFormRecord(p.Slug)
+	f, err := ShapeFormRecord(p.Slug)
 	if err != nil {
 		return Monster{}, err
 	}
-	m := f.Monster
+	m := withMind(f.Monster, p.Kept.Mind)
 	if p.Version != f.Revision || p.Size != "" || p.Form != "" {
 		return Monster{}, fmt.Errorf("unsupported %s revision", m.Name)
 	}
@@ -326,12 +326,12 @@ func (p FoeStatBlock) shapeRecord() (Monster, error) {
 	return m, nil
 }
 
-// Shape is the Beast a spell turned the creature into, or nil.
+// Shape is the creature a spell turned this one into, or nil.
 func (p *FoeStatBlock) Shape() *CreatureForm {
 	if p == nil || p.Kept.Type == "" {
 		return nil
 	}
-	f, err := BeastFormRecord(p.Slug)
+	f, err := ShapeFormRecord(p.Slug)
 	if err != nil {
 		return nil
 	}

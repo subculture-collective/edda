@@ -239,7 +239,7 @@ func TestIntegrationPolymorphInTheStory(t *testing.T) {
 	if c := s.sheet().Concentration; c == nil || c.Spell != polymorph || c.Choice != "ape" {
 		t.Fatalf("%+v", c)
 	}
-	s.mustTell("creatures that Polymorph has turned into beasts: Guard, now an ape, for another 1 hour at most. Each keeps its personality")
+	s.mustTell("creatures in the shape that Polymorph gave them: Guard, now an ape, for another 1 hour at most. Each keeps its personality")
 	has(t, s.dispels(4, "Guard", 1), "Guard: 1 spell effects ended on this target")
 	if got := s.text(`SELECT COALESCE(properties->>'srd521_polymorph','') FROM npcs WHERE id=$1`, s.names["Guard"]); got != "" || s.sheet().Concentration != nil {
 		t.Fatalf("still %s", got)

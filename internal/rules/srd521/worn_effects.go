@@ -210,13 +210,13 @@ func (s *CharacterSheet) ItemAdvantage(roll string) (Term, bool) {
 func (s *CharacterSheet) NoCriticalHits() string { return s.noCritical }
 
 // wornNow is the first worn item that matches and gives its benefit at campaign
-// second now. What merged into a Wild Shape form has no effect.
+// second now. What merged into the shape of a creature has no effect.
 func wornNow(stats []byte, now int, matches func(wornItem) bool) (wornItem, bool) {
 	if !json.Valid(stats) {
 		return wornItem{}, false
 	}
 	items, err := readWornItems(stats)
-	if err != nil || len(items) == 0 || Shifted(readBuild(stats), now) {
+	if err != nil || len(items) == 0 || GearAway(readBuild(stats), now) {
 		return wornItem{}, false
 	}
 	w := readWearing(stats)
@@ -226,11 +226,16 @@ func wornNow(stats []byte, now int, matches func(wornItem) bool) (wornItem, bool
 	return wornItem{}, false
 }
 
-// WornImmunity names the worn item that makes the character immune to a damage
-// type or a condition, or "".
-func WornImmunity(stats []byte, to string, now int) string {
-	item, _ := wornNow(stats, now, func(i wornItem) bool { return slices.Contains(i.effect.immune, to) })
-	return item.Name
+// WornImmunity names the worn item, or the shape a spell gave, that makes the
+// character immune to a damage type or a condition, and its source, or "".
+func WornImmunity(stats []byte, to string, now int) (name, source string) {
+	if f := PolymorphShape(readBuild(stats)); f != nil && (slices.Contains(f.Monster.Immunities, to) || slices.Contains(f.Monster.ConditionImmunities, to)) {
+		return "The shape of " + f.WithArticle(), f.Monster.ID
+	}
+	if item, on := wornNow(stats, now, func(i wornItem) bool { return slices.Contains(i.effect.immune, to) }); on {
+		return item.Name, WearingItemsSource
+	}
+	return "", ""
 }
 
 // WornRing is the item record and the name of a worn ring of the family that
@@ -306,7 +311,8 @@ func WornDarkvision(stats []byte, own int) int {
 	return own + more
 }
 
-// ItemImmunity is the receipt of damage a worn item's wearer is immune to.
-func ItemImmunity(name, damageType string, amount int) *ResistanceReceipt {
-	return &ResistanceReceipt{RulesVersion: "srd-5.2.1", Before: amount, Applied: []ResistedDamage{}, Reason: fmt.Sprintf("Immunity to %s damage (%s): %d becomes 0.", titleWord(damageType), name, amount), SourceIDs: []string{WearingItemsSource}}
+// ItemImmunity is the receipt of damage a worn item's wearer, or a creature in
+// another's shape, is immune to (WornImmunity).
+func ItemImmunity(name, source, damageType string, amount int) *ResistanceReceipt {
+	return &ResistanceReceipt{RulesVersion: "srd-5.2.1", Before: amount, Applied: []ResistedDamage{}, Reason: fmt.Sprintf("Immunity to %s damage (%s): %d becomes 0.", titleWord(damageType), name, amount), SourceIDs: []string{source}}
 }

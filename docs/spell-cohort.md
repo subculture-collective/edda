@@ -1871,6 +1871,61 @@ Tests: `beast_forms_test.go` and `polymorph_test.go` in `internal/rules/srd521`,
 `internal/combat/shape_test.go`, `polymorph_integration_test.go`, `tui/fight_test.go` and
 `frontend/tests/BeastShape.test.tsx`.
 
+### Shapechange and Animal Shapes
+
+Both are [story spells](#story-spells) that give creatures the same marker as
+[Polymorph](#polymorph) ([for players](srd-5.2.1-story-turns.md#another-shape)). Source: SRD
+5.2.1 PDF pp. 107, 108 and 161. Items: #1968 to #1971 for Shapechange, and Animal Shapes from
+item F08 of #2349. Code: `shape_spells.go` in `internal/rules/srd521`, `internal/game` and
+`internal/engine`, `polymorph.go` beside each, and `internal/db/polymorphs.go`.
+
+| Spell | Effect |
+|---|---|
+| Shapechange (9, Druid, Wizard) | The caster is another creature while it concentrates, for up to an hour. The Challenge Rating can be as high as the caster's level. A Construct, an Undead and a swarm are no choice. It needs a jade circlet worth 1,500 GP, which stays. |
+| Animal Shapes (8, Druid) | Any number of willing creatures the caster sees within 30 feet are Beasts for 24 hours, Large or smaller and of Challenge Rating 4 or lower. It needs no Concentration. |
+
+- **The question.** The scene form asks which creature takes which shape. For Shapechange the
+  storyteller says whether the character has seen such a creature. A yes is kept in
+  `srd521_shapes_seen`, so the same creature needs no second answer. The answer is used up by
+  the casting.
+- **`change-shape`** is the Magic action that gives other shapes. The Temporary Hit Points of the
+  first shape stay as they are. For Animal Shapes a creature in one of its shapes can take it
+  too, because it casts nothing.
+- **The marker** also names its spell. Neither spell ends when the Temporary Hit Points are gone.
+  What is left of them goes when the spell ends.
+- **What a creature keeps.** Both spells leave it its Intelligence, Wisdom, Charisma, Hit Points
+  and creature type. Shapechange also leaves the caster its proficiencies, its spells and its
+  worn magic items. `shapeReason` lists what each of them can do. Casts without a slot that come
+  from another feature, such as Spell Mastery, are refused.
+- **The gear.** Under Shapechange the caster chooses whether its gear fits the new shape or falls,
+  for each shape. Animal Shapes melds it into the Beast, as Polymorph does.
+- **The ways out.** The caster of Shapechange ends its Concentration. A character under Animal
+  Shapes has `end-animal-shape`, a Bonus Action. Dispel Magic ends Shapechange, and Animal Shapes
+  on one creature. The storyteller's `end_magic` ends the whole spell, or Animal Shapes on the
+  creature it names.
+- **The record** of a live Animal Shapes lists whom it holds. `SettlePolymorphs` takes out those
+  who have their own shape again, and the spell with the last one.
+
+Limits:
+
+- The shape's printed Armor Class replaces that of the caster's armor and Shield, and its printed
+  attacks are the only ones. The caster can't swing its own weapons in the shape. Bonuses of other
+  worn magic items count.
+- A Potion of Giant Strength doesn't count in the shape.
+- Edda doesn't play all of a stat block. The sheet names what is missing for the shape, such as
+  breath weapons, Legendary Actions, spells and Magic Resistance. Ranged attacks have their
+  normal range only.
+- A creature that isn't a character takes its own shape again only through the caster, Dispel
+  Magic or the storyteller.
+- A creature without a ruled stat block can't be turned, and neither can one that another spell
+  has already given a shape. A character in a Wild Shape form can, and the form waits below.
+- A new casting of Animal Shapes ends the caster's earlier one.
+- A character in another shape can't travel by the hour. Under Animal Shapes it can rest.
+
+Tests: `shape_spells_test.go` in `internal/rules/srd521` and `internal/game`,
+`shape_spells_integration_test.go`, `tui/fight_test.go`, `frontend/tests/SceneForm.test.tsx` and
+`frontend/tests/browser/animal-shapes.spec.ts`.
+
 ### Walls and cages
 
 Wall of Force, Forcecage, Wall of Stone and Wall of Ice are story spells that keep

@@ -906,7 +906,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 		if kind == EncounterDisengage {
 			e.Budget.Disengaged = true
 		}
-	case srd521.ConsumableUse, srd521.ItemUseBonus, srd521.EndGaseousFormBonus, srd521.BardicInspirationGive, srd521.SpeciesAction, srd521.FlexibleToSlot, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterSpeedAttack, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterNaturesVeil, EncounterDragonWings, EncounterDraconicFlight, EncounterWildShape, EncounterCommandUndead, EncounterCommandFamiliar, EncounterChannelBonus, EncounterHolyNimbus, EncounterNightSpirit, EncounterPresence, EncounterSanctuaryMove, EncounterCloudsJaunt, EncounterLargeForm, srd521.FeatureGazeTwoMinds:
+	case srd521.ConsumableUse, srd521.ItemUseBonus, srd521.EndGaseousFormBonus, srd521.EndAnimalShape, srd521.BardicInspirationGive, srd521.SpeciesAction, srd521.FlexibleToSlot, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterSpeedAttack, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterNaturesVeil, EncounterDragonWings, EncounterDraconicFlight, EncounterWildShape, EncounterCommandUndead, EncounterCommandFamiliar, EncounterChannelBonus, EncounterHolyNimbus, EncounterNightSpirit, EncounterPresence, EncounterSanctuaryMove, EncounterCloudsJaunt, EncounterLargeForm, srd521.FeatureGazeTwoMinds:
 		if !e.Budget.BonusAction {
 			return fmt.Errorf("bonus action already spent")
 		}

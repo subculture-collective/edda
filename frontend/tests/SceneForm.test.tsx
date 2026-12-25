@@ -156,3 +156,22 @@ it('leaves the storyteller out of a form that asks only the player', async () =>
   await vi.waitFor(() => expect(sent).toHaveLength(1));
   expect(sent[0]).toMatchObject({ values: { who: ['rattle'] } });
 });
+
+it('asks nothing that hangs on a question it no longer asks', async () => {
+  const sent = server();
+  const yes = [{ id: 'yes', label: 'Yes' }, { id: 'no', label: 'No' }];
+  show(<SceneFormControl campaignId="c" form={{ ...guardian, needed: true, title: 'What you do with Shapechange', fields: [
+    { id: 'known', label: 'The creature you become', kind: 'one', player: true, options: [{ id: 'wyvern', label: 'Wyvern' }, { id: 'other', label: 'Another creature' }], value: ['other'] },
+    { id: 'what', label: 'The other creature', kind: 'text', max: 60, player: true, when: { field: 'known', option: 'other' } },
+    { id: 'possible', label: 'Has the character seen it?', kind: 'one', options: yes, when: { field: 'known', option: 'other' } },
+    { id: 'why', label: 'What stands in the way', kind: 'text', max: 80, when: { field: 'possible', option: 'no' } },
+  ] }} />);
+  await userEvent.selectOptions(screen.getByLabelText('Has the character seen it?'), 'no');
+  expect(screen.getByLabelText('What stands in the way')).toBeRequired();
+  await userEvent.selectOptions(screen.getByLabelText('The creature you become'), 'wyvern');
+  expect(screen.queryByLabelText('What stands in the way')).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Review answers' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Confirm answers' }));
+  await vi.waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0]).toHaveProperty('values', { known: ['wyvern'] });
+});

@@ -459,14 +459,14 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 		return nil, err
 	}
 	sheet.Resistances = append(sheet.Resistances, derivedResistances...)
-	if err := applyWornItems(sheet, stats); err != nil {
+	if err := applyWornItems(sheet, stats, false); err != nil {
 		return nil, err
 	}
 	if err := applyPotions(sheet, stats); err != nil {
 		return nil, err
 	}
 	applyArmorPenalties(sheet, stats)
-	if err := applyPolymorph(sheet, readBuild(stats)); err != nil {
+	if err := applyPolymorph(sheet, stats); err != nil {
 		return nil, err
 	}
 	exhaustion, err := DecodeExhaustion(stats)

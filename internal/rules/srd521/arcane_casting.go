@@ -223,6 +223,9 @@ func CohortAccessReasonAt(b *Build, level int, spell CohortSpell, choice string,
 	if item := itemCastingOf(b, spell.ID); item != nil {
 		return item.accessReason(spell, choice, slot)
 	}
+	if b != nil && b.Polymorph != nil && FreeCast(choice) {
+		return "In your shape you keep only your Spellcasting feature. Cast with a spell slot."
+	}
 	if FaithfulSteedChoice(choice) {
 		return FaithfulSteedAccessReason(b, level, spell, slot)
 	}

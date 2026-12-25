@@ -46,8 +46,9 @@ func gaseousFormSave(kind, ability string) bool {
 // FlightSpell reports a spell that keeps its target in the air.
 func FlightSpell(spell string) bool { return spell == FlySpell || spell == GaseousFormSpell }
 
-// GaseousFormReceipt is the record of a target ending Gaseous Form on itself.
-type GaseousFormReceipt struct {
+// OwnShapeReceipt is the record of a target ending Gaseous Form or Animal Shapes on
+// itself.
+type OwnShapeReceipt struct {
 	RulesVersion string   `json:"rules_version"`
 	Kind         string   `json:"kind"`
 	Potion       bool     `json:"potion,omitempty"`

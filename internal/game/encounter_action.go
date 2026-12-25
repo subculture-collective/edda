@@ -557,6 +557,9 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	if intent.Kind == srd521.EndGaseousForm {
 		return prepareEndGaseousForm(ctx, database, campaign, pc, intent)
 	}
+	if intent.Kind == srd521.EndAnimalShape {
+		return prepareEndAnimalShape(ctx, database, campaign, pc, intent)
+	}
 	if intent.Kind == srd521.TirelessKind {
 		return prepareTireless(ctx, database, campaign, pc, intent)
 	}

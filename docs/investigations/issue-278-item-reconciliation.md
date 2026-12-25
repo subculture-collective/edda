@@ -41,8 +41,8 @@ decisions.
 
 | | Supported | Partial | Unavailable | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Variants | 202 | 76 | 235 | 513 |
-| Mechanic keys | 296 | 330 | 709 | 1,335 |
+| Variants | 203 | 76 | 234 | 513 |
+| Mechanic keys | 298 | 329 | 708 | 1,335 |
 
 What runs today:
 
@@ -87,7 +87,7 @@ What runs today:
     Protection, Ring of Jumping, Amulet of Health, the three Manuals and three
     Tomes that raise an ability score, Headband of Intellect, Gauntlets of Ogre Power,
     the Belts of Giant Strength, the Belt of Dwarvenkind, Bracers of Defense, the Wands of Magic Missiles,
-    Binding, Fear, Fireballs, Lightning Bolts, Paralysis, the War Mage and Web, the
+    Binding, Fear, Fireballs, Lightning Bolts, Paralysis, Polymorph, the War Mage and Web, the
     Staffs of Fire, Frost and Healing, the Rod of Resurrection, Cape of the Mountebank, Chime of Opening, Circlet of Blasting,
     Crystal Ball, Eyes of Charming, Hat of Disguise, Helms of Comprehending
     Languages and Teleportation, Medallion of Thoughts, Rings of Animal Influence, Feather Falling,

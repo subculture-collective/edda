@@ -9,6 +9,12 @@ import (
 // polymorphedInto is a supported character's sheet, in its own shape and in form.
 func polymorphedInto(t *testing.T, concept, background, form string) (own, shaped *CharacterSheet, stats []byte) {
 	t.Helper()
+	return shapedInto(t, concept, background, "", form)
+}
+
+// shapedInto is polymorphedInto for the shape that a spell gives.
+func shapedInto(t *testing.T, concept, background, spell, form string) (own, shaped *CharacterSheet, stats []byte) {
+	t.Helper()
 	creation, err := SupportedBuildForConcept(concept, background)
 	if err != nil {
 		t.Fatal(err)
@@ -19,7 +25,7 @@ func polymorphedInto(t *testing.T, concept, background, form string) (own, shape
 	if own, err = Project(stats, 1, 8, 10, 0); err != nil {
 		t.Fatal(err)
 	}
-	f, err := BeastFormRecord(form)
+	f, err := ShapeFormRecord(form)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -27,7 +33,7 @@ func polymorphedInto(t *testing.T, concept, background, form string) (own, shape
 	if err := json.Unmarshal(stats, &envelope); err != nil {
 		t.Fatal(err)
 	}
-	envelope["srd521"]["polymorph"] = Polymorphed{Cast: "cast", Caster: "caster", Form: f.Slug, Revision: f.Revision, Until: 32400}
+	envelope["srd521"]["polymorph"] = Polymorphed{Spell: spell, Cast: "cast", Caster: "caster", Form: f.Slug, Revision: f.Revision, Until: 32400}
 	if stats, err = json.Marshal(envelope); err != nil {
 		t.Fatal(err)
 	}

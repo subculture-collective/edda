@@ -57,7 +57,7 @@ func ruleCheck(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, p
 		}
 	}
 	if said.Against != "" {
-		if item := srd521.WornImmunity(pc.Stats, said.Against, now); item != "" {
+		if item, _ := srd521.WornImmunity(pc.Stats, said.Against, now); item != "" {
 			missed = append(missed, fmt.Sprintf("%s makes the character immune to the %s condition, so there is nothing to roll", item, said.Against))
 		}
 	}
@@ -116,7 +116,7 @@ func checkGear(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, p
 	if err := json.Unmarshal(pc.Stats, &stats); err != nil {
 		return gear, "", fmt.Errorf("read the character: %w", err)
 	}
-	if srd521.Shifted(&stats.Build, now) {
+	if srd521.GearAway(&stats.Build, now) {
 		return gear, "the character is in the shape of an animal and can't use " + name, nil
 	}
 	if mist, err := GaseousFormOn(ctx, database, campaign, pc.ID, now); err != nil {

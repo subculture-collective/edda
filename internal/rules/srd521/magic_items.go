@@ -557,7 +557,7 @@ func (i wornItem) on(w wearing) bool {
 // applyWornItems adds what the character's worn magic items give. Of two items
 // of one kind only the first counts, and an item that sets a score changes
 // nothing when the character's own is as high.
-func applyWornItems(sheet *CharacterSheet, stats []byte) error {
+func applyWornItems(sheet *CharacterSheet, stats []byte, inForm bool) error {
 	items, err := readWornItems(stats)
 	if err != nil || len(items) == 0 {
 		return err
@@ -575,8 +575,9 @@ func applyWornItems(sheet *CharacterSheet, stats []byte) error {
 		}
 		seen[kind] = true
 		source := itemIdentityPrefix + i.Family
-		// A Shield's magic adds to a benefit that needs training with Shields.
-		if i.effect.armorClass > 0 && (!i.effect.unarmored || (w.Armor == "" && !w.Shield)) && (i.Base != shieldSlug || trained) {
+		// A Shield's magic adds to a benefit that needs training with Shields. The Armor
+		// Class of a Shapechange form takes the place of the armor's.
+		if i.effect.armorClass > 0 && (!inForm || i.Base != shieldSlug && !IsWearable(i.Base)) && (!i.effect.unarmored || (w.Armor == "" && !w.Shield)) && (i.Base != shieldSlug || trained) {
 			if ac, ok := sheet.Defenses["armor-class"]; ok {
 				sheet.Defenses["armor-class"] = derived(append(slices.Clone(ac.Derivation), Term{Label: i.Name, Value: i.effect.armorClass, SourceID: source})...)
 			}

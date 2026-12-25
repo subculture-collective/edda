@@ -87,7 +87,7 @@ row's `equipped` flag means worn (rings, cloaks, belts) or held (wands).
 | Dwarven Plate, Glamoured Studded Leather | no | +2, or +1, to Armor Class |
 | Wand of Magic Detection, Wand of Magic Missiles | no | spells from charges, below |
 | Wand of Binding, Wand of Fear | yes | [spells from charges](#casting-from-an-item) |
-| Wand of Fireballs, Lightning Bolts, Paralysis or Web | yes, by a spellcaster | [spells from charges](#casting-from-an-item) |
+| Wand of Fireballs, Lightning Bolts, Paralysis, Polymorph or Web | yes, by a spellcaster | [spells from charges](#casting-from-an-item) |
 | Circlet, cape, helms, lenses, medallion, rings, rod, chime, staffs and Crystal Balls | see [the table](#casting-from-an-item) | spells |
 | Wand of the War Mage, +1, +2 or +3 | yes, by a spellcaster | held: the bonus to spell attack rolls, which ignore Half Cover |
 | Staff of Fire, Staff of Frost | yes, by some classes | held: Resistance to Fire or Cold damage |
@@ -330,6 +330,7 @@ pp. 205–206 and 215–251). The rules are the table `spellItems` in
 | Wand of Fireballs | by a spellcaster | Fireball at level 3 for 1 charge, one level higher for each extra charge, up to 3 | 15 |
 | Wand of Lightning Bolts | by a spellcaster | Lightning Bolt, the same way | 15 |
 | Wand of Paralysis | by a spellcaster | its own ray for 1 charge, below | 15 |
+| Wand of Polymorph | by a spellcaster | Polymorph for 1 charge | 15 |
 | Wand of Web | by a spellcaster | Web for 1 charge | 13 |
 | Rod of Resurrection | yes | Heal for 1 charge, Resurrection for 5 | |
 | Staff of Charming | by a Bard, Cleric, Druid, Sorcerer, Warlock or Wizard | Charm Person, Command or Comprehend Languages for 1 charge | |
@@ -521,7 +522,6 @@ merged into a Wild Shape form.
 - The Ring of Free Action doesn't change overland travel. The Ring of Regeneration
   regrows no lost body part, and the Ring of Warmth's comfort in extreme cold has no
   effect, because Edda plays neither.
-- The Wand of Polymorph has no effect until Edda plays Polymorph.
 - The paralyzing ray reaches creatures in the active encounter only.
 - Some staffs lack a property: the Staff of
   Swarming Insects' Giant Insect and Insect Cloud, the Staff of the Woodlands'

@@ -205,6 +205,23 @@ func TestIntegrationWandOfFearCommands(t *testing.T) {
 	}
 }
 
+// #2357 I23: the Wand of Polymorph casts with a save DC of its own and spends no slot.
+func TestIntegrationWandOfPolymorph(t *testing.T) {
+	s := shapeTable(t, "wight", 30)
+	wand := s.chargedWand(srd521.WandOfPolymorphID, 7)
+	turns := func(face int) string {
+		t.Helper()
+		return outcomes(receiptAs[srd521.CohortCastReceipt](t, s.roll(s.request(s.previewIntent(chargeIntent(polymorph+":ape", wand, 0)), s.names["Foe"]), face)))
+	}
+	// The wight's 16 beats the wand's DC 15, not the Wizard's 17.
+	has(t, turns(15), "succeeds on its Wisdom save and keeps its shape")
+	s.misses()
+	has(t, turns(2), "becomes an Ape and has 19 Temporary Hit Points")
+	if c := s.concentrationOf(); s.charges(wand) != 5 || s.slotsSpent(4) != 0 || c == nil || c.Spell != polymorph || s.shape("Foe") != "ape" {
+		t.Fatalf("a %q under %+v, %d charges", s.shape("Foe"), c, s.charges(wand))
+	}
+}
+
 // #2357 I23: the Wand of Paralysis's ray casts no spell: no concentration, no
 // slot, a Constitution save at the end of each of the target's turns.
 func TestIntegrationWandOfParalysis(t *testing.T) {

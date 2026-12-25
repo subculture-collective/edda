@@ -474,7 +474,29 @@ concentrate.
 - The storyteller knows who is in which shape. What a small bird can carry or a snake can slip
   through is for the story.
 
-The rules are in [the spell notes](spell-cohort.md#polymorph).
+**Shapechange** makes you another creature that your character has seen, up to a Challenge
+Rating equal to your level, for an hour of Concentration. You need a jade circlet worth
+1,500 GP.
+
+1. Choose Shapechange and name the creature. Say whether your gear changes with you or falls.
+2. Ask the storyteller whether your character has seen one, then cast the spell. Edda remembers a
+   yes.
+3. You have the creature's body and attacks and its Hit Points as Temporary Hit Points. You keep
+   your mind, your voice and your spells.
+4. To become something else, choose Shapechange again and **Take another shape**. It takes a
+   Magic action and no slot.
+
+**Animal Shapes** turns you and any willing companions into Beasts for a day. Name a Beast for
+each, Large or smaller and of Challenge Rating 4 or lower, and leave out whoever stays as they
+are.
+
+- You can transform them all again with a Magic action, even while you are a Beast yourself.
+- To leave your own shape, choose **End Animal Shapes on yourself** in the action list. In the
+  terminal that is `/fight shape end`, in a fight or not.
+- Neither spell ends when the Temporary Hit Points are gone.
+
+The rules are in the spell notes for [Polymorph](spell-cohort.md#polymorph) and for
+[Shapechange and Animal Shapes](spell-cohort.md#shapechange-and-animal-shapes).
 
 ## Areas that you move, and a globe that you keep
 
