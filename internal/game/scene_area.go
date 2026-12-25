@@ -108,10 +108,15 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 			SceneField{ID: fieldHalf, Within: fieldInside, Label: "Behind Half Cover from where the area starts (+2 to the save)", Kind: SceneMany, Options: creatures, Value: idStrings(ruling.Half)},
 			SceneField{ID: fieldThree, Within: fieldInside, Label: "Behind Three-Quarters Cover from where the area starts (+5 to the save)", Kind: SceneMany, Options: creatures, Value: idStrings(ruling.ThreeQuarters)})
 	}
-	if area.Objects || area.Ignites {
+	gust := spell.ID == srd521.GustOfWindSpell
+	if area.Objects || area.Ignites || gust {
 		objects, err := readCohortObjects(b.ctx, b.db, b.campaign, b.pc, nil, cohortNeeds{anywhere: true}, b.lock)
 		if err != nil {
 			return nil, err
+		}
+		if gust {
+			// The wind only puts out what burns.
+			objects = slices.DeleteFunc(objects, func(o CohortTarget) bool { return !o.Burning })
 		}
 		if len(objects) > 0 {
 			f := SceneField{ID: fieldObjects, Label: "Objects in the area", Kind: SceneMany, Value: idStrings(ruling.Objects)}
@@ -169,6 +174,9 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 	}
 	if gravity {
 		b.gravityArea(form, live, creatures, ruling)
+	}
+	if gust && !live {
+		gustFlames(form, ruling)
 	}
 	if spell.ID == srd521.SleepSpell {
 		f := SceneField{ID: fieldSleepless, Within: fieldInside, Label: "Creatures that never sleep, such as elves (they succeed automatically)", Kind: SceneMany, Value: idStrings(ruling.Sleepless)}
@@ -237,6 +245,10 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 		if gravity {
 			top := v.number(fieldTop)
 			r.Near, r.Top = slices.DeleteFunc(v.ids(fieldNear), outside), &top
+		}
+		if v.one(fieldFlames) != "" {
+			flames := v.number(fieldFlames)
+			r.Flames = &flames
 		}
 		areas, err := withStored(b.pc.Stats, spellAreasKey, spell.ID, r)
 		if err != nil {
@@ -402,6 +414,8 @@ func areaText(spell srd521.CohortSpell, area srd521.AreaSpell, size int) string 
 	switch {
 	case spell.ID == srd521.FireStormSpell:
 		return "up to ten 10-foot Cubes, each touching another," + away
+	case spell.ID == srd521.GustOfWindSpell:
+		return fmt.Sprintf("a Line from you, %d feet long and 10 feet wide", size)
 	case area.FromCaster:
 		return fmt.Sprintf("a %d-foot %s from you", size, capitalized(area.Shape))
 	case area.UpTo:

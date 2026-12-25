@@ -136,6 +136,10 @@ func (e *Encounter) CloseIn(dash bool) Closing {
 	if err != nil {
 		return went
 	}
+	// Against the wind each foot costs 1 extra foot.
+	if e.Headwind(a.ID) && e.GroundTo(foe.ID) < e.GroundTo(a.ID) {
+		cost += 5
+	}
 	if left, err := e.MovementLeft(); dash && err == nil && left > 0 && left < feet/5*cost {
 		went.Dashed = e.Spend(a.ID, EncounterDash) == nil
 	}

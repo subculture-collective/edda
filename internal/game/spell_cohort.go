@@ -3192,12 +3192,15 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if spell.ID == srd521.ReverseGravitySpell && plan.Area != nil {
 		preview.Options = append(preview.Options, plan.gravityOption())
 	}
+	if spell.ID == srd521.GustOfWindSpell && plan.Area != nil {
+		preview.Options = append(preview.Options, "In the Line: "+plan.Area.Names()+".")
+	}
 	if srd521.FollowUp(choice) {
 		if intent.SlotLevel != 0 {
 			preview.Reason = "This option spends no slot."
 			return result, nil
 		}
-		if srd521.HandLater(choice) {
+		if srd521.HandLater(choice) || choice == srd521.GustTurn {
 			preview.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}
 		}
 		if _, changing := srd521.AlterSelfChange(choice); changing {

@@ -135,6 +135,9 @@ func resolveEncounterNPCs(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, 
 		if encounter.Beast != nil || encounter.Bandit != nil || encounter.Foe != nil {
 			before = encounter.DistanceTo(id)
 		}
+		if emanation != nil {
+			emanation.blown = 0
+		}
 		turnAfter := []int{}
 		spells := len(encounter.FoeSpells())
 		turn, turnEffects, err := resolveEncounterNPC(ctx, tx, campaignID, encounter, dice, &turnAfter, emanation, resume)
@@ -158,7 +161,12 @@ func resolveEncounterNPCs(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, 
 			after = append(after, n+len(receipts))
 		}
 		receipts, effects = append(receipts, turn...), append(effects, turnEffects...)
-		if d := encounter.DistanceTo(id); d >= 0 && before > d {
+		d := encounter.DistanceTo(id)
+		if emanation != nil && d >= 0 {
+			// It walked before the wind pushed it at the end of its turn.
+			d -= emanation.blown
+		}
+		if d >= 0 && before > d {
 			moved += fmt.Sprintf(" %s moved %d feet closer; target distance is now %d feet.", name, before-d, d)
 		}
 		if encounter.Active().ID == active {

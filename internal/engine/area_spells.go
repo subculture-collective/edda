@@ -1146,8 +1146,8 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 				}
 				outcome += note
 			}
-			if !ok && area.PushFeet > 0 {
-				outcome += thunderPush(area)
+			if !ok && area.PushFeet > 0 && !h.Killed {
+				outcome += "; it " + blownBack(encounter, t.ID, area.PushFeet)
 			}
 			if !ok && area.UntilStart {
 				note, err := applyUntilStart(ctx, tx, campaignID, pc, area, spell.ID, t, encounter, request, dice)
@@ -1209,6 +1209,10 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			return err
 		}
 		if err := game.SaveGravityHolds(ctx, tx, campaignID, pc.ID, request.ActionID.String(), holding); err != nil {
+			return err
+		}
+	case srd521.EffectGust:
+		if err := applyGust(ctx, tx, campaignID, pc, area, ruled, encounter, r, dc, dice); err != nil {
 			return err
 		}
 	case srd521.EffectFear:

@@ -212,6 +212,9 @@ type emanationRun struct {
 	// stone are the walls of stone that their casters concentrated on when the
 	// action began.
 	stone []game.StoneCast
+	// blown is how much farther away the wind has pushed the creature whose turn is
+	// ending, in feet.
+	blown int
 	// halved names the cast that halved the active creature's Speed at some
 	// point of the movement now resolving, or is empty.
 	halved string

@@ -470,7 +470,7 @@ and the Cleric fixture can be entitled to them too.
 
 | Spell | Resolves as |
 |---|---|
-| Thunderwave (1) | A 15-foot Cube from the caster (a ruled area at distance 0, size 15). Constitution save: 2d8 Thunder and a push of 10 feet away from the caster on a failure, half damage and no push on a success; +1d8 for each slot level above 1. Unworn, uncarried objects the ruling names are listed as pushed 10 feet, and the receipt says the boom is heard 300 feet from the caster. Edda has no coordinates, so a push is a receipt line, not a move; "unsecured" is the ruling's own judgement. |
+| Thunderwave (1) | A 15-foot Cube from the caster (a ruled area at distance 0, size 15). Constitution save: 2d8 Thunder and a push of 10 feet away from the caster on a failure, half damage and no push on a success; +1d8 for each slot level above 1. Unworn, uncarried objects the ruling names are listed as pushed 10 feet, and the receipt says the boom is heard 300 feet from the caster. In a fight the push moves the creature away from the caster, until a wall or a barrier stops it; outside one it is a line of the receipt. "Unsecured" is the ruling's own judgement. |
 | Sunbeam (6) | A 5-foot-wide, 60-foot Line from the caster, Concentration up to 1 minute. Constitution save: 6d8 Radiant and Blinded until the start of the caster's next turn on a failure, half damage and no condition on a success. A higher slot adds nothing. The Blinded instance is source-bound and ends as the caster's next turn starts, in an encounter; elsewhere the receipt says no turn order ends it. The receipt lists the sunlight the caster sheds (Bright 30 feet, Dim 30 feet more) while the spell lasts. `sunbeam:repeat` is the Magic action that makes a new line: no slot, no components, the same damage at the slot the spell was cast with, a new area ruling, and it needs the live Concentration. |
 | Vampiric Touch (3) | A melee spell attack within 5 feet, Concentration up to 1 minute: 3d6 Necrotic (+1d6 for each slot level above 3) and the caster regains half of the damage actually dealt, rounded down, so Resistance lowers the healing and a miss heals nothing. `vampiric-touch:repeat` attacks again with a Magic action at the same or another creature, with no slot, at the slot level the spell was cast with, and needs the live Concentration. Healing stops at the Hit Point maximum. |
 | Flesh to Stone (6) | One creature the caster sees within 60 feet makes a Constitution save, Concentration up to 1 minute, encounter only. On a failure it gains a Restrained instance from the spell, which ends when the caster's Concentration does; on a success its Speed is 0 until the start of the caster's next turn. A Construct succeeds without rolling and takes the success effect; the creature's `construct` ruling must be stated or it is not offered. The Restrained creature saves again at the end of each of its turns. Successes and failures are counted, not necessarily in a row: three successes end the spell on it; three failures give it a Petrified instance from the spell and stop the saves. If the caster's Concentration ends early, both instances end. If it lasts the whole minute, the Restrained instance ends and Petrified stays until an effect such as Greater Restoration ends it. |
@@ -1096,6 +1096,41 @@ Limits:
 
 Tests: `gravity_spell_test.go` in `internal/rules/srd521` and `internal/game`,
 `gravity_test.go` in `internal/combat`, and `gravity_spell_integration_test.go`.
+
+## Gust of Wind
+
+Source: SRD 5.2.1 PDF p. 138, CC-BY-4.0; the restrictions are Edda adaptations. Item: #1061.
+Code: `wind_spell.go` in `internal/rules/srd521`, `internal/game` and `internal/engine`, and
+`wind.go` in `internal/combat`.
+
+A level 2 spell of Druids, Rangers, Sorcerers and Wizards: Concentration up to 1 minute, in a
+Line from the caster, 60 feet long and 10 feet wide. Its area form asks who is in the Line
+and how many lanterns and other protected flames are in it.
+
+- **The push.** Each creature in the Line makes a Strength save when the spell is cast. On a
+  failure it is pushed 15 feet away from the caster. In a fight its distance changes, and it
+  stops at a wall or a barrier. Outside a fight the push is told.
+- **Later turns.** A creature that ends its turn in the Line saves again. Moving closer to
+  the caster costs 1 extra foot for each foot. A creature that the wind has blown past 60
+  feet is out of the Line.
+- **`gust-of-wind:turn-gust`** is the Bonus Action that turns the wind on a later turn. It
+  asks who stands in the Line then. The answer changes nothing until the player confirms the
+  action. Whoever is in the new Line saves when it ends a turn there.
+- **Flames and gas.** Burning objects in the Line stop burning. Each protected flame goes
+  out on a d100 of 50 or less. The receipt tells the storyteller that candles go out and that
+  gas and vapor disperse.
+
+Limits:
+
+- The Line has no map. Its creatures are the storyteller's answer, and it stays that way when
+  the caster moves.
+- Only burning objects that Edda knows are put out by name. A torch in someone's hand goes out
+  only in the story. Another caster's cloud, such as Fog Cloud, ends when the storyteller
+  rules that a strong wind reaches it.
+- Careful and Heightened Spell are refused.
+
+Tests: `wind_spell_test.go` in `internal/rules/srd521` and `internal/game`, `wind_test.go` in
+`internal/combat`, and `wind_spell_integration_test.go`.
 
 ## Mass Heal, Regenerate and the Resurrections
 

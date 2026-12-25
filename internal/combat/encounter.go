@@ -1992,6 +1992,9 @@ func (e *Encounter) moveCostFor(kind string) (int, error) {
 	if e.Active().IsProne() {
 		cost += feet
 	}
+	if kind == EncounterApproach && e.Headwind(e.Active().ID) {
+		cost += feet
+	}
 	switch {
 	case e.Thickets(e.Active().ID):
 		// Thick plants cost 4 feet a foot, in place of Difficult Terrain.

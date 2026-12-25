@@ -184,9 +184,3 @@ func applyUntilStart(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc do
 func healCaster(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, total int, encounter *combat.Encounter, dice srd521.Dice) (srd521.CohortResult, error) {
 	return healCohortTarget(ctx, tx, campaignID, game.CohortTarget{ID: pc.ID, Kind: "character", Name: pc.Name}, total, encounter, dice)
 }
-
-// thunderPush words what a failed Thunderwave save does to a creature. Edda has
-// no coordinates, so the push is stated, not played.
-func thunderPush(area srd521.AreaSpell) string {
-	return fmt.Sprintf("; it is pushed %d feet away from you (positions are not tracked)", area.PushFeet)
-}

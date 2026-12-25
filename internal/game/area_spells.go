@@ -165,6 +165,9 @@ type AreaRuling struct {
 	// Top is how much open space is above the ground of a Reverse Gravity's area.
 	// No other spell states it.
 	Top *int `json:"top_feet,omitempty"`
+	// Flames is how many protected flames, such as lanterns, are in the Line of a Gust of
+	// Wind. No other spell states it.
+	Flames *int `json:"protected_flames,omitempty"`
 	// Pose is the ScenePose the ruling was made for. A cast reads the ruling only
 	// while the creatures still stand there. A ruling without one has no limit.
 	Pose string `json:"pose,omitempty"`
@@ -202,7 +205,7 @@ func ReadAreaRuling(stats []byte, location *uuid.UUID, spell srd521.CohortSpell,
 	if spell.ID == srd521.ReverseGravitySpell {
 		keys = append(keys, "near_ids", fieldTop)
 	}
-	if !exactFieldsWith(raw, keys, "pose", "sleepless_ids", "near_ids") || json.Unmarshal(raw, &r) != nil || (spell.ID == srd521.WebSpell && !slices.Contains([]string{srd521.WebAnchored, srd521.WebSurface, srd521.WebUnanchored}, r.Anchor)) || (spell.ID == srd521.WindWallSpell && (r.Grounded == nil || !*r.Grounded)) {
+	if !exactFieldsWith(raw, keys, "pose", "sleepless_ids", "near_ids", fieldFlames) || json.Unmarshal(raw, &r) != nil || (spell.ID == srd521.WebSpell && !slices.Contains([]string{srd521.WebAnchored, srd521.WebSurface, srd521.WebUnanchored}, r.Anchor)) || (spell.ID == srd521.WindWallSpell && (r.Grounded == nil || !*r.Grounded)) {
 		return r, false
 	}
 	reach := spell.RangeFeet
@@ -237,6 +240,9 @@ func ReadAreaRuling(stats []byte, location *uuid.UUID, spell srd521.CohortSpell,
 			return r, false
 		}
 		covered[id] = true
+	}
+	if r.Flames != nil && (spell.ID != srd521.GustOfWindSpell || *r.Flames < 0 || *r.Flames > mostFlames) {
+		return r, false
 	}
 	if spell.ID == srd521.ReverseGravitySpell && (r.Top == nil || *r.Top < 1 || *r.Top > srd521.ReverseGravityHeight || slices.ContainsFunc(r.Near, func(id uuid.UUID) bool { return !slices.Contains(r.Creatures, id) })) {
 		return r, false
@@ -820,6 +826,8 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 	switch {
 	case srd521.BeadChoice(choice):
 		return prepareBead(ctx, database, campaign, pc, plan, casting, now, lock)
+	case choice == srd521.GustTurn:
+		return prepareGustTurn(ctx, database, campaign, pc, plan, casting, now, lock)
 	case spell.ID == srd521.DragonsBreathSpell && choice != srd521.CohortRepeat:
 		// The recipient must be a willing character the caster can touch. It
 		// uses its own later Magic action while the caster concentrates.

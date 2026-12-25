@@ -295,6 +295,10 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 			}
 		}
 		zone.Grown = srd521.BeadGrowth(concentration, now)
+		if zone.Spell == srd521.GustOfWindSpell {
+			// It was cast before the fight, so its caster can turn it this turn.
+			zone.Round = 0
+		}
 		syncWaiting(encounter, caster, zone)
 		encounter.Zone = zone
 		zone.Members = r.outsideBurned(encounter, caster, concentration.ID, zone.Members)
@@ -448,7 +452,7 @@ func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encoun
 	case srd521.ReverseGravitySpell:
 		return r.entersReversal(ctx, encounter, caster, zone, actor)
 	}
-	if slices.Contains(zone.Spared, id) {
+	if slices.Contains(zone.Spared, id) || zone.Rule().Headwind && !encounter.Headwind(id) {
 		return nil
 	}
 	// A conjured area forces nothing on its caster, or while the caster can't see.
@@ -516,6 +520,8 @@ func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encoun
 				}
 			}
 		}
+	case zone.Spell == srd521.GustOfWindSpell:
+		r.gustTurnEnd(encounter, receipt, id)
 	case zone.Spell == srd521.GreaseSpell:
 		switch {
 		case ok:
