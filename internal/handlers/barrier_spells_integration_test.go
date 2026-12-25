@@ -3,6 +3,8 @@
 package handlers_test
 
 import (
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -25,9 +27,10 @@ func (s sceneTable) here(block string, feet int, name string) {
 func (s sceneTable) against(feet int, slugs map[string]string) string {
 	s.t.Helper()
 	first := uuid.Nil
-	for name, slug := range slugs {
+	// The fight's order depends on who is asked for first: by name, the last one leads.
+	for _, name := range slices.Sorted(maps.Keys(slugs)) {
 		s.disclose(name)
-		s.admit(slug, s.names[name], feet, "none")
+		s.admit(slugs[name], s.names[name], feet, "none")
 		first = s.names[name]
 	}
 	return s.confirm(s.request(s.previewIntent(game.ActionIntent{Kind: combat.EncounterStart}), first), 2).Narrative
