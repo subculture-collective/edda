@@ -1,0 +1,112 @@
+package engine
+
+import (
+	"context"
+	"fmt"
+	"slices"
+
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
+	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+)
+
+// catches has the spell take hold of a creature or a character outside a fight, until
+// the campaign second until at the latest. It returns false for one that is immune to
+// the condition.
+func (g *grip) catches(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, one game.HeldOne, until int, dice srd521.Dice) (bool, error) {
+	if instance, gives := srd521.HeldInstance(g.Spell, g.Choice, g.Cast.String(), g.caster.String()); gives {
+		if one.Character {
+			instance.Until = until
+			applied, err := ApplyConditionInstance(ctx, tx, campaign, one.ID, nil, instance, dice)
+			if err != nil || !applied.Applied {
+				return false, err
+			}
+		} else if immune, err := game.ConditionImmune(ctx, tx, campaign, one.ID, instance.Condition); err != nil || immune {
+			return false, err
+		}
+	}
+	g.Held = append(g.Held, one)
+	return true, nil
+}
+
+// leaves records outside a fight what a spell without a duration leaves on a creature
+// that it hit (srd521.AfterEffectOf). It returns what became of it.
+func leaves(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, spell string, t game.CohortTarget, r *srd521.CohortCastReceipt, cast uuid.UUID, dc int, dice srd521.Dice) (string, error) {
+	a, ok := srd521.AfterEffectOf(spell)
+	if !ok {
+		return "", ErrActionRefresh
+	}
+	g := &grip{caster: pc.ID, StoryMagic: game.StoryMagic{Cast: cast, Spell: spell, Slot: r.SlotLevel, At: r.TimeAfter, DC: dc, Until: r.TimeAfter + a.Seconds}}
+	one := game.HeldOne{ID: t.ID, Name: t.Name, Character: t.Kind != "creature"}
+	if t.Defense != nil {
+		one.Save = repeatModifier(t.Defense, a.Ability)
+	}
+	if a.Ability != "" {
+		var err error
+		if one.Until, err = g.repeats(ctx, tx, campaign, pc.CurrentLocationID, one, a.Ability, a.Seconds, dice); err != nil {
+			return "", err
+		}
+	}
+	if took, err := g.catches(ctx, tx, campaign, one, g.Until, dice); err != nil {
+		return "", err
+	} else if !took {
+		return fmt.Sprintf("it is immune to the %s condition", abilityLabel(a.Condition)), nil
+	}
+	return a.Words, g.keep(ctx, tx, campaign)
+}
+
+// bringAfterEffect puts what a spell left on a creature into the encounter that has just
+// started. It reports false for Sunburst, whose saves the encounter keeps as an
+// affliction. An effect that ends as somebody's turn starts is over when that turn is
+// the first one.
+func bringAfterEffect(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, encounter *combat.Encounter, m game.StoryMagic, caster, on uuid.UUID, dice srd521.Dice) (bool, error) {
+	first := encounter.Active().ID
+	switch m.Spell {
+	case srd521.RayOfFrostSpell:
+		if first != caster {
+			encounter.Slow(on, caster, srd521.RayOfFrostSlowFeet)
+		}
+	case srd521.ShockingGraspSpell:
+		if first != on {
+			encounter.DenyOpportunity(on)
+		}
+	case srd521.ChillTouchSpell:
+		encounter.BlockHealing(on, caster, false)
+	case srd521.RayOfSicknessSpell:
+		instance, _ := srd521.HeldInstance(m.Spell, "", m.Cast.String(), "")
+		applied, err := ApplyConditionInstance(ctx, tx, campaign, on, encounter, instance, dice)
+		if err != nil {
+			return false, err
+		}
+		if applied.Applied {
+			encounter.AddTimed(combat.TimedCondition{HolderID: on, InstanceID: instance.ID, Source: instance.Source, EndsOn: caster})
+		}
+	default:
+		return false, nil
+	}
+	return true, nil
+}
+
+// stillHurt is what healing does to a creature that can't regain Hit Points.
+const stillHurt = "can't regain Hit Points until the end of the caster's next turn"
+
+// cannotHeal reports a creature that can't regain Hit Points now: because of what the
+// encounter keeps on it, or outside a fight because of a Chill Touch.
+func cannotHeal(ctx context.Context, tx pgx.Tx, campaign, id uuid.UUID, encounter *combat.Encounter) (bool, error) {
+	if activeEncounter(encounter) {
+		return encounter.HealingBlocked(id), nil
+	}
+	now, err := damageClock(ctx, tx, campaign, encounter)
+	if err != nil {
+		return false, err
+	}
+	casters, err := game.ReadHeldMagic(ctx, tx, campaign)
+	return slices.ContainsFunc(casters, func(h game.HeldMagic) bool {
+		return slices.ContainsFunc(h.Magic, func(m game.StoryMagic) bool {
+			return m.Spell == srd521.ChillTouchSpell && m.Live(h.Concentration, now) && slices.ContainsFunc(m.Held, func(one game.HeldOne) bool { return one.ID == id })
+		})
+	}), err
+}

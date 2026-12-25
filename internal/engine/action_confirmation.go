@@ -2855,7 +2855,8 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		stung := 0
 		if startedActive && encounter.Status != "active" {
 			// The completed encounter hands the player's conditions back to the actor.
-			if err := carryHeld(ctx, tx, campaignID, pc.CurrentLocationID, encounter, dice); err != nil {
+			kept, err := carryHeld(ctx, tx, campaignID, pc.CurrentLocationID, encounter, dice)
+			if err != nil {
 				return nil, err
 			}
 			if err := carryWards(ctx, tx, campaignID, encounter); err != nil {
@@ -2869,6 +2870,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				narrative += " An ally wakes you."
 			}
 			for _, actor := range encounter.Actors {
+				if actor.Player {
+					actor.Conditions.Instances = append(slices.Clone(actor.Conditions.Instances), kept...)
+				}
 				if actor.Player && !actor.Conditions.IsZero() {
 					if err := saveConditions(ctx, tx, campaignID, actor.ID, actor.Conditions); err != nil {
 						return nil, err

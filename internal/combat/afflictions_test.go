@@ -123,7 +123,7 @@ func TestChillTouchBlocksHealingUntilTheCastersNextTurnEnds(t *testing.T) {
 	if e.HealingBlocked(n) {
 		t.Fatal("blocked before the hit")
 	}
-	e.BlockHealing(n, p)
+	e.BlockHealing(n, p, true)
 	if !e.HealingBlocked(n) || e.HealingBlocked(p) {
 		t.Fatal("block")
 	}
@@ -142,8 +142,8 @@ func TestChillTouchBlocksHealingUntilTheCastersNextTurnEnds(t *testing.T) {
 		t.Fatalf("outlived the caster's next turn: %+v", e.Timed)
 	}
 	// A new hit renews it rather than stacking.
-	e.BlockHealing(n, p)
-	e.BlockHealing(n, p)
+	e.BlockHealing(n, p, true)
+	e.BlockHealing(n, p, true)
 	if len(e.Timed) != 1 {
 		t.Fatalf("timed: %+v", e.Timed)
 	}

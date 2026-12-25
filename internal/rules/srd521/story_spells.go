@@ -433,9 +433,9 @@ func (s StorySpell) Uses(hidden bool) []SpellChoice {
 	case PlanarBindingSpell, SimulacrumSpell, PlanarAllySpell:
 		out = append(out, servesUses(s.ID)...)
 	}
-	// A caster dismisses a spell with a time span; what Awaken and Power Word Stun
-	// did stays, and ending concentration has a button of its own.
-	if s.Concentration == 0 && s.ID != AwakenSpell && s.ID != PowerWordStunSpell && (s.Seconds > 0 || s.ID == CreationSpell) {
+	// A caster dismisses a spell with a time span; what Awaken, Power Word Stun and a
+	// spell without a duration did stays, and ending concentration has a button of its own.
+	if s.Concentration == 0 && s.ID != AwakenSpell && s.ID != PowerWordStunSpell && !IsAfterEffect(s.ID) && (s.Seconds > 0 || s.ID == CreationSpell) {
 		use(StoryEnd, "Dismiss "+s.Label+" (no action)")
 	}
 	return out
