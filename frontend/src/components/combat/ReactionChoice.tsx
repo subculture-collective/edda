@@ -29,6 +29,8 @@ export function ReactionChoice({ campaignId, actorId, sheet, encounter }: {
  const freeRebuke = sheet.resources.some(r => r.id === 'species-spell-hellish-rebuke' && r.current > 0);
  // Counterspell's lowest slot level, 3 or higher, with a slot left.
  const counterSlot = [3, 4, 5, 6, 7, 8, 9].find(slot => (sheet.resources.find(r => r.id === `spell-slot-${slot}`)?.current ?? 0) > 0);
+ const cast = trigger.foe_spell;
+ const castWords: Record<string, string> = { 'hold-person': 'Hold Person on you', 'magic-missile': 'Magic Missile at you' };
  const ward = trigger.familiar_ward;
  // Spell Scrolls of the Reaction spell that this character can read.
  const scrolls = (spell: string) => (inventory.data ?? []).filter(item => item.quantity > 0 && item.spells?.some(entry => entry.id === spell));
@@ -40,8 +42,8 @@ export function ReactionChoice({ campaignId, actorId, sheet, encounter }: {
     ? `${target?.name ?? 'The foe'}'s ${ward.attack.weapon} ${ward.attack.outcome} on ${ward.attack.target} (total ${ward.attack.total}) for ${ward.attack.damage} ${ward.attack.damage_type} damage, which is waiting. You may give your familiar Resistance to that damage, spending your reaction, or decline and keep it.`
     : trigger.improve_fate
     ? `${target?.name ?? 'The foe'}'s ${trigger.improve_fate.attack.weapon} ${trigger.improve_fate.attack.outcome} (total ${trigger.improve_fate.attack.total} against your Armor Class ${trigger.improve_fate.armor_class}) for ${trigger.improve_fate.attack.damage} ${trigger.improve_fate.attack.damage_type} damage, which is waiting. You may use Improve Fate to subtract 2d4 from the attack roll, spending your one use (not your reaction), or decline and keep it.`
-    : trigger.foe_spell
-    ? `${target?.name ?? 'The foe'} is casting ${trigger.foe_spell.spell === 'hold-person' ? 'Hold Person on you' : 'Healing Word on itself'}, which is waiting. You may cast Counterspell, spending your reaction and ${castWith('counterspell', 'a level 3 or higher spell slot')}: it makes a Constitution saving throw, and on a failure the spell has no effect. Or decline and let it take effect.`
+    : cast
+    ? `${target?.name ?? 'The foe'} is casting ${castWords[cast.spell] ?? 'Healing Word on itself'}, which is waiting. ${cast.shield ? `You may cast Shield, spending your reaction and ${castWith('shield', 'a spell slot')}: the spell does you no damage, and you have +5 Armor Class until the start of your next turn. ` : ''}${cast.uncountered ? '' : `You may cast Counterspell, spending your reaction and ${castWith('counterspell', 'a level 3 or higher spell slot')}: it makes a Constitution saving throw, and on a failure the spell has no effect. `}Or decline and let it take effect.`
     : trigger.shield
     ? `${target?.name ?? 'The foe'}'s ${trigger.shield.attack.weapon} ${trigger.shield.attack.outcome} (total ${trigger.shield.attack.total} against your Armor Class ${trigger.shield.armor_class}) for ${trigger.shield.attack.damage} ${trigger.shield.attack.damage_type} damage, which is waiting. You may cast Shield for +5 Armor Class until the start of your next turn, spending your reaction and ${castWith('shield', 'a spell slot')}, or decline and take it.`
     : damaged
@@ -50,7 +52,7 @@ export function ReactionChoice({ campaignId, actorId, sheet, encounter }: {
     ? `${target?.name ?? 'The foe'}'s ${trigger.cutting_words.attack.weapon} ${trigger.cutting_words.attack.outcome} (total ${trigger.cutting_words.attack.total} against your Armor Class ${trigger.cutting_words.armor_class}) for ${trigger.cutting_words.attack.damage} ${trigger.cutting_words.attack.damage_type} damage, which is waiting. You may use Cutting Words to subtract your Bardic Inspiration die from the attack roll or the damage roll, spending your reaction and one use, or decline and take it.`
     : trigger.deflect
     ? `${target?.name ?? 'The foe'}'s ${trigger.deflect.attack.weapon} hit you (total ${trigger.deflect.attack.total}) for ${trigger.deflect.attack.damage} ${trigger.deflect.attack.damage_type} damage, which is waiting. You may use ${onlyStone ? "Stone's Endurance to lower it by 1d12 plus your Constitution modifier" : uncanny ? 'Uncanny Dodge to halve it' : 'Deflect Attacks to reduce it'}, spending your reaction, or decline and take it.`
-    : `${target?.name ?? 'The visible foe'} is about to move out of your 5-foot reach. You may make one Opportunity Attack with your ${trigger.form ? formAttackName(sheet, trigger.form) : inventory.data?.find(item => item.id === trigger.weapon_id)?.name ?? 'weapon'} before that movement, spending your reaction, or decline at no cost.`}</p>
+    : `${target?.name ?? 'The visible foe'} is about to move out of your 5-foot reach. You may make one Opportunity Attack with your ${trigger.form ? formAttackName(sheet, trigger.form) : inventory.data?.find(item => item.id === trigger.weapon_id)?.name ?? 'weapon'} before that movement, spending your reaction, or decline at no cost.`}{trigger.leaving && ' This is the Opportunity Attack your step provoked: you haven’t moved yet, and your turn goes on after your answer.'}</p>
    {selection && <ActionPreviewPanel key={selection} campaignId={campaignId} actorId={actorId} sheet={sheet} initialSelection={selection} reaction={encounter.reaction} />}
   </div>
   {!selection && damaged && <div className="flex shrink-0 flex-col gap-2">
@@ -62,9 +64,11 @@ export function ReactionChoice({ campaignId, actorId, sheet, encounter }: {
    {damaged.retaliation && inventory.data?.filter(item => item.equipped && item.item_type === 'weapon' && isHandItem(item)).map(item => <button key={item.id} type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection(`combat-react:${item.id}`)}>Preview Retaliation with {item.name}</button>)}
    <button type="button" className="hud-btn min-h-11" onClick={() => setSelection('combat-decline-reaction')}>Preview decline</button>
   </div>}
-  {!selection && trigger.foe_spell && <div className="flex shrink-0 flex-col gap-2">
-   {counterSlot && <button type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection(`combat-counterspell:${counterSlot}`)}>Preview Counterspell</button>}
-   {scrollButtons('combat-counterspell', 'counterspell', 'Counterspell')}
+  {!selection && cast && <div className="flex shrink-0 flex-col gap-2">
+   {cast.shield && rebukeSlot && <button type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection(`combat-shield:${rebukeSlot}`)}>Preview Shield</button>}
+   {cast.shield && scrollButtons('combat-shield', 'shield', 'Shield')}
+   {!cast.uncountered && counterSlot && <button type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection(`combat-counterspell:${counterSlot}`)}>Preview Counterspell</button>}
+   {!cast.uncountered && scrollButtons('combat-counterspell', 'counterspell', 'Counterspell')}
    <button type="button" className="hud-btn min-h-11" onClick={() => setSelection('combat-decline-reaction')}>Preview decline</button>
   </div>}
   {!selection && trigger.shield && <div className="flex shrink-0 flex-col gap-2">
@@ -87,7 +91,7 @@ export function ReactionChoice({ campaignId, actorId, sheet, encounter }: {
    <button type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection('combat-familiar-ward')}>Preview Resistance for your familiar</button>
    <button type="button" className="hud-btn min-h-11" onClick={() => setSelection('combat-decline-reaction')}>Preview decline</button>
   </div>}
-  {!selection && !ward && !trigger.improve_fate && !trigger.cutting_words && !trigger.shield && !trigger.foe_spell && !damaged && <div className="flex shrink-0 flex-col gap-2">
+  {!selection && !ward && !trigger.improve_fate && !trigger.cutting_words && !trigger.shield && !cast && !damaged && <div className="flex shrink-0 flex-col gap-2">
    {!onlyStone && <button type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection(uncanny ? 'combat-uncanny-dodge' : trigger.deflect ? 'combat-deflect' : `combat-react:${trigger.form ?? trigger.weapon_id}`)}>{uncanny ? 'Preview Uncanny Dodge' : trigger.deflect ? 'Preview Deflect Attacks' : 'Preview opportunity attack'}</button>}
    {stone && trigger.deflect && <button type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection('combat-stones-endurance')}>Preview Stone&apos;s Endurance</button>}
    <button type="button" className="hud-btn min-h-11" onClick={() => setSelection('combat-decline-reaction')}>Preview decline</button>

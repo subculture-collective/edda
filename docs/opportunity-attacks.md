@@ -28,6 +28,27 @@ goes through the player's resistances, Concentration saves and 0 HP rules. The
 receipt is the first entry of `npc_receipts`. A hit that leaves the player
 unable to move ends the step where the player stands.
 
+## Answering the hit
+
+A hit that the player can answer waits before its damage, on the player's own
+turn and before the step. The answers are the ones a hit on the foe's turn
+offers: Improve Fate first, then Deflect Attacks, Uncanny Dodge, Cutting Words,
+Shield or Stone's Endurance. After the damage, Hellish Rebuke, Retaliation,
+Superior Hunter's Defense and Storm's Thunder are offered.
+
+While the hit waits (`leaving` on the pending trigger), nothing else can be done.
+After the answer, or after declining, the hit is settled and the player's turn
+goes on where it stands. The step was not taken and cost no movement. The player
+can retreat again, and the foe has no Reaction left to answer that.
+
+Shield and Hellish Rebuke take the turn's one spell slot here, because it is the
+player's own turn: neither is offered with a slot after another slot was spent
+this turn, and neither at all after Quickened Spell.
+
+When the player has no answer, the hit and the step are resolved together.
+
+## The foe's Reaction
+
 The foe's Reaction returns at the start of its next turn
 (`reaction_spent` on the actor). With several foes, a retreat changes only the
 distance to the foe it names, so only that foe can be provoked.
@@ -54,10 +75,6 @@ keeps moving away as far as its Speed allows.
 
 ## Not covered
 
-- The player's own Reactions to the foe's Opportunity Attack hit (Deflect
-  Attacks, Uncanny Dodge, Cutting Words, Shield) are not offered: the hit is
-  rolled inside the retreat step, which has no way yet to wait for an answer and
-  resume.
 - Leaving reach by any move other than `combat-retreat` cannot happen in the
   distance model.
 - Feats such as Mobile are not in the pinned source.

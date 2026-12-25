@@ -68,7 +68,7 @@ func init() {
 		GogglesOfNightID:     {slot: slotLenses, darkvision: 60, gives: "Darkvision out to 60 feet while you wear them, or 60 feet farther than your own"},
 		RingOfSwimmingID:     {swim: 40, gives: "a Swim Speed of 40 feet while you wear it"},
 		PeriaptAgainstPoison: {attune: true, immune: []string{"poison", ConditionPoisoned}, gives: "Immunity to the Poisoned condition and Poison damage while you wear it"},
-		BroochOfShieldingID:  {attune: true, damage: "force", gives: "Resistance to Force damage while you wear it"},
+		BroochOfShieldingID:  {attune: true, damage: "force", immune: []string{MagicMissileSpell}, gives: "Resistance to Force damage and Immunity to damage from Magic Missile while you wear it"},
 		BootsOfWinterlandsID: {slot: slotFeet, attune: true, damage: "cold", gives: "Resistance to Cold damage while you wear them; walking on ice and bearing extreme cold are not played yet"},
 		RobeOfStarsID:        {attune: true, saves: 1, gives: "+1 to saving throws while you wear it; its stars and its way to the Astral Plane are not played yet"},
 

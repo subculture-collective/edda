@@ -208,7 +208,7 @@ func applyStonesEndurance(pc domain.PlayerCharacter, result *StoredAction, encou
 		refuse("No hit is waiting for Stone's Endurance.")
 		return
 	}
-	if !plainIntent(intent) || encounter.Active().Player || encounter.Active().ID != encounter.Reaction.Pending.TargetID {
+	if !plainIntent(intent) || encounter.Striker() == nil {
 		refuse("This reaction trigger is unavailable.")
 		return
 	}
@@ -219,9 +219,9 @@ func applyStonesEndurance(pc domain.PlayerCharacter, result *StoredAction, encou
 	}
 	p.Modifier, p.Targets, p.Costs, p.CostStatus = nil, []ActionTarget{}, []ActionCost{}, "encounter"
 	p.SourceIDs = []string{srd521.SpeciesSource(sheet), "srd-5.2.1:content/combat/reactions"}
-	hit := fmt.Sprintf("%s's %s hit you for %d %s damage, which is waiting.", encounter.Active().Name, attack.Weapon, attack.Damage, attack.DamageType)
+	hit := fmt.Sprintf("%s's %s hit you for %d %s damage, which is waiting.", encounter.Striker().Name, attack.Weapon, attack.Damage, attack.DamageType)
 	if intent.Kind == combat.EncounterDecline {
-		p.Options = []string{hit + " Declining spends no Reaction; you take it and the creature's turn resumes."}
+		p.Options = []string{hit + " Declining spends no Reaction; you take it and " + goesOn(encounter)}
 		return
 	}
 	if reason := srd521.GiantTraitReason(pc.Stats, sheet, srd521.TraitStonesEndurance, "Stone's Endurance", result.Clock); reason != "" {
@@ -258,7 +258,7 @@ func applyStormsThunder(pc domain.PlayerCharacter, result *StoredAction, encount
 		refuse(reason)
 		return
 	}
-	if reason := StormsThunderReason(encounter); reason != "" {
+	if reason := StormsThunderReason(encounter, encounter.Reaction.Pending.TargetID); reason != "" {
 		refuse(reason)
 		return
 	}
@@ -271,13 +271,12 @@ func applyStormsThunder(pc domain.PlayerCharacter, result *StoredAction, encount
 	}
 	p.SourceIDs = append(p.SourceIDs, srd521.SpeciesSource(sheet))
 	p.Costs = []ActionCost{{ResourceID: "reaction", Amount: 1}, {ResourceID: srd521.TraitStormsThunder, Amount: 1}}
-	p.Options = []string{fmt.Sprintf("%s Storm's Thunder: %s takes 1d8 Thunder damage, with no attack roll and no saving throw. You have %d left; a Long Rest restores them.", hit, encounter.Active().Name, srd521.SpeciesUsesLeft(sheet, srd521.TraitStormsThunder))}
+	p.Options = []string{fmt.Sprintf("%s Storm's Thunder: %s takes 1d8 Thunder damage, with no attack roll and no saving throw. You have %d left; a Long Rest restores them.", hit, encounter.Striker().Name, srd521.SpeciesUsesLeft(sheet, srd521.TraitStormsThunder))}
 }
 
-// StormsThunderReason says why Storm's Thunder can't reach the foe whose turn
-// it is, or "".
-func StormsThunderReason(encounter *combat.Encounter) string {
-	space := encounter.SpaceOf(encounter.Active().ID)
+// StormsThunderReason says why Storm's Thunder can't reach attacker, or "".
+func StormsThunderReason(encounter *combat.Encounter, attacker uuid.UUID) string {
+	space := encounter.SpaceOf(attacker)
 	if space == nil || space.DistanceFeet == nil {
 		return "Storm's Thunder needs your distance to the creature that hurt you."
 	}

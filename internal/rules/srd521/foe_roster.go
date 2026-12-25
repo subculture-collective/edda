@@ -550,6 +550,16 @@ type FoeSpellReceipt struct {
 	Countered bool `json:"countered"`
 	// Save is the caster's Constitution save against a Counterspell.
 	Save *FoeSaveRoll `json:"save,omitempty"`
+	// Target and TargetID are also Magic Missile's. Darts is how many it makes, and
+	// Shielded what kept them from harming the target. Otherwise Dice are their d4s,
+	// and Damage and what follows is what the target took.
+	Darts      int                `json:"darts,omitempty"`
+	Shielded   string             `json:"shielded,omitempty"`
+	Damage     int                `json:"damage,omitempty"`
+	DamageType string             `json:"damage_type,omitempty"`
+	Resistance *ResistanceReceipt `json:"resistance,omitempty"`
+	ZeroHP     *ZeroHPReceipt     `json:"zero_hp,omitempty"`
+	Effects    []*EffectReceipt   `json:"effects,omitempty"`
 	// Target, TargetID and TargetSave are Hold Person's victim and its Wisdom
 	// save against the foe's spell save DC, rolled when the spell resolved. Held
 	// says the save failed and the target is Paralyzed.
@@ -578,6 +588,24 @@ type FoeSaveRoll struct {
 	Total    int    `json:"total"`
 	DC       int    `json:"dc"`
 	Success  bool   `json:"success"`
+	// Lower is the other d20 of a roll with Advantage, which From names.
+	Lower int    `json:"lower,omitempty"`
+	From  string `json:"advantage_from,omitempty"`
+}
+
+// note words the caster's save against a Counterspell, or is "" without one.
+func (s *FoeSaveRoll) note() string {
+	if s == nil {
+		return ""
+	}
+	word, from := "succeeds", ""
+	if !s.Success {
+		word = "fails"
+	}
+	if s.From != "" {
+		from = fmt.Sprintf("; the other d20 was %d, %s", s.Lower, s.From)
+	}
+	return fmt.Sprintf(" Counterspell: its Constitution saving throw %s (d20 %d %+d = %d against DC %d%s).", word, s.Die, s.Modifier, s.Total, s.DC, from)
 }
 
 // ResolveFoeHealingWord settles the Priest Acolyte's Healing Word after the
@@ -620,12 +648,16 @@ func (r *FoeSpellReceipt) counter(m Monster, dc int, dice Dice) error {
 	if dc == 0 {
 		return nil
 	}
-	die := dice.Intn(20) + 1
-	if die < 1 || die > 20 {
+	die, lower, from := dice.Intn(20)+1, 0, ""
+	if MagicResistant(m) {
+		other := dice.Intn(20) + 1
+		die, lower, from = max(die, other), min(die, other), MagicResistanceAdvantage
+	}
+	if die < 1 || die > 20 || lower < 0 {
 		return fmt.Errorf("invalid saving throw die")
 	}
 	mod := m.Abilities["con"].Save
-	save := &FoeSaveRoll{Ability: "constitution", Die: die, Modifier: mod, Total: die + mod, DC: dc}
+	save := &FoeSaveRoll{Ability: "constitution", Die: die, Modifier: mod, Total: die + mod, DC: dc, Lower: lower, From: from}
 	save.Success = save.Total >= dc
 	r.Save = save
 	r.SourceIDs = append(r.SourceIDs, counterspellSource)
@@ -655,17 +687,13 @@ func (r *FoeSpellReceipt) Note() string {
 	if r == nil {
 		return ""
 	}
-	if r.Kind == FoeHoldPersonKind {
+	switch r.Kind {
+	case FoeHoldPersonKind:
 		return r.holdNote()
+	case FoeMissiles:
+		return r.missileNote()
 	}
-	note := " " + r.Caster + " casts Healing Word on itself (Bonus Action)."
-	if s := r.Save; s != nil {
-		word := "succeeds"
-		if !s.Success {
-			word = "fails"
-		}
-		note += fmt.Sprintf(" Counterspell: its Constitution saving throw %s (d20 %d %+d = %d against DC %d).", word, s.Die, s.Modifier, s.Total, s.DC)
-	}
+	note := " " + r.Caster + " casts Healing Word on itself (Bonus Action)." + r.Save.note()
 	if r.Countered {
 		return note + " The spell dissipates with no effect; its Bonus Action is wasted."
 	}
@@ -674,14 +702,7 @@ func (r *FoeSpellReceipt) Note() string {
 
 // holdNote words the Cultist Fanatic's Hold Person.
 func (r *FoeSpellReceipt) holdNote() string {
-	note := " " + r.Caster + " casts Hold Person on " + r.Target + " (Action)."
-	if s := r.Save; s != nil {
-		word := "succeeds"
-		if !s.Success {
-			word = "fails"
-		}
-		note += fmt.Sprintf(" Counterspell: its Constitution saving throw %s (d20 %d %+d = %d against DC %d).", word, s.Die, s.Modifier, s.Total, s.DC)
-	}
+	note := " " + r.Caster + " casts Hold Person on " + r.Target + " (Action)." + r.Save.note()
 	if r.Countered {
 		return note + " The spell dissipates with no effect; its Action is wasted."
 	}

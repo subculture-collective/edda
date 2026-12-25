@@ -245,6 +245,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			}
 		case srd521.GuidanceSpell, srd521.ResistanceSpell:
 			casting.Concentration.RecipientIDs = []string{first.ID.String()}
+		case srd521.ShieldOfFaithSpell:
+			if first.ID != pc.ID {
+				casting.Concentration.RecipientID = first.ID.String()
+			}
 		case srd521.HuntersMarkSpell, srd521.HexSpell:
 			casting.Concentration.RecipientIDs = []string{first.ID.String()}
 		case srd521.PassWithoutTrace:

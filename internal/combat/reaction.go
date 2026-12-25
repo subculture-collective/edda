@@ -1,6 +1,7 @@
 package combat
 
 import (
+	"errors"
 	"fmt"
 
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
@@ -52,6 +53,10 @@ type ReactionTrigger struct {
 	// with its own Reaction, on the player's turn. After the decision it flees,
 	// and the player's turn goes on.
 	Whispers bool `json:"whispers,omitempty"`
+	// Leaving says that the hit is the Opportunity Attack which the player's own
+	// step out of reach provoked. It waits on the player's turn, before the step.
+	// After the decision the hit is settled and that turn goes on.
+	Leaving bool `json:"leaving,omitempty"`
 	// Deflect is set instead of a weapon when the NPC's attack hit and waits,
 	// before any damage, for the player's Deflect Attacks decision. TargetID is
 	// then the attacker.
@@ -75,6 +80,65 @@ type ReactionTrigger struct {
 	// familiar waits, before its damage, for the player's Reaction. TargetID
 	// is then the attacker.
 	FamiliarWard *FamiliarWardTrigger `json:"familiar_ward,omitempty"`
+}
+
+// Striker is the creature whose hit waits, in the pending trigger, for the
+// player's answer, or nil: the one whose turn it is, or the one that answered the
+// player's step with its Opportunity Attack.
+func (e *Encounter) Striker() *EncounterActor {
+	if e.Reaction == nil || e.Reaction.Pending == nil {
+		return nil
+	}
+	a := e.actor(e.Reaction.Pending.TargetID)
+	if a == nil || a.Player || e.Active().Player != e.Reaction.Pending.Leaving || !e.Active().Player && e.Active().ID != a.ID {
+		return nil
+	}
+	return a
+}
+
+// LeavingPending reports a hit on the player's own turn, before its step out of
+// reach, that waits for the player's answer.
+func (e *Encounter) LeavingPending() bool {
+	return e.Reaction != nil && e.Reaction.Pending != nil && e.Reaction.Pending.Leaving
+}
+
+// AsReaction reports that what the player does now it does with its Reaction:
+// on another creature's turn, or on its own while a trigger waits.
+func (e *Encounter) AsReaction() bool {
+	return !e.Active().Player || e.WhispersPending() || e.LeavingPending()
+}
+
+// answerable reports that the player has its Reaction and a hit to answer.
+func (e *Encounter) answerable() bool {
+	return e.Status == "active" && e.Striker() != nil && e.Reaction.Available
+}
+
+// SpendReactionCast counts a Reaction spell the player casts on its own turn as
+// that turn's: slot says that it takes a spell slot, of which a turn has one.
+// Nothing of level 1 or higher is cast in a turn with Quickened Spell.
+func (e *Encounter) SpendReactionCast(slot bool) error {
+	if reason := e.ReactionCastReason(slot); reason != "" {
+		return errors.New(reason)
+	}
+	if e.Active().Player {
+		e.Budget.LeveledCast = true
+		e.Budget.SpellSlotSpent = e.Budget.SpellSlotSpent || slot
+	}
+	return nil
+}
+
+// ReactionCastReason is why the player can't cast a Reaction spell of level 1 or
+// higher in this turn, or "".
+func (e *Encounter) ReactionCastReason(slot bool) string {
+	switch {
+	case !e.Active().Player:
+		return ""
+	case e.Budget.Quickened:
+		return "You used Quickened Spell this turn: you can't cast a level 1 or higher spell."
+	case slot:
+		return srd521.OneSlotPerTurn(e.Budget.SpellSlotSpent)
+	}
+	return ""
 }
 
 // FamiliarWardTrigger holds the rolled hit on the familiar and its place in
@@ -170,7 +234,7 @@ type ReactionState struct {
 
 // SpendDeflect spends the player's Reaction on the pending hit.
 func (e *Encounter) SpendDeflect() error {
-	if e.Status != "active" || e.Active().Player || e.Reaction == nil || !e.Reaction.Available || e.Reaction.Pending == nil || e.Reaction.Pending.Deflect == nil {
+	if !e.answerable() || !e.DeflectPending() {
 		return fmt.Errorf("No eligible reaction is pending.")
 	}
 	e.Reaction.Available = false
@@ -180,7 +244,7 @@ func (e *Encounter) SpendDeflect() error {
 
 // SpendCuttingWords spends the player's Reaction on the pending hit.
 func (e *Encounter) SpendCuttingWords() error {
-	if e.Status != "active" || e.Active().Player || e.Reaction == nil || !e.Reaction.Available || e.Reaction.Pending == nil || e.Reaction.Pending.CuttingWords == nil {
+	if !e.answerable() || !e.CuttingWordsPending() {
 		return fmt.Errorf("No eligible reaction is pending.")
 	}
 	e.Reaction.Available = false
@@ -193,7 +257,7 @@ func (e *Encounter) SpendShield() error {
 	if reason := e.RageCastReason(); reason != "" {
 		return fmt.Errorf("%s", reason)
 	}
-	if e.Status != "active" || e.Active().Player || e.Reaction == nil || !e.Reaction.Available || !e.ShieldPending() {
+	if !e.answerable() || !e.ShieldPending() && (!e.FoeSpellPending() || !e.Reaction.Pending.FoeSpell.Shield) {
 		return fmt.Errorf("No eligible reaction is pending.")
 	}
 	e.Reaction.Available = false
@@ -234,7 +298,7 @@ func (e *Encounter) SpendRebuke() error {
 	if reason := e.RageCastReason(); reason != "" {
 		return fmt.Errorf("%s", reason)
 	}
-	if e.Status != "active" || e.Active().Player || e.Reaction == nil || !e.Reaction.Available || !e.DamagedPending() || !e.Reaction.Pending.Damaged.Rebuke {
+	if !e.answerable() || !e.DamagedPending() || !e.Reaction.Pending.Damaged.Rebuke {
 		return fmt.Errorf("No eligible reaction is pending.")
 	}
 	e.Reaction.Available = false
@@ -252,7 +316,7 @@ func (e *Encounter) WhispersPending() bool {
 // or a damaging hit Berserker Retaliation answers.
 // The shared engine validates equipment, current scene and target as well.
 func (e *Encounter) SpendReaction() error {
-	if e.Status != "active" || e.Active().Player && !e.WhispersPending() || e.Reaction == nil || !e.Reaction.Available || e.Reaction.Pending == nil || e.Reaction.Pending.Deflect != nil || e.Reaction.Pending.CuttingWords != nil || e.Reaction.Pending.Shield != nil || e.Reaction.Pending.FoeSpell != nil || e.Reaction.Pending.Fate != nil || e.Reaction.Pending.FamiliarWard != nil || e.Space == nil {
+	if e.Status != "active" || !e.AsReaction() || e.Reaction == nil || !e.Reaction.Available || e.Reaction.Pending == nil || e.Reaction.Pending.Deflect != nil || e.Reaction.Pending.CuttingWords != nil || e.Reaction.Pending.Shield != nil || e.Reaction.Pending.FoeSpell != nil || e.Reaction.Pending.Fate != nil || e.Reaction.Pending.FamiliarWard != nil || e.Space == nil {
 		return fmt.Errorf("No eligible reaction is pending.")
 	}
 	if d := e.Reaction.Pending.Damaged; d != nil && !d.Retaliate {

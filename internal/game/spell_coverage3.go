@@ -26,11 +26,17 @@ func init() {
 // prepareCoverage3 offers the caster as the one target of a third-wave spell,
 // which needs an active encounter: its effect is read on the foes' attacks and
 // on the caster's turns, which are tracked only there.
-func prepareCoverage3(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, plan *CohortPlan) (string, error) {
+func prepareCoverage3(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, plan *CohortPlan, casting *srd521.CastingBuild, now int) (string, error) {
 	plan.Targets = []CohortTarget{{ID: pc.ID, Kind: "self", Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Raw: pc.Stats}}
 	encounter, err := ReadEncounter(ctx, database, campaign.ID)
 	if err != nil {
 		return "", err
+	}
+	if _, strikes := srd521.ElementalStrike(plan.Choice); strikes {
+		if srd521.MinorElementalsSlot(casting.Concentration, now) == 0 {
+			return plan.Spell.Label + " concentration is required.", nil
+		}
+		return "", nil
 	}
 	if encounter == nil || encounter.Status != "active" {
 		plan.Targets = nil

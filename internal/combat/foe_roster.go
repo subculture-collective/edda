@@ -16,9 +16,36 @@ import (
 const EncounterCounterspell = "combat-counterspell"
 
 // FoeSpellTrigger is a foe's spell that waits, before it takes effect, for
-// the player's Counterspell decision. TargetID is then the caster.
+// the player's Counterspell decision, or for its Shield against Magic Missile.
+// TargetID is then the caster.
 type FoeSpellTrigger struct {
 	Spell string `json:"spell"`
+	// Shield says that the player can answer with Shield, and Uncountered that it
+	// can't cast Counterspell.
+	Shield      bool `json:"shield,omitempty"`
+	Uncountered bool `json:"uncountered,omitempty"`
+}
+
+// Casting words what the foe is doing: "casting Hold Person on you".
+func (t FoeSpellTrigger) Casting() string {
+	switch t.Spell {
+	case srd521.HoldPersonSpell:
+		return "casting Hold Person on you"
+	case srd521.MagicMissileSpell:
+		return "casting Magic Missile at you"
+	}
+	return "casting Healing Word on itself"
+}
+
+// Answers names the spells the player can answer it with.
+func (t FoeSpellTrigger) Answers() string {
+	switch {
+	case t.Shield && t.Uncountered:
+		return "Shield"
+	case t.Shield:
+		return "Shield or Counterspell"
+	}
+	return "Counterspell"
 }
 
 // RosterOf is creature id's roster stat block, or nil.
@@ -100,6 +127,20 @@ func (e *Encounter) FoeHoldPersonNow() bool {
 	return player.HP > 0 && srd521.FoeCastsHoldPerson(*e.Foe, foe.UseSpent(srd521.FoeHoldPerson), true, player.Conditions.Has(srd521.ConditionParalyzed))
 }
 
+// FoeMissilesNow reports that the focus roster foe casts Magic Missile at the player as
+// its Action this turn, from where it stands: a foe that has the spell at will, sees the
+// player within 120 feet and has no attack it can make from there. It doesn't cast into a
+// Shield or a Globe of Invulnerability, nor again once the darts did nothing. Under Slow
+// the spell could fail, so it closes in instead.
+func (e *Encounter) FoeMissilesNow() bool {
+	foe, level := e.Active(), e.Foe.MissileLevel()
+	if level == 0 || e.Space == nil || foe.ID != e.FocusFoe().ID || !e.Budget.Action || foe.BefuddlementCast != "" || foe.HP <= 0 || foe.UseSpent(srd521.FoeMissiles) || e.Silenced(foe.ID) || e.Slowed(foe.ID) || e.NPCCharmed() {
+		return false
+	}
+	player := e.player()
+	return player.HP > 0 && !e.Shielded(player.ID) && !e.Globed(foe.ID, player.ID, level) && e.Space.Behind == nil && e.Space.SeenWithin(srd521.MissileRangeFeet) && e.FoeSeesPlayer() && e.FoeAttackNow() == ""
+}
+
 // NoteFortitude records an Undead Fortitude save for the confirmation's receipt.
 func (e *Encounter) NoteFortitude(r *srd521.UndeadFortitudeReceipt) {
 	e.foeFortitude = append(e.foeFortitude, r)
@@ -126,7 +167,7 @@ func (e *Encounter) SpendCounterspell() error {
 	if reason := e.RageCastReason(); reason != "" {
 		return fmt.Errorf("%s", reason)
 	}
-	if e.Status != "active" || e.Active().Player || e.Reaction == nil || !e.Reaction.Available || !e.FoeSpellPending() {
+	if e.Status != "active" || e.Active().Player || e.Reaction == nil || !e.Reaction.Available || !e.FoeSpellPending() || e.Reaction.Pending.FoeSpell.Uncountered {
 		return fmt.Errorf("No eligible reaction is pending.")
 	}
 	e.Reaction.Available = false

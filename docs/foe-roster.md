@@ -193,6 +193,42 @@ ends it. The Cultist casts and makes no attack that turn. With Hold Person
 spent, a Pact Blade hit on you while you are Paralyzed within 5 feet is an
 automatic Critical Hit.
 
+## The Night Hag's Magic Missile
+
+Of the source's stat blocks the Night Hag has Magic Missile at will, as a level 4
+spell. On its turn, when it sees you within 120 feet and none of its attacks reaches
+you from where it stands, it casts the spell at you as its Action and stays there: six
+darts of 1d4 + 1 Force damage each, with no attack roll and no saving throw. They
+strike at the same time, so they are one instance of damage: one Concentration save,
+one Death Saving Throw failure at 0 Hit Points, and one Hellish Rebuke. Within reach it
+uses its Claws. In a fight with several foes, each hag does this on its own turn.
+
+It doesn't cast into a Shield, a Globe of Invulnerability or past a wall, and not while
+it is in a Silence, under Slow or Charmed by you. A foe that saw a Brooch of Shielding
+stop its darts casts no more of them in that fight.
+
+## Spells you can answer
+
+Three foes cast a spell with components, and each one waits for your answer when you
+have one: the Priest Acolyte's Healing Word, the Cultist Fanatic's Hold Person and the
+Night Hag's Magic Missile. Counterspell answers all three. Shield answers Magic Missile
+and keeps you from all of its damage. The Invisibility of an Imp, a Quasit or a Sprite
+needs no components, so nothing answers it.
+
+| Decision on Magic Missile | Player cost | Result |
+|---|---|---|
+| Decline | none | the darts strike |
+| Shield | Reaction and a spell slot or a Spell Scroll | no damage, and +5 Armor Class until your next turn starts |
+| Counterspell, save fails | Reaction and a spell slot or a Spell Scroll | no damage; its Action is wasted |
+| Counterspell, save succeeds | the same | the darts strike |
+
+A foe with Magic Resistance, such as the hag, rolls its save against Counterspell with
+Advantage.
+
+A foe that casts Magic Missile at you while you have
+[Sanctuary](spell-cohort.md#sanctuary) makes the spell's Wisdom save first, and loses
+its spell on a failure. Hold Person deals no damage, so Sanctuary doesn't stop it.
+
 ## Holy Ward
 
 A save a roster Fiend or Undead forces on you, such as a Claw or Life Drain, gives a Paladin
@@ -212,8 +248,10 @@ the Cultist's Hold Person, gets none. The receipt names Holy Ward.
   creature save with its stat block alone: Edda knows no distance between an
   ally and the Paladin beyond a within-5-feet ruling, so Aura of Protection and
   Aura of Courage add nothing to it (#870, #872).
-- No roster foe casts Magic Missile, so Shield's protection against it is not
-  played.
+- The other spells in the stat blocks' Spellcasting are not cast. The preview of a
+  foe's fight says which of its actions Edda does not play.
+- Stone's Endurance is offered when an attack hits, not against the darts. The source
+  lets it answer any damage.
 
 ## Verification
 
@@ -221,7 +259,11 @@ the Cultist's Hold Person, gets none. The receipt names Holy Ward.
   records, drift, attacks, second damage parts, the Claws' rider, Hold Person,
   Magic Resistance, Holy Ward and the Ghoul's statistics (#1696, #1697).
 - `internal/combat/foe_traits_test.go`: Claw or Bite, who casts Hold Person,
-  the end of a foe's spell and Pack Tactics between NPCs.
+  the end of a foe's spell, Pack Tactics between NPCs, and who casts Magic Missile.
+- `internal/rules/srd521/foe_missiles_test.go` and
+  `internal/handlers/foe_missiles_integration_test.go` (PostgreSQL): the Night Hag's
+  darts, and Shield, Counterspell, a Brooch of Shielding, Hellish Rebuke and Sanctuary
+  against them.
 - `internal/handlers/foe_roster_traits_integration_test.go` (PostgreSQL): the
   Claw and its Paralyzed span, two damage types, Multiattack, Undead
   Fortitude, Magic Resistance, Shatter against a Construct, a foe's Hold

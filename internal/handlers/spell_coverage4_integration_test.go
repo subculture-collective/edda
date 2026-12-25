@@ -4,6 +4,7 @@ package handlers_test
 
 import (
 	"github.com/google/uuid"
+	"slices"
 	"strings"
 	"testing"
 
@@ -202,14 +203,16 @@ func TestIntegrationFireStormAndMeteorSwarm(t *testing.T) {
 	}
 	e.dice.face = 3
 
-	// Meteor Swarm: 20d6 Fire and 20d6 Bludgeoning, each its own damage type; a
-	// ruled area that names a character isn't offered.
+	// Meteor Swarm: 20d6 Fire and 20d6 Bludgeoning, each its own damage type. A
+	// character takes both as one instance of damage.
 	e.refill()
 	e.unavailable("meteor-swarm", 9, "ruled sphere")
 	e.area("meteor-swarm", areaOptions{distance: 5000, size: 40, creatures: []uuid.UUID{rival, e.bram}})
-	e.unavailable("meteor-swarm", 9, "names a character")
-	e.area("meteor-swarm", areaOptions{distance: 5000, size: 40, creatures: []uuid.UUID{rival}, objects: []uuid.UUID{torch}})
+	e.area("meteor-swarm", areaOptions{distance: 5000, size: 40, creatures: []uuid.UUID{rival, e.bram}, objects: []uuid.UUID{torch}})
 	meteor := e.cast("meteor-swarm", 9, e.mira)
+	if i := slices.IndexFunc(meteor.Results, func(r srd521.CohortResult) bool { return r.TargetID == e.bram.String() }); i < 0 || !strings.Contains(meteor.Results[i].Outcome, "takes 60 fire and 60 bludgeoning damage") || e.pcHP(e.bram) != "0" {
+		t.Fatalf("Bram has %s Hit Points left: %+v", e.pcHP(e.bram), meteor.Results)
+	}
 	if meteor.Total != 120 || len(meteor.Dice) != 40 || e.hp(rival) != "3" || !strings.Contains(strings.Join(resultOutcomes(meteor), "|"), "takes 60 fire and 60 bludgeoning damage") {
 		t.Fatalf("Meteor Swarm: %+v hp=%s", meteor, e.hp(rival))
 	}

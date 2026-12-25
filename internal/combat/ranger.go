@@ -51,7 +51,7 @@ func (e *Encounter) HitYouThisTurn(creature uuid.UUID) bool {
 // SpendDefense spends the player's Reaction on Superior Hunter's Defense
 // against the pending damaging hit.
 func (e *Encounter) SpendDefense() error {
-	if e.Status != "active" || e.Active().Player || e.Reaction == nil || !e.Reaction.Available || !e.DamagedPending() || !e.Reaction.Pending.Damaged.Defense {
+	if !e.answerable() || !e.DamagedPending() || !e.Reaction.Pending.Damaged.Defense {
 		return fmt.Errorf("No eligible reaction is pending.")
 	}
 	e.Reaction.Available = false

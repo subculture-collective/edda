@@ -80,6 +80,29 @@ func ApplyFaithAC(ctx context.Context, database statedb.DBTX, campaign, actor uu
 	return ApplyRangerSpellEffects(ctx, database, campaign, actor, now, sheet)
 }
 
+// faithTargets offers whom a class's Shield of Faith can surround: the caster, and
+// within range the characters and creatures no wall stands before. In a fight that
+// is the caster's own side.
+func faithTargets(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, self CohortTarget, rangeFeet int, lock bool) ([]CohortTarget, error) {
+	encounter, err := ReadEncounter(ctx, database, campaign.ID)
+	if err != nil {
+		return nil, err
+	}
+	if encounter != nil && encounter.Status == "active" {
+		return fightSide(encounter, self, rangeFeet), nil
+	}
+	needs := cohortNeeds{rangeFeet: rangeFeet}
+	party, err := readCohortCharacters(ctx, database, campaign, pc, needs, lock)
+	if err != nil {
+		return nil, err
+	}
+	creatures, err := readCohortCreatures(ctx, database, campaign, pc, needs, lock)
+	if err != nil {
+		return nil, err
+	}
+	return append(append([]CohortTarget{self}, living(party)...), creatures...), nil
+}
+
 func prepareFaithTargets(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, result *StoredAction, lock bool) (*StoredAction, error) {
 	if pc.UserID != campaign.CreatedBy {
 		result.Preview.Available = false

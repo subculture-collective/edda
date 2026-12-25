@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
@@ -12,16 +13,17 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Roster foes (docs/foe-roster.md): the Priest Acolyte's Healing Word and the
-// player's Counterspell against it.
+// Roster foes (docs/foe-roster.md): the spells they cast, and the player's
+// Counterspell or Shield against them.
 
 // foeCasts starts the active roster foe's spell at the start of its turn: a
 // Priest Acolyte missing Hit Points casts Healing Word on itself with its
 // Bonus Action and spends Divine Aid; a Cultist Fanatic casts Hold Person on
-// the player with its Action. When the player could answer with Counterspell,
-// the spell waits for that decision and foeCasts reports true; otherwise it
-// resolves at once.
-func foeCasts(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, dice srd521.Dice) (bool, error) {
+// the player with its Action, and a Night Hag Magic Missile. When the player could
+// answer with Counterspell or Shield, the spell waits for that decision; otherwise it
+// resolves at once. It reports a decision that waits.
+func (e *emanationRun) foeCasts(ctx context.Context, encounter *combat.Encounter) (bool, error) {
+	tx, campaignID, dice := e.tx, e.campaignID, e.dice
 	foe := encounter.Active()
 	if encounter.Foe == nil || foe.ID != encounter.FocusFoe().ID {
 		return false, nil
@@ -42,19 +44,53 @@ func foeCasts(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *c
 		spell = srd521.HoldPersonSpell
 		encounter.Budget.Action = false
 		foe.SpentUses = append(foe.SpentUses, srd521.FoeHoldPerson)
+	case encounter.FoeMissilesNow():
+		spell = srd521.MagicMissileSpell
+		encounter.Budget.Action = false
 	default:
 		return false, nil
 	}
-	ready, err := counterspellReady(ctx, tx, campaignID, encounter)
+	// Sanctuary guards against a damaging spell: a creature that fails its save loses it.
+	if spell == srd521.MagicMissileSpell {
+		note, lost, err := sanctuaryHolds(ctx, tx, campaignID, encounter, dice, foe, encounterPlayer(encounter))
+		if err != nil {
+			return false, err
+		}
+		if note != "" {
+			contract, _ := srd521.CohortSpellByID(spell)
+			e.areaNotes = append(e.areaNotes, fmt.Sprintf("%s casts %s at you. %s", foe.Name, contract.Label, strings.NewReplacer("its attack", "the spell", "attack you", "target you").Replace(note)))
+		}
+		if lost {
+			return false, nil
+		}
+	}
+	trigger := combat.FoeSpellTrigger{Spell: spell}
+	counters, err := counterspellReady(ctx, tx, campaignID, encounter)
 	if err != nil {
 		return false, err
 	}
-	if ready {
-		encounter.Reaction.Pending = &combat.ReactionTrigger{ID: uuid.New(), TargetID: foe.ID, SpaceRevision: encounter.Space.Revision, FoeSpell: &combat.FoeSpellTrigger{Spell: spell}}
+	trigger.Uncountered = !counters
+	if spell == srd521.MagicMissileSpell {
+		if trigger.Shield, err = shieldAnswers(ctx, tx, campaignID, encounter); err != nil {
+			return false, err
+		}
+	}
+	if counters || trigger.Shield {
+		encounter.Reaction.Pending = &combat.ReactionTrigger{ID: uuid.New(), TargetID: foe.ID, SpaceRevision: encounter.Space.Revision, FoeSpell: &trigger}
 		return true, nil
 	}
-	_, err = settleFoeSpell(ctx, tx, campaignID, encounter, spell, 0, dice)
-	return false, err
+	_, err = e.settleFoeSpell(ctx, encounter, spell, 0)
+	return encounter.Reaction != nil && encounter.Reaction.Pending != nil, err
+}
+
+// shieldAnswers reports a player that could cast Shield now, on another creature's
+// turn: it has its Reaction and a slot or a scroll, and can act.
+func shieldAnswers(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter) (bool, error) {
+	player := encounterPlayer(encounter)
+	if player == nil || encounter.Reaction == nil || !encounter.Reaction.Available || player.IsIncapacitated() {
+		return false, nil
+	}
+	return shieldReady(ctx, tx, campaignID, encounter, player.ID)
 }
 
 // counterspellReady reports a player that could cast Counterspell at the
@@ -75,8 +111,10 @@ func counterspellReady(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, enc
 
 // settleFoeSpell resolves the active foe's spell once, against a Counterspell
 // with save DC dc (0 for none): Healing Word saves its healing, Hold Person
-// rolls the player's save.
-func settleFoeSpell(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, spell string, dc int, dice srd521.Dice) (*srd521.FoeSpellReceipt, error) {
+// rolls the player's save and Magic Missile damages the player, who may then have a
+// Reaction to that damage.
+func (e *emanationRun) settleFoeSpell(ctx context.Context, encounter *combat.Encounter, spell string, dc int) (*srd521.FoeSpellReceipt, error) {
+	tx, campaignID, dice := e.tx, e.campaignID, e.dice
 	foe := encounter.Active()
 	if encounter.Foe == nil {
 		return nil, ErrActionRefresh
@@ -86,6 +124,9 @@ func settleFoeSpell(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encoun
 	}
 	if foe.BefuddlementCast != "" {
 		return nil, ErrActionRefresh
+	}
+	if spell == srd521.MagicMissileSpell {
+		return e.missiles(ctx, encounter, foe, dc)
 	}
 	if spell == srd521.HoldPersonSpell {
 		r, err := srd521.ResolveFoeHoldPerson(*encounter.Foe, foe.Name, foe.ID.String(), dc, dice)
@@ -130,19 +171,70 @@ func settleFoeSpell(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encoun
 	return r, nil
 }
 
+// missiles settles the Magic Missile that the active foe casts at the player. The darts
+// strike at the same time, so their damage is one instance of damage. A player under
+// Shield, or with an item that makes it immune to them, takes none.
+func (e *emanationRun) missiles(ctx context.Context, encounter *combat.Encounter, foe *combat.EncounterActor, dc int) (*srd521.FoeSpellReceipt, error) {
+	player := encounterPlayer(encounter)
+	if player == nil {
+		return nil, ErrActionRefresh
+	}
+	shielded, _, err := wornImmunity(ctx, e.tx, e.campaignID, player.ID, srd521.MagicMissileSpell)
+	if err != nil {
+		return nil, err
+	}
+	if encounter.Shielded(player.ID) {
+		shielded = "Shield"
+	}
+	spell, err := srd521.ResolveFoeMissiles(*encounter.Foe, foe.Name, foe.ID.String(), player.Name, player.ID.String(), shielded, dc, e.dice)
+	if err != nil {
+		return nil, ErrActionRefresh
+	}
+	encounter.NoteFoeSpell(spell)
+	if spell.Shielded != "" && spell.Shielded != "Shield" {
+		foe.SpentUses = append(foe.SpentUses, srd521.FoeMissiles)
+	}
+	if spell.Damage == 0 {
+		return spell, nil
+	}
+	damage, err := damagePlayer(ctx, e.tx, e.campaignID, player.ID, srd521.DamagePart{Type: spell.DamageType, Amount: spell.Damage}, false, srd521.FoeMissiles, encounter, e.dice)
+	if err != nil {
+		return nil, err
+	}
+	spell.Hurt(damage.Taken, damage.Resistance, damage.ZeroHP, damage.Concentration)
+	if damage.Woke {
+		e.areaNotes = append(e.areaNotes, "The damage wakes you.")
+	}
+	// Damage can end the player's concentration, and with it the Emanation.
+	if encounter.Emanation != nil {
+		if err := e.refresh(ctx, encounter); err != nil {
+			return nil, err
+		}
+	}
+	// What answers the damage reads it as a hit that settled. The foe has taken its
+	// Action, so its turn has no attack to go on with.
+	struck := &srd521.AttackReceipt{Weapon: "Magic Missile", Outcome: "hit", Target: player.Name, TargetID: player.ID.String(), Damage: damage.Taken, DamageType: spell.DamageType, Resistance: damage.Resistance}
+	_, err = offerDamaged(ctx, e.tx, e.campaignID, encounter, player, foe, struck, damage, spellSettled)
+	return spell, err
+}
+
+// spellSettled takes the place of the next attack's index where a foe's turn goes on
+// after its spell.
+const spellSettled = -1
+
 // confirmCounterspell casts Counterspell as the player's Reaction to the
 // pending foe spell: the slot through the shared cohort cast, then the
 // caster's Constitution save against the player's spell save DC. It returns
 // the receipt, the narrative and the resume that runs the rest of the foe's
 // turn.
-func confirmCounterspell(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, scroll *game.ItemCast, sheet *srd521.CharacterSheet, encounter *combat.Encounter, request PreparedAction, now int, dice srd521.Dice) (*srd521.CohortCastReceipt, string, *npcResume, error) {
+func (e *emanationRun) confirmCounterspell(ctx context.Context, pc domain.PlayerCharacter, scroll *game.ItemCast, sheet *srd521.CharacterSheet, encounter *combat.Encounter, request PreparedAction, now int) (*srd521.CohortCastReceipt, string, *npcResume, error) {
 	if !activeEncounter(encounter) || !encounter.FoeSpellPending() || sheet == nil || sheet.Spellcasting == nil {
 		return nil, "", nil, ErrActionRefresh
 	}
 	if !encounter.Space.SeenWithin(srd521.CounterspellRangeFeet) || encounter.Unseen(encounter.Active().ID) || encounter.SpendCounterspell() != nil {
 		return nil, "", nil, ErrActionRefresh
 	}
-	r, with, cast, err := castReaction(ctx, tx, campaignID, pc, sheet, encounter, request, scroll, srd521.CounterspellSpell, now, dice)
+	r, with, cast, err := castReaction(ctx, e.tx, e.campaignID, pc, sheet, encounter, request, scroll, srd521.CounterspellSpell, now, e.dice)
 	if err != nil {
 		return nil, "", nil, err
 	}
@@ -154,7 +246,7 @@ func confirmCounterspell(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	}
 	waiting := encounter.Reaction.Pending.FoeSpell.Spell
 	encounter.Reaction.Pending = nil
-	spell, err := settleFoeSpell(ctx, tx, campaignID, encounter, waiting, dc, dice)
+	spell, err := e.settleFoeSpell(ctx, encounter, waiting, dc)
 	if err != nil {
 		return nil, "", nil, err
 	}
@@ -171,14 +263,43 @@ func confirmCounterspell(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	return r, text, &npcResume{cast: true}, nil
 }
 
-// declineCounterspell lets the pending foe spell take effect and resumes the
-// foe's turn.
-func declineCounterspell(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, dice srd521.Dice) (string, *npcResume, error) {
-	cast := encounter.Reaction.Pending.FoeSpell.Spell
+// confirmSpellShield casts Shield as the player's Reaction to a foe's Magic Missile,
+// which then does it no harm, and resumes the foe's turn.
+func (e *emanationRun) confirmSpellShield(ctx context.Context, pc domain.PlayerCharacter, scroll *game.ItemCast, sheet *srd521.CharacterSheet, encounter *combat.Encounter, request PreparedAction, now int) (*srd521.CohortCastReceipt, string, *npcResume, error) {
+	if !activeEncounter(encounter) || sheet == nil || encounter.SpendShield() != nil {
+		return nil, "", nil, ErrActionRefresh
+	}
+	r, with, cast, err := castReaction(ctx, e.tx, e.campaignID, pc, sheet, encounter, request, scroll, srd521.ShieldSpell, now, e.dice)
+	if err != nil {
+		return nil, "", nil, err
+	}
+	r.SourceIDs = append(r.SourceIDs, "srd-5.2.1:content/combat/reactions")
+	if cast {
+		encounter.AddShield(pc.ID, request.ActionID.String())
+	}
+	waiting := encounter.Reaction.Pending.FoeSpell.Spell
 	encounter.Reaction.Pending = nil
-	spell, err := settleFoeSpell(ctx, tx, campaignID, encounter, cast, 0, dice)
+	spell, err := e.settleFoeSpell(ctx, encounter, waiting, 0)
+	if err != nil {
+		return nil, "", nil, err
+	}
+	if !cast {
+		return r, r.Reason + " Your Reaction is spent." + spell.Note(), &npcResume{cast: true}, nil
+	}
+	outcome := fmt.Sprintf("no damage from Magic Missile and +%d Armor Class until the start of your next turn", srd521.ShieldArmorBonus)
+	r.Reason = fmt.Sprintf("Shield (Reaction; one %s).%s", with, scrollChecked(r.Scroll))
+	r.Results = append(r.Results, srd521.CohortResult{TargetID: pc.ID.String(), Target: pc.Name, Outcome: outcome})
+	return r, fmt.Sprintf("Shield (%s, Reaction):%s %s.", with, scrollChecked(r.Scroll), outcome) + spell.Note(), &npcResume{cast: true}, nil
+}
+
+// declineFoeSpell lets the pending foe spell take effect and resumes the
+// foe's turn.
+func (e *emanationRun) declineFoeSpell(ctx context.Context, encounter *combat.Encounter) (string, *npcResume, error) {
+	waiting := *encounter.Reaction.Pending.FoeSpell
+	encounter.Reaction.Pending = nil
+	spell, err := e.settleFoeSpell(ctx, encounter, waiting.Spell, 0)
 	if err != nil {
 		return "", nil, err
 	}
-	return "Counterspell declined. No reaction or spell slot spent." + spell.Note(), &npcResume{cast: true}, nil
+	return waiting.Answers() + " declined. No reaction or spell slot spent." + spell.Note(), &npcResume{cast: true}, nil
 }

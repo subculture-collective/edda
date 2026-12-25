@@ -174,7 +174,11 @@ func (f CreatureForm) Unplayed() []string {
 		if rest := f.hits[a.ID].Rest; rest != "" && !strings.HasSuffix(a.ID, thrownSuffix) {
 			out = append(out, "part of "+a.Name)
 		} else if (a.Attack == nil || a.Uses != nil) && a.ID != formMultiattack {
-			out = append(out, a.Name)
+			name := a.Name
+			if missilesAtWill.MatchString(a.Text) {
+				name += missilesLeft
+			}
+			out = append(out, name)
 		}
 	}
 	for _, a := range slices.Concat(f.Monster.BonusActions, f.Monster.Reactions) {

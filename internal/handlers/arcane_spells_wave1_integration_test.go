@@ -242,6 +242,57 @@ func TestIntegrationChromaticOrb(t *testing.T) {
 	e.refused(bad)
 }
 
+// #2349 F03: a leap needs only the 30 feet from the target before. It reaches beyond the
+// caster's range, and distances that leave no doubt need no ruling.
+func TestIntegrationChromaticOrbLeapsBeyondItsRange(t *testing.T) {
+	e := newCircleEnv(t, "Chromatic Leap")
+	e.entitle("chromatic-orb")
+	e.give(e.mira, "Diamond", 1, `{"srd521_id":"diamond","value_gp":50}`)
+	a := e.creature("Ghoul A", 200, 10, "none")
+	b := e.creature("Ghoul B", 200, 20, "none")
+	edge := e.creature("Edge", 200, 90, "none")
+	far := e.creature("Far", 200, 115, "total")
+	farther := e.creature("Farther", 200, 140, "none")
+	offered := func(p *game.ActionPreview, id uuid.UUID) *game.ActionTarget {
+		for i := range p.Targets {
+			if p.Targets[i].ID == id {
+				return &p.Targets[i]
+			}
+		}
+		return nil
+	}
+	e.dice.face = 20
+
+	// 10 and 20 feet from the caster are at most 30 feet apart. 20 and 90 aren't.
+	p := e.prepare(e.spell("chromatic-orb:fire", 1))
+	if !p.Available || p.MaxTargets != 2 || offered(p, edge) == nil || offered(p, far) != nil {
+		t.Fatalf("without a ruling: %+v", p)
+	}
+	sure := e.request(e.spell("chromatic-orb:fire", 1), a, b)
+	bad := sure
+	bad.ActionID, bad.TargetIDs = uuid.New(), []uuid.UUID{b, edge}
+	e.refused(bad)
+	if r := receiptAs[srd521.CohortCastReceipt](t, e.confirm(sure)); len(r.Results) != 3 || e.hp(b) != "152" {
+		t.Fatalf("sure leap: %+v b=%s", r, e.hp(b))
+	}
+	e.refill()
+
+	// The storyteller says that the two creatures out of range follow each other.
+	links := map[uuid.UUID][]uuid.UUID{edge: {far}, far: {edge, farther}, farther: {far}}
+	e.chain(links)
+	p = e.prepare(e.spell("chromatic-orb:fire", 1))
+	if one := offered(p, far); one == nil || !strings.Contains(one.Label, "only a leap reaches it") || one.ReachFeet != 0 || offered(p, farther) != nil {
+		t.Fatalf("one leap: %+v", p.Targets)
+	}
+	two := e.request(e.spell("chromatic-orb:fire", 2), edge, far, farther)
+	bad = two
+	bad.ActionID, bad.TargetIDs = uuid.New(), []uuid.UUID{far, edge}
+	e.refused(bad)
+	if r := receiptAs[srd521.CohortCastReceipt](t, e.confirm(two)); len(r.Results) != 5 || e.hp(far) != "136" || e.hp(farther) != "136" {
+		t.Fatalf("two leaps: %+v far=%s farther=%s", r, e.hp(far), e.hp(farther))
+	}
+}
+
 func TestIntegrationChainLightning(t *testing.T) {
 	e := newCircleEnv(t, "Chain Lightning")
 	e.entitle("chain-lightning")
@@ -287,6 +338,18 @@ func TestIntegrationChainLightning(t *testing.T) {
 	up := e.request(e.spell("chain-lightning", 7), first, near[0], near[1], near[2], near[3])
 	if r := receiptAs[srd521.CohortCastReceipt](t, e.confirm(up)); r.Total != 80 || len(r.Dice) != 10 || len(r.Results) != 5 || e.hp(near[3]) != "160" || !strings.Contains(r.Results[0].Outcome, "succeeds") {
 		t.Fatalf("slot 7: %+v hp=%s", r, e.hp(near[3]))
+	}
+	// #2349 F03: the others need only stand within 30 feet of the first. A creature at 151
+	// feet can be struck, but not first.
+	e.refill()
+	e.promote()
+	e.chain(map[uuid.UUID][]uuid.UUID{first: {far}, far: {first}})
+	reach := e.request(e.spell("chain-lightning", 6), first, far)
+	bad := reach
+	bad.ActionID, bad.TargetIDs = uuid.New(), []uuid.UUID{far, first}
+	e.refused(bad)
+	if r := receiptAs[srd521.CohortCastReceipt](t, e.confirm(reach)); len(r.Results) != 2 || e.hp(far) != "160" {
+		t.Fatalf("out of range: %+v hp=%s", r, e.hp(far))
 	}
 }
 

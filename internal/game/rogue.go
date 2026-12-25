@@ -47,7 +47,7 @@ func applyUncannyDodge(pc domain.PlayerCharacter, result *StoredAction, encounte
 		return
 	}
 	attack := trigger.Deflect.Attack
-	if intent.EntryID != "" || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || attack == nil || encounter.Active().Player || encounter.Active().ID != trigger.TargetID {
+	if intent.EntryID != "" || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || attack == nil || encounter.Striker() == nil {
 		refuse("This reaction trigger is unavailable.")
 		return
 	}
@@ -61,9 +61,9 @@ func applyUncannyDodge(pc domain.PlayerCharacter, result *StoredAction, encounte
 	p.Costs = []ActionCost{}
 	p.CostStatus = "encounter"
 	p.SourceIDs = []string{"srd-5.2.1:content/rogue/uncanny-dodge", "srd-5.2.1:content/combat/reactions"}
-	hit := fmt.Sprintf("%s's %s hit you for %d %s damage, which is waiting.", encounter.Active().Name, attack.Weapon, attack.Damage, attack.DamageType)
+	hit := fmt.Sprintf("%s's %s hit you for %d %s damage, which is waiting.", encounter.Striker().Name, attack.Weapon, attack.Damage, attack.DamageType)
 	if intent.Kind == combat.EncounterDecline {
-		p.Options = []string{hit + " Declining spends no Reaction; you take it and the creature's turn resumes."}
+		p.Options = []string{hit + " Declining spends no Reaction; you take it and " + goesOn(encounter)}
 		return
 	}
 	copy := *encounter

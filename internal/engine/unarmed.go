@@ -142,6 +142,9 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 					return nil, "", err
 				}
 			}
+			if _, err := minorElementals(sheet, encounter, target.ID, prepared.Clock, attack, "", dice); err != nil {
+				return nil, "", err
+			}
 			attack.TargetID, attack.Target = r.TargetID, r.Target
 			hpBefore := foe.HP
 			// Knocking the creature out covers every part of this hit's damage.
@@ -159,9 +162,11 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 					return nil, "", err
 				}
 			}
-			if en := attack.Enlarge; en != nil && hp > 0 {
-				if hp, en.Taken, en.Resistance, err = damageCreature(hitCtx, tx, campaignID, target.ID, srd521.DamagePart{Type: en.DamageType, Amount: en.Damage}, encounter); err != nil {
-					return nil, "", err
+			for _, part := range []*srd521.ExtraDamage{attack.Enlarge, attack.MinorElementals} {
+				if part != nil && hp > 0 {
+					if hp, part.Taken, part.Resistance, err = damageCreature(hitCtx, tx, campaignID, target.ID, srd521.DamagePart{Type: part.DamageType, Amount: part.Damage}, encounter); err != nil {
+						return nil, "", err
+					}
 				}
 			}
 			text := fmt.Sprintf("Unarmed Strike against %s: %s (total %d), %d %s damage.", target.Name, attack.Outcome, attack.Total, attack.Damage, attack.DamageType)
@@ -205,6 +210,9 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			}
 			if en := attack.Enlarge; en != nil {
 				text += fmt.Sprintf(" Enlarge adds %d (%s) %s damage; it takes %d.", en.Damage, joinFaces(en.Dice), en.DamageType, en.Taken)
+			}
+			if me := attack.MinorElementals; me != nil {
+				text += fmt.Sprintf(" Conjure Minor Elementals adds %d (%s) %s damage; it takes %d.", me.Damage, joinFaces(me.Dice), me.DamageType, me.Taken)
 			}
 			if note := attack.RollNote(); note != "" {
 				text += " " + note

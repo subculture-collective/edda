@@ -99,7 +99,7 @@ func (s *areaSaver) from() string {
 // rulings, a character from its sheet with Bless and Warding Bond, and either
 // one's conditions. cover is the cover from the area's origin.
 func saverFor(ctx context.Context, tx pgx.Tx, campaignID, caster uuid.UUID, location *uuid.UUID, id uuid.UUID, ability, cover string, dc int, encounter *combat.Encounter) (*areaSaver, error) {
-	facts, err := game.ReadCreatureFacts(ctx, tx, campaignID, id, caster, location, true)
+	facts, err := game.FightFacts(ctx, tx, campaignID, id, caster, location, true, encounter)
 	if err != nil {
 		return nil, err
 	}
@@ -243,9 +243,7 @@ type hurt struct {
 }
 
 // damageAreaTarget applies one instance of damage, possibly of two types, to a
-// creature or a character. A character takes one type only, since its damage
-// path rolls the Concentration save and the Death Saving Throw failure once
-// per instance.
+// creature or a character.
 func damageAreaTarget(ctx context.Context, tx pgx.Tx, campaignID, id uuid.UUID, character bool, parts []srd521.DamagePart, source string, encounter *combat.Encounter, dice srd521.Dice) (*hurt, error) {
 	h := &hurt{}
 	if len(parts) == 0 {
@@ -266,12 +264,12 @@ func damageAreaTarget(ctx context.Context, tx pgx.Tx, campaignID, id uuid.UUID, 
 		}
 		return h, nil
 	}
-	if len(parts) != 1 {
-		return nil, ErrActionRefresh
-	}
 	return damageAreaCharacter(ctx, tx, campaignID, id, parts, source, encounter, dice)
 }
 
+// damageAreaCharacter is damageAreaTarget on a character: however many types the damage
+// has, it is one instance, with one Concentration save and one Death Saving Throw
+// failure.
 func damageAreaCharacter(ctx context.Context, tx pgx.Tx, campaignID, id uuid.UUID, parts []srd521.DamagePart, source string, encounter *combat.Encounter, dice srd521.Dice) (*hurt, error) {
 	h := &hurt{}
 	var follows *combat.Encounter
@@ -671,6 +669,10 @@ func spellAttackArmorClass(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 	default:
 		return 0, ErrActionRefresh
 	}
+	if t.Leap {
+		// The orb comes from the target before, and what stands between them is unknown.
+		cover = 0
+	}
 	if srd521.SpellsPassHalfCover(sheet) && cover == (combat.Space{Cover: "half"}).CoverBonus() {
 		cover = 0
 	}
@@ -881,6 +883,15 @@ func finishResolvedSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.U
 	if curse != nil {
 		parts = append(parts, srd521.DamagePart{Type: "necrotic", Amount: curse.Damage})
 		outcome += fmt.Sprintf(" (Bestow Curse adds %d Necrotic: %s)", curse.Damage, joinFaces(curse.Dice))
+	}
+	// Conjure Minor Elementals adds its dice to a hit on a creature in the Emanation.
+	if _, err := minorElementals(sheet, encounter, t.ID, now, attack, "", dice); err != nil {
+		return nil, err
+	}
+	if spirits := attack.MinorElementals; spirits != nil {
+		parts = append(parts, srd521.DamagePart{Type: spirits.DamageType, Amount: spirits.Damage})
+		outcome += fmt.Sprintf(" (Conjure Minor Elementals adds %d %s: %s)", spirits.Damage, damageTypeLabel(spirits.DamageType), joinFaces(spirits.Dice))
+		r.SourceIDs = append(r.SourceIDs, srd521.MinorElementalsSource)
 	}
 	// Knocking the creature out covers every part of this hit's damage.
 	hitCtx, knockOut := ctx, (*knockOutStrike)(nil)
@@ -1146,13 +1157,8 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 					return err
 				}
 			}
-			var h *hurt
 			source := "area-" + request.ActionID.String()
-			if (spell.ID == srd521.IceStormSpell || spell.ID == srd521.FlameStrikeSpell) && saver.Character && len(parts) > 1 {
-				h, err = damageAreaCharacter(ctx, tx, campaignID, t.ID, parts, source, encounter, dice)
-			} else {
-				h, err = damageAreaTarget(ctx, tx, campaignID, t.ID, saver.Character, parts, source, encounter, dice)
-			}
+			h, err := damageAreaTarget(ctx, tx, campaignID, t.ID, saver.Character, parts, source, encounter, dice)
 			if err != nil {
 				return err
 			}

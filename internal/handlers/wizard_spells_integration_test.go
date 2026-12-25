@@ -177,9 +177,7 @@ func TestIntegrationIrresistibleDanceConcentrationReplacement(t *testing.T) {
 
 // newMinorElementalsTable is a level 7 Druid (slots 4, 3, 3 and 1; Strength 16,
 // Proficiency Bonus 3) with the Quarterstaff in hand and Conjure Minor Elementals
-// prepared, facing the spatial fixture's foe at 5 feet. The Druid is the one
-// class of the spell's two that makes weapon attacks in Edda; the Wizard casts it
-// but its spell attack rolls add no damage yet.
+// prepared, facing the spatial fixture's foe at 5 feet.
 func newMinorElementalsTable(t *testing.T) (*featureTable, uuid.UUID) {
 	t.Helper()
 	f := newDruidChoiceTable(t, 7, map[string]any{}, srd521.ConjureMinorElementalsSpell)
@@ -193,7 +191,7 @@ func (f *featureTable) foeHP() int { return f.number(`SELECT hp FROM npcs WHERE 
 
 // #1853: Conjure Minor Elementals adds 2d8 of the chosen type to a weapon attack
 // that hits a creature within 15 feet. Nothing is added without the live spell,
-// a named type, a hit or a target in the Emanation. The cast spends the slot and
+// a hit or a target in the Emanation. The cast spends the slot and
 // the Concentration (saved with the slot level) once under failure, a race and a
 // replay, and the preview writes nothing.
 func TestIntegrationConjureMinorElementalsAddsChosenDamage(t *testing.T) {
@@ -229,7 +227,7 @@ func TestIntegrationConjureMinorElementalsAddsChosenDamage(t *testing.T) {
 	// Its action is spent; the attack waits for the next turn.
 	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: combat.EncounterEndTurn}), uuid.Nil), 3)
 	hint := f.previewIntent(attackIntent(staff))
-	if !hint.Available || !strings.Contains(strings.Join(hint.Options, " "), "+elemental-fire") {
+	if options := strings.Join(hint.Options, " "); !hint.Available || !strings.Contains(options, "extra 2d8 fire damage") || !strings.Contains(options, "+elemental-fire") {
 		t.Fatalf("hint: %+v", hint)
 	}
 	named := f.previewIntent(attackIntent(staff, "elemental-fire"))
@@ -247,12 +245,11 @@ func TestIntegrationConjureMinorElementalsAddsChosenDamage(t *testing.T) {
 	if !slices.Contains(hit.SourceIDs, srd521.MinorElementalsSource) {
 		t.Fatalf("sources: %v", hit.SourceIDs)
 	}
-	// Without a type nothing is added (the attack is a plain hit); a miss adds
-	// nothing even with one.
+	// Without a type it is Fire, which the caster hasn't changed; a miss adds nothing.
 	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: combat.EncounterEndTurn}), uuid.Nil), 3)
 	hp = f.foeHP()
-	plain := receiptAs[srd521.AttackReceipt](t, f.act(srd521.MartialAttack, staff.String(), f.target, 15, 3))
-	if plain.MinorElementals != nil || f.foeHP() != hp-6 {
+	plain := receiptAs[srd521.AttackReceipt](t, f.act(srd521.MartialAttack, staff.String(), f.target, 15, 3, 1, 2))
+	if me := plain.MinorElementals; me == nil || me.DamageType != "fire" || me.Taken != 3 || f.foeHP() != hp-9 {
 		t.Fatalf("plain: %+v hp %d -> %d", plain, hp, f.foeHP())
 	}
 	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: combat.EncounterEndTurn}), uuid.Nil), 3)
@@ -347,8 +344,7 @@ func TestIntegrationConjureMinorElementalsUpcast(t *testing.T) {
 	if far.MinorElementals != nil {
 		t.Fatalf("outside the emanation: %+v", far)
 	}
-	// A Wizard's permitted higher-slot cast persists the same scale. Its
-	// separate spell attack rider is not part of this qualified weapon path.
+	// A Wizard's permitted higher-slot cast persists the same scale.
 	w := newWizardCastTable(t, srd521.ConjureMinorElementalsSpell)
 	w.act(combat.EncounterStart, "", w.target, 18, 1)
 	wp := w.previewIntent(castIntent(srd521.ConjureMinorElementalsSpell, 6))
@@ -358,5 +354,68 @@ func TestIntegrationConjureMinorElementalsUpcast(t *testing.T) {
 	wr := receiptAs[srd521.CohortCastReceipt](t, w.roll(w.request(wp, w.actor)))
 	if wr.SlotLevel != 6 || w.concentrationOf().Choice != "6" || !strings.Contains(wr.Results[0].Outcome, "extra 4d8") {
 		t.Fatalf("Wizard higher slot cast: %+v", wr)
+	}
+}
+
+// Conjure Minor Elementals adds its damage to a spell attack roll and an Unarmed Strike
+// too. The caster chooses the type for the attacks to come without an action.
+func TestIntegrationConjureMinorElementalsEveryAttack(t *testing.T) {
+	f := newWizardCastTable(t, srd521.ConjureMinorElementalsSpell)
+	f.exec(`UPDATE npcs SET hp=100 WHERE id=$1`, f.target)
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+	next := func() {
+		t.Helper()
+		f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: combat.EncounterEndTurn}), uuid.Nil), 1)
+	}
+	cold := castIntent(srd521.ConjureMinorElementalsSpell+":strike-with-cold", 0)
+	f.refused(cold, "concentration is required")
+	f.roll(f.request(f.previewIntent(castIntent(srd521.ConjureMinorElementalsSpell, 5)), f.actor))
+	// The action is spent, but choosing the type takes none, and no slot either.
+	before, budget := f.resources(f.sheet()), f.encounter().Budget
+	p := f.previewIntent(cold)
+	if len(p.Costs) != 0 {
+		t.Fatalf("the choice costs %+v", p.Costs)
+	}
+	request := f.request(p, f.actor)
+	f.rollsBack(request, nil, actionStages...)
+	request, result := f.races(request)
+	f.replays(request, result)
+	if got := f.concentrationOf(); got.Choice != "5:cold" || !reflect.DeepEqual(f.resources(f.sheet()), before) || f.encounter().Budget != budget {
+		t.Fatalf("chosen: %+v, resources %v, budget %+v", got, f.resources(f.sheet()), f.encounter().Budget)
+	}
+	next()
+
+	// Chill Touch: d20 15, 3d10 and then 3d8 Cold.
+	touch := f.previewIntent(castIntent("chill-touch", 0))
+	if !strings.Contains(strings.Join(touch.Options, " "), "extra 3d8 cold damage") {
+		t.Fatalf("Chill Touch preview: %+v", touch.Options)
+	}
+	hp := f.foeHP()
+	hit := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(touch, f.target), 15, 1, 2, 3, 4, 5, 6))
+	if !strings.Contains(hit.Results[0].Outcome, "Conjure Minor Elementals adds 15 Cold: 4 + 5 + 6") || f.foeHP() != hp-21 {
+		t.Fatalf("Chill Touch: %+v, hp %d -> %d", hit.Results, hp, f.foeHP())
+	}
+	next()
+	hp = f.foeHP()
+	missed := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(f.previewIntent(castIntent("chill-touch", 0)), f.target), 1))
+	if strings.Contains(missed.Results[0].Outcome, "Elementals") || f.foeHP() != hp {
+		t.Fatalf("missed: %+v", missed.Results)
+	}
+	next()
+
+	// An Unarmed Strike with another type.
+	f.roll(f.request(f.previewIntent(castIntent(srd521.ConjureMinorElementalsSpell+":strike-with-acid", 0)), f.actor))
+	hp = f.foeHP()
+	strike := receiptAs[srd521.UnarmedReceipt](t, f.act(combat.EncounterUnarmed, srd521.UnarmedDamage, f.target, 19, 7, 7, 7)).Attack
+	if me := strike.MinorElementals; me == nil || me.DamageType != "acid" || me.Taken != 21 || f.foeHP() != hp-21-strike.Damage {
+		t.Fatalf("Unarmed Strike: %+v %+v, hp %d -> %d", strike, me, hp, f.foeHP())
+	}
+	next()
+
+	// A creature farther than 15 feet away isn't in the Emanation.
+	f.trusted(func(_ pgx.Tx, e *combat.Encounter) error { d := 20; e.Space.DistanceFeet = &d; return nil })
+	bolt := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(f.previewIntent(castIntent("fire-bolt", 0)), f.target), 15, 1, 1, 1))
+	if strings.Contains(bolt.Results[0].Outcome, "Elementals") {
+		t.Fatalf("Fire Bolt from 20 feet: %+v", bolt.Results)
 	}
 }

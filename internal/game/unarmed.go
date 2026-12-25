@@ -483,6 +483,9 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 			p.Options = append(p.Options, fmt.Sprintf("Frenzy: if this is your first hit this turn, it deals an extra %dd6 damage of the same type.", srd521.RageDamage(sheet)))
 			p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:character/feature/barbarian/berserker/frenzy")
 		}
+		if note := elementalsNote(sheet, result.Clock, ""); note != "" {
+			p.Options = append(p.Options, note)
+		}
 	case choice.Option == srd521.UnarmedGrapple:
 		held, err := ReadHeldObjects(ctx, database, campaign.ID, pc.ID, lock)
 		if err != nil {
@@ -652,7 +655,7 @@ func applyDeflect(pc domain.PlayerCharacter, result *StoredAction, encounter *co
 	}
 	attack := trigger.Deflect.Attack
 	redirect := intent.Kind == combat.EncounterDeflect && intent.EntryID == srd521.RedirectEntry
-	if intent.EntryID != "" && !redirect || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || attack == nil || encounter.Active().Player || encounter.Active().ID != trigger.TargetID {
+	if intent.EntryID != "" && !redirect || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || attack == nil || encounter.Striker() == nil {
 		refuse("This reaction trigger is unavailable.")
 		return
 	}
@@ -666,9 +669,9 @@ func applyDeflect(pc domain.PlayerCharacter, result *StoredAction, encounter *co
 	p.Costs = []ActionCost{}
 	p.CostStatus = "encounter"
 	p.SourceIDs = []string{"srd-5.2.1:content/monk/deflect-attacks", "srd-5.2.1:content/combat/reactions"}
-	hit := fmt.Sprintf("%s's %s hit you for %d %s damage, which is waiting.", encounter.Active().Name, attack.Weapon, attack.Damage, attack.DamageType)
+	hit := fmt.Sprintf("%s's %s hit you for %d %s damage, which is waiting.", encounter.Striker().Name, attack.Weapon, attack.Damage, attack.DamageType)
 	if intent.Kind == combat.EncounterDecline {
-		p.Options = []string{hit + " Declining spends no Reaction; you take it and the creature's turn resumes."}
+		p.Options = []string{hit + " Declining spends no Reaction; you take it and " + goesOn(encounter)}
 		return
 	}
 	copy := *encounter

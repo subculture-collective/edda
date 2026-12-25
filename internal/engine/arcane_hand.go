@@ -180,7 +180,7 @@ func (r *emanationRun) heldByHand(ctx context.Context, encounter *combat.Encount
 		return nil, false, err
 	}
 	hand := game.LiveHand(caster.Stats, caster.Location, now)
-	facts, err := game.ReadCreatureFacts(ctx, r.tx, r.campaignID, foe.ID, caster.ID, caster.Location, true)
+	facts, err := game.FightFacts(ctx, r.tx, r.campaignID, foe.ID, caster.ID, caster.Location, true, encounter)
 	if err != nil {
 		return nil, false, err
 	}

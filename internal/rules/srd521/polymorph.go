@@ -342,6 +342,10 @@ func (f CreatureForm) unplayedShape() []string {
 	if f.NimbleEscape() {
 		out = slices.DeleteFunc(out, func(name string) bool { return name == "Nimble Escape" })
 	}
+	// Only a foe casts what its stat block's Spellcasting has.
+	for i := range out {
+		out[i] = strings.TrimSuffix(out[i], missilesLeft)
+	}
 	for _, t := range f.Monster.Traits {
 		if key := strings.TrimPrefix(t.Key, "trait/"); key == "magic-resistance" || key == "sunlight-sensitivity" {
 			out = append(out, t.Name)

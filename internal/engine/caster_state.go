@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"git.subcult.tv/subculture-collective/edda/internal/db"
@@ -52,14 +53,9 @@ func saveCaster(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, b *sr
 					return err
 				}
 			}
-			// Shield of Faith on yourself reads its Armor Class from the link.
-			if c != nil && c.Spell == srd521.ShieldOfFaithSpell {
-				linked := *c
-				linked.RecipientIDs = []string{actor.String()}
-				if err := saveLinkedConcentration(ctx, tx, campaign, actor, &linked); err != nil {
-					return err
-				}
-			}
+		}
+		if err := saveFaithLink(ctx, tx, campaign, actor, b.Casting); err != nil {
+			return err
 		}
 
 		saved := map[string]any{"hit_dice": b.HitDice, "features": b.Features}
@@ -82,6 +78,9 @@ func saveCaster(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, b *sr
 	// The feat selection fixture's rest saves its Hit Dice, last Long Rest and
 	// Magic Initiate uses; a cast also saves its casting state.
 	if b.FeatSelection != nil {
+		if err := saveFaithLink(ctx, tx, campaign, actor, b.Casting); err != nil {
+			return err
+		}
 		saved := map[string]any{"hit_dice": b.HitDice, "feat_selection": b.FeatSelection}
 		if b.Casting != nil {
 			saved["casting"] = b.Casting
@@ -194,6 +193,17 @@ func applyResourceful(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, actor 
 		return "", ErrActionRefresh
 	}
 	return text, nil
+}
+
+// saveFaithLink links the creature a live Shield of Faith surrounds, whose Armor
+// Class is read from the link: the caster, or the one it chose.
+func saveFaithLink(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, casting *srd521.CastingBuild) error {
+	if casting == nil || casting.Concentration == nil || casting.Concentration.Spell != srd521.ShieldOfFaithSpell {
+		return nil
+	}
+	linked := *casting.Concentration
+	linked.RecipientIDs = []string{cmp.Or(linked.RecipientID, actor.String())}
+	return saveLinkedConcentration(ctx, tx, campaign, actor, &linked)
 }
 
 func saveLinkedConcentration(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, c *srd521.Concentration) error {

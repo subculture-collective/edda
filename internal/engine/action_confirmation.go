@@ -316,11 +316,14 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	var freedInstance *srd521.ConditionInstance
 	// opportunity is the foe's Opportunity Attack the player's retreat
 	// provoked, with the Concentration saves its damage caused; held says the
-	// hit left the player unable to make the step.
+	// hit left the player unable to make the step; waits says that the player
+	// may answer the hit first.
 	var opportunity *srd521.AttackReceipt
 	var opportunityEffects []*srd521.EffectReceipt
 	// warded is what Sanctuary made of that attack.
-	warded, held := "", false
+	warded, held, waits := "", false, false
+	// leaving says that the player answers such an attack's hit, on its own turn.
+	leaving := encounter != nil && encounter.LeavingPending()
 	// A Counterspell decision spends nothing new: the casting time was spent
 	// when the attempt started.
 	// With several foes, the player's attack or move acts on the foe it names.
@@ -378,8 +381,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 					return nil, err
 				}
 				// A hit that leaves the player unable to move ends the step
-				// where it stands.
-				held = encounter.Spend(pc.ID, combat.EncounterRetreat) != nil
+				// where it stands. One the player may answer comes before the step,
+				// which it can still make afterward.
+				waits = encounter.LeavingPending()
+				held = waits || encounter.Spend(pc.ID, combat.EncounterRetreat) != nil
 			}
 		} else {
 			spendErr = encounter.Spend(pc.ID, prepared.SpendKind(request.Intent))
@@ -738,7 +743,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				receipt = map[string]any{"rules_version": "srd-5.2.1", "movement_spent": cost, "source_ids": preview.SourceIDs}
 			}
 		}
-		if opportunity != nil || warded != "" {
+		if opportunity != nil || waits || warded != "" {
 			after := make([]int, len(opportunityEffects))
 			for i := range after {
 				after[i] = 1
@@ -751,7 +756,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			if opportunity != nil {
 				lead += npcTurnNarrative([]*srd521.AttackReceipt{opportunity}, opportunityEffects, after)
 			}
-			if held {
+			if waits {
+				narrative = lead + " You haven't moved yet."
+			} else if held {
 				narrative = lead + " You can't move, so you stay where you are."
 			} else {
 				narrative = lead + " " + narrative
@@ -1527,14 +1534,22 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		receipt, tool, label = defense, "srd_encounter", "Superior Hunter's Defense"
 		narrative = fmt.Sprintf("Superior Hunter's Defense: you have Resistance to %s damage until the end of this turn. The %d damage you took is halved to %d and you regain %d Hit Points. One reaction spent; it recovers at the start of your next turn.", defense.DamageType, defense.Taken, defense.After, defense.Restored)
 	} else if request.Intent.Kind == combat.EncounterShield {
-		shield, text, next, err := confirmShield(ctx, tx, campaignID, pc, prepared.Scroll, sheet, encounter, request, prepared.Clock, dice)
+		var shield *srd521.CohortCastReceipt
+		var text string
+		var next *npcResume
+		var err error
+		if encounter.FoeSpellPending() {
+			shield, text, next, err = emanation.confirmSpellShield(ctx, pc, prepared.Scroll, sheet, encounter, request, prepared.Clock)
+		} else {
+			shield, text, next, err = confirmShield(ctx, tx, campaignID, pc, prepared.Scroll, sheet, encounter, request, prepared.Clock, dice)
+		}
 		if err != nil {
 			return nil, err
 		}
 		resume = next
 		receipt, tool, label, narrative = shield, "srd_encounter", "Shield", text
 	} else if request.Intent.Kind == combat.EncounterCounterspell {
-		counter, text, next, err := confirmCounterspell(ctx, tx, campaignID, pc, prepared.Scroll, sheet, encounter, request, prepared.Clock, dice)
+		counter, text, next, err := emanation.confirmCounterspell(ctx, pc, prepared.Scroll, sheet, encounter, request, prepared.Clock)
 		if err != nil {
 			return nil, err
 		}
@@ -1684,7 +1699,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			narrative = "Shield declined. No reaction or spell slot spent; the waiting hit resolves."
 		} else if encounter.FoeSpellPending() {
 			var err error
-			if narrative, resume, err = declineCounterspell(ctx, tx, campaignID, encounter, dice); err != nil {
+			if narrative, resume, err = emanation.declineFoeSpell(ctx, encounter); err != nil {
 				return nil, err
 			}
 		} else if encounter.DeflectPending() {
@@ -2773,6 +2788,23 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				emanation.areaNotes = append(emanation.areaNotes, "Time Stop ends: what you did affects "+touched+".")
 			}
 		}
+		// The hit that met the player's step is settled now that it is answered, and
+		// the player's turn goes on.
+		if leaving && resume != nil {
+			foe := encounter.FocusFoe()
+			if resume.attack != nil {
+				if opportunity, opportunityEffects, err = opportunityHit(ctx, tx, campaignID, encounter, dice, foe, resume, false); err != nil {
+					return nil, err
+				}
+				if opportunity != nil {
+					narrative += npcTurnNarrative([]*srd521.AttackReceipt{opportunity}, opportunityEffects, slices.Repeat([]int{1}, len(opportunityEffects)))
+				}
+			}
+			resume = nil
+			if activeEncounter(encounter) && !encounter.LeavingPending() && !encounter.HitPaused() && encounter.Living(foe.ID) && !playerActor(encounter).IsIncapacitated() {
+				narrative += " You haven't moved yet. Moving away from " + foe.Name + " now provokes nothing more: its Reaction is spent."
+			}
+		}
 		// What happens as the player's own turn ends comes before the next turns.
 		narrative += emanation.areaNarrative()
 		npcReceipts, concentrationReceipts, concentrationAfter, npcNarrative, moved, err := resolveEncounterNPCs(ctx, tx, campaignID, encounter, dice, emanation, resume)
@@ -3051,7 +3083,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			if d.Defense {
 				answers = append(answers, "Superior Hunter's Defense")
 			}
-			narrative += fmt.Sprintf(" You took %d %s damage from %s. Answer it with %s, or decline; no reaction has been spent.", d.Taken, d.Attack.DamageType, encounter.Active().Name, strings.Join(answers, " or "))
+			narrative += fmt.Sprintf(" You took %d %s damage from %s. Answer it with %s, or decline; no reaction has been spent.", d.Taken, d.Attack.DamageType, encounter.Striker().Name, strings.Join(answers, " or "))
 		} else if encounter.DeflectPending() {
 			a := encounter.Reaction.Pending.Deflect.Attack
 			feature := "Deflect Attacks"
@@ -3074,11 +3106,8 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			a := encounter.Reaction.Pending.Shield.Attack
 			narrative += fmt.Sprintf(" %s: %s (d20 %d + %d = %d), %d %s damage is waiting. Cast Shield or decline it; no damage has been applied and no reaction or slot spent.", a.Weapon, a.Outcome, a.Die, a.Modifier.Value, a.Total, a.Damage, a.DamageType)
 		} else if encounter.FoeSpellPending() {
-			cast := " is casting Healing Word on itself."
-			if encounter.Reaction.Pending.FoeSpell.Spell == srd521.HoldPersonSpell {
-				cast = " is casting Hold Person on you."
-			}
-			narrative += " " + encounter.Active().Name + cast + " Cast Counterspell or decline it; the spell has not taken effect and no reaction or slot is spent."
+			waiting := encounter.Reaction.Pending.FoeSpell
+			narrative += fmt.Sprintf(" %s is %s. Cast %s or decline; the spell has not taken effect and no reaction or slot is spent.", encounter.Active().Name, waiting.Casting(), waiting.Answers())
 		} else if encounter.Reaction.Pending != nil && encounter.CriticalMove == nil {
 			narrative += " A visible foe is about to leave your reach. Choose an opportunity attack or decline; no reaction has been spent."
 		}

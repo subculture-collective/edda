@@ -14,9 +14,16 @@ import (
 
 // shieldReady reports a player that could cast Shield now: the spell entitled
 // and prepared, a slot left and the components at hand, or a scroll of it, above
-// 0 Hit Points.
-func shieldReady(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID) (bool, error) {
-	return reactionSpellReady(ctx, tx, campaignID, actorID, srd521.ShieldSpell, game.ShieldSlot)
+// 0 Hit Points. On its own turn it may already have cast what the turn allows.
+func shieldReady(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, actorID uuid.UUID) (bool, error) {
+	ready := game.ShieldSlot
+	if encounter.ReactionCastReason(false) != "" {
+		return false, nil
+	}
+	if reason := encounter.ReactionCastReason(true); reason != "" {
+		ready = func([]byte, *srd521.CharacterSheet, int) (int, string) { return 0, reason }
+	}
+	return reactionSpellReady(ctx, tx, campaignID, actorID, srd521.ShieldSpell, ready)
 }
 
 // reactionSpellReady reports a player above 0 Hit Points that has a slot for the
@@ -59,7 +66,7 @@ func confirmShield(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 	if !activeEncounter(encounter) || !encounter.ShieldPending() || sheet == nil {
 		return nil, "", nil, ErrActionRefresh
 	}
-	if encounter.SpendShield() != nil {
+	if encounter.ReactionCastReason(scroll == nil) != "" || encounter.SpendShield() != nil {
 		return nil, "", nil, ErrActionRefresh
 	}
 	hit := encounter.Reaction.Pending.Shield
@@ -71,6 +78,9 @@ func confirmShield(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 	if !cast {
 		encounter.Reaction.Pending = nil
 		return r, r.Reason + " Your Reaction is spent and the attack still hits.", &npcResume{attack: hit.Attack, index: hit.Index}, nil
+	}
+	if err := encounter.SpendReactionCast(scroll == nil); err != nil {
+		return nil, "", nil, ErrActionRefresh
 	}
 	encounter.AddShield(pc.ID, request.ActionID.String())
 	shield := srd521.ApplyShield(hit.Attack, hit.ArmorClass)

@@ -131,12 +131,7 @@ func resolveRedirect(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, sheet
 	if err != nil {
 		return "", ErrActionRefresh
 	}
-	var foe *combat.EncounterActor
-	for i := range encounter.Actors {
-		if !encounter.Actors[i].Player {
-			foe = &encounter.Actors[i]
-		}
-	}
+	foe := encounter.FocusFoe()
 	bless, err := rollBlessCast(ctx, tx, campaignID, foe.ID, encounter)
 	if err != nil {
 		return "", err

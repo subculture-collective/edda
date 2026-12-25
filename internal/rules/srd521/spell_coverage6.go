@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 )
 
 // The sixth spell-coverage wave (SRD 5.2.1 PDF pp. 118 and 143; adapted, see
@@ -27,14 +28,14 @@ const (
 	// any attack the caster makes deals an extra 2d8 damage (1d8 more for each
 	// slot level above 4) when it hits a creature in the Emanation. The damage
 	// is Acid, Cold, Fire or Lightning, the caster's choice when it makes the
-	// attack (#1853). Edda plays it on weapon attacks and on the difficult
-	// terrain (#1854). Neither spell attack rolls nor Unarmed Strikes add the
-	// damage yet.
+	// attack (#1853). The ground there is difficult terrain for enemies (#1854).
 	ConjureMinorElementalsSpell  = "conjure-minor-elementals"
 	MinorElementalsSource        = prefix + "spells/conjure-minor-elementals"
 	MinorElementalsSeconds       = 600
 	MinorElementalsEmanationFeet = 15
 	MinorElementalsSides         = 8
+	// elementalStrike starts the choices of the damage type for later attacks.
+	elementalStrike = "strike-with-"
 )
 
 // MinorElementalsTypes are the damage types the extra damage may take.
@@ -67,19 +68,59 @@ func MinorElementalsDice(slot int) int { return 2 + max(0, slot-4) }
 
 // MinorElementalsSlot is the slot level of the caster's live Conjure Minor
 // Elementals at campaign second now, or 0. The slot is saved in the
-// Concentration's Choice, so a changed or forged record reads as no spell.
+// Concentration's Choice, before the damage type once the caster has chosen one
+// ("5:cold"), so a changed or forged record reads as no spell.
 func MinorElementalsSlot(c *Concentration, now int) int {
 	if c == nil || c.Spell != ConjureMinorElementalsSpell || c.StartedAt > now || now >= c.ExpiresAt {
 		return 0
 	}
-	slot, err := strconv.Atoi(c.Choice)
-	if err != nil || slot < 4 || slot > 9 || strconv.Itoa(slot) != c.Choice {
+	level, damageType, chosen := strings.Cut(c.Choice, ":")
+	slot, err := strconv.Atoi(level)
+	if err != nil || slot < 4 || slot > 9 || strconv.Itoa(slot) != level || chosen && !slices.Contains(MinorElementalsTypes, damageType) {
 		return 0
 	}
 	return slot
 }
 
-// ApplyMinorElementals rolls the extra damage of a weapon attack that hit a
+// MinorElementalsType is the damage type that the caster's live Conjure Minor
+// Elementals adds to its attacks: Fire until the caster chooses another one.
+func MinorElementalsType(c *Concentration) string {
+	if _, damageType, chosen := strings.Cut(c.Choice, ":"); chosen {
+		return damageType
+	}
+	return "fire"
+}
+
+// ElementalStrike reads the choice of the type for the attacks to come. The rules let the
+// caster choose with every attack, so it costs nothing and can be made again at any time.
+func ElementalStrike(choice string) (string, bool) {
+	damageType, ok := strings.CutPrefix(choice, elementalStrike)
+	return damageType, ok && slices.Contains(MinorElementalsTypes, damageType)
+}
+
+// coverage6Choices are the damage types a live Conjure Minor Elementals can add.
+func coverage6Choices(id string) (out []SpellChoice) {
+	if id != ConjureMinorElementalsSpell {
+		return nil
+	}
+	for _, damageType := range MinorElementalsTypes {
+		out = append(out, SpellChoice{ID: elementalStrike + damageType, Label: "Add " + strings.ToUpper(damageType[:1]) + damageType[1:] + " damage to your attacks from now on (no action)", Slotless: true})
+	}
+	return out
+}
+
+// chooseElemental changes the damage type of the caster's live Conjure Minor Elementals.
+func chooseElemental(c *Concentration, damageType string, now int) (*Concentration, error) {
+	slot := MinorElementalsSlot(c, now)
+	if slot == 0 {
+		return nil, fmt.Errorf("a live Conjure Minor Elementals is required")
+	}
+	next := *c
+	next.Choice = strconv.Itoa(slot) + ":" + damageType
+	return &next, nil
+}
+
+// ApplyMinorElementals rolls the extra damage of an attack that hit a
 // creature in the Emanation: MinorElementalsDice d8, doubled on a Critical Hit,
 // of the chosen type. Like Enlarge's it is its own damage part, so the
 // target's Resistance applies to it alone, and it is not added to r.Damage.

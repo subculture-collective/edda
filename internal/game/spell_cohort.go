@@ -86,6 +86,8 @@ type CohortTarget struct {
 	// Size is the creature's own size, which Enlarge/Reduce changes, or "" when Edda
 	// doesn't know it.
 	Size string `json:",omitempty"`
+	// Leap marks a target that only a leap from an earlier target reaches.
+	Leap bool `json:",omitempty"`
 }
 
 // CohortFinding is one sensed or located fact, disclosed only on confirmation.
@@ -646,6 +648,10 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 		}
 		return nil
 	}
+	// The damage type of Conjure Minor Elementals is chosen as part of an attack.
+	if _, elementals := srd521.ElementalStrike(s.Cohort.Choice); elementals {
+		return nil
+	}
 	// Letting go of a Flame Blade takes no action.
 	if s.Cohort.Choice == srd521.CohortRelease {
 		return nil
@@ -698,7 +704,7 @@ func (p *CohortPlan) Select(single uuid.UUID, several []uuid.UUID) ([]CohortTarg
 	out := make([]CohortTarget, 0, len(ids))
 	for i, id := range ids {
 		index := slices.IndexFunc(p.Targets, func(t CohortTarget) bool { return t.ID == id })
-		if index < 0 || slices.Contains(ids[:i], id) {
+		if index < 0 || slices.Contains(ids[:i], id) || i == 0 && p.Targets[index].Leap {
 			return nil, false
 		}
 		out = append(out, p.Targets[index])
@@ -1468,7 +1474,9 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 			return t.ID != pc.ID && (!other && !encounter.IsAlly(t.ID) || s == nil || s.Validate() != nil || !*s.LineOfSight || s.Cover == "total" || encounter.Unseen(t.ID) || *s.DistanceFeet > srd521.CohortRange(plan.Spell, 0))
 		case srd521.HolyAuraSpell, srd521.BeaconOfHopeSpell:
 			return false // Read from the encounter: the caster and its allies.
-		case srd521.ShieldOfFaithSpell, srd521.DivineFavorSpell, srd521.DispelEvilAndGoodSpell, srd521.HeroismSpell, srd521.MirrorImageSpell, srd521.FireShieldSpell, srd521.ExpeditiousRetreatSpell, srd521.HasteSpell, srd521.ConjureMinorElementalsSpell:
+		case srd521.ShieldOfFaithSpell:
+			return t.ID != pc.ID && !encounter.IsAlly(t.ID)
+		case srd521.DivineFavorSpell, srd521.DispelEvilAndGoodSpell, srd521.HeroismSpell, srd521.MirrorImageSpell, srd521.FireShieldSpell, srd521.ExpeditiousRetreatSpell, srd521.HasteSpell, srd521.ConjureMinorElementalsSpell:
 			return t.ID != pc.ID
 		case srd521.DivineSmiteSpell, srd521.SearingSmiteSpell, srd521.ShiningSmiteSpell, srd521.EnsnaringStrikeSpell:
 			return !other
@@ -1521,7 +1529,7 @@ var cohortRules = map[string]string{
 	srd521.ShillelaghSpell:                "Bonus Action, 1 minute, no Concentration: a Club or Quarterstaff you hold uses your spellcasting ability, not Strength, for its melee attack and damage rolls (the higher of the two), deals a d8 in place of its damage die (d10 from character level 5, d12 from 11, 2d6 from 17), and may deal Force damage. Casting it again ends it; so does letting go of the weapon.",
 	srd521.ShiningSmiteSpell:              "Bonus Action immediately after you hit a creature with a melee weapon or an Unarmed Strike, Concentration up to 1 minute: it takes 2d6 Radiant damage, and 1d6 more for each slot level above 2. While the spell lasts it sheds Bright Light in a 5-foot radius, attack rolls against it have Advantage, and it can't benefit from the Invisible condition. Encounter only.",
 	srd521.HeroismSpell:                   "A willing creature you touch, Concentration up to 1 minute: it is immune to the Frightened condition and gains Temporary Hit Points equal to your spellcasting ability modifier at the start of each of its turns; they don't add to a pool it already has. Edda’s limit: yourself, in an encounter.",
-	srd521.ShieldSpell:                    "A Reaction when an attack roll hits you: until the start of your next turn you have +5 Armor Class, including against the triggering attack. Encounter only, from the reaction window a foe's hit opens before any damage; Edda plays no Magic Missile against you.",
+	srd521.ShieldSpell:                    "A Reaction when an attack roll hits you: until the start of your next turn you have +5 Armor Class, including against the triggering attack. Encounter only, from the reaction window a foe's hit opens before any damage, or the one a Magic Missile cast at you opens: you take no damage from Magic Missile while Shield lasts.",
 	srd521.CounterspellSpell:              "A Reaction when you see a creature within 60 feet casting a spell with Verbal, Somatic or Material components: it makes a Constitution saving throw against your spell save DC, and on a failure the spell dissipates with no effect and the action used to cast it is wasted (a spell slot it used is not spent). Encounter only, from the reaction window a roster foe's spell opens; the foe spells it can meet are a Priest Acolyte's Healing Word and a Cultist Fanatic's Hold Person.",
 	srd521.HellishRebukeSpell:             "A Reaction when a creature you can see within 60 feet damages you: it makes a Dexterity saving throw, taking 2d10 Fire damage on a failure or half on a success, 1d10 more for each slot level above 1. Encounter only, from the reaction window after the damaging hit.",
 	srd521.BaneSpell:                      "Up to three creatures you can see within 30 feet, one more for each slot level above 1, make a Charisma saving throw, Concentration up to 1 minute. A creature that fails subtracts 1d4 from each attack roll and saving throw it makes until the spell ends; ability checks are not affected. Encounter only: the creature's rolls are made there. A creature needs its ruled Charisma save.",
@@ -1534,7 +1542,7 @@ var cohortRules = map[string]string{
 	srd521.DarknessSpell:                  "Magical Darkness fills a ruled 15-foot-radius Sphere at a point within 60 feet, Concentration up to 10 minutes. Darkvision can't see through it, nonmagical light can't illuminate it, and Devil's Sight can. A creature ruled inside can't be seen by one without Devil's Sight: attacks against it have Disadvantage and its own attacks Advantage. A Continual Flame on an object you carry is dispelled when you are ruled inside. Making the darkness from an object is not offered.",
 	srd521.PhantasmalKillerSpell:          "A creature you can see within 120 feet makes a Wisdom saving throw, Concentration up to 1 minute. Failure: 4d10 Psychic damage, and Disadvantage on ability checks and attack rolls for the duration; at the end of each of its turns it saves again, taking the damage again on a failure and ending the spell on a success. Success: half damage, and the spell ends. +1d10 for each slot level above 4. Encounter only.",
 	srd521.CommandSpell:                   "Each creature you can see within 60 feet, one for each slot level, makes a Wisdom saving throw or follows your one-word command on its next turn: Approach (it moves toward you and ends its turn within 5 feet of you), Drop (it drops what it holds and ends its turn), Flee (it spends its turn moving away from you), Grovel (it falls Prone and ends its turn) or Halt (it doesn't move and takes no action or Bonus Action). Encounter only.",
-	srd521.ShieldOfFaithSpell:             "On yourself: Bonus Action, +2 Armor Class, Concentration up to 10 minutes. A higher slot adds nothing.",
+	srd521.ShieldOfFaithSpell:             "A creature of your choice within 60 feet, yourself included: Bonus Action, +2 Armor Class, Concentration up to 10 minutes. A higher slot adds nothing. In a fight you choose yourself or a creature on your side.",
 	srd521.DivineFavorSpell:               "Bonus Action, no Concentration, 1 minute: each weapon attack that hits adds 1d4 Radiant damage. An Unarmed Strike is not a weapon attack, and a spell attack does not count.",
 	srd521.SacredFlameSpell:               "A visible creature within 60 feet makes a Dexterity saving throw; Half and Three-Quarters Cover give no bonus, Total Cover blocks. Failure: Radiant damage, 1d8 and one more at total levels 5, 11 and 17. Success: no damage.",
 	srd521.SpareTheDyingSpell:             "A creature with 0 Hit Points that is not dead becomes Stable and regains nothing. Range 15 feet, doubling at total levels 5, 11 and 17. Edda’s limit: your own characters only.",
@@ -1592,16 +1600,16 @@ var cohortRules = map[string]string{
 	srd521.LesserRestoration:              "A Bonus Action: a creature you touch loses one chosen Blinded, Deafened, Paralyzed or Poisoned instance. Other sources of the same or other conditions stay. Edda’s limit: yourself and your own characters.",
 	srd521.AcidArrowSpell:                 "A ranged spell attack within 90 feet: 4d4 Acid damage now and 2d4 Acid damage at the end of the target's next turn; +1d4 to each for every slot level above 2. A miss splashes for half the initial damage only. Encounter only, since the later damage needs the target's turn.",
 	srd521.ChillTouchSpell:                "A melee spell attack against a creature you touch: 1d10 Necrotic damage, one more die at total levels 5, 11 and 17, and it can't regain Hit Points until the end of your next turn.",
-	srd521.ChromaticOrbSpell:              "A ranged spell attack within 90 feet: 3d8 damage of a type you choose (Acid, Cold, Fire, Lightning, Poison or Thunder); +1d8 for each slot level above 1. If two or more damage dice show the same number, the orb can leap to a different creature a ruled 30 feet or less from the one it hit, with a new attack and damage roll; each creature is a target once, and a slot of level L allows L leaps. Consumes nothing: it needs a diamond you own worth 50+ GP.",
+	srd521.ChromaticOrbSpell:              "A ranged spell attack within 90 feet: 3d8 damage of a type you choose (Acid, Cold, Fire, Lightning, Poison or Thunder); +1d8 for each slot level above 1. If two or more damage dice show the same number, the orb can leap to a different creature within 30 feet of the one it hit, even beyond your own range, with a new attack and damage roll. Name the targets in order. Each creature is a target once, and a slot of level L allows L leaps. Consumes nothing: it needs a diamond you own worth 50+ GP.",
 	srd521.CharmPersonSpell:               "A Humanoid you can see within 30 feet makes a Wisdom saving throw, with Advantage while you or your allies fight it, or is Charmed by you for 1 hour and regards you as a friendly acquaintance. Your or your allies' damage ends it, and it then knows you charmed it. A slot of level L charms L Humanoids. Outside a fight, say in the story what you ask of it.",
 	srd521.CharmMonsterSpell:              "A creature you can see within 30 feet makes a Wisdom saving throw, with Advantage while you or your allies fight it, or is Charmed by you for 1 hour and regards you as a friendly acquaintance. Your or your allies' damage ends it, and it then knows you charmed it. +1 creature for each slot level above 4. Outside a fight, say in the story what you ask of it.",
 	srd521.ColorSpraySpell:                "Each creature in a 15-foot Cone from you makes a Constitution saving throw or is Blinded until the end of your next turn.",
 	srd521.BlindnessDeafnessSpell:         "A creature you can see within 120 feet makes a Constitution saving throw or is Blinded or Deafened (your choice) for 1 minute; no Concentration. At the end of each of its turns it saves again, ending the spell on itself on a success. +1 creature for each slot level above 2." + laterSaves,
-	srd521.ChainLightningSpell:            "A creature or object you can see within 150 feet and up to three others a ruled 30 feet or less from it each make a Dexterity saving throw, taking 10d8 Lightning damage, or half on a success; an object has no Dexterity score and takes the whole roll. +1 other target for each slot level above 6. Each target is hit once.",
+	srd521.ChainLightningSpell:            "A creature or object you can see within 150 feet and up to three others within 30 feet of it, even beyond your own range and sight, each make a Dexterity saving throw, taking 10d8 Lightning damage, or half on a success; an object has no Dexterity score and takes the whole roll. +1 other target for each slot level above 6. Each target is hit once.",
 	srd521.CircleOfDeathSpell:             "Each creature in a 60-foot-radius Sphere at a ruled point within 150 feet makes a Constitution saving throw, taking 8d8 Necrotic damage, or half on a success; +2d8 for each slot level above 6. Consumes nothing: it needs powder of crushed black pearl you own worth 500+ GP.",
 	srd521.BlackTentaclesSpell:            "A 20-foot square of ground at a ruled point within 90 feet fills with tentacles and becomes Difficult Terrain; concentration up to 1 minute. Each creature in it makes a Strength saving throw, taking 3d6 Bludgeoning damage and becoming Restrained until the spell ends on a failure. A creature saves once per turn when it enters or ends its turn there. A Restrained creature can use an action for a Strength (Athletics) check against your spell save DC to break free. Outside a fight you let each turn come with `black-tentacles:next-turn`.",
 	srd521.DisintegrateSpell:              "A creature you can see within 60 feet makes a Dexterity saving throw, taking 10d6 + 40 Force damage on a failure and nothing on a success; +3d6 for each slot level above 6. A creature this damage reduces to 0 Hit Points is disintegrated: nothing but fine dust remains. The ray can hit a creation of magical force instead, such as a Wall of Force, or a nonmagical object: one that is Large or smaller turns to dust, and a 10-foot Cube of a bigger one.",
-	srd521.EldritchBlastSpell:             "A beam of crackling energy: a ranged spell attack against a creature you can see within 120 feet, dealing 1d10 Force damage on a hit. Two beams at character level 5, three at 11 and four at 17, each its own attack roll. Name one creature to send every beam at it, or one entry for each beam. Objects are not offered.",
+	srd521.EldritchBlastSpell:             "A beam of crackling energy: a ranged spell attack against a creature or an object you can see within 120 feet, dealing 1d10 Force damage on a hit. Two beams at character level 5, three at 11 and four at 17, each its own attack roll. Name one target to send every beam at it, or one entry for each beam.",
 	srd521.FingerOfDeathSpell:             "A creature you can see within 60 feet makes a Constitution saving throw, taking 7d8 + 30 Necrotic damage on a failure and half on a success. A Humanoid it kills rises as a Zombie at the start of your next turn, or at once outside a fight. It stays until something destroys it, joins your fights and follows your spoken orders within 60 feet, attack or dodge, which take no action.",
 	srd521.FreezingSphereSpell:            "Each creature in a 60-foot-radius Sphere at a ruled point within 300 feet makes a Constitution saving throw, taking 10d6 Cold damage, or half on a success; +1d6 for each slot level above 6. Where it strikes a body of water, a 30-foot square of the surface freezes 6 inches deep for 1 minute and traps whoever swims there: Restrained until a Strength (Athletics) check as an action, against your spell save DC, or until the ice is gone.",
 	srd521.HoldMonsterSpell:               "A creature you can see within 90 feet makes a Wisdom saving throw or is Paralyzed; concentration up to 1 minute. At the end of each of its turns it saves again, ending the spell on itself on a success. +1 target for each slot level above 5." + laterSaves,
@@ -1974,7 +1982,7 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 			blocked, err = prepareFamiliarTouch(ctx, database, campaign, pc, plan, now, lock)
 		}
 	case srd521.IsCoverage3Spell(spell.ID) || srd521.IsCoverage6SelfSpell(spell.ID):
-		blocked, err = prepareCoverage3(ctx, database, campaign, pc, plan)
+		blocked, err = prepareCoverage3(ctx, database, campaign, pc, plan, casting, now)
 	case srd521.IsCoverage4Spell(spell.ID):
 		blocked, err = prepareCoverage4(ctx, database, campaign, pc, plan, casting, now, lock)
 	case spell.ID != srd521.MessageSpell && srd521.IsRangerSpell(spell.ID):
@@ -2255,8 +2263,10 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 			break
 		}
 		plan.Targets, blocked, err = dispelBreakTargets(ctx, database, campaign, append([]CohortTarget{self}, found...))
-	case spell.ID == srd521.DetectMagicID || spell.ID == srd521.DetectEvilGoodSpell || spell.ID == srd521.DetectPoisonSpell || spell.ID == srd521.AuraOfLifeSpell || spell.ID == srd521.ShieldOfFaithSpell || spell.ID == srd521.DivineFavorSpell || spell.ID == srd521.DispelEvilAndGoodSpell:
+	case spell.ID == srd521.DetectMagicID || spell.ID == srd521.DetectEvilGoodSpell || spell.ID == srd521.DetectPoisonSpell || spell.ID == srd521.AuraOfLifeSpell || spell.ID == srd521.DivineFavorSpell || spell.ID == srd521.DispelEvilAndGoodSpell:
 		plan.Targets = []CohortTarget{self}
+	case spell.ID == srd521.ShieldOfFaithSpell:
+		plan.Targets, err = faithTargets(ctx, database, campaign, pc, self, rangeFeet, lock)
 	case spell.ID == srd521.DivineSmiteSpell || spell.ID == srd521.SearingSmiteSpell || spell.ID == srd521.ShiningSmiteSpell:
 		plan.Targets, blocked, err = smiteTargets(ctx, database, campaign, pc, spell, lock)
 	case spell.ID == srd521.CureWoundsSpell:
@@ -2871,6 +2881,9 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 		if (t.Kind == "character" || t.Kind == "creature" || t.Kind == "audible" || t.Kind == "script-effect" || t.Kind == "depiction-effect") && spell.ID != srd521.MessageSpell {
 			distance := t.Distance
 			target.DistanceFeet, target.ReachFeet = &distance, rangeFeet
+			if t.Leap {
+				target.ReachFeet = 0
+			}
 		}
 		if (metamagic.Has("careful-spell") || metamagic.Has("heightened-spell")) && t.Kind == "area" {
 			target.Label = "Ruled area"
@@ -3267,6 +3280,11 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 	}
 	if plan.Storm {
 		preview.Options = append(preview.Options, "You are outdoors in a storm: each bolt deals 1d10 more.")
+	}
+	if _, attacks := srd521.AttackSpellByID(spell.ID); attacks && !spell.Concentrates(intent.SlotLevel) {
+		if note := elementalsNote(sheet, now, ""); note != "" {
+			preview.Options = append(preview.Options, note)
+		}
 	}
 	if choice == srd521.HoldGlobe {
 		preview.Options = append(preview.Options, holdOption(srd521.SpellSaveDC(sheet), intent.SlotLevel))

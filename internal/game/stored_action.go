@@ -664,11 +664,11 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/spells/shillelagh")
 	}
 	if minorSlot > 0 {
-		if options.Elemental != "" {
-			preview.Options = append(preview.Options, fmt.Sprintf("Conjure Minor Elementals: a hit on a creature within 15 feet of you deals an extra %dd8 %s damage, doubled on a Critical Hit.", srd521.MinorElementalsDice(minorSlot), options.Elemental))
-		} else {
-			preview.Options = append(preview.Options, fmt.Sprintf("Conjure Minor Elementals is live: add +elemental-acid, +elemental-cold, +elemental-fire or +elemental-lightning to deal an extra %dd8 damage of that type on a hit within 15 feet of you.", srd521.MinorElementalsDice(minorSlot)))
+		note := elementalsNote(sheet, now, options.Elemental)
+		if options.Elemental == "" {
+			note += " For another type add +elemental-acid, +elemental-cold, +elemental-fire or +elemental-lightning to this attack."
 		}
+		preview.Options = append(preview.Options, note)
 		preview.SourceIDs = append(preview.SourceIDs, srd521.MinorElementalsSource)
 	}
 	if options.Divine != "" {
