@@ -93,6 +93,8 @@ func SpentScene(spell, choice string) string {
 			return dreamRulingKey
 		case choice == srd521.StorySpring:
 			return wardSpringKey
+		case choice == srd521.StoryGround:
+			return groundRulingKey
 		}
 		if story.StoryAsks(choice) {
 			return storyRulingKey

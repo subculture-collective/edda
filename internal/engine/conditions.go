@@ -266,6 +266,10 @@ func ApplyConditionInstance(ctx context.Context, tx pgx.Tx, campaignID, creature
 	if instance.Condition == srd521.ConditionFrightened && actor != nil && encounter.Heroic(creatureID) {
 		immunities = append(immunities, srd521.ConditionFrightened)
 	}
+	// Hallow's Courage: nobody it works on becomes Frightened on its ground.
+	if instance.Condition == srd521.ConditionFrightened && encounter.HallowOn(creatureID, srd521.HallowCourage) != nil {
+		immunities = append(immunities, srd521.ConditionFrightened)
+	}
 	// Calm Emotions: immune to Charmed and Frightened.
 	if (instance.Condition == srd521.ConditionCharmed || instance.Condition == srd521.ConditionFrightened) && encounter.Calmed(creatureID) {
 		immunities = append(immunities, instance.Condition)

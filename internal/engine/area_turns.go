@@ -132,6 +132,9 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 	if err := r.syncBarriers(ctx, encounter, caster, now); err != nil {
 		return err
 	}
+	if err := r.syncGrounds(ctx, encounter); err != nil || !activeEncounter(encounter) {
+		return err
+	}
 	r.syncHand(encounter, caster, now)
 	if fell, err := r.syncLift(ctx, encounter, caster, now); err != nil || !activeEncounter(encounter) {
 		return err
@@ -742,6 +745,9 @@ func (r *emanationRun) areaTurnEnd(ctx context.Context, encounter *combat.Encoun
 		if err := r.zoneTrigger(ctx, encounter, caster, z, creature, srd521.ZoneTurnEnd); err != nil {
 			return err
 		}
+	}
+	if err := r.groundTurnEnd(ctx, encounter, creature); err != nil {
+		return err
 	}
 	if z := encounter.Zone; z != nil && z.Spell == srd521.EarthquakeSpell && z.CasterID == creature && activeEncounter(encounter) {
 		if err := r.quakeTurnEnd(ctx, encounter, z); err != nil {

@@ -173,6 +173,8 @@ func (m StoryMagic) uses(now int) []srd521.SpellChoice {
 			return m.Dream == nil || m.Dream.Asleep(now)
 		case srd521.StorySpring:
 			return len(m.FightSprings(now)) == 0
+		case srd521.StoryGround:
+			return m.ground() == nil
 		case srd521.StoryEnd:
 			return m.permanent()
 		case srd521.StoryRoll:
@@ -474,9 +476,19 @@ func (b *sceneBuilder) story(s SceneSubject) (*SceneForm, error) {
 			return nil, err
 		}
 		form.Fields = slices.Insert(form.Fields, 0, own...)
+		if spell.Ground {
+			there, err := b.overlaps(spell)
+			if err != nil {
+				return nil, err
+			}
+			form.Help += there
+		}
 		form.own = func(v SceneAnswers) error {
 			if spell.ID == srd521.PrivateSanctumSpell && len(v["secures"]) == 0 {
 				return errors.New("Choose at least one way to secure the area.")
+			}
+			if spell.Ground {
+				return checkGround(spell, choice, groundAnswers(v))
 			}
 			return nil
 		}
@@ -519,7 +531,7 @@ func (b *sceneBuilder) story(s SceneSubject) (*SceneForm, error) {
 			if err := form.own(v); err != nil {
 				return nil, err
 			}
-			r.Ward = wardAnswers(v)
+			r.Ward = wardAnswers(spell, v)
 		}
 		if spell.Wall {
 			wall := b.wallAnswers(spell, choice, v)
@@ -610,6 +622,10 @@ type StoryPlan struct {
 	Said  string
 	// Spring is what sets off a ward in a fight.
 	Spring *WardSpring
+	// There is who stands on the ground of each Forbiddance or Hallow in a fight, and on
+	// their names.
+	There []GroundStand
+	on    []string
 	// Wall is the wall that a casting makes.
 	Wall *WallPlan
 	// Barrier is the barrier that a casting makes.
@@ -661,6 +677,8 @@ func (p *StoryPlan) rules(choice string, slot int, metamagic *CohortMetamagic) s
 		return "The messenger enters the dreams of the creature they wait for. It takes no action."
 	case srd521.StorySpring:
 		return p.springRules()
+	case srd521.StoryGround:
+		return p.groundRules()
 	case srd521.StoryRoll:
 		return "As an action you push against the sphere's wall and roll it. Until your turn ends, you move in it at up to half your Speed."
 	case srd521.StoryHound:
@@ -714,6 +732,8 @@ var storyMaterials = map[string]struct {
 	srd521.GlyphSpell:         {srd521.RestorationDustID, "diamond dust", srd521.GlyphDustMinGP},
 	srd521.SymbolSpell:        {srd521.RestorationDustID, "diamond dust", srd521.SymbolDustMinGP},
 	srd521.GuardsWardsSpell:   {srd521.SilverRodID, "a silver rod", srd521.SilverRodMinGP},
+	srd521.ForbiddanceSpell:   {srd521.RubyDustID, "ruby dust", srd521.ForbiddanceDustMinGP},
+	srd521.HallowSpell:        {srd521.IncenseID, "incense", srd521.HallowIncenseMinGP},
 	srd521.ForcecageSpell:     {srd521.RubyDustID, "ruby dust", srd521.ForcecageDustMinGP},
 	srd521.MagicCircleSpell:   {srd521.SilverPowderID, "powdered silver", srd521.SilverPowderMinGP},
 	srd521.ProjectImageSpell:  {srd521.SelfStatuetteID, "a statuette of yourself", srd521.ProjectImageStatuette},
@@ -795,6 +815,9 @@ func prepareStory(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	}
 	if plan.Choice == srd521.StorySpring {
 		return prepareSpring(ctx, database, campaign, pc, plan, now)
+	}
+	if plan.Choice == srd521.StoryGround {
+		return prepareGround(ctx, database, campaign, pc, plan, self)
 	}
 	if plan.Choice == srd521.StoryHound {
 		return prepareHound(ctx, database, campaign, plan)
@@ -1002,8 +1025,8 @@ func projectStoryMagic(ctx context.Context, database statedb.DBTX, campaign uuid
 			order = append(order, spell.ID)
 		}
 		for _, use := range m.uses(now) {
-			if use.ID == srd521.StorySpring {
-				// Outside a fight the storyteller says what sets it off.
+			if use.ID == srd521.StorySpring || use.ID == srd521.StoryGround {
+				// Outside a fight the storyteller says what sets it off, and who is there.
 				if !m.wardedAt(pc.CurrentLocationID) {
 					continue
 				}

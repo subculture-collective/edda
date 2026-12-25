@@ -61,6 +61,8 @@ The forms cover:
 - who stands near enough for Mass Cure Wounds, Chain Lightning and Chromatic Orb;
 - the GM's answers for Augury, Divination, Commune, Druidcraft's weather, Speak
   with Plants and Locate Animals or Plants;
+- what sets off a ward, and who is on the ground of a Forbiddance or a Hallow in a
+  fight;
 - where a familiar, a steed, a guardian or created food appears, the food Purify
   Food and Drink cleans, the plants Plant Growth thickens or enriches, the stone
   for Meld into Stone, the command for Geas, and the light of Daylight;

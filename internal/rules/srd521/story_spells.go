@@ -93,8 +93,10 @@ type StorySpell struct {
 	// Once ends the caster's earlier casting of the spell.
 	Once bool
 	// Ward marks a spell that waits where it was cast (place_wards.go), and Renews
-	// one that lasts until dispelled once it is cast there every day for a year.
+	// one that lasts until dispelled once it is cast there on enough days in a row.
 	Ward, Renews bool
+	// Ground marks a ward that works on whoever is there (holy_ground.go).
+	Ground bool
 	// Wall marks a spell that shuts creatures in or off (wall_spells.go), and Barrier
 	// one that stops only some creatures or spells (barrier_spells.go).
 	Wall, Barrier bool
@@ -112,7 +114,7 @@ type StorySpell struct {
 // take the caster out of the world, Dream, the wards on places, the walls, the barriers,
 // the spells that the caster directs, the ones that lift, Contingency, Clone, the
 // ones that give other shapes, those that give a servant and Wind Walk.
-var storySpells = slices.Concat(sceneSpells, travelSpells, etherealSpells, dreamSpells, placeWardSpells, wallSpells, barrierSpells, directedSpells, liftSpells, contingencySpells, cloneSpells, shapeSpells, serviceSpells, cloudSpells)
+var storySpells = slices.Concat(sceneSpells, travelSpells, etherealSpells, dreamSpells, placeWardSpells, holyGroundSpells, wallSpells, barrierSpells, directedSpells, liftSpells, contingencySpells, cloneSpells, shapeSpells, serviceSpells, cloudSpells)
 
 var sceneSpells = []StorySpell{
 	{CohortSpell: CohortSpell{ID: FloatingDiskSpell, Label: "Floating Disk", Level: 1, Casting: CastingAction, Ritual: true, RangeFeet: 30, Somatic: true, MaterialText: "a drop of mercury"}, Seconds: storyHour,
@@ -276,7 +278,7 @@ func (s StorySpell) Span(choice string, slot int, extended bool) int {
 
 // Scales reports a spell whose limits depend on its slot.
 func (s StorySpell) Scales() bool {
-	return s.ID == CreationSpell || s.ID == CreateDestroyWater || s.ID == GlyphSpell || s.ID == PrivateSanctumSpell || s.ID == WallOfIceSpell
+	return s.ID == CreationSpell || s.ID == CreateDestroyWater || s.ID == GlyphSpell || s.ID == PrivateSanctumSpell || s.ID == WallOfIceSpell || s.ID == HallowSpell
 }
 
 // AsksFor is what the player says of a casting or use with choice.
@@ -416,6 +418,8 @@ func (s StorySpell) Uses(hidden bool) []SpellChoice {
 		use(StoryImage, "Direct your image (Magic action)")
 	case GlyphSpell, SymbolSpell, GuardsWardsSpell, AntipathySympathySpell:
 		use(StorySpring, "Something sets off your "+s.Label+" (no action)")
+	case ForbiddanceSpell, HallowSpell:
+		use(StoryGround, "Say who is on the ground of your "+s.Label+" (no action)")
 	case ContingencySpell:
 		use(StorySpring, "What sets off your Contingency happens (no action)")
 	case TelekinesisSpell, LevitateSpell:
@@ -438,7 +442,7 @@ func (s StorySpell) Uses(hidden bool) []SpellChoice {
 // StoryUse reports a later use of a live story spell.
 func StoryUse(choice string) bool {
 	switch choice {
-	case StoryEnd, StoryCommand, StoryWeather, StoryArea, StoryRecall, StoryHide, StoryStep, StoryStride, StoryBlinkBack, StoryEnterDream, StorySpring, StoryRoll, StoryHound, StoryImage, StoryShift:
+	case StoryEnd, StoryCommand, StoryWeather, StoryArea, StoryRecall, StoryHide, StoryStep, StoryStride, StoryBlinkBack, StoryEnterDream, StorySpring, StoryGround, StoryRoll, StoryHound, StoryImage, StoryShift:
 		return true
 	}
 	return WaterAgain(choice) != "" || liftLater(choice) || cloneUse(choice) || servesUse(choice)

@@ -41,6 +41,13 @@ func (r *emanationRun) sceneLight(ctx context.Context, encounter *combat.Encount
 			light.Levels[id] = lit.Light
 		}
 	}
+	// Hallow's Darkness, which no light of a lower level lights up.
+	hallow := false
+	for _, a := range encounter.Actors {
+		if encounter.HallowOn(a.ID, srd521.HallowDarkness) != nil {
+			light.Levels[a.ID], hallow = combat.LightDark, true
+		}
+	}
 	for id, level := range light.Levels {
 		if feet := encounter.LayersFrom(id); feet >= 0 {
 			if lit, raised := (combat.Space{DistanceFeet: &feet, Light: level}).Illuminated(srd521.PrismaticBright, srd521.PrismaticDim); raised {
@@ -49,7 +56,14 @@ func (r *emanationRun) sceneLight(ctx context.Context, encounter *combat.Encount
 		}
 	}
 	for id, level := range light.Levels {
-		light.Levels[id] = game.LitOn(caster.Stats, caster.Location, now, id, level)
+		if encounter.HallowOn(id, srd521.HallowDarkness) == nil {
+			light.Levels[id] = game.LitOn(caster.Stats, caster.Location, now, id, level)
+		}
+	}
+	for _, a := range encounter.Actors {
+		if encounter.HallowOn(a.ID, srd521.HallowDaylight) != nil {
+			light.Levels[a.ID], hallow = combat.LightBright, true
+		}
 	}
 	if sheet, err := srd521.Project(caster.Stats, caster.Level, caster.HP, caster.MaxHP, caster.XP); err == nil {
 		if err := game.ApplyRangerSpellEffects(ctx, r.tx, r.campaignID, caster.ID, now, sheet); err != nil {
@@ -107,7 +121,7 @@ func (r *emanationRun) sceneLight(ctx context.Context, encounter *combat.Encount
 	}
 	// Without a light ruling only a sight that sees Invisible creatures or
 	// through Darkness counts; an encounter without one reads no light.
-	if !ruled && len(light.Truesight) == 0 && len(light.Blindsight) == 0 && len(light.SeesInvisible) == 0 {
+	if !ruled && !hallow && len(light.Truesight) == 0 && len(light.Blindsight) == 0 && len(light.SeesInvisible) == 0 {
 		return nil, nil
 	}
 	return light, nil

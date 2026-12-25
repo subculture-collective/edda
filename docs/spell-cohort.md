@@ -1816,6 +1816,65 @@ Limits:
 Tests: `place_wards_test.go` in `internal/rules/srd521` and `internal/combat`, and
 `place_wards_integration_test.go`.
 
+### Holy ground
+
+Forbiddance and Hallow ward the ground itself against types of creatures
+([for players](srd-5.2.1-story-turns.md#holy-ground)). They are wards on places that nothing
+sets off: they work on whoever is there. Source: SRD 5.2.1 PDF pp. 133 and 138. Code:
+`holy_ground.go` in `internal/rules/srd521`, `internal/combat`, `internal/game` and
+`internal/engine`.
+
+| Spell | Resolves as |
+|---|---|
+| Forbiddance (6, Cleric; Ritual) | 10 minutes and ruby dust worth 1,000+ GP, for a day. Up to 40,000 square feet, 30 feet high. Nobody gets in by teleportation, a portal or travel between planes. The caster picks the creature types that it hurts out of six: 5d10 Radiant or Necrotic damage when one enters the area for the first time on a turn, and when it ends its turn there. A creature that says the password as it enters takes none. The 30th casting in 30 days on the same area lasts until dispelled, and uses up the dust. |
+| Hallow (5, Cleric) | 24 hours and incense worth 1,000+ GP, which it uses up. It lasts until dispelled and reaches up to 60 feet from the point touched. The caster picks the creature types out of six that can't willingly enter, or none. They can't possess, charm or frighten anybody there, and what they did before ends. It has one extra effect. |
+
+Hallow's extra effects:
+
+| Effect | In a fight | Outside a fight |
+|---|---|---|
+| Courage | The chosen types can't become Frightened there. | The storyteller plays it. |
+| Darkness, Daylight | The area is dark or bright. The slot level decides against Darkness, Daylight and other light from spells. | The same, for a spell that reads the light. |
+| Extradimensional Interference | The chosen types can't teleport in or out. | The forms of the travel spells quote it. |
+| Fear | The chosen types are Frightened while they are there. | The storyteller plays it. |
+| Resistance, Vulnerability | To one damage type, for the chosen types. | The storyteller plays it. |
+| Peaceful Rest, Silence, Tongues | The storyteller plays them. | The same. |
+
+- **What it keeps.** The `ward` record of the live casting has `ground`: the types, how far
+  the area reaches from its middle, and the types and the damage type of the extra effect.
+- **In a fight** the player chooses `<spell>:who-is-there`, without an action, and the
+  storyteller answers who is on the ground and who said the password
+  (`stats.srd521_ground_ruling`, for that turn). The encounter then holds a barrier with
+  the ground's middle and follows every step. A willing step of a creature that a Hallow
+  keeps out ends at the edge. Forced movement doesn't. The player can say it again at any
+  time.
+- **Forbiddance's damage** comes once for entering on a turn and once more for ending the
+  turn there. It has no save. Whoever stands there when the storyteller first says so
+  hasn't entered.
+- **Outside a fight** the storyteller calls `spring_ward` for a creature that enters a
+  Forbiddance or is still there after 6 seconds. Edda refuses the types that it doesn't
+  hurt.
+- **Teleportation.** In a fight Misty Step and other teleports can't end on the ground of a
+  Forbiddance. Outside one, the forms of Dimension Door, Teleport, Plane Shift and the
+  other travel spells name the grounds that stop them.
+- **The same ground.** The form names the grounds that are there already, and the
+  storyteller says whether the new one touches them. Neither spell works then. A
+  Forbiddance on the same area renews the earlier one instead.
+
+Limits:
+
+- In a fight neither spell does anything until the storyteller has said who is on the
+  ground. Creatures that join later, and allies that walk, are not followed until the
+  player asks again.
+- Positions in a fight are on one line, from the caster to the foe. When no middle on that
+  line fits who is inside, nobody enters or leaves until the player asks again.
+- A charm or a fear that Hallow ends doesn't come back when the creature leaves the ground.
+- Foes' own teleports aren't checked against either spell.
+- Edda doesn't measure areas or the height of 30 feet, and possession isn't modelled.
+
+Tests: `holy_ground_test.go` in `internal/rules/srd521` and `internal/combat`, and
+`holy_ground_integration_test.go`.
+
 ### Directed spells
 
 Control Water, Faithful Hound and Project Image are kept like wards on places, and their

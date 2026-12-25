@@ -32,6 +32,19 @@ type Barrier struct {
 	// Broken says that the caster pressed the barrier against a creature it stops,
 	// which ends the spell.
 	Broken bool `json:"broken,omitempty"`
+	// The rest is for the ground of a Forbiddance or a Hallow (holy_ground.go). Effect is
+	// the damage type of a Forbiddance or the extra effect of a Hallow, and Type the damage
+	// type of that effect. Affects are the creatures that
+	// the Forbiddance hurts or that the extra effect works on, whether they are inside or
+	// not, and Free the ones that said the password.
+	Effect  string      `json:"effect,omitempty"`
+	Type    string      `json:"damage_type,omitempty"`
+	Affects []uuid.UUID `json:"affects,omitempty"`
+	Free    []uuid.UUID `json:"free,omitempty"`
+	// Entered came in and nothing has come of it yet, and Struck are the turns on which
+	// entering last hurt a creature.
+	Entered []uuid.UUID          `json:"entered,omitempty"`
+	Struck  map[uuid.UUID]string `json:"struck,omitempty"`
 }
 
 // follows reports a barrier that moves with its caster, the player.
@@ -65,7 +78,9 @@ func (e *Encounter) SetBarriers(barriers []Barrier) {
 	for i := range barriers {
 		b := &barriers[i]
 		if j := slices.IndexFunc(e.Barriers, func(old Barrier) bool { return old.CastID == b.CastID }); j >= 0 {
-			b.Inside, b.Middle, b.Broken = e.Barriers[j].Inside, e.Barriers[j].Middle, e.Barriers[j].Broken
+			old := e.Barriers[j]
+			b.Inside, b.Middle, b.Broken = old.Inside, old.Middle, old.Broken
+			b.Free, b.Entered, b.Struck = old.Free, old.Entered, old.Struck
 			continue
 		}
 		e.place(b)
@@ -148,14 +163,14 @@ func (e *Encounter) pass(barriers []Barrier, mover, foe uuid.UUID, from, to int,
 				continue
 			case mover == player:
 				b.Broken = b.Broken || stops
-			case stops && (b.follows() || !forced && is != b.Keeps && b.Spell == srd521.MagicCircleSpell):
+			case stops && (b.follows() || !forced && is != b.Keeps && (b.Spell == srd521.MagicCircleSpell || b.ground())):
 				return nil, fmt.Errorf("The %s stands in the way.", b.Label)
 			}
-			b.put(foe, is)
+			b.cross(foe, is)
 		default:
 			middle += to - from
 			b.Middle = &middle
-			b.put(player, b.reaches(middle))
+			b.cross(player, b.reaches(middle))
 		}
 	}
 	return out, nil
@@ -185,20 +200,28 @@ func (e *Encounter) step(mover, foe uuid.UUID, from int, space *Space, forced bo
 	return nil
 }
 
-// jump follows the player's teleport to feet from each creature. The longest way on the
-// line to one of them says where the barriers' middles are now.
-func (e *Encounter) jump(feet map[uuid.UUID]int) {
-	far, way := uuid.Nil, 0
+// farthest is the longest way that the player's teleport to feet from each creature
+// takes them on the line to one of them, and that creature.
+func (e *Encounter) farthest(feet map[uuid.UUID]int) (far uuid.UUID, way int) {
 	for _, foe := range e.Foes() {
 		to, ok := feet[foe.ID]
-		if ok {
-			e.follow(foe.ID, to-e.GroundTo(foe.ID))
-			e.followHand(foe.ID, to-e.GroundTo(foe.ID))
-		}
 		if by := to - e.GroundTo(foe.ID); ok && (far == uuid.Nil || max(by, -by) > max(way, -way)) {
 			far, way = foe.ID, by
 		}
 	}
+	return far, way
+}
+
+// jump follows the player's teleport to feet from each creature. The longest way on the
+// line to one of them says where the barriers' middles are now.
+func (e *Encounter) jump(feet map[uuid.UUID]int) {
+	for _, foe := range e.Foes() {
+		if to, ok := feet[foe.ID]; ok {
+			e.follow(foe.ID, to-e.GroundTo(foe.ID))
+			e.followHand(foe.ID, to-e.GroundTo(foe.ID))
+		}
+	}
+	far, way := e.farthest(feet)
 	for i := range e.Barriers {
 		b := e.Barriers[i : i+1]
 		for id, to := range feet {

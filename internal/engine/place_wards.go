@@ -149,6 +149,9 @@ func (w *wardSpring) affect(c wardCreature) (string, error) {
 	if held && !lasting && len(w.damage) == 0 {
 		return "is " + capitalWord(s.Condition) + " by it already", nil
 	}
+	if s.Ability == "" && len(w.damage) > 0 {
+		return w.harms(c)
+	}
 	if s.Ability == "" {
 		return "is in it. " + strings.TrimSuffix(s.Does, "."), nil
 	}

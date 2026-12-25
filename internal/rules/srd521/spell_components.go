@@ -103,6 +103,8 @@ var spellComponentNeeds = map[string][]componentNeed{
 	GlyphSpell:              {{RestorationDustID, GlyphDustMinGP, 1}},
 	SymbolSpell:             {{RestorationDustID, SymbolDustMinGP, 1}},
 	GuardsWardsSpell:        {{SilverRodID, SilverRodMinGP, 1}},
+	ForbiddanceSpell:        {{RubyDustID, ForbiddanceDustMinGP, 1}},
+	HallowSpell:             {{IncenseID, HallowIncenseMinGP, 1}},
 	GreaterRestoration:      {{RestorationDustID, RestorationDustMinGP, 1}},
 	IdentifySpell:           {{IdentifyPearlID, IdentifyPearlGP, 1}},
 	CircleOfDeathSpell:      {{BlackPearlPowderID, BlackPearlPowderMinGP, 1}},

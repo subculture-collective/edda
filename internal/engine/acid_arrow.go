@@ -157,7 +157,18 @@ func readCreatureDamageTarget(ctx context.Context, tx pgx.Tx, campaignID, creatu
 	return &creatureDamageTarget{coatingRaw: coatingRaw, hp: hp, resistances: resistances, foe: foe, block: block, dragon: dragon, summon: summon, resting: resting, shape: shape}, nil
 }
 
+// mitigate is what one part of damage comes to after the creature's Resistances,
+// Immunities and Vulnerabilities, and what says so.
 func (t *creatureDamageTarget) mitigate(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.UUID, part srd521.DamagePart, encounter *combat.Encounter) (int, *srd521.ResistanceReceipt, error) {
+	damage, resisted, err := t.resist(ctx, tx, campaignID, creatureID, part, encounter)
+	if err != nil || damage == 0 {
+		return damage, resisted, err
+	}
+	damage, resisted = hallowed(encounter, creatureID, damage, resisted, []srd521.DamagePart{{Type: part.Type, Amount: damage}})
+	return damage, resisted, nil
+}
+
+func (t *creatureDamageTarget) resist(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.UUID, part srd521.DamagePart, encounter *combat.Encounter) (int, *srd521.ResistanceReceipt, error) {
 	if part.Type == "thunder" {
 		silent, err := game.InSilence(ctx, tx, campaignID, creatureID)
 		if err != nil {
@@ -171,6 +182,7 @@ func (t *creatureDamageTarget) mitigate(ctx context.Context, tx pgx.Tx, campaign
 	if damage := encounter.SanctuaryResistance(creatureID); damage != "" {
 		resistances = append(resistances, srd521.ResistanceSource{ID: "natures-sanctuary-" + damage, DamageType: damage, Name: "Nature's Sanctuary", Origin: srd521.NaturesSanctuarySource, Ends: "when it leaves the Cube or the Cube ends"})
 	}
+	resistances = append(resistances, hallowResistance(encounter, creatureID)...)
 	if t.block != nil {
 		var own []srd521.ResistanceSource
 		part.Amount, own = srd521.StatBlockDamage(*t.block, part.Type, part.Amount)

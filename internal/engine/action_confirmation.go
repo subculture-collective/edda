@@ -2859,6 +2859,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				return nil, err
 			}
 			encounter.EndSpellConditions()
+			leaveGrounds(encounter)
 			closeGhastStench(encounter)
 			var woken bool
 			if stung, woken = encounter.SettleStung(); woken {

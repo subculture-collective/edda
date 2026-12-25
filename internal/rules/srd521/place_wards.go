@@ -10,7 +10,8 @@ import (
 
 // Place wards are story spells that wait where they were cast: Glyph of Warding,
 // Symbol, Guards and Wards, Antipathy/Sympathy and Private Sanctum (SRD 5.2.1
-// PDF pp. 109, 136, 137, 156 and 166-167; adapted, see Attribution). The
+// PDF pp. 109, 136, 137, 156 and 166-167; adapted, see Attribution), and Forbiddance and
+// Hallow (holy_ground.go). The
 // storyteller says when a creature sets one off. Edda rolls what it does.
 const (
 	GlyphSpell             = "glyph-of-warding"
@@ -59,7 +60,8 @@ const (
 	StorySpring = "set-off"
 
 	// WardPermanentDays is how many days in a row a caster renews Guards and Wards
-	// or Private Sanctum on one area before it lasts until dispelled.
+	// or Private Sanctum on one area before it lasts until dispelled. Forbiddance needs
+	// ForbiddanceDays.
 	WardPermanentDays = 365
 
 	// The ways Private Sanctum can secure its area.
@@ -118,7 +120,7 @@ func placeWardChoices(id string) []SpellChoice {
 	case AntipathySympathySpell:
 		return []SpellChoice{{ID: Antipathy, Label: "Antipathy: creatures of one kind are Frightened of it"}, {ID: Sympathy, Label: "Sympathy: creatures of one kind are Charmed by it"}}
 	}
-	return nil
+	return groundChoices(id)
 }
 
 // SanctumProperties are the ways Private Sanctum can secure its area.
@@ -183,6 +185,8 @@ func placeWardEffect(id, choice string, slot int) string {
 		return directedEffect(id, choice)
 	case ContingencySpell:
 		return contingencyEffect
+	case ForbiddanceSpell, HallowSpell:
+		return groundEffect(id, choice, slot)
 	case PrivateSanctumSpell:
 		return fmt.Sprintf("A Cube of 5 to %d feet on each side is magically secure, in the ways the caster chose when casting.", sanctumSide(slot))
 	}
@@ -294,7 +298,7 @@ func GlyphStores(id string) bool {
 // the others.
 func (s StorySpell) Sets(choice string) []string {
 	switch s.ID {
-	case GlyphSpell, SymbolSpell, AntipathySympathySpell, ContingencySpell:
+	case GlyphSpell, SymbolSpell, AntipathySympathySpell, ContingencySpell, ForbiddanceSpell:
 		return []string{""}
 	case GuardsWardsSpell:
 		if choice == guardsLights || choice == guardsMouths {
@@ -317,6 +321,8 @@ func (s StorySpell) Strike(choice string, slot int, stored string, storedSlot in
 	case ContingencySpell:
 		spell, ok := CohortSpellByID(stored)
 		return WardStrike{Name: spell.Label, Source: s.ID, One: true}, ok && ContingencyHolds(stored)
+	case ForbiddanceSpell:
+		return groundStrike(choice), true
 	case SymbolSpell:
 		strike, ok := map[string]WardStrike{
 			SymbolDeath:    {Ability: "constitution", Damage: []DamageDice{{"necrotic", 10, 10}}, Half: true},
@@ -471,14 +477,14 @@ func (d WardDays) Renewed(now int) WardDays {
 	case !d.Renews(now):
 		d.Days = 1
 	case today > d.Day:
-		d.Days = min(WardPermanentDays, d.Days+1)
+		d.Days = min(d.Needs(), d.Days+1)
 	}
 	d.Day = today
 	return d
 }
 
 // Permanent reports an area warded on enough days in a row.
-func (d WardDays) Permanent() bool { return d.Days >= WardPermanentDays }
+func (d WardDays) Permanent() bool { return d.Days >= d.Needs() }
 
 // SpendStoredSlot expends the slot of the spell that a glyph or a Contingency stores,
 // besides its own, and says so on the receipt.
