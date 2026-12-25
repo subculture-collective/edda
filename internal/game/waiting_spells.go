@@ -103,7 +103,12 @@ func liveBead(casting *srd521.CastingBuild, now int) *srd521.AreaCast {
 // endsBead reports a cast that would end the Concentration on a live bead, and
 // so make it explode in the middle of another spell.
 func endsBead(casting *srd521.CastingBuild, spell srd521.CohortSpell, choice string, slot, now int) bool {
-	if liveBead(casting, now) == nil || srd521.FollowUp(choice) || choice == srd521.CohortRepeat {
+	return liveBead(casting, now) != nil && endsHold(spell, choice, slot)
+}
+
+// endsHold reports a cast that ends what its caster concentrates on.
+func endsHold(spell srd521.CohortSpell, choice string, slot int) bool {
+	if srd521.FollowUp(choice) || choice == srd521.CohortRepeat {
 		return false
 	}
 	timing, err := spell.CastTiming(choice, slot)

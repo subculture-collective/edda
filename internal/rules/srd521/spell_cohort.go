@@ -197,7 +197,7 @@ var resistanceChoices = strings.Fields("acid bludgeoning cold fire lightning nec
 var LocateObjectKinds = strings.Fields("book coin document jewelry key ring tool weapon")
 
 func cohortSpellContracts() []CohortSpell {
-	return slices.Concat(cohortSpells, arcaneEyeSpells, eyebiteSpells, circleSpells, arcaneWave2Spells, arcaneWave3Spells, rangerCohortSpells, rangerWave2Spells, rangerWave3Spells, buffSpells, paladinWave3Spells, warlockCohortSpells, warlockAreaSpells, warlockReactionSpells, reactionSpells, bardCohortSpells, bardAreaSpells, coverageAreaSpells, coverageHealSpells, coverageEffectSpells, coverage2Spells(), coverage3Spells, coverage3AreaSpells, storySpellContracts(), coverage4Spells(), coverage5Spells, coverage6Spells, coverage6AreaSpells, coverage7AreaSpells, waitingSpells, listCircleSpells, listSelfSpells, list2Spells, saveSpells, findSteedSpells, guardianSpells, heldContracts, animateObjectsSpells, arcaneHandSpells)
+	return slices.Concat(cohortSpells, arcaneEyeSpells, eyebiteSpells, circleSpells, arcaneWave2Spells, arcaneWave3Spells, rangerCohortSpells, rangerWave2Spells, rangerWave3Spells, buffSpells, paladinWave3Spells, warlockCohortSpells, warlockAreaSpells, warlockReactionSpells, reactionSpells, bardCohortSpells, bardAreaSpells, coverageAreaSpells, coverageHealSpells, coverageEffectSpells, coverage2Spells(), coverage3Spells, coverage3AreaSpells, storySpellContracts(), coverage4Spells(), coverage5Spells, coverage6Spells, coverage6AreaSpells, coverage7AreaSpells, waitingSpells, gravitySpells, listCircleSpells, listSelfSpells, list2Spells, saveSpells, findSteedSpells, guardianSpells, heldContracts, animateObjectsSpells, arcaneHandSpells)
 }
 
 // CohortSpellByID returns a cohort spell's contract.

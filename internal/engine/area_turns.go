@@ -159,8 +159,17 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 			}
 		}
 	}
-	if encounter.Zone != nil && (!live || concentration.ID != encounter.Zone.CastID) {
+	if zone := encounter.Zone; zone != nil && (!live || concentration.ID != zone.CastID) {
 		endZone(encounter)
+		if zone.Spell == srd521.ReverseGravitySpell {
+			r.areaNotes = append(r.areaNotes, "Reverse Gravity ends.")
+			// The falls can end more than the spell, so everything is read again.
+			if fell, err := r.fall(ctx, encounter); err != nil || !activeEncounter(encounter) {
+				return err
+			} else if fell {
+				return r.syncAreas(ctx, encounter)
+			}
+		}
 	}
 	if encounter.Bead != nil {
 		// Its damage can end more than the bead, so everything is read again.
@@ -261,8 +270,15 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 	}
 	members := []uuid.UUID{}
 	var near []uuid.UUID
+	top := 0
 	if ruling, ok := ruleFor(encounter, caster, concentration.Spell, fixture.Area.SlotLevel); ok {
 		members, near = ruledMembers(encounter, ruling), ruledNear(encounter, ruling)
+		if ruling.Top != nil {
+			top = *ruling.Top
+		}
+	} else if concentration.Spell == srd521.ReverseGravitySpell {
+		// Nobody falls because the ruling can't be read here.
+		return nil
 	}
 	members = r.outsideBurned(encounter, caster, concentration.ID, members)
 	if encounter.Zone == nil {
@@ -282,6 +298,7 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 		syncWaiting(encounter, caster, zone)
 		encounter.Zone = zone
 		zone.Members = r.outsideBurned(encounter, caster, concentration.ID, zone.Members)
+		encounter.StartAloft(top)
 		return r.deafen(ctx, encounter, nil)
 	}
 	var entered, left []uuid.UUID
@@ -297,6 +314,7 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 	}
 	encounter.Zone.Members = members
 	encounter.Zone.Near = near
+	encounter.KeepTop(top)
 	syncWaiting(encounter, caster, encounter.Zone)
 	// A creature that is no longer in the webs is no longer Restrained by them.
 	if encounter.Zone.Spell == srd521.WebSpell {
@@ -317,7 +335,16 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 			return err
 		}
 	}
-	return nil
+	if encounter.Zone.Spell != srd521.ReverseGravitySpell {
+		return nil
+	}
+	if err := r.leaveReversal(ctx, caster, encounter.Zone, left); err != nil {
+		return err
+	}
+	if fell, err := r.fall(ctx, encounter); err != nil || !fell || !activeEncounter(encounter) {
+		return err
+	}
+	return r.syncAreas(ctx, encounter)
 }
 
 // deafen keeps Silence's Deafened condition on exactly the creatures entirely
@@ -415,8 +442,11 @@ func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encoun
 	if zone.Spell == srd521.WebSpell && slices.ContainsFunc(actor.Instances, func(i srd521.ConditionInstance) bool { return i.ID == "web:"+zone.CastID }) {
 		return nil
 	}
-	if zone.Spell == srd521.ConjureElementalSpell {
+	switch zone.Spell {
+	case srd521.ConjureElementalSpell:
 		return r.spiritStrike(ctx, encounter, caster, zone, actor, trigger)
+	case srd521.ReverseGravitySpell:
+		return r.entersReversal(ctx, encounter, caster, zone, actor)
 	}
 	if slices.Contains(zone.Spared, id) {
 		return nil

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
@@ -17,7 +18,7 @@ import (
 const fallingSource = "srd-5.2.1:content/rules-glossary/falling"
 
 // settleFalls has every creature of the fight fall that is up in the air with nothing to
-// hold it there. It returns what happened to each.
+// hold it there, or that Reverse Gravity turns around. It returns what happened to each.
 func settleFalls(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, encounter *combat.Encounter, dice srd521.Dice) ([]srd521.CohortResult, error) {
 	var out []srd521.CohortResult
 	if !activeEncounter(encounter) {
@@ -28,9 +29,9 @@ func settleFalls(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, encounter *
 		if a == nil {
 			break
 		}
-		feet, name, player, dead := a.Height, a.Name, a.Player, a.HP <= 0 && !a.Player
+		feet, player, dead := a.Height, a.Player, a.HP <= 0 && !a.Player
+		result := srd521.CohortResult{TargetID: id.String(), Target: a.Name, Outcome: fmt.Sprintf("falls %d feet", feet)}
 		encounter.Raise(id, 0)
-		result := srd521.CohortResult{TargetID: id.String(), Target: name, Outcome: fmt.Sprintf("falls %d feet", feet)}
 		if player {
 			var stats []byte
 			if err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2`, id, campaign).Scan(&stats); err != nil {
@@ -41,33 +42,86 @@ func settleFalls(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, encounter *
 				continue
 			}
 		}
-		if count := srd521.FallDice(feet); count > 0 && !dead {
-			_, total, _, err := srd521.RollSpellDamage(count, 6, "bludgeoning", dice)
+		if !dead {
+			hurt, err := landsHard(ctx, tx, campaign, id, player, feet, "fall-", encounter, dice)
 			if err != nil {
 				return nil, err
 			}
-			h, err := damageAreaTarget(ctx, tx, campaign, id, player, []srd521.DamagePart{{Type: "bludgeoning", Amount: total}}, "fall-"+id.String()+"-"+turnKey(encounter), encounter, dice)
-			if err != nil {
-				return nil, err
-			}
-			result.Outcome += fmt.Sprintf(" and takes %d Bludgeoning damage", h.Taken)
-			if now := encounterActor(encounter, id); h.Taken > 0 && !h.Killed && now != nil && !now.IsProne() {
-				lands, err := ApplyConditionInstance(ctx, tx, campaign, id, encounter, srd521.ConditionInstance{ID: "fall:" + id.String(), Condition: srd521.ConditionProne, Source: fallingSource}, dice)
-				if err != nil {
-					return nil, err
-				}
-				if lands.Applied {
-					result.Outcome += ", landing Prone"
-				}
-			}
-			result.Outcome += h.Note
-			if h.Killed {
-				result.Outcome += "; the fall kills it"
-			}
+			result.Outcome += hurt
+		}
+		out = append(out, result)
+	}
+	for _, id := range encounter.Rising() {
+		a := encounterActor(encounter, id)
+		if a == nil || !activeEncounter(encounter) || encounter.Zone == nil {
+			break
+		}
+		result := srd521.CohortResult{TargetID: id.String(), Target: a.Name}
+		var err error
+		if result.Outcome, err = fallsUp(ctx, tx, campaign, id, a.Player, encounter.Zone.Top, encounter, dice); err != nil {
+			return nil, err
 		}
 		out = append(out, result)
 	}
 	return out, nil
+}
+
+// landsHard deals creature id the damage of a fall and has it land Prone. It returns the
+// words that follow the fall. kind tells one fall of a turn from another.
+func landsHard(ctx context.Context, tx pgx.Tx, campaign, id uuid.UUID, player bool, feet int, kind string, encounter *combat.Encounter, dice srd521.Dice) (string, error) {
+	count := srd521.FallDice(feet)
+	if count == 0 {
+		return "", nil
+	}
+	_, total, _, err := srd521.RollSpellDamage(count, 6, "bludgeoning", dice)
+	if err != nil {
+		return "", err
+	}
+	source := kind + id.String()
+	if activeEncounter(encounter) {
+		source += "-" + turnKey(encounter)
+	}
+	h, err := damageAreaTarget(ctx, tx, campaign, id, player, []srd521.DamagePart{{Type: "bludgeoning", Amount: total}}, source, encounter, dice)
+	if err != nil {
+		return "", err
+	}
+	out := fmt.Sprintf(" and takes %d Bludgeoning damage", h.Taken)
+	stands, err := standing(ctx, tx, campaign, id, player, encounter)
+	if err != nil {
+		return "", err
+	}
+	if h.Taken > 0 && !h.Killed && stands {
+		lands, err := ApplyConditionInstance(ctx, tx, campaign, id, encounter, srd521.ConditionInstance{ID: "fall:" + id.String(), Condition: srd521.ConditionProne, Source: fallingSource}, dice)
+		if err != nil {
+			return "", err
+		}
+		if lands.Applied {
+			out += ", landing Prone"
+		}
+	}
+	if h.Killed {
+		out += "; the fall kills it"
+	}
+	// What the damage does to a character is told in sentences of its own.
+	if player && h.Note != "" && !strings.HasPrefix(h.Note, " (") {
+		out += "."
+	}
+	return out + h.Note, nil
+}
+
+// standing reports a creature whose record can take the Prone condition and doesn't hold
+// it yet. Outside a fight only a character has such a record.
+func standing(ctx context.Context, tx pgx.Tx, campaign, id uuid.UUID, player bool, encounter *combat.Encounter) (bool, error) {
+	if activeEncounter(encounter) {
+		a := encounterActor(encounter, id)
+		return a != nil && !a.IsProne(), nil
+	}
+	if !player {
+		return false, nil
+	}
+	var stats []byte
+	err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2`, id, campaign).Scan(&stats)
+	return err == nil && !game.ReadConditions(stats).IsProne(), err
 }
 
 // letGo ends the hold of a lift spell in a fight and settles the fall that follows.
@@ -120,7 +174,7 @@ func (r *emanationRun) syncLift(ctx context.Context, encounter *combat.Encounter
 func (r *emanationRun) fall(ctx context.Context, encounter *combat.Encounter) (bool, error) {
 	falls, err := settleFalls(ctx, r.tx, r.campaignID, encounter, r.dice)
 	for _, f := range falls {
-		r.areaNotes = append(r.areaNotes, f.Target+" "+f.Outcome+".")
+		r.areaNotes = append(r.areaNotes, f.Target+" "+strings.TrimSuffix(f.Outcome, ".")+".")
 	}
 	return len(falls) > 0, err
 }
@@ -171,6 +225,11 @@ func confirmLift(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.P
 	// what it held when it takes hold of something else.
 	if fighting && !lift.Later {
 		endConcentrationEffects(encounter)
+		falls, err := settleFalls(ctx, tx, campaign, encounter, dice)
+		if err != nil {
+			return false, err
+		}
+		r.Results = append(r.Results, falls...)
 	}
 	if l := encounterLift(encounter); l != nil && (!lift.Later || grips && (l.On != t.ID || lift.Does == srd521.GripWrest)) {
 		freed, err := letGo(ctx, tx, campaign, encounter, dice)
@@ -223,8 +282,13 @@ func encounterLift(encounter *combat.Encounter) *combat.Lift {
 
 // resistsLift is the saving throw of creature id against a lift spell.
 func resistsLift(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, id uuid.UUID, m *game.StoryMagic, encounter *combat.Encounter, dice srd521.Dice) (bool, string, error) {
-	ability := srd521.LiftSave(m.Spell)
-	saver, err := saverFor(ctx, tx, campaign, pc.ID, pc.CurrentLocationID, id, ability, "none", m.DC, encounter)
+	return savesWith(ctx, tx, campaign, pc.ID, pc.CurrentLocationID, id, srd521.LiftSave(m.Spell), m.DC, encounter, dice)
+}
+
+// savesWith is the saving throw of creature id against a spell of the caster, and the words
+// for it.
+func savesWith(ctx context.Context, tx pgx.Tx, campaign, caster uuid.UUID, location *uuid.UUID, id uuid.UUID, ability string, dc int, encounter *combat.Encounter, dice srd521.Dice) (bool, string, error) {
+	saver, err := saverFor(ctx, tx, campaign, caster, location, id, ability, "none", dc, encounter)
 	if err != nil {
 		return false, "", err
 	}

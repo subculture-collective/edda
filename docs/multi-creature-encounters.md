@@ -34,6 +34,8 @@ more of them share the group `srd521-admitted-foes`.
 - `Encounter.Target` is the foe the player last aimed at. When the player's
   turn starts, the focus returns to it, or to the first living foe if it is
   down.
+- While a foe's turn waits for the player's Reaction, that foe stays the focus,
+  so the rest of its turn uses its own attacks and distance.
 - Distances stay trusted rulings: one per foe, between that foe and the
   player. Edda still keeps no map. `Space.Near` (`"within_5_feet"`) is the
   declared list of the other creatures (foes and allies) within 5 feet of a

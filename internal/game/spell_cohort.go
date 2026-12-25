@@ -2575,6 +2575,16 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	if endsBead(casting, spell, choice, intent.SlotLevel, now) {
 		blocked = beadFirst
 	}
+	if endsGravity(casting, spell, choice, intent.SlotLevel, now) {
+		enc, err := ReadEncounter(ctx, database, campaign.ID)
+		if err != nil {
+			return nil, err
+		}
+		// In a fight the falls come with the new cast.
+		if enc == nil || enc.Status != "active" {
+			blocked = gravityFirst
+		}
+	}
 	if blocked == "" && spell.ID == srd521.DarknessSpell {
 		blocked = prepareDarknessInDaylight(pc, plan, intent.SlotLevel, now)
 	}
@@ -3178,6 +3188,9 @@ func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign dom
 	}
 	if plan.Story != nil && plan.Story.Lift != nil {
 		preview.Options = append(preview.Options, plan.Story.Lift.options...)
+	}
+	if spell.ID == srd521.ReverseGravitySpell && plan.Area != nil {
+		preview.Options = append(preview.Options, plan.gravityOption())
 	}
 	if srd521.FollowUp(choice) {
 		if intent.SlotLevel != 0 {

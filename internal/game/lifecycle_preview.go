@@ -153,6 +153,9 @@ func prepareLifecycle(ctx context.Context, campaign domain.Campaign, pc domain.P
 		}
 		p.Available, p.Reason, p.Modifier = true, "", nil
 		p.Options = []string{"End " + label + "'s concentration; no action or slot cost."}
+		if sheet.Concentration.Spell == srd521.ReverseGravitySpell {
+			p.Options = append(p.Options, gravityFalls)
+		}
 		p.SourceIDs = []string{"srd-5.2.1:content/rules-glossary/concentration", srd521.SourceID(sheet.Concentration.Spell)}
 		p.CostStatus = "fixture-only"
 		return r, nil

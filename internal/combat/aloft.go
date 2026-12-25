@@ -117,12 +117,13 @@ func (e *Encounter) setHeight(id uuid.UUID, height int) {
 }
 
 // Raise takes creature id up or down to a height. It is no longer beside whoever it stood
-// next to, and a grapple that no longer reaches ends.
+// next to, nobody rides on, and a grapple that no longer reaches ends.
 func (e *Encounter) Raise(id uuid.UUID, height int) {
 	if a := e.actor(id); a == nil || a.Height == height {
 		return
 	}
 	e.setHeight(id, height)
+	e.unseat(id)
 	e.leave(id)
 	e.drag(id)
 	e.actor(id).Beside = uuid.Nil
@@ -152,9 +153,19 @@ func (e *Encounter) flies(a *EncounterActor) bool {
 	return false
 }
 
-// adrift is why creature a can't walk: it is up in the air and doesn't fly.
+// adrift is why creature a can't walk: it doesn't fly, and it is up in the air or gravity
+// is turned around where it holds on.
 func (e *Encounter) adrift(a *EncounterActor) string {
-	if a.Height == 0 || e.flies(a) {
+	if e.flies(a) {
+		return ""
+	}
+	if e.holdsOn(a.ID) {
+		if a.Player {
+			return "Gravity is turned around here. You hold on to something fixed, and you would fall up if you walked away from it."
+		}
+		return a.Name + " holds on to something fixed, so that it doesn't fall up."
+	}
+	if a.Height == 0 || e.ceiled(a) {
 		return ""
 	}
 	if a.Player {
@@ -189,11 +200,12 @@ func (e *Encounter) LetGo() {
 	}
 }
 
-// Falling are the creatures up in the air that nothing holds there.
+// Falling are the creatures up in the air that nothing holds there. Under Reverse Gravity
+// a creature falls the other way (Rising).
 func (e *Encounter) Falling() []uuid.UUID {
 	out := []uuid.UUID{}
 	for i := range e.Actors {
-		if a := &e.Actors[i]; a.Height > 0 && !e.lifted(a) && (a.HP <= 0 && !a.Player || !e.flies(a)) {
+		if a := &e.Actors[i]; a.Height > 0 && !e.lifted(a) && !e.reversed(a.ID) && !e.holdsOn(a.ID) && (a.HP <= 0 && !a.Player || !e.flies(a)) {
 			out = append(out, a.ID)
 		}
 	}

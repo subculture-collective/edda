@@ -13,13 +13,13 @@
  },
  "counts": {
   "records": {
-   "supported": 248,
-   "unavailable": 27,
+   "supported": 249,
+   "unavailable": 26,
    "partial": 64
   },
   "mechanic_keys": {
-   "unavailable": 133,
-   "supported": 751,
+   "unavailable": 131,
+   "supported": 753,
    "partial": 236
   }
  },
@@ -8955,21 +8955,45 @@
     "concentration.source-duration",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1391,
-     "tracker": 2151
-    },
-    {
-     "issue": 1392,
-     "tracker": 2151
-    },
-    {
-     "issue": 1393,
-     "tracker": 2151
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/gravity_spell.go:StaysPut",
+     "internal/rules/srd521/falling.go:FallDice",
+     "internal/game/gravity_spell.go:sceneBuilder.gravityArea",
+     "internal/game/gravity_spell.go:GravityFalls",
+     "internal/game/gravity_spell.go:LiveGravity",
+     "internal/combat/gravity.go:Encounter.Rising",
+     "internal/combat/gravity.go:Encounter.KeepTop",
+     "internal/combat/gravity.go:Encounter.StartAloft",
+     "internal/combat/aloft.go:Encounter.Falling",
+     "internal/engine/gravity_spell.go:applyReverse",
+     "internal/engine/gravity_spell.go:fallsUp",
+     "internal/engine/gravity_spell.go:emanationRun.entersReversal",
+     "internal/engine/gravity_spell.go:emanationRun.leaveReversal",
+     "internal/engine/gravity_spell.go:gravityReturns",
+     "internal/engine/lift_spells.go:settleFalls",
+     "internal/engine/lift_spells.go:landsHard"
+    ],
+    "tests": [
+     "internal/rules/srd521/gravity_spell_test.go:TestReverseGravity",
+     "internal/combat/gravity_test.go:TestReverseGravityTakesCreaturesUp",
+     "internal/combat/gravity_test.go:TestNobodyWalksAtTheTopOfReverseGravity",
+     "internal/combat/gravity_test.go:TestACreatureThatDoesNotFallUp",
+     "internal/combat/gravity_test.go:TestTheCeilingAsItIsRuledNow",
+     "internal/game/gravity_spell_test.go:TestReverseGravityRuling",
+     "internal/game/gravity_spell_test.go:TestWhoFallsWhenReverseGravityEnds",
+     "internal/game/gravity_spell_test.go:TestLiveGravityIsTheSpellThatIsConcentratedOn"
+    ],
+    "integration": [
+     "internal/handlers/gravity_spell_integration_test.go:TestIntegrationReverseGravityThrowsUp",
+     "internal/handlers/gravity_spell_integration_test.go:TestIntegrationReverseGravityUnderACeiling",
+     "internal/handlers/gravity_spell_integration_test.go:TestIntegrationReverseGravityCatchesNewcomers",
+     "internal/handlers/gravity_spell_integration_test.go:TestIntegrationReverseGravityAfterAnotherHold",
+     "internal/handlers/gravity_spell_integration_test.go:TestIntegrationReverseGravityOutsideAFight"
+    ]
+   },
+   "status": "supported",
    "source_page": 159
   },
   {
@@ -13186,9 +13210,6 @@
     1948,
     1949,
     "F06",
-    1391,
-    1392,
-    1393,
     1959,
     1968,
     1969,
@@ -13458,9 +13479,6 @@
     698,
     725,
     724,
-    1391,
-    1392,
-    1393,
     1968,
     1969,
     1970,
@@ -18809,15 +18827,11 @@
    "owners": []
   },
   "save.dexterity-reverse-gravity-grab": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "reverse-gravity"
    ],
-   "owners": [
-    1391,
-    1392,
-    1393
-   ]
+   "owners": []
   },
   "save.dexterity-sleet-storm": {
    "status": "supported",
@@ -20601,15 +20615,11 @@
    ]
   },
   "terrain.reverse-gravity": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "reverse-gravity"
    ],
-   "owners": [
-    1391,
-    1392,
-    1393
-   ]
+   "owners": []
   },
   "terrain.sleet-storm": {
    "status": "supported",

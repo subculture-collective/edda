@@ -43,8 +43,12 @@ type SpellZone struct {
 	// Bound lists the creatures that failed a Zone of Truth save.
 	Bound []uuid.UUID `json:"bound,omitempty"`
 	// Spared lists the creatures the caster of a conjured area or of Spirit
-	// Guardians leaves unaffected.
+	// Guardians leaves unaffected, and under Reverse Gravity those that hold on to
+	// something fixed.
 	Spared []uuid.UUID `json:"spared,omitempty"`
+	// Top is how high up Reverse Gravity takes whoever it turns around: 100 feet, or
+	// a ceiling below that.
+	Top int `json:"top,omitempty"`
 	// PackMoved is the turn of the spectral pack's last move.
 	PackMoved string `json:"pack_moved,omitempty"`
 	// Fires are the 5-foot Cubes of a Web that fire has reached.

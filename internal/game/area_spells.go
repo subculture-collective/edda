@@ -159,9 +159,12 @@ type AreaRuling struct {
 	Sleepless []uuid.UUID `json:"sleepless_ids,omitzero"`
 	// Near names the creatures within 10 feet of a Wall of Fire's hot side but
 	// not in the wall, or within 5 feet of a conjured elemental spirit but not in
-	// its space. Only an owner's scene ruling states it; nil leaves the
-	// question open.
+	// its space, or those of a Reverse Gravity's area that can reach something
+	// fixed. Only an owner's scene ruling states it; nil leaves the question open.
 	Near []uuid.UUID `json:"near_ids,omitzero"`
+	// Top is how much open space is above the ground of a Reverse Gravity's area.
+	// No other spell states it.
+	Top *int `json:"top_feet,omitempty"`
 	// Pose is the ScenePose the ruling was made for. A cast reads the ruling only
 	// while the creatures still stand there. A ruling without one has no limit.
 	Pose string `json:"pose,omitempty"`
@@ -196,6 +199,9 @@ func ReadAreaRuling(stats []byte, location *uuid.UUID, spell srd521.CohortSpell,
 	if spell.ID == srd521.WindWallSpell {
 		keys = append(keys, "grounded")
 	}
+	if spell.ID == srd521.ReverseGravitySpell {
+		keys = append(keys, "near_ids", fieldTop)
+	}
 	if !exactFieldsWith(raw, keys, "pose", "sleepless_ids", "near_ids") || json.Unmarshal(raw, &r) != nil || (spell.ID == srd521.WebSpell && !slices.Contains([]string{srd521.WebAnchored, srd521.WebSurface, srd521.WebUnanchored}, r.Anchor)) || (spell.ID == srd521.WindWallSpell && (r.Grounded == nil || !*r.Grounded)) {
 		return r, false
 	}
@@ -207,8 +213,8 @@ func ReadAreaRuling(stats []byte, location *uuid.UUID, spell srd521.CohortSpell,
 	if spell.ID == srd521.ConjureAnimalsSpell {
 		reach = packMeasureFeet
 	}
-	// Nor a spirit or a bead whose caster has walked away from it.
-	if srd521.WaitingArea(spell.ID) {
+	// Nor a spirit, a bead or a Cylinder whose caster has walked away from it.
+	if srd521.StaysPut(spell.ID) {
 		reach = packMeasureFeet
 	}
 	// Neither does it hold a cloud that has rolled away.
@@ -231,6 +237,9 @@ func ReadAreaRuling(stats []byte, location *uuid.UUID, spell srd521.CohortSpell,
 			return r, false
 		}
 		covered[id] = true
+	}
+	if spell.ID == srd521.ReverseGravitySpell && (r.Top == nil || *r.Top < 1 || *r.Top > srd521.ReverseGravityHeight || slices.ContainsFunc(r.Near, func(id uuid.UUID) bool { return !slices.Contains(r.Creatures, id) })) {
+		return r, false
 	}
 	return r, true
 }

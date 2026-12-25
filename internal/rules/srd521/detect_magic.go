@@ -211,10 +211,14 @@ func StudyDetectMagic(b *Build, sheet *CharacterSheet, subjects []DetectMagicSub
 // ExpiryNote says that a concentration spell ran out of time and what that
 // leaves behind where no fight plays it.
 func (c *Concentration) ExpiryNote() string {
-	if c.Spell == DelayedBlastSpell {
-		return ConcentrationLabel(c.Spell) + " expired, and its bead exploded where it hung."
+	label := ConcentrationLabel(c.Spell)
+	switch c.Spell {
+	case DelayedBlastSpell:
+		return label + " expired, and its bead exploded where it hung."
+	case ReverseGravitySpell:
+		return label + " expired, and whoever it held up fell back down."
 	}
-	return ConcentrationLabel(c.Spell) + " expired."
+	return label + " expired."
 }
 
 // ConcentrationLabel names a concentration spell by turning its ID into title

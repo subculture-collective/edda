@@ -284,7 +284,7 @@ func (a AreaSpell) SizeAt(spellLevel, slot int) int {
 // IsCircleSpell reports a spell this file owns, or an item power, which works
 // like one.
 func IsCircleSpell(id string) bool {
-	return IsItemPower(id) || !IsArcaneUtility(id) && slices.ContainsFunc(slices.Concat(circleSpells, arcaneWave2Spells, arcaneWave3Spells, warlockAreaSpells, bardAreaSpells, coverageAreaSpells, coverage2AttackSpells, coverage2AreaSpells, coverage3AreaSpells, coverage4AttackSpells, coverage4AreaSpells, coverage6AreaSpells, coverage7AreaSpells, waitingSpells, listCircleSpells, saveSpells, heldContracts), func(s CohortSpell) bool { return s.ID == id })
+	return IsItemPower(id) || !IsArcaneUtility(id) && slices.ContainsFunc(slices.Concat(circleSpells, arcaneWave2Spells, arcaneWave3Spells, warlockAreaSpells, bardAreaSpells, coverageAreaSpells, coverage2AttackSpells, coverage2AreaSpells, coverage3AreaSpells, coverage4AttackSpells, coverage4AreaSpells, coverage6AreaSpells, coverage7AreaSpells, waitingSpells, gravitySpells, listCircleSpells, saveSpells, heldContracts), func(s CohortSpell) bool { return s.ID == id })
 }
 
 // SourceID is a spell's source ID, or that of the item whose power it is.
@@ -673,7 +673,8 @@ func SeesThroughBlur(blindsight, truesight, distance int, lineOfSight bool, cove
 type AreaCast struct {
 	CastID    string `json:"cast_id"`
 	SlotLevel int    `json:"slot_level"`
-	// Spared are the foes the caster designated as unaffected (Spirit Guardians).
+	// Spared are the foes the caster designated as unaffected (Spirit Guardians), and
+	// the creatures that hold on to something fixed (Reverse Gravity).
 	Spared []string `json:"spared,omitempty"`
 	// Sculpted are the creatures Sculpt Spells protects from the spell (Sunbeam).
 	Sculpted []string `json:"sculpted,omitempty"`
