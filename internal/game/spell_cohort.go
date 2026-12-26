@@ -543,14 +543,49 @@ func (s *StoredAction) usesItemPower() bool {
 func (s *StoredAction) LeveledCastAttempt(intent ActionIntent) bool {
 	if intent.Kind == srd521.SpellCast {
 		if s.Cohort == nil {
-			return !IsLightIntent(intent)
+			return !IsLightIntent(intent) || s.Scroll != nil && s.Scroll.Casting.Wish
 		}
-		return s.Cohort.Spell.Level > 0 && !srd521.FollowUp(s.Cohort.Choice)
+		return (s.Cohort.Spell.Level > 0 || s.Cohort.Spell.Wished) && !srd521.FollowUp(s.Cohort.Choice)
 	}
 	if intent.Kind != srd521.ItemUse || s.Item == nil {
 		return false
 	}
 	return s.Item.MissileLevel > 0 || s.Item.Record.ID == srd521.RingOfJumpingID || s.Item.Record.ID == srd521.WandOfMagicDetectionID
+}
+
+// CastLevels are the levels of the spells that this action casts: none for a cantrip, for a
+// later use of a live spell, for an item's own power and for a spell that a Contingency
+// releases. A Glyph of Warding and a Contingency cast the spell that they hold as well.
+func (s *StoredAction) CastLevels(intent ActionIntent) []int {
+	switch {
+	case !s.LeveledCastAttempt(intent) || s.usesItemPower():
+		return nil
+	case intent.Kind == srd521.ItemUse:
+		return []int{max(1, s.Item.MissileLevel)}
+	case s.Cohort == nil:
+		return []int{itemCastLevel(s.Scroll, intent.SlotLevel)}
+	}
+	c := s.Cohort
+	if c.Choice == srd521.CohortRepeat || c.Choice == srd521.FlameAttack || c.Item != nil && c.Item.Casting.Contingent {
+		return nil
+	}
+	levels := []int{max(itemCastLevel(c.Item, intent.SlotLevel), c.Spell.Level)}
+	if c.Story != nil && c.Story.Ruling != nil && c.Story.Ruling.Ward.StoredSlot > 0 {
+		levels = append(levels, c.Story.Ruling.Ward.StoredSlot)
+	}
+	return levels
+}
+
+// itemCastLevel is the level of a spell cast from an item, or from this slot without one.
+// A Wish is a level 9 spell, whatever it duplicates.
+func itemCastLevel(item *ItemCast, slot int) int {
+	switch {
+	case item == nil:
+		return max(1, slot)
+	case item.Casting.Wish:
+		return srd521.WishLevel
+	}
+	return item.Casting.Level
 }
 
 // SpendCast takes a cast's casting time, and its one spell slot of the turn,
@@ -578,6 +613,9 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 	}
 	if reason := encounter.RageCastReason(); reason != "" && !s.usesItemPower() {
 		return errors.New(reason)
+	}
+	if s.Scroll.Own() {
+		return encounter.SpendSpell(actor, false)
 	}
 	if IsLightIntent(intent) {
 		return encounter.Spend(actor, intent.Kind)
@@ -677,8 +715,8 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 	bonus := s.Cohort.Spell.CastingFor(s.Cohort.Choice) == srd521.CastingBonusAction
 	switch {
 	// Paladin's Smite and an item spend no slot, so they leave the turn's one
-	// slotted spell.
-	case intent.SlotLevel > 0 && s.Cohort.Choice != srd521.CohortPaladinSmite && s.Cohort.Item == nil:
+	// slotted spell. The caster's own Wish spends one, whatever it duplicates.
+	case s.Cohort.Item.Own() || intent.SlotLevel > 0 && s.Cohort.Choice != srd521.CohortPaladinSmite && s.Cohort.Item == nil:
 		return encounter.SpendSpell(actor, bonus)
 	case bonus:
 		return encounter.Spend(actor, srd521.ConsumableUse)
@@ -1488,7 +1526,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 		case srd521.EnlargeReduceSpell:
 			s := encounter.SpaceOf(t.ID)
 			return t.ID != pc.ID && (!other && !encounter.IsAlly(t.ID) || s == nil || s.Validate() != nil || !*s.LineOfSight || s.Cover == "total" || encounter.Unseen(t.ID) || *s.DistanceFeet > srd521.CohortRange(plan.Spell, 0))
-		case srd521.HolyAuraSpell, srd521.BeaconOfHopeSpell:
+		case srd521.HolyAuraSpell, srd521.BeaconOfHopeSpell, srd521.WishSpell:
 			return false // Read from the encounter: the caster and its allies.
 		case srd521.ShieldOfFaithSpell:
 			return t.ID != pc.ID && !encounter.IsAlly(t.ID)
@@ -1717,7 +1755,13 @@ func restorable(t CohortTarget, choice string) []CohortTarget {
 }
 
 func prepareSpellCohort(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, lock bool) (*StoredAction, error) {
-	return prepareCohortCast(ctx, database, campaign, pc, intent, nil, lock)
+	result, err := prepareCohortCast(ctx, database, campaign, pc, intent, nil, lock)
+	if err == nil && result.IsCohortCast() {
+		if note := strainNote(pc.Stats, result.CastLevels(result.Preview.Intent)); note != "" {
+			result.Preview.Options = append(result.Preview.Options, note)
+		}
+	}
+	return result, err
 }
 
 // prepareCohortCast prepares a casting, or with held the spell that a Contingency
@@ -1767,7 +1811,7 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 				return nil, err
 			}
 			if reason == "" && len(srd521.MetamagicPicks(intent.EntryID)) > 0 {
-				reason = "Metamagic can't change a spell cast from an item."
+				reason = "Metamagic can't change a spell cast from an item, nor one that a Wish duplicates."
 			}
 			if reason != "" {
 				preview.Reason = reason
@@ -1972,6 +2016,8 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 	switch {
 	case srd521.StoryUse(choice):
 		blocked, err = prepareStory(ctx, database, campaign, pc, plan, self, intent.SlotLevel, now, lock)
+	case spell.ID == srd521.WishSpell:
+		blocked, err = prepareWish(ctx, database, campaign, pc, plan, self, now, lock)
 	case spell.ID == srd521.ArcaneHandSpell:
 		blocked, err = prepareArcaneHand(ctx, database, campaign, pc, sheet, plan, intent.SlotLevel, now, lock)
 	case srd521.IsRestorationSpell(spell.ID):
@@ -3104,10 +3150,16 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 			rules = strings.NewReplacer("1 minute", "2 minutes", "the minute", "the two minutes", "600 feet", "1,200 feet").Replace(rules)
 		}
 	}
-	if plan.Story != nil {
+	switch {
+	case plan.Story != nil:
 		rules = plan.Story.rules(choice, intent.SlotLevel, metamagic)
+	case spell.ID == srd521.WishSpell:
+		rules = wishRules(choice)
 	}
 	preview.Options = []string{spell.Label + ": " + rules}
+	if spell.ID == srd521.WishSpell && !srd521.FollowUp(choice) {
+		preview.Options = append(preview.Options, wishStrain)
+	}
 	if said := plan.Held.said(); said != "" {
 		preview.Options = append(preview.Options, said)
 	}
@@ -3368,6 +3420,8 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 			preview.Options = []string{"The ruled ruin of your stone deals Force damage, puts you in the closest unoccupied space and leaves you Prone."}
 		case srd521.DominateReaction:
 			preview.Costs = []ActionCost{{ResourceID: "reaction", Amount: 1}}
+		case srd521.WishRestDay:
+			preview.Costs = []ActionCost{{ResourceID: "campaign-minute", Amount: 24 * 60}}
 		case srd521.TeleportCircleStudy:
 			preview.Costs = []ActionCost{{ResourceID: "campaign-minute", Amount: 1}}
 			preview.Options = append(preview.Options, "Spend one uninterrupted minute studying the observed sigil; no spell or component is used.")
@@ -3417,7 +3471,10 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 	case srd521.IsRitualChoice(choice):
 		preview.Costs = []ActionCost{}
 		preview.Options = append(preview.Options, "Ritual: no spell slot; casting takes its normal time plus 10 minutes, a Magic action on each turn while concentrating, confirmed uninterrupted, and ends current concentration.")
-	case spell.ID == srd521.PlantGrowthSpell && choice == srd521.PlantEnrichment:
+	case spell.Wished && spell.ID == srd521.HeroesFeastSpell:
+		preview.Costs = []ActionCost{{ResourceID: "campaign-minute", Amount: srd521.HeroesFeastMeal / 60}}
+		preview.Options = append(preview.Options, "Confirm the hour the guests eat.")
+	case !spell.Wished && spell.ID == srd521.PlantGrowthSpell && choice == srd521.PlantEnrichment:
 		preview.Costs = []ActionCost{{ResourceID: "campaign-minute", Amount: srd521.EnrichmentCastSeconds / 60}}
 		preview.Options = append(preview.Options, "Confirm eight uninterrupted hours of casting; it ends current concentration.")
 	case spell.Casting == srd521.CastingEightHours:

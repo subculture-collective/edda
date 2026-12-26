@@ -46,6 +46,18 @@ func readCastScroll(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domai
 	return scroll, nil
 }
 
+// readItemCasting is readCastScroll for Bless and Light, which have castings of their own.
+// The caster's own Wish has no scroll to read, so it returns none and expends the slot.
+func readItemCasting(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, build *srd521.Build, sheet *srd521.CharacterSheet, encounter *combat.Encounter, item *game.ItemCast, dice srd521.Dice) (*srd521.ScrollReceipt, error) {
+	if !item.Own() {
+		return readCastScroll(ctx, tx, campaign, pc, sheet, encounter, item, dice)
+	}
+	if err := srd521.PayWish(build, sheet, item.Casting); err != nil {
+		return nil, ErrActionRefresh
+	}
+	return nil, nil
+}
+
 // useSpellItem takes what a casting costs from its item, which its last charge
 // can destroy.
 func useSpellItem(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, item *game.ItemCast, dice srd521.Dice) (*srd521.SpellItemUse, error) {
@@ -116,7 +128,28 @@ func castReaction(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 	if err := srd521.RecallSpellSlot(build, sheet, r, dice); err != nil {
 		return nil, "", false, err
 	}
-	return r, with, true, saveCaster(ctx, tx, campaign, pc.ID, build, pc.HP)
+	if err := saveCaster(ctx, tx, campaign, pc.ID, build, pc.HP); err != nil {
+		return nil, "", false, err
+	}
+	spell, _ := srd521.CohortSpellByID(r.Spell)
+	cost, said, err := strain(ctx, tx, campaign, pc, encounter, request.ActionID, []int{max(slot, spell.Level)}, dice)
+	if err == nil && cost != nil {
+		r.StressDamage = cost
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: pc.ID.String(), Target: wishStress, Outcome: said})
+	}
+	return r, with, true, err
+}
+
+// reactionNote is what a Reaction spell says besides its effect: the check of the scroll it
+// was read from, and what the stress of Wish cost its caster.
+func reactionNote(r *srd521.CohortCastReceipt) string {
+	note := scrollChecked(r.Scroll)
+	for _, result := range r.Results {
+		if result.Target == wishStress {
+			note += " " + result.Target + " " + result.Outcome
+		}
+	}
+	return note
 }
 
 // scrollChecked is what a receipt says about the check a reading passed, or "".
@@ -130,8 +163,18 @@ func scrollChecked(scroll *srd521.ScrollReceipt) string {
 // failedScroll reports a cast whose Spell Scroll failed its reading check, so no
 // spell was cast.
 func failedScroll(receipt any) bool {
-	r, ok := receipt.(*srd521.CohortCastReceipt)
-	return ok && r != nil && r.Scroll != nil && !r.Scroll.Cast
+	var scroll *srd521.ScrollReceipt
+	switch r := receipt.(type) {
+	case *srd521.CohortCastReceipt:
+		if r != nil {
+			scroll = r.Scroll
+		}
+	case *srd521.LightReceipt:
+		if r != nil {
+			scroll = r.Scroll
+		}
+	}
+	return scroll != nil && !scroll.Cast
 }
 
 // componentConsumed is the note a result carries when the cast used up a costly

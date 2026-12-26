@@ -127,10 +127,8 @@ See [Channel Divinity](channel-divinity.md).
 ## Not covered
 
 - #578 Life Domain spells as an item (waits for #621).
-- #577 Greater Divine Intervention and the Wish lock of #575: Wish does not exist
-  here, so Divine Intervention is never locked for 2d4 Long Rests. The printed
-  stress numbers of Wish (#591) are rules only in `wish_stress.go`, separate from
-  this lock, and nothing calls them yet.
+- #577 Greater Divine Intervention and the Wish lock of #575: Divine Intervention can't cast
+  [Wish](spell-cohort.md#wish) yet, so it is never locked for 2d4 Long Rests.
 - Divine Intervention casts no spell with a costly or consumed Material
   component (Revivify, Greater Restoration, Raise Dead, Continual Flame) and none
   that needs a choice (Guidance, Lesser Restoration, Locate Object).

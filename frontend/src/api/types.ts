@@ -117,6 +117,8 @@ export interface Spellcasting {
  spells: ListedSpell[];
 }
 export interface ListedSpell { granted_action?: boolean; playable?: boolean; id: string; label: string; known: boolean; prepared: boolean; components: string[]; components_available: boolean; slot_levels: number[]; source_id: string; choices?: { id: string; label: string; slotless?: boolean }[]; choice_required?: boolean }
+/** What a Wish can duplicate: a spell-cast action names the spell and item_id. */
+export interface WishSpells { item_id: string; spells: ListedSpell[] }
 // One saved spell cohort cast. The server words every outcome.
 export interface CohortCastReceipt {
   rules_version: string; kind: string; spell: string; label: string; choice?: string; slot_level: number;

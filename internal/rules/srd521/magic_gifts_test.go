@@ -27,6 +27,7 @@ func TestMagicGiftNamed(t *testing.T) {
 		"Scroll of True Strike":         {"Spell Scroll of True Strike", "common", 1, ""},
 		"Scroll of Counterspell":        {"Spell Scroll of Counterspell", "uncommon", 1, ""},
 		"Finger of Death Spell Scroll":  {"Spell Scroll of Finger of Death", "very rare", 11, ""},
+		"Spell Scroll of Wish":          {"Spell Scroll of Wish", "legendary", 17, ""},
 		"the Cloak of Protection":       {"Cloak of Protection", "uncommon", 1, ""},
 		"Wand of Magic Missiles":        {"Wand of Magic Missiles", "uncommon", 1, ""},
 	} {
@@ -48,7 +49,6 @@ func TestMagicGiftNamed(t *testing.T) {
 		"Belt of Giant Strength":      "name the giant",
 		"Weapon, +1":                  "made from",
 		"Spell Scroll":                "name the scroll's spell",
-		"Spell Scroll of Wish":        "doesn't play a scroll of Wish",
 		"Amulet of the Planes":        "doesn't play",
 		"+1 Arrows":                   "",
 		"Longsword":                   "",

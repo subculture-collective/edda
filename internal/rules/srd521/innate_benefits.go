@@ -69,7 +69,9 @@ func SpellsPassHalfCover(sheet *CharacterSheet) bool { return sheet.pastHalfCove
 // withInnateAdvantage adds Innate Sorcery's Advantage to a spell attack's
 // facts while it is active, once. The caller's slice is not changed.
 func withInnateAdvantage(sheet *CharacterSheet, facts IncomingAttack) IncomingAttack {
-	if !InnateSorceryActive(sheet) || sheet.Spellcasting.Item != nil || slices.Contains(facts.Advantage, InnateSorceryAdvantage) {
+	// A spell that the caster's own Wish duplicates is still theirs.
+	item := sheet.Spellcasting.Item
+	if !InnateSorceryActive(sheet) || item != nil && item.PaidSlot == 0 || slices.Contains(facts.Advantage, InnateSorceryAdvantage) {
 		return facts
 	}
 	facts.Advantage = append(slices.Clone(facts.Advantage), InnateSorceryAdvantage)

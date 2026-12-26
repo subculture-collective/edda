@@ -385,9 +385,9 @@ func (r *CohortCastReceipt) power() *PowerReceipt {
 }
 
 // IgnoresResistance reports damage that Resistance and Immunity don't touch:
-// Overchannel's to its caster.
+// Overchannel's to its caster, and a spell's under the stress of Wish.
 func IgnoresResistance(source string) bool {
-	return strings.HasPrefix(source, OverchannelDamagePrefix)
+	return strings.HasPrefix(source, OverchannelDamagePrefix) || strings.HasPrefix(source, WishStressPrefix)
 }
 
 // OverchannelPreview says what using Overchannel on a cast with slot does.

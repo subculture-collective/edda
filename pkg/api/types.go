@@ -226,6 +226,14 @@ type ItemResponse struct {
 	MagicItem *MagicItemResponse `json:"magic_item,omitempty"`
 }
 
+// WishSpellsResponse lists the spells that a Wish can duplicate: a spell-cast action
+// whose entry_id names the spell and whose item_id is ItemID. It lists none for a
+// character without that Wish.
+type WishSpellsResponse struct {
+	ItemID string         `json:"item_id"`
+	Spells []srd521.Spell `json:"spells"`
+}
+
 // MagicItemResponse says what a magic item does and how it is used, so clients
 // need no list of items of their own.
 type MagicItemResponse struct {

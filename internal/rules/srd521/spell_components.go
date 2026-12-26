@@ -241,6 +241,15 @@ func componentNamed(name string) (listing EquipmentListing, found bool, err erro
 	return c.listing(gp), true, nil
 }
 
+// ComponentWorthReason says why a name of a priced spell component states a worth that the
+// component can't have, or "" for every other name.
+func ComponentWorthReason(name string) string {
+	if _, found, err := componentNamed(name); found && err != nil {
+		return strings.TrimPrefix(err.Error(), ErrNoEquipmentListing.Error()+": ")
+	}
+	return ""
+}
+
 // componentLine says which priced components the character's spells need, by the
 // names they are sold and given under.
 func componentLine(casting *Spellcasting) string {

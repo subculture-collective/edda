@@ -336,8 +336,11 @@ func prepareLight(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	p.Options = []string{option}
 	p.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
 	if fromItem {
-		p.Options = []string{scrollNote(sheet, *result.Scroll.Scroll), option}
-		p.Costs = append(p.Costs, ActionCost{ResourceID: "item:" + intent.ItemID.String(), Amount: 1})
+		p.Options = []string{result.Scroll.itemNote(sheet, srd521.CohortSpell{Label: "Light"}), option}
+		p.Costs = append(p.Costs, result.Scroll.cost()...)
+	}
+	if note := strainNote(pc.Stats, result.CastLevels(intent)); note != "" {
+		p.Options = append(p.Options, note)
 	}
 	p.SourceIDs = append(p.SourceIDs, source)
 	p.Available, p.Reason = true, ""

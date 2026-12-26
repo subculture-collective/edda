@@ -14,13 +14,13 @@
  "counts": {
   "records": {
    "supported": 319,
-   "unavailable": 1,
-   "partial": 19
+   "unavailable": 0,
+   "partial": 20
   },
   "mechanic_keys": {
-   "unavailable": 5,
+   "unavailable": 0,
    "supported": 1048,
-   "partial": 67
+   "partial": 72
   }
  },
  "deduplication": {
@@ -11825,24 +11825,95 @@
     "penalty.wish-stress",
     "ruling.wish-gm"
    ],
-   "status": "unavailable",
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/wish.go:wishChoices",
+     "internal/rules/srd521/wish.go:WishedResistance",
+     "internal/rules/srd521/wish.go:wishAsks",
+     "internal/rules/srd521/wish.go:WishOutcomes",
+     "internal/rules/srd521/wish.go:WishDuplicates",
+     "internal/rules/srd521/wish.go:WishedSpells",
+     "internal/rules/srd521/wish.go:WishCasting",
+     "internal/rules/srd521/wish.go:PayWish",
+     "internal/rules/srd521/wish.go:spendCastSlot",
+     "internal/rules/srd521/wish.go:CohortCastReceipt.Wished",
+     "internal/rules/srd521/wish_stress.go:RollWishStress",
+     "internal/rules/srd521/wish_stress.go:WishStressDamage",
+     "internal/rules/srd521/wish_stress.go:WishStress.On",
+     "internal/rules/srd521/wish_stress.go:WishStress.AfterLightRest",
+     "internal/rules/srd521/wish_stress.go:WishStress.at",
+     "internal/rules/srd521/wish_stress.go:WishStress.AfterLongRest",
+     "internal/rules/srd521/wish_stress.go:WishStress.Kept",
+     "internal/rules/srd521/wish_stress.go:WishStress.Weakened",
+     "internal/rules/srd521/wish_stress.go:WishStrength",
+     "internal/rules/srd521/wish_stress.go:DecodeWishStress",
+     "internal/rules/srd521/wish_stress.go:applyWishStress",
+     "internal/rules/srd521/wish_stress.go:WishStress.Text",
+     "internal/rules/srd521/wish_stress.go:AddWishRest",
+     "internal/game/wish.go:ItemCast.Own",
+     "internal/game/wish.go:readWishCast",
+     "internal/game/wish.go:wishReason",
+     "internal/game/wish.go:castsByWish",
+     "internal/game/wish.go:WishSpells",
+     "internal/game/wish.go:prepareWish",
+     "internal/game/wish.go:WishReaches",
+     "internal/game/wish.go:wishRules",
+     "internal/game/wish.go:wishRuling.valid",
+     "internal/game/wish.go:wishOutcome",
+     "internal/game/wish.go:wishField",
+     "internal/game/wish.go:wishAnswers",
+     "internal/game/wish.go:NewWishedObject",
+     "internal/game/wish.go:StoryPlan.wishNote",
+     "internal/game/wish.go:StoryPlan.WishedItem",
+     "internal/game/wish.go:StoryPlan.WishTurnsOut",
+     "internal/game/wish.go:wishStressLine",
+     "internal/game/wish.go:strainNote",
+     "internal/engine/wish.go:confirmWish",
+     "internal/engine/wish.go:lowerFirst",
+     "internal/engine/wish.go:saveWishStress",
+     "internal/engine/wish.go:wishObject",
+     "internal/engine/wish.go:wishHealth",
+     "internal/engine/wish.go:conditionsEnded",
+     "internal/engine/wish.go:restoreCharacter",
+     "internal/engine/wish.go:restoreCreature",
+     "internal/engine/wish.go:strain",
+     "internal/engine/wish.go:recoverWishStress",
+     "internal/handlers/wish_spells.go:CharacterHandlers.GetWishSpells"
+    ],
+    "tests": [
+     "internal/rules/srd521/wish_test.go:TestWishDuplicatesEverySpellOfLevelEightOrLower",
+     "internal/rules/srd521/wish_test.go:TestWishPaysForEveryDuplicate",
+     "internal/rules/srd521/wish_test.go:TestWishUses",
+     "internal/rules/srd521/wish_stress_test.go:TestWishStressNumbers",
+     "internal/rules/srd521/wish_stress_test.go:TestWishStressDamagePerSpellLevel",
+     "internal/rules/srd521/wish_stress_test.go:TestWishStressRestAndStrength",
+     "internal/rules/srd521/wish_stress_test.go:TestWishStressIsReadFromStats",
+     "internal/rules/srd521/wish_stress_test.go:TestWishStressMatchesTheSourceRecord"
+    ],
+    "integration": [
+     "internal/handlers/wish_integration_test.go:TestIntegrationWishDuplicatesSpells",
+     "internal/handlers/wish_integration_test.go:TestIntegrationWishDuplicatesSpellsInAFight",
+     "internal/handlers/wish_integration_test.go:TestIntegrationWishMakesAnObject",
+     "internal/handlers/wish_integration_test.go:TestIntegrationWishReshapesReality",
+     "internal/handlers/wish_integration_test.go:TestIntegrationWishHeals",
+     "internal/handlers/wish_integration_test.go:TestIntegrationWishHealsInAFight",
+     "internal/handlers/wish_integration_test.go:TestIntegrationWishGrantsResistance",
+     "internal/handlers/wish_integration_test.go:TestIntegrationWishStress",
+     "internal/handlers/wish_integration_test.go:TestIntegrationWishIsLost",
+     "internal/handlers/wish_integration_test.go:TestIntegrationWishFromAScroll",
+     "internal/handlers/wish_integration_test.go:TestIntegrationWishDuplicatesBlessAndLight",
+     "internal/handlers/wish_integration_test.go:TestIntegrationWishRefusals",
+     "internal/handlers/wish_integration_test.go:TestIntegrationStorytellerAnswersAWish",
+     "internal/handlers/wish_integration_test.go:TestIntegrationClientsListWishes"
+    ]
+   },
+   "status": "partial",
+   "gaps": [
+    "Spell Immunity, Sudden Learning (replacing a feat) and Roll Redo are not played.",
+    "A duplicate is cast at the level of its own spell, never higher."
+   ],
    "owners": [
-    {
-     "issue": 583,
-     "tracker": 2159
-    },
-    {
-     "issue": 584,
-     "tracker": 2159
-    },
-    {
-     "issue": 585,
-     "tracker": 2159
-    },
-    {
-     "issue": 586,
-     "tracker": 2159
-    },
     {
      "issue": 587,
      "tracker": 2159
@@ -11853,14 +11924,6 @@
     },
     {
      "issue": 589,
-     "tracker": 2159
-    },
-    {
-     "issue": 590,
-     "tracker": 2159
-    },
-    {
-     "issue": 591,
      "tracker": 2159
     }
    ],
@@ -15538,20 +15601,14 @@
    "owners": []
   },
   "damage.wish-stress": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "wish"
    ],
    "owners": [
-    583,
-    584,
-    585,
-    586,
     587,
     588,
-    589,
-    590,
-    591
+    589
    ]
   },
   "death.cord-cut": {
@@ -17657,20 +17714,14 @@
    "owners": []
   },
   "penalty.wish-stress": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "wish"
    ],
    "owners": [
-    583,
-    584,
-    585,
-    586,
     587,
     588,
-    589,
-    590,
-    591
+    589
    ]
   },
   "perception.illusory-script-truesight": {
@@ -18229,20 +18280,14 @@
    "owners": []
   },
   "ruling.wish-gm": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "wish"
    ],
    "owners": [
-    583,
-    584,
-    585,
-    586,
     587,
     588,
-    589,
-    590,
-    591
+    589
    ]
   },
   "save-penalty.contagion-chosen-ability": {
@@ -20497,37 +20542,25 @@
    "owners": []
   },
   "utility.wish-alternative-effect": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "wish"
    ],
    "owners": [
-    583,
-    584,
-    585,
-    586,
     587,
     588,
-    589,
-    590,
-    591
+    589
    ]
   },
   "utility.wish-duplicate-spell": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "wish"
    ],
    "owners": [
-    583,
-    584,
-    585,
-    586,
     587,
     588,
-    589,
-    590,
-    591
+    589
    ]
   },
   "variant.magic-circle-reverse": {

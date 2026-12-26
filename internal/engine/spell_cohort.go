@@ -31,11 +31,11 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	}
 	srd521.BindWizardCasting(&envelope.Build, sheet)
 	// A scroll is read first: a failed check uses it up and casts nothing. A
-	// charged item pays its charges.
+	// charged item pays its charges, and the caster's own Wish its spell slot below.
 	var scroll *srd521.ScrollReceipt
 	var charges *srd521.SpellItemUse
 	var item *srd521.ItemCasting
-	if plan.Item != nil && plan.Item.Casting.Contingent {
+	if plan.Item != nil && (plan.Item.Casting.Contingent || plan.Item.Own()) {
 		item = plan.Item.Casting
 	} else if plan.Item.Charged() {
 		var err error
@@ -680,6 +680,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		}
 	case spell.ID == srd521.DreamSpell && !srd521.StoryUse(plan.Choice):
 		if err := confirmDream(ctx, tx, campaignID, pc, plan, encounter, request.ActionID, r, srd521.SpellSaveDC(sheet), dice); err != nil {
+			return nil, err
+		}
+	case spell.ID == srd521.WishSpell:
+		if err := confirmWish(ctx, tx, campaignID, pc, plan, targets, encounter, casting, request.ActionID, r, dice); err != nil {
 			return nil, err
 		}
 	case plan.Story != nil && plan.Story.Lift != nil:
@@ -1422,6 +1426,14 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			return nil, err
 		}
 	}
+	cost, said, err := strain(ctx, tx, campaignID, pc, encounter, request.ActionID, prepared.CastLevels(request.Intent), dice)
+	if err != nil {
+		return nil, err
+	}
+	if cost != nil {
+		r.StressDamage = cost
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: pc.ID.String(), Target: wishStress, Outcome: said})
+	}
 	if m := plan.Metamagic; m != nil {
 		if err := chargeSeeking(ctx, tx, campaignID, pc, m, r); err != nil {
 			return nil, err
@@ -1633,6 +1645,13 @@ func healSpellRecipients(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	return nil
 }
 
+// duplicates reports an entry, <spell>[:option], that names a spell a Wish can duplicate
+// and not one of the Wish's own uses.
+func duplicates(entry string) bool {
+	spell, _, _ := strings.Cut(entry, ":")
+	return srd521.WishDuplicates(spell)
+}
+
 // PreviewSpellCohort prepares a spell cohort cast for the acting character for
 // the TUI. Targets stay a separate explicit selection.
 func (e *Engine) PreviewSpellCohort(ctx context.Context, campaignID uuid.UUID, entry string, slot int) (*game.ActionPreview, error) {
@@ -1652,7 +1671,11 @@ func (e *Engine) PreviewSpellCohort(ctx context.Context, campaignID uuid.UUID, e
 			return nil, err
 		}
 		if len(spells) > 0 {
-			prepared, err := e.previewActorAction(ctx, campaignID, game.ActionIntent{Kind: srd521.SpellCast, EntryID: spells[0].ID + options, ItemID: id})
+			entry := spells[0].ID + options
+			if spells[0].ID == srd521.WishSpell && duplicates(strings.TrimPrefix(options, ":")) {
+				entry = options[1:]
+			}
+			prepared, err := e.previewActorAction(ctx, campaignID, game.ActionIntent{Kind: srd521.SpellCast, EntryID: entry, ItemID: id})
 			if err != nil {
 				return nil, err
 			}
@@ -1662,6 +1685,17 @@ func (e *Engine) PreviewSpellCohort(ctx context.Context, campaignID uuid.UUID, e
 			return nil, ErrActionRefresh
 		}
 		prepared, err := e.previewActorAction(ctx, campaignID, game.ActionIntent{Kind: srd521.ItemUse, EntryID: scroll})
+		if err != nil {
+			return nil, err
+		}
+		return prepared.Preview, nil
+	}
+	if spell, ok := strings.CutPrefix(entry, srd521.WishSpell+":"); ok && duplicates(spell) {
+		// The caster's own Wish duplicates a spell: wish:<spell>[:option].
+		if slot != 0 && slot != srd521.WishLevel {
+			return nil, ErrActionRefresh
+		}
+		prepared, err := e.previewActorAction(ctx, campaignID, game.ActionIntent{Kind: srd521.SpellCast, EntryID: spell, ItemID: game.WishSource})
 		if err != nil {
 			return nil, err
 		}

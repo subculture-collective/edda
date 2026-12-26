@@ -211,7 +211,8 @@ func TestIntegrationScrollUseReasons(t *testing.T) {
 	}
 	f.refused(use(scroll), "Choose Detect Magic among your spells to cast it from this scroll.")
 	f.refused(use(f.item("Unknown scroll", `{"srd521_id":"spell-scroll","srd521_scroll":{"spell":"light"}}`, false)), "spell and level are not known")
-	f.refused(use(f.item("Spell Scroll (Wish)", `{"srd521_id":"spell-scroll","srd521_scroll":{"spell":"wish","level":9}}`, false)), "does not play")
+	f.refused(use(f.item("Spell Scroll (Wish)", `{"srd521_id":"spell-scroll","srd521_scroll":{"spell":"wish","level":9}}`, false)), "Choose Wish among your spells to cast it from this scroll.")
+	f.refused(use(f.item("Spell Scroll (Chronal Shift)", `{"srd521_id":"spell-scroll","srd521_scroll":{"spell":"chronal-shift","level":9}}`, false)), "does not play")
 	// A Rogue that is not a Thief has no spell list.
 	g := newThiefTable(t, 13, false)
 	g.refused(use(g.item("Spell Scroll (Detect Magic)", detect, false)), "class's spell list")

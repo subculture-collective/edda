@@ -1,7 +1,7 @@
 import { apiFetch, apiFetchVoid } from './client';
 import { buildCampaignPath } from './routes';
 import { coinParameter } from '../lib/coins';
-import type { ActionIntent, ActionPreview, CharacterAbility, CharacterRenameRequest, CharacterResponse, FeatResponse, ItemResponse, SkillResponse } from './types';
+import type { ActionIntent, ActionPreview, CharacterAbility, CharacterRenameRequest, CharacterResponse, FeatResponse, ItemResponse, SkillResponse, WishSpells } from './types';
 
 function buildCharacterPath(campaignId: string, suffix?: 'inventory' | 'abilities' | 'feats' | 'skills'): string {
   return suffix ? buildCampaignPath(campaignId, 'character', suffix) : buildCampaignPath(campaignId, 'character');
@@ -17,6 +17,12 @@ export function renameCampaignCharacter(campaignId: string, rename: CharacterRen
 
 export function getCampaignCharacterInventory(campaignId: string): Promise<ItemResponse[]> {
   return apiFetch<ItemResponse[]>(buildCharacterPath(campaignId, 'inventory'));
+}
+
+/** The spells that the character's own Wish can duplicate, or the one on this scroll. */
+export function getWishSpells(campaignId: string, actorId: string, scroll?: string): Promise<WishSpells> {
+  const params = new URLSearchParams({ actor_id: actorId, ...(scroll ? { item_id: scroll } : {}) });
+  return apiFetch<WishSpells>(`${buildCampaignPath(campaignId, 'character', 'wish-spells')}?${params}`);
 }
 
 export function getCampaignCharacterAbilities(campaignId: string): Promise<CharacterAbility[]> {

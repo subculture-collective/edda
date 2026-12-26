@@ -2146,7 +2146,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		var scroll *srd521.ScrollReceipt
 		if prepared.Scroll != nil {
 			srd521.BindWizardCasting(&envelope.Build, sheet)
-			if scroll, err = readCastScroll(ctx, tx, campaignID, pc, sheet, encounter, prepared.Scroll, dice); err != nil {
+			if scroll, err = readItemCasting(ctx, tx, campaignID, pc, &envelope.Build, sheet, encounter, prepared.Scroll, dice); err != nil {
 				return nil, err
 			}
 			cast.SlotLevel, cast.Item = prepared.Scroll.Casting.Level, prepared.Scroll.Casting
@@ -2166,7 +2166,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			effect.Reason += scrollChecked(scroll)
 			receipt, tool, label = effect, "srd_effect", "Bless"
 			narrative = fmt.Sprintf("%s Slots %d to %d.", effect.Reason, effect.SlotsBefore, effect.SlotsAfter)
-			if scroll != nil {
+			if prepared.Scroll != nil {
 				narrative = effect.Reason
 			}
 		}
@@ -2693,6 +2693,16 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		if _, ok := srd521.GlibnessKept(check); ok && game.ReadGlibness(pc.Stats, prepared.Clock) != nil {
 			narrative += " Glibness: choose to keep or replace this roll before another action."
+		}
+	}
+	// A cohort cast pays this with its other costs.
+	if !prepared.IsCohortCast() && !failedScroll(receipt) {
+		cost, said, err := strain(ctx, tx, campaignID, pc, encounter, request.ActionID, prepared.CastLevels(request.Intent), dice)
+		if err != nil {
+			return nil, err
+		}
+		if cost != nil {
+			narrative += " " + wishStress + " " + said
 		}
 	}
 	// A pending Cure Wounds spends time now but records its cast on resolution.

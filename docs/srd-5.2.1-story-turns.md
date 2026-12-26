@@ -642,6 +642,35 @@ bodies stay behind, asleep and safe from hunger, thirst and age.
 
 The rules are in [the spell notes](spell-cohort.md#astral-projection).
 
+## A Wish
+
+Wish is the mightiest spell there is. Its safest use is to **duplicate another spell** of level
+8 or lower:
+
+1. Choose Wish, then the spell under **Spell to duplicate**. In the terminal, use
+   `/spell wish:<spell>`.
+2. Answer what the spell asks, as if you cast it yourself. You need none of its components, and
+   it takes a single action.
+
+It can also do something greater. Leave **Spell to duplicate** empty and choose one:
+
+- **An object.** Say what you want, up to 25,000 GP and without magic, and **ask the
+  storyteller**. If you can carry it, it goes into your inventory.
+- **Instant Health.** You and up to 20 creatures you see have all their Hit Points again. Their
+  curses, Exhaustion and everything else that Greater Restoration can end are gone.
+- **Resistance.** Up to 10 creatures you see resist one kind of damage from now on.
+- **Something else.** Put your wish into words and **ask the storyteller**. The greater it is,
+  the likelier it goes wrong. You learn how it turned out only when you have cast it.
+
+Each of these puts you under stress:
+
+- Until you finish a Long Rest, every spell you cast hurts you: 1d10 Necrotic damage for each of
+  its levels, whatever protects you.
+- Your Strength is 3 for 2d4 days. **Rest for a day** takes 2 days off that.
+- One time in three you can never cast Wish again.
+
+The rules are in [the spell notes](spell-cohort.md#wish).
+
 ## Another shape
 
 Polymorph turns you, a companion or a foe into a Beast for up to an hour, while you

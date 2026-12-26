@@ -241,7 +241,7 @@ func confirmHellishRebuke(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, 
 	name := actorName(encounter, attacker)
 	outcome := fmt.Sprintf("%s: takes %d fire damage", saveWord(ok, "dexterity"), taken) + srd521.ResistanceNote(resisted)
 	r.Results = append(r.Results, srd521.CohortResult{TargetID: attacker.String(), Target: name, Outcome: outcome})
-	text := fmt.Sprintf("Hellish Rebuke (%s, Reaction):%s %s %s (%s).", with, scrollChecked(r.Scroll), name, outcome, joinFaces(rolls))
+	text := fmt.Sprintf("Hellish Rebuke (%s, Reaction):%s %s %s (%s).", with, reactionNote(r), name, outcome, joinFaces(rolls))
 	return r, text, next, nil
 }
 
