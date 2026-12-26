@@ -56,7 +56,8 @@ The forms cover:
   spell needs besides, such as what holds a Web, who stands by the hot side
   of a Wall of Fire or how high a Tsunami rises;
 - which metal object Heat Metal heats, and who touches it;
-- whom a Spiritual Weapon can reach once anyone has moved;
+- whom a Spiritual Weapon, a Conjure Fey spirit or an Arcane Sword can reach once
+  anyone has moved;
 - the space Misty Step, Blink Steps and Cloud's Jaunt teleport to, with its
   distance from each creature in a fight;
 - who stands near enough for Mass Cure Wounds, Chain Lightning and Chromatic Orb;

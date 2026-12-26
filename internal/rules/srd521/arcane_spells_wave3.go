@@ -167,7 +167,7 @@ func arcaneWave3Choices(id string) []SpellChoice {
 			{ID: MageHandControl, Label: "Use the hand again (Magic action)", Slotless: true},
 		}
 	case ArcaneSwordSpell:
-		return []SpellChoice{{ID: ArcaneSwordRepeat, Label: "Move and attack again (Bonus Action; no slot)", Slotless: true}}
+		return []SpellChoice{{ID: CohortRepeat, Label: "Move the sword up to 30 feet and attack again (Bonus Action; no slot)", Slotless: true}}
 	case HallucinatoryTerrainSpell:
 		return []SpellChoice{{ID: HallucinatoryWitness, Label: "Read a known witness’s authorized terrain impressions (no action or slot)", Slotless: true}}
 	case TeleportCircleSpell:

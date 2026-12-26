@@ -11,7 +11,7 @@ import (
 func init() {
 	cohortRules[srd521.ConjureCelestialSpell] = "A pillar of light fills a 10-foot-radius, 40-foot-high Cylinder at a ruled point within 90 feet with Bright Light while you concentrate, up to 10 minutes. Choose for each creature in it that you can see: the Healing Light restores 4d12 Hit Points plus your spellcasting ability modifier, and against the Searing Light it makes a Dexterity saving throw, taking 6d12 Radiant damage, or half on a success. Both gain 1d12 for each slot level above 7. A light shines on a creature again when it enters the Cylinder, when the Cylinder moves onto it or when it ends its turn there, once per turn. When you move on your turn, you can also move the Cylinder up to 30 feet with conjure-celestial:move-pillar."
 	cohortRules[srd521.ConjureFeySpell] = "A Medium spirit in the shape of a Fey creature of your choice appears within 60 feet while you concentrate, up to 10 minutes, and makes one melee spell attack against a creature within 5 feet of it: 3d12 Psychic damage plus your spellcasting ability modifier, and 1d12 more for each slot level above 6. A creature that it hits is Frightened of you and the spirit until the start of your next turn. On your later turns, conjure-fey:repeat teleports the spirit up to 30 feet as a Bonus Action and attacks again. The spirit isn't a creature of the fight: nothing can attack it."
-	cohortEncounterSpells = append(cohortEncounterSpells, srd521.ConjureCelestialSpell, srd521.ConjureFeySpell)
+	cohortEncounterSpells = append(cohortEncounterSpells, srd521.ConjureCelestialSpell, srd521.ConjureFeySpell, srd521.ArcaneSwordSpell)
 }
 
 // usedLater refuses to use a spell again on the turn of its cast, or returns "".

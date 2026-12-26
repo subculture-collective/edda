@@ -713,7 +713,7 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	}
 	preciseHunter(&facts, &sources, sheet, t.ID, now)
 	slot := r.SlotLevel
-	if plan.Choice == srd521.CohortRepeat || plan.Choice == srd521.ArcaneSwordRepeat || srd521.HandLater(plan.Choice) {
+	if plan.Choice == srd521.CohortRepeat || srd521.HandLater(plan.Choice) {
 		slot = plan.RepeatSlot
 	}
 	attack, err := srd521.ResolveChoiceSpellAttack(sheet, spell, plan.Level, slot, damageType, ac, facts, dice)

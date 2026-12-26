@@ -77,7 +77,7 @@ func mistDirects(spell srd521.CohortSpell, choice string) bool {
 		return true // stepping or being thrown out of stone
 	}
 	_, attack := srd521.AttacksWith(spell.ID, choice)
-	return !attack && !spell.NeedsComponents(choice) && !srd521.IsItemPower(spell.ID) && choice != srd521.FlameAttack && choice != srd521.ArcaneSwordRepeat
+	return !attack && !spell.NeedsComponents(choice) && !srd521.IsItemPower(spell.ID) && choice != srd521.FlameAttack
 }
 
 // prepareEndGaseousForm previews a target's own way out of the mist: a Magic

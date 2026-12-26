@@ -1188,14 +1188,14 @@
    "evidence": {
     "code": [
      "internal/rules/srd521/arcane_sword.go:ArcaneSwordSpell",
-     "internal/game/arcane_sword.go:prepareArcaneSword"
+     "internal/game/list_spells.go:prepareStriker"
     ],
     "tests": [
      "internal/rules/srd521/knock_out_test.go:TestKnockOutOnSpellEntries"
     ],
     "integration": [
-     "internal/handlers/arcane_sword_integration_test.go:TestIntegrationArcaneSwordCreatedAttack",
-     "internal/handlers/arcane_sword_integration_test.go:TestIntegrationArcaneSword34RepeatedMove"
+     "internal/handlers/conjured_spirits_integration_test.go:TestIntegrationArcaneSword",
+     "internal/handlers/conjured_spirits_integration_test.go:TestIntegrationArcaneSwordOutsideAFight"
     ]
    },
    "status": "supported",

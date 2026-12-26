@@ -293,7 +293,7 @@ func endsInvisibility(intent game.ActionIntent) bool {
 		if srd521.IsItemPower(spell.ID) {
 			return false
 		}
-		return !ok || !srd521.FollowUp(choice) || choice == srd521.FlameAttack || choice == srd521.ArcaneSwordRepeat || choice == srd521.HandAgain+srd521.HandFist
+		return !ok || !srd521.FollowUp(choice) || choice == srd521.FlameAttack || choice == srd521.HandAgain+srd521.HandFist
 	}
 	return false
 }

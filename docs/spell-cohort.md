@@ -1207,6 +1207,15 @@ spellcasting ability modifier in Psychic damage, and 1d12 more for each slot lev
   feet and attacks again. Once anybody has moved, the storyteller says whom it can reach.
 - Heat Metal's Bonus Action waits for a later turn in the same way.
 
+**Arcane Sword** (level 7, Bard and Wizard) works the same way with a sword of force.
+The sword attacks a creature within 95 feet of the caster: 4d12 plus the spellcasting ability
+modifier in Force damage. A higher slot adds nothing. Outside a fight it attacks once, as it appears.
+
+- **`arcane-sword:repeat`** is a Bonus Action on a later turn that moves the sword up to 30 feet and
+  attacks again, the same creature or another.
+- The cast needs a miniature sword worth 250 GP that the caster owns. The spell doesn't use it up,
+  and the later attacks don't ask for it.
+
 **Conjure Celestial** (level 7, Cleric) is a pillar of light, a 10-foot-radius, 40-foot-high
 Cylinder within 90 feet, in a fight or outside one.
 

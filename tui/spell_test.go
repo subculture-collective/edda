@@ -1819,7 +1819,7 @@ func TestTUIArcaneSwordRepeatCancelConfirmAndRetry(t *testing.T) {
 			a = model.(App)
 		}
 	}
-	entry := srd521.ArcaneSwordSpell + ":" + srd521.ArcaneSwordRepeat
+	entry := srd521.ArcaneSwordSpell + ":" + srd521.CohortRepeat
 	command := "/spell " + entry + " 1"
 	send(command)
 	if a.spellRequest == nil || m.entry != entry || m.slot != 0 {

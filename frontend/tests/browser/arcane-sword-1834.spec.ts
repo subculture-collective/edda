@@ -1,11 +1,11 @@
 import { test, expect, signIn } from './fixtures';
 import { character } from '../fixtures/data';
 import fixture from '../fixtures/srd-check-sheet.json' with { type: 'json' };
-const entry='arcane-sword:move-and-attack';
+const entry='arcane-sword:repeat';
 for(const width of [1440,390]){
  test(`Arcane Sword repeat attack reconnect at ${width}px`,async({page,game})=>{
   await page.setViewportSize({width,height:844});
-  const spell={id:'arcane-sword',label:'Arcane Sword',known:true,prepared:true,playable:true,components:['verbal','somatic','material'],components_available:true,source_id:'spell',slot_levels:[7],choices:[{id:'move-and-attack',label:'Move and attack again',slotless:true}]};
+  const spell={id:'arcane-sword',label:'Arcane Sword',known:true,prepared:true,playable:true,components:['verbal','somatic','material'],components_available:true,source_id:'spell',slot_levels:[7],choices:[{id:'repeat',label:'Move the sword up to 30 feet and attack again',slotless:true}]};
   let saved:unknown=null;let posts=0;
   const reason='The spectral sword hits the guard for 17 Force damage.';
   await page.route('**/api/v1/campaigns/alpha/character',route=>route.fulfill({json:{...character(),rules_version:'srd-5.2.1',sheet:{...fixture.sheet,spellcasting:{ability:'charisma',modifier:{value:3,derivation:[]},spells:[spell]},resources:[],capabilities:[]}}}));
@@ -20,9 +20,9 @@ for(const width of [1440,390]){
    return route.abort('failed');
   });
   await signIn(page);await page.goto('/play/alpha');await page.getByRole('tab',{name:'Character',exact:true}).click();
-  const menu=page.getByLabel('Character action');await menu.selectOption('spell-cast:arcane-sword');await page.getByLabel('Spell option').selectOption('move-and-attack');await page.getByRole('button',{name:'Preview action',exact:true}).click();
+  const menu=page.getByLabel('Character action');await menu.selectOption('spell-cast:arcane-sword');await page.getByLabel('Spell option').selectOption('repeat');await page.getByRole('button',{name:'Preview action',exact:true}).click();
   await menu.selectOption('');await expect(page.getByRole('button',{name:'Confirm action',exact:true})).toHaveCount(0);expect(posts).toBe(0);
-  await menu.selectOption('spell-cast:arcane-sword');await page.getByLabel('Spell option').selectOption('move-and-attack');await page.getByRole('button',{name:'Preview action',exact:true}).click();
+  await menu.selectOption('spell-cast:arcane-sword');await page.getByLabel('Spell option').selectOption('repeat');await page.getByRole('button',{name:'Preview action',exact:true}).click();
   await page.getByLabel('Spell target').selectOption('guard');await page.getByRole('button',{name:'Confirm action',exact:true}).click();
   await expect(page.getByRole('alert')).toContainText('Could not confirm delivery');
   await page.reload();await page.getByRole('tab',{name:'Character',exact:true}).click();

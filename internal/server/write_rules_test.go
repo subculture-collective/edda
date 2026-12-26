@@ -75,7 +75,6 @@ var campaignWriteRules = map[string]handlers.WriteRule{
 	"PUT /character/mislead-operation":         handlers.AnyRulesWrite,
 	"PUT /character/silent-image":              handlers.AnyRulesWrite,
 	"PUT /character/silent-image-move":         handlers.AnyRulesWrite,
-	"PUT /character/arcane-sword":              handlers.AnyRulesWrite,
 	"PUT /character/cantrip-ruling":            handlers.AnyRulesWrite,
 	"PUT /character/alter-self":                handlers.AnyRulesWrite,
 	"PUT /character/arcane-eye":                handlers.AnyRulesWrite,

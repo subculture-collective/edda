@@ -205,8 +205,6 @@ type CohortPlan struct {
 	ArcaneEye           *ArcaneEyePlan
 	AlterSelfAppearance *srd521.AlterSelfAppearanceRuling
 	ArcaneHand          *HandPlan
-	ArcaneSword         *ArcaneSwordRuling
-	ArcaneSwordMark     *srd521.ArcaneSwordMark
 	Hallucinatory       *HallucinatoryPlan
 	DimensionDoor       *DimensionDoorPlan
 	CircleTeleport      *CircleTeleportPlan
@@ -1371,7 +1369,7 @@ func smiteTargets(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 // current distance.
 func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc domain.PlayerCharacter) {
 	p, plan := result.Preview, result.Cohort
-	if plan.Spell.ID == srd521.ArcaneSwordSpell || plan.ArcaneHand != nil || plan.Story != nil && plan.Story.Lift != nil {
+	if plan.ArcaneHand != nil || plan.Story != nil && plan.Story.Lift != nil {
 		return
 	}
 	if plan.FamiliarTouch != nil {
@@ -1595,7 +1593,7 @@ var cohortRules = map[string]string{
 	srd521.WeirdSpell:                     "A ruled 30-foot-radius Sphere within 120 feet, Concentration up to 1 minute. Each creature in it makes a Wisdom saving throw: 10d10 Psychic damage on a failure, half on a success. A creature that fails is also Frightened and saves again at the end of each of its turns: 5d10 Psychic damage on a failure, and a success ends the spell on it. Encounter only.",
 	srd521.ArcaneEyeSpell:                 "An invisible, invulnerable eye appears within 30 feet, Concentration up to 1 hour. It has Darkvision out to 30 feet and you receive what it sees, never sound. A Bonus Action moves it up to 30 feet along a route the GM has ruled. A solid barrier blocks it, but an opening 1 inch across does not.",
 	srd521.KnockSpell:                     "Choose a visible object within 60 feet. Open one mundane lock, bar or obstruction, or suppress Arcane Lock for 10 minutes. The knock is audible up to 300 feet from the target.",
-	srd521.ArcaneSwordSpell:               "A spectral sword hovers at an authorized point within 90 feet while you concentrate, up to 1 minute. Its first melee spell attack reaches 5 feet from the sword, for 4d12 plus your spellcasting modifier Force on a hit. Retain the 250+ GP miniature sword. On later encounter turns choose a visible destination within 30 feet of the sword and repeat its attack as a Bonus Action.",
+	srd521.ArcaneSwordSpell:               "A spectral sword appears within 90 feet while you concentrate, up to 1 minute, and makes one melee spell attack against a creature within 5 feet of it: 4d12 Force damage plus your spellcasting ability modifier. You keep the miniature sword worth 250+ GP. On your later turns, arcane-sword:repeat moves the sword up to 30 feet as a Bonus Action and attacks again. The sword isn't a creature of the fight: nothing can attack it.",
 	srd521.HallucinatoryTerrainSpell:      "In ten minutes, alter a known natural 150-foot cube within 300 feet to look, sound, and smell like another natural terrain for 24 hours. No tactile, travel, equipment, structure or creature changes. A creature in the cube is fooled only by what it can see, hear or smell.",
 	srd521.SendingSpell:                   "Send up to 25 words privately to a creature you have met or that a firsthand witness described. The recipient understands and can reply immediately. Different-plane delivery can fail (5%); you learn if it does.",
 	srd521.MessageSpell:                   "Send a staged private whisper to one authorized creature within 120 feet. Only that recipient hears it and can reply privately within one round.",
@@ -2097,8 +2095,6 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 		} else {
 			blocked, err = prepareDimensionDoor(ctx, database, campaign, pc, plan, now, lock)
 		}
-	case spell.ID == srd521.ArcaneSwordSpell:
-		blocked, err = prepareArcaneSword(ctx, database, campaign, pc, plan, now, lock)
 	case spell.ID == srd521.HallucinatoryTerrainSpell:
 		blocked, err = prepareHallucinatoryTerrain(ctx, database, campaign, pc, plan, now, lock)
 	case spell.ID == srd521.ResilientSphereSpell:
@@ -3052,9 +3048,6 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 	if plan.Clairvoyance != nil {
 		revision = append(revision, plan.Clairvoyance)
 	}
-	if plan.ArcaneSword != nil {
-		revision = append(revision, plan.ArcaneSword, plan.ArcaneSwordMark)
-	}
 	if plan.Hallucinatory != nil {
 		revision = append(revision, plan.Hallucinatory)
 	}
@@ -3466,7 +3459,7 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 				preview.Options = []string{"Use your action to shake the selected creature awake. Eyebite continues on other targets."}
 			}
 			preview.Costs = []ActionCost{{ResourceID: "action", Amount: 1}}
-		case srd521.DancingLightsMove, srd521.ArcaneSwordRepeat, srd521.CohortMove, srd521.CohortFamiliarSenses, srd521.CohortReinvoke, srd521.ClairvoyanceSwitch, srd521.ArcaneEyeMove, srd521.CompelAway, srd521.CompelToward, srd521.StoryCommand:
+		case srd521.DancingLightsMove, srd521.CohortMove, srd521.CohortFamiliarSenses, srd521.CohortReinvoke, srd521.ClairvoyanceSwitch, srd521.ArcaneEyeMove, srd521.CompelAway, srd521.CompelToward, srd521.StoryCommand:
 			preview.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}
 		case srd521.CohortFamiliarDismiss, srd521.CohortFamiliarDismissForever, srd521.CohortFamiliarReappear:
 			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}

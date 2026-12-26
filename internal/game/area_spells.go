@@ -833,7 +833,7 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 	sees := !conditions.Has(srd521.ConditionBlinded)
 	// A priced Material component the cast needs and doesn't use up must be
 	// among the caster's recorded items.
-	if need, ok := srd521.OwnedComponentOf(spell.ID); ok {
+	if need, ok := srd521.OwnedComponentOf(spell.ID); ok && spell.NeedsComponents(choice) {
 		if plan.Material, err = plan.costly(ctx, database, campaign.ID, pc.ID, need.ItemID, need.MinGP, lock); err != nil {
 			return "", err
 		}

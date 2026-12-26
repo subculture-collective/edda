@@ -40,7 +40,7 @@ func HealingLight(slot, modifier int, dice Dice) ([]int, int, error) {
 }
 
 // ConjuredStriker is something conjured that isn't a creature and strikes from beside its
-// target: a Spiritual Weapon or the spirit of Conjure Fey.
+// target: a Spiritual Weapon, an Arcane Sword or the spirit of Conjure Fey.
 type ConjuredStriker struct {
 	// Name is what the texts call it, Moves how it goes elsewhere, and Feet how far.
 	Name, Moves string
@@ -54,6 +54,8 @@ func StrikerOf(spell string) (ConjuredStriker, bool) {
 		return ConjuredStriker{"weapon", "moves", SpiritualWeaponMove}, true
 	case ConjureFeySpell:
 		return ConjuredStriker{"spirit", "teleports", ConjureFeyMove}, true
+	case ArcaneSwordSpell:
+		return ConjuredStriker{"sword", "moves", ArcaneSwordMove}, true
 	}
 	return ConjuredStriker{}, false
 }
@@ -68,9 +70,11 @@ func spiritChoices(id string) []SpellChoice {
 
 // strikesAgain reports a spell whose caster attacks with it again as a Bonus Action.
 func strikesAgain(id string) bool {
-	return slices.Contains([]string{SpiritualWeaponSpell, ConjureFeySpell, HeatMetalSpell}, id)
+	return slices.Contains([]string{SpiritualWeaponSpell, ConjureFeySpell, ArcaneSwordSpell, HeatMetalSpell}, id)
 }
 
 // UsedLater reports a spell cast with an action whose Bonus Action comes only on later
 // turns.
-func UsedLater(id string) bool { return id == ConjureFeySpell || id == HeatMetalSpell }
+func UsedLater(id string) bool {
+	return id == ConjureFeySpell || id == ArcaneSwordSpell || id == HeatMetalSpell
+}

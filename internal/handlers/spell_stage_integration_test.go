@@ -130,7 +130,6 @@ func stagedSpells() map[string]spellStage {
 		}},
 		srd521.ArcaneSwordSpell: {"arcane-sword", 7, func(f *featureTable) {
 			f.spellRuled(f.target)
-			f.must(f.featureEngine().SetArcaneSwordRuling(f.t.Context(), f.campaign, testUserID, f.actor, srd521.ArcaneSwordPoint{Scene: f.location(), Point: uuid.New(), Target: f.target, OriginDistance: feet(90), ClearOrigin: &yes, TargetDistance: feet(5), Cover: "none"}))
 		}},
 		srd521.ClairvoyanceSpell: {"clairvoyance:seeing", 3, func(f *featureTable) {
 			f.must(f.featureEngine().SetClairvoyanceRuling(f.t.Context(), f.campaign, testUserID, f.actor, srd521.ClairvoyanceRuling{Profile: "clairvoyance-location-v1", CasterLocation: f.location(), Destination: f.place("Known distant grove", "room"), DistanceFeet: feet(5280), Familiarity: "visited"}))

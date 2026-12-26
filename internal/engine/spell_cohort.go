@@ -693,10 +693,6 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if err := confirmArcaneHand(ctx, tx, campaignID, pc, sheet, plan, first, encounter, request, r, dice); err != nil {
 			return nil, err
 		}
-	case spell.ID == srd521.ArcaneSwordSpell:
-		if err := confirmArcaneSword(ctx, tx, campaignID, pc, sheet, plan, first, encounter, request, r, dice); err != nil {
-			return nil, err
-		}
 	case spell.ID == srd521.HallucinatoryTerrainSpell:
 		if err := confirmHallucinatoryTerrain(ctx, tx, campaignID, pc, plan, first, request, sheet, r); err != nil {
 			return nil, err

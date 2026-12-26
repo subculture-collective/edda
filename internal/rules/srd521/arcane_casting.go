@@ -298,12 +298,6 @@ func CohortAccessReasonAt(b *Build, level int, spell CohortSpell, choice string,
 		}
 		return ""
 	}
-	if spell.ID == ArcaneSwordSpell && choice == ArcaneSwordRepeat {
-		if slot != 0 {
-			return "Repeating Arcane Sword takes no slot."
-		}
-		return ""
-	}
 	if spell.ID == ArcaneHandSpell && HandLater(choice) {
 		if slot != 0 {
 			return "Using your Arcane Hand again takes no slot."

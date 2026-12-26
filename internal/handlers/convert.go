@@ -99,8 +99,6 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	delete(stats, srd521.SummonsWhereKey)
 	delete(stats, srd521.DimensionDoorOfferKey)
 	delete(stats, srd521.DimensionDoorConsentKey)
-	delete(stats, srd521.ArcaneSwordDraftKey)
-	delete(stats, srd521.ArcaneSwordStateKey)
 	delete(stats, srd521.TerrainDiscoveryRulingKey)
 	delete(stats, srd521.TerrainDiscernedKey)
 	delete(stats, game.GazeRulingKey)
