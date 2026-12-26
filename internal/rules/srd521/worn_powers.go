@@ -117,6 +117,15 @@ func (e PotionEffect) Power() (WornPower, bool) {
 	return WornPowerOf(e.Potion)
 }
 
+// Name is the potion or the item that gives the effect.
+func (e PotionEffect) Name() string {
+	if power, ok := e.Power(); ok {
+		return power.Name
+	}
+	p, _ := e.potion()
+	return p.Name
+}
+
 // LiveWornPower is the live effect of one of the character's item records, or
 // nil.
 func LiveWornPower(stats []byte, item string, now int) *PotionEffect {

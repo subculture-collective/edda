@@ -226,6 +226,8 @@ type EncounterActor struct {
 	// Wards are the live ward spells on the player or an ally, read again each
 	// time the encounter is read, like SpellInvisible.
 	Wards srd521.Wards `json:"-"`
+	// Quelled says the actor is inside the player's Antimagic Field (antimagic.go).
+	Quelled bool `json:"quelled,omitempty"`
 	// Resized is the live Enlarge or Reduce on this creature (srd521.EnlargeChoice or
 	// ReduceChoice), read again each time the encounter is read, like SpellInvisible.
 	Resized string `json:"-"`
@@ -583,6 +585,8 @@ type Encounter struct {
 	Lift *Lift `json:"lift,omitempty"`
 	// barred names the barrier that stopped the active creature. It is never saved.
 	barred string
+	// winks says whom the Antimagic Field made vanish or come back. It is never saved.
+	winks []string
 	// Merged is the caster Meld into Stone hides, or nil.
 	Merged uuid.UUID `json:"merged,omitzero"`
 	// Blinked says Blink took the player to the Ethereal Plane, until the start
@@ -1716,7 +1720,7 @@ func (a EncounterActor) effectiveConditions() srd521.Conditions {
 	if a.SpellInvisible != "" {
 		conditions.Instances = append(slices.Clone(conditions.Instances), srd521.SpellInvisibleInstance(a.SpellInvisible))
 	}
-	if a.FoeInvisibility != nil && a.HP > 0 {
+	if a.FoeInvisibility != nil && a.HP > 0 && !a.Quelled {
 		conditions.Instances = append(slices.Clone(conditions.Instances), srd521.SpellInvisibleInstance(srd521.InvisibilitySourceOf(a.FoeInvisibility.Spell)))
 	}
 	if a.Courage && !conditions.IsIncapacitated() {
@@ -2179,7 +2183,7 @@ func actorSpeed(actor EncounterActor) int {
 	if actor.SlowSpell && !actor.FreeMovement {
 		speed = srd521.HalvedSpeed(speed)
 	}
-	if actor.HasteSpell {
+	if actor.HasteSpell && !actor.Quelled {
 		speed *= 2
 	}
 	if actor.WebbedBy != uuid.Nil && !actor.FreeMovement || actor.Lethargic || actor.Dancing || actor.HasFromSource(srd521.ConditionCharmed, srd521.SourceID(srd521.IrresistibleDanceSpell)) {

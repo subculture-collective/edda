@@ -34,6 +34,9 @@ func RebukeReady(stats []byte, sheet *srd521.CharacterSheet, slots bool) bool {
 
 // reactionSpellSlot is RebukeSlot for any Reaction cohort spell.
 func reactionSpellSlot(stats []byte, sheet *srd521.CharacterSheet, id, choice string, slot int) (int, string) {
+	if srd521.Quelled(stats) {
+		return 0, srd521.InsideAntimagic
+	}
 	spell, _ := srd521.CohortSpellByID(id)
 	var envelope struct {
 		Build srd521.Build `json:"srd521"`

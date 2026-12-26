@@ -86,7 +86,7 @@ func (e *Encounter) contagious(id uuid.UUID, ability string) bool {
 	actor := e.actor(id)
 	return actor != nil && slices.ContainsFunc(e.Afflictions, func(a Affliction) bool {
 		return a.TargetID == id && a.Spell == srd521.ContagionSpell && a.Choice == ability &&
-			slices.ContainsFunc(actor.Instances, func(c srd521.ConditionInstance) bool { return c.ID == a.InstanceID })
+			slices.ContainsFunc(actor.Instances, func(c srd521.ConditionInstance) bool { return c.ID == a.InstanceID && !c.Quelled })
 	})
 }
 

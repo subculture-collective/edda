@@ -68,6 +68,9 @@ type ConditionInstance struct {
 	EscapeDC  int    `json:"escape_dc,omitempty"`
 	// Until is the campaign second at which a timed instance ends, or 0.
 	Until int `json:"until,omitempty"`
+	// Quelled marks the instance of an ongoing spell that an Antimagic Field suppresses. The
+	// creature doesn't have the condition for as long, and its time runs on.
+	Quelled bool `json:"quelled,omitempty"`
 }
 
 // Validate refuses an instance the supported rules cannot hold.
@@ -123,12 +126,12 @@ func validateInstances(instances []ConditionInstance) error {
 
 // Has reports whether any source gives c the condition.
 func (c Conditions) Has(condition string) bool {
-	return slices.ContainsFunc(c.Instances, func(i ConditionInstance) bool { return i.Condition == condition })
+	return slices.ContainsFunc(c.Instances, func(i ConditionInstance) bool { return i.Condition == condition && !i.Quelled })
 }
 
 // HasFromSource reports whether the effect with source gave c the condition.
 func (c Conditions) HasFromSource(condition, source string) bool {
-	return slices.ContainsFunc(c.Instances, func(i ConditionInstance) bool { return i.Condition == condition && i.Source == source })
+	return slices.ContainsFunc(c.Instances, func(i ConditionInstance) bool { return i.Condition == condition && i.Source == source && !i.Quelled })
 }
 
 // CantTakeActions reports Stinking Cloud's poison: while Poisoned in that way
@@ -140,14 +143,14 @@ func (c Conditions) CantTakeActions() bool {
 
 // HasFrom reports whether creator caused the condition on c.
 func (c Conditions) HasFrom(condition, creator string) bool {
-	return slices.ContainsFunc(c.Instances, func(i ConditionInstance) bool { return i.Condition == condition && i.Creator == creator })
+	return slices.ContainsFunc(c.Instances, func(i ConditionInstance) bool { return i.Condition == condition && i.Creator == creator && !i.Quelled })
 }
 
 // Creators lists the creatures tied to c's instances of condition.
 func (c Conditions) Creators(condition string) []string {
 	var out []string
 	for _, i := range c.Instances {
-		if i.Condition == condition && !slices.Contains(out, i.Creator) {
+		if i.Condition == condition && !i.Quelled && !slices.Contains(out, i.Creator) {
 			out = append(out, i.Creator)
 		}
 	}

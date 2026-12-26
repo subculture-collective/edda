@@ -36,6 +36,9 @@ func reactionSpellReady(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid
 	if shape := game.CharacterShape(pc.Stats); pc.HP <= 0 || shape != nil && !shape.Shapechanged() {
 		return false, nil // a Beast can't cast
 	}
+	if srd521.Quelled(pc.Stats) {
+		return false, nil // nor can anybody inside an Antimagic Field
+	}
 	now, err := game.ReadSpellClock(ctx, tx, campaignID)
 	if err != nil {
 		return false, err

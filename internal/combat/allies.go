@@ -48,7 +48,7 @@ func (e *Encounter) within5(a, b uuid.UUID) bool {
 // 5 feet of creature id by a declared ruling.
 func (e *Encounter) AllyNear(id uuid.UUID) bool {
 	for _, a := range e.Actors {
-		if a.Ally && a.HP > 0 && !a.IsIncapacitated() && a.ID != id && e.within5(a.ID, id) {
+		if a.Ally && a.HP > 0 && !a.IsIncapacitated() && a.ID != id && !e.Away(a.ID) && e.within5(a.ID, id) {
 			return true
 		}
 	}
@@ -71,7 +71,7 @@ func (e *Encounter) EngagedFoe(id uuid.UUID) *EncounterActor {
 // feet of foe id, or nil.
 func (e *Encounter) EngagedAlly(id uuid.UUID) *EncounterActor {
 	for i := range e.Actors {
-		if a := &e.Actors[i]; a.Ally && a.HP > 0 && e.within5(id, a.ID) {
+		if a := &e.Actors[i]; a.Ally && a.HP > 0 && !e.Away(a.ID) && e.within5(id, a.ID) {
 			return a
 		}
 	}

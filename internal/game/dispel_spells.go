@@ -38,9 +38,9 @@ type OngoingSpell struct {
 
 // undispelled are the lasting spells Dispel Magic can't reach here: those whose
 // caster or chest is on another plane, the ones that have happened already, and the ones
-// that give a creature another shape, which it targets on the creature. A wall says so
-// itself.
-var undispelled = []string{srd521.EtherealnessSpell, srd521.BlinkSpell, srd521.SecretChestSpell, srd521.AwakenSpell, srd521.CloneSpell, srd521.ShapechangeSpell, srd521.AnimalShapesSpell, srd521.TruePolymorphSpell, srd521.WindWalkSpell, srd521.PowerWordStunSpell, srd521.IceStormSpell}
+// that give a creature another shape, which it targets on the creature. Nothing it does
+// touches an Antimagic Field. A wall says so itself.
+var undispelled = []string{srd521.EtherealnessSpell, srd521.BlinkSpell, srd521.SecretChestSpell, srd521.AwakenSpell, srd521.CloneSpell, srd521.ShapechangeSpell, srd521.AnimalShapesSpell, srd521.TruePolymorphSpell, srd521.WindWalkSpell, srd521.PowerWordStunSpell, srd521.IceStormSpell, srd521.AntimagicFieldSpell}
 
 // ongoingLevel is the level a spell was cast at: the slot, or its own level when
 // nothing recorded one.

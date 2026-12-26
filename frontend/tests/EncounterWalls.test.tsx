@@ -33,3 +33,11 @@ it('says who is down in a fissure', () => {
   expect(screen.getByText('Bram: 40 feet down in a fissure')).toBeVisible();
   expect(screen.queryByText(/Pip: .* fissure/)).toBeNull();
 });
+
+it('leaves out the conditions an Antimagic Field suppresses', () => {
+  const [pip, bram] = encounter.actors;
+  const instances = [{ id: '1', condition: 'blinded', quelled: true }, { id: '2', condition: 'prone' }];
+  render(<EncounterSummary encounter={{ ...encounter, actors: [{ ...pip, quelled: true }, { ...bram, quelled: true, instances }] }} />);
+  expect(screen.getByText('Inside the Antimagic Field: Pip, Bram')).toBeVisible();
+  expect(screen.getByText('Bram: Prone')).toBeVisible();
+});

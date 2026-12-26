@@ -89,6 +89,6 @@ func coverage2Spells() []CohortSpell {
 // Charmed by it, the creature has the Incapacitated condition and a Speed of 0.
 func hypnoticSpeedZero(c Conditions) bool {
 	return slices.ContainsFunc(c.Instances, func(i ConditionInstance) bool {
-		return i.Source == HypnoticPatternSource && i.Condition == ConditionCharmed
+		return i.Source == HypnoticPatternSource && i.Condition == ConditionCharmed && !i.Quelled
 	})
 }

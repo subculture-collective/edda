@@ -119,7 +119,7 @@ func (e *Encounter) StruckEntering(cast, id uuid.UUID) bool {
 
 // HallowOn is the Hallow whose extra effect works on a creature on its ground, or nil.
 func (e *Encounter) HallowOn(id uuid.UUID, effect string) *Barrier {
-	if e == nil {
+	if e == nil || e.Quelled(id) {
 		return nil
 	}
 	for i, b := range e.Barriers {
@@ -134,7 +134,7 @@ func (e *Encounter) HallowOn(id uuid.UUID, effect string) *Barrier {
 // HallowAgainst reports a Hallow that keeps source from charming, frightening or
 // possessing target, who is on its ground.
 func (e *Encounter) HallowAgainst(source, target uuid.UUID) bool {
-	return e != nil && slices.ContainsFunc(e.Barriers, func(b Barrier) bool {
+	return e != nil && !e.Quelled(source) && !e.Quelled(target) && slices.ContainsFunc(e.Barriers, func(b Barrier) bool {
 		return b.Spell == srd521.HallowSpell && slices.Contains(b.Stops, source) && b.has(target)
 	})
 }

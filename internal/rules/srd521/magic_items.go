@@ -476,12 +476,13 @@ type wornItem struct {
 	effect wornEffect
 }
 
-// readWornItems reads the character's worn magic items that Edda plays.
+// readWornItems reads the character's worn magic items that Edda plays. None of them does
+// anything inside an Antimagic Field.
 func readWornItems(stats []byte) ([]wornItem, error) {
 	var envelope struct {
 		Worn []json.RawMessage `json:"srd521_worn"`
 	}
-	if len(stats) == 0 {
+	if len(stats) == 0 || Quelled(stats) {
 		return nil, nil
 	}
 	if err := json.Unmarshal(stats, &envelope); err != nil {

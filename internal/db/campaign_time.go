@@ -104,8 +104,12 @@ WHERE p.id = r.id AND p.campaign_id = $1
 var expireFeastSQL = strings.ReplaceAll(expireAidSQL, "srd521_aid", "srd521_feast")
 
 // ExpireAid ends the Aid and Heroes' Feast effects the saved campaign clock has
-// passed. Every writer of that clock calls it in the same transaction.
+// passed. Every writer of that clock calls it in the same transaction. An Antimagic Field
+// that the clock has passed gives back what it suppressed first.
 func ExpireAid(ctx context.Context, database DBTX, campaignID uuid.UUID) error {
+	if _, err := releaseQuelled(ctx, database, campaignID); err != nil {
+		return err
+	}
 	if _, err := database.Exec(ctx, expireAidSQL, ToPgUUID(campaignID)); err != nil {
 		return err
 	}
@@ -393,6 +397,9 @@ func SettleFleeting(ctx context.Context, database DBTX, campaignID uuid.UUID, no
 // Winged Boots whose hour is over land their wearer, and a Wind Walk that is over lets a cloud
 // sink 600 feet first.
 func ExpireCastingEffects(ctx context.Context, database DBTX, campaign uuid.UUID) error {
+	if _, err := SettleQuelled(ctx, database, campaign); err != nil {
+		return err
+	}
 	if err := ExpireDraconicManifestations(ctx, database, campaign); err != nil {
 		return err
 	}
@@ -425,7 +432,7 @@ func ExpireCastingEffects(ctx context.Context, database DBTX, campaign uuid.UUID
  AND NOT EXISTS (
  SELECT 1 FROM player_characters c WHERE c.campaign_id=p.campaign_id AND c.status='active' AND c.hp>0
  AND c.stats#>>'{srd521,casting,concentration,spell}' IN ('fly','gaseous-form')
- AND c.stats#>'{srd521,casting,concentration,recipient_ids}' ? p.id::text
+ AND c.stats#>'{srd521,casting,concentration,recipient_ids}' ? p.id::text AND NOT p.stats ? 'srd521_quelled'
  AND (c.stats#>>'{srd521,casting,concentration,started_at}')::bigint<=clock.seconds
  AND (c.stats#>>'{srd521,casting,concentration,expires_at}')::bigint>clock.seconds)`, ToPgUUID(campaign))
 	if err != nil {

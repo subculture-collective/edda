@@ -187,7 +187,7 @@ func (a EncounterActor) mounts(rider uuid.UUID) bool {
 	if !a.Ally || a.Foe == nil {
 		return false
 	}
-	return a.Foe.Horse != nil || (a.IsSteed() || a.phantom()) && a.Foe.Summon.CasterID == rider.String()
+	return a.Foe.Horse != nil || (a.IsSteed() || a.phantom() && !a.Quelled) && a.Foe.Summon.CasterID == rider.String()
 }
 
 // phantom reports the steed of a Phantom Steed, and fades one whose spell is over: its

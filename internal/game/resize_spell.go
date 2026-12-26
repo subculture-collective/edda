@@ -144,7 +144,7 @@ func resizedCreatures(ctx context.Context, db statedb.DBTX, campaign uuid.UUID, 
 	rows, err := db.Query(ctx, `SELECT held.id,p.stats#>>'{srd521,casting,concentration,choice}'
  FROM player_characters p,jsonb_array_elements_text(p.stats#>'{srd521,casting,concentration,recipient_ids}') held(id)
  WHERE p.campaign_id=$1 AND p.hp>0 AND p.status='active' AND p.stats#>>'{srd521,casting,concentration,spell}'=$2
- AND (p.stats#>>'{srd521,casting,concentration,started_at}')::int<=$3 AND (p.stats#>>'{srd521,casting,concentration,expires_at}')::int>$3
+ AND (p.stats#>>'{srd521,casting,concentration,started_at}')::int<=$3 AND (p.stats#>>'{srd521,casting,concentration,expires_at}')::int>$3`+outsideAntimagic("held.id")+`
  ORDER BY (p.stats#>>'{srd521,casting,concentration,started_at}')::int,p.id`, campaign, srd521.EnlargeReduceSpell, now)
 	if err != nil {
 		return nil, err

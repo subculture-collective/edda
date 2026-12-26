@@ -6,13 +6,14 @@ import (
 )
 
 // The barrier spells stop some creatures or some spells and let everything else
-// through: Magic Circle, Antilife Shell and Globe of Invulnerability (SRD 5.2.1 PDF
-// pp. 109, 136 and 145; adapted, see Attribution). Who is inside one is the
+// through: Magic Circle, Antilife Shell, Globe of Invulnerability and Antimagic Field
+// (SRD 5.2.1 PDF pp. 109, 136 and 145; adapted, see Attribution). Who is inside one is the
 // caster's to say, or follows from the distances in a fight.
 const (
-	MagicCircleSpell   = "magic-circle"
-	AntilifeShellSpell = "antilife-shell"
-	GlobeSpell         = "globe-of-invulnerability"
+	MagicCircleSpell    = "magic-circle"
+	AntilifeShellSpell  = "antilife-shell"
+	GlobeSpell          = "globe-of-invulnerability"
+	AntimagicFieldSpell = "antimagic-field"
 
 	// BarrierFeet is how far each of them reaches from its middle.
 	BarrierFeet = 10
@@ -34,6 +35,13 @@ var barrierSpells = []StorySpell{
 	{CohortSpell: CohortSpell{ID: AntilifeShellSpell, Label: "Antilife Shell", Level: 5, Casting: CastingAction, Concentration: storyHour, Somatic: true}, Barrier: true,
 		Effect: "An aura reaches 10 feet from the caster and moves with them. No creature can pass or reach through it, in or out, except Constructs and Undead. A creature that it stops can still cast spells and make attacks with ranged or Reach weapons through it. If the caster moves so that a creature it stops is forced through it, the spell ends."},
 	{CohortSpell: CohortSpell{ID: GlobeSpell, Label: "Globe of Invulnerability", Level: 6, Casting: CastingAction, Concentration: 60, Somatic: true, MaterialText: "a glass bead"}, Barrier: true},
+	{CohortSpell: CohortSpell{ID: AntimagicFieldSpell, Label: "Antimagic Field", Level: 8, Casting: CastingAction, Concentration: storyHour, Somatic: true, MaterialText: "iron filings"}, Barrier: true,
+		Effect: "An aura of antimagic reaches 10 feet from the caster and moves with them. Nobody inside it can cast spells, take Magic actions or create other magical effects, and nothing of that kind that comes from outside reaches anybody inside. Magic items don't work there, and ongoing spells do nothing, though their time runs on. No area of a spell extends into the aura, nobody can teleport or travel between planes to or from it, and a portal inside it is closed for as long. Spells cast by an Artifact or a deity aren't suppressed, and Dispel Magic does nothing to the aura."},
+}
+
+// BarrierFollows reports a barrier that moves with its caster.
+func BarrierFollows(spell string) bool {
+	return spell == AntilifeShellSpell || spell == AntimagicFieldSpell
 }
 
 // barrierChoices are the ways to cast a barrier.

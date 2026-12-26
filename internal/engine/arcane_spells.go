@@ -379,6 +379,9 @@ func applyAreaCondition(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 // afflictionRepeat is an affected creature's save at the end of its turn. On a
 // success the spell ends on it, and only its own instance goes.
 func (r *emanationRun) afflictionRepeat(ctx context.Context, encounter *combat.Encounter, a combat.Affliction, damaged bool) error {
+	if encounter.Quelled(a.TargetID) {
+		return nil // An Antimagic Field suppresses the spell, and its saves with it.
+	}
 	// A spell a foe cast on the player lasts only while the foe concentrates:
 	// it ends with the foe, or when the foe is Incapacitated.
 	if a.FoeCast {

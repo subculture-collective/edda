@@ -57,7 +57,7 @@ func ReadBlessEffect(ctx context.Context, database statedb.DBTX, campaign, recip
 
 // readBlessCast is the latest live cast.
 func readBlessCast(ctx context.Context, database statedb.DBTX, campaign, recipient uuid.UUID, now int) (*BlessEffect, error) {
-	rows, err := database.Query(ctx, `SELECT c.id,c.caster_id,c.started_at,c.expires_at FROM concentration_casts c JOIN concentration_recipients r ON r.cast_id=c.id JOIN player_characters p ON p.id=c.caster_id AND p.campaign_id=c.campaign_id WHERE c.campaign_id=$1 AND r.recipient_id=$2 AND c.spell='bless' AND c.started_at<=$3 AND c.expires_at>$3 AND p.hp>0 AND p.status='active' AND p.stats#>>'{srd521,casting,concentration,id}'=c.id::text AND p.stats#>>'{srd521,casting,concentration,spell}'='bless' ORDER BY c.cast_order DESC LIMIT 1`, campaign, recipient, now)
+	rows, err := database.Query(ctx, `SELECT c.id,c.caster_id,c.started_at,c.expires_at FROM concentration_casts c JOIN concentration_recipients r ON r.cast_id=c.id JOIN player_characters p ON p.id=c.caster_id AND p.campaign_id=c.campaign_id WHERE c.campaign_id=$1 AND r.recipient_id=$2 AND c.spell='bless' AND c.started_at<=$3 AND c.expires_at>$3 AND p.hp>0 AND p.status='active' AND p.stats#>>'{srd521,casting,concentration,id}'=c.id::text AND p.stats#>>'{srd521,casting,concentration,spell}'='bless'`+outsideAntimagic("$2")+` ORDER BY c.cast_order DESC LIMIT 1`, campaign, recipient, now)
 	if err != nil {
 		return nil, err
 	}

@@ -80,7 +80,7 @@ func (e *Encounter) HoundBites() []HoundBite {
 		if b.Spell != srd521.FaithfulHoundSpell {
 			continue
 		}
-		if i := slices.IndexFunc(b.Inside, func(id uuid.UUID) bool { return e.standing(id) && e.HeightOf(id) <= 5 }); i >= 0 {
+		if i := slices.IndexFunc(b.Inside, func(id uuid.UUID) bool { return e.standing(id) && e.HeightOf(id) <= 5 && !e.Quelled(id) }); i >= 0 {
 			out = append(out, HoundBite{Cast: b.CastID, Foe: b.Inside[i]})
 		}
 	}

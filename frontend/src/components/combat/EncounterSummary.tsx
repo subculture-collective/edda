@@ -8,7 +8,7 @@ const capitalized = (word: string) => word.charAt(0).toUpperCase() + word.slice(
 
 function conditionText(actor: Actor) {
  const flags = (['prone', 'incapacitated', 'unconscious'] as const).filter(name => actor[name]);
- return [...new Set([...flags, ...(actor.instances?.map(instance => instance.condition) ?? [])])].map(capitalized).join(', ');
+ return [...new Set([...flags, ...(actor.instances?.filter(instance => !instance.quelled).map(instance => instance.condition) ?? [])])].map(capitalized).join(', ');
 }
 
 // With only Advantage or Disadvantage two d20s were rolled; with both or neither, one.
@@ -38,6 +38,7 @@ export function EncounterSummary({ encounter }: { readonly encounter: Encounter 
    </ol>
    {encounter.actors.filter(a => a.initiative_roll).map(a => <p key={a.id} className="wrap-break-word">{initiativeText(a)}</p>)}
    {encounter.actors.filter(conditionText).map(a => <p key={a.id}>{a.name}: {conditionText(a)}</p>)}
+   {encounter.actors.some(a => a.quelled) && <p>Inside the Antimagic Field: {names(encounter, encounter.actors.filter(a => a.quelled).map(a => a.id))}</p>}
    {encounter.actors.filter(a => a.height_feet).map(a => <p key={a.id}>{a.name}: {a.height_feet} feet up in the air</p>)}
    {encounter.actors.filter(a => a.depth_feet).map(a => <p key={a.id}>{a.name}: {a.depth_feet} feet down in a fissure</p>)}
    {encounter.actors.filter(a => a.wrested).map(a => <p key={a.id}>{a.name}: its {a.wrested!.label} lies {a.wrested!.feet} feet beyond it</p>)}

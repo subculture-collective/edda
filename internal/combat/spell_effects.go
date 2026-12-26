@@ -135,7 +135,7 @@ func (e *Encounter) ExpireGround() []*SpellZone {
 // Bound reports a creature a live Zone of Truth holds to the truth.
 func (e *Encounter) Bound(id uuid.UUID) bool {
 	return slices.ContainsFunc(e.Ground, func(g *SpellZone) bool {
-		return g.Spell == srd521.ZoneOfTruthSpell && slices.Contains(g.Bound, id) && slices.Contains(g.Members, id)
+		return g.Spell == srd521.ZoneOfTruthSpell && slices.Contains(g.Bound, id) && slices.Contains(g.Members, id) && !e.Quelled(id)
 	})
 }
 
@@ -402,7 +402,9 @@ func (e *Encounter) Difficult(id uuid.UUID) bool {
 	if a := e.actor(id); a != nil && a.FreeMovement {
 		return false
 	}
-	if slices.ContainsFunc(e.Zones(), func(z *SpellZone) bool { return z.Rule().Difficult && slices.Contains(z.Members, id) }) || e.Hail != nil && slices.Contains(e.Hail.Members, id) {
+	if slices.ContainsFunc(e.Zones(), func(z *SpellZone) bool {
+		return z.Rule().Difficult && slices.Contains(z.Members, id) && !e.Quelled(id)
+	}) || e.Hail != nil && slices.Contains(e.Hail.Members, id) {
 		return true
 	}
 	// The illusion of Mirage Arcane is over the ground of the place itself.
@@ -503,7 +505,7 @@ func (e *Encounter) FreeEscapable() *srd521.ConditionInstance {
 		return nil
 	}
 	for _, i := range a.Instances {
-		if (i.Condition == srd521.ConditionGrappled || i.Condition == srd521.ConditionRestrained) && !srd521.MagicalSource(i.Source) {
+		if !i.Quelled && (i.Condition == srd521.ConditionGrappled || i.Condition == srd521.ConditionRestrained) && !srd521.MagicalSource(i.Source) {
 			return &i
 		}
 	}

@@ -90,7 +90,7 @@ func (e *Encounter) AdvantageAgainst(target, attacker uuid.UUID) ExposedBy {
 		return out
 	}
 	for _, t := range e.TurnEffects {
-		if t.TargetID != target {
+		if t.TargetID != target || e.suppressed(t) {
 			continue
 		}
 		switch {
@@ -125,7 +125,7 @@ func (e *Encounter) SpendAdvantageAgainst(target, attacker uuid.UUID) {
 		return
 	}
 	for _, t := range slices.Clone(e.TurnEffects) {
-		if t.TargetID == target && t.Kind == TurnEffectExposed && t.Amount == 1 && (!t.Sighted || e.CanSee(attacker, target)) {
+		if t.TargetID == target && t.Kind == TurnEffectExposed && t.Amount == 1 && !e.suppressed(t) && (!t.Sighted || e.CanSee(attacker, target)) {
 			e.EndTurnEffect(t.ID, t.TargetID)
 		}
 	}

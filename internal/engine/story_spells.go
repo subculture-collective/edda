@@ -153,6 +153,12 @@ func confirmStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 			return ErrActionRefresh
 		}
 		cast.Barrier, cast.DC = story.Barrier, dc
+		if spell.ID == srd521.AntimagicFieldSpell {
+			var err error
+			if live, err = quell(ctx, tx, campaign, pc, build, cast, encounter); err != nil {
+				return err
+			}
+		}
 	}
 	if spell.ID == srd521.TruePolymorphSpell {
 		one, err := castTruePolymorph(ctx, tx, campaign, pc, build, story.Shapes, first, &cast, encounter, r.TimeAfter)

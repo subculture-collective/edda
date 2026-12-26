@@ -80,12 +80,12 @@ func TestStorySpellContractsMatchTheSource(t *testing.T) {
 			t.Errorf("%s: until dispelled %v, source %q", id, s.Dispelled, r.Duration)
 		}
 		// What a ward does depends on what it holds, a wall and its question on its
-		// shape, what Control Water needs on its effect, and two of the barriers, the
+		// shape, what Control Water needs on its effect, and the barriers in place, the
 		// lift spells and Clone on how they are cast. A service has its texts in
 		// servesEffect. A shape spell asks who becomes what,
 		// and True Polymorph's effect depends on the answer.
 		asks := s.Asks != ""
-		if (s.Effect == "") != (s.Ward || s.Wall || s.Lift || s.Stays || s.Serves || s.Barrier && s.ID != AntilifeShellSpell || s.ID == TruePolymorphSpell) || asks != (s.Check != "" || s.Wall || s.Lift || s.Shape || s.ID == ControlWaterSpell) {
+		if (s.Effect == "") != (s.Ward || s.Wall || s.Lift || s.Stays || s.Serves || s.Barrier && !BarrierFollows(s.ID) || s.ID == TruePolymorphSpell) || asks != (s.Check != "" || s.Wall || s.Lift || s.Shape || s.ID == ControlWaterSpell) {
 			t.Errorf("%s doesn't say what it does or asks", id)
 		}
 	}

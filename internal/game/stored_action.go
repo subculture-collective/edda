@@ -477,7 +477,8 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		return nil, err
 	}
 	magic, _ := srd521.ReadMagicItem(properties)
-	if _, active := srd521.ActiveWeaponItem(properties); active {
+	quelled := srd521.Quelled(pc.Stats)
+	if _, active := srd521.ActiveWeaponItem(properties); active && !quelled {
 		result.WeaponItem = srd521.NewWeaponItem(magic, itemID.String())
 	}
 	if options.Speed {
@@ -486,7 +487,9 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 			return result, nil
 		}
 	}
-	if result.MagicWeapon = srd521.WeaponBonus(properties); result.MagicWeapon > 0 {
+	if quelled {
+		// Neither a magic weapon nor a spell on it does anything in an Antimagic Field.
+	} else if result.MagicWeapon = srd521.WeaponBonus(properties); result.MagicWeapon > 0 {
 		result.MagicItem = magic.Family
 		if magic.Base == "" {
 			// A staff's bonus is a magic weapon's.
@@ -518,7 +521,7 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		return result, nil
 	}
 	// A live Shillelagh on this weapon changes the attack and its damage.
-	result.Shillelagh = ShillelaghLive(properties, table.ID, pc.ID, now) && !weapon.Ranged()
+	result.Shillelagh = ShillelaghLive(properties, table.ID, pc.ID, now) && !weapon.Ranged() && !quelled
 	var abilityNote string
 	if result.Shillelagh {
 		if ability := srd521.ShillelaghAbility(sheet); ability != "" {

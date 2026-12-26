@@ -3228,6 +3228,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			}
 		}
 	}
+	released, err := settleQuelled(ctx, tx, campaignID, encounter)
+	if err != nil {
+		return nil, err
+	}
+	narrative += released
 	maximums, err := settleItemMaximums(ctx, tx, campaignID, encounter)
 	if err != nil {
 		return nil, err

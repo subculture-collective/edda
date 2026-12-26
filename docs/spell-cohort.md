@@ -2588,17 +2588,19 @@ Tests: `wall_spells_test.go` in `internal/rules/srd521`, `walls_test.go` in
 
 ### Barriers
 
-Magic Circle, Antilife Shell and Globe of Invulnerability reach 10 feet from their middle
-and stop some creatures, or some spells ([for players](srd-5.2.1-story-turns.md#walls)).
-Source: SRD 5.2.1 PDF pp. 109, 136 and 145. Code: `barrier_spells.go` in
-`internal/rules/srd521`, `internal/game` and `internal/engine`, and
-`internal/combat/barriers.go`.
+Magic Circle, Antilife Shell, Globe of Invulnerability and Antimagic Field reach 10 feet
+from their middle and stop some creatures, or some spells
+([for players](srd-5.2.1-story-turns.md#walls)). Source: SRD 5.2.1 PDF pp. 109, 136 and
+145. Code: `barrier_spells.go` in `internal/rules/srd521`, `internal/game` and
+`internal/engine`, and `internal/combat/barriers.go`. Antimagic Field also has an
+`antimagic.go` in each of these packages and in `internal/db`.
 
 | Spell | Resolves as |
 |---|---|
 | Magic Circle (3, Cleric, Paladin, Warlock, Wizard) | A minute of casting, 1 hour, and 1 more for each slot level above 3. It uses up powdered silver worth 100+ GP. The caster picks Celestials, Elementals, Fey, Fiends or Undead. The circle keeps them out (`keeps-out`) or in (`keeps-in`). They have Disadvantage on attacks against those it protects, and can't charm or frighten them. One that teleports past it makes a Charisma save first. |
 | Antilife Shell (5, Druid) | Concentration up to 1 hour. It moves with the caster and stops every creature but Constructs and Undead. Ranged attacks and spells pass. It ends when its caster moves so that a creature is pressed against it. |
 | Globe of Invulnerability (6, Sorcerer, Wizard) | Concentration up to 1 minute. It stays where it is cast. No spell of level 5 or lower cast from outside affects anyone inside, and 1 level more for each slot level above 6. |
+| Antimagic Field (8, Cleric, Wizard) | Concentration up to 1 hour. It moves with the caster. Nobody inside casts a spell, takes a Magic action or uses a magic item, and no spell from outside reaches them. |
 
 - **The record.** The live casting has a `barrier` record with the creatures inside it and
   the types that a Magic Circle stops. The player says who is inside a Magic Circle, and the
@@ -2625,6 +2627,43 @@ Limits:
 
 Tests: `barrier_spells_test.go` in `internal/rules/srd521`, `barriers_test.go` in
 `internal/combat` and `barrier_spells_integration_test.go`.
+
+#### What an Antimagic Field suppresses
+
+A suppressed effect does nothing, but its time runs on. When the field ends, whatever has
+time left works again. Items: #1824–#1827.
+
+- **On the caster.** The cast moves the caster's lasting spells, potions and item powers
+  out of the character's records into `srd521_quelled`, so no rule sees them. The Hit Points
+  that Aid or Heroes' Feast added go too. Magic items they wear or hold do nothing. The
+  preview and the sheet list what is suppressed. `SettleQuelled` puts it all back when the
+  Concentration ends, or when the campaign clock passes its end.
+- **Actions.** The caster can't cast, take a Magic action, drink a potion, use a magic item
+  or step through a portal of their own. A magic weapon hits as an ordinary one.
+- **In a fight** the field reaches whoever is within 10 feet of the caster, heights
+  included. A foe inside casts nothing. The conditions and effects that ongoing spells gave
+  it stop, and come back when it leaves. A Phantom Steed or a Simulacrum vanishes for as
+  long as it is inside. Other barriers, zones and holy ground do nothing to a creature in
+  the field.
+- **What stays.** A spell that is over once it is cast can't be suppressed, so the
+  Stunned condition of a Power Word Stun or the blindness of a Sunburst goes on. Whoever
+  fell Prone in a spell is still on the ground.
+- **Dispel Magic** doesn't offer the field, and two fields don't cancel each other.
+- **Outside a fight** the server applies the field to its caster. The storyteller is told
+  about it, and plays it for the others who come near.
+
+Limits:
+
+- The caster can't cast it on the Ethereal Plane or while melded into stone, since the
+  field would end what keeps them there.
+- Hit Points that a magic item adds, such as those of an Amulet of Health, come back with
+  the next action when the clock ends the field.
+- A Draconic Flight that has started, a permanent change of shape and the ground of a
+  Mirage Arcane aren't suppressed.
+- A zone that somebody else keeps up goes on around the field's caster outside a fight.
+
+Tests: `antimagic_test.go` in `internal/rules/srd521` and `internal/combat`, and
+`antimagic_integration_test.go`.
 
 ### Prismatic Wall
 
