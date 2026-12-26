@@ -454,7 +454,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			return refusedAction(ctx, campaign, pc, intent, reason)
 		}
 	}
-	if reason := cmp.Or(jarReason(pc, intent), shapeReason(pc, intent)); reason != "" {
+	if reason := cmp.Or(jarReason(pc, intent), astralReason(pc, intent), shapeReason(pc, intent)); reason != "" {
 		return refusedAction(ctx, campaign, pc, intent, reason)
 	}
 	if intent.Kind == srd521.SeemingDismiss {

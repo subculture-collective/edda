@@ -86,30 +86,21 @@ func useJar(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.Player
 	return game.SaveStoryMagic(ctx, tx, campaign, pc.ID, live)
 }
 
-// outOfHost takes the player out of a fight whose soul left its host during this action:
-// what the encounter knew about the player was about that body. jars are the castings from
-// before the action.
+// outOfHost takes the player out of a fight whose soul left its host during this action.
+// jars are the castings from before the action.
 func outOfHost(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, jars []game.JarOf, encounter *combat.Encounter) error {
-	for i := range encounter.Actors {
-		a := &encounter.Actors[i]
+	for _, a := range encounter.Actors {
 		if !a.Player || !slices.ContainsFunc(jars, func(j game.JarOf) bool { return j.Caster == a.ID && j.Hosted() }) {
 			continue
 		}
 		var stats []byte
-		var hp, maxHP int
-		if err := tx.QueryRow(ctx, `SELECT stats,hp,max_hp FROM player_characters WHERE id=$1 AND campaign_id=$2`, a.ID, campaign).Scan(&stats, &hp, &maxHP); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2`, a.ID, campaign).Scan(&stats); err != nil {
 			return fmt.Errorf("read the character that left a host: %w", err)
 		}
 		if srd521.HostOf(stats) != nil {
 			return nil
 		}
-		conditions, err := srd521.DecodeConditions(stats)
-		if err != nil {
-			return err
-		}
-		a.HP, a.MaxHP, a.Conditions = hp, maxHP, conditions
-		encounter.Depart()
-		return nil
+		return otherBody(ctx, tx, campaign, a.ID, encounter)
 	}
 	return nil
 }

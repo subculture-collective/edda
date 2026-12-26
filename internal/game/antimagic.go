@@ -163,6 +163,9 @@ func antimagicBlocked(ctx context.Context, database statedb.DBTX, campaign uuid.
 	if jarOn(pc.Stats) != nil {
 		return "Go back to your own body first: Edda can't suppress a Magic Jar that has your soul.", nil
 	}
+	if srd521.AstralOf(pc.Stats) != nil {
+		return "Go back to your own body first: Edda can't suppress an Astral Projection.", nil
+	}
 	ethereal, err := etherealCreatures(ctx, database, campaign)
 	if err != nil || !ethereal[pc.ID] {
 		return "", err

@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "supported": 318,
-   "unavailable": 2,
+   "supported": 319,
+   "unavailable": 1,
    "partial": 19
   },
   "mechanic_keys": {
-   "unavailable": 15,
-   "supported": 1036,
-   "partial": 69
+   "unavailable": 5,
+   "supported": 1048,
+   "partial": 67
   }
  },
  "deduplication": {
@@ -1250,21 +1250,53 @@
     "components.material",
     "duration.until-dispelled"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1578,
-     "tracker": 2154
-    },
-    {
-     "issue": 1579,
-     "tracker": 2154
-    },
-    {
-     "issue": 1580,
-     "tracker": 2154
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/astral_projection.go:IsAstral",
+     "internal/rules/srd521/astral_projection.go:Trip.Reaches",
+     "internal/rules/srd521/astral_projection.go:EnterAstral",
+     "internal/rules/srd521/astral_projection.go:LeaveAstral",
+     "internal/rules/srd521/astral_projection.go:EnterAstralCreature",
+     "internal/rules/srd521/astral_projection.go:LeaveAstralCreature",
+     "internal/rules/srd521/astral_projection.go:BodySpared",
+     "internal/rules/srd521/astral_projection.go:SpareDrop",
+     "internal/game/astral_projection.go:prepareAstral",
+     "internal/game/astral_projection.go:offerAstral",
+     "internal/game/astral_projection.go:sceneBuilder.projectable",
+     "internal/game/astral_projection.go:ProjectAstral",
+     "internal/game/astral_projection.go:SettleAstral",
+     "internal/game/astral_projection.go:AstralCreature.fate",
+     "internal/game/astral_projection.go:AstralCreature.wake",
+     "internal/game/astral_projection.go:wearOwnThings",
+     "internal/game/astral_projection.go:astralLines",
+     "internal/game/astral_projection.go:StoryService.endAstral",
+     "internal/game/travel_spells.go:sceneBuilder.arrival",
+     "internal/engine/astral_projection.go:traveller.project",
+     "internal/engine/astral_projection.go:settleAstral",
+     "internal/engine/astral_projection.go:otherBody",
+     "internal/engine/astral_projection.go:Engine.settleAstralTool"
+    ],
+    "tests": [
+     "internal/rules/srd521/astral_projection_test.go:TestAstralProjectionIsATripToOnePlane",
+     "internal/rules/srd521/astral_projection_test.go:TestAnAstralFormLeavesTheBodyAlone",
+     "internal/rules/srd521/astral_projection_test.go:TestABodyThatWaitedCountsItsMealsAnew",
+     "internal/rules/srd521/astral_projection_test.go:TestACreaturesAstralForm",
+     "internal/rules/srd521/astral_projection_test.go:TestAnAstralFormThatDropsIsOnlyGone",
+     "internal/rules/srd521/astral_projection_test.go:TestAnAstralFormLeavesItsWildShape"
+    ],
+    "integration": [
+     "internal/handlers/astral_projection_integration_test.go:TestIntegrationAstralProjectionLeavesTheBodies",
+     "internal/handlers/astral_projection_integration_test.go:TestIntegrationAstralProjectionIsDismissed",
+     "internal/handlers/astral_projection_integration_test.go:TestIntegrationTheBodyFollowsTheCord",
+     "internal/handlers/astral_projection_integration_test.go:TestIntegrationTheStoryLeavesTheAstralPlane",
+     "internal/handlers/astral_projection_integration_test.go:TestIntegrationAnAstralFormDropsInAFight",
+     "internal/handlers/astral_projection_integration_test.go:TestIntegrationAstralProjectionIsDismissedInAFight",
+     "internal/handlers/astral_projection_integration_test.go:TestIntegrationABodyOrACordComesToHarm",
+     "internal/handlers/astral_projection_integration_test.go:TestIntegrationAstralProjectionIsDispelled"
+    ]
+   },
+   "status": "supported",
    "source_page": 111
   },
   {
@@ -12593,7 +12625,7 @@
    "owners": []
   },
   "cast.one-hour": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "antipathy-sympathy",
     "astral-projection",
@@ -12605,11 +12637,7 @@
     "resurrection",
     "true-resurrection"
    ],
-   "owners": [
-    1578,
-    1579,
-    1580
-   ]
+   "owners": []
   },
   "cast.one-minute": {
    "status": "partial",
@@ -13370,9 +13398,6 @@
    "owners": [
     1037,
     1038,
-    1578,
-    1579,
-    1580,
     1880,
     1605,
     1606,
@@ -13406,15 +13431,11 @@
    "owners": []
   },
   "components.priced-consumed-material-per-target": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "astral-projection"
    ],
-   "owners": [
-    1578,
-    1579,
-    1580
-   ]
+   "owners": []
   },
   "components.priced-focus": {
    "status": "supported",
@@ -14096,15 +14117,11 @@
    "owners": []
   },
   "condition.unconscious-suspended-animation": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "astral-projection"
    ],
-   "owners": [
-    1578,
-    1579,
-    1580
-   ]
+   "owners": []
   },
   "condition.vicious-mockery-attack-disadvantage": {
    "status": "supported",
@@ -15538,15 +15555,11 @@
    ]
   },
   "death.cord-cut": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "astral-projection"
    ],
-   "owners": [
-    1578,
-    1579,
-    1580
-   ]
+   "owners": []
   },
   "death.power-word-kill": {
    "status": "supported",
@@ -16015,17 +16028,13 @@
    "owners": []
   },
   "duration.until-dispelled": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "arcane-lock",
     "astral-projection",
     "continual-flame"
    ],
-   "owners": [
-    1578,
-    1579,
-    1580
-   ]
+   "owners": []
   },
   "duration.until-dispelled-after-30-daily-casts": {
    "status": "supported",
@@ -16140,15 +16149,11 @@
    "owners": []
   },
   "effect.separate-body-and-astral-form": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "astral-projection"
    ],
-   "owners": [
-    1578,
-    1579,
-    1580
-   ]
+   "owners": []
   },
   "effect.symbol-discord": {
    "status": "supported",
@@ -16172,26 +16177,18 @@
    "owners": []
   },
   "end.magic-action-dismiss": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "astral-projection"
    ],
-   "owners": [
-    1578,
-    1579,
-    1580
-   ]
+   "owners": []
   },
   "end.zero-hit-points-per-target": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "astral-projection"
    ],
-   "owners": [
-    1578,
-    1579,
-    1580
-   ]
+   "owners": []
   },
   "ending.demiplane-door-vanishes": {
    "status": "supported",
@@ -17691,15 +17688,11 @@
    "owners": []
   },
   "plane.astral-projection": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "astral-projection"
    ],
-   "owners": [
-    1578,
-    1579,
-    1580
-   ]
+   "owners": []
   },
   "plane.border-ethereal": {
    "status": "supported",
@@ -17716,26 +17709,18 @@
    "owners": []
   },
   "plane.leave-astral-reenter-body": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "astral-projection"
    ],
-   "owners": [
-    1578,
-    1579,
-    1580
-   ]
+   "owners": []
   },
   "plane.silver-cord": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "astral-projection"
    ],
-   "owners": [
-    1578,
-    1579,
-    1580
-   ]
+   "owners": []
   },
   "plant.blight-withering": {
    "status": "supported",
@@ -19921,15 +19906,11 @@
    "owners": []
   },
   "target.self-and-up-to-eight-willing": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "astral-projection"
    ],
-   "owners": [
-    1578,
-    1579,
-    1580
-   ]
+   "owners": []
   },
   "target.specified-creature-kind": {
    "status": "supported",

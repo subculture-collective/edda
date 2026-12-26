@@ -3187,6 +3187,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		return nil, err
 	}
 	narrative += souls
+	_, home, err := settleAstral(ctx, tx, campaignID, encounter, dice)
+	if err != nil {
+		return nil, err
+	}
+	narrative += home
 	// What this action did may have ended a Polymorph. A creature that dropped has its
 	// own shape again before its Experience Points are counted.
 	if err := settleShapes(ctx, tx, campaignID, encounter); err != nil {

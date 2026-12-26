@@ -1563,7 +1563,7 @@ keeps their time, and the storyteller plays what they do
 ([for players](srd-5.2.1-story-turns.md#spells-the-storyteller-plays-out)). Their
 contracts are in `internal/rules/srd521/story_spells.go`: the text the preview, the
 sheet and the storyteller share, how long the spell lasts, what it asks and its
-later uses. Seven more also [move the caster](#travel-spells), and
+later uses. Eight more also [move the caster](#travel-spells), and
 [three](#etherealness-blink-and-time-stop) take the caster out of reach or out of time.
 [Wind Walk](#wind-walk) makes the caster and their company clouds.
 [Held spells](#held-spells) use the same record for the creatures they hold.
@@ -1651,7 +1651,7 @@ spell made in a zone stays as it is. Code: `mirage.go` in `internal/combat` and
 
 ### Travel spells
 
-Seven story spells also move the caster
+Eight story spells also move the caster
 ([for players](srd-5.2.1-story-turns.md#spells-that-take-you-to-another-place)).
 Their contracts and dice are in `internal/rules/srd521/travel_spells.go`, their
 questions in `internal/game/travel_spells.go` and the journey in
@@ -1665,6 +1665,7 @@ questions in `internal/game/travel_spells.go` and the journey in
 | Word of Recall | prepare a sanctuary; return to it | who comes along, up to 5 within 5 feet | who else is willing and near |
 | Tree Stride | cast (concentration, 1 minute); go from tree to tree | where to come out | whether both trees will do; in a fight, the distances afterwards |
 | Gate | open a portal to a place, or beside a named creature (concentration, 1 minute); go through; send others | where to, on another plane, how wide the portal is and where it stands; or the creature's name | whether a planar ruler prevents it, and what is seen through it; for a creature, whether the name is its own, where it is, its stat block and how far away it comes out; in a fight, how much movement the way through takes |
+| Astral Projection | | who comes along, up to 8 | who of them is willing and near; whether it works here; where on the Astral Plane they appear: see [Astral Projection](#astral-projection) |
 | Teleportation Circle | draw a circle (1 minute, rare inks worth 50+ GP); step in; send others; study sigils | which known circle it leads to; what the character studies | the two circles learned with the spell; whether a circle can be drawn here; which circle the studied sigils belong to |
 
 - **The answer.** `stats.srd521_travel_ruling` holds where the spell goes and who goes.
@@ -2340,6 +2341,59 @@ Limits:
 - Antimagic Field can't be cast while the spell lasts.
 
 Tests: `magic_jar_test.go` in `internal/rules/srd521` and `magic_jar_integration_test.go`.
+
+### Astral Projection
+
+Astral Projection sends the astral bodies of the caster and of up to eight willing creatures
+to the Astral Plane, and leaves their own bodies behind ([for
+players](srd-5.2.1-story-turns.md#on-the-astral-plane)). Source: SRD 5.2.1 PDF
+pp. 111–112. Items: #1578–#1580. Code: `astral_projection.go` in `internal/rules/srd521`,
+`internal/game` and `internal/engine`.
+
+- **The casting** takes an hour. It consumes a jacinth worth 1,000+ GP and a silver bar worth
+  100+ GP for each target, the caster included. The cheapest that will do go first. The spell
+  lasts until dispelled, without Concentration.
+- **Who goes** is asked in the form of the [travel spells](#travel-spells). The storyteller
+  says who is willing and within 10 feet, whether the spell works here, and where on the
+  Astral Plane everybody appears. Whoever isn't in their own body and shape can't go, and
+  the form says why.
+- **The astral form** is the creature's own record, at a place on the Astral Plane: the same
+  statistics and possessions. `srd521_astral_form` in it keeps the body: where that lies, its
+  Hit Points, Hit Point Dice and conditions, and, for a character, its items.
+- **What ends it.** `SettleAstral` runs after every confirmed action, and after every story
+  tool outside a fight. It looks at each astral form and decides:
+
+| What happened | What becomes of the creature |
+|---|---|
+| The form is somewhere that isn't on the Astral Plane | It is in its own body there. What the form found comes along. |
+| The form dropped to 0 Hit Points | It wakes in its body where that lies. |
+| The body dropped to 0 Hit Points | It is in its body, Unconscious at 0 Hit Points. A creature without a character sheet dies. |
+| The cord is cut | It is dead, and lies where the body is. |
+| The caster ended the spell, or it was dispelled | It wakes in its body where that lies. |
+
+- **Back in the body** a creature has the Hit Points, Hit Point Dice, conditions, Exhaustion
+  and items that the body was left with. What the form picked up stays on the Astral
+  Plane, unless the form left the plane itself.
+- **The caster ends it** for everybody with a Magic action (`end-for-all`), from wherever they
+  are. In a fight, coming back takes the caster out of it.
+- **The storyteller** hears where the bodies lie, and calls `end_magic` when something happens
+  to one of them. `which` is "Name's body", "Name's cord", or the name alone if the spell
+  ends for that creature.
+
+Limits:
+
+- A summoned creature can't get an astral form.
+- Nobody can aim at a body that was left behind. The storyteller says what happens to it.
+- Even an effect that kills outright only ends an astral form.
+- What the form gives away was a copy: the body still has the original.
+- Spell slots and other resources, Experience Points, curses and Concentration belong to the
+  creature, not to one of its bodies.
+- Somebody on the Ethereal Plane can't cast it.
+- Magic Jar and Antimagic Field can't be cast by an astral form, and a character can't gain a
+  level as one.
+
+Tests: `astral_projection_test.go` in `internal/rules/srd521` and
+`astral_projection_integration_test.go`.
 
 ### Polymorph
 

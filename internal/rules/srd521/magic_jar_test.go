@@ -94,7 +94,7 @@ func TestLeavingAHostRestoresTheBody(t *testing.T) {
 	if s, err := Project(aided, f.level, 57, 57, f.xp); err != nil || s.MaxHP.Value != 57 {
 		t.Fatalf("aided: %v", err)
 	}
-	back, left, err := LeaveHost(aided)
+	back, left, err := LeaveHost(aided, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +110,7 @@ func TestLeavingAHostRestoresTheBody(t *testing.T) {
 	if string(a) != string(b) {
 		t.Errorf("before %s\nafter  %s", a, b)
 	}
-	if _, _, err := LeaveHost(back); err == nil {
+	if _, _, err := LeaveHost(back, 0); err == nil {
 		t.Error("the soul left its own body")
 	}
 	if _, _, err := EnterHost(after, *host, 1, 1); err == nil {

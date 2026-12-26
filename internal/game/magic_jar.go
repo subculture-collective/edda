@@ -194,10 +194,7 @@ func prepareJar(ctx context.Context, database statedb.DBTX, campaign domain.Camp
 	story := plan.Story
 	i := slices.IndexFunc(story.Live, func(m StoryMagic) bool { return m.Jar != nil })
 	if !srd521.StoryUse(plan.Choice) {
-		if i >= 0 {
-			return "Your soul has left your body already. Go back to it first.", nil
-		}
-		return ownBodyReason(ctx, database, campaign.ID, pc, now)
+		return ownBodyReason(ctx, database, campaign.ID, pc, now, story.Spell.Label)
 	}
 	if i < 0 {
 		return "", nil
@@ -223,24 +220,32 @@ func prepareJar(ctx context.Context, database statedb.DBTX, campaign domain.Camp
 	return "", nil
 }
 
-// ownBodyReason is why a character's soul can't leave its body as that is now, or "".
-func ownBodyReason(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, pc domain.PlayerCharacter, now int) (string, error) {
-	if s := CharacterShape(pc.Stats); s != nil {
-		return "Magic Jar needs your own body. Wait until " + s.Label() + " ends.", nil
+// ownBodyReason is why a character can't leave its body, as that is now, by the spell with
+// this label, or "".
+func ownBodyReason(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, pc domain.PlayerCharacter, now int, label string) (string, error) {
+	switch shape := CharacterShape(pc.Stats); {
+	case jarOn(pc.Stats) != nil:
+		return "Your soul has left your body already. Go back to it first.", nil
+	case srd521.AstralOf(pc.Stats) != nil:
+		return "This is your astral form. Go back to your own body first.", nil
+	case shape != nil:
+		return label + " needs your own body. Wait until " + shape.Label() + " ends.", nil
+	case srd521.WindWalkOn(pc.Stats, now) != nil:
+		return label + " needs your own body in its own shape. Wait until Wind Walk no longer holds you.", nil
 	}
 	ethereal, err := etherealCreatures(ctx, database, campaign)
 	if err != nil {
 		return "", err
 	}
 	if ethereal[pc.ID] {
-		return "Your body has to stay where the container is. Come back from the Ethereal Plane first.", nil
+		return "Your body would stay behind there. Come back from the Ethereal Plane first.", nil
 	}
 	mist, err := GaseousFormOn(ctx, database, campaign, pc.ID, now)
 	if err != nil {
 		return "", err
 	}
 	if mist != nil || srd521.DecodeMelded(pc.Stats, now) != nil {
-		return "Magic Jar needs your own body in its own shape.", nil
+		return label + " needs your own body in its own shape.", nil
 	}
 	return "", nil
 }
@@ -304,6 +309,9 @@ func hostReason(ctx context.Context, database statedb.DBTX, campaign, caster uui
 	}
 	if left := srd521.JarResisted(properties, caster.String(), now); left > 0 {
 		return fmt.Sprintf("%s resisted you. You can try to possess them again in %s.", t.Name, srd521.TimeLeft(left)), nil
+	}
+	if srd521.AstralOf(properties) != nil {
+		return t.Name + " is an astral form, and Edda can't give that to another soul.", nil
 	}
 	if conditions, err := srd521.DecodeConditions(properties); err != nil || !conditions.IsZero() {
 		return t.Name + " is under a condition, and Edda can't play a body that is.", nil
@@ -430,7 +438,7 @@ func leaveHost(ctx context.Context, database statedb.DBTX, campaign, caster uuid
 	if err := database.QueryRow(ctx, `SELECT stats,hp,current_location_id FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, caster, campaign).Scan(&stats, &hp, &here); err != nil {
 		return nil, fmt.Errorf("read the body the soul leaves: %w", err)
 	}
-	stats, own, err := srd521.LeaveHost(stats)
+	stats, own, err := srd521.LeaveHost(stats, now)
 	if err != nil {
 		return nil, err
 	}

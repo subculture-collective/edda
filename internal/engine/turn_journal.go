@@ -144,6 +144,17 @@ func (e *Engine) journalTool(ctx context.Context, name string, args map[string]a
 		if err := e.settleStoryTool(workCtx, tx, j, call); err != nil {
 			return nil, err
 		}
+		if result != nil {
+			told, err := e.settleAstralTool(workCtx, tx, j.tc.CampaignID, j.tc.State.Player.ID, result)
+			if err != nil {
+				return nil, err
+			}
+			if told {
+				if call, err = buildAppliedToolCall(llm.ToolCall{Name: name, Arguments: args}, result); err != nil {
+					return nil, fmt.Errorf("%w: %v", ErrTurnPersistence, err)
+				}
+			}
+		}
 	}
 	calls := append(append([]AppliedToolCall(nil), j.calls...), call)
 	data, err := marshalAppliedToolCalls(calls)

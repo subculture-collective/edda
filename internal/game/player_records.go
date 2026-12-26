@@ -332,6 +332,7 @@ func applySavedEffects(ctx context.Context, database statedb.DBTX, pc statedb.Pl
 	if err := projectStoryMagic(ctx, database, campaignID, actor, sheet, now); err != nil {
 		return err
 	}
+	projectAstral(pc.Stats, sheet)
 	if err := projectMindSpike(ctx, database, campaignID, actor, sheet, now); err != nil {
 		return err
 	}

@@ -118,8 +118,9 @@ func ReduceHitPointMaximum(ctx context.Context, tx pgx.Tx, campaignID, actorID u
 	if err := saveHPMaximum(ctx, tx, campaignID, actorID, receipt.HPAfter, receipt.MaxHPAfter, append(stored, receipt.Reduction)); err != nil {
 		return nil, err
 	}
-	// Without a Hit Point maximum a host's body dies, not the character (settleHosts).
-	if receipt.MaxHPAfter == 0 && !saves.Dead && srd521.HostOf(stats) == nil {
+	// Without a Hit Point maximum a host's body or an astral form dies, not the character
+	// (settleHosts, settleAstral).
+	if receipt.MaxHPAfter == 0 && !saves.Dead && !srd521.BodySpared(stats) {
 		if err := killAtZeroMaximum(ctx, tx, campaignID, actorID, now, hp); err != nil {
 			return nil, err
 		}

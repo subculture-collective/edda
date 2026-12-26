@@ -202,7 +202,7 @@ export interface DeathSaves { successes?: number; failures?: number; stable?: bo
 export interface ZeroHPReceipt {
   bless?: BlessRoll;
   luck?: LuckReroll;
- rules_version: string; event: 'dropped-to-0' | 'massive-damage' | 'turned-to-dust' | 'damage-at-0' | 'death-save' | 'stable-recovery' | 'unconscious-repair' | 'ally-stabilize' | 'ally-healing' | 'death-ward' | 'aura-of-life' | 'hit-point-maximum-0' | 'host-dies'; reason: string;
+ rules_version: string; event: 'dropped-to-0' | 'massive-damage' | 'turned-to-dust' | 'damage-at-0' | 'death-save' | 'stable-recovery' | 'unconscious-repair' | 'ally-stabilize' | 'ally-healing' | 'death-ward' | 'aura-of-life' | 'hit-point-maximum-0' | 'host-dies' | 'astral-form-ends'; reason: string;
  damage?: number; critical?: boolean; remaining?: number; die?: number; outcome?: string; recovery_hours?: number;
  hp_before: number; hp_after: number; max_hp: number; before: DeathSaves; after: DeathSaves;
  time_before?: number; time_after?: number; source_ids: string[];

@@ -33,6 +33,9 @@ func confirmStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 	if srd521.StoryUse(plan.Choice) {
 		return useStory(ctx, tx, campaign, pc, build, plan, first, encounter, journey, request.ActionID, r, dice)
 	}
+	if story.Spell.ID == srd521.AstralProjectionSpell {
+		return journey.project(story, max(story.Spell.Level, request.Intent.SlotLevel))
+	}
 	if story.Trip != nil && !story.Trip.Trip.Link && !story.Trip.Trip.Stay {
 		return journey.confirm()
 	}
@@ -345,6 +348,14 @@ func useStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.Play
 		}
 		if err := game.EndTrance(ctx, tx, campaign, *m); err != nil {
 			return err
+		}
+		live = slices.Delete(live, i, i+1)
+	case srd521.StoryHome:
+		// settleAstral puts everybody back into their body.
+		outcome = "is over for everybody"
+		if activeEncounter(encounter) {
+			encounter.Depart()
+			outcome += ". You are out of the fight"
 		}
 		live = slices.Delete(live, i, i+1)
 	case srd521.StoryEnterDream:

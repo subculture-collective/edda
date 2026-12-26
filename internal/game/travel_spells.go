@@ -220,7 +220,7 @@ func (b *sceneBuilder) places(here *TripPlace, trip srd521.Trip) (options []Scen
 		if !slices.ContainsFunc(planes, func(plane string) bool { return srd521.SamePlane(plane, p.Plane) }) {
 			planes = append(planes, p.Plane)
 		}
-		if p.ID == here.ID || srd521.SamePlane(p.Plane, here.Plane) == trip.Planes || len(options) == travelPlaces {
+		if p.ID == here.ID || !trip.Reaches(here.Plane, p.Plane) || len(options) == travelPlaces {
 			continue
 		}
 		o := SceneOption{ID: p.ID.String(), Label: p.Name, Detail: "known, not visited"}
@@ -331,8 +331,14 @@ func (b *sceneBuilder) trip(s SceneSubject) (*SceneForm, error) {
 		return nil, err
 	}
 	here, err := b.place(*b.pc.CurrentLocationID)
-	if err != nil || here == nil {
+	if err != nil || here == nil || trip.Plane != "" && srd521.IsAstral(here.Plane) {
 		return nil, err
+	}
+	var stay []string
+	if trip.Plane != "" {
+		if company, stay, err = b.projectable(company); err != nil {
+			return nil, err
+		}
 	}
 	read := func(stats []byte) *travelRuling { return b.readTravelRuling(stats, spell, choice, trip) }
 	now, settled := travelRuling{Possible: true}, false
@@ -375,6 +381,9 @@ func (b *sceneBuilder) trip(s SceneSubject) (*SceneForm, error) {
 		mine = append(mine, text("what", "The creature's own name. A pseudonym, a title or a nickname doesn't work", now.What, travelNameMax))
 		form.Title = "Whom " + spell.Label + " brings"
 		form.Help += " Your character is at " + here.Name + ", on the " + here.Plane + ". Planes in this story so far: " + joinNames(planes) + "."
+	} else if trip.Plane != "" {
+		form.Title = "Who goes to the " + trip.Plane
+		form.Help = strings.Join(append([]string{form.Help + " Your character is at " + here.Name + ", on the " + here.Plane + "."}, stay...), " ")
 	} else if trip.Chosen {
 		places, planes, err := b.places(here, trip)
 		if err != nil {
@@ -415,7 +424,9 @@ func (b *sceneBuilder) trip(s SceneSubject) (*SceneForm, error) {
 			who.Label += fmt.Sprintf(", at most %d", trip.Company)
 		}
 		near := SceneField{ID: "near", Within: "who", Label: "Who of them is willing and close enough to come along", Kind: SceneMany, Value: ids(now.Near)}
-		if trip.Feet > 0 {
+		if trip.Plane != "" {
+			near.Label = fmt.Sprintf("Who of them is willing and within %d feet", trip.Feet)
+		} else if trip.Feet > 0 {
 			near.Label = fmt.Sprintf("Who of them is willing, in sight and within %d feet", trip.Feet)
 		} else if trip.Others {
 			near.Label = "Who of them goes through now"
@@ -453,7 +464,13 @@ func (b *sceneBuilder) trip(s SceneSubject) (*SceneForm, error) {
 		}
 		tellers = append(tellers, f)
 	}
-	if trip.Chosen && !trip.Object {
+	if trip.Plane != "" {
+		where, err := b.arrival(here, trip, now, settled, names)
+		if err != nil {
+			return nil, err
+		}
+		tellers = append(tellers, where...)
+	} else if trip.Chosen && !trip.Object {
 		place := text("place", "The new place's name in the story. Leave it out only if the trip can't be made", now.Place, travelNameMax)
 		sees := text("sees", "What the character finds there on arrival. Leave it out only if the trip can't be made", now.Sees, travelSeesMax)
 		plane := text("plane", "The plane that place is on. Leave it out only if the trip can't be made", now.Plane, travelNameMax)
@@ -523,6 +540,9 @@ func (b *sceneBuilder) trip(s SceneSubject) (*SceneForm, error) {
 		if plane := v.one("plane"); plane != "" {
 			r.Plane = srd521.PlaneName(plane)
 		}
+		if trip.Plane != "" {
+			r.What, r.Plane = "the "+trip.Plane, trip.Plane
+		}
 		if r.Steps%5 != 0 {
 			return nil, errors.New("Give the movement in steps of 5 feet.")
 		}
@@ -568,6 +588,10 @@ func (b *sceneBuilder) trip(s SceneSubject) (*SceneForm, error) {
 			ruling.Text = "The GM ruled that " + spell.Label + " doesn't open beside " + to + ". " + sentence(r.Why)
 		case trip.Named:
 			ruling.Text = "The GM ruled that " + spell.Label + " can open beside " + to + "."
+		case trip.Plane != "" && !r.Possible:
+			ruling.Text = "The GM ruled that " + spell.Label + " can't take anybody to the " + trip.Plane + " from here. " + sentence(r.Why)
+		case trip.Plane != "":
+			ruling.Text = "The GM ruled that " + spell.Label + " can take you to the " + trip.Plane + "."
 		case !r.Possible:
 			ruling.Text = "The GM ruled that " + spell.Label + " can't go to " + to + ". " + sentence(r.Why)
 		case trip.Chosen:
@@ -594,6 +618,33 @@ func (b *sceneBuilder) trip(s SceneSubject) (*SceneForm, error) {
 	}
 	form.Needed = !settled || !now.Possible
 	return form, nil
+}
+
+// arrival asks the storyteller where on its plane a trip that always goes to the same one
+// ends. names gets the places it can choose.
+func (b *sceneBuilder) arrival(here *TripPlace, trip srd521.Trip, now travelRuling, settled bool, names map[uuid.UUID]string) ([]SceneField, error) {
+	places, _, err := b.places(here, trip)
+	if err != nil {
+		return nil, err
+	}
+	opens := &SceneWhen{Field: "possible", Option: yes}
+	var out []SceneField
+	if len(places) > 0 {
+		to := SceneField{ID: "to", Label: "Where on the " + trip.Plane + " the astral bodies appear", Kind: SceneOne, When: opens, Options: append(places, SceneOption{ID: travelOther, Label: "Another place"})}
+		for _, o := range places {
+			names[uuid.MustParse(o.ID)] = o.Label
+		}
+		if settled && now.To != uuid.Nil {
+			to.Value = []string{now.To.String()}
+		}
+		out, opens = append(out, to), &SceneWhen{Field: "to", Option: travelOther}
+	}
+	place := SceneField{ID: "place", Label: "The name in the story of the place on the " + trip.Plane + " where the astral bodies appear", Kind: SceneText, Max: travelNameMax, When: opens}
+	sees := SceneField{ID: "sees", Label: "What the character finds there on arrival", Kind: SceneText, Max: travelSeesMax, When: opens}
+	if settled && now.Place != "" {
+		place.Value, sees.Value = []string{now.Place}, []string{now.Sees}
+	}
+	return append(out, place, sees), nil
 }
 
 // barsTravel says which places keep out who comes by teleportation, or between planes.
@@ -792,6 +843,12 @@ func prepareTrip(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 	if err != nil {
 		return "", err
 	}
+	var stay []string
+	if trip.Plane != "" {
+		if company, stay, err = b.projectable(company); err != nil {
+			return "", err
+		}
+	}
 	paced := trip.Portal && !trip.Chosen && !trip.Others && b.fighting()
 	switch {
 	case trip.Chosen || len(company) > 0 || paced:
@@ -803,6 +860,8 @@ func prepareTrip(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 	r := b.readTravelRuling(pc.Stats, spell, storyChoice(plan.Choice), trip)
 	p.Ruling = r
 	switch {
+	case r == nil && trip.Plane != "":
+		return "Say who goes along with you, and ask the storyteller whether " + spell.Label + " works here.", nil
 	case r == nil && trip.Chosen:
 		return "Say where " + spell.Label + " goes, and ask the storyteller whether it can.", nil
 	case r == nil && trip.Others:
@@ -824,6 +883,11 @@ func prepareTrip(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 			p.Stay = append(p.Stay, t.Name)
 		}
 	}
+	if trip.Plane != "" && slices.ContainsFunc(r.Who, func(id uuid.UUID) bool {
+		return !slices.ContainsFunc(company, func(t Traveller) bool { return t.ID == id })
+	}) {
+		return strings.Join(append(stay, "Say again who goes along with you."), " "), nil
+	}
 	if trip.Others && len(p.Who) == 0 {
 		return "Nobody you named goes through now. Say again who does.", nil
 	}
@@ -831,7 +895,7 @@ func prepareTrip(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 		if p.To, err = b.place(r.To); err != nil {
 			return "", err
 		}
-		if p.To == nil || srd521.SamePlane(p.To.Plane, here.Plane) == trip.Planes {
+		if p.To == nil || !trip.Reaches(here.Plane, p.To.Plane) {
 			return "Say again where " + spell.Label + " goes: that place is out of its reach now.", nil
 		}
 	}

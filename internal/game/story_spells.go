@@ -96,6 +96,10 @@ type StoryMagic struct {
 	// Wind are the creatures that a Wind Walk holds, the caster among them. What it does
 	// to each is kept on the creature (srd521.WindWalk).
 	Wind []EtherealOne `json:"wind,omitempty"`
+	// Astral are the creatures whose astral forms an Astral Projection has out, the caster
+	// among them until their own is over. Where its body is stands on each creature
+	// (srd521.AstralForm).
+	Astral []EtherealOne `json:"astral,omitempty"`
 	// Held are the creatures a held spell has a grip on, DC the save against it
 	// and Order what they do on their turns in a fight.
 	Held  []HeldOne `json:"held,omitempty"`
@@ -221,10 +225,11 @@ func (m StoryMagic) uses(now int) []srd521.SpellChoice {
 	})
 }
 
-// company names whom Etherealness or Wind Walk holds besides its caster, or "".
+// company names whom Etherealness, Wind Walk or Astral Projection holds besides its caster,
+// or "".
 func (m StoryMagic) company() string {
 	names := []string{}
-	for _, one := range slices.Concat(m.Ethereal, m.Wind) {
+	for _, one := range slices.Concat(m.Ethereal, m.Wind, m.Astral) {
 		if !one.Caster {
 			names = append(names, one.Name)
 		}
@@ -315,7 +320,7 @@ func StoryMagicOn(stats []byte, location *uuid.UUID, now int) []StoryMagic {
 		}
 		switch {
 		case spell.Wall && m.Wall == nil, spell.Barrier && m.Barrier == nil, m.Spell == srd521.ArcaneHandSpell && (m.Hand == nil || m.Hand.HP < 1), m.Spell == srd521.LevitateSpell && m.Lift == nil, spell.Stays && m.Clone == nil,
-			m.Spell == srd521.AnimalShapesSpell && (m.Shape == nil || len(m.Shape.Ones) == 0), m.Spell == srd521.WindWalkSpell && len(m.Wind) == 0, m.Spell == srd521.MagicJarSpell && m.Jar == nil:
+			m.Spell == srd521.AnimalShapesSpell && (m.Shape == nil || len(m.Shape.Ones) == 0), m.Spell == srd521.WindWalkSpell && len(m.Wind) == 0, m.Spell == srd521.AstralProjectionSpell && len(m.Astral) == 0, m.Spell == srd521.MagicJarSpell && m.Jar == nil:
 			continue
 		case m.permanent(), spell.Stays:
 		case spell.Concentration > 0:
@@ -683,6 +688,8 @@ type StoryPlan struct {
 	Shapes *ShapePlan
 	// Servant is what a casting of Planar Binding or Simulacrum makes, or a later use does.
 	Servant *ServantPlan
+	// Astral is what a casting of Astral Projection uses up.
+	Astral *AstralPlan
 }
 
 // rules says what a casting or a later use does, for its preview.
@@ -696,6 +703,8 @@ func (p *StoryPlan) rules(choice string, slot int, metamagic *CohortMetamagic) s
 			return "Your ally goes back to its home plane at once. It keeps what you paid it. It takes no action."
 		}
 		return "End it now. It takes no action." + p.Return.rules()
+	case srd521.StoryHome:
+		return "As a Magic action you dismiss the spell. Everybody it holds is back in their own body, where that lies. In a fight, the fight is over for you."
 	case srd521.StoryBlinkBack:
 		return "You are back from the Ethereal Plane. Choose a free space that you can see within 10 feet of the one you left, before you do anything else this turn."
 	case srd521.StoryCommand:
@@ -764,7 +773,7 @@ func (p *StoryPlan) rules(choice string, slot int, metamagic *CohortMetamagic) s
 	if p.Ruling != nil && p.Ruling.Possible {
 		out += " You said: “" + p.Ruling.What + "”."
 	}
-	return out + p.Load.rules() + p.journey() + p.dreamRules() + p.wardRules() + p.wallRules() + p.barrierRules() + p.cloneRules(choice) + p.servantRules(choice)
+	return out + p.Load.rules() + p.journey() + p.Astral.rules() + p.dreamRules() + p.wardRules() + p.wallRules() + p.barrierRules() + p.cloneRules(choice) + p.servantRules(choice)
 }
 
 // journey says where a travel spell goes, or "" for any other.
@@ -862,6 +871,9 @@ func prepareStory(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		return prepareJar(ctx, database, campaign, pc, plan, self, now, lock)
 	}
 	if trip, ok := spell.Trip(storyChoice(plan.Choice), max(spell.Level, slot)); ok {
+		if spell.ID == srd521.AstralProjectionSpell {
+			return prepareAstral(ctx, database, campaign, pc, plan, trip, now, lock)
+		}
 		blocked, err := prepareTrip(ctx, database, campaign, pc, plan, trip, lock)
 		if srd521.StoryUse(plan.Choice) && story.Trip != nil && len(plan.Targets) == 1 {
 			for _, m := range story.Live {
@@ -1009,7 +1021,7 @@ func spendStoryUse(encounter *combat.Encounter, actor uuid.UUID, plan *CohortPla
 	switch choice {
 	case srd521.StoryCommand:
 		return encounter.Spend(actor, srd521.ConsumableUse)
-	case srd521.StoryRecall, srd521.StoryHide, srd521.StoryHound, srd521.StoryImage, srd521.StoryShift, srd521.StoryToJar:
+	case srd521.StoryRecall, srd521.StoryHide, srd521.StoryHound, srd521.StoryImage, srd521.StoryShift, srd521.StoryToJar, srd521.StoryHome:
 		return encounter.Spend(actor, srd521.SpellCast)
 	case srd521.StoryStep:
 		return encounter.SpendPassage(actor, plan.passage(), false)
@@ -1059,7 +1071,8 @@ func storyMagicLines(ctx context.Context, database statedb.DBTX, campaign, actor
 	}
 	var out []string
 	for _, m := range live {
-		if m.Servant != nil && !m.Servant.read {
+		// What Astral Projection does, astralLines say.
+		if m.Servant != nil && !m.Servant.read || m.Astral != nil {
 			continue
 		}
 		// The disk, the servant, the steed, the chest and the sense of the way go
@@ -1083,7 +1096,7 @@ func storyMagicLines(ctx context.Context, database statedb.DBTX, campaign, actor
 }
 
 // storyFollows are the story spells that stay with the caster.
-var storyFollows = []string{srd521.AntilifeShellSpell, srd521.AntimagicFieldSpell, srd521.WindWalkSpell, srd521.FloatingDiskSpell, srd521.UnseenServantSpell, srd521.PhantomSteedSpell, srd521.SecretChestSpell, srd521.CreationSpell, srd521.AwakenSpell, srd521.FindThePathSpell, srd521.ControlWeatherSpell, srd521.TreeStrideSpell, srd521.BlinkSpell, srd521.EtherealnessSpell, srd521.DreamSpell, srd521.ProjectImageSpell, srd521.TelekinesisSpell, srd521.ContingencySpell, srd521.ShapechangeSpell, srd521.AnimalShapesSpell, srd521.TruePolymorphSpell, srd521.MagicJarSpell}
+var storyFollows = []string{srd521.AntilifeShellSpell, srd521.AntimagicFieldSpell, srd521.WindWalkSpell, srd521.FloatingDiskSpell, srd521.UnseenServantSpell, srd521.PhantomSteedSpell, srd521.SecretChestSpell, srd521.CreationSpell, srd521.AwakenSpell, srd521.FindThePathSpell, srd521.ControlWeatherSpell, srd521.TreeStrideSpell, srd521.BlinkSpell, srd521.EtherealnessSpell, srd521.DreamSpell, srd521.ProjectImageSpell, srd521.TelekinesisSpell, srd521.ContingencySpell, srd521.ShapechangeSpell, srd521.AnimalShapesSpell, srd521.TruePolymorphSpell, srd521.MagicJarSpell, srd521.AstralProjectionSpell}
 
 // projectStoryMagic lists a character's live story spells on the sheet, with
 // what they can still do.
@@ -1298,9 +1311,12 @@ func (s *StoryService) EndMagic(ctx context.Context, campaign, actor uuid.UUID, 
 	if err != nil {
 		return nil, err
 	}
-	live, _, _, err := readStoryMagic(ctx, s.db, campaign, actor, now, true)
+	live, at, _, err := readStoryMagic(ctx, s.db, campaign, actor, now, true)
 	if err != nil {
 		return nil, err
+	}
+	if strings.EqualFold(strings.TrimSpace(end.Spell), srd521.AstralProjectionLabel) {
+		return s.endAstral(ctx, campaign, actor, at, end, now)
 	}
 	if out, err := s.endLastingShape(ctx, campaign, actor, end, live, now); out != nil || err != nil {
 		return out, err
