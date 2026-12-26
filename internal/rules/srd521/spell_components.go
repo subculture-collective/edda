@@ -77,6 +77,7 @@ var spellComponents = []SpellComponent{
 	{ID: BindingJewelID, Name: "Jewel", MinGP: BindingJewelMinGP, Valuable: true},
 	{ID: RareOilsID, Name: "Rare oils", MinGP: RareOilsMinGP, Valuable: true, aliases: []string{"Rare oil", "Oils of reincarnation"}},
 	{ID: JadeCircletID, Name: "Jade circlet", MinGP: JadeCircletMinGP, Valuable: true, aliases: []string{"Circlet of jade"}},
+	{ID: SoulGemID, Name: "Soul gem", MinGP: SoulGemMinGP, Valuable: true, Single: true, aliases: []string{"Soul crystal", "Soul reliquary", "Soul container", "Soul jar", "Magic jar"}},
 	{ID: ScryingFocusID, Name: "Scrying focus", MinGP: ScryingFocusGP, Valuable: true, Single: true, aliases: []string{"Scrying mirror", "Silver mirror", "Water-filled font", "Scrying font"}},
 }
 
@@ -143,6 +144,7 @@ var spellComponentNeeds = map[string][]componentNeed{
 	ShapechangeSpell:        {{JadeCircletID, JadeCircletMinGP, 1}},
 	PlanarBindingSpell:      {{BindingJewelID, BindingJewelMinGP, 1}},
 	SimulacrumSpell:         {{RubyDustID, SimulacrumDustGP, 1}},
+	MagicJarSpell:           {{SoulGemID, SoulGemMinGP, 1}},
 	SecretChestSpell:        {{RareChestID, SecretChestMinGP, 1}, {ChestReplicaID, SecretChestReplicaGP, 1}},
 }
 

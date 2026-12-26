@@ -115,6 +115,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if err != nil {
 		return nil, err
 	}
+	jars, err := game.ReadJars(ctx, tx, campaignID)
+	if err != nil {
+		return nil, err
+	}
 	prepared, err := game.PrepareStoredAction(ctx, tx, campaign, pc, request.Intent, true)
 	if err == nil && slices.ContainsFunc(append(slices.Clone(request.TargetIDs), request.TargetID), prepared.Apart) {
 		return nil, ErrActionRefresh
@@ -2888,6 +2892,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			payload["death_save"] = deathSave
 		}
 		stung := 0
+		if startedActive {
+			if err := outOfHost(ctx, tx, campaignID, jars, encounter); err != nil {
+				return nil, err
+			}
+		}
 		if startedActive && encounter.Status != "active" {
 			// The completed encounter hands the player's conditions back to the actor.
 			kept, err := carryHeld(ctx, tx, campaignID, pc.CurrentLocationID, encounter, dice)
@@ -3168,6 +3177,16 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, err
 		}
 	}
+	// A body that died with another's soul in it.
+	own := uuid.Nil
+	if prepared.Cohort != nil && prepared.Cohort.Spell.ID == srd521.MagicJarSpell {
+		own = pc.ID
+	}
+	souls, err := settleHosts(ctx, tx, campaignID, jars, own, encounter, startedActive, dice)
+	if err != nil {
+		return nil, err
+	}
+	narrative += souls
 	// What this action did may have ended a Polymorph. A creature that dropped has its
 	// own shape again before its Experience Points are counted.
 	if err := settleShapes(ctx, tx, campaignID, encounter); err != nil {
@@ -3263,6 +3282,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		burst, err := settleGlobes(ctx, tx, campaignID, dice)
 		if err != nil {
 			return nil, err
+		}
+		if burst != "" {
+			if souls, err = settleHosts(ctx, tx, campaignID, nil, uuid.Nil, nil, false, dice); err != nil {
+				return nil, err
+			}
+			burst += souls
 		}
 		narrative += burst
 	}

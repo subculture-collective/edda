@@ -46,11 +46,14 @@ func GainExhaustion(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUI
 		if _, err := tx.Exec(ctx, `UPDATE player_characters SET hp=0,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, actorID, campaignID); err != nil {
 			return nil, err
 		}
-		if err := saveDeathSaves(ctx, tx, campaignID, actorID, srd521.DeathSaves{Dead: true}); err != nil {
-			return nil, err
-		}
-		if err := recordDeath(ctx, tx, campaignID, actorID, now, srd521.DeathByExhaustion); err != nil {
-			return nil, err
+		// A host's body dies of it, not the character (settleHosts).
+		if srd521.HostOf(stats) == nil {
+			if err := saveDeathSaves(ctx, tx, campaignID, actorID, srd521.DeathSaves{Dead: true}); err != nil {
+				return nil, err
+			}
+			if err := recordDeath(ctx, tx, campaignID, actorID, now, srd521.DeathByExhaustion); err != nil {
+				return nil, err
+			}
 		}
 		if activeEncounter(encounter) {
 			encounter.SetHP(actorID, 0)

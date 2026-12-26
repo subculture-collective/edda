@@ -27,6 +27,9 @@ func confirmStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 	if story.Trip != nil {
 		journey = &traveller{ctx: ctx, tx: tx, campaign: campaign, pc: pc, spell: story.Spell, plan: story.Trip, encounter: encounter, action: request.ActionID, receipt: r, dice: dice}
 	}
+	if srd521.JarUse(plan.Choice) {
+		return useJar(ctx, tx, campaign, pc, plan, first, encounter, r, dice)
+	}
 	if srd521.StoryUse(plan.Choice) {
 		return useStory(ctx, tx, campaign, pc, build, plan, first, encounter, journey, request.ActionID, r, dice)
 	}
@@ -112,6 +115,16 @@ func confirmStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 		if cast.Clone, err = growClone(ctx, tx, campaign, pc.ID, story, r.TimeAfter); err != nil {
 			return err
 		}
+	}
+	if spell.ID == srd521.MagicJarSpell {
+		// When the spell ends the container is destroyed, so nobody gets it back.
+		if plan.Material == nil {
+			return ErrActionRefresh
+		}
+		if err := consumeMaterial(ctx, tx, campaign, pc.ID, plan.Material); err != nil {
+			return err
+		}
+		cast.Jar, cast.DC = &game.JarRecord{}, dc
 	}
 	if spell.Ward {
 		var err error

@@ -77,6 +77,9 @@ func (s *StoryService) StageFight(ctx context.Context, campaign, actor uuid.UUID
 	if !banditRulingActor(c, pc) {
 		return nil, errors.New("the character can't fight now")
 	}
+	if InJar(pc.Stats) {
+		return nil, errors.New("the character's soul is in the container of Magic Jar, and nobody can fight it there")
+	}
 	encounter, err := ReadEncounter(ctx, s.db, campaign)
 	if err != nil {
 		return nil, fmt.Errorf("read encounter: %w", err)
@@ -113,6 +116,9 @@ func (s *StoryService) StageFight(ctx context.Context, campaign, actor uuid.UUID
 	for i, foe := range plan.Foes {
 		if objects[foe.NPCID] {
 			return nil, fmt.Errorf("the creature with the npc_id %s is an object now, by True Polymorph, and can't fight", foe.NPCID)
+		}
+		if imprisoned[foe.NPCID] == srd521.PrisonJar {
+			return nil, fmt.Errorf("the soul of the creature with the npc_id %s is in the container of Magic Jar, and it can't fight", foe.NPCID)
 		}
 		if slices.Contains(used, foe.NPCID) {
 			return nil, fmt.Errorf("the creature with the npc_id %s is imprisoned by Imprisonment and can't fight", foe.NPCID)

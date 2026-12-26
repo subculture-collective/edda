@@ -386,7 +386,7 @@ func EvilWardApplies(spell, attackerType string) bool {
 
 // ProtectionBlocksCondition reports a condition a creature of a warded type
 // can't give a creature under Protection from Evil and Good: Charmed and
-// Frightened (possession has no Edda condition).
+// Frightened. Nobody can possess a player's character (magic_jar.go).
 func ProtectionBlocksCondition(attackerType, condition string) bool {
 	return EvilWardApplies(ProtectionFromEvilAndGoodSpell, attackerType) && (condition == ConditionCharmed || condition == ConditionFrightened)
 }

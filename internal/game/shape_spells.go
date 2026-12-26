@@ -171,7 +171,7 @@ func shapeable(ctx context.Context, database statedb.DBTX, c domain.Campaign, pc
 			continue
 		}
 		if !known {
-			refused = append(refused, fmt.Sprintf("Edda has no stat block to give %s back.", t.Name))
+			refused = append(refused, fmt.Sprintf("Edda has no stat block for %s.", t.Name))
 			continue
 		}
 		one := shape(t, *f.Willing, facts.own.CR, &facts.own)

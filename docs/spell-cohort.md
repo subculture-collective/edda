@@ -548,8 +548,9 @@ Undead.
 - **Break Enchantment** (`dispel-evil-and-good:break-enchantment`) touches the caster or
   somebody within 5 feet. Every Charmed or Frightened condition whose creator is such a
   creature ends, one at a time through the shared ending adapter; a condition from any
-  other creature stays. Edda finds those by itself. Nothing in the rules records who is
-  possessed, so the storyteller says whom such a creature has in its power
+  other creature stays. Edda finds those by itself. The only possession in Edda's rules is
+  a player's own [Magic Jar](#magic-jar), so the storyteller says whom such a creature has in
+  its power
   (`stats.srd521_evil_hold`); the answer counts for that moment, and for one round of a
   fight. The story then plays the possession's end.
 - **Dismissal** (`dispel-evil-and-good:dismissal`) is on a creature the caster can see
@@ -2133,7 +2134,9 @@ Limits:
   line fits who is inside, nobody enters or leaves until the player asks again.
 - A charm or a fear that Hallow ends doesn't come back when the creature leaves the ground.
 - Foes' own teleports aren't checked against either spell.
-- Edda doesn't measure areas or the height of 30 feet, and possession isn't modelled.
+- Edda doesn't measure areas or the height of 30 feet.
+- The storyteller plays a possession that Hallow stops or ends, since no creature in Edda
+  possesses anybody.
 
 Tests: `holy_ground_test.go` in `internal/rules/srd521` and `internal/combat`, and
 `holy_ground_integration_test.go`.
@@ -2272,6 +2275,71 @@ Limits:
 - Edda keeps no age, so a younger clone is only a word on the sheet and to the storyteller.
 
 Tests: `clone_test.go` in `internal/rules/srd521` and `clone_integration_test.go`.
+
+### Magic Jar
+
+Magic Jar takes the caster's soul out of their body: into a container, and from there into a
+Humanoid ([for players](srd-5.2.1-story-turns.md#in-somebody-elses-body)). Source: SRD 5.2.1
+PDF pp. 146–147. Items: #1898–#1902. Code: `magic_jar.go` in `internal/rules/srd521`,
+`internal/game` and `internal/engine`.
+
+- **The casting** takes a minute and a gem, crystal or reliquary worth 500+ GP. That is the
+  container. It leaves the inventory at once, because it is destroyed when the spell ends. The
+  spell lasts until dispelled, without Concentration.
+- **What it keeps.** The live casting has a `jar` record: the host, where the container
+  stands or that the host carries it, whether the own body is dead, and what lies with it.
+  The own body lies where the spell was cast. The character in the campaign is always the
+  soul: in the container it is where the container is, in a host it is where the host is.
+- **In the container** the character can only possess somebody or return. Every other action,
+  a rest and a fight are refused with the reason. Senses and mind still work, so ability
+  checks and saving throws can be rolled.
+- **Possession** (`magic-jar:possess`, an action) goes for a Humanoid within 100 feet that the
+  caster can see and that has a stat block. The company form asks for it. It makes a
+  Charisma save. On a success the caster can't try it again for 24 hours
+  (`srd521_jar_resisted` on the creature).
+- **In a host** `EnterHost` puts the host's Hit Points, Hit Point Dice, Strength, Dexterity,
+  Constitution, Speed and senses in place of the caster's, and keeps the caster's in
+  `srd521_host`. Class, level, spells, proficiencies, Intelligence, Wisdom and Charisma
+  stay. What is about the body stays with it: Hit Points from Aid, conditions, Exhaustion,
+  potions. Concentration, curses and lasting spells go with the soul.
+- **Belongings.** The caster's things and coins stay with their own body. The host has what its
+  stat block lists: armor, weapons and spell components. It wears its armor and holds its
+  first weapon. What the host used up doesn't come back.
+- **The host's own soul** is in the container. The creature is nowhere in the campaign for
+  that long: no spell reaches it and it can't be staged for a fight.
+- **The container** stays where it is or goes along (`take-container`, `leave-container`, no
+  action). The way back to it (`return-to-container`, a Magic action) works only while it is
+  in reach. The host gets its body back with the Hit Points that are left.
+- **The host dies** at 0 Hit Points. The caster makes a Charisma save against their own spell
+  save DC. On a success they are in the container, if that is in reach. Otherwise they die.
+  In a fight, leaving or losing the host ends the fight for the caster.
+- **The end.** Returning to the own body, Dispel Magic, or the storyteller's `end_magic` when
+  somebody breaks the container. Each soul goes to its own body if that is alive and in
+  reach. A soul that can't, dies. `settleHosts` does this after every action and says
+  what became of everybody.
+- **The own body** can be killed in the story: the storyteller calls `end_magic` with which
+  "body". The soul lives on where it is, until the spell ends.
+
+Limits:
+
+- Edda measures the 100 feet by location: what is in the same location is in reach.
+- A player's character can't be possessed. Neither can a creature without a stat block, under a
+  condition or a lasting spell, or one that serves by a spell.
+- Possessing, returning to the own body and moving the container wait until a fight is over.
+- The host's gear is what the stat block names, with no ammunition. A Shield counts only
+  if the caster is trained with it. The caster's items that raise Constitution give a host no
+  Hit Points.
+- In a host the caster can't take things from their own body, not even a spellcasting focus.
+  They need another one, from a shop or the story.
+- Nothing harms the own body while the soul is away, unless the storyteller says that it
+  died. What the story does to a character in the container is done to the own body.
+- What the character picks up as the host stays with the host, unless the own body lies there
+  too.
+- Nobody steals the container from the host by the rules. The storyteller tells it, and calls
+  `end_magic` if it breaks.
+- Antimagic Field can't be cast while the spell lasts.
+
+Tests: `magic_jar_test.go` in `internal/rules/srd521` and `magic_jar_integration_test.go`.
 
 ### Polymorph
 
@@ -2623,7 +2691,7 @@ Limits:
 - A creature whose type Edda doesn't know passes.
 - An area spell cast on an earlier turn still burns those inside a Globe.
 - Outside a fight Edda doesn't ask who else is inside a Globe or an Antilife Shell.
-- Possession isn't modelled, since no creature in Edda possesses anybody.
+- The circle stops a player's [Magic Jar](#magic-jar). No creature in Edda possesses anybody.
 
 Tests: `barrier_spells_test.go` in `internal/rules/srd521`, `barriers_test.go` in
 `internal/combat` and `barrier_spells_integration_test.go`.

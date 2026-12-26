@@ -207,6 +207,9 @@ func ResolveAbilityReduction(sheet *CharacterSheet, level, aidBonus int, stored 
 		return nil, fmt.Errorf("an ability score reduced to 0 is not supported")
 	}
 	if r.Ability == "constitution" {
+		if sheet.levels > 0 {
+			level = mostHitDice(sheet) // in a host, whose Hit Point Dice count
+		}
 		r.HPMaximum = level * (abilityModifier(before) - abilityModifier(after))
 	}
 	maximum := sheet.MaxHP.Value - r.HPMaximum

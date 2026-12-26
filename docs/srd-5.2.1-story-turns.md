@@ -591,6 +591,33 @@ copy and it lives on.
 
 The rules are in [the spell notes](spell-cohort.md#clone).
 
+## In somebody else's body
+
+Magic Jar sends your soul into a gem, and from there into the body of a Humanoid.
+
+1. Get a gem, crystal or reliquary worth 500 GP or more. The spell uses it up.
+2. Cast Magic Jar where your body will be safe. It lies there without moving, with all that you
+   carry. Your soul is in the gem now. From there you can only possess somebody or go
+   back.
+3. Choose **Possess a Humanoid you can see within 100 feet**, and **ask the storyteller** who
+   is near. The creature makes a Charisma saving throw. If it resists, you can't try it again
+   for 24 hours.
+4. In its body you have its Hit Points, strength, speed, senses and gear. Your mind, your
+   spells and your skills are still yours.
+
+- The gem stays where it is until you choose **Take the container with you**. Keep it near:
+  you can only go back to it from the same place.
+- **Go back to the container** gives the creature its body back. In a fight, that takes you out
+  of it.
+- If the body you are in drops to 0 Hit Points, it dies. A Charisma saving throw brings
+  you back to the gem if that is near. Otherwise you die too.
+- **Return to your own body** ends the spell. It works from the gem, where your body lies.
+- When the spell ends in any other way, such as a broken gem, every soul goes back to its own
+  body. A soul whose body is dead or somewhere else dies.
+- You can't possess a player's character, or a creature that a Magic Circle protects.
+
+The rules are in [the spell notes](spell-cohort.md#magic-jar).
+
 ## Another shape
 
 Polymorph turns you, a companion or a foe into a Beast for up to an hour, while you

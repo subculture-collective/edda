@@ -38,6 +38,9 @@ const (
 	PrisonDemiplane = "hedged-prison"
 	PrisonGem       = "minimus"
 	PrisonSlumber   = "slumber"
+	// PrisonJar stands for the container of a Magic Jar: a soul in it is as far from its
+	// body as a creature in a prison.
+	PrisonJar = "magic-jar"
 	// StatuetteID is Imprisonment's component.
 	StatuetteID    = "statuette"
 	StatuetteMinGP = 5000
@@ -157,7 +160,7 @@ func prisonEffect(prison string) string {
 
 // PrisonHides reports a prison that takes the creature out of the scene.
 func PrisonHides(prison string) bool {
-	return prison == PrisonBurial || prison == PrisonDemiplane || prison == PrisonGem
+	return prison == PrisonBurial || prison == PrisonDemiplane || prison == PrisonGem || prison == PrisonJar
 }
 
 // PrisonImmune is how many seconds longer Imprisonment can't affect a creature

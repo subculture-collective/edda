@@ -119,6 +119,8 @@ type StoryMagic struct {
 	Shape *ShapeRecord `json:"shape,omitempty"`
 	// Servant is whom Planar Binding or Simulacrum gives the caster.
 	Servant *ServantRecord `json:"servant,omitempty"`
+	// Jar is where the souls of a Magic Jar are.
+	Jar *JarRecord `json:"jar,omitempty"`
 }
 
 // Contract is the spell's contract.
@@ -168,7 +170,7 @@ func (m StoryMagic) label(now int) string {
 	if now < m.Ready {
 		notes = append(notes, "the change is complete in "+srd521.TimeLeft(m.Ready-now))
 	}
-	notes = slices.Concat(notes, m.wardNotes(now), m.wallNotes(), m.barrierNotes(), m.directedNotes(), m.handNotes(), m.liftNotes(), m.cloneNotes(now), m.servantNotes())
+	notes = slices.Concat(notes, m.wardNotes(now), m.wallNotes(), m.barrierNotes(), m.directedNotes(), m.handNotes(), m.liftNotes(), m.cloneNotes(now), m.servantNotes(), m.jarNotes())
 	if len(notes) > 0 {
 		out += " (" + strings.Join(notes, "; ") + ")"
 	}
@@ -212,6 +214,9 @@ func (m StoryMagic) uses(now int) []srd521.SpellChoice {
 		case srd521.StoryBargain:
 			return !m.free() || !m.Servant.here
 		}
+		if m.Jar != nil {
+			return !m.Jar.uses(c.ID)
+		}
 		return !m.lifts(c.ID)
 	})
 }
@@ -234,6 +239,9 @@ func (m StoryMagic) line(now int, here bool) string {
 	}
 	if m.Servant != nil {
 		return m.servantLine(now)
+	}
+	if m.Jar != nil {
+		return m.jarLine()
 	}
 	spell := m.Contract()
 	out := "has cast " + spell.Label
@@ -307,7 +315,7 @@ func StoryMagicOn(stats []byte, location *uuid.UUID, now int) []StoryMagic {
 		}
 		switch {
 		case spell.Wall && m.Wall == nil, spell.Barrier && m.Barrier == nil, m.Spell == srd521.ArcaneHandSpell && (m.Hand == nil || m.Hand.HP < 1), m.Spell == srd521.LevitateSpell && m.Lift == nil, spell.Stays && m.Clone == nil,
-			m.Spell == srd521.AnimalShapesSpell && (m.Shape == nil || len(m.Shape.Ones) == 0), m.Spell == srd521.WindWalkSpell && len(m.Wind) == 0:
+			m.Spell == srd521.AnimalShapesSpell && (m.Shape == nil || len(m.Shape.Ones) == 0), m.Spell == srd521.WindWalkSpell && len(m.Wind) == 0, m.Spell == srd521.MagicJarSpell && m.Jar == nil:
 			continue
 		case m.permanent(), spell.Stays:
 		case spell.Concentration > 0:
@@ -738,6 +746,9 @@ func (p *StoryPlan) rules(choice string, slot int, metamagic *CohortMetamagic) s
 	case srd521.StoryOrder, srd521.StoryRepair, srd521.StoryBargain:
 		return p.Spell.EffectFor(choice, slot) + p.servantRules(choice) + " It takes no action."
 	}
+	if srd521.JarUse(choice) {
+		return p.jarRules(choice)
+	}
 	spell := p.Spell
 	extended := metamagic != nil && metamagic.Plan.ExtendsSpell(spell.ID)
 	out := spell.EffectFor(choice, max(spell.Level, slot))
@@ -789,6 +800,7 @@ var storyMaterials = map[string]struct {
 	srd521.PlanarBindingSpell: {srd521.BindingJewelID, "a jewel", srd521.BindingJewelMinGP},
 	srd521.SimulacrumSpell:    {srd521.RubyDustID, "powdered ruby", srd521.SimulacrumDustGP},
 	srd521.GateSpell:          {srd521.RevivifyDiamondID, "a diamond", srd521.GateDiamondMinGP},
+	srd521.MagicJarSpell:      {srd521.SoulGemID, "a gem, crystal or reliquary", srd521.SoulGemMinGP},
 }
 
 // prepareStory prepares a casting of a story spell, or a later use of a live
@@ -845,6 +857,9 @@ func prepareStory(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		if blocked, err := prepareStoryMaterials(ctx, database, campaign, pc, plan, lock); blocked != "" || err != nil {
 			return blocked, err
 		}
+	}
+	if spell.ID == srd521.MagicJarSpell {
+		return prepareJar(ctx, database, campaign, pc, plan, self, now, lock)
 	}
 	if trip, ok := spell.Trip(storyChoice(plan.Choice), max(spell.Level, slot)); ok {
 		blocked, err := prepareTrip(ctx, database, campaign, pc, plan, trip, lock)
@@ -994,7 +1009,7 @@ func spendStoryUse(encounter *combat.Encounter, actor uuid.UUID, plan *CohortPla
 	switch choice {
 	case srd521.StoryCommand:
 		return encounter.Spend(actor, srd521.ConsumableUse)
-	case srd521.StoryRecall, srd521.StoryHide, srd521.StoryHound, srd521.StoryImage, srd521.StoryShift:
+	case srd521.StoryRecall, srd521.StoryHide, srd521.StoryHound, srd521.StoryImage, srd521.StoryShift, srd521.StoryToJar:
 		return encounter.Spend(actor, srd521.SpellCast)
 	case srd521.StoryStep:
 		return encounter.SpendPassage(actor, plan.passage(), false)
@@ -1068,7 +1083,7 @@ func storyMagicLines(ctx context.Context, database statedb.DBTX, campaign, actor
 }
 
 // storyFollows are the story spells that stay with the caster.
-var storyFollows = []string{srd521.AntilifeShellSpell, srd521.AntimagicFieldSpell, srd521.WindWalkSpell, srd521.FloatingDiskSpell, srd521.UnseenServantSpell, srd521.PhantomSteedSpell, srd521.SecretChestSpell, srd521.CreationSpell, srd521.AwakenSpell, srd521.FindThePathSpell, srd521.ControlWeatherSpell, srd521.TreeStrideSpell, srd521.BlinkSpell, srd521.EtherealnessSpell, srd521.DreamSpell, srd521.ProjectImageSpell, srd521.TelekinesisSpell, srd521.ContingencySpell, srd521.ShapechangeSpell, srd521.AnimalShapesSpell, srd521.TruePolymorphSpell}
+var storyFollows = []string{srd521.AntilifeShellSpell, srd521.AntimagicFieldSpell, srd521.WindWalkSpell, srd521.FloatingDiskSpell, srd521.UnseenServantSpell, srd521.PhantomSteedSpell, srd521.SecretChestSpell, srd521.CreationSpell, srd521.AwakenSpell, srd521.FindThePathSpell, srd521.ControlWeatherSpell, srd521.TreeStrideSpell, srd521.BlinkSpell, srd521.EtherealnessSpell, srd521.DreamSpell, srd521.ProjectImageSpell, srd521.TelekinesisSpell, srd521.ContingencySpell, srd521.ShapechangeSpell, srd521.AnimalShapesSpell, srd521.TruePolymorphSpell, srd521.MagicJarSpell}
 
 // projectStoryMagic lists a character's live story spells on the sheet, with
 // what they can still do.
@@ -1104,6 +1119,13 @@ func projectStoryMagic(ctx context.Context, database statedb.DBTX, campaign uuid
 				}
 			}
 			if spell.Stays || spell.Serves && (use.ID != srd521.StoryEnd || spell.ID == srd521.PlanarAllySpell) {
+				if fighting, err := fight(); err != nil {
+					return err
+				} else if fighting {
+					continue
+				}
+			}
+			if m.Jar != nil && use.ID != srd521.StoryToJar {
 				if fighting, err := fight(); err != nil {
 					return err
 				} else if fighting {
@@ -1193,6 +1215,10 @@ func LoseChest(ctx context.Context, database statedb.DBTX, campaign, actor uuid.
 // endStoryMagic ends the spell at i among a character's live story spells.
 func endStoryMagic(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, live []StoryMagic, i int) error {
 	ended := live[i]
+	if ended.Jar != nil {
+		_, err := endStoryJar(ctx, database, campaign, actor, live, i)
+		return err
+	}
 	if ended.Contract().Concentration > 0 {
 		if err := EndCast(ctx, database, campaign, actor, ended.Cast); err != nil {
 			return err
@@ -1287,6 +1313,9 @@ func (s *StoryService) EndMagic(ctx context.Context, campaign, actor uuid.UUID, 
 		return nil, err
 	}
 	ended := live[found]
+	if ended.Jar != nil {
+		return s.endJar(ctx, campaign, actor, end, live, found)
+	}
 	shapes := ended.Contract().Shape || ended.Servant != nil
 	steed := ended.Spell == srd521.PhantomSteedSpell
 	if len(ended.Held) > 0 || ended.Wall != nil || shapes || steed || ended.Wind != nil {

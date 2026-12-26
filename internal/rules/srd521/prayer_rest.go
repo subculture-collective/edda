@@ -39,7 +39,7 @@ func PrayerHitDiceAvailable(stats []byte) int {
 		return 0
 	}
 	b := &envelope.Build
-	if b.Features == nil || b.Features.Profile != FeatureFixtureProfile || !b.Features.Entitled || FeatureHitDie(b.Class) == 0 {
+	if b.Features == nil || b.Features.Profile != FeatureFixtureProfile || !b.Features.Entitled || b.HitDieSides() == 0 {
 		return 0
 	}
 	return max(0, min(20, b.HitDice))
@@ -58,7 +58,7 @@ func ApplyPrayerRestBenefitWithDice(b *Build, sheet *CharacterSheet, castID stri
 		}
 		return nil, nil
 	}
-	sides := FeatureHitDie(b.Class)
+	sides := b.HitDieSides()
 	if spend < 0 || spend > b.HitDice || (spend > 0 && (sides == 0 || sheet.HP.Value < 1 || dice == nil || restingLastLongRest(b) == nil)) {
 		return nil, fmt.Errorf("unavailable Hit Dice choice")
 	}

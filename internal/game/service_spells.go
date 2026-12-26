@@ -84,10 +84,13 @@ type ServantPlan struct {
 	After srd521.Coins
 }
 
-// settleStory works out what each clone and each servant among live can do now. The
-// caster is pc.
+// settleStory works out what each clone, each servant and the soul of a Magic Jar among
+// live can do now. The caster is pc.
 func settleStory(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, pc domain.PlayerCharacter, live []StoryMagic, now int) error {
 	if err := settleClones(ctx, database, campaign, pc, live, now); err != nil {
+		return err
+	}
+	if err := settleJar(ctx, database, campaign, pc, live); err != nil {
 		return err
 	}
 	for _, m := range live {

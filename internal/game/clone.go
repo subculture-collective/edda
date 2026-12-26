@@ -54,9 +54,11 @@ type cloneRuling struct {
 // the caster can be the one who died.
 const wakesClone = srd521.CloneSpell + ":" + srd521.StoryWake
 
-// ofItself reports a casting entry that is no act of the caster's: whether they can
+// ofItself reports a casting entry that is no act of the caster's body: whether that can
 // act does not matter.
-func ofItself(entry string) bool { return entry == setsOffHeld || entry == wakesClone }
+func ofItself(entry string) bool {
+	return entry == setsOffHeld || entry == wakesClone || ofSoul(entry)
+}
 
 // clonedElsewhere is the detail of a creature that a piece of its flesh stands for.
 const clonedElsewhere = "Not here: you need at least 1 cubic inch of its flesh."
