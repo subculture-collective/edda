@@ -108,13 +108,14 @@ func (c *ClassFeats) GrantBackgroundFeat(background string) {
 	}
 }
 
-// classRecordGrants are the feats a class record's background and levels give.
-func classRecordGrants(class string, level int, background string) []FeatGrant {
+// classRecordGrants are the feats a class record's background and levels give, and those
+// that a Wish put in place of another one.
+func classRecordGrants(b *Build, level int, background string) []FeatGrant {
 	var grants []FeatGrant
 	if grant, ok := backgroundFeatGrant(background); ok {
 		grants = append(grants, grant)
 	}
-	return append(grants, classLevelFeatGrants(class, level)...)
+	return slices.Concat(grants, classLevelFeatGrants(b.Class, level), wishedGrants(b))
 }
 
 // classFeatState validates the saved feats in the order they were chosen and
@@ -145,6 +146,7 @@ func classFeatState(b *Build, level int, grants []FeatGrant) (featState, error) 
 			}
 		}
 	}
+	s.taken = append(s.taken, heldStyles(b, level)...)
 	// Start from the build before its feats, then add each one again.
 	for _, saved := range record.Feats {
 		for ability, n := range saved.Increases {
@@ -164,6 +166,9 @@ func classFeatState(b *Build, level int, grants []FeatGrant) (featState, error) 
 		s.apply(saved)
 	}
 	for _, grant := range grants {
+		if wishedAway(b, grant.ID) {
+			continue
+		}
 		if f, fixed := featByID(grant.Feat); fixed && f.multi == "" && s.eligible(grant, f) == "" {
 			s.apply(SelectedFeat{Grant: grant.ID, Feat: grant.Feat})
 		}
@@ -178,7 +183,7 @@ func projectClassFeats(sheet *CharacterSheet, b *Build, level int) error {
 	if record == nil {
 		return nil
 	}
-	grants := classRecordGrants(b.Class, level, sheet.background)
+	grants := classRecordGrants(b, level, sheet.background)
 	state, err := classFeatState(b, level, grants)
 	if err != nil {
 		return err

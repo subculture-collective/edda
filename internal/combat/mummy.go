@@ -61,3 +61,11 @@ func (e *Encounter) CurseRotting(target, mummy uuid.UUID) bool {
 	e.AddTurnEffect(TurnEffect{ID: uuid.NewString(), Kind: TurnEffectRottingFist, Spell: srd521.MummyRottingFist, CasterID: mummy, TargetID: target}, rottingFistRounds)
 	return true
 }
+
+// RottingOn is the ID of the Rotting Fist curse on a creature that isn't the player, or "".
+func (e *Encounter) RottingOn(target uuid.UUID) string {
+	if t := e.turnEffectOn(target, TurnEffectRottingFist); t != nil {
+		return t.ID
+	}
+	return ""
+}

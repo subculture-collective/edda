@@ -605,7 +605,7 @@ func projectSpellCohortFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP
 	}
 	if class.id == "ranger" {
 		projectFavoredEnemy(sheet, level, f)
-		projectRangerStyle(sheet, level, f)
+		projectRangerStyle(sheet, level, f, wishedAway(b, fightingStyleGrant))
 	}
 	if err := projectCohortHunter(sheet, class.id, level, f); err != nil {
 		return nil, err

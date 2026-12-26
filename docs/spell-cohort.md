@@ -2387,9 +2387,10 @@ Tests: `astral_projection_test.go` in `internal/rules/srd521` and
 
 Wish duplicates another spell or does something greater, which puts its caster under stress
 ([for players](srd-5.2.1-story-turns.md#a-wish)). Source: SRD 5.2.1 PDF p. 175. Items:
-#577, #583–#587, #590 and #591. Code: `wish.go` and `wish_immunity.go` in
-`internal/rules/srd521`, `internal/game` and `internal/engine`, and `wish_stress.go` and
-`cleric_wish.go` in `internal/rules/srd521`.
+#577 and #583–#591. Code: `wish.go`, `wish_immunity.go`, `wish_learning.go` and
+`wish_redo.go` in `internal/rules/srd521`, `internal/game` and `internal/engine`,
+`wish_stress.go` and `cleric_wish.go` in `internal/rules/srd521`, and `recent_rolls.go` in
+`internal/combat` and `internal/engine`.
 
 Three things cast it besides a level 9 spell slot: a Spell Scroll of Wish, a [Ring of Three
 Wishes](item-activation.md#casting-from-an-item), and a level 20 Cleric's [Divine
@@ -2402,6 +2403,9 @@ Intervention](cleric-features.md#greater-divine-intervention-577).
 | `health` | the caster and up to 20 creatures in sight regain all Hit Points, and everything that Greater Restoration ends on them is over | |
 | `resistance-<type>` | up to 10 creatures in sight have Resistance to one damage type for good | |
 | `immunity` | up to 10 creatures in sight are immune to one spell or other magical effect for 8 hours | (the player names the spell) |
+| `learning` | replaces one of the caster's feats with another one that they are eligible for | (the player picks both feats) |
+| `redo` | rolls a foe's hit or a failed saving throw of the last round again | (the player picks the roll) |
+| `redo-other` | rolls any other roll of the last round again | what was rolled, and what the other outcome does |
 | `reality` | anything else that the player words | whether it can be, how it turns out, and what happens |
 | `rest-day` | not a casting: a day of rest that takes 2 days off the lowered Strength | |
 
@@ -2436,10 +2440,50 @@ Intervention](cleric-features.md#greater-divine-intervention-577).
   - The spells that foes cast in Edda, Magic Missile and Hold Person, follow the same rule.
 - **Another effect** than those spells is a line of up to 80 characters. The storyteller is
   told who is immune to it and plays it.
+- **Sudden Learning (#588).** The form lists the caster's [feats](feat-selection.md) and the
+  ones that they are eligible for, with the choices that the new one needs.
+  - The new feat takes the old one's place on the class record, and `wished_at_level` marks
+    it. Everything that the old one gave is gone: its increases, proficiencies, spells and
+    Hit Points. What the character has spent stays spent.
+  - A Wish isn't bound to what the grant gives at a level, so an Epic Boon can replace a
+    background's feat at level 19 or 20. Each feat's own prerequisites count, without the
+    feat that goes.
+  - A spell cast with the old feat goes on until it ends.
+- **Roll Redo (#589)** has two forms. In both a d20 is rolled again with Advantage or
+  Disadvantage, whichever the caster wants, and other dice are rolled once more. The better
+  of the old and the new roll counts, so Edda doesn't ask which one to use.
+  - **`redo`** is for a fight, which keeps the rolls that went against the player's side in
+    `rolls`: a foe's attack that hit the caster or an ally, and a saving throw that one of
+    them failed against a foe's action. Each stays for a round, the caster's last turn
+    included, and only while it still has an effect. Clients never get the list, and how many
+    Hit Points an ally lost stays private.
+  - A foe's attack is rolled with Disadvantage. A miss takes back what that hit did: the Hit
+    Points, Prone, conditions, a lower Hit Point maximum, and a Mummy's curse. Those Hit
+    Points were never lost, so nothing that stops healing matters. A hit that is no longer a
+    Critical Hit takes back the damage of the extra dice.
+  - A saving throw is rolled with Advantage, and a success takes back what the failure did.
+    A success against Dreadful Glare also brings its 24 hours of immunity.
+  - An ally that died of a hit never died if the hit misses, or if it was a Critical Hit whose
+    extra dice killed it.
+  - **`redo-other`** is for every other roll, in a fight or outside one. The player says which
+    roll it was and whether they want a higher or a lower one. The storyteller gives its dice,
+    what it came to, the Armor Class or DC, and what the other outcome costs or gives back.
+    Edda rolls again and changes the Hit Points. The ruling lasts for the round it was made in.
 
 Limits:
 
-- Sudden Learning and Roll Redo aren't played yet (#588 and #589).
+- `redo` doesn't list saving throws against spells and areas. Use `redo-other` for them.
+- What followed from a roll stays: Temporary Hit Points it took, Concentration it broke, damage
+  that a Fire Shield dealt back, and what others did because of it.
+- Of the rolls against an ally that has died, only the one it died of can be made again.
+- `redo-other` changes only Hit Points. Everything else that the new roll means is for the
+  storyteller to tell. What it gives back is what the storyteller said, without a Resistance.
+- Sudden Learning replaces a feat with a different one, not with the same feat and other
+  choices. It doesn't reach the feats of a Warlock's Lessons of the First Ones. An increase
+  that would raise a score above the feat's maximum is refused.
+- Sudden Learning needs the caster's own body: it is refused in another shape, in Magic Jar's
+  host and in an astral form. A character without a class record can't use it, and a new feat
+  that changes the Constitution modifier waits until a lowered Constitution is restored.
 - Spell Immunity by the rules covers only the listed spells. For others, such as Heat Metal,
   Hex, Polymorph, Spiritual Weapon, the smites and the walls, and for class features and the
   powers of items, the player names another effect.
@@ -2452,9 +2496,11 @@ Limits:
 - `health` doesn't free a creature that the caster's own spell charmed outside a fight.
 - A wish that fails still causes the stress.
 
-Tests: `wish_test.go`, `wish_stress_test.go`, `wish_immunity_test.go` and
-`cleric_wish_test.go` in `internal/rules/srd521`, `spell_immunity_test.go` in
+Tests: `wish_test.go`, `wish_stress_test.go`, `wish_immunity_test.go`,
+`wish_learning_test.go`, `wish_redo_test.go` and `cleric_wish_test.go` in
+`internal/rules/srd521`, `spell_immunity_test.go` and `recent_rolls_test.go` in
 `internal/combat`, `wish_integration_test.go`, `wish_immunity_integration_test.go`,
+`wish_learning_integration_test.go`, `wish_redo_integration_test.go`,
 `greater_intervention_integration_test.go` and `frontend/tests/WishSpells.test.tsx`.
 
 ### Polymorph

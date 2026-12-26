@@ -142,7 +142,7 @@ func featShield(f *FeatSelectionFixture, trained []string, terms []Term) Value {
 // featureArmorClass derives the Armor Class of a class feature record with no
 // bound value: the worn armor and Shield with the Defense style, or the class's
 // own unarmored formula. Draconic Resilience replaces the result later.
-func featureArmorClass(sheet *CharacterSheet, b *Build) (Value, error) {
+func featureArmorClass(sheet *CharacterSheet, b *Build, level int) (Value, error) {
 	dex := term("dexterity", sheet.Abilities["dexterity"].Modifier.Value, "character/ability-modifiers")
 	worn := b.Armor
 	switch {
@@ -158,9 +158,7 @@ func featureArmorClass(sheet *CharacterSheet, b *Build) (Value, error) {
 	case worn == "":
 		return Value{}, fmt.Errorf("invalid class feature fixture armor")
 	}
-	defense := b.Class == "paladin" && b.Features.PaladinStyle == "defense" ||
-		b.Class == "ranger" && b.Casting != nil && b.Casting.SpellCohort != nil && b.Casting.SpellCohort.FightingStyle == "defense"
-	return featArmorClass(sheet, &FeatSelectionFixture{Armor: worn, Shield: b.Shield}, ArmorTraining(b), defense)
+	return featArmorClass(sheet, &FeatSelectionFixture{Armor: worn, Shield: b.Shield}, ArmorTraining(b), hasStyle(b, level, "defense"))
 }
 
 // applyFeatEffects adds every saved feat's effect and the fixture's own Armor

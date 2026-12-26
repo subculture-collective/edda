@@ -248,6 +248,12 @@ func (n NewBody) Reincarnate(stats []byte, level int, species string) (*Reborn, 
 	}
 	b, old := readBuild(stats), *recordSpecies(stats)
 	had, _ := speciesSkills(stats, b.Class, old)
+	// A feat that a Wish put in place of the Human's Skilled doesn't come from a species.
+	humanSkills := 4
+	if wishedAway(b, versatileGrant) {
+		humanSkills = 1
+		had = had[:min(1, len(had))]
+	}
 	out := &Reborn{HitPoints: -speciesHP(&Build{Species: &old}, level)}
 	b.Skills = slices.DeleteFunc(slices.Clone(b.Skills), func(skill string) bool {
 		lost := slices.Contains(had, skill) && !slices.Contains(b.Expertise, skill)
@@ -268,7 +274,7 @@ func (n NewBody) Reincarnate(stats []byte, level int, species string) (*Reborn, 
 	case species == speciesHuman:
 		// As at creation: the Human's own skill and the three of the Skilled feat.
 		next.Skills = open(humanSkillOrder)
-		next.Skills = next.Skills[:min(4, len(next.Skills))]
+		next.Skills = next.Skills[:min(humanSkills, len(next.Skills))]
 	case len(entry.skills) > 0:
 		// One it has already is no use, so it takes another then.
 		next.Skills = open(append([]string{n.Skill}, entry.skills...))

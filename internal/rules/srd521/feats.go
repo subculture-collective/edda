@@ -70,6 +70,9 @@ type SelectedFeat struct {
 	Proficiencies []string `json:"proficiencies,omitempty"`
 	// Spells is a Magic Initiate selection's list, ability and spells.
 	Spells *MagicInitiateChoice `json:"magic_initiate,omitempty"`
+	// Wished is the character level at which a Wish gave the feat in place of the one
+	// that the grant gave (wish_learning.go), or 0.
+	Wished int `json:"wished_at_level,omitempty"`
 }
 
 // feat is one catalogue feat. Repeatable feats may be taken more than once;
@@ -139,6 +142,8 @@ type FeatGrant struct {
 	// for. Feat fixes the feat itself, as a background does.
 	Category, Feat string
 	SourceID       string
+	// wished says that a Wish gives the feat, which the grant's limits don't bind.
+	wished bool
 }
 
 // asiLevels are the class levels whose Ability Score Improvement feature
@@ -183,16 +188,16 @@ func featClasses(class string) creationChoiceClass {
 func featGrants(class string, level int, f *FeatSelectionFixture) []FeatGrant {
 	var grants []FeatGrant
 	if c := f.BackgroundChoice; c != nil && c.Campaign != nil && c.Campaign.Definition != nil {
-		grants = append(grants, FeatGrant{"background", "Campaign background origin feat", FeatOrigin, c.Campaign.Definition.Feat, c.Campaign.source()})
+		grants = append(grants, FeatGrant{"background", "Campaign background origin feat", FeatOrigin, c.Campaign.Definition.Feat, c.Campaign.source(), false})
 	} else if grant, ok := backgroundFeatGrant(f.Background); ok {
 		grants = append(grants, grant)
 	}
 	if f.Species == "human" {
-		grants = append(grants, FeatGrant{"versatile", "Human Versatile origin feat", FeatOrigin, "", subclassCatalogue + "species/human/versatile"})
+		grants = append(grants, FeatGrant{"versatile", "Human Versatile origin feat", FeatOrigin, "", subclassCatalogue + "species/human/versatile", false})
 	}
 	label := featClasses(class).label
 	if l := fightingStyleLevel[class]; l > 0 && level >= l {
-		grants = append(grants, FeatGrant{"fighting-style", fmt.Sprintf("%s level %d Fighting Style", label, l), FeatFightingStyle, "", subclassCatalogue + "feature/" + class + "/fighting-style"})
+		grants = append(grants, FeatGrant{"fighting-style", fmt.Sprintf("%s level %d Fighting Style", label, l), FeatFightingStyle, "", subclassCatalogue + "feature/" + class + "/fighting-style", false})
 	}
 	return append(grants, classLevelFeatGrants(class, level)...)
 }
@@ -204,7 +209,7 @@ func backgroundFeatGrant(background string) (FeatGrant, bool) {
 		return FeatGrant{}, false
 	}
 	id, _, _ := strings.Cut(bg.feat, "/")
-	return FeatGrant{"background", "Background origin feat (" + titleWord(background) + ")", FeatOrigin, id, subclassCatalogue + "origin/" + background}, true
+	return FeatGrant{"background", "Background origin feat (" + titleWord(background) + ")", FeatOrigin, id, subclassCatalogue + "origin/" + background, false}, true
 }
 
 // classLevelFeatGrants are the feats a class's own levels give.
@@ -213,11 +218,11 @@ func classLevelFeatGrants(class string, level int) []FeatGrant {
 	label := featClasses(class).label
 	for _, l := range asiLevels(class) {
 		if level >= l {
-			grants = append(grants, FeatGrant{fmt.Sprintf("level-%d", l), fmt.Sprintf("%s level %d Ability Score Improvement", label, l), "", "", subclassCatalogue + "feature/" + class + "/ability-score-improvement"})
+			grants = append(grants, FeatGrant{fmt.Sprintf("level-%d", l), fmt.Sprintf("%s level %d Ability Score Improvement", label, l), "", "", subclassCatalogue + "feature/" + class + "/ability-score-improvement", false})
 		}
 	}
 	if level >= 19 {
-		grants = append(grants, FeatGrant{"level-19", label + " level 19 Epic Boon", "", "", subclassCatalogue + "feature/" + class + "/epic-boon"})
+		grants = append(grants, FeatGrant{"level-19", label + " level 19 Epic Boon", "", "", subclassCatalogue + "feature/" + class + "/epic-boon", false})
 	}
 	return grants
 }
@@ -239,11 +244,11 @@ type featState struct {
 // eligible returns why f can't be taken for grant, or "".
 func (s featState) eligible(grant FeatGrant, f feat) string {
 	switch {
-	case s.classRecord && f.category == FeatFightingStyle:
+	case s.classRecord && f.category == FeatFightingStyle && !grant.wished:
 		return "A Fighting Style feat comes from your class's Fighting Style feature here."
-	case grant.Feat != "" && grant.Feat != f.id:
+	case grant.Feat != "" && grant.Feat != f.id && !grant.wished:
 		return "This grant gives one fixed feat."
-	case grant.Category != "" && grant.Category != f.category:
+	case grant.Category != "" && grant.Category != f.category && !grant.wished:
 		return fmt.Sprintf("This grant takes a %s feat.", strings.ReplaceAll(grant.Category, "-", " "))
 	case f.minLevel > s.level:
 		return fmt.Sprintf("%s requires level %d.", f.name, f.minLevel)
@@ -289,8 +294,8 @@ func (s featState) increaseOptions(f feat) []string {
 	return options
 }
 
-// parseIncreases reads "strength+2" or "strength+1,dexterity+1".
-func parseIncreases(text string) (map[string]int, bool) {
+// ParseIncreases reads "strength+2" or "strength+1,dexterity+1".
+func ParseIncreases(text string) (map[string]int, bool) {
 	increases := map[string]int{}
 	for _, part := range strings.Split(text, ",") {
 		ability, amount, ok := strings.Cut(part, "+")
@@ -303,7 +308,8 @@ func parseIncreases(text string) (map[string]int, bool) {
 	return increases, true
 }
 
-func formatIncreases(increases map[string]int) string {
+// FormatIncreases writes increases the way ParseIncreases reads them.
+func FormatIncreases(increases map[string]int) string {
 	parts := []string{}
 	for _, a := range abilityNames {
 		if n := increases[a]; n != 0 {
@@ -323,10 +329,15 @@ func (s featState) choose(grants []FeatGrant, chosen SelectedFeat) (FeatGrant, f
 	if !ok {
 		return FeatGrant{}, feat{}, fmt.Errorf("unknown feat %q", chosen.Feat)
 	}
-	if reason := s.eligible(grants[gi], f); reason != "" {
+	if chosen.Wished < 0 || chosen.Wished > s.level {
+		return FeatGrant{}, feat{}, fmt.Errorf("invalid level of a wished feat")
+	}
+	grant := grants[gi]
+	grant.wished = chosen.Wished > 0
+	if reason := s.eligible(grant, f); reason != "" {
 		return FeatGrant{}, feat{}, fmt.Errorf("%s", reason)
 	}
-	if !slices.Contains(s.increaseOptions(f), formatIncreases(chosen.Increases)) {
+	if !slices.Contains(s.increaseOptions(f), FormatIncreases(chosen.Increases)) {
 		return FeatGrant{}, feat{}, fmt.Errorf("%s does not allow those ability score increases", f.name)
 	}
 	if f.multi == "" && (len(chosen.Proficiencies) > 0 || chosen.Spells != nil) {
@@ -335,7 +346,7 @@ func (s featState) choose(grants []FeatGrant, chosen SelectedFeat) (FeatGrant, f
 	if err := s.validateChoice(f, chosen); err != nil {
 		return FeatGrant{}, feat{}, err
 	}
-	return grants[gi], f, nil
+	return grant, f, nil
 }
 
 // The source of the increase sets its cap. Feat choices have already been
@@ -492,8 +503,11 @@ func projectFeatGrants(sheet *CharacterSheet, state featState, grants []FeatGran
 		status := FeatGrantStatus{Grant: grant.ID, Label: grant.Label, SourceID: grant.SourceID}
 		if i := slices.IndexFunc(saved, func(t SelectedFeat) bool { return t.Grant == grant.ID }); i >= 0 {
 			saved := saved[i]
+			if saved.Wished > 0 {
+				status.Label += ", replaced by a Wish"
+			}
 			chosen, _ := featByID(saved.Feat)
-			status.Feat, status.Name, status.Category, status.Increases, status.Detail = chosen.id, chosen.name, chosen.category, formatIncreases(saved.Increases), savedDetail(saved)
+			status.Feat, status.Name, status.Category, status.Increases, status.Detail = chosen.id, chosen.name, chosen.category, FormatIncreases(saved.Increases), savedDetail(saved)
 			sheet.Capabilities = append(sheet.Capabilities, Capability{"feat-" + chosen.id, "Feat: " + chosen.name, chosen.SourceID(), false})
 			if saved.Spells != nil && initiateReplaceReason(saved, state.level) == "" {
 				status.Compose = append(status.Compose, fmt.Sprintf("%s/%s/%s=%s+drop=ID+add=ID", InitiateReplaceGrant, magicInitiateFeat, miList, saved.Spells.List))
@@ -675,7 +689,7 @@ func ResolveFeatSelection(b *Build, sheet *CharacterSheet, level int, entry stri
 	case multi:
 		return nil, nil, fmt.Errorf("%s needs its choices: %s", named.name, fixture.choiceTemplate(chosen.Grant, named))
 	case len(parts) == 3:
-		increases, ok := parseIncreases(parts[2])
+		increases, ok := ParseIncreases(parts[2])
 		if !ok {
 			return nil, nil, fmt.Errorf("invalid ability score increases")
 		}
@@ -685,7 +699,7 @@ func ResolveFeatSelection(b *Build, sheet *CharacterSheet, level int, entry stri
 	var grants []FeatGrant
 	var err error
 	if record {
-		grants = classRecordGrants(b.Class, level, fixture.Background)
+		grants = classRecordGrants(b, level, fixture.Background)
 		state, err = classFeatState(b, level, grants)
 	} else {
 		grants = featGrants(b.Class, level, fixture)
@@ -740,7 +754,7 @@ func ResolveFeatSelection(b *Build, sheet *CharacterSheet, level int, entry stri
 	label := featClasses(b.Class).label
 	reason := fmt.Sprintf("%s for %s.", f.name, grant.Label)
 	if len(chosen.Increases) > 0 {
-		reason = fmt.Sprintf("%s for %s: %s.", f.name, grant.Label, increaseLabel(formatIncreases(chosen.Increases)))
+		reason = fmt.Sprintf("%s for %s: %s.", f.name, grant.Label, increaseLabel(FormatIncreases(chosen.Increases)))
 		if selection.MaxHPAfter != selection.MaxHPBefore {
 			reason += fmt.Sprintf(" Maximum HP %d to %d for every level; current HP unchanged.", selection.MaxHPBefore, selection.MaxHPAfter)
 		}

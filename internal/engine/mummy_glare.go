@@ -99,6 +99,16 @@ func (r *emanationRun) glareImmune(ctx context.Context, e *combat.Encounter, mum
 	return immune, err
 }
 
+const dreadfulGlare = "Dreadful Glare"
+
+// immuneToGlare makes a creature immune to this Mummy's Dreadful Glare for 24 hours.
+func immuneToGlare(ctx context.Context, tx pgx.Tx, campaign, mummy, target uuid.UUID, now int) error {
+	_, err := tx.Exec(ctx, `INSERT INTO srd521_mummy_glare_immunities(campaign_id,source_id,recipient_id,expires_at)
+		VALUES($1,$2,$3,$4) ON CONFLICT(campaign_id,source_id,recipient_id) DO UPDATE SET expires_at=EXCLUDED.expires_at`,
+		campaign, mummy, target, now+srd521.MummyGlareImmunitySeconds)
+	return err
+}
+
 // glareSave makes the save of a creature Dreadful Glare is used on: name is a foe's,
 // or empty for the player.
 func (r *emanationRun) glareSave(ctx context.Context, e *combat.Encounter, mummy, target uuid.UUID, name string, saver *areaSaver) error {
@@ -107,6 +117,7 @@ func (r *emanationRun) glareSave(ctx context.Context, e *combat.Encounter, mummy
 		return err
 	}
 	saver.against(srd521.ConditionFrightened)
+	watch := watchRoll(e, target)
 	save, err := saver.Save.Roll(r.dice)
 	if err != nil {
 		return err
@@ -118,9 +129,7 @@ func (r *emanationRun) glareSave(ctx context.Context, e *combat.Encounter, mummy
 	}
 	note += fmt.Sprintf("Wisdom saving throw %d against DC %d%s.", save.Total, save.DC, saver.from())
 	if save.Success {
-		if _, err = r.tx.Exec(ctx, `INSERT INTO srd521_mummy_glare_immunities(campaign_id,source_id,recipient_id,expires_at)
-		        VALUES($1,$2,$3,$4) ON CONFLICT(campaign_id,source_id,recipient_id) DO UPDATE SET expires_at=EXCLUDED.expires_at`,
-			r.campaignID, mummy, target, now+srd521.MummyGlareImmunitySeconds); err != nil {
+		if err := immuneToGlare(ctx, r.tx, r.campaignID, mummy, target, now); err != nil {
 			return err
 		}
 		receipt.Outcome = "immune-to-this-mummy"
@@ -141,7 +150,7 @@ func (r *emanationRun) glareSave(ctx context.Context, e *combat.Encounter, mummy
 	}
 	r.mummyGlareSaves = append(r.mummyGlareSaves, receipt)
 	r.areaNotes = append(r.areaNotes, note)
-	return nil
+	return watch.noteSave(ctx, r.tx, r.campaignID, e, mummy, dreadfulGlare, "wisdom", save)
 }
 
 // npcRottingFist is what a Rotting Fist that hit does to a creature other than the

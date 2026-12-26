@@ -121,9 +121,9 @@ func ResolvePaladinStyle(b *Build, sheet *CharacterSheet, entry string) (*Creati
 	return &CreationChoiceReceipt{RulesVersion: "srd-5.2.1", Kind: ChoosePaladinStyle, Class: "paladin", ClassLevel: level, Choice: entry, Name: name, SourceIDs: sources, Reason: reason}, &next, nil
 }
 
-func projectPaladinStyle(sheet *CharacterSheet, level int, f *FeatureFixture) {
+func projectPaladinStyle(sheet *CharacterSheet, level int, f *FeatureFixture, replaced bool) {
 	style := f.PaladinStyle
-	if level < 2 {
+	if level < 2 || replaced {
 		return
 	}
 	if style == "" {

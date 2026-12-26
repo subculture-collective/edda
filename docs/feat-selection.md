@@ -64,6 +64,15 @@ Magic Initiate spell for another on the same list. The web offers "Change one
 Magic Initiate spell"; the terminal takes the `replace/magic-initiate` entry
 described [below](#magic-initiate-casting-386).
 
+**Replacing a feat.** [Wish](spell-cohort.md#wish) can replace a feat from any of these
+grants. The saved feat then carries `"wished_at_level"`, the character's level at the time,
+and the sheet names its source with "replaced by a Wish".
+
+- The new feat may be of any category and has to meet its own prerequisites. A Fighting
+  Style feat still needs the Fighting Style feature.
+- A Magic Initiate that came with a Wish can change a spell from the next character level on.
+- A Fighter whose Fighting Style feat a Wish replaced has no style to change at later levels.
+
 ## The fixture
 
 A build with `srd521.feat_selection` (profile `feat-selection-isolated-v1`,

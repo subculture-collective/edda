@@ -583,6 +583,11 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			receipts = append(receipts, attack)
 			continue
 		}
+		needs, err := armorNow(ctx, tx, campaignID, encounter, npc.ID, player.ID)
+		if err != nil {
+			return nil, nil, err
+		}
+		watch := watchHit(encounter, player.ID, attack)
 		damage, err := damageFoeAttack(ctx, tx, campaignID, player.ID, id, attack, fmt.Sprintf("npc-attack-%d", i), encounter, dice)
 		if err != nil {
 			return nil, nil, err
@@ -627,6 +632,9 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			return nil, nil, err
 		}
 		if err := holyAuraRebuke(ctx, tx, campaignID, encounter, dice, npc, player, attack, melee); err != nil {
+			return nil, nil, err
+		}
+		if err := watch.noteHit(ctx, tx, campaignID, encounter, npc.ID, attack, needs); err != nil {
 			return nil, nil, err
 		}
 		receipts = append(receipts, attack)
@@ -740,10 +748,8 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 	if err != nil {
 		return nil, 0, err
 	}
-	ac := sheet.Defenses["armor-class"].Value
+	ac := armorAgainst(encounter, sheet, npc.ID, player.ID)
 	target.NoCritical = sheet.NoCriticalHits()
-	cover := combat.Space{Cover: encounter.CoverFrom(npc.ID, player.ID, encounter.Space.Cover)}
-	ac += cover.CoverBonus() + encounter.ArmorBonus(player.ID)
 	if target.AttackerBless, err = rollBlessCast(ctx, tx, campaignID, npc.ID, encounter); err != nil {
 		return nil, 0, err
 	}
@@ -1026,6 +1032,11 @@ func opportunityHit(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encoun
 	// One Opportunity hit settles all its rolled parts together, just like
 	// a normal NPC hit. Each type meets resistance, then a single
 	// Concentration save and zero-HP event use the combined damage.
+	needs, err := armorNow(ctx, tx, campaignID, encounter, foe.ID, player.ID)
+	if err != nil {
+		return nil, nil, err
+	}
+	watch := watchHit(encounter, player.ID, attack)
 	damage, err := damageFoeAttack(ctx, tx, campaignID, player.ID, id, attack, "npc-opportunity-attack", encounter, dice)
 	if err != nil {
 		return nil, nil, err
@@ -1054,6 +1065,9 @@ func opportunityHit(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encoun
 		return nil, nil, err
 	}
 	if err := holyAuraRebuke(ctx, tx, campaignID, encounter, dice, foe, player, attack, true); err != nil {
+		return nil, nil, err
+	}
+	if err := watch.noteHit(ctx, tx, campaignID, encounter, foe.ID, attack, needs); err != nil {
 		return nil, nil, err
 	}
 	_, err = offerDamaged(ctx, tx, campaignID, encounter, player, foe, attack, damage, 0)

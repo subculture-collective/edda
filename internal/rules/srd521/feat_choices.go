@@ -28,8 +28,12 @@ const (
 	miList, miAbility, miCantrips, miSpell = "list", "ability", "cantrips", "spell"
 )
 
-// skilledChoices is how many skills or tools one Skilled selection grants.
-const skilledChoices = 3
+// SkilledChoices is how many skills or tools one Skilled selection grants, and
+// MagicInitiateCantrips how many cantrips one Magic Initiate selection does.
+const (
+	SkilledChoices        = 3
+	MagicInitiateCantrips = 2
+)
 
 // MagicInitiateChoice is what one Magic Initiate selection records: its
 // spell list, the ability its spells use, two cantrips and one level 1 spell
@@ -162,8 +166,8 @@ func (fixture *FeatSelectionFixture) choiceTemplate(grant string, f feat) string
 func (s featState) validateChoice(f feat, chosen SelectedFeat) error {
 	switch f.multi {
 	case skilledFeat:
-		if len(chosen.Proficiencies) != skilledChoices || chosen.Spells != nil || len(chosen.Increases) > 0 {
-			return fmt.Errorf("Skilled grants exactly %d skills or tools", skilledChoices)
+		if len(chosen.Proficiencies) != SkilledChoices || chosen.Spells != nil || len(chosen.Increases) > 0 {
+			return fmt.Errorf("Skilled grants exactly %d skills or tools", SkilledChoices)
 		}
 		picked := map[string]bool{}
 		for _, p := range chosen.Proficiencies {
@@ -171,7 +175,7 @@ func (s featState) validateChoice(f feat, chosen SelectedFeat) error {
 				return fmt.Errorf("%q is not a skill or tool", p)
 			}
 			if s.proficient[p] || picked[p] {
-				return fmt.Errorf("You are already proficient in %s; a Proficiency Bonus is added once.", p)
+				return fmt.Errorf("You are already proficient in %s; a Proficiency Bonus is added once.", proficiencyName(p))
 			}
 			picked[p] = true
 		}
@@ -189,7 +193,7 @@ func (s featState) validateChoice(f feat, chosen SelectedFeat) error {
 		if slices.ContainsFunc(s.taken, func(t SelectedFeat) bool { return t.Spells != nil && t.Spells.List == m.List }) {
 			return fmt.Errorf("Magic Initiate needs a different spell list each time")
 		}
-		if len(m.Cantrips) != 2 || m.Cantrips[0] == m.Cantrips[1] {
+		if len(m.Cantrips) != MagicInitiateCantrips || m.Cantrips[0] == m.Cantrips[1] {
 			return fmt.Errorf("Magic Initiate takes two different cantrips")
 		}
 		for _, id := range m.Cantrips {

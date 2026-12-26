@@ -456,7 +456,7 @@ func (b *sceneBuilder) story(s SceneSubject) (*SceneForm, error) {
 	if !ok || !spell.StoryAsks(choice) || spell.ChoiceRequired() && choice == "" {
 		return nil, nil
 	}
-	if spell.Wall || spell.Barrier || spell.Lift && !(spell.ID == srd521.LevitateSpell && srd521.StoryAgain(choice)) {
+	if spell.Wall || spell.Barrier || spell.Lift && !(spell.ID == srd521.LevitateSpell && srd521.StoryAgain(choice)) || spell.ID == srd521.WishSpell && choice == srd521.WishRedoOther {
 		if company, err := b.companyFirst(); company != nil || err != nil {
 			return company, err
 		}
@@ -471,7 +471,7 @@ func (b *sceneBuilder) story(s SceneSubject) (*SceneForm, error) {
 	}
 	read := func(stats []byte) *storyRuling {
 		r := readStoryRuling(stats, b.pc.CurrentLocationID, spell, choice, slot)
-		if r != nil && (spell.Wall && !r.Wall.stands(b.pc.CurrentLocationID, b.enc) || spell.Barrier && !r.Barrier.stands(b.pc.CurrentLocationID, b.enc) || spell.Lift && !r.Lift.stands(b.pc.CurrentLocationID, b.enc) || !r.houndStands(b.enc) || spell.Stays && !clone.offers(r.Clone.Of.String())) {
+		if r != nil && (spell.Wall && !r.Wall.stands(b.pc.CurrentLocationID, b.enc) || spell.Barrier && !r.Barrier.stands(b.pc.CurrentLocationID, b.enc) || spell.Lift && !r.Lift.stands(b.pc.CurrentLocationID, b.enc) || !r.houndStands(b.enc) || choice == srd521.WishRedoOther && !r.Wish.Redo.stands(b.enc, b.now) || spell.Stays && !clone.offers(r.Clone.Of.String())) {
 			return nil
 		}
 		return r
@@ -515,7 +515,14 @@ func (b *sceneBuilder) story(s SceneSubject) (*SceneForm, error) {
 		form.Fields = append(form.Fields, tells)
 	}
 	if spell.ID == srd521.WishSpell {
-		form.Fields = append(form.Fields, wishField(choice, now))
+		own, err := b.wishFields(choice, now)
+		if err != nil {
+			return nil, err
+		}
+		if own[0].Player {
+			form.Fields, own = slices.Insert(form.Fields, 1, own[0]), own[1:]
+		}
+		form.Fields = append(form.Fields, own...)
 	}
 	if spell.Room {
 		form.Fields = slices.Insert(form.Fields, 0, room)
@@ -605,7 +612,7 @@ func (b *sceneBuilder) story(s SceneSubject) (*SceneForm, error) {
 		}
 		if spell.ID == srd521.WishSpell {
 			var err error
-			if r.Wish, err = wishAnswers(choice, v); err != nil {
+			if r.Wish, err = b.wishAnswers(choice, v); err != nil {
 				return nil, err
 			}
 		}
