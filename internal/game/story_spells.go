@@ -79,12 +79,17 @@ type StoryMagic struct {
 	// Ready is the second the latest change of the weather or the ground is
 	// complete.
 	Ready int `json:"ready,omitempty"`
-	// Hidden says a Secret Chest is on the Ethereal Plane, and Chest which item
-	// it is.
-	Hidden bool      `json:"hidden,omitempty"`
-	Chest  uuid.UUID `json:"chest_id,omitzero"`
-	// To is where a plant linked by Transport via Plants leads.
-	To *TripPlace `json:"to,omitempty"`
+	// Hidden says a Secret Chest is on the Ethereal Plane, Chest which item it is and Load
+	// what is in it.
+	Hidden bool       `json:"hidden,omitempty"`
+	Chest  uuid.UUID  `json:"chest_id,omitzero"`
+	Load   *ChestLoad `json:"load,omitempty"`
+	// To is where a way that the spell opened leads: a linked plant, a Gate or a
+	// Teleportation Circle. Plane is the plane a Gate was opened on. exit is where it
+	// leads from where the character is now, or nil when the way isn't there.
+	To    *TripPlace `json:"to,omitempty"`
+	Plane string     `json:"plane,omitempty"`
+	exit  *TripPlace
 	// Ethereal are the creatures Etherealness holds on the Ethereal Plane, the
 	// caster among them.
 	Ethereal []EtherealOne `json:"ethereal,omitempty"`
@@ -122,6 +127,23 @@ func (m StoryMagic) Contract() srd521.StorySpell {
 	return spell
 }
 
+// Exit is where the way that the spell opened leads from where the character is, or nil.
+func (m StoryMagic) Exit() *TripPlace { return m.exit }
+
+// leads is where the way that the spell opened leads from a location, or nil. A Gate goes
+// both ways.
+func (m StoryMagic) leads(from *uuid.UUID) *TripPlace {
+	switch {
+	case m.To == nil || from == nil:
+		return nil
+	case *from == m.Location:
+		return m.To
+	case m.Spell == srd521.GateSpell && *from == m.To.ID:
+		return &TripPlace{ID: m.Location, Name: m.Place, Plane: srd521.PlaneName(m.Plane)}
+	}
+	return nil
+}
+
 // Ended reports a Secret Chest whose spell is over. Nobody knows until the
 // caster reaches for the chest.
 func (m StoryMagic) Ended(now int) bool { return m.Until > 0 && now >= m.Until }
@@ -153,8 +175,8 @@ func (m StoryMagic) label(now int) string {
 	if m.What != "" {
 		out += ": " + m.What
 	}
-	if m.To != nil {
-		out += " (to " + m.To.Name + ")"
+	if to := cmp.Or(m.exit, m.To); to != nil {
+		out += " (to " + to.Name + ")"
 	}
 	if on := cmp.Or(m.heldNames(), m.shapedNames()); on != "" {
 		out += ", on " + on
@@ -171,6 +193,8 @@ func (m StoryMagic) uses(now int) []srd521.SpellChoice {
 		switch c.ID {
 		case srd521.StoryEnterDream:
 			return m.Dream == nil || m.Dream.Asleep(now)
+		case srd521.StoryStep, srd521.StorySend:
+			return m.exit == nil
 		case srd521.StorySpring:
 			return len(m.FightSprings(now)) == 0
 		case srd521.StoryGround:
@@ -227,6 +251,9 @@ func (m StoryMagic) line(now int, here bool) string {
 	}
 	if m.To != nil {
 		out += ", which leads to " + m.To.Name
+	}
+	if m.exit != nil && m.exit.ID == m.Location {
+		out += ". The character is on that side of the portal now, and can go back through it to " + m.Place
 	}
 	if on := cmp.Or(m.heldNames(), m.shapedNames()); on != "" && m.Ward == nil {
 		out += ". It " + map[bool]string{true: "still affects ", false: "holds "}[srd521.IsAfterEffect(m.Spell)] + on
@@ -303,6 +330,7 @@ func StoryMagicOn(stats []byte, location *uuid.UUID, now int) []StoryMagic {
 		if spell.Here && (location == nil || *location != m.Location) {
 			continue
 		}
+		m.exit = m.leads(location)
 		out = append(out, m)
 	}
 	return out
@@ -611,6 +639,8 @@ type StoryPlan struct {
 	// a Contingency holds consumes.
 	Replica, HeldMaterial *CohortMaterial
 	Rooms                 []string
+	// Load is what goes into a Secret Chest.
+	Load *ChestLoad
 	// Trip is where a travel spell goes, and Landing where a Tree Stride ends in
 	// a fight.
 	Trip    *TripPlan
@@ -659,15 +689,24 @@ func (p *StoryPlan) rules(choice string, slot int, metamagic *CohortMetamagic) s
 	case srd521.StoryCommand:
 		return "As a Bonus Action you command your servant to move up to 15 feet and interact with an object. Say in the story what it does."
 	case srd521.StoryRecall:
-		return "As a Magic action you touch the replica, and the chest appears in an unoccupied space on the ground within 5 feet of you."
+		return "As a Magic action you touch the replica, and the chest appears in an unoccupied space on the ground within 5 feet of you. What you put in it from your inventory is back there."
 	case srd521.StoryHide:
-		return "As a Magic action you touch the chest and the replica, and the chest goes back to the Ethereal Plane."
+		return "As a Magic action you touch the chest and the replica, and the chest goes back to the Ethereal Plane." + p.Load.rules()
 	case srd521.StoryWeather:
 		return "Change the weather again. It takes 1d4 times 10 minutes to change, and no action."
 	case srd521.StoryArea:
 		return "Reshape another area. It takes 10 minutes to change, and no action."
 	case srd521.StoryStep:
-		return "Step into the plant and out of the one it is linked with. It takes 5 feet of movement." + p.journey()
+		out := "Step into the plant and out of the one it is linked with. It takes 5 feet of movement."
+		switch p.Spell.ID {
+		case srd521.GateSpell:
+			out = "Go through the front of the portal. You are at once on the other plane, in the nearest unoccupied space. It takes only movement."
+		case srd521.TeleportCircleSpell:
+			out = "Step into the circle. You are at once within 5 feet of the circle it leads to, or in the nearest unoccupied space. It takes 5 feet of movement."
+		}
+		return out + p.journey()
+	case srd521.StorySend:
+		return "Others go through, and you stay where you are. It takes none of your actions. The storyteller says who of them goes." + p.journey()
 	case srd521.StoryStride:
 		out := "Enter a living tree at least your size, within 5 feet of you, and come out of another of the same kind within 500 feet. It takes 10 feet of movement, once on each of your turns."
 		if p.Ruling != nil && p.Ruling.Possible {
@@ -708,7 +747,7 @@ func (p *StoryPlan) rules(choice string, slot int, metamagic *CohortMetamagic) s
 	if p.Ruling != nil && p.Ruling.Possible {
 		out += " You said: “" + p.Ruling.What + "”."
 	}
-	return out + p.journey() + p.dreamRules() + p.wardRules() + p.wallRules() + p.barrierRules() + p.cloneRules(choice) + p.servantRules(choice)
+	return out + p.Load.rules() + p.journey() + p.dreamRules() + p.wardRules() + p.wallRules() + p.barrierRules() + p.cloneRules(choice) + p.servantRules(choice)
 }
 
 // journey says where a travel spell goes, or "" for any other.
@@ -743,6 +782,7 @@ var storyMaterials = map[string]struct {
 	srd521.ShapechangeSpell:   {srd521.JadeCircletID, "a jade circlet", srd521.JadeCircletMinGP},
 	srd521.PlanarBindingSpell: {srd521.BindingJewelID, "a jewel", srd521.BindingJewelMinGP},
 	srd521.SimulacrumSpell:    {srd521.RubyDustID, "powdered ruby", srd521.SimulacrumDustGP},
+	srd521.GateSpell:          {srd521.RevivifyDiamondID, "a diamond", srd521.GateDiamondMinGP},
 }
 
 // prepareStory prepares a casting of a story spell, or a later use of a live
@@ -802,10 +842,10 @@ func prepareStory(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	}
 	if trip, ok := spell.Trip(storyChoice(plan.Choice), max(spell.Level, slot)); ok {
 		blocked, err := prepareTrip(ctx, database, campaign, pc, plan, trip, lock)
-		if plan.Choice == srd521.StoryStep && story.Trip != nil && len(plan.Targets) == 1 {
+		if srd521.StoryUse(plan.Choice) && story.Trip != nil && len(plan.Targets) == 1 {
 			for _, m := range story.Live {
 				if m.Cast == plan.Targets[0].ID {
-					story.Trip.To = m.To
+					story.Trip.To = m.exit
 				}
 			}
 		}
@@ -822,6 +862,9 @@ func prepareStory(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	}
 	if plan.Choice == srd521.StoryHound {
 		return prepareHound(ctx, database, campaign, plan)
+	}
+	if spell.ID == srd521.SecretChestSpell && plan.Choice != srd521.StoryRecall {
+		return prepareChest(ctx, database, campaign, pc, plan, lock)
 	}
 	if !spell.StoryAsks(plan.Choice) {
 		if spell.ID == srd521.PlanarAllySpell {
@@ -937,14 +980,17 @@ func prepareStoryMaterials(ctx context.Context, database statedb.DBTX, campaign 
 
 // spendStoryUse pays for a later use of a live story spell in a fight. None of
 // them casts a spell.
-func spendStoryUse(encounter *combat.Encounter, actor uuid.UUID, choice string) error {
+func spendStoryUse(encounter *combat.Encounter, actor uuid.UUID, plan *CohortPlan) error {
+	choice := plan.Choice
 	switch choice {
 	case srd521.StoryCommand:
 		return encounter.Spend(actor, srd521.ConsumableUse)
 	case srd521.StoryRecall, srd521.StoryHide, srd521.StoryHound, srd521.StoryImage, srd521.StoryShift:
 		return encounter.Spend(actor, srd521.SpellCast)
-	case srd521.StoryStep, srd521.StoryStride:
-		return encounter.SpendPassage(actor, choice == srd521.StoryStride)
+	case srd521.StoryStep:
+		return encounter.SpendPassage(actor, plan.passage(), false)
+	case srd521.StoryStride:
+		return encounter.SpendPassage(actor, srd521.TreeStrideMovement, true)
 	case srd521.StoryRoll:
 		return encounter.RollSphere(actor)
 	}
@@ -955,6 +1001,14 @@ func spendStoryUse(encounter *combat.Encounter, actor uuid.UUID, choice string) 
 		return errors.New("command refused: you change or end your spells on your turn, while you are not Incapacitated")
 	}
 	return nil
+}
+
+// passage is how many feet of movement it takes to go through what a spell opened.
+func (p *CohortPlan) passage() int {
+	if p.Story != nil && p.Story.Trip != nil && p.Story.Trip.Steps > 0 {
+		return p.Story.Trip.Steps
+	}
+	return srd521.PlantStepMovement
 }
 
 // readStoryMagic reads a character's live story spells.
@@ -1076,6 +1130,19 @@ func SaveStoryMagic(ctx context.Context, database statedb.DBTX, campaign, actor 
 		}
 	}
 	return errors.Join(saveMagic(ctx, database, campaign, actor, StoryMagicKey, lasting), saveMagic(ctx, database, campaign, actor, StoryHereKey, here))
+}
+
+// AddStoryMagic adds a lasting effect to the character's live ones, at the place where it
+// was cast.
+func AddStoryMagic(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, now int, m StoryMagic) error {
+	live, _, _, err := readStoryMagic(ctx, database, campaign, actor, now, true)
+	if err != nil {
+		return err
+	}
+	if m.Place, _, err = CircleLocation(ctx, database, campaign, m.Location, false); err != nil {
+		return err
+	}
+	return SaveStoryMagic(ctx, database, campaign, actor, append(live, m))
 }
 
 // ForgetStoryRuling drops the answer about a casting once it has been used, so that the

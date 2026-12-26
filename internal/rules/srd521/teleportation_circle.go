@@ -13,6 +13,9 @@ const TeleportCircleInk = "rare-inks"
 const TeleportCircleInkGP = 50
 const TeleportCircleSeconds = 60
 
+// CircleSigilsMax is the longest sequence of sigils that is kept.
+const CircleSigilsMax = 120
+
 type CircleSigil struct {
 	WorldID   uuid.UUID `json:"world_circle_id,omitempty"`
 	Location  uuid.UUID `json:"location_id"`
@@ -22,7 +25,7 @@ type CircleSigil struct {
 }
 
 func (s CircleSigil) Valid() bool {
-	return s.Location != uuid.Nil && s.Permanent && len(s.Sequence) > 0 && len(s.Sequence) <= 120 && strings.TrimSpace(s.Sequence) == s.Sequence && len(s.Plane) > 0 && len(s.Plane) <= 80
+	return s.Location != uuid.Nil && s.Permanent && len(s.Sequence) > 0 && len(s.Sequence) <= CircleSigilsMax && strings.TrimSpace(s.Sequence) == s.Sequence && len(s.Plane) > 0 && len(s.Plane) <= 80
 }
 
 // Address is the registered world's circle identity when present; legacy
@@ -49,6 +52,12 @@ type CircleRuling struct {
 	Initial   []CircleSigil    `json:"initial,omitempty"`
 	Observed  *CircleSigil     `json:"observed,omitempty"`
 	Placement *CirclePlacement `json:"placement,omitempty"`
+	// Scene is where the storyteller says the observed sigils are seen, when the circle
+	// itself is somewhere else. Refused and Unseen say why no circle can be drawn here,
+	// and why there are no sigils to study.
+	Scene   uuid.UUID `json:"scene_id,omitzero"`
+	Refused string    `json:"refused,omitempty"`
+	Unseen  string    `json:"unseen,omitempty"`
 }
 type CirclePortal struct {
 	Cast        uuid.UUID `json:"cast_id"`

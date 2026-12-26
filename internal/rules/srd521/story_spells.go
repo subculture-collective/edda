@@ -240,6 +240,8 @@ func storyChoices(id string) []SpellChoice {
 		return []SpellChoice{{ID: TeleportCreatures, Label: "Go there, alone or with up to eight others"}, {ID: TeleportObject, Label: "Send one object there"}}
 	case WordOfRecallSpell:
 		return []SpellChoice{{ID: RecallReturn, Label: "Return to your sanctuary, alone or with up to five others"}, {ID: RecallPrepare, Label: "Make this place your sanctuary"}}
+	case GateSpell:
+		return []SpellChoice{{ID: GateOpen, Label: "Open a portal to a place on another plane"}, {ID: GateName, Label: "Open it beside a creature you name, which comes through"}}
 	case DreamSpell:
 		return []SpellChoice{{ID: DreamVisit, Label: "Talk with the sleeper"}, {ID: DreamNightmare, Label: "Terrify the sleeper with a message of up to ten words"}}
 	}
@@ -360,6 +362,10 @@ func (s StorySpell) EffectFor(choice string, slot int) string {
 		if choice == RecallPrepare {
 			return "This place becomes the caster's sanctuary. Any later casting can take them back here. A sanctuary they prepared before is one no longer."
 		}
+	case GateSpell:
+		if choice == GateName {
+			return s.Effect + gateNamed
+		}
 	case DreamSpell:
 		if choice == DreamNightmare {
 			return s.Effect + " A terrifying messenger says no more than ten words, and the sleeper makes a Wisdom saving throw. On a failure it gains no benefit from its rest and takes 3d6 Psychic damage when it wakes. That ends the spell."
@@ -401,8 +407,10 @@ func (s StorySpell) Uses(hidden bool) []SpellChoice {
 		} else {
 			use(StoryHide, "Send your chest away again (Magic action)")
 		}
-	case TransportPlantsSpell:
-		use(StoryStep, "Step through the plant (5 feet of movement)")
+	case TransportPlantsSpell, GateSpell, TeleportCircleSpell:
+		step, send := travelUses(s.ID)
+		use(StoryStep, step)
+		use(StorySend, send)
 	case TreeStrideSpell:
 		use(StoryStride, "Go from one tree to another (10 feet of movement, once a turn)")
 	case BlinkSpell:
@@ -435,7 +443,8 @@ func (s StorySpell) Uses(hidden bool) []SpellChoice {
 	}
 	// A caster dismisses a spell with a time span; what Awaken, Power Word Stun and a
 	// spell without a duration did stays, and ending concentration has a button of its own.
-	if s.Concentration == 0 && s.ID != AwakenSpell && s.ID != PowerWordStunSpell && s.ID != IceStormSpell && !IsAfterEffect(s.ID) && (s.Seconds > 0 || s.ID == CreationSpell) {
+	// A Teleportation Circle closes by itself after a round.
+	if s.Concentration == 0 && s.ID != AwakenSpell && s.ID != PowerWordStunSpell && s.ID != IceStormSpell && s.ID != TeleportCircleSpell && !IsAfterEffect(s.ID) && (s.Seconds > 0 || s.ID == CreationSpell) {
 		use(StoryEnd, "Dismiss "+s.Label+" (no action)")
 	}
 	return out
@@ -444,7 +453,7 @@ func (s StorySpell) Uses(hidden bool) []SpellChoice {
 // StoryUse reports a later use of a live story spell.
 func StoryUse(choice string) bool {
 	switch choice {
-	case StoryEnd, StoryCommand, StoryWeather, StoryArea, StoryRecall, StoryHide, StoryStep, StoryStride, StoryBlinkBack, StoryEnterDream, StorySpring, StoryGround, StoryRoll, StoryHound, StoryImage, StoryShift:
+	case StoryEnd, StoryCommand, StoryWeather, StoryArea, StoryRecall, StoryHide, StoryStep, StorySend, StoryStride, StoryBlinkBack, StoryEnterDream, StorySpring, StoryGround, StoryRoll, StoryHound, StoryImage, StoryShift:
 		return true
 	}
 	return WaterAgain(choice) != "" || liftLater(choice) || cloneUse(choice) || servesUse(choice)

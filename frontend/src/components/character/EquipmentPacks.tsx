@@ -5,6 +5,7 @@ import { confirmCharacterAction, publishConfirmedAction, readActionReceipt, type
 import { getCampaignCharacterInventory, previewCharacterAction } from '../../api/characters';
 import type { ItemResponse, TurnResponse } from '../../api/types';
 import { equipmentChange } from './handItems';
+import { SceneFormControl } from './SceneFormControl';
 
 type InventoryProps = { campaignId: string; actorId: string; dying?: boolean };
 
@@ -144,6 +145,7 @@ function InventoryAction({ campaignId, actorId, dying, mode }: InventoryProps & 
       }}>{mode === 'equipment' ? item.label : `Preview ${mode} ${item.label}`}</button>)}
     {preview.isError && <p role="alert">Could not preview this item.</p>}
     {p && !p.available && <p>{p.reason}</p>}
+    {p?.scene_form && !pending && <SceneFormControl key={p.scene_form.revision} campaignId={campaignId} form={p.scene_form} onSaved={() => preview.mutate(p.intent.entry_id ?? '')} />}
     {p?.available && <>
       <p>{p.options.join(' ')}</p>
       {targeted&&<label>{targetLabel}<select aria-label={targetLabel} value={selectedTarget} onChange={e=>setSelectedTarget(e.target.value)}><option value="">Choose actual recipient</option>{p.targets.filter(t=>!t.unavailable_reason).map(t=><option key={t.id} value={t.id}>{t.label}</option>)}</select></label>}

@@ -36,7 +36,7 @@ func TestIntegrationTeleportCircleSigils(t *testing.T) {
 	third := srd521.CircleSigil{Location: f.location(), Sequence: "PRIVATE gamma", Permanent: true, Plane: "material"}
 	cast := castIntent(srd521.TeleportCircleSpell, 5)
 	study := castIntent(srd521.TeleportCircleSpell+":"+srd521.TeleportCircleStudy, 0)
-	f.refused(cast, "current GM")
+	f.refused(cast, "which two circles your character learned")
 	init := srd521.CircleRuling{Initial: []srd521.CircleSigil{first, second}, Observed: &third}
 	set := func(r srd521.CircleRuling) error {
 		return en.SetCircleTeleport(ctx, f.campaign, testUserID, f.actor, r)

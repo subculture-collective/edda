@@ -248,7 +248,8 @@ said of it. From there you can also:
 - dismiss it, for a spell with a time span;
 - command your servant (a Bonus Action in a fight);
 - change the weather or the ground again, once the last change is complete;
-- call your chest back and send it away.
+- call your chest back and send it away. What you put in from your inventory leaves it
+  while the chest is gone, and comes back with it.
 
 Dispel Magic ends most of them: cast it where the spell works and choose the spell as
 the target. A spell cast with a higher slot needs an ability check. When something in
@@ -258,8 +259,9 @@ location. The rules are in [the spell notes](spell-cohort.md#story-spells).
 
 ## Spells that take you to another place
 
-Teleport, Plane Shift, Transport via Plants, Word of Recall and Tree Stride work on
-the sheet too, in and out of a fight.
+Teleport, Plane Shift, Transport via Plants, Word of Recall, Tree Stride and Gate work
+on the sheet too, in and out of a fight. Teleportation Circle takes a minute, so it
+works only outside a fight.
 
 1. Choose the spell. Pick a place from the story as the destination, or choose
    **Another place** and describe it. Then pick who comes along.
@@ -280,6 +282,15 @@ the sheet too, in and out of a fight.
 - **Word of Recall** needs a sanctuary: cast it once in the place you want to return to.
 - **Tree Stride** lasts while you concentrate. In a fight you can go from tree to tree
   once on each of your turns, for 10 feet of movement.
+- **Gate** needs a diamond worth 5,000+ GP, which it doesn't use up. It opens a portal to a
+  place on another plane while you concentrate, for up to a minute. Go through it from the
+  sheet, or send others and stay. You can also name a creature on another plane: the portal
+  opens beside it and brings it to you. You have no power over it, and it can attack you.
+- **Teleportation Circle** uses up rare inks worth 50+ GP. First the storyteller says which
+  two permanent circles you learned with the spell. Then draw a circle that leads to one of
+  them. It stays open until the end of your next turn: step into it at once, or send others.
+  Where you find the sigils of another permanent circle, choose **Study the
+  sigils of a circle** and spend a minute to learn them.
 
 If you leave during a fight, the fight is over for you. The foes are not defeated, and
 weapons you threw stay behind. The rules are in

@@ -26,6 +26,7 @@ const (
 	etherealTargetReason = "You are on the Ethereal Plane. You can affect only what is there with you."
 	etherealApartReason  = "It is on the Ethereal Plane, where you can't reach it."
 	etherealTravelReason = "This spell finds nothing on the Ethereal Plane that could take you anywhere. End Etherealness first."
+	etherealGateReason   = "Edda can't open a portal from the Ethereal Plane. End Etherealness first."
 	etherealAgainReason  = "You are on the Ethereal Plane already. Cast there, the spell would end at once."
 )
 
@@ -215,14 +216,19 @@ func etherealRefuses(intent ActionIntent, result *StoredAction) string {
 		return etherealReason
 	case srd521.SpellCast:
 		spell, choice, ok := srd521.ParseCohortEntry(intent.EntryID)
-		if !ok || srd521.StoryUse(choice) && choice != srd521.StoryStride && choice != srd521.StoryStep {
+		if !ok || srd521.StoryUse(choice) && choice != srd521.StoryStride && choice != srd521.StoryStep && choice != srd521.StorySend {
 			return ""
+		}
+		if choice == srd521.StoryStep || choice == srd521.StorySend {
+			return etherealReason
 		}
 		switch spell.ID {
 		case srd521.BlinkSpell, srd521.EtherealnessSpell:
 			return etherealAgainReason
 		case srd521.TeleportSpell, srd521.TransportPlantsSpell, srd521.TreeStrideSpell:
 			return etherealTravelReason
+		case srd521.GateSpell:
+			return etherealGateReason
 		}
 		if result.Cohort != nil && slices.ContainsFunc(result.Cohort.Targets, func(t CohortTarget) bool {
 			return slices.Contains([]string{"area", "plant", "plant-area", "object", "located"}, t.Kind)

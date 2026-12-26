@@ -1525,7 +1525,7 @@ keeps their time, and the storyteller plays what they do
 ([for players](srd-5.2.1-story-turns.md#spells-the-storyteller-plays-out)). Their
 contracts are in `internal/rules/srd521/story_spells.go`: the text the preview, the
 sheet and the storyteller share, how long the spell lasts, what it asks and its
-later uses. Five more also [move the caster](#travel-spells), and
+later uses. Seven more also [move the caster](#travel-spells), and
 [three](#etherealness-blink-and-time-stop) take the caster out of reach or out of time.
 [Wind Walk](#wind-walk) makes the caster and their company clouds.
 [Held spells](#held-spells) use the same record for the creatures they hold.
@@ -1542,7 +1542,7 @@ later uses. Five more also [move the caster](#travel-spells), and
 | Mirage Arcane | the terrain and the illusion | 10 days | dismiss |
 | Arcane Lock | the object, who can open it, the password | until dispelled | |
 | Sequester | the target, and what ends it | until dispelled | |
-| Secret Chest | what goes in | until dispelled; from day 61, 5 percent more each day | recall, send away (Magic action) |
+| Secret Chest | what goes in, from the inventory or besides | until dispelled; from day 61, 5 percent more each day | recall, send away (Magic action) |
 | Creation (one entry for each material) | the object | 24 hours to 1 minute, by material | dismiss |
 | Control Weather | the change | concentration, 8 hours | change again |
 | Move Earth | the area and its shape | concentration, 2 hours | a new area |
@@ -1568,19 +1568,26 @@ How it works:
   [bought or found](srd-5.2.1-story-turns.md#spell-components-with-a-price).
 - **In a fight** the ones with an action as casting time can be cast, and the later
   uses cost what the table says. The fight's own rules don't use what they make.
+- **In a Secret Chest** (`internal/game/secret_chest.go`) items of the inventory belong to
+  nobody while the chest is on the Ethereal Plane, and the casting's `load` lists them.
+  Calling the chest back returns them. Sending it away again takes the same things,
+  unless the player chooses anew and the storyteller agrees. A chest that is lost takes
+  its load with it. `stats.srd521_chest_ruling` holds the choice. [Instant
+  Summons](gm-rulings.md#instant-summons-crushing-the-marked-sapphire) takes a marked
+  object out of the chest.
 
 Limits:
 
 - Nobody can ride the Phantom Steed in a fight.
-- Secret Chest's contents stay in the inventory while the chest is away. If the chest
-  is lost, only the chest leaves the inventory; the storyteller takes the rest with
-  `take_item`.
+- A Secret Chest takes a whole stack, or nothing of it. Coins, what is worn, held, loaded
+  or attuned, and single things out of a Backpack can't go in; a Backpack goes with all
+  that is in it. The chest and its replica stay listed in the inventory.
 - The day a Secret Chest ends is rolled at the casting and kept secret. The player
   learns of it on reaching for the chest.
 
 ### Travel spells
 
-Five story spells also move the caster
+Seven story spells also move the caster
 ([for players](srd-5.2.1-story-turns.md#spells-that-take-you-to-another-place)).
 Their contracts and dice are in `internal/rules/srd521/travel_spells.go`, their
 questions in `internal/game/travel_spells.go` and the journey in
@@ -1593,6 +1600,8 @@ questions in `internal/game/travel_spells.go` and the journey in
 | Transport via Plants | cast; step through (1 minute) | the two plants and where the second stands; who steps through | whether both plants will do; a new place; who else follows |
 | Word of Recall | prepare a sanctuary; return to it | who comes along, up to 5 within 5 feet | who else is willing and near |
 | Tree Stride | cast (concentration, 1 minute); go from tree to tree | where to come out | whether both trees will do; in a fight, the distances afterwards |
+| Gate | open a portal to a place, or beside a named creature (concentration, 1 minute); go through; send others | where to, on another plane, how wide the portal is and where it stands; or the creature's name | whether a planar ruler prevents it, and what is seen through it; for a creature, whether the name is its own, where it is, its stat block and how far away it comes out; in a fight, how much movement the way through takes |
+| Teleportation Circle | draw a circle (1 minute, rare inks worth 50+ GP); step in; send others; study sigils | which known circle it leads to; what the character studies | the two circles learned with the spell; whether a circle can be drawn here; which circle the studied sigils belong to |
 
 - **The answer.** `stats.srd521_travel_ruling` holds where the spell goes and who goes.
   It counts for one spell, option and location, and for one fight or none. Tree
@@ -1603,8 +1612,12 @@ questions in `internal/game/travel_spells.go` and the journey in
   form without a question for the storyteller is answered by the player alone.
 - **The destination** is a known location, or a new one that the storyteller names and
   describes. A new location is added to the campaign when someone goes there. Teleport
-  and Transport via Plants offer the locations on the caster's plane, Plane Shift those
-  on other planes.
+  and Transport via Plants offer the locations on the caster's plane, Plane Shift and
+  Gate those on other planes. The form names the Private Sanctums and hallowed or
+  forbidden ground that keep such travel out.
+- **A way that stays open** is a linked plant, a Gate or a drawn circle. The caster steps
+  through with `story-step`. With `send-through` others go and the caster stays; that
+  takes no action, and only works outside a fight.
 - **Planes.** `properties.srd521_plane` names the plane of a location. Without it the
   location is on the Material Plane. A location the storyteller creates is on the
   plane where the party is.
@@ -1617,19 +1630,35 @@ questions in `internal/game/travel_spells.go` and the journey in
   to be false, only the storyteller's side of the answer says so: the preview then shows
   the row for a place viewed once.
 - **The sanctuary** is `stats.srd521_recall_sanctuary`. Preparing another replaces it.
+- **A creature named with Gate** that the story has at a place on another plane comes from
+  there: an NPC or one of the owner's other characters. For one that is new, the
+  storyteller gives a stat block and the place, and it joins the scene as an NPC with
+  that block. The names must match, apart from capitals. Edda gives the caster no control
+  over the creature.
+- **Teleportation Circle** (`internal/game/circle_scene.go`) keeps the known circles in
+  `stats.srd521_teleport_circle`, each with its place and its sigils. The first form asks
+  which two came with the spell. A circle that somebody makes for good by drawing it for
+  365 days still goes through the [circle
+  panel](gm-rulings.md#teleportation-circle-in-the-trusted-tui).
 - **Leaving a fight.** The spell ends the encounter for the caster (`Departed`). The foes
   who stay are not defeated and give no XP. Weapons the caster threw and didn't pick up
   are gone.
 - **In a fight** stepping through a plant takes 5 feet of movement and a stride 10 feet,
-  once on each of the caster's turns.
+  once on each of the caster's turns. The way through a Gate takes what the storyteller
+  said.
 
 Limits:
 
 - A character has one sanctuary, the last one prepared.
 - What is teleported as an object is not taken out of the inventory. The storyteller
   does that with `take_item`.
-- A known teleportation circle counts as a permanent circle when the storyteller says
-  so. Edda does not check the sigils.
+- For Teleport, a known teleportation circle counts as a permanent circle when the
+  storyteller says so. Edda does not check the sigils.
+- A creature that a Gate brings during a fight takes no part in that fight.
+- The way to a portal draws no Opportunity Attacks.
+- A Gate can't be opened from the Ethereal Plane.
+- A circle drawn after an answer in the story form records no day towards a permanent
+  circle.
 
 ### Etherealness, Blink and Time Stop
 

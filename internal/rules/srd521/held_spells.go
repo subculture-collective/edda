@@ -178,8 +178,9 @@ func PerceivesCreature(spell string) bool {
 	return spell == ScryingSpell || spell == LocateCreatureSpell || spell == DetectThoughtsSpell
 }
 
-// LastingSpellByID returns a story spell, a held one, Resilient Sphere, Arcane Hand or
-// Enlarge/Reduce on an object: the spells a character keeps a record of while they last.
+// LastingSpellByID returns a story spell, a held one, Resilient Sphere, Arcane Hand, an
+// open Teleportation Circle or Enlarge/Reduce on an object: the spells a character keeps
+// a record of while they last.
 func LastingSpellByID(id string) (StorySpell, bool) {
 	if id == ResilientSphereSpell {
 		return sphereWall()
@@ -189,6 +190,9 @@ func LastingSpellByID(id string) (StorySpell, bool) {
 	}
 	if id == IceStormSpell {
 		return hailstones()
+	}
+	if id == TeleportCircleSpell {
+		return openCircle()
 	}
 	if id == EnlargeReduceSpell {
 		return resizeStory()

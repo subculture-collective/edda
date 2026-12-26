@@ -24,9 +24,15 @@ func TestTripsOfTheTravelSpells(t *testing.T) {
 		{TeleportSpell, TeleportCreatures, Trip{Company: 8, Feet: 10, Chosen: true, Familiar: true}, true},
 		{TeleportSpell, TeleportObject, Trip{Object: true, Feet: 10, Chosen: true, Familiar: true}, true},
 		{TeleportSpell, "", Trip{}, false},
-		{PlaneShiftSpell, "", Trip{Company: 8, Feet: 5, Chosen: true, Planes: true}, true},
+		{PlaneShiftSpell, "", Trip{Company: 8, Feet: 5, Chosen: true, Planes: true, Rod: true}, true},
 		{TransportPlantsSpell, "", Trip{Link: true, Feet: 10, Chosen: true}, true},
 		{TransportPlantsSpell, StoryStep, Trip{}, true},
+		{TransportPlantsSpell, StorySend, Trip{Others: true}, true},
+		{GateSpell, GateOpen, Trip{Link: true, Feet: 60, Chosen: true, Planes: true, Portal: true}, true},
+		{GateSpell, GateName, Trip{Link: true, Feet: 60, Chosen: true, Planes: true, Portal: true, Named: true}, true},
+		{GateSpell, "", Trip{}, false},
+		{GateSpell, StoryStep, Trip{Planes: true, Portal: true}, true},
+		{GateSpell, StorySend, Trip{Planes: true, Portal: true, Others: true}, true},
 		{TransportPlantsSpell, StoryEnd, Trip{}, false},
 		{WordOfRecallSpell, RecallReturn, Trip{Company: 5, Feet: 5}, true},
 		{WordOfRecallSpell, RecallPrepare, Trip{}, false},
@@ -109,7 +115,7 @@ func TestTeleportDice(t *testing.T) {
 }
 
 func TestPlanes(t *testing.T) {
-	for plane, want := range map[string]string{"": "Material Plane", "  ": "Material Plane", "the Feywild": "Feywild", " The  Astral   Plane ": "Astral Plane", "the": "the"} {
+	for plane, want := range map[string]string{"": "Material Plane", "  ": "Material Plane", "material": "Material Plane", "the Feywild": "Feywild", " The  Astral   Plane ": "Astral Plane", "the": "the"} {
 		if got := PlaneName(plane); got != want {
 			t.Errorf("%q: %q", plane, got)
 		}

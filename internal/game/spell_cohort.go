@@ -562,7 +562,7 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 		return spendHeld(encounter, actor)
 	}
 	if s.IsCohortCast() && srd521.StoryUse(s.Cohort.Choice) {
-		return spendStoryUse(encounter, actor, s.Cohort.Choice)
+		return spendStoryUse(encounter, actor, s.Cohort)
 	}
 	if reason := encounter.RageCastReason(); reason != "" && !s.usesItemPower() {
 		return errors.New(reason)
@@ -1342,7 +1342,13 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 	if plan.Spell.ID == srd521.IllusoryScriptSpell && plan.Choice == srd521.ScriptDismiss {
 		return // Only dismissal, not the new minute-long cast.
 	}
+	leaves := func() {
+		if plan.Story != nil && plan.Story.Trip != nil && plan.Story.Trip.Fight {
+			p.Options = append(p.Options, "You leave the fight. What you threw and haven't picked up stays behind.")
+		}
+	}
 	if srd521.StoryUse(plan.Choice) {
+		leaves()
 		return
 	}
 	if timing, err := plan.Spell.CastTiming(plan.Choice, 0); err == nil && timing.MagicActionTurns > 0 {
@@ -1363,9 +1369,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 		return
 	}
 	if plan.Story != nil && plan.Story.Trip != nil {
-		if plan.Story.Trip.Fight {
-			p.Options = append(p.Options, "You leave the fight. What you threw and haven't picked up stays behind.")
-		}
+		leaves()
 		return
 	}
 	if plan.Story != nil && plan.Spell.ID != srd521.TruePolymorphSpell {
@@ -1549,7 +1553,7 @@ var cohortRules = map[string]string{
 	srd521.AidSpell:                       "Up to three creatures gain 5 Hit Point maximum and current Hit Points, plus 5 for each slot level above 2, for 8 hours. A repeated cast heals only the increase; Aid casts don't combine, so the most potent live one applies and a weaker one waits on its own 8 hours. Edda’s limit: yourself and your own characters with Hit Points.",
 	srd521.MassHealingWord:                "Up to six visible creatures within 60 feet regain one shared roll of 2d4 + Wisdom, plus 1d4 for each slot level above 3.",
 	srd521.DimensionDoorSpell:             "Instant Verbal Magic action. Teleport to a GM-mapped unoccupied spot within 500 feet with an optional separately willing character within 5 feet; that character arrives in a separate ruled spot within 5 feet of you.",
-	srd521.TeleportCircleSpell:            "Draw a 5-foot-radius ground circle within 10 feet; one uninterrupted minute, Verbal and 50+ GP rare inks consumed. Link to a known permanent sigil on the same plane for one round. Edda can’t move anyone through it yet.",
+	srd521.TeleportCircleSpell:            "Draw a 5-foot-radius ground circle within 10 feet; one uninterrupted minute, Verbal and 50+ GP rare inks consumed. It leads to a permanent circle on the same plane whose sigils you know, and stays open until the end of your next turn. Whoever enters it is there at once.",
 	srd521.DetectMagicID:                  "Sense magic the GM has recorded within 30 feet through open paths; concentration up to 10 minutes. Study visible auras with a Magic action.",
 	srd521.DetectEvilGoodSpell:            "Learn where an Aberration, Celestial, Elemental, Fey, Fiend or Undead is within 30 feet, and where Hallow is active; 1 foot of stone, dirt or wood, 1 inch of metal or thin lead blocks it. Concentration up to 10 minutes. Alignment is never sensed.",
 	srd521.DetectPoisonSpell:              "Learn the location and kind of poisons, poisonous or venomous creatures and magical contagions within 30 feet; the same barriers block it. Concentration up to 10 minutes.",
@@ -3203,7 +3207,7 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 		preview.Options = append(preview.Options, fmt.Sprintf("Confirm your spoken message (%d seconds): %s", d.DeliverySeconds, d.Message), fmt.Sprintf("Your %s trigger: %s; repeat: %t", d.TriggerSense, d.Trigger, *d.Repeat))
 	}
 	if spell.ID == srd521.InstantSummonsSpell && plan.InstantSummons != nil {
-		preview.Options = append(preview.Options, fmt.Sprintf("Retain unused sapphire %s worth %d GP; this physical sapphire cannot be used for any other Instant Summons marking.", plan.InstantSummons.GemName, plan.InstantSummons.Gem.ValueGP))
+		preview.Options = append(preview.Options, fmt.Sprintf("It links to %s, worth %d GP, which you keep. That sapphire can't be linked to anything else.", plan.InstantSummons.GemName, plan.InstantSummons.Gem.ValueGP))
 	}
 	if spell.ID == srd521.GlibnessSpell && plan.Glibness != nil && plan.Glibness.Window != nil {
 		die, _ := srd521.GlibnessKept(plan.Glibness.Window.Receipt)
@@ -3338,7 +3342,7 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 		case srd521.MeldLeave:
 			preview.Costs = []ActionCost{{ResourceID: "movement", Amount: srd521.MeldExitFeet}}
 		case srd521.StoryStep:
-			preview.Costs = []ActionCost{{ResourceID: "movement", Amount: srd521.PlantStepMovement}}
+			preview.Costs = []ActionCost{{ResourceID: "movement", Amount: plan.passage()}}
 		case srd521.StoryStride:
 			preview.Costs = []ActionCost{{ResourceID: "movement", Amount: srd521.TreeStrideMovement}}
 		case srd521.MeldExpelled:

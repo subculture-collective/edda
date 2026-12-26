@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -54,18 +55,23 @@ func (t *traveller) destination() (game.TripPlace, error) {
 	return game.MakePlace(t.ctx, t.tx, t.campaign, place, sees)
 }
 
+// company names those who go along.
+func (t *traveller) company() string {
+	names := []string{}
+	for _, c := range t.plan.Who {
+		names = append(names, c.Name)
+	}
+	return strings.Join(names, ", ")
+}
+
 // arrive takes the caster and the company to a place, out of any fight.
 func (t *traveller) arrive(to game.TripPlace, how string) error {
 	if err := game.MakeTrip(t.ctx, t.tx, t.campaign, t.pc.ID, to.ID, t.plan.Who); err != nil {
 		return err
 	}
-	names := []string{}
-	for _, c := range t.plan.Who {
-		names = append(names, c.Name)
-	}
 	outcome := how + to.Name
-	if len(names) > 0 {
-		outcome += " with " + strings.Join(names, ", ")
+	if with := t.company(); with != "" {
+		outcome += " with " + with
 	}
 	if t.encounter != nil && t.encounter.Status == "active" {
 		t.encounter.Depart()
@@ -73,6 +79,70 @@ func (t *traveller) arrive(to game.TripPlace, how string) error {
 	}
 	t.result(uuid.Nil, t.spell.Label, outcome)
 	return nil
+}
+
+// through takes the caster with their company, or with alone only the company, through
+// the way that a spell opened.
+func (t *traveller) through(to game.TripPlace, others bool) error {
+	if others {
+		if len(t.plan.Who) == 0 {
+			return ErrActionRefresh
+		}
+		if err := game.MakeTrip(t.ctx, t.tx, t.campaign, uuid.Nil, to.ID, t.plan.Who); err != nil {
+			return err
+		}
+		t.result(uuid.Nil, t.spell.Label, t.company()+" went through, to "+to.Name+". You stay where you are")
+		return nil
+	}
+	if stays, err := t.caged(); err != nil || stays {
+		return err
+	}
+	how := "you step into the plant and out of the other. You are at "
+	switch t.spell.ID {
+	case srd521.GateSpell:
+		how = "you go through the front of the portal. You are on the " + to.Plane + " now, in or near "
+	case srd521.TeleportCircleSpell:
+		how = "you step into the circle. You are at "
+	}
+	return t.arrive(to, how)
+}
+
+// bring opens a Gate beside the creature it names and has the creature come through. It
+// returns where the portal leads, and what happens.
+func (t *traveller) bring() (game.TripPlace, *srd521.CohortResult, error) {
+	to, err := t.destination()
+	n := t.plan.Named
+	if err != nil || n == nil || t.pc.CurrentLocationID == nil {
+		return to, nil, cmp.Or(err, ErrActionRefresh)
+	}
+	if n.ID == uuid.Nil {
+		m, _, err := srd521.FoeRecord(n.Block)
+		if err != nil {
+			return to, nil, ErrActionRefresh
+		}
+		if err := t.tx.QueryRow(t.ctx, `INSERT INTO npcs(campaign_id,name,description,hp,location_id) VALUES($1,$2,$3,$4,$5) RETURNING id`,
+			t.campaign, n.Name, fmt.Sprintf("%s of the %s that came through the portal %s opened with Gate.", m.Name, to.Plane, t.pc.Name), m.HP.Average, to.ID).Scan(&n.ID); err != nil {
+			return to, nil, fmt.Errorf("add the creature a Gate brings: %w", err)
+		}
+	}
+	if err := game.MakeTrip(t.ctx, t.tx, t.campaign, uuid.Nil, *t.pc.CurrentLocationID, []game.Traveller{n.Traveller}); err != nil {
+		return to, nil, err
+	}
+	if !n.Party {
+		if err := logSummoned(t.ctx, t.tx, t.campaign, t.spell.Label, n.Name+" comes through the portal.", n.ID); err != nil {
+			return to, nil, err
+		}
+	}
+	if n.Block != "" {
+		if err := game.JoinCompany(t.ctx, t.tx, t.campaign, t.pc, game.ServantRecord{ID: n.ID, Name: n.Name, Block: n.Block, Version: n.Version, Feet: n.Feet}); err != nil {
+			return to, nil, err
+		}
+	}
+	outcome := fmt.Sprintf("comes through the portal and stands %d feet from you. You have no power over it, and it does as it likes", n.Feet)
+	if t.encounter != nil && t.encounter.Status == "active" {
+		outcome += ". It takes no part in this fight"
+	}
+	return to, &srd521.CohortResult{TargetID: n.ID.String(), Target: n.Name, Outcome: outcome}, nil
 }
 
 // caged reports that a Forcecage keeps the caster, who then stays with everyone

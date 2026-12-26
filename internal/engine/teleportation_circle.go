@@ -145,7 +145,8 @@ func (e *Engine) SetCircleTeleport(ctx context.Context, campaign, owner, actor u
 			return refusal
 		}
 	}
-	r.Initial = nil
+	// Only the storyteller's answers say the rest.
+	r.Initial, r.Scene, r.Refused, r.Unseen = nil, uuid.Nil, "", ""
 	state.Ruling = r
 	state.RulingAt, err = game.ReadSpellClock(ctx, tx, campaign)
 	if err != nil {
@@ -184,7 +185,11 @@ func confirmCircleTeleport(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, p
 			return err
 		}
 		state.Portal = &srd521.CirclePortal{Cast: request.ActionID, Scene: *pc.CurrentLocationID, Destination: p.Sigil.Address(), At: r.TimeAfter, Ends: r.TimeAfter + 6}
-		outcome := "Drew a 5-foot-radius circle linked to the known permanent sigil. The portal lasts one round; Edda can't move anyone through it yet."
+		outcome := "Drew a circle with a radius of 5 feet, linked to the known permanent circle. A portal is open in it until the end of your next turn: go through it, or send others."
+		if err := game.AddStoryMagic(ctx, tx, campaign, pc.ID, r.TimeBefore, game.StoryMagic{Cast: request.ActionID, Spell: plan.Spell.ID, Slot: r.SlotLevel,
+			Location: *pc.CurrentLocationID, At: r.TimeAfter, Until: r.TimeAfter + srd521.CircleOpenSeconds, To: &p.To}); err != nil {
+			return err
+		}
 		streak, earned, err := recordCirclePaidDay(ctx, tx, campaign, pc.ID, request.ActionID, p, r.TimeAfter)
 		if err != nil {
 			return err

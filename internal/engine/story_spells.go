@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -19,7 +20,7 @@ import (
 // plays the rest.
 func confirmStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, build *srd521.Build, plan *game.CohortPlan, first game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
 	story := plan.Story
-	if story == nil || pc.CurrentLocationID == nil || story.Spell.StoryAsks(plan.Choice) && (story.Ruling == nil || !story.Ruling.Possible) {
+	if story == nil || pc.CurrentLocationID == nil || story.Spell.StoryAsks(plan.Choice) && story.Load == nil && (story.Ruling == nil || !story.Ruling.Possible) {
 		return ErrActionRefresh
 	}
 	var journey *traveller
@@ -53,12 +54,19 @@ func confirmStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 	if spell.ChoiceRequired() {
 		cast.Choice = plan.Choice
 	}
+	var brought *srd521.CohortResult
 	if journey != nil && story.Trip.Trip.Link {
 		to, err := journey.destination()
+		if story.Trip.Trip.Named && err == nil {
+			to, brought, err = journey.bring()
+		}
 		if err != nil {
 			return err
 		}
-		cast.What, cast.To = story.Trip.Ruling.Thing, &to
+		if cast.What, cast.To = story.Trip.Ruling.Thing, &to; story.Trip.Trip.Portal {
+			cast.What = fmt.Sprintf("%d feet across, %s", story.Trip.Ruling.Wide, cast.What)
+			cast.Tells, cast.Plane = story.Trip.Ruling.Sees, story.Trip.From.Plane
+		}
 	}
 	if story.Ruling != nil {
 		cast.What, cast.Tells = story.Ruling.What, story.Ruling.Tells
@@ -92,6 +100,9 @@ func confirmStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 			return err
 		}
 		cast.Hidden, cast.Until = true, r.TimeAfter+ends
+		if err := stow(ctx, tx, campaign, pc.ID, &cast, story.Load); err != nil {
+			return err
+		}
 		if plan.Material != nil {
 			cast.Chest = plan.Material.ID
 		}
@@ -196,6 +207,9 @@ func confirmStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 		outcome += cast.CastNotes() + posted
 	}
 	r.Results = append(append(r.Results, srd521.CohortResult{Target: spell.Label, Outcome: outcome}), raised...)
+	if brought != nil {
+		r.Results = append(r.Results, *brought)
+	}
 	if !spell.Lasts() {
 		return nil
 	}
@@ -251,15 +265,12 @@ func useStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.Play
 		about = ": “" + m.What + "”"
 	}
 	switch plan.Choice {
-	case srd521.StoryStep:
-		if journey == nil || m.To == nil {
+	case srd521.StoryStep, srd521.StorySend:
+		if journey == nil || m.Exit() == nil {
 			return ErrActionRefresh
 		}
-		if stays, err := journey.caged(); err != nil || stays {
-			return err
-		}
-		// The way stays open where the caster was, and they are there no longer.
-		return journey.arrive(*m.To, "you step into the plant and out of the other. You are at ")
+		// The way stays open where it is.
+		return journey.through(*m.Exit(), plan.Choice == srd521.StorySend)
 	case srd521.StoryStride:
 		outcome = "“" + plan.Story.Ruling.What + "”. You step into the tree and out of the other"
 		if encounter != nil && encounter.Status == "active" {
@@ -346,7 +357,7 @@ func useStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.Play
 		outcome = storySaid(*m) + "The change is complete in " + srd521.TimeLeft(delay)
 	case srd521.StoryRecall, srd521.StoryHide:
 		var err error
-		if outcome, live, err = moveChest(ctx, tx, campaign, pc.ID, live, i, plan.Choice == srd521.StoryRecall, r.TimeAfter); err != nil {
+		if outcome, live, err = moveChest(ctx, tx, campaign, pc.ID, live, i, plan.Story.Load, r.TimeAfter); err != nil {
 			return err
 		}
 	case srd521.StoryWake, srd521.StoryGather:
@@ -379,20 +390,50 @@ func useStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.Play
 	return game.SaveStoryMagic(ctx, tx, campaign, pc.ID, live)
 }
 
-// moveChest calls a Secret Chest back or sends it away. A spell that ended
-// unseen shows only now: a chest that was away then is lost.
-func moveChest(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, live []game.StoryMagic, i int, recall bool, now int) (string, []game.StoryMagic, error) {
+// stow puts what goes into a Secret Chest there.
+func stow(ctx context.Context, tx pgx.Tx, campaign, caster uuid.UUID, m *game.StoryMagic, load *game.ChestLoad) error {
+	if load == nil {
+		return ErrActionRefresh
+	}
+	if all, err := game.StowInChest(ctx, tx, campaign, caster, *load); err != nil || !all {
+		return cmp.Or(err, ErrActionRefresh)
+	}
+	m.Load, m.What = load, load.What()
+	return nil
+}
+
+// moveChest calls a Secret Chest back, or sends it away with a load. A spell that ended
+// unseen shows only now: a chest that was away then is lost with what is in it.
+func moveChest(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, live []game.StoryMagic, i int, load *game.ChestLoad, now int) (string, []game.StoryMagic, error) {
 	m := &live[i]
+	with := func() string {
+		if m.What == "" {
+			return ""
+		}
+		return " with what is in it: “" + m.What + "”"
+	}
 	if m.Ended(now) {
-		lost := *m
-		if err := game.LoseChest(ctx, tx, campaign, actor, lost); err != nil {
+		said := "the spell has ended, and the chest stays on the Ethereal Plane" + with()
+		if err := game.LoseChest(ctx, tx, campaign, actor, *m); err != nil {
 			return "", nil, err
 		}
-		return "the spell has ended, and the chest stays on the Ethereal Plane with what is in it: “" + lost.What + "”", slices.Delete(live, i, i+1), nil
+		return said, slices.Delete(live, i, i+1), nil
 	}
-	m.Hidden = !recall
-	if recall {
-		return "the chest appears within 5 feet of you, with what is in it: “" + m.What + "”", live, nil
+	if !m.Hidden {
+		m.Hidden = true
+		if err := stow(ctx, tx, campaign, actor, m, load); err != nil {
+			return "", nil, err
+		}
+		return "the chest goes back to the Ethereal Plane" + with(), live, nil
 	}
-	return "the chest goes back to the Ethereal Plane with what is in it: “" + m.What + "”", live, nil
+	m.Hidden = false
+	back, err := game.OpenChest(ctx, tx, campaign, actor, m.Load)
+	if err != nil {
+		return "", nil, err
+	}
+	said := "the chest appears within 5 feet of you" + strings.Replace(with(), " with", ", with", 1)
+	if len(back) > 0 {
+		said += ". Back in your inventory: " + strings.Join(back, ", ")
+	}
+	return said, live, nil
 }
