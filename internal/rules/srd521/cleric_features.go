@@ -231,6 +231,10 @@ func CohortEntitledFor(b *Build, level int, spell CohortSpell, choice string) bo
 		_, cohort := CohortSpellByID(spell.ID)
 		return cohort && b != nil && b.Casting != nil && b.Casting.SpellCohort != nil && divineInterventionSpell(b, level, spell)
 	}
+	if storyUseOf(spell.ID, choice) {
+		// The live spell gives its later uses, whoever cast it and from what.
+		return b != nil && b.Casting != nil && b.Casting.SpellCohort != nil
+	}
 	return CohortEntitledAt(b, level, spell.ID)
 }
 
