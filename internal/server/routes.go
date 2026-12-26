@@ -168,7 +168,6 @@ func registerAPIRoutes(logger logging.Logger, r chi.Router, campaignH *handlers.
 						campaign.Put("/character/commune-nature", handlers.AnyRulesWrite, actionH.SetNatureRuling)
 						campaign.Put("/character/magic-aura-touch", handlers.AnyRulesWrite, actionH.SetMagicAuraTouch)
 						campaign.Put("/character/legend-lore", handlers.AnyRulesWrite, actionH.SetLegendLoreRuling)
-						campaign.Put("/character/identify-touch", handlers.AnyRulesWrite, actionH.SetIdentifyRuling)
 						campaign.Put("/character/familiar-touch", handlers.AnyRulesWrite, actionH.SetFamiliarTouch)
 						campaign.Put("/character/contact-plane", handlers.AnyRulesWrite, actionH.SetContactRuling)
 						campaign.Put("/character/speak-with-dead", handlers.AnyRulesWrite, actionH.SetSpeakDeadRuling)

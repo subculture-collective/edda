@@ -1174,37 +1174,17 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			return nil, err
 		}
 		result(first, "is protected for up to 10 minutes while you concentrate: Aberrations, Celestials, Elementals, Fey, Fiends and Undead have Disadvantage on attack rolls against it and can't give it the Charmed or Frightened condition. One flask of Holy Water consumed")
-	case spell.ID == srd521.DispelEvilAndGoodSpell && plan.Choice == srd521.CohortBreak:
-		if !activeEncounter(encounter) {
-			return nil, ErrActionRefresh
-		}
-		actor := encounterActor(encounter, first.ID)
-		if actor == nil {
-			return nil, ErrActionRefresh
-		}
-		types, err := game.DispelBreakTypeOf(ctx, tx, campaignID, encounter)
+	case srd521.DispelEvilUse(plan.Choice):
+		outcome, err := dispelEvil(ctx, tx, campaignID, pc, plan, first, encounter, srd521.SpellSaveDC(sheet), dice)
 		if err != nil {
 			return nil, err
 		}
-		instances := srd521.DispelBreakInstances(actor.Conditions, types)
-		if len(instances) == 0 {
-			return nil, ErrActionRefresh
-		}
-		for _, i := range instances {
-			ended, err := EndConditionsByEffect(ctx, tx, campaignID, first.ID, encounter, srd521.ConditionEndEvent{Source: srd521.DispelBreakSource, Conditions: []string{i.Condition}, InstanceID: i.ID})
-			if err != nil {
-				return nil, err
-			}
-			if len(ended.Ended) != 1 {
-				return nil, ErrActionRefresh
-			}
-		}
-		// The spell ends once the conditions do, with its Concentration.
+		// Either function ends the spell, with its Concentration.
 		casting.Concentration, r.After = nil, nil
 		if err := saveCaster(ctx, tx, campaignID, pc.ID, &envelope.Build, pc.HP); err != nil {
 			return nil, err
 		}
-		result(first, fmt.Sprintf("is freed of %d Charmed or Frightened condition(s) from Celestials, Elementals, Fey, Fiends or Undead; conditions from any other creature stay, and Dispel Evil and Good ends", len(instances)))
+		result(first, outcome+". Dispel Evil and Good ends")
 	case spell.ID == srd521.DispelEvilAndGoodSpell:
 		result(first, "is warded for up to 1 minute while you concentrate: Celestials, Elementals, Fey, Fiends and Undead have Disadvantage on attack rolls against you")
 	case spell.ID == srd521.AuraOfLifeSpell:
@@ -1256,6 +1236,11 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 				return nil, err
 			}
 			outcome = "remembers what truly happened: what Modify Memory did is undone"
+		case srd521.GreaterRestorationMind:
+			if err := endBefuddlement(ctx, tx, campaignID, first.ID); err != nil {
+				return nil, err
+			}
+			outcome = "is freed from its Befuddlement: it can cast spells and take the Magic action again"
 		case srd521.ConditionPetrified:
 			ended, err := EndConditionsByEffect(ctx, tx, campaignID, first.ID, enc, srd521.ConditionEndEvent{Source: "srd-5.2.1:content/spells/greater-restoration", Conditions: []string{srd521.ConditionPetrified}})
 			if err != nil {
@@ -1312,13 +1297,18 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if first.Holder != uuid.Nil {
 			target = first.Holder
 		}
-		// A creature freed from a Geas holds no conditions of its own.
-		if first.Kind != "creature" {
-			if ended, err := endContactIncapacitation(ctx, tx, campaignID, target, encounter); err != nil {
+		// Greater Restoration ends a Befuddlement whatever else it was cast for. A creature
+		// that isn't a character holds no conditions of its own.
+		if first.Kind == "creature" {
+			mind, err := clearMind(ctx, tx, campaignID, first.ID, r.TimeAfter)
+			if err != nil {
 				return nil, err
-			} else if ended {
-				outcome += "; the Contact Other Plane incapacitation ends"
 			}
+			outcome += mind
+		} else if ended, err := endContactIncapacitation(ctx, tx, campaignID, target, encounter); err != nil {
+			return nil, err
+		} else if ended {
+			outcome += "; the Contact Other Plane incapacitation ends"
 		}
 		result(first, outcome+". Diamond dust consumed")
 	case spell.ID == srd521.RemoveCurseSpell:

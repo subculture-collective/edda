@@ -2,53 +2,20 @@ package srd521
 
 import (
 	"fmt"
-	"github.com/google/uuid"
+	"slices"
 	"strings"
 )
 
 const IdentifySpell = "identify"
-const IdentifyTouchKey = "srd521_identify_touch"
-const IdentifyTouchProfile = "identify-touch-v1"
 const IdentifyPearlID = "pearl"
 const IdentifyPearlGP = 100
-
-type IdentifyTouch struct {
-	ItemID     uuid.UUID `json:"item_id"`
-	Seconds    *int      `json:"touch_seconds"`
-	Continuous *bool     `json:"continuous"`
-}
-type IdentifyRuling struct {
-	Profile  string          `json:"profile"`
-	Location string          `json:"location_id"`
-	Items    []IdentifyTouch `json:"items"`
-}
-
-func (r IdentifyRuling) Validate(location string) error {
-	if r.Profile != IdentifyTouchProfile || location == "" || r.Location != location || len(r.Items) < 1 || len(r.Items) > 20 {
-		return fmt.Errorf("invalid Identify touch ruling")
-	}
-	seen := map[uuid.UUID]bool{}
-	for _, t := range r.Items {
-		if t.ItemID == uuid.Nil || seen[t.ItemID] || t.Seconds == nil || *t.Seconds < 0 || t.Continuous == nil {
-			return fmt.Errorf("invalid Identify touch ruling")
-		}
-		seen[t.ItemID] = true
-	}
-	return nil
-}
-func (r IdentifyRuling) CanTouch(item uuid.UUID, seconds int) bool {
-	for _, t := range r.Items {
-		if t.ItemID == item {
-			return t.Continuous != nil && *t.Continuous && t.Seconds != nil && *t.Seconds >= seconds
-		}
-	}
-	return false
-}
 
 // IdentifiedObject describes only source-owned properties. Knowing a property
 // does not grant permission to play an unimplemented effect or bypass attunement.
 type IdentifiedObject struct {
-	Name               string   `json:"name"`
+	Name string `json:"name"`
+	// Creature marks a creature, of which the spell tells only the ongoing spells on it.
+	Creature           bool     `json:"creature,omitempty"`
 	Properties         []string `json:"properties"`
 	AttunementRequired *bool    `json:"attunement_required,omitempty"`
 	Charges            *int     `json:"charges,omitempty"`
@@ -56,9 +23,18 @@ type IdentifiedObject struct {
 	CreatedBy          string   `json:"created_by,omitempty"`
 }
 
-func (r IdentifiedObject) Summary() string {
-	out := []string{r.Name}
-	out = append(out, r.Properties...)
+// Summary is what the caster learns, with the name of what it touched.
+func (r IdentifiedObject) Summary() string { return r.Name + ": " + r.Learned() }
+
+// Learned is what the caster learns.
+func (r IdentifiedObject) Learned() string {
+	if r.Creature {
+		if len(r.Ongoing) == 0 {
+			return "No ongoing spell is affecting this creature."
+		}
+		return "Ongoing spells affecting this creature: " + strings.Join(r.Ongoing, ", ") + "."
+	}
+	out := slices.Clone(r.Properties)
 	if r.AttunementRequired != nil {
 		if *r.AttunementRequired {
 			out = append(out, "Requires Attunement.")

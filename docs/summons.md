@@ -3,7 +3,7 @@
 A summoned creature is a creature a spell made. It is bound to its caster and
 to the cast that made it, fights on the caster's side, and keeps the stat block
 the spell names. Animate Dead, Animate Objects, Create Undead, Find Familiar, Find Steed,
-Finger of Death and Giant Insect make them. SRD 5.2.1 PDF pp. 108-109, 121-122, 130, 131, 287-288, 300, 309, 316, 325-326, 341, 343-344 and
+Finger of Death, Giant Insect and Phantom Steed make them. SRD 5.2.1 PDF pp. 108-109, 121-122, 130, 131, 152, 287-288, 300, 309, 316, 325-326, 341, 343-344 and
 345-364, adapted; see the
 [source pin and attribution](srd-5.2.1-conformance.md).
 
@@ -350,7 +350,7 @@ Rest.
 - **Encounters.** It shares your initiative, takes its turn right after yours
   and goes to the nearest foe and attacks it. While you are Incapacitated it
   picks a foe that is beside you. You can ride it with the
-  [mount choices](mounted-combat.md), as a controlled or an independent mount.
+  [mount choices](riding-horse.md), as a controlled or an independent mount.
 - **Life Bond.** Hit Points a spell of level 1 or higher restores to you also
   go to the steed while it is within 5 feet.
 - **It disappears** at 0 Hit Points or when you die. Anything it wore or carried
@@ -374,6 +374,24 @@ Rest.
   apply.
 - Not modelled: the steed's own ability checks and proficiency-based saves
   beyond its printed modifiers, and its telepathy (it is only in the stat data).
+
+## Phantom Steed (#1931)
+
+A level 3 [story spell](spell-cohort.md#story-spells): 1 minute or a Ritual, V and S, for 1
+hour. Code: `phantom_steed.go` in `internal/rules/srd521` and `internal/engine`.
+
+- **The steed** appears in a free space beside the caster, with the Riding Horse stat block
+  and a Speed of 100 feet. It is an NPC row bound to the cast.
+- **In a fight** it has its own initiative and takes the Dodge action on its turn. It
+  doesn't attack. Its caster can ride it with the [mount choices](riding-horse.md).
+- **It fades** for a minute when the spell ends: after its hour, when it is dismissed or
+  dispelled, or as soon as the steed takes any damage. A rider can stay on it for that
+  minute, but nobody mounts it any more. Then it is gone, and its rider is on foot. A steed
+  that drops to 0 Hit Points is gone at once.
+- Each casting makes another steed.
+- **Not played:** another creature as its rider in a fight. The storyteller lets others
+  ride it in the story, and says how far it goes (13 miles in an hour) and that its
+  saddle, bit and bridle vanish more than 10 feet away from it.
 
 ## Pact of the Chain special forms
 

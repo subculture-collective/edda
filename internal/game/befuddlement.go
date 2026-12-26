@@ -3,8 +3,8 @@ package game
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
@@ -15,69 +15,122 @@ import (
 const BefuddlementKey = "srd521_befuddlement"
 const BefuddlementProfile = "befuddlement-npc-v1"
 
-// BefuddlementEffect is the server's actual failed-save source ledger. It is
-// not a condition or the NPC's spell use. Recovery belongs to #1583.
+// BefuddlementEffect says that a creature failed its save against Befuddlement:
+// it can't cast spells or take the Magic action. The saves it repeats every 30 days
+// are rolled with the casting, and EndsAt is the campaign second at which one
+// succeeds, or 0 when none does.
 type BefuddlementEffect struct {
 	Profile  string    `json:"profile"`
 	CastID   uuid.UUID `json:"cast_id"`
 	CasterID uuid.UUID `json:"caster_id"`
 	TargetID uuid.UUID `json:"target_id"`
+	EndsAt   int       `json:"ends_at,omitempty"`
 }
 
-// BefuddlementRoster lists only actual currently played NPC spellcasters.
-// No metadata-only NPC magic action is invented.
-func BefuddlementRoster(foe *srd521.FoeStatBlock) bool {
-	return foe != nil && (foe.Slug == srd521.FoeCultistFanatic || foe.Slug == srd521.FoePriestAcolyte)
+// castingFoe reports a foe that would cast a spell on its turn.
+func castingFoe(foe *srd521.FoeStatBlock, tactic string) bool {
+	return foe != nil && (foe.Slug == srd521.FoeCultistFanatic || foe.Slug == srd521.FoePriestAcolyte || foe.MissileLevel() > 0 || tactic == srd521.FoeTacticInvisibility)
 }
 
+// decodeBefuddlement reads the record of a Befuddlement on a creature, live or not.
 func decodeBefuddlement(raw []byte, target uuid.UUID) (*BefuddlementEffect, error) {
 	if len(raw) == 0 || string(raw) == "null" {
 		return nil, nil
 	}
 	var e BefuddlementEffect
-	if !exactFields(raw, "profile", "cast_id", "caster_id", "target_id") || json.Unmarshal(raw, &e) != nil || e.Profile != BefuddlementProfile || e.CastID == uuid.Nil || e.CasterID == uuid.Nil || e.TargetID != target || e.CasterID == target {
-		return nil, fmt.Errorf("The creature's saved Magic restriction needs a GM ruling.")
+	if !exactFieldsWith(raw, []string{"profile", "cast_id", "caster_id", "target_id"}, "ends_at") || json.Unmarshal(raw, &e) != nil || e.Profile != BefuddlementProfile || e.CastID == uuid.Nil || e.CasterID == uuid.Nil || e.TargetID != target || e.CasterID == target || e.EndsAt < 0 {
+		return nil, errors.New("The creature's saved Magic restriction needs a GM ruling.")
 	}
 	return &e, nil
 }
 
-// SyncBefuddlement reads source state from the actual same-campaign NPC on
-// preview/reconnect and again under the action transaction before foe spells.
-// No source ID or condition is serialized in the encounter.
+// befuddled reads the live Befuddlement in a creature's properties.
+func befuddled(properties []byte, target uuid.UUID, now int) (*BefuddlementEffect, error) {
+	var stored map[string]json.RawMessage
+	if err := json.Unmarshal(properties, &stored); err != nil {
+		return nil, err
+	}
+	e, err := decodeBefuddlement(stored[BefuddlementKey], target)
+	if err != nil || e == nil || e.EndsAt > 0 && now >= e.EndsAt {
+		return nil, err
+	}
+	return e, nil
+}
+
+// SyncBefuddlement marks the creatures of a fight that Befuddlement keeps from
+// casting. The creature's own record says so, and the encounter saves nothing of it.
 func SyncBefuddlement(ctx context.Context, db statedb.DBTX, campaign uuid.UUID, e *combat.Encounter, lock bool) error {
 	if e == nil || e.Status != "active" {
 		return nil
 	}
-	locking := ""
-	if lock {
-		locking = " FOR UPDATE"
+	ids := []uuid.UUID{}
+	for i := range e.Actors {
+		e.Actors[i].BefuddlementCast = ""
+		if !e.Actors[i].Player {
+			ids = append(ids, e.Actors[i].ID)
+		}
+	}
+	held, err := readBefuddled(ctx, db, campaign, ids, lock)
+	if err != nil || len(held) == 0 {
+		return err
+	}
+	now, err := ReadSpellClock(ctx, db, campaign)
+	if err != nil {
+		return err
 	}
 	for i := range e.Actors {
 		a := &e.Actors[i]
-		a.BefuddlementCast = ""
-		if !e.IsFoe(a.ID) || !BefuddlementRoster(e.RosterOf(a.ID)) {
+		properties, ok := held[a.ID]
+		if !ok || a.Player {
 			continue
 		}
-		var raw []byte
-		if err := db.QueryRow(ctx, `SELECT properties->'`+BefuddlementKey+`' FROM npcs WHERE campaign_id=$1 AND id=$2`+locking, campaign, a.ID).Scan(&raw); err != nil {
-			return err
-		}
-		held, err := decodeBefuddlement(raw, a.ID)
+		effect, err := befuddled(properties, a.ID, now)
 		if err != nil {
 			return err
 		}
-		if held != nil {
-			if err := verifiedBefuddlementSource(ctx, db, campaign, held); err != nil {
-				return err
-			}
-			a.BefuddlementCast = held.CastID.String()
+		if effect != nil {
+			a.BefuddlementCast = effect.CastID.String()
 		}
 	}
 	return nil
 }
 
-// BefuddlementRevision privately binds a prepared action to exact current
-// source state without disclosing a hidden actor or its ledger in the preview.
+// readBefuddled reads the properties of the creatures among ids that carry a
+// Befuddlement, live or not.
+func readBefuddled(ctx context.Context, db statedb.DBTX, campaign uuid.UUID, ids []uuid.UUID, lock bool) (map[uuid.UUID][]byte, error) {
+	query := `SELECT id,properties FROM npcs WHERE campaign_id=$1 AND id=ANY($2) AND properties ? $3 ORDER BY id`
+	if lock {
+		query += " FOR UPDATE"
+	}
+	rows, err := db.Query(ctx, query, campaign, ids, BefuddlementKey)
+	if err != nil {
+		return nil, fmt.Errorf("read who is befuddled: %w", err)
+	}
+	defer rows.Close()
+	out := map[uuid.UUID][]byte{}
+	for rows.Next() {
+		var id uuid.UUID
+		var properties []byte
+		if err := rows.Scan(&id, &properties); err != nil {
+			return nil, err
+		}
+		out[id] = properties
+	}
+	return out, rows.Err()
+}
+
+// befuddledLine tells the storyteller what a creature the character befuddled
+// can't do, or is "".
+func befuddledLine(properties []byte, id, caster uuid.UUID, name string, now int) string {
+	effect, err := befuddled(properties, id, now)
+	if err != nil || effect == nil || effect.CasterID != caster {
+		return ""
+	}
+	return "has blasted the mind of " + name + " with Befuddlement. " + name + " can't cast spells or take the Magic action until Greater Restoration, Heal or Wish ends it, or the creature shakes it off"
+}
+
+// BefuddlementRevision privately binds a prepared action to who is befuddled now,
+// without disclosing a hidden creature in the preview.
 func BefuddlementRevision(e *combat.Encounter) []string {
 	var ids []string
 	if e != nil {
@@ -90,24 +143,12 @@ func BefuddlementRevision(e *combat.Encounter) []string {
 	return ids
 }
 
-// Require the same-campaign committed prepared spell and failed-save receipt,
-// not an arbitrary UUID in NPC properties or a successful cast replay.
-func verifiedBefuddlementSource(ctx context.Context, db statedb.DBTX, campaign uuid.UUID, e *BefuddlementEffect) error {
-	var input string
-	var receipt []byte
-	if err := db.QueryRow(ctx, `SELECT player_input,final_result#>'{AppliedToolCalls,0,Result,receipt}' FROM turn_attempts WHERE campaign_id=$1 AND id=$2 AND status='completed'`, campaign, e.CastID).Scan(&input, &receipt); err != nil {
-		return fmt.Errorf("The creature's saved Magic restriction needs a GM ruling.")
+// Befuddled reports a creature that a live Befuddlement keeps from casting.
+func Befuddled(ctx context.Context, db statedb.DBTX, campaign, id uuid.UUID, now int) (bool, error) {
+	held, err := readBefuddled(ctx, db, campaign, []uuid.UUID{id}, true)
+	if err != nil || held[id] == nil {
+		return false, err
 	}
-	raw, ok := strings.CutPrefix(input, "Prepared action: ")
-	var request struct {
-		ActionID  uuid.UUID    `json:"action_id"`
-		Intent    ActionIntent `json:"intent"`
-		TargetID  uuid.UUID    `json:"target_id"`
-		TargetIDs []uuid.UUID  `json:"target_ids"`
-	}
-	var r srd521.CohortCastReceipt
-	if !ok || json.Unmarshal([]byte(raw), &request) != nil || json.Unmarshal(receipt, &r) != nil || request.ActionID != e.CastID || request.Intent.ActorID != e.CasterID || request.Intent.Kind != srd521.SpellCast || request.TargetID != e.TargetID || len(request.TargetIDs) != 0 || r.Spell != srd521.BefuddlementSpell || r.BefuddlementSave == nil || r.BefuddlementSave.Success || len(r.Results) != 1 || r.Results[0].TargetID != e.TargetID.String() {
-		return fmt.Errorf("The creature's saved Magic restriction needs a GM ruling.")
-	}
-	return nil
+	effect, err := befuddled(held[id], id, now)
+	return effect != nil, err
 }

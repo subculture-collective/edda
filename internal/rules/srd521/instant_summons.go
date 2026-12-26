@@ -24,14 +24,22 @@ const SummonsCrush = "crush-summons"
 // character's inventory.
 const SummonsWhereKey = "srd521_instant_summons_where"
 
+// SummonsItemTouch says how long the caster can touch something it carries, and whether
+// without a break.
+type SummonsItemTouch struct {
+	ItemID     uuid.UUID `json:"item_id"`
+	Seconds    *int      `json:"touch_seconds"`
+	Continuous *bool     `json:"continuous"`
+}
+
 type SummonsObjectTouch struct {
-	Touch         IdentifyTouch `json:"touch"`
-	LongestInches *int          `json:"longest_inches"`
+	Touch         SummonsItemTouch `json:"touch"`
+	LongestInches *int             `json:"longest_inches"`
 }
 type SummonsTouchRuling struct {
 	Profile   string               `json:"profile"`
 	Location  uuid.UUID            `json:"location_id"`
-	Sapphires []IdentifyTouch      `json:"sapphires"`
+	Sapphires []SummonsItemTouch   `json:"sapphires"`
 	Objects   []SummonsObjectTouch `json:"objects"`
 }
 
@@ -40,7 +48,7 @@ func (r SummonsTouchRuling) Validate(location uuid.UUID) error {
 		return fmt.Errorf("invalid Instant Summons touch ruling")
 	}
 	ids := map[uuid.UUID]bool{}
-	add := func(t IdentifyTouch) bool {
+	add := func(t SummonsItemTouch) bool {
 		if t.ItemID == uuid.Nil || ids[t.ItemID] || t.Continuous == nil || t.Seconds == nil || *t.Seconds < 0 {
 			return false
 		}
@@ -59,7 +67,7 @@ func (r SummonsTouchRuling) Validate(location uuid.UUID) error {
 	}
 	return nil
 }
-func SummonsTouchValid(t IdentifyTouch, seconds int) bool {
+func SummonsTouchValid(t SummonsItemTouch, seconds int) bool {
 	return t.Continuous != nil && *t.Continuous && t.Seconds != nil && *t.Seconds >= seconds
 }
 func SummonsObjectEligible(t SummonsObjectTouch, w Pounds, seconds int) bool {

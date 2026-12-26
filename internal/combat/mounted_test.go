@@ -71,3 +71,120 @@ func TestMountedTurn(t *testing.T) {
 		t.Fatal("remount refreshed action")
 	}
 }
+
+// ridingFight is a fight on the player's turn: a phantom steed 5 feet from the player, and
+// a foe 5 feet away.
+func ridingFight(t *testing.T) (e *Encounter, rider, steed, foe uuid.UUID) {
+	t.Helper()
+	e, rider, foe = meleeEncounter(t, 30)
+	player(e).Size = "medium"
+	steed = uuid.New()
+	e.Actors = append(e.Actors, phantomSteed(t, steed, rider, 5))
+	return e, rider, steed, foe
+}
+
+func phantomSteed(t *testing.T, id, rider uuid.UUID, feet int) EncounterActor {
+	t.Helper()
+	bond, m, err := srd521.NewPhantomSteed(rider.String(), "cast", 3600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sight := true
+	return EncounterActor{ID: id, Name: "Mira's phantom steed", Ally: true, HP: m.HP.Average, MaxHP: m.HP.Average, Speed: m.Speeds["walk"], Size: "large", Initiative: 3,
+		Foe: &FoeFacts{Space: &Space{DistanceFeet: &feet, LineOfSight: &sight, Cover: "none"}, Summon: &bond}}
+}
+
+func TestRiderMovesWithTheMount(t *testing.T) {
+	e, rider, steed, foe := ridingFight(t)
+	if e.Ridden() != nil || e.Provoker() == nil {
+		t.Fatal("rides before mounting")
+	}
+	if err := e.Spend(rider, EncounterMount); err != nil {
+		t.Fatal(err)
+	}
+	if mount := e.Ridden(); mount == nil || mount.ID != steed || e.Budget.Movement != 15 || e.Mount.Budget.Movement != 100 {
+		t.Fatalf("mounted: %+v, %+v", e.Budget, e.Mount)
+	}
+	// The mount leaves the foe's reach, and its own Disengage is what counts.
+	if e.Provoker() == nil {
+		t.Fatal("riding away provokes nothing")
+	}
+	quiet := *e
+	quiet.Budget.Disengaged = true
+	if quiet.Provoker() == nil {
+		t.Fatal("the rider's Disengage covers the mount")
+	}
+	if err := e.Spend(rider, "horse-disengage"); err != nil || e.Provoker() != nil {
+		t.Fatalf("the mount's Disengage: %v", err)
+	}
+	for range 19 {
+		if err := e.Spend(rider, EncounterRetreat); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if e.DistanceTo(foe) != 100 || e.Budget.Movement != 15 || e.Mount.Budget.Movement != 5 || player(e).Speed != 30 {
+		t.Fatalf("%d feet away with %+v and %+v", e.DistanceTo(foe), e.Budget, e.Mount.Budget)
+	}
+	if err := e.Spend(rider, EncounterApproach); err != nil || e.DistanceTo(foe) != 95 {
+		t.Fatalf("back: %v at %d", err, e.DistanceTo(foe))
+	}
+	if e.Spend(rider, EncounterApproach) == nil || e.Budget.Movement != 15 {
+		t.Fatal("the mount is out of movement")
+	}
+	// On foot the rider has its own movement again.
+	if err := e.Spend(rider, "dismount"); err != nil || e.Budget.Movement != 0 || e.Ridden() != nil {
+		t.Fatalf("dismount: %v, %+v", err, e.Budget)
+	}
+}
+
+func TestMountOnItsOwnTurnCarriesNobodyOnTheRiders(t *testing.T) {
+	e, rider, _, foe := ridingFight(t)
+	if err := e.Spend(rider, "mount-independent"); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Spend(rider, EncounterRetreat); err == nil || !strings.Contains(err.Error(), "Dismount to walk") || e.DistanceTo(foe) != 5 || e.Budget.Movement != 15 {
+		t.Fatalf("walked: %v", err)
+	}
+}
+
+func TestFadingSteed(t *testing.T) {
+	e, rider, steed, _ := ridingFight(t)
+	e.Fade(steed, 60)
+	if e.MountFor(EncounterMount) != nil || e.Spend(rider, EncounterMount) == nil {
+		t.Fatal("mounted a fading steed")
+	}
+	// Whoever is on it rides on until it is gone, and then stands beside it.
+	e, rider, steed, _ = ridingFight(t)
+	if err := e.Spend(rider, EncounterMount); err != nil {
+		t.Fatal(err)
+	}
+	facts := e.actor(steed).Foe
+	e.Fade(steed, 60)
+	if facts.Summon.Fading || !e.actor(steed).Foe.Summon.Fading || e.actor(steed).Foe.Summon.ControlledUntil != 60 {
+		t.Fatal("fading changed the shared facts, or not the steed's")
+	}
+	if err := e.Spend(rider, EncounterRetreat); err != nil {
+		t.Fatal(err)
+	}
+	e.SetHP(steed, 0)
+	if e.RidingHorse(rider) || e.Mount.Rider != uuid.Nil || e.Active().ID != rider {
+		t.Fatalf("still rides: %+v", e.Mount)
+	}
+	if err := e.Spend(rider, EncounterRetreat); err != nil || e.Budget.Movement != 10 {
+		t.Fatalf("on foot: %v, %+v", err, e.Budget)
+	}
+}
+
+// With several mounts at hand the nearest one is mounted, and only its rider's own.
+func TestNearestMount(t *testing.T) {
+	e, rider, steed, _ := ridingFight(t)
+	near, other := uuid.New(), uuid.New()
+	e.Actors = append(e.Actors, phantomSteed(t, near, rider, 0), phantomSteed(t, other, uuid.New(), 0))
+	if m := e.MountFor(EncounterMount); m == nil || m.ID != near {
+		t.Fatalf("nearest: %+v", m)
+	}
+	e.SetHP(near, 0)
+	if err := e.Spend(rider, EncounterMount); err != nil || e.Mount.Horse != steed {
+		t.Fatalf("the other one: %v, %+v", err, e.Mount)
+	}
+}

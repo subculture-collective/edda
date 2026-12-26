@@ -81,6 +81,7 @@ func (r *emanationRun) sceneLight(ctx context.Context, encounter *combat.Encount
 				light.SeesInvisible = append(light.SeesInvisible, caster.ID)
 			}
 		}
+		light.Spiked, _ = uuid.Parse(srd521.MindSpiked(sheet.Concentration, now))
 		if srd521.HasFeature(sheet, srd521.FeatureDevilsSight) {
 			light.DevilsSight = append(light.DevilsSight, caster.ID)
 		}
@@ -121,7 +122,7 @@ func (r *emanationRun) sceneLight(ctx context.Context, encounter *combat.Encount
 	}
 	// Without a light ruling only a sight that sees Invisible creatures or
 	// through Darkness counts; an encounter without one reads no light.
-	if !ruled && !hallow && len(light.Truesight) == 0 && len(light.Blindsight) == 0 && len(light.SeesInvisible) == 0 {
+	if !ruled && !hallow && len(light.Truesight) == 0 && len(light.Blindsight) == 0 && len(light.SeesInvisible) == 0 && light.Spiked == uuid.Nil {
 		return nil, nil
 	}
 	return light, nil

@@ -428,6 +428,8 @@ func (s StorySpell) Uses(hidden bool) []SpellChoice {
 		use(StoryImage, "Direct your image (Magic action)")
 	case GlyphSpell, SymbolSpell, GuardsWardsSpell, AntipathySympathySpell:
 		use(StorySpring, "Something sets off your "+s.Label+" (no action)")
+	case MirageArcaneSpell:
+		use(StoryTerrain, "Say whom the terrain of your "+s.Label+" slows or stops (no action)")
 	case ForbiddanceSpell, HallowSpell:
 		use(StoryGround, "Say who is on the ground of your "+s.Label+" (no action)")
 	case ContingencySpell:
@@ -453,7 +455,7 @@ func (s StorySpell) Uses(hidden bool) []SpellChoice {
 // StoryUse reports a later use of a live story spell.
 func StoryUse(choice string) bool {
 	switch choice {
-	case StoryEnd, StoryCommand, StoryWeather, StoryArea, StoryRecall, StoryHide, StoryStep, StorySend, StoryStride, StoryBlinkBack, StoryEnterDream, StorySpring, StoryGround, StoryRoll, StoryHound, StoryImage, StoryShift:
+	case StoryEnd, StoryCommand, StoryWeather, StoryArea, StoryRecall, StoryHide, StoryStep, StorySend, StoryStride, StoryBlinkBack, StoryEnterDream, StorySpring, StoryGround, StoryTerrain, StoryRoll, StoryHound, StoryImage, StoryShift:
 		return true
 	}
 	return WaterAgain(choice) != "" || liftLater(choice) || cloneUse(choice) || servesUse(choice)

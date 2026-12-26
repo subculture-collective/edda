@@ -112,7 +112,7 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 		return err
 	}
 	if slices.ContainsFunc(encounter.Allies(), func(a combat.EncounterActor) bool {
-		return a.Foe != nil && a.Foe.Summon != nil && a.Foe.Summon.Fleeting()
+		return a.Foe != nil && a.Foe.Summon != nil && (a.Foe.Summon.Fleeting() || a.Foe.Summon.Phantom())
 	}) {
 		note, err := settleFleeting(ctx, r.tx, r.campaignID, encounter)
 		if err != nil {
@@ -134,6 +134,10 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 	}
 	if err := r.syncGrounds(ctx, encounter); err != nil || !activeEncounter(encounter) {
 		return err
+	}
+	if encounter.Mirage != nil && !game.MirageAt(caster.Stats, caster.Location, now) {
+		encounter.Mirage = nil
+		r.areaNotes = append(r.areaNotes, "The illusion of Mirage Arcane is over, and the ground is what it really is.")
 	}
 	r.syncHand(encounter, caster, now)
 	if fell, err := r.syncLift(ctx, encounter, caster, now); err != nil || !activeEncounter(encounter) {

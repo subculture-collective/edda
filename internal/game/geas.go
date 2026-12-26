@@ -161,7 +161,7 @@ func GeasViolated(ctx context.Context, database statedb.DBTX, campaignID, caster
 }
 
 // restorableCreatures lists the creatures within reach that Greater Restoration
-// can free from a Geas, or whose true memory it can restore. An encounter keeps
+// can free from a Geas or a Befuddlement, or whose true memory it can restore. An encounter keeps
 // its own copy of a creature's conditions, so this is played between encounters
 // only.
 func restorableCreatures(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, choice string, rangeFeet, now int, lock bool) ([]CohortTarget, error) {
@@ -179,7 +179,7 @@ func restorableCreatures(ctx context.Context, database statedb.DBTX, campaign do
 		if err != nil {
 			return nil, err
 		}
-		if choice == srd521.GreaterRestorationMemory && curses.Memory || choice == srd521.ConditionCharmed && curses.Geas != "" {
+		if choice == srd521.GreaterRestorationMemory && curses.Memory || choice == srd521.ConditionCharmed && curses.Geas != "" || choice == srd521.GreaterRestorationMind && curses.Befuddled {
 			out = append(out, t)
 		}
 	}

@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "supported": 311,
+   "supported": 316,
    "unavailable": 4,
-   "partial": 24
+   "partial": 19
   },
   "mechanic_keys": {
    "unavailable": 27,
-   "supported": 1007,
-   "partial": 86
+   "supported": 1023,
+   "partial": 70
   }
  },
  "deduplication": {
@@ -1489,27 +1489,25 @@
    "evidence": {
     "code": [
      "internal/rules/srd521/warlock_spells.go:BefuddlementSpell",
-     "internal/game/befuddlement.go:BefuddlementRoster",
-     "internal/game/befuddlement.go:SyncBefuddlement"
+     "internal/game/befuddlement.go:befuddled",
+     "internal/game/befuddlement.go:SyncBefuddlement",
+     "internal/rules/srd521/befuddlement.go:BefuddledSeconds",
+     "internal/engine/befuddlement.go:befuddle",
+     "internal/engine/befuddlement.go:clearMind",
+     "internal/engine/befuddlement.go:endBefuddlement"
     ],
     "tests": [
      "internal/rules/srd521/befuddlement_test.go:TestBefuddlementExactSpellContract",
-     "internal/game/befuddlement_test.go:TestBefuddlementSourceExactFields"
+     "internal/game/befuddlement_test.go:TestBefuddlementSourceExactFields",
+     "internal/rules/srd521/befuddlement_test.go:TestBefuddledSeconds"
     ],
     "integration": [
-     "internal/handlers/befuddlement_integration_test.go:TestIntegrationBefuddlementMagicBlock"
+     "internal/handlers/befuddlement_integration_test.go:TestIntegrationBefuddlementMagicBlock",
+     "internal/handlers/befuddlement_integration_test.go:TestIntegrationBefuddlementEnds",
+     "internal/handlers/befuddlement_integration_test.go:TestIntegrationBefuddlementAmongSeveralFoes"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "The repeated saving throw every 30 days and the restoration of the creature are not played."
-   ],
-   "owners": [
-    {
-     "issue": 1583,
-     "tracker": 2154
-    }
-   ],
+   "status": "supported",
    "source_page": 112
   },
   {
@@ -3500,7 +3498,13 @@
    "evidence": {
     "code": [
      "internal/rules/srd521/paladin_spells_wave3.go:DispelEvilAndGoodSpell",
-     "internal/rules/srd521/paladin_spells_wave4.go:DispelBreakInstances"
+     "internal/rules/srd521/paladin_spells_wave4.go:DispelBreakInstances",
+     "internal/rules/srd521/dispel_evil.go:AtHome",
+     "internal/rules/srd521/dispel_evil.go:DismissedTo",
+     "internal/game/dispel_evil.go:prepareDispelEvil",
+     "internal/game/dispel_evil.go:prepareDismissal",
+     "internal/engine/dispel_evil.go:dispelEvil",
+     "internal/engine/dispel_evil.go:breakEnchantment"
     ],
     "tests": [
      "internal/rules/srd521/paladin_spells_wave3_test.go:TestEvilWardTypes",
@@ -3508,19 +3512,12 @@
     ],
     "integration": [
      "internal/handlers/paladin_wave3_integration_test.go:TestIntegrationEvilWards",
-     "internal/handlers/paladin_wave4_integration_test.go:TestIntegrationDispelEvilAndGoodBreakEnchantment"
+     "internal/handlers/paladin_wave4_integration_test.go:TestIntegrationDispelEvilAndGoodBreakEnchantment",
+     "internal/handlers/dispel_evil_integration_test.go:TestIntegrationDismissalInAFight",
+     "internal/handlers/dispel_evil_integration_test.go:TestIntegrationDispelEvilOutsideAFight"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Not played: Dismissal (#944), possession (Edda has no possession state), and Break Enchantment outside an encounter, where a creator's creature type is not known."
-   ],
-   "owners": [
-    {
-     "issue": 944,
-     "tracker": 2156
-    }
-   ],
+   "status": "supported",
    "source_page": 124
   },
   {
@@ -5960,12 +5957,16 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/spell_coverage.go:HealSpell"
+     "internal/rules/srd521/spell_coverage.go:HealSpell",
+     "internal/engine/spell_coverage.go:confirmHeal",
+     "internal/engine/spell_coverage.go:healCreature"
     ],
     "tests": [],
     "integration": [
      "internal/handlers/spell_coverage_integration_test.go:TestIntegrationHeal",
-     "internal/handlers/barbarian_monk_wave3_integration_test.go:TestIntegrationMonkFocusRestsAndWholeness"
+     "internal/handlers/barbarian_monk_wave3_integration_test.go:TestIntegrationMonkFocusRestsAndWholeness",
+     "internal/handlers/befuddlement_integration_test.go:TestIntegrationBefuddlementEnds",
+     "internal/handlers/befuddlement_integration_test.go:TestIntegrationBefuddlementAmongSeveralFoes"
     ]
    },
    "status": "supported",
@@ -6421,25 +6422,20 @@
     "code": [
      "internal/rules/srd521/identify_object.go:IdentifySpell",
      "internal/rules/srd521/identify_object.go:IdentifyPinnedItem",
-     "internal/game/identify_object.go:prepareIdentify"
+     "internal/game/identify_object.go:prepareIdentify",
+     "internal/game/identify_creature.go:spellsOn",
+     "internal/game/identify_creature.go:identifiable",
+     "internal/game/identify_creature.go:CohortPlan.Identified"
     ],
     "tests": [
      "internal/rules/srd521/identify_object_test.go:TestIdentifySourceObject"
     ],
     "integration": [
-     "internal/handlers/identify_object_integration_test.go:TestIntegrationIdentifyObject"
+     "internal/handlers/identify_object_integration_test.go:TestIntegrationIdentifyObject",
+     "internal/handlers/identify_creature_integration_test.go:TestIntegrationIdentifyCreature"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Touching a creature to learn which ongoing spells affect it is not played."
-   ],
-   "owners": [
-    {
-     "issue": 1614,
-     "tracker": 2154
-    }
-   ],
+   "status": "supported",
    "source_page": 142
   },
   {
@@ -7617,14 +7613,21 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/warlock_spells.go:MindSpikeSpell"
+     "internal/rules/srd521/warlock_spells.go:MindSpikeSpell",
+     "internal/rules/srd521/warlock_spells.go:MindSpiked",
+     "internal/game/mind_spike.go:mindSpikeLine",
+     "internal/game/mind_spike.go:projectMindSpike",
+     "internal/engine/mind_spike.go:mindSpikes"
     ],
     "tests": [
      "internal/rules/srd521/warlock_spells_test.go:TestMindSpikeContract",
-     "internal/rules/srd521/arcane_fixtures_test.go:TestWizardSpellbookIsValidated"
+     "internal/rules/srd521/arcane_fixtures_test.go:TestWizardSpellbookIsValidated",
+     "internal/combat/scene_light_test.go:TestSeeInvisibleAndTruesight"
     ],
     "integration": [
-     "internal/handlers/warlock_spells_integration_test.go:TestIntegrationMindSpikeDamagesAndConcentrates"
+     "internal/handlers/warlock_spells_integration_test.go:TestIntegrationMindSpikeDamagesAndConcentrates",
+     "internal/handlers/mind_spike_integration_test.go:TestIntegrationMindSpikeTracksItsTarget",
+     "internal/handlers/mind_spike_integration_test.go:TestIntegrationMindSpikeSeesAnInvisibleFoe"
     ]
    },
    "status": "supported",
@@ -7691,25 +7694,24 @@
     "code": [
      "internal/rules/srd521/story_spells.go:StorySpellByID",
      "internal/game/story_spells.go:prepareStory",
-     "internal/engine/story_spells.go:confirmStory"
+     "internal/engine/story_spells.go:confirmStory",
+     "internal/combat/mirage.go:Mirage",
+     "internal/combat/mirage.go:Encounter.mirageBars",
+     "internal/game/mirage_arcane.go:prepareMirage",
+     "internal/game/mirage_arcane.go:sceneBuilder.mirage",
+     "internal/engine/mirage_arcane.go:standInMirage"
     ],
     "tests": [
-     "internal/rules/srd521/story_spells_test.go:TestStorySpellContractsMatchTheSource"
+     "internal/rules/srd521/story_spells_test.go:TestStorySpellContractsMatchTheSource",
+     "internal/combat/mirage_test.go:TestMirageSlowsAndEvensTheGround",
+     "internal/combat/mirage_test.go:TestMirageKeepsCreaturesApart"
     ],
     "integration": [
-     "internal/handlers/story_spells_integration_test.go:TestIntegrationStorySpells"
+     "internal/handlers/story_spells_integration_test.go:TestIntegrationStorySpells",
+     "internal/handlers/mirage_arcane_integration_test.go:TestIntegrationMirageArcaneInAFight"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "In a fight the illusion's Difficult Terrain and barriers don't change anyone's movement."
-   ],
-   "owners": [
-    {
-     "issue": 1917,
-     "tracker": 2153
-    }
-   ],
+   "status": "supported",
    "source_page": 149
   },
   {
@@ -8059,25 +8061,28 @@
     "code": [
      "internal/rules/srd521/story_spells.go:StorySpellByID",
      "internal/game/story_spells.go:prepareStory",
-     "internal/engine/story_spells.go:confirmStory"
+     "internal/engine/story_spells.go:confirmStory",
+     "internal/rules/srd521/phantom_steed.go:NewPhantomSteed",
+     "internal/engine/phantom_steed.go:summonPhantomSteed",
+     "internal/combat/mounted.go:Encounter.MountFor",
+     "internal/combat/mounted.go:Encounter.Ridden",
+     "internal/combat/mounted.go:Encounter.Fade"
     ],
     "tests": [
-     "internal/rules/srd521/story_spells_test.go:TestStorySpellContractsMatchTheSource"
+     "internal/rules/srd521/story_spells_test.go:TestStorySpellContractsMatchTheSource",
+     "internal/rules/srd521/phantom_steed_test.go:TestPhantomSteedIsAFastRidingHorse",
+     "internal/combat/mounted_test.go:TestRiderMovesWithTheMount",
+     "internal/combat/mounted_test.go:TestMountOnItsOwnTurnCarriesNobodyOnTheRiders",
+     "internal/engine/animate_objects_test.go:TestGoneNote"
     ],
     "integration": [
-     "internal/handlers/story_spells_integration_test.go:TestIntegrationStorySpells"
+     "internal/handlers/story_spells_integration_test.go:TestIntegrationStorySpells",
+     "internal/handlers/phantom_steed_integration_test.go:TestIntegrationPhantomSteedInAFight",
+     "internal/handlers/phantom_steed_integration_test.go:TestIntegrationPhantomSteedFades",
+     "internal/handlers/phantom_steed_integration_test.go:TestIntegrationPhantomSteedIsHurt"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Nobody can ride the steed in a fight: the fight has no mount for it."
-   ],
-   "owners": [
-    {
-     "issue": 1931,
-     "tracker": 2153
-    }
-   ],
+   "status": "supported",
    "source_page": 152
   },
   {
@@ -12609,13 +12614,11 @@
    "owners": [
     945,
     946,
-    1614,
     1898,
     1899,
     1900,
     1901,
-    1902,
-    1931
+    1902
    ]
   },
   "cast.plant-growth-casting-time-choice": {
@@ -12671,8 +12674,6 @@
    "owners": [
     1037,
     1038,
-    1614,
-    1931,
     1080
    ]
   },
@@ -12694,8 +12695,7 @@
    ],
    "owners": [
     1605,
-    1606,
-    1917
+    1606
    ]
   },
   "cast.twelve-hours": {
@@ -13351,12 +13351,9 @@
     1578,
     1579,
     1580,
-    1583,
-    944,
     1880,
     1605,
     1606,
-    1614,
     1898,
     1899,
     1900,
@@ -13588,7 +13585,6 @@
     1826,
     1827,
     949,
-    944,
     1594,
     1369,
     1370,
@@ -14525,13 +14521,11 @@
    "owners": []
   },
   "damage.befuddlement": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "befuddlement"
    ],
-   "owners": [
-    1583
-   ]
+   "owners": []
   },
   "damage.blight": {
    "status": "supported",
@@ -15764,13 +15758,11 @@
    "owners": []
   },
   "disadvantage.attacks-against-caster-by-listed-types": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "dispel-evil-and-good"
    ],
-   "owners": [
-    944
-   ]
+   "owners": []
   },
   "disadvantage.hex-ability-checks": {
    "status": "supported",
@@ -16351,13 +16343,11 @@
    "owners": []
   },
   "ending.phantom-steed-damage-and-fade": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "phantom-steed"
    ],
-   "owners": [
-    1931
-   ]
+   "owners": []
   },
   "ending.polymorph-no-temporary-hit-points": {
    "status": "supported",
@@ -16826,13 +16816,11 @@
    ]
   },
   "illusion.mirage-arcane-terrain": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "mirage-arcane"
    ],
-   "owners": [
-    1917
-   ]
+   "owners": []
   },
   "illusion.mirror-image-duplicates": {
    "status": "supported",
@@ -16989,13 +16977,11 @@
    "owners": []
   },
   "knowledge.identify": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "identify"
    ],
-   "owners": [
-    1614
-   ]
+   "owners": []
   },
   "knowledge.legend-lore": {
    "status": "supported",
@@ -17716,13 +17702,11 @@
    "owners": []
   },
   "perception.mirage-arcane-truesight": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "mirage-arcane"
    ],
-   "owners": [
-    1917
-   ]
+   "owners": []
   },
   "plane.astral-projection": {
    "status": "unavailable",
@@ -17911,13 +17895,11 @@
    "owners": []
   },
   "range.sight": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "mirage-arcane"
    ],
-   "owners": [
-    1917
-   ]
+   "owners": []
   },
   "range.special": {
    "status": "supported",
@@ -18060,13 +18042,11 @@
    "owners": []
   },
   "restoration.greater-restoration-heal-wish": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "befuddlement"
    ],
-   "owners": [
-    1583
-   ]
+   "owners": []
   },
   "restoration.regenerate-body-parts": {
    "status": "supported",
@@ -18083,13 +18063,11 @@
    "owners": []
   },
   "restriction.befuddlement-magic": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "befuddlement"
    ],
-   "owners": [
-    1583
-   ]
+   "owners": []
   },
   "restriction.chill-touch-no-hit-point-regain": {
    "status": "supported",
@@ -18157,13 +18135,11 @@
    ]
   },
   "restriction.spells-and-magic-action": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "befuddlement"
    ],
-   "owners": [
-    1583
-   ]
+   "owners": []
   },
   "retarget.hex-bonus-action": {
    "status": "supported",
@@ -18340,7 +18316,7 @@
    ]
   },
   "save.charisma": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "bane",
     "banishment",
@@ -18348,9 +18324,7 @@
     "dispel-evil-and-good",
     "divine-word"
    ],
-   "owners": [
-    944
-   ]
+   "owners": []
   },
   "save.charisma-negates": {
    "status": "partial",
@@ -18701,13 +18675,11 @@
    "owners": []
   },
   "save.intelligence-half-only": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "befuddlement"
    ],
-   "owners": [
-    1583
-   ]
+   "owners": []
   },
   "save.intelligence-negates": {
    "status": "supported",
@@ -18772,13 +18744,11 @@
    "owners": []
   },
   "save.repeat-30-days": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "befuddlement"
    ],
-   "owners": [
-    1583
-   ]
+   "owners": []
   },
   "save.repeat-after-forced-move": {
    "status": "supported",
@@ -19545,22 +19515,18 @@
    "owners": []
   },
   "special.break-enchantment": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "dispel-evil-and-good"
    ],
-   "owners": [
-    944
-   ]
+   "owners": []
   },
   "special.dismissal": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "dispel-evil-and-good"
    ],
-   "owners": [
-    944
-   ]
+   "owners": []
   },
   "speed.flesh-to-stone-zero": {
    "status": "supported",
@@ -19783,13 +19749,11 @@
    "owners": []
   },
   "summon.phantom-steed": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "phantom-steed"
    ],
-   "owners": [
-    1931
-   ]
+   "owners": []
   },
   "summon.pillar-of-light": {
    "status": "supported",

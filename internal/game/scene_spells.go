@@ -81,6 +81,9 @@ func SpentScene(spell, choice string) string {
 			return ChestRulingKey
 		}
 	}
+	if choice == srd521.CohortBreak {
+		return evilHoldKey
+	}
 	if srd521.MovesArea(choice) || choice == srd521.ThrowGlobe {
 		return areaMoveKey
 	}
@@ -108,6 +111,8 @@ func SpentScene(spell, choice string) string {
 			return wardSpringKey
 		case choice == srd521.StoryGround:
 			return groundRulingKey
+		case choice == srd521.StoryTerrain:
+			return mirageRulingKey
 		}
 		if story.StoryAsks(choice) {
 			return storyRulingKey

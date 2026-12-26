@@ -78,6 +78,9 @@ func encounterFoe(t game.MartialTarget) (combat.FoeStart, error) {
 		}
 		foe.Initiative = m.Initiative.Modifier
 		foe.Speed = max(m.Speeds["walk"], m.Speeds["fly"])
+		if t.Summon.Phantom() {
+			foe.Size, foe.MaxHP = m.Sizes[0], t.Summon.MaxHP
+		}
 		bond := *t.Summon
 		summon = &bond
 	}

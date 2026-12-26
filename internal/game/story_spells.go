@@ -657,6 +657,10 @@ type StoryPlan struct {
 	// their names.
 	There []GroundStand
 	on    []string
+	// Terrain is whom the terrain of a Mirage Arcane slows or stops in a fight, and walks
+	// how the preview says it.
+	Terrain *combat.Mirage
+	walks   string
 	// Wall is the wall that a casting makes.
 	Wall *WallPlan
 	// Barrier is the barrier that a casting makes.
@@ -719,6 +723,8 @@ func (p *StoryPlan) rules(choice string, slot int, metamagic *CohortMetamagic) s
 		return p.springRules()
 	case srd521.StoryGround:
 		return p.groundRules()
+	case srd521.StoryTerrain:
+		return p.mirageRules()
 	case srd521.StoryRoll:
 		return "As an action you push against the sphere's wall and roll it. Until your turn ends, you move in it at up to half your Speed."
 	case srd521.StoryHound:
@@ -859,6 +865,9 @@ func prepareStory(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	}
 	if plan.Choice == srd521.StoryGround {
 		return prepareGround(ctx, database, campaign, pc, plan, self)
+	}
+	if plan.Choice == srd521.StoryTerrain {
+		return prepareMirage(ctx, database, campaign, pc, plan, self)
 	}
 	if plan.Choice == srd521.StoryHound {
 		return prepareHound(ctx, database, campaign, plan)
@@ -1080,7 +1089,7 @@ func projectStoryMagic(ctx context.Context, database statedb.DBTX, campaign uuid
 			order = append(order, spell.ID)
 		}
 		for _, use := range m.uses(now) {
-			if use.ID == srd521.StorySpring || use.ID == srd521.StoryGround {
+			if use.ID == srd521.StorySpring || use.ID == srd521.StoryGround || use.ID == srd521.StoryTerrain {
 				// Outside a fight the storyteller says what sets it off, and who is there.
 				if !m.wardedAt(pc.CurrentLocationID) {
 					continue
@@ -1276,12 +1285,13 @@ func (s *StoryService) EndMagic(ctx context.Context, campaign, actor uuid.UUID, 
 	}
 	ended := live[found]
 	shapes := ended.Contract().Shape || ended.Servant != nil
-	if len(ended.Held) > 0 || ended.Wall != nil || shapes || ended.Wind != nil {
+	steed := ended.Spell == srd521.PhantomSteedSpell
+	if len(ended.Held) > 0 || ended.Wall != nil || shapes || steed || ended.Wind != nil {
 		encounter, err := ReadEncounter(ctx, s.db, campaign)
 		if err != nil {
 			return nil, err
 		}
-		if InFight(encounter, ended.Cast) || (ended.Wall != nil || shapes || ended.Wind != nil) && encounter != nil && encounter.Status == "active" {
+		if InFight(encounter, ended.Cast) || (ended.Wall != nil || shapes || steed || ended.Wind != nil) && encounter != nil && encounter.Status == "active" {
 			return nil, fmt.Errorf("the fight's own rules decide when %s ends", end.Spell)
 		}
 	}
@@ -1334,6 +1344,12 @@ func (s *StoryService) EndMagic(ctx context.Context, campaign, actor uuid.UUID, 
 	}
 	if shapes {
 		if _, err := db.SettlePolymorphs(ctx, s.db, campaign, now); err != nil {
+			return nil, err
+		}
+	}
+	if steed {
+		// It fades for a minute.
+		if _, err := db.SettleFleeting(ctx, s.db, campaign, now); err != nil {
 			return nil, err
 		}
 	}

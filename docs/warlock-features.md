@@ -90,7 +90,7 @@ entries is refused. See [the spell cohort](spell-cohort.md#darts-and-rays).
 
 ## Warlock spells
 
-Hex (#1608, #1609, #1610), Mind Spike (#1624), Bane (#1581), Ray of
+Hex (#1608, #1609, #1610), Mind Spike (#1624, #1625), [Befuddlement](befuddlement.md), Bane (#1581), Ray of
 Enfeeblement (#1631, #1632), Hideous Laughter (#1611, #1612), Hellish Rebuke
 (#1607) and Darkness are cohort spells on the Warlock list. See [the spell cohort](spell-cohort.md#warlock-spells).
 

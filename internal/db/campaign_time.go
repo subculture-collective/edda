@@ -288,26 +288,61 @@ func ExpireDraconicManifestations(ctx context.Context, database DBTX, campaign u
 }
 
 // GoneSummon is a creature that its spell no longer keeps: an object that Animate Objects
-// no longer animates, or a giant insect. Damage is what was left when an object dropped to 0
-// Hit Points: it carries over to the object.
+// no longer animates, a giant insect, or a Phantom Steed. Damage is what was left when an
+// object dropped to 0 Hit Points: it carries over to the object. FadesAt is not 0 for a
+// steed that is still there: it starts to fade, and is gone at that campaign second.
 type GoneSummon struct {
-	ID     uuid.UUID
-	Name   string
-	Source string
-	Damage int
+	ID      uuid.UUID
+	Name    string
+	Source  string
+	Damage  int
+	FadesAt int
 }
+
+const (
+	// A Phantom Steed ends its spell when it takes any damage.
+	endHurtSteedsSQL = `
+WITH kept AS (
+  SELECT c.id, (
+    SELECT jsonb_agg(m ORDER BY i) FROM jsonb_array_elements(c.stats->'srd521_story_magic') WITH ORDINALITY AS e(m, i)
+    WHERE m->>'spell' <> 'phantom-steed' OR NOT EXISTS (
+      SELECT 1 FROM npcs n WHERE n.campaign_id = $1 AND n.properties#>>'{srd521_summon,source}' = 'phantom-steed'
+        AND n.properties#>>'{srd521_summon,cast_id}' = m->>'cast_id' AND (NOT n.alive OR n.hp < (n.properties#>>'{srd521_summon,max_hp}')::int))) AS magic
+  FROM player_characters c
+  WHERE c.campaign_id = $1 AND c.stats->'srd521_story_magic' @> '[{"spell": "phantom-steed"}]'
+)
+UPDATE player_characters c
+SET stats = CASE WHEN k.magic IS NULL THEN c.stats - 'srd521_story_magic' ELSE jsonb_set(c.stats, '{srd521_story_magic}', k.magic) END,
+    updated_at = clock_timestamp()
+FROM kept k
+WHERE c.id = k.id AND k.magic IS DISTINCT FROM c.stats->'srd521_story_magic'`
+
+	// A steed whose spell is over fades for a minute (srd521.PhantomFadeSeconds), from the
+	// second the spell ended.
+	fadeSteedsSQL = `
+UPDATE npcs n
+SET properties = jsonb_set(n.properties, '{srd521_summon}', n.properties->'srd521_summon' || jsonb_build_object('fading', true,
+      'controlled_until', LEAST((n.properties#>>'{srd521_summon,controlled_until}')::bigint, $2::bigint + 60))),
+    updated_at = clock_timestamp()
+WHERE n.campaign_id = $1 AND n.alive AND n.hp > 0 AND n.properties#>>'{srd521_summon,source}' = 'phantom-steed'
+  AND NOT n.properties->'srd521_summon' ? 'fading' AND NOT EXISTS (
+    SELECT 1 FROM player_characters c, jsonb_array_elements(c.stats->'srd521_story_magic') m
+    WHERE c.campaign_id = $1 AND c.stats->'srd521_story_magic' @> '[{"spell": "phantom-steed"}]'
+      AND m->>'cast_id' = n.properties#>>'{srd521_summon,cast_id}' AND COALESCE((m->>'until')::bigint > $2, true))
+RETURNING n.id, n.name, 'phantom-steed', 0, (n.properties#>>'{srd521_summon,controlled_until}')::int`
+)
 
 // settleFleetingSQL turns the objects Animate Objects animated back into ordinary ones, and
 // takes giant insects away: those at 0 Hit Points, and all of a cast whose time or
-// Concentration is over. The row stays, out of every scene, so old receipts can
+// Concentration is over. A Phantom Steed has no Concentration to keep it. The row stays, out of every scene, so old receipts can
 // name it; srd521_reverted_object marks it (srd521.RevertedObjectKey), and no
 // character list shows it again.
 const settleFleetingSQL = `
 WITH due AS (
   SELECT n.id, n.properties#>>'{srd521_summon,source}' AS source FROM npcs n
-  WHERE n.campaign_id = $1 AND n.properties#>>'{srd521_summon,source}' IN ('animate-objects', 'giant-insect') AND (
+  WHERE n.campaign_id = $1 AND n.properties#>>'{srd521_summon,source}' IN ('animate-objects', 'giant-insect', 'phantom-steed') AND (
     NOT n.alive OR n.hp <= 0 OR (n.properties#>>'{srd521_summon,controlled_until}')::bigint <= $2
-    OR NOT EXISTS (
+    OR n.properties#>>'{srd521_summon,source}' <> 'phantom-steed' AND NOT EXISTS (
       SELECT 1 FROM player_characters p
       WHERE p.campaign_id = n.campaign_id AND p.id::text = n.properties#>>'{srd521_summon,caster_id}' AND p.status = 'active' AND p.hp > 0
         AND p.stats#>>'{srd521,casting,concentration,id}' = n.properties#>>'{srd521_summon,cast_id}'))
@@ -319,21 +354,35 @@ SET alive = false, hp = 0, location_id = NULL,
     updated_at = clock_timestamp()
 FROM due d
 WHERE n.id = d.id AND n.campaign_id = $1
-RETURNING n.id, n.name, d.source, COALESCE((n.properties#>>'{srd521_reverted_object,damage}')::int, 0)
+RETURNING n.id, n.name, d.source, COALESCE((n.properties#>>'{srd521_reverted_object,damage}')::int, 0), 0
 `
 
-// SettleFleeting ends Animate Objects and Giant Insect on every creature they no longer
-// keep at campaign second now, and returns them by name.
+// SettleFleeting ends Animate Objects, Giant Insect and Phantom Steed on every creature they
+// no longer keep at campaign second now, and returns them by name. A steed fades first.
 func SettleFleeting(ctx context.Context, database DBTX, campaignID uuid.UUID, now int) ([]GoneSummon, error) {
-	rows, err := database.Query(ctx, settleFleetingSQL, ToPgUUID(campaignID), now)
-	if err != nil {
+	if _, err := database.Exec(ctx, endHurtSteedsSQL, ToPgUUID(campaignID)); err != nil {
 		return nil, err
 	}
-	gone, err := pgx.CollectRows(rows, pgx.RowToStructByPos[GoneSummon])
+	var gone []GoneSummon
+	for _, sql := range []string{fadeSteedsSQL, settleFleetingSQL} {
+		rows, err := database.Query(ctx, sql, ToPgUUID(campaignID), now)
+		if err != nil {
+			return nil, err
+		}
+		found, err := pgx.CollectRows(rows, pgx.RowToStructByPos[GoneSummon])
+		if err != nil {
+			return nil, err
+		}
+		// One whose minute is over too is only gone.
+		gone = slices.DeleteFunc(gone, func(g GoneSummon) bool {
+			return slices.ContainsFunc(found, func(o GoneSummon) bool { return o.ID == g.ID })
+		})
+		gone = append(gone, found...)
+	}
 	slices.SortFunc(gone, func(a, b GoneSummon) int {
 		return cmp.Or(strings.Compare(a.Name, b.Name), strings.Compare(a.ID.String(), b.ID.String()))
 	})
-	return gone, err
+	return gone, nil
 }
 
 // ExpireCastingEffects runs in the same transaction as spell replacement,

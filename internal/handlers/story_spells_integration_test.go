@@ -128,7 +128,8 @@ func TestIntegrationStorySpells(t *testing.T) {
 					t.Fatalf("%s: %+v", c.entry, p)
 				}
 				r := receiptAs[srd521.CohortCastReceipt](t, s.confirm(s.request(p, s.actor), 3))
-				if len(r.Results) != 1 || !strings.Contains(r.Results[0].Outcome, c.says) {
+				// The steed is a creature with its own result.
+				if (len(r.Results) != 1) != (id == srd521.PhantomSteedSpell) || !strings.Contains(r.Results[0].Outcome, c.says) {
 					t.Fatalf("%s: %+v", c.entry, r.Results)
 				}
 				if form := s.form(game.SceneSubject{Spell: id, Choice: strings.TrimPrefix(strings.TrimPrefix(c.entry, id), ":"), SlotLevel: c.slot}); c.asks != nil && (form == nil || !form.Needed) {

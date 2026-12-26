@@ -21,7 +21,8 @@ const (
 	// hour: one creature you can see within 120 feet makes a Wisdom saving
 	// throw, taking 3d8 Psychic damage, or half on a success, +1d8 for each slot
 	// level above 2. On a failure you also always know its location while you
-	// concentrate and it is on your plane (PDF p. 149).
+	// concentrate and it is on your plane (PDF p. 149): the Concentration names
+	// the creature (MindSpiked).
 	MindSpikeSpell    = "mind-spike"
 	BefuddlementSpell = "befuddlement"
 	EnthrallSpell     = "enthrall"
@@ -53,6 +54,16 @@ var warlockAreaSpells = []CohortSpell{
 // reaction window.
 var warlockReactionSpells = []CohortSpell{
 	{ID: HellishRebukeSpell, Label: "Hellish Rebuke", Level: 1, Casting: CastingReaction, RangeFeet: HellishRebukeRangeFeet, Somatic: true},
+}
+
+// MindSpiked is the creature whose location the caster of a live Mind Spike always
+// knows, or "". It can't become hidden from the caster, and the Invisible condition
+// gives it no benefit against the caster.
+func MindSpiked(c *Concentration, now int) string {
+	if c == nil || c.Spell != MindSpikeSpell || c.StartedAt > now || now >= c.ExpiresAt || len(c.RecipientIDs) != 1 {
+		return ""
+	}
+	return c.RecipientIDs[0]
 }
 
 // HexSeconds is how long Hex lasts with slot: 1 hour, 4 hours with a level 2

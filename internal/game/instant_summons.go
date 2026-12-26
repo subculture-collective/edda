@@ -165,8 +165,8 @@ func (b *sceneBuilder) marking() (*SceneForm, error) {
 		return !readContact(stats, srd521.InstantSummonsRulingKey, &r) || r.Validate(*b.pc.CurrentLocationID) != nil
 	}, func(v SceneAnswers) (any, error) {
 		id, long, always, seconds := uuid.MustParse(v.one("object")), v.number("inches"), true, 660
-		touch := func(item uuid.UUID) srd521.IdentifyTouch {
-			return srd521.IdentifyTouch{ItemID: item, Continuous: &always, Seconds: &seconds}
+		touch := func(item uuid.UUID) srd521.SummonsItemTouch {
+			return srd521.SummonsItemTouch{ItemID: item, Continuous: &always, Seconds: &seconds}
 		}
 		r := srd521.SummonsTouchRuling{Profile: "instant-summons-touch-v1", Location: *b.pc.CurrentLocationID, Objects: []srd521.SummonsObjectTouch{{Touch: touch(id), LongestInches: &long}}}
 		for _, gem := range gems {

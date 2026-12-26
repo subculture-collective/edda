@@ -43,10 +43,10 @@ func TestIntegrationInstantSummonsMark(t *testing.T) {
 	yes, no := true, false
 	short, long := 60, 660
 	dim, over := 72, 73
-	touch := func(id uuid.UUID, n *int, b *bool) srd521.IdentifyTouch {
-		return srd521.IdentifyTouch{ItemID: id, Seconds: n, Continuous: b}
+	touch := func(id uuid.UUID, n *int, b *bool) srd521.SummonsItemTouch {
+		return srd521.SummonsItemTouch{ItemID: id, Seconds: n, Continuous: b}
 	}
-	r := srd521.SummonsTouchRuling{Profile: "instant-summons-touch-v1", Location: f.location(), Sapphires: []srd521.IdentifyTouch{touch(low, &long, &yes), touch(first, &short, &yes)}, Objects: []srd521.SummonsObjectTouch{
+	r := srd521.SummonsTouchRuling{Profile: "instant-summons-touch-v1", Location: f.location(), Sapphires: []srd521.SummonsItemTouch{touch(low, &long, &yes), touch(first, &short, &yes)}, Objects: []srd521.SummonsObjectTouch{
 		{Touch: touch(chain, &long, &yes), LongestInches: &dim}, {Touch: touch(ladder, &long, &yes), LongestInches: &dim}, {Touch: touch(tooLong, &long, &yes), LongestInches: &over}, {Touch: touch(unknown, &long, &yes), LongestInches: &dim},
 	}}
 	if err := en.SetInstantSummonsRuling(ctx, f.campaign, uuid.New(), f.actor, r); err == nil {
@@ -117,7 +117,6 @@ func TestIntegrationInstantSummonsMark(t *testing.T) {
 	at := secondMark.TimeAfter + 86400*10
 	f.exec("UPDATE campaign_time SET day=$2,hour=$3,minute=$4,second=$5 WHERE campaign_id=$1", f.campaign, at/86400+1, (at/3600)%24, (at/60)%60, at%60)
 	f.refused(ritual, "isn't linked to an object yet")
-	f.must(en.SetIdentifyRuling(ctx, f.campaign, testUserID, f.actor, srd521.IdentifyRuling{Profile: srd521.IdentifyTouchProfile, Location: f.location().String(), Items: []srd521.IdentifyTouch{touch(chain, &long, &yes)}}))
 	identified := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(f.previewIntent(castIntent("identify:ritual", 0)), chain)))
 	if identified.Identified == nil || !slices.Contains(identified.Identified.Ongoing, "Instant Summons") {
 		t.Fatalf("identify ongoing mark %+v", identified)

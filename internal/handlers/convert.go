@@ -70,7 +70,6 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	delete(stats, game.MagicAuraKey)
 	delete(stats, game.MagicAuraTouchKey)
 	delete(stats, srd521.LegendLoreKey)
-	delete(stats, srd521.IdentifyTouchKey)
 	delete(stats, srd521.ContactRulingKey)
 	delete(stats, srd521.ScriptRulingKey)
 	delete(stats, srd521.ScriptReadKey)
@@ -129,6 +128,9 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	delete(stats, "srd521_dream_ruling")
 	delete(stats, "srd521_ward_spring")
 	delete(stats, "srd521_ground_ruling")
+	delete(stats, "srd521_mirage_ruling")
+	delete(stats, "srd521_evil_hold")
+	delete(stats, "srd521_natives")
 	delete(stats, "srd521_heat_ruling")
 	delete(stats, game.WardDaysKey)
 	// The records of creatures that a spell holds have their saving throws.

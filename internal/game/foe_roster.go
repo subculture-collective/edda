@@ -125,7 +125,7 @@ func foeTurnPreview(pc domain.PlayerCharacter, encounter *combat.Encounter) ([]s
 	closed += approached
 	distance := *turn.Space.DistanceFeet
 	options := []string{}
-	if turn.Active().BefuddlementCast != "" && turn.PlayerSeesFoe() && !turn.Unseen(turn.Active().ID) {
+	if turn.Active().BefuddlementCast != "" && castingFoe(turn.Foe, turn.NPCTactic) && turn.PlayerSeesFoe() && !turn.Unseen(turn.Active().ID) {
 		options = append(options, "Befuddlement prevents this foe's spellcasting; its ordinary actions remain available.")
 	}
 	if turn.NPCTactic == srd521.FoeTacticScare && turn.Foe.Slug == srd521.FoeQuasit && turn.Active().UseSpent(srd521.FoeTacticScare) {

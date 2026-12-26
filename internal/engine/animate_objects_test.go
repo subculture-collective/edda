@@ -48,12 +48,14 @@ func TestGoneNote(t *testing.T) {
 	insect := db.GoneSummon{Name: "Mira's giant wasp", Source: srd521.GiantInsectSpell}
 	for want, objects := range map[string][]db.GoneSummon{
 		"": nil,
-		"Animated chair is an ordinary object again.":                                                                            {object("Animated chair", 0)},
-		"Animated chair and Animated stool are ordinary objects again.":                                                          {object("Animated chair", 0), object("Animated stool", 0)},
-		"Animated chair is an ordinary object again, and takes the 5 damage that was left.":                                      {object("Animated chair", 5)},
-		"Animated jug is an ordinary object again, and takes the 5 damage that was left. A, B and C are ordinary objects again.": {object("A", 0), object("B", 0), object("Animated jug", 5), object("C", 0)},
-		"Mira's giant wasp disappears.":                                                                                          {insect},
-		"Mira's giant wasp disappears. Animated chair is an ordinary object again.":                                              {object("Animated chair", 0), insect},
+		"Animated chair is an ordinary object again.":                                                                                                      {object("Animated chair", 0)},
+		"Animated chair and Animated stool are ordinary objects again.":                                                                                    {object("Animated chair", 0), object("Animated stool", 0)},
+		"Animated chair is an ordinary object again, and takes the 5 damage that was left.":                                                                {object("Animated chair", 5)},
+		"Animated jug is an ordinary object again, and takes the 5 damage that was left. A, B and C are ordinary objects again.":                           {object("A", 0), object("B", 0), object("Animated jug", 5), object("C", 0)},
+		"The spell that made Mira's phantom steed is over: the steed starts to fade, and is gone in a minute. Whoever rides it has that long to dismount.": {{Name: "Mira's phantom steed", Source: srd521.PhantomSteedSpell, FadesAt: 60}},
+		"Mira's phantom steed is gone, and its gear with it.":                                                                                              {{Name: "Mira's phantom steed", Source: srd521.PhantomSteedSpell}},
+		"Mira's giant wasp disappears.":                                             {insect},
+		"Mira's giant wasp disappears. Animated chair is an ordinary object again.": {object("Animated chair", 0), insect},
 	} {
 		if got := goneNote(objects); got != want {
 			t.Errorf("%q, want %q", got, want)

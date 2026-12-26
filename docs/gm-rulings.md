@@ -620,33 +620,34 @@ No private summary or fame appears in the preview, raw character response,
 or public session history. Only the authenticated saved receipt discloses
 the selected result. No public class admission is changed.
 
-### Identify (owned object fixture)
+### Identify
 
-The campaign owner can set the trusted continuous-touch ruling with
-`PUT /campaigns/{campaign-id}/character/identify-touch`:
-`{"actor_id":"<owned caster UUID>","ruling":{"profile":"identify-touch-v1","location_id":"<current location UUID>","items":[{"item_id":"<owned item UUID>","touch_seconds":660,"continuous":true}]}}`.
-This is an explicit authority that the caster can touch the object for the
-whole casting, not an inference from being in the same room. Normal casting
-takes 60 seconds and a Ritual 660 seconds. The source requires an owned
-pearl recorded as worth at least 100 GP; it is retained.
+Nobody has to rule anything: Identify offers what the caster can touch for the whole
+casting. That is each thing the caster carries that Edda knows, the caster, and every
+willing creature within 5 feet that isn't an object. Normal casting takes 60 seconds and a
+Ritual 660. The caster needs a pearl recorded as worth at least 100 GP, and keeps it.
 
-The object adapter reads the real source-linked owned item: the Wands of
-Magic Missiles and Magic Detection, four existing attunement-required
-items, source-identified mundane objects, and live Goodberries created by
-the spell. It reads active object-bound Light, Continual Flame, Magic
-Weapon, and Shillelagh from their saved effect owners. Other magic item
-variants, malformed state, class-feature-bound objects and unknown source
-items remain unavailable: no guessed properties, charge count or source
-effect. Wands report their actual charges at casting completion, after the
-existing dawn recharge owner when applicable.
-Knowing an effect does not grant a new activation, item or character.
+- **An object** (#1613): its magic properties and how to use them, whether it needs
+  Attunement, its charges once the casting is complete, the spells that affect it now, and
+  the spell that made it. Edda reads magic items it can play, listed ordinary objects, live
+  Goodberries, and Light, Continual Flame, Magic Weapon, Shillelagh, Instant Summons and
+  Magic Mouth on an object.
+- **A creature** (#1614): the ongoing spells that affect it, and nothing else about it.
+  Edda reads Concentration and timed effects, held spells, other shapes, and the spells that
+  keep a summoned creature here. Nondetection and Mind Blank keep whoever is under them out
+  of the list of targets.
 
-Select Identify normally or as a Ritual and the known object in the shared
-web action panel. In the terminal use `/spell identify slot=1` or
-`/spell identify:ritual`, then select the numbered target and confirm.
-The preview names only known objects and costs; the authenticated private
-receipt reports magic properties, Attunement, actual charges, ongoing
-spells and creating spell. Public history contains no such findings.
+The preview names only the targets and the costs. What the spell finds is in the caster's
+private receipt, never in the public history.
+
+Limits: an item that Edda doesn't know, one with unreadable state, and a weapon bound to a
+class feature aren't offered, rather than guessed at. Magic that only the story told of
+isn't found. Neither are a potion's effect, the spell effects of worn items, and the wards a
+creature stands in. The caster's own summoned creatures aren't offered.
+
+In the web app choose Identify, normally or as a Ritual, and the target in the action
+panel. In the terminal use `/spell identify slot=1` or `/spell identify:ritual`, then
+select the numbered target and confirm.
 
 ### Contact Other Plane (ordinary isolated Wizard/Warlock source)
 

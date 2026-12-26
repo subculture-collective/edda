@@ -1077,19 +1077,8 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 			break
 		}
 		if spell.ID == srd521.BefuddlementSpell {
-			var enc *combat.Encounter
-			if enc, err = ReadEncounter(ctx, database, campaign.ID); err != nil {
-				break
-			}
-			if enc == nil || enc.Status != "active" || enc.Multi() {
-				return "Befuddlement needs an active one-foe encounter with a supported roster spellcaster.", nil
-			}
-			plan.Targets = slices.DeleteFunc(plan.Targets, func(t CohortTarget) bool {
-				return !enc.IsFoe(t.ID) || !BefuddlementRoster(enc.RosterOf(t.ID)) || t.Defense == nil || t.Defense.Intelligence == nil
-			})
-			if len(plan.Targets) == 0 {
-				return "No eligible known roster spellcaster for Befuddlement.", nil
-			}
+			// Its save needs the creature's Intelligence.
+			plan.Targets = slices.DeleteFunc(plan.Targets, func(t CohortTarget) bool { return t.Defense == nil || t.Defense.Intelligence == nil })
 		}
 		if spell.ID == srd521.IceKnifeSpell {
 			// The burst is a ruled area on the target: the knife needs both.

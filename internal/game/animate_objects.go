@@ -257,18 +257,18 @@ func prepareAnimateObjects(ctx context.Context, database statedb.DBTX, campaign 
 }
 
 // fleeting is a creature of a character that is gone when its spell ends: an animated object
-// or a giant insect.
+// or a giant insect. A Phantom Steed is one while it fades.
 type fleeting struct {
 	Name, Spell string
 	Until       int
 }
 
-// readFleeting reads the objects at a character's place that it animated, and its giant
-// insect.
+// readFleeting reads the objects at a character's place that it animated, its giant insect
+// and its fading steeds.
 func readFleeting(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, now int) ([]fleeting, error) {
 	rows, err := database.Query(ctx, `SELECT n.name,n.properties->'`+srd521.SummonKey+`'->>'source',(n.properties->'`+srd521.SummonKey+`'->>'controlled_until')::int FROM npcs n
  JOIN player_characters c ON c.id=$2 AND c.campaign_id=n.campaign_id AND c.current_location_id=n.location_id
- WHERE n.campaign_id=$1 AND n.alive AND n.hp>0 AND n.properties->'`+srd521.SummonKey+`'->>'source' IN ('`+srd521.AnimateObjectsSpell+`','`+srd521.GiantInsectSpell+`') AND n.properties->'`+srd521.SummonKey+`'->>'caster_id'=$2::uuid::text
+ WHERE n.campaign_id=$1 AND n.alive AND n.hp>0 AND (n.properties->'`+srd521.SummonKey+`'->>'source' IN ('`+srd521.AnimateObjectsSpell+`','`+srd521.GiantInsectSpell+`') OR n.properties->'`+srd521.SummonKey+`' ? 'fading') AND n.properties->'`+srd521.SummonKey+`'->>'caster_id'=$2::uuid::text
  AND (n.properties->'`+srd521.SummonKey+`'->>'controlled_until')::int>$3 ORDER BY n.name,n.id`, campaign, actor, now)
 	if err != nil {
 		return nil, fmt.Errorf("read animated objects: %w", err)
@@ -286,6 +286,10 @@ func fleetingLines(ctx context.Context, database statedb.DBTX, campaign, actor u
 	for _, f := range found {
 		if f.Spell == srd521.AnimateObjectsSpell {
 			objects = append(objects, f.Name)
+			continue
+		}
+		if f.Spell == srd521.PhantomSteedSpell {
+			out = append(out, fmt.Sprintf("a steed that fades, because the spell that made it is over: whoever rides it has another %s to dismount, and then it is gone: %s", srd521.TimeLeft(f.Until-now), f.Name))
 			continue
 		}
 		out = append(out, fmt.Sprintf("a giant insect it summoned, which obeys it and fights on its side while it concentrates, for another %s at most: %s", srd521.TimeLeft(f.Until-now), f.Name))
@@ -307,6 +311,10 @@ func projectFleeting(ctx context.Context, database statedb.DBTX, campaign, actor
 	for _, f := range found {
 		if f.Spell == srd521.AnimateObjectsSpell {
 			objects = append(objects, f.Name)
+			continue
+		}
+		if f.Spell == srd521.PhantomSteedSpell {
+			sheet.Capabilities = append(sheet.Capabilities, srd521.Capability{ID: "fading:" + f.Spell, Label: fmt.Sprintf("%s fades: %s left to dismount", f.Name, srd521.TimeLeft(f.Until-now)), SourceID: srd521.SourceID(f.Spell)})
 			continue
 		}
 		sheet.Capabilities = append(sheet.Capabilities, srd521.Capability{ID: UndeadCapability(f.Spell), Label: fmt.Sprintf("Your giant insect: %s (%s left)", f.Name, srd521.TimeLeft(f.Until-now)), SourceID: srd521.SourceID(f.Spell)})

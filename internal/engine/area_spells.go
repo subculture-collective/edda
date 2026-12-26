@@ -551,17 +551,16 @@ func confirmCreatureSave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 			outcome += "; its next attack roll has Disadvantage until the end of its next turn (no turn order is tracked for it here)"
 		}
 	}
-	if spell.ID == srd521.BefuddlementSpell {
-		if !ok {
-			if err := saveBefuddlement(ctx, tx, campaignID, pc.ID, t.ID, request.ActionID, encounter); err != nil {
-				return err
-			}
-			outcome += "; cannot cast spells or take the Magic action. Ordinary actions remain available."
-		} else {
-			outcome += "; no new Magic restriction"
+	if spell.ID == srd521.BefuddlementSpell && !ok && !h.Killed {
+		if err := befuddle(ctx, tx, campaignID, pc.ID, id, saver, r, request.ActionID, encounter, dice); err != nil {
+			return err
 		}
+		outcome += "; it can't cast spells or take the Magic action, and repeats the save at the end of every 30 days"
 	}
-	if spell.ID == srd521.MindSpikeSpell && !ok {
+	if spell.ID == srd521.MindSpikeSpell && !ok && !h.Killed {
+		if err := mindSpikes(ctx, tx, campaignID, pc.ID, id, r); err != nil {
+			return err
+		}
 		outcome += "; you always know its location while you concentrate, as long as the two of you are on the same plane, and it can't become hidden from you or gain the benefit of the Invisible condition against you"
 	}
 	if private {

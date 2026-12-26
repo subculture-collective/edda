@@ -152,9 +152,9 @@ records. Gentle Repose takes 2 Copper Pieces from the recorded coin holding.
 ## Restrictions
 
 Aid, Guidance, Resistance, Death Ward and Greater Restoration affect only the
-caster and the campaign owner's other characters (a creature under a Geas is the
-one exception, for Greater Restoration), and an Aura of Life's allies
-are those characters. Spare the Dying and Warding Bond affect only those other
+caster and the campaign owner's other characters, and an Aura of Life's allies
+are those characters. Greater Restoration also frees a creature from a Geas, a changed
+memory or a Befuddlement. Spare the Dying and Warding Bond affect only those other
 characters. Only characters have the saved state these spells change. Sacred
 Flame targets only creatures. Another creature's saving throw modifier is never
 shown, and its Hit Points are not shown in a healing receipt.
@@ -179,6 +179,13 @@ Greater Restoration ends exactly one chosen effect on the creature touched:
 - one reduction to a Hit Point maximum;
 - one [curse](curses.md), or the creature's Attunement to one cursed magic item;
 - every [reduction to one ability score](curses.md#ability-score-reductions).
+
+On a creature that isn't a character, outside fights, it ends one of these instead:
+
+- a Geas, with the choice for the Charmed condition;
+- what Modify Memory did to its memory;
+- a [Befuddlement](befuddlement.md), which also ends when the spell is cast on the
+  creature for one of the other two.
 
 The preview offers each curse, cursed item and reduced score as its own target,
 so the player picks one. Nothing else on the creature changes. In an encounter
@@ -503,7 +510,7 @@ fixture casts them. Source: SRD 5.2.1 PDF pp. 112-175, adapted.
 | Protection from Poison (#927) | Magic action, touch, 1 hour. Ends the Poisoned condition from every source through the shared ending adapter and leaves other conditions. For the hour the target has Poison Resistance on its sheet. The Advantage on saves to avoid or end Poisoned is listed on the sheet and kept in `ProtectionFromPoisonSaveAdvantage`; no Edda path asks a character for a saving throw against Poisoned yet. |
 | Raise Dead (#947, #948) | 1 hour, a diamond worth 500+ GP consumed, touch, outside encounters only. The target is a character or remains with a recorded death (not old age) of at most 10 days, not counting Gentle Repose days, and a full `srd521_resurrection` ruling: `undead_at_death` false, `spirit_willing` true, `vital_parts_intact` true. Any other ruling, or none, offers nothing and says no more. It returns with 1 Hit Point, ends the Poisoned condition, restores no body part, and gives a character a -4 penalty (`srd521_raise_dead_penalty`) on every D20 Test, as a term in the modifier like Exhaustion's and never as Disadvantage. Each of that character's own completed Long Rests removes one point, and the key goes at 0. A Short Rest, a stopped rest and another creature's rest change nothing. Death Saving Throws take no penalty, as for Exhaustion. NPC remains return with no penalty, since no NPC rolls are tracked. |
 | Prayer of Healing (#925, #926) | 10 minutes (`ten-minutes` casting), Verbal, 30 feet, up to five of the owner's characters. One 2d8 plus casting modifier roll, +1d8 per slot level above 2, heals each. Each recipient gets `srd521_prayer_lock` and can't benefit again until its own Long Rest completes. Each recipient that is a class feature fixture also gets the spell's own Short Rest benefit (`ApplyPrayerRestBenefit`): the recovery event a completed Short Rest publishes, so a Paladin regains one expended Channel Divinity use, not all, and Lay On Hands does not refill. No hour passes beyond the casting, a recipient can spend its Hit Dice as in a Short Rest, and no rest is recorded as finished. The caster's own benefit is saved with its build. A recipient that is not a class feature fixture only heals. Outside encounters only. |
-| Protection from Evil and Good (#913), Dispel Evil and Good (#942) | Concentration wards. The first needs a Holy Water item (`srd521_id: holy-water`, 25+ GP) it consumes and names one willing recipient; the second is on the caster and needs no priced component. A foe whose pinned stat block is a listed type (Aberration, Celestial, Elemental, Fey, Fiend, Undead; Dispel Evil and Good omits Aberration) has Disadvantage on its attack roll against the ward's holder, read from the casters' saved Concentration. The Charmed and Frightened refusal is `ProtectionBlocksCondition`. **Limit:** encounter foes are Bandits and Beasts, so no foe of a listed type exists yet and the Disadvantage is read but never rolled. **Break Enchantment (#943):** while the Dispel Evil and Good concentration is live, the follow-up `dispel-evil-and-good:break-enchantment` (a Magic action, no slot) touches the caster or a character within 5 feet in an active encounter and ends every Charmed or Frightened instance whose creator is a Celestial, Elemental, Fey, Fiend or Undead by the pinned stat block (`DispelBreakInstances`), one instance at a time through the shared ending adapter, then ends the spell and its concentration. A condition from a creature of any other or an unknown type stays. A Paladin with Aura of Courage or Aura of Devotion does not take those conditions at all. **Not played:** possession (Edda has no possession state), Dismissal (#944), and a target outside an encounter, because creature types are known only there. Casting it inside an encounter works for the first time with this change: the encounter filter used to drop the caster as its target. |
+| Protection from Evil and Good (#913), Dispel Evil and Good (#942-#944) | Concentration wards. The first needs a Holy Water item (`srd521_id: holy-water`, 25+ GP) it consumes and names one willing recipient; the second is on the caster and needs no priced component. A foe whose pinned stat block is a listed type (Aberration, Celestial, Elemental, Fey, Fiend, Undead; Dispel Evil and Good omits Aberration) has Disadvantage on its attack roll against the ward's holder, read from the casters' saved Concentration. The Charmed and Frightened refusal is `ProtectionBlocksCondition`. Dispel Evil and Good has two later uses, each a Magic action that ends the spell: see [Break Enchantment and Dismissal](#break-enchantment-and-dismissal). |
 | Locate Creature (#941) | Magic action, V S M (bloodhound fur), Concentration up to 1 hour, level 4. The choice is `specific` (a creature familiar to you) or `nearest-<type>` for a creature type you have seen within 30 feet, or `sense` again for free while concentrating. Where a creature is comes from the GM's `srd521_locate_creature` ruling on its NPC (`locate-creature-v1`: actors, scene, kind, `familiar`, `seen_within_30_feet`, `distance_feet`, `direction`, `moving`, `heading`, `lead_in_path`, `different_form`); a ruling with any missing or extra field is not read. The receipt gives only a direction and any heading. Beyond 1,000 feet, behind any lead, in a different form (Polymorph) or for a type never seen up close it finds nothing. A search by type never names the creature it finds. Outside the ruled list nothing is known, so nothing is guessed. |
 | Create Food and Water (#933) | Magic action, 30 feet, level 3. Needs the GM's `srd521_placement` ruling (visible, unoccupied, at most 30 feet). The receipt states 45 pounds of food, 30 gallons of water, spoilage after 24 hours and no sale value. Edda tracks neither food nor water, so nothing is saved. |
 | Purify Food and Drink (#914) | Magic action or Ritual, 10 feet. Reads the GM's `srd521_provisions` ruling: a Sphere of exactly 5 feet within 10 feet and one to twenty entries (`kind`, `taint`, `magical`). Poison and rot leave nonmagical entries and the ruling is rewritten clean; magical entries and creatures are untouched. |
@@ -527,6 +534,35 @@ dismissal or recast. It also ends for good, in the same transaction as the next
 damage to its target, when the two are in different scenes or the target's ruling
 places it more than 60 feet away, so it does not resume when they come back
 together. A separation that no damage follows is read live, as before.
+
+### Break Enchantment and Dismissal
+
+#943 and #944. Code: `dispel_evil.go` in `internal/rules/srd521`, `internal/game` and
+`internal/engine`.
+
+While Dispel Evil and Good lasts, its caster can use either of two Magic actions, in or
+outside a fight and with no spell slot. Both end the spell and its Concentration, whatever
+comes of them. "Such a creature" below is a Celestial, an Elemental, a Fey, a Fiend or an
+Undead.
+
+- **Break Enchantment** (`dispel-evil-and-good:break-enchantment`) touches the caster or
+  somebody within 5 feet. Every Charmed or Frightened condition whose creator is such a
+  creature ends, one at a time through the shared ending adapter; a condition from any
+  other creature stays. Edda finds those by itself. Nothing in the rules records who is
+  possessed, so the storyteller says whom such a creature has in its power
+  (`stats.srd521_evil_hold`); the answer counts for that moment, and for one round of a
+  fight. The story then plays the possession's end.
+- **Dismissal** (`dispel-evil-and-good:dismissal`) is on a creature the caster can see
+  within 5 feet. It needs a known creature type and Charisma save. On a failed save the
+  creature leaves the scene and the fight: an Undead for the Shadowfell, a Fey for the
+  Feywild, any other for its home plane. One that is at home already stays. An Undead is
+  at home only in the Shadowfell and a Fey only in the Feywild. A Celestial, an Elemental
+  or a Fiend is away from home on the Material Plane, in the Shadowfell, the Feywild, on
+  the Ethereal Plane or on the Astral Plane; on any other plane the storyteller says who is
+  at home there (`stats.srd521_natives`). A creature of another type is offered too and
+  seems to succeed on its save, so the offer discloses nothing.
+
+**Not played:** in a fight, touching another player's character.
 
 ## Paladin tracker spells (later items)
 
@@ -672,7 +708,8 @@ casts with a Pact Magic slot. Source: SRD 5.2.1 PDF pp. 140 and 149, adapted.
 | Hideous Laughter (#1611, #1612) | An Action, Concentration up to 1 minute: a creature you see within 30 feet, one more for each slot level above 1, makes a Wisdom save or has the Prone and Incapacitated conditions through a source-bound instance. See [turn effects](turn-effects.md). Encounter only. |
 | Hellish Rebuke (#1607) | A Reaction, cast only from the window a foe's damaging hit opens. See [reactions to a damaging hit](damage-reactions.md). |
 | Darkness (#1282) | An Action, Concentration up to 10 minutes: magical Darkness in a ruled 15-foot-radius Sphere at a point within 60 feet, held as a zone. See [light and sight](#light-and-sight). Making it from an object is not offered. |
-| Mind Spike (#1624) | An Action, Somatic only (no Verbal component), one creature you can see within 120 feet, concentration up to 1 hour. A Wisdom saving throw (its ruled `wisdom_save_modifier`): 3d8 Psychic, half on a success, +1d8 for each slot level above 2. The receipt tells a failed save that you always know its location while you concentrate and the two of you share a plane. **Not played (#1625):** no creature hides from you or turns Invisible against you in Edda, so that knowledge is stated, not enforced. |
+| Mind Spike (#1624) | An Action, Somatic only (no Verbal component), one creature you can see within 120 feet, concentration up to 1 hour. A Wisdom saving throw (its ruled `wisdom_save_modifier`): 3d8 Psychic, half on a success, +1d8 for each slot level above 2. The receipt tells a failed save that you always know its location while you concentrate and the two of you share a plane. **Tracking (#1625):** the sheet names the place where the creature is now, and the storyteller is told that it can't hide from you and gains nothing from being Invisible against you. In a fight, a creature you track that turns Invisible doesn't give your attacks against it Disadvantage or its own attacks against you Advantage. Nothing is told while the two of you are on different planes, while an Imprisonment hides it from Divination magic, or once it is dead. Edda tells planes apart only by the Ethereal Plane, the prisons and creatures without a place. No foe takes the Hide action. |
+| Befuddlement (#1582, #1583) | An Action: a creature you can see within 150 feet takes 10d12 Psychic damage, half on an Intelligence save. One that fails can't cast spells or take the Magic action, and repeats the save every 30 days. See [Befuddlement](befuddlement.md). |
 
 ## First spell-coverage wave
 
@@ -687,7 +724,7 @@ path. Nothing here grants production casting.
 |---|---|
 | Inflict Wounds (1, Cleric) | An Action: a creature in touch (within 5 feet) makes a Constitution save, taking 2d10 Necrotic damage, or half on a success; +1d10 for each slot level above 1. It is an area-table entry like Blight, so it can be cast in an encounter at the foe the encounter declares within 5 feet. |
 | Moonbeam (2, Druid) | An Action, Concentration up to 1 minute: a ruled 5-foot-radius Cylinder within 120 feet, Dim Light (Lightly Obscured). A creature in it makes a Constitution save, taking 2d10 Radiant damage, or half on a success; +1d10 for each slot level above 2. It saves again when it enters first on a turn and when it ends its turn there, once per turn, like Insect Plague. [Areas that move](#areas-that-move) covers moving the beam and what it does to a shape-shifted creature. |
-| Heal (6, Cleric and Druid) | An Action: one creature regains 70 Hit Points, 10 more for each slot level above 6, and its Blinded, Deafened and Poisoned conditions end from every source through the [condition-ending adapter](source-bound-conditions.md). It rolls nothing. Targets are the caster and its owner's other characters, the creatures that have saved conditions; a creature that is not a character is not offered. Outside encounters only. |
+| Heal (6, Cleric and Druid) | An Action: one creature regains 70 Hit Points, 10 more for each slot level above 6, and its Blinded, Deafened and Poisoned conditions end from every source through the [condition-ending adapter](source-bound-conditions.md). It also ends a [Befuddlement](befuddlement.md) on a creature. It rolls nothing. Outside fights it reaches the caster, its owner's other characters and every creature the caster can see within 60 feet; in a fight only the caster. |
 | Comprehend Languages (1), Speak with Animals (1), See Invisibility (2), Tongues (3), Telepathic Bond (5), True Seeing (6), Jump (1) | A stored timed effect on each recipient that the sheet lists as a capability, like Water Breathing: 1 hour, except Speak with Animals (10 minutes) and Jump (1 minute). Comprehend Languages, Speak with Animals and Telepathic Bond can be cast as a Ritual. Self spells take the caster alone; Tongues, True Seeing and Jump take the caster and its owner's other characters in touch, and Telepathic Bond up to eight in sight within 30 feet. Jump touches one more creature for each slot level above 1 and is a Bonus Action. True Seeing consumes mushroom powder worth 25+ GP (`srd521_id: mushroom-powder`, `value_gp`). Outside encounters only. **Not played:** languages, written text, telepathy, and sight. See Invisibility and True Seeing are sight in an encounter: see the [second wave](#second-spell-coverage-wave). |
 
 **Jump (#1064, #1146)**. Once on each of their own turns, a recipient can
@@ -1532,14 +1569,15 @@ later uses. Seven more also [move the caster](#travel-spells), and
 
 | Spell | Asks | Lasts | Later uses |
 |---|---|---|---|
-| Floating Disk, Phantom Steed | | 1 hour | dismiss |
+| Floating Disk | | 1 hour | dismiss |
+| Phantom Steed | | 1 hour; the steed fades for a minute after that, or once it takes damage | dismiss; [ride it](riding-horse.md) in a fight |
 | Unseen Servant | | 1 hour | command (Bonus Action), dismiss |
 | Tiny Hut | | 8 hours, or until the caster is at another location or casts it again | dismiss |
 | Magnificent Mansion | | 24 hours | dismiss |
 | Rope Trick | | 1 hour | dismiss |
 | Demiplane | the surface, and a new room or an earlier one | 1 hour; the rooms stay | dismiss |
 | Passwall | the surface and the size | 1 hour | dismiss |
-| Mirage Arcane | the terrain and the illusion | 10 days | dismiss |
+| Mirage Arcane | the terrain and the illusion | 10 days | dismiss; in a fight, [who the terrain slows or stops](#the-ground-of-a-mirage-arcane) (no action) |
 | Arcane Lock | the object, who can open it, the password | until dispelled | |
 | Sequester | the target, and what ends it | until dispelled | |
 | Secret Chest | what goes in, from the inventory or besides | until dispelled; from day 61, 5 percent more each day | recall, send away (Magic action) |
@@ -1578,12 +1616,37 @@ How it works:
 
 Limits:
 
-- Nobody can ride the Phantom Steed in a fight.
+- Only its caster rides the [Phantom Steed](summons.md#phantom-steed-1931) in a fight. The
+  storyteller says how far it carries someone in an hour (13 miles) and that its gear vanishes when
+  it is carried more than 10 feet away.
 - A Secret Chest takes a whole stack, or nothing of it. Coins, what is worn, held, loaded
   or attuned, and single things out of a Backpack can't go in; a Backpack goes with all
   that is in it. The chest and its replica stay listed in the inventory.
 - The day a Secret Chest ends is rolled at the casting and kept secret. The player
   learns of it on reaching for the chest.
+
+### The ground of a Mirage Arcane
+
+Outside a fight the storyteller plays the terrain of a [Mirage Arcane](#story-spells). In a
+fight at the location where it was cast, its caster can use
+`mirage-arcane:how-they-walk` on their turn, which takes no action. The storyteller answers
+three questions (`stats.srd521_mirage_ruling`, valid for that turn):
+
+- who is on ground that is Difficult Terrain in the illusion;
+- who is on ground that is really Difficult Terrain, such as ice or undergrowth, and is
+  clear in the illusion;
+- who is on the other side of something that nobody can cross on foot, such as a wall or a
+  crevasse.
+
+Until the storyteller is asked again, steps cost the player and the foes what that ground
+costs, and nobody on foot gets nearer to a creature on the other side. Truesight changes
+none of this, because the terrain can be felt. When the spell ends, the ground is what it
+really is.
+
+Limits: who is where stays as it was said, also after somebody has moved. Only walking is
+stopped: attacks, sight and spells cross what is in the way. Difficult Terrain that a
+spell made in a zone stays as it is. Code: `mirage.go` in `internal/combat` and
+`mirage_arcane.go` in `internal/game` and `internal/engine`.
 
 ### Travel spells
 

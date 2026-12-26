@@ -46,8 +46,6 @@ const (
 	CohortRitualPrefix = "ritual-"
 	CohortSense        = "sense"
 	CohortEnd          = "end"
-	// CohortBreak is Dispel Evil and Good's Break Enchantment function.
-	CohortBreak = "break-enchantment"
 	// RestoreHPMaximum is Greater Restoration ending one reduction to a Hit
 	// Point maximum.
 	RestoreHPMaximum = "hit-point-maximum"
@@ -264,7 +262,9 @@ func (s CohortSpell) Choices() []SpellChoice {
 		}
 		out = append(out, SpellChoice{CohortSense, "Sense again while concentrating (no cost)", true})
 	case DispelEvilAndGoodSpell:
-		out = append(out, SpellChoice{CohortBreak, "Break Enchantment: end the Charmed and Frightened conditions a Celestial, Elemental, Fey, Fiend or Undead gave a creature you touch (Magic action; ends the spell)", true})
+		out = append(out,
+			SpellChoice{CohortBreak, "Break Enchantment: no Celestial, Elemental, Fey, Fiend or Undead possesses a creature you touch any longer, or has it Charmed or Frightened (Magic action; ends the spell)", true},
+			SpellChoice{CohortDismiss, "Dismissal: send a Celestial, Elemental, Fey, Fiend or Undead within 5 feet back to its home plane, unless it succeeds on a Charisma save (Magic action; ends the spell)", true})
 	case GeasSpell:
 		out = append(out, SpellChoice{GeasDisobeyed, "Resolve a declared act against your Geas (no action; 5d10 Psychic damage, once a day)", true})
 	case WardingBondSpell:
@@ -291,7 +291,7 @@ func (s CohortSpell) Choices() []SpellChoice {
 	case PowerWordHealSpell:
 		out = append(out, SpellChoice{ID: PowerWordHealStand, Label: "Also let a Prone target spend its Reaction to stand up (encounter only)"})
 	case GreaterRestoration:
-		out = append(out, SpellChoice{ID: ConditionCharmed, Label: "The Charmed condition"}, SpellChoice{ID: ConditionPetrified, Label: "The Petrified condition"}, SpellChoice{ID: GreaterRestorationExhaustion, Label: "One Exhaustion level"}, SpellChoice{ID: RestoreHPMaximum, Label: "One reduction to the Hit Point maximum"}, SpellChoice{ID: GreaterRestorationCurse, Label: "One curse, or an Attunement to a cursed magic item"}, SpellChoice{ID: GreaterRestorationAbility, Label: "Every reduction to one ability score"}, SpellChoice{ID: GreaterRestorationMemory, Label: "What Modify Memory changed"})
+		out = append(out, SpellChoice{ID: ConditionCharmed, Label: "The Charmed condition"}, SpellChoice{ID: ConditionPetrified, Label: "The Petrified condition"}, SpellChoice{ID: GreaterRestorationExhaustion, Label: "One Exhaustion level"}, SpellChoice{ID: RestoreHPMaximum, Label: "One reduction to the Hit Point maximum"}, SpellChoice{ID: GreaterRestorationCurse, Label: "One curse, or an Attunement to a cursed magic item"}, SpellChoice{ID: GreaterRestorationAbility, Label: "Every reduction to one ability score"}, SpellChoice{ID: GreaterRestorationMemory, Label: "What Modify Memory changed"}, SpellChoice{ID: GreaterRestorationMind, Label: "A Befuddlement"})
 	case GuidanceSpell:
 		skills := make([]string, 0, len(skillAbilities))
 		for skill := range skillAbilities {
@@ -406,7 +406,7 @@ func FollowUp(choice string) bool {
 	_, alterSelfChange := AlterSelfChange(choice)
 	_, eyebiteRetarget := EyebiteRetargetChoice(choice)
 	_, elementals := ElementalStrike(choice)
-	return elementals || choice == TeleportCircleStudy || choice == GeasDisobeyed || alterSelfChange || MovesArea(choice) || choice == NextTurn || GlobeUse(choice) || choice == DancingLightsMove || choice == MageHandControl || choice == HallucinatoryWitness || choice == ScryingObserve || ClairvoyanceFollowUp(choice) || choice == ArcaneEyeMove || eyebiteRetarget || choice == ArcaneSwordRepeat || choice == ProgrammedIllusionTrigger || choice == ProgrammedIllusionStatus || choice == ScriptDismiss || choice == MagicMouthTrigger || MisleadFollowUp(choice) || choice == SilentImageMove || choice == MajorImageMove || GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == CohortProbeThoughts || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortSteedBonus || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || choice == CohortBreak || ConjuredChoice(choice) || DominateOrder(choice) || Compels(choice) || MeldChoice(choice) || choice == MessengerJourney || PlantTerrainChoice(choice) || BeadChoice(choice) || HandLater(choice) || StoryUse(choice)
+	return elementals || choice == TeleportCircleStudy || choice == GeasDisobeyed || alterSelfChange || MovesArea(choice) || choice == NextTurn || GlobeUse(choice) || choice == DancingLightsMove || choice == MageHandControl || choice == HallucinatoryWitness || choice == ScryingObserve || ClairvoyanceFollowUp(choice) || choice == ArcaneEyeMove || eyebiteRetarget || choice == ArcaneSwordRepeat || choice == ProgrammedIllusionTrigger || choice == ProgrammedIllusionStatus || choice == ScriptDismiss || choice == MagicMouthTrigger || MisleadFollowUp(choice) || choice == SilentImageMove || choice == MajorImageMove || GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == CohortProbeThoughts || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortSteedBonus || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || DispelEvilUse(choice) || ConjuredChoice(choice) || DominateOrder(choice) || Compels(choice) || MeldChoice(choice) || choice == MessengerJourney || PlantTerrainChoice(choice) || BeadChoice(choice) || HandLater(choice) || StoryUse(choice)
 }
 
 // SpellCohortFixture stores the isolated caster's entitlement, its entitled
@@ -679,7 +679,7 @@ func validCohortConcentration(c *Concentration) bool {
 		return c.Choice == "" && len(c.RecipientIDs) >= 1 && len(c.RecipientIDs) <= PassWithoutTraceMaxTargets
 	case BeaconOfHopeSpell, HolyAuraSpell:
 		return c.Choice == "" && len(c.RecipientIDs) >= 1
-	case MisleadSpell:
+	case MisleadSpell, MindSpikeSpell:
 		return c.Choice == "" && len(c.RecipientIDs) <= 1
 	case InvisibilitySpell, GreaterInvisibilitySpell, FlySpell, GaseousFormSpell, SpiderClimbSpell:
 		return c.Choice == "" && len(c.RecipientIDs) >= 1 && len(c.RecipientIDs) <= BuffTargets(c.Spell, 9)
@@ -1037,7 +1037,7 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 		if slot != 0 {
 			return nil, fmt.Errorf("no slot is spent")
 		}
-		if (choice == ScryingObserve || ClairvoyanceFollowUp(choice) || choice == ArcaneEyeMove || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == CohortProbeThoughts || choice == CohortBreak) && (c.Concentration == nil || c.Concentration.Spell != spell.ID || c.Concentration.ExpiresAt <= now) {
+		if (choice == ScryingObserve || ClairvoyanceFollowUp(choice) || choice == ArcaneEyeMove || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == CohortProbeThoughts || DispelEvilUse(choice)) && (c.Concentration == nil || c.Concentration.Spell != spell.ID || c.Concentration.ExpiresAt <= now) {
 			return nil, fmt.Errorf("%s concentration required", spell.Label)
 		}
 		if spell.ID == EyebiteSpell && !f.Eyebite.Live(c.Concentration, now) {
@@ -1270,7 +1270,7 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 	if spell.Concentrates(slot) {
 		c.Concentration = &Concentration{ID: actionID, Spell: spell.ID, StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + spell.ConcentrationFor(slot)}
 		// Extended Spell doubles the duration, to 24 hours at most.
-		if spell.ID == GreaterInvisibilitySpell || spell.ID == StoneskinSpell || spell.ID == SummonDragonSpell || spell.ID == EyebiteSpell || spell.ID == FlamingSphereSpell || spell.ID == PolymorphSpell || spell.ID == ShieldOfFaithSpell {
+		if spell.ID == GreaterInvisibilitySpell || spell.ID == StoneskinSpell || spell.ID == SummonDragonSpell || spell.ID == EyebiteSpell || spell.ID == FlamingSphereSpell || spell.ID == PolymorphSpell || spell.ID == ShieldOfFaithSpell || spell.ID == MindSpikeSpell {
 			c.Concentration.CastSlotLevel = r.SlotLevel
 		}
 		if HasMetamagic(picks, "extended-spell") {
