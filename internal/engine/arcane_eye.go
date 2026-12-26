@@ -45,7 +45,7 @@ func (e *Engine) SetArcaneEyeRuling(ctx context.Context, campaign, owner, actor 
 	if err != nil {
 		return err
 	}
-	turn, err := game.DragonRulingTurn(ctx, tx, campaign)
+	turn, err := game.CampaignTurn(ctx, tx, campaign)
 	if err != nil {
 		return err
 	}

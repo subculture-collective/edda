@@ -35,6 +35,12 @@ func GlibnessChoices(stats []byte, now, turn int) []srd521.SpellChoice {
 	}
 	return out
 }
+
+// CampaignTurn is the number of the campaign's latest turn.
+func CampaignTurn(ctx context.Context, db statedb.DBTX, campaign uuid.UUID) (int, error) {
+	return readGlibnessTurn(ctx, db, campaign)
+}
+
 func readGlibnessTurn(ctx context.Context, db statedb.DBTX, campaign uuid.UUID) (int, error) {
 	var turn int
 	err := db.QueryRow(ctx, "SELECT COALESCE(MAX(turn_number),0) FROM session_logs WHERE campaign_id=$1", campaign).Scan(&turn)

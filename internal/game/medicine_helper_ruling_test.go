@@ -6,9 +6,7 @@ import (
 )
 
 func TestMedicineRejectsSummonedHelpers(t *testing.T) {
-	for _, key := range []string{srd521.SummonDragonNPCKey, srd521.SummonKey} {
-		if medicineHelperConscious([]byte(`{"` + key + `":{}}`)) {
-			t.Fatalf("allowed %s", key)
-		}
+	if medicineHelperConscious([]byte(`{"` + srd521.SummonKey + `":{}}`)) {
+		t.Fatal("allowed a summoned creature")
 	}
 }

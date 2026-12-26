@@ -184,8 +184,6 @@ func registerAPIRoutes(logger logging.Logger, r chi.Router, campaignH *handlers.
 						campaign.Put("/character/magic-mouth", handlers.AnyRulesWrite, actionH.SetMagicMouthRuling)
 						campaign.Put("/character/magic-mouth-trigger", handlers.AnyRulesWrite, actionH.SetMagicMouthObservation)
 						campaign.Put("/character/minor-illusion", handlers.AnyRulesWrite, actionH.SetMinorIllusionRuling)
-						campaign.Put("/character/dragon-scene", handlers.AnyRulesWrite, actionH.DragonScene)
-						campaign.Put("/character/summon-dragon", handlers.AnyRulesWrite, actionH.SummonDragonPlacement)
 						campaign.Put("/character/programmed-illusion", handlers.AnyRulesWrite, actionH.ProgrammedIllusionRuling)
 						campaign.Put("/character/major-image", handlers.AnyRulesWrite, actionH.SetMajorImageRuling)
 						campaign.Put("/character/major-image-move", handlers.AnyRulesWrite, actionH.SetMajorImageMoveRuling)

@@ -17,14 +17,12 @@ import (
 
 // FoeFacts are one foe's declared facts while another foe is the focus.
 type FoeFacts struct {
-	Dragon      *srd521.DraconicManifest `json:"dragon,omitempty"`
-	DragonOrder *DragonOrder             `json:"dragon_order,omitempty"`
-	Horse       *HorseFacts              `json:"riding_horse,omitempty"`
-	Space       *Space                   `json:"space,omitempty"`
-	Bandit      *srd521.BanditProfile    `json:"bandit,omitempty"`
-	Beast       *srd521.BeastProfile     `json:"beast,omitempty"`
-	Foe         *srd521.FoeStatBlock     `json:"foe,omitempty"`
-	Tactic      string                   `json:"tactic,omitempty"`
+	Horse  *HorseFacts           `json:"riding_horse,omitempty"`
+	Space  *Space                `json:"space,omitempty"`
+	Bandit *srd521.BanditProfile `json:"bandit,omitempty"`
+	Beast  *srd521.BeastProfile  `json:"beast,omitempty"`
+	Foe    *srd521.FoeStatBlock  `json:"foe,omitempty"`
+	Tactic string                `json:"tactic,omitempty"`
 	// Summon is a summoned ally's bond and stat block (docs/summons.md).
 	Summon *srd521.Summon `json:"summon,omitempty"`
 }

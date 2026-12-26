@@ -268,30 +268,10 @@ func LockCampaignForClock(ctx context.Context, database DBTX, campaignID uuid.UU
 	return nil
 }
 
-// ExpireDraconicManifestations removes the exact source creature from play
-// when the authoritative clock, that cast's Concentration, or a one-minute
-// Dragon Companion record ends. It leaves the action's NPC identity available
-// for old receipts, not as a live target.
-func ExpireDraconicManifestations(ctx context.Context, database DBTX, campaign uuid.UUID) error {
+// ExpireDragonCompanions drops the record of every Summon Dragon that a Dragon Companion cast
+// without Concentration and whose minute is over (srd521.DragonCompanion).
+func ExpireDragonCompanions(ctx context.Context, database DBTX, campaign uuid.UUID) error {
 	_, err := database.Exec(ctx, `WITH clock AS (
- SELECT COALESCE((SELECT (t.day-1)::bigint*86400+t.hour*3600+t.minute*60+t.second FROM campaign_time t WHERE t.campaign_id=$1),28800) AS seconds
- )
- UPDATE npcs n SET alive=false,hp=0,location_id=NULL,properties=n.properties-'srd521_death',updated_at=clock_timestamp()
- FROM clock
- WHERE n.campaign_id=$1 AND (n.alive OR n.location_id IS NOT NULL) AND n.properties ? 'srd521_draconic_spirit' AND (
- n.hp<=0 OR
- n.properties#>'{srd521_draconic_spirit,expires_at}' <= to_jsonb(clock.seconds) OR NOT EXISTS (
- SELECT 1 FROM player_characters p WHERE p.campaign_id=n.campaign_id AND p.id::text=n.properties#>>'{srd521_draconic_spirit,caster_id}' AND p.hp>0 AND p.status='active'
- AND (
-   (p.stats#>>'{srd521,casting,concentration,id}'=n.properties#>>'{srd521_draconic_spirit,cast_id}' AND p.stats#>>'{srd521,casting,concentration,spell}'='summon-dragon')
-   OR (n.properties#>>'{srd521_draconic_spirit,non_concentrating}'='true' AND p.stats->'srd521_dragon_companions'->(n.properties#>>'{srd521_draconic_spirit,cast_id}')=n.properties->'srd521_draconic_spirit')
-  )))`, ToPgUUID(campaign))
-	if err != nil {
-		return err
-	}
-	// Keep only live, non-concentrating companion records. Each object value
-	// is independently authenticated against the NPC and receipt before use.
-	_, err = database.Exec(ctx, `WITH clock AS (
  SELECT COALESCE((SELECT (t.day-1)::bigint*86400+t.hour*3600+t.minute*60+t.second FROM campaign_time t WHERE t.campaign_id=$1),28800) AS seconds
  ), due AS (
  SELECT p.id FROM player_characters p CROSS JOIN clock
@@ -310,7 +290,7 @@ func ExpireDraconicManifestations(ctx context.Context, database DBTX, campaign u
 }
 
 // GoneSummon is a creature that its spell no longer keeps: an object that Animate Objects
-// no longer animates, a giant insect, or a Phantom Steed. Damage is what was left when an
+// no longer animates, a giant insect, a Draconic Spirit, or a Phantom Steed. Damage is what was left when an
 // object dropped to 0 Hit Points: it carries over to the object. FadesAt is not 0 for a
 // steed that is still there: it starts to fade, and is gone at that campaign second.
 type GoneSummon struct {
@@ -355,19 +335,22 @@ RETURNING n.id, n.name, 'phantom-steed', 0, (n.properties#>>'{srd521_summon,cont
 )
 
 // settleFleetingSQL turns the objects Animate Objects animated back into ordinary ones, and
-// takes giant insects away: those at 0 Hit Points, and all of a cast whose time or
-// Concentration is over. A Phantom Steed has no Concentration to keep it. The row stays, out of every scene, so old receipts can
-// name it; srd521_reverted_object marks it (srd521.RevertedObjectKey), and no
-// character list shows it again.
+// takes giant insects and Draconic Spirits away: those at 0 Hit Points, and all of a cast
+// whose time or Concentration is over. A Phantom Steed has no Concentration to keep it, nor
+// has a spirit that a Dragon Companion called for a minute: its caster's record keeps that
+// one. The row stays, out of every scene, so old receipts can name it;
+// srd521_reverted_object marks it (srd521.RevertedObjectKey), and no character list shows it
+// again.
 const settleFleetingSQL = `
 WITH due AS (
   SELECT n.id, n.properties#>>'{srd521_summon,source}' AS source FROM npcs n
-  WHERE n.campaign_id = $1 AND n.properties#>>'{srd521_summon,source}' IN ('animate-objects', 'giant-insect', 'phantom-steed') AND (
+  WHERE n.campaign_id = $1 AND n.properties#>>'{srd521_summon,source}' IN ('animate-objects', 'giant-insect', 'phantom-steed', 'summon-dragon') AND (
     NOT n.alive OR n.hp <= 0 OR (n.properties#>>'{srd521_summon,controlled_until}')::bigint <= $2
     OR n.properties#>>'{srd521_summon,source}' <> 'phantom-steed' AND NOT EXISTS (
       SELECT 1 FROM player_characters p
       WHERE p.campaign_id = n.campaign_id AND p.id::text = n.properties#>>'{srd521_summon,caster_id}' AND p.status = 'active' AND p.hp > 0
-        AND p.stats#>>'{srd521,casting,concentration,id}' = n.properties#>>'{srd521_summon,cast_id}'))
+        AND CASE WHEN n.properties->'srd521_summon' ? 'brief' THEN p.stats->'srd521_dragon_companions' ? (n.properties#>>'{srd521_summon,cast_id}')
+                 ELSE p.stats#>>'{srd521,casting,concentration,id}' = n.properties#>>'{srd521_summon,cast_id}' END))
   ORDER BY n.id FOR UPDATE
 )
 UPDATE npcs n
@@ -379,7 +362,7 @@ WHERE n.id = d.id AND n.campaign_id = $1
 RETURNING n.id, n.name, d.source, COALESCE((n.properties#>>'{srd521_reverted_object,damage}')::int, 0), 0
 `
 
-// SettleFleeting ends Animate Objects, Giant Insect and Phantom Steed on every creature they
+// SettleFleeting ends Animate Objects, Giant Insect, Summon Dragon and Phantom Steed on every creature they
 // no longer keep at campaign second now, and returns them by name. A steed fades first.
 func SettleFleeting(ctx context.Context, database DBTX, campaignID uuid.UUID, now int) ([]GoneSummon, error) {
 	if _, err := database.Exec(ctx, endHurtSteedsSQL, ToPgUUID(campaignID)); err != nil {
@@ -418,7 +401,7 @@ func ExpireCastingEffects(ctx context.Context, database DBTX, campaign uuid.UUID
 	if _, err := SettleQuelled(ctx, database, campaign); err != nil {
 		return err
 	}
-	if err := ExpireDraconicManifestations(ctx, database, campaign); err != nil {
+	if err := ExpireDragonCompanions(ctx, database, campaign); err != nil {
 		return err
 	}
 	var now int

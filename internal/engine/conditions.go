@@ -193,13 +193,6 @@ func ApplyConditionInstance(ctx context.Context, tx pgx.Tx, campaignID, creature
 	if !player {
 		facts, _ := encounter.FactsOf(creatureID)
 		immunities = game.MartialTarget{Bandit: facts.Bandit, Beast: facts.Beast, Foe: facts.Foe}.ConditionImmunities()
-		if actor != nil && actor.Foe != nil && actor.Foe.Dragon != nil {
-			stat, recordErr := actor.Foe.Dragon.Record()
-			if recordErr != nil {
-				return nil, ErrActionRefresh
-			}
-			immunities = stat.ConditionImmunities
-		}
 		if facts.Foe == nil && facts.Summon != nil {
 			stat, recordErr := facts.Summon.Record()
 			if recordErr != nil {

@@ -574,7 +574,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			return nil, err
 		}
 	case spell.ID == srd521.SummonDragonSpell:
-		if err := confirmSummonDragon(ctx, tx, campaignID, pc, plan, first, request, r, sheet); err != nil {
+		if err := confirmSummonDragon(ctx, tx, campaignID, pc, plan, sheet, encounter, request, r); err != nil {
 			return nil, err
 		}
 	case spell.ID == srd521.KnockSpell:

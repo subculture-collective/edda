@@ -66,6 +66,8 @@ func SpentScene(spell, choice string) string {
 		return objectsRulingKey
 	case srd521.GiantInsectSpell:
 		return insectSpaceKey
+	case srd521.SummonDragonSpell:
+		return dragonSpaceKey
 	case srd521.DelayedBlastSpell:
 		if choice == srd521.BeadTouch {
 			return beadTouchKey
@@ -244,6 +246,8 @@ func (b *sceneBuilder) spellForm(s SceneSubject, spell srd521.CohortSpell) (*Sce
 		return b.objects(), nil
 	case spell.ID == srd521.GiantInsectSpell:
 		return b.insectSpace(), nil
+	case spell.ID == srd521.SummonDragonSpell:
+		return b.dragonSpace(), nil
 	case spell.ID == srd521.GeasSpell && s.Choice != srd521.GeasDisobeyed:
 		return b.geas()
 	case srd521.HeldAsks(spell.ID, s.Choice):

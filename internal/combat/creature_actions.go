@@ -195,7 +195,7 @@ func (e *Encounter) WakePlayer() bool {
 // canWake reports a declared ally that can take an action to wake another
 // creature. A summoned creature only follows its caster's commands.
 func canWake(a EncounterActor) bool {
-	return a.Ally && a.HP > 0 && !a.IsIncapacitated() && !a.CantTakeActions() && !a.IsDragonSpirit() && a.Foe != nil && a.Foe.Summon == nil
+	return a.Ally && a.HP > 0 && !a.IsIncapacitated() && !a.CantTakeActions() && a.Foe != nil && a.Foe.Summon == nil
 }
 
 // WakeByAlly has the active ally, ruled within 5 feet, take its action to wake

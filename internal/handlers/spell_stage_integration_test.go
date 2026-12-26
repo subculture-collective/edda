@@ -123,7 +123,7 @@ func stagedSpells() map[string]spellStage {
 			f.must(e.SetCircleTeleport(f.t.Context(), f.campaign, testUserID, f.actor, srd521.CircleRuling{Placement: &srd521.CirclePlacement{Scene: f.location(), Plane: "material", Distance: 10, Radius: 5, Ground: true, Destination: north}}))
 		}},
 		srd521.SummonDragonSpell: {"summon-dragon:cold-fire", 5, func(f *featureTable) {
-			f.must(f.featureEngine().SetSummonDragonPlacement(f.t.Context(), f.campaign, testUserID, f.actor, srd521.DragonPlacement{SceneCube: srd521.SceneCube{Location: f.location(), Point: uuid.New(), Corner: []int{5, 10, 15}, Side: 10}, Distance: feet(60), ClearPath: &yes, Visible: &yes, Unoccupied: &yes}))
+			f.dragonSpace(60)
 		}},
 		srd521.ArcaneEyeSpell: {"arcane-eye", 4, func(f *featureTable) {
 			f.must(f.featureEngine().SetArcaneEyeRuling(f.t.Context(), f.campaign, testUserID, f.actor, srd521.ArcaneEyeRuling{Location: f.location(), DistanceFeet: feet(30), SightFeet: feet(30), Visible: true, Light: "dark", Obscurement: "none", Observation: "a sealed vault"}))

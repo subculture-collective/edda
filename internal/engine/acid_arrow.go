@@ -85,7 +85,6 @@ type creatureDamageTarget struct {
 	resistances []srd521.ResistanceSource
 	foe         *srd521.FoeStatBlock
 	block       *srd521.Monster
-	dragon      *srd521.DraconicManifest
 	summon      *srd521.Summon
 	// resting says a knocked-out creature's Short Rest is running.
 	resting bool
@@ -97,8 +96,8 @@ type creatureDamageTarget struct {
 func readCreatureDamageTarget(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.UUID, encounter *combat.Encounter) (*creatureDamageTarget, error) {
 	var hp int
 	var resting bool
-	var stored, target, coatingRaw, dragonRaw, summonRaw, properties []byte
-	if err := tx.QueryRow(ctx, `SELECT COALESCE(hp,0),properties->'srd521_resistances',properties->'srd521_target',properties->'srd521_oil_coating',properties->'srd521_draconic_spirit',properties->'`+srd521.SummonKey+`',COALESCE(properties#>>'{`+srd521.KnockOutKey+`,rest}'='`+srd521.KnockOutResting+`',false),properties FROM npcs WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, creatureID, campaignID).Scan(&hp, &stored, &target, &coatingRaw, &dragonRaw, &summonRaw, &resting, &properties); err != nil {
+	var stored, target, coatingRaw, summonRaw, properties []byte
+	if err := tx.QueryRow(ctx, `SELECT COALESCE(hp,0),properties->'srd521_resistances',properties->'srd521_target',properties->'srd521_oil_coating',properties->'`+srd521.SummonKey+`',COALESCE(properties#>>'{`+srd521.KnockOutKey+`,rest}'='`+srd521.KnockOutResting+`',false),properties FROM npcs WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, creatureID, campaignID).Scan(&hp, &stored, &target, &coatingRaw, &summonRaw, &resting, &properties); err != nil {
 		return nil, err
 	}
 	resistances, err := srd521.DecodeResistances(stored)
@@ -134,17 +133,17 @@ func readCreatureDamageTarget(ctx context.Context, tx pgx.Tx, campaignID, creatu
 			return nil, err
 		}
 	}
-	var dragon *srd521.DraconicManifest
-	if len(dragonRaw) > 0 && string(dragonRaw) != "null" {
-		var decoded srd521.DraconicManifest
-		if json.Unmarshal(dragonRaw, &decoded) != nil {
-			return nil, ErrActionRefresh
-		}
-		dragon = &decoded
-	}
 	summon, err := srd521.DecodeSummon(summonRaw)
 	if err != nil {
 		return nil, ErrActionRefresh
+	}
+	// A Draconic Spirit's Resistances count like a roster foe's.
+	if foe == nil && summon != nil && summon.Draconic() {
+		m, err := summon.Record()
+		if err != nil {
+			return nil, ErrActionRefresh
+		}
+		block = &m
 	}
 	shape := game.CreatureShape(properties)
 	if shape != nil {
@@ -154,7 +153,7 @@ func readCreatureDamageTarget(ctx context.Context, tx pgx.Tx, campaignID, creatu
 		}
 		foe, block, summon = nil, &form.Monster, nil
 	}
-	return &creatureDamageTarget{coatingRaw: coatingRaw, hp: hp, resistances: resistances, foe: foe, block: block, dragon: dragon, summon: summon, resting: resting, shape: shape}, nil
+	return &creatureDamageTarget{coatingRaw: coatingRaw, hp: hp, resistances: resistances, foe: foe, block: block, summon: summon, resting: resting, shape: shape}, nil
 }
 
 // mitigate is what one part of damage comes to after the creature's Resistances,
@@ -186,15 +185,6 @@ func (t *creatureDamageTarget) resist(ctx context.Context, tx pgx.Tx, campaignID
 	if t.block != nil {
 		var own []srd521.ResistanceSource
 		part.Amount, own = srd521.StatBlockDamage(*t.block, part.Type, part.Amount)
-		resistances = append(resistances, own...)
-	}
-	if t.dragon != nil {
-		stat, err := t.dragon.Record()
-		if err != nil {
-			return 0, nil, ErrActionRefresh
-		}
-		var own []srd521.ResistanceSource
-		part.Amount, own = srd521.StatBlockDamage(stat, part.Type, part.Amount)
 		resistances = append(resistances, own...)
 	}
 	// Any other summoned creature has its own Immunities and Vulnerabilities too.

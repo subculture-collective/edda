@@ -307,7 +307,7 @@ func hasOwnFacts(raw []byte) bool {
 	if json.Unmarshal(raw, &props) != nil {
 		return true
 	}
-	return slices.ContainsFunc([]string{spellTargetKey, "srd521_target", srd521.SummonKey, "srd521_draconic_spirit"}, func(key string) bool { return len(props[key]) > 0 })
+	return slices.ContainsFunc([]string{spellTargetKey, "srd521_target", srd521.SummonKey}, func(key string) bool { return len(props[key]) > 0 })
 }
 
 // sceneBlock is the stat block with this slug.

@@ -698,6 +698,9 @@ func validCohortConcentration(c *Concentration) bool {
 	case PolymorphSpell:
 		_, err := BeastFormRecord(c.Choice)
 		return err == nil && len(c.RecipientIDs) == 1
+	case SummonDragonSpell:
+		cast, ok := ParseDragonCast(c.Choice)
+		return ok && !cast.Brief && len(c.RecipientIDs) == 0
 	case ProtectionFromEvilAndGoodSpell, ResilientSphereSpell:
 		return c.Choice == "" && len(c.RecipientIDs) == 1
 	}
@@ -1304,7 +1307,7 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 	if spell.Concentrates(slot) {
 		c.Concentration = &Concentration{ID: actionID, Spell: spell.ID, StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + spell.ConcentrationFor(slot)}
 		// Extended Spell doubles the duration, to 24 hours at most.
-		if spell.ID == GreaterInvisibilitySpell || spell.ID == StoneskinSpell || spell.ID == SummonDragonSpell || spell.ID == EyebiteSpell || spell.ID == FlamingSphereSpell || spell.ID == PolymorphSpell || spell.ID == ShieldOfFaithSpell || spell.ID == MindSpikeSpell {
+		if spell.ID == GreaterInvisibilitySpell || spell.ID == StoneskinSpell || spell.ID == EyebiteSpell || spell.ID == FlamingSphereSpell || spell.ID == PolymorphSpell || spell.ID == ShieldOfFaithSpell || spell.ID == MindSpikeSpell {
 			c.Concentration.CastSlotLevel = r.SlotLevel
 		}
 		if HasMetamagic(picks, "extended-spell") {
@@ -1314,7 +1317,7 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 		if spell.ID == ConjureMinorElementalsSpell {
 			c.Concentration.Choice = strconv.Itoa(slot)
 		}
-		if spell.ID == GuidanceSpell || spell.ID == ResistanceSpell || spell.ID == EnhanceAbilitySpell || spell.ID == ProtectionFromEnergySpell || spell.ID == HexSpell || spell.ID == EnlargeReduceSpell || spell.ID == DragonsBreathSpell || spell.ID == AlterSelfSpell || spell.ID == ConjureElementalSpell || spell.ID == PolymorphSpell {
+		if spell.ID == GuidanceSpell || spell.ID == ResistanceSpell || spell.ID == EnhanceAbilitySpell || spell.ID == ProtectionFromEnergySpell || spell.ID == HexSpell || spell.ID == EnlargeReduceSpell || spell.ID == DragonsBreathSpell || spell.ID == AlterSelfSpell || spell.ID == ConjureElementalSpell || spell.ID == PolymorphSpell || spell.ID == SummonDragonSpell {
 			c.Concentration.Choice = choice
 		}
 		if item != nil {

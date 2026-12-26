@@ -3,9 +3,10 @@ package engine
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
+	"strings"
 
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
@@ -13,93 +14,133 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-func (e *Engine) SetSummonDragonPlacement(ctx context.Context, campaign, owner, actor uuid.UUID, p srd521.DragonPlacement) error {
-	tx, done, err := e.beginRuling(ctx, campaign, owner)
-	if err != nil {
-		return err
-	}
-	defer done()
-	_, pc, err := game.ReadActionSnapshot(ctx, tx, campaign, actor, owner, true)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrRulingNotFound
-	}
-	if err != nil {
-		return err
-	}
-	if pc.Status != "active" || pc.HP <= 0 || pc.CurrentLocationID == nil || p.Location != *pc.CurrentLocationID {
-		return ErrRulingNotFound
-	}
-	if err := mayRule(ctx, tx, pc, srd521.SummonDragonSpell); err != nil {
-		return err
-	}
-	if !p.Valid() {
-		return RulingRefusal{Reason: "Declare a current visible, clear, unoccupied Large footprint within 60 feet."}
-	}
-	now, err := game.ReadSpellClock(ctx, tx, campaign)
-	if err != nil {
-		return err
-	}
-	turn, err := game.DragonRulingTurn(ctx, tx, campaign)
-	if err != nil {
-		return err
-	}
-	if err = saveSummonDragonDraft(ctx, tx, campaign, actor, game.DragonPlacementDraft{Placement: p, At: now, Turn: turn}); err != nil {
-		return err
-	}
-	return tx.Commit(ctx)
-}
-
-func saveSummonDragonDraft(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, d game.DragonPlacementDraft) error {
-	raw, err := json.Marshal(d)
-	if err != nil {
-		return err
-	}
-	return guarded(ctx, tx, `UPDATE player_characters SET stats=jsonb_set(stats,ARRAY[$3::text],$4::jsonb),updated_at=clock_timestamp() WHERE campaign_id=$1 AND id=$2`, campaign, actor, srd521.SummonDragonPlacementKey, raw)
-}
-
-func confirmSummonDragon(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, p *game.CohortPlan, t game.CohortTarget, req PreparedAction, r *srd521.CohortCastReceipt, sheet *srd521.CharacterSheet) error {
-	d := p.SummonDragon
-	dragon, valid := srd521.ParseDragonCast(r.Choice)
-	if d == nil || !d.Placement.Valid() || pc.CurrentLocationID == nil || d.Placement.Location != *pc.CurrentLocationID || t.ID != d.Placement.Point || t.Kind != "summon-dragon-space" || !valid || d.At != r.TimeBefore {
+// confirmSummonDragon calls the Draconic Spirit (docs/summons.md): an NPC row with the
+// caster's bond, which joins an active encounter right after the caster. The space it appears
+// in was read again under lock.
+func confirmSummonDragon(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, sheet *srd521.CharacterSheet, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt) error {
+	space := game.ReadDragonSpace(pc.Stats, pc.CurrentLocationID)
+	cast, ok := srd521.ParseDragonCast(plan.Choice)
+	if sheet.Spellcasting == nil || !ok || space == nil || !space.CanAppear(plan.Spell.RangeFeet) {
 		return ErrActionRefresh
 	}
-	if p.Spell.Costly && (p.Material == nil || p.Material.ValueGP < 500 || p.Material.Quantity < 1) {
-		return ErrActionRefresh
-	}
-	expires := r.TimeAfter + srd521.DragonCompanionSeconds
-	if !dragon.Brief {
-		if r.After == nil || r.After.ID != req.ActionID.String() || r.After.Spell != srd521.SummonDragonSpell || r.After.StartedAt != r.TimeAfter || r.After.CastSlotLevel != r.SlotLevel {
+	until := r.TimeAfter + srd521.DragonCompanionSeconds
+	if !cast.Brief {
+		if r.After == nil || r.After.ID != request.ActionID.String() {
 			return ErrActionRefresh
 		}
-		expires = r.After.ExpiresAt
+		until = r.After.ExpiresAt
 	}
-	m := srd521.DraconicManifest{
-		Cast: req.ActionID, Caster: pc.ID, Placement: d.Placement, Slot: r.SlotLevel,
-		StartedAt: r.TimeAfter, ExpiresAt: expires, NonConcentrating: dragon.Brief,
-		PB: sheet.Proficiency.Value, Resistance: dragon.Resistance, Breath: dragon.Breath,
-		AttackBonus: srd521.SpellAttackModifier(sheet).Value, SaveDC: srd521.SpellSaveDC(sheet),
-	}
-	stat, err := m.Record()
+	by := srd521.SpiritCaster{ID: pc.ID.String(), Cast: request.ActionID.String(), Slot: r.SlotLevel,
+		AttackBonus: srd521.SpellAttackModifier(sheet).Value, SaveDC: srd521.SpellSaveDC(sheet), ProficiencyBonus: sheet.Proficiency.Value}
+	summon, m, err := srd521.NewDraconicSpirit(cast, by, until)
 	if err != nil {
 		return ErrActionRefresh
 	}
-	raw, err := json.Marshal(m)
-	if err != nil {
-		return err
-	}
-	if dragon.Brief {
-		// Keep the duration source separate from any ongoing concentration.
-		if err := guarded(ctx, tx, `UPDATE player_characters SET stats=jsonb_set(stats, ARRAY[$3::text],
-			COALESCE(stats->$3,'{}'::jsonb) || jsonb_build_object($4::text,$5::jsonb)), updated_at=clock_timestamp()
-			WHERE campaign_id=$1 AND id=$2`, campaign, pc.ID, srd521.DragonCompanionsKey, m.Cast.String(), raw); err != nil {
+	if cast.Brief {
+		if err := keepDragonCompanion(ctx, tx, campaignID, pc.ID, by.Cast, srd521.DragonCompanion{Choice: plan.Choice, ExpiresAt: until}); err != nil {
 			return err
 		}
 	}
-	var id uuid.UUID
-	if err = tx.QueryRow(ctx, `INSERT INTO npcs(campaign_id,name,hp,location_id,properties) VALUES($1,$2,$3,$4,jsonb_build_object($5::text,$6::jsonb)) RETURNING id`, campaign, "Draconic Spirit", stat.HP.Average, *pc.CurrentLocationID, srd521.SummonDragonNPCKey, raw).Scan(&id); err != nil {
+	name, hp := fmt.Sprintf("%s's Draconic Spirit", pc.Name), m.HP.Average
+	id, err := placeSummon(ctx, tx, campaignID, pc, name, hp, space.DistanceFeet, summon)
+	if err != nil {
 		return err
 	}
-	hp := stat.HP.Average
-	r.Results = append(r.Results, srd521.CohortResult{TargetID: id.String(), Target: "Draconic Spirit", Outcome: fmt.Sprintf("manifests here: Large Dragon, AC %d, %d Hit Points, proficiency +%d, Speed 30 ft., Fly 60 ft., Swim 30 ft. STR 19, DEX 14, CON 17, INT 10, WIS 14, CHA 14. It resists acid, cold, fire, lightning, and poison damage. You resist %s damage until the spell ends. Its Breath Weapon deals %s damage. It acts immediately after you on your initiative.", stat.AC, hp, stat.ProficiencyBonus, dragon.Resistance, dragon.Breath), HPAfter: &hp})
+	if err := logSummoned(ctx, tx, campaignID, "Summon Dragon", "A Draconic Spirit appears.", id); err != nil {
+		return err
+	}
+	if activeEncounter(encounter) {
+		encounter.JoinAlly(summonedActor(id, name, hp, m.Speeds["fly"], m.Sizes[0], space.DistanceFeet, summon))
+	}
+	r.Results = append(r.Results, srd521.CohortResult{TargetID: id.String(), Target: name, HPAfter: &hp,
+		Outcome: fmt.Sprintf("appears %d feet from you with AC %d and %d Hit Points; it fights on your side, takes its turn right after yours and follows your spoken orders. You have Resistance to %s damage until the spell ends", space.DistanceFeet, m.AC, hp, cast.Resistance)})
 	return nil
+}
+
+// keepDragonCompanion records a casting without Concentration in its caster's stats, where
+// its end and the caster's own Resistance are read.
+func keepDragonCompanion(ctx context.Context, tx pgx.Tx, campaignID, caster uuid.UUID, cast string, companion srd521.DragonCompanion) error {
+	raw, err := json.Marshal(companion)
+	if err != nil {
+		return err
+	}
+	return guarded(ctx, tx, `UPDATE player_characters SET stats=jsonb_set(stats,ARRAY[$3::text],COALESCE(stats->$3,'{}'::jsonb)||jsonb_build_object($4::text,$5::jsonb)),updated_at=clock_timestamp() WHERE campaign_id=$1 AND id=$2`,
+		campaignID, caster, srd521.DragonCompanionsKey, cast, raw)
+}
+
+// dragonOf is a Draconic Spirit's bond, or nil for any other creature.
+func dragonOf(a *combat.EncounterActor) *srd521.Summon {
+	if a == nil || a.Foe == nil || a.Foe.Summon == nil || !a.Foe.Summon.Draconic() {
+		return nil
+	}
+	return a.Foe.Summon
+}
+
+// dragonBreath is the Breath Weapon that a Draconic Spirit uses with its Multiattack, also
+// when no foe is in reach of a Rend. One damage roll stands for every foe in the Cone, and
+// each makes a Dexterity saving throw for half. It returns what its turn tells of it.
+func (r *emanationRun) dragonBreath(ctx context.Context, e *combat.Encounter, dragon *combat.EncounterActor) (string, error) {
+	s := dragonOf(dragon)
+	if s == nil || !activeEncounter(e) || dragon.HP <= 0 || dragon.IsIncapacitated() || !e.Budget.Action || e.Slowed(dragon.ID) || e.Budget.Dazed && e.Budget.Moved > 0 {
+		return "", nil
+	}
+	foes := e.Cone(dragon.ID, srd521.DraconicBreathFeet)
+	if len(foes) == 0 {
+		return "", nil
+	}
+	e.Budget.Action = false
+	caster, err := r.readAreaCaster(ctx, e)
+	if err != nil {
+		return "", err
+	}
+	roll, err := srd521.RollDraconicBreath(*s, r.dice)
+	if err != nil {
+		return "", ErrActionRefresh
+	}
+	told := []string{}
+	for _, id := range foes {
+		name := actorName(e, id)
+		saver, err := r.breathSaver(ctx, e, caster, id, s.SaveDC)
+		if err != nil {
+			return "", err
+		}
+		if saver == nil {
+			told = append(told, name+" needs a ruled Dexterity save")
+			continue
+		}
+		save, err := saver.Save.Roll(r.dice)
+		if err != nil {
+			return "", err
+		}
+		amount := roll.Total
+		if save.Success {
+			amount /= 2
+		}
+		h, err := damageAreaTarget(withoutKillTracking(ctx), r.tx, r.campaignID, id, false, []srd521.DamagePart{{Type: roll.Type, Amount: amount}}, srd521.SummonDragonSpell, e, r.dice)
+		if err != nil {
+			return "", err
+		}
+		told = append(told, fmt.Sprintf("%s %s%s and takes %d %s damage%s", name, saveWord(save.Success, "dexterity"), saver.from(), h.Taken, roll.Type, strings.TrimSuffix(h.Note, ".")))
+		if !activeEncounter(e) {
+			break
+		}
+	}
+	return fmt.Sprintf(" %s breathes %s in a %d-foot Cone (DC %d): %s.", dragon.Name, roll.Type, srd521.DraconicBreathFeet, s.SaveDC, strings.Join(told, "; ")), nil
+}
+
+// breathSaver is a foe's save against a Breath Weapon, or nil for a foe nobody ruled on. A
+// spirit's breath is no spell, so Magic Resistance doesn't help.
+func (r *emanationRun) breathSaver(ctx context.Context, e *combat.Encounter, caster *areaCaster, id uuid.UUID, dc int) (*areaSaver, error) {
+	facts, err := game.FightFacts(ctx, r.tx, r.campaignID, id, caster.ID, caster.Location, true, e)
+	if err != nil || facts == nil {
+		return nil, err
+	}
+	if facts.Defense != nil && facts.Defense.MagicResistance {
+		defense := *facts.Defense
+		defense.MagicResistance = false
+		own := *facts
+		own.Defense = &defense
+		facts = &own
+	}
+	return saverForFacts(ctx, r.tx, r.campaignID, caster.ID, id, "dexterity", "none", dc, e, facts)
 }

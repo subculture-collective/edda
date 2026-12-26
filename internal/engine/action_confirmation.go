@@ -551,9 +551,6 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		for _, companion := range slices.Backward(companions) {
 			encounter.JoinAlly(companion)
 		}
-		if prepared.Dragon != nil {
-			encounter.JoinAlly(*prepared.Dragon)
-		}
 		if err := materializePrismaticIndigo(ctx, tx, campaignID, encounter, dice); err != nil {
 			return nil, err
 		}
@@ -945,15 +942,6 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		tool, label = "srd_encounter", "Steady Aim"
 		narrative = "Steady Aim with a Bonus Action: your next attack roll this turn has Advantage, and your Speed is 0 until the end of this turn."
-	} else if request.Intent.Kind == combat.EncounterCommandDragon {
-		order := prepared.DragonOrder
-		if order == nil || encounter == nil || encounter.DragonSpirit() == nil || request.TargetID != uuid.Nil {
-			return nil, ErrActionRefresh
-		}
-		order.Action = request.ActionID
-		encounter.DragonSpirit().Foe.DragonOrder = order
-		tool, label = "srd_encounter", "Draconic Spirit command"
-		narrative = "You command your Draconic Spirit to " + request.Intent.EntryID + " on its next turn. This costs no action."
 	} else if request.Intent.Kind == combat.EncounterCommandUndead {
 		// The Bonus Action was spent above; a spoken order has none.
 		source, command, ok := srd521.UndeadCommand(request.Intent.EntryID)
@@ -2949,9 +2937,6 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		concentrationReceipts = append(concentrationReceipts, emanation.concentration...)
 		payload["npc_receipts"] = npcReceipts
-		if len(encounter.DragonBreath) > 0 {
-			payload["dragon_breath"] = encounter.DragonBreath
-		}
 		payload["concentration_receipts"] = concentrationReceipts
 		payload["concentration_after_attack"] = concentrationAfter
 		// The narrative follows the order of the resolution events: each attack
@@ -3344,21 +3329,8 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		narrative += " " + identified.Summary()
 	}
 	var privateSnapshot []byte
-	// Keep private associations out of history, including the action that
-	// removes the spirit from the encounter.
-	privateDragon := encounter != nil && encounter.DragonSpirit() != nil
-	if privateDragon {
-		if err := game.RefreshDragon(ctx, tx, campaignID, encounter, true); err != nil {
-			return nil, err
-		}
-	}
-	if privateDragon && encounter.Status == "active" {
-		if spirit := encounter.DragonSpirit(); spirit != nil {
-			// The campaign owner needs these IDs for the next scene ruling.
-			payload["dragon_turn"] = map[string]any{"encounter_id": encounter.ID, "round": encounter.Round, "actor_id": pc.ID, "spirit_id": spirit.ID}
-		}
-	}
-	if encounter != nil && (len(encounter.PrivateMocked) > 0 || privateDragon) {
+	// Keep private associations out of history.
+	if encounter != nil && len(encounter.PrivateMocked) > 0 {
 		var err error
 		privateSnapshot, err = json.Marshal(encounter)
 		if err != nil {

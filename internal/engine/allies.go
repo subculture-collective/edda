@@ -25,9 +25,6 @@ import (
 // creature has 10.
 func creatureArmorClass(facts combat.FoeFacts) (int, error) {
 	switch {
-	case facts.Dragon != nil:
-		m, err := facts.Dragon.Record()
-		return m.AC, err
 	case facts.Horse != nil:
 		m, err := facts.Horse.Record()
 		return m.AC, err
@@ -152,6 +149,9 @@ func npcSequence(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter
 	if facts.Summon != nil && facts.Summon.Insect() {
 		attacks = facts.Summon.InsectAttacks(insectAttack(encounter, attacker, target))
 	}
+	if facts.Summon != nil && facts.Summon.Draconic() {
+		attacks = facts.Summon.Rends()
+	}
 	if (one || encounter.Slowed(attacker)) && len(attacks) > 1 {
 		attacks = attacks[:1]
 	}
@@ -275,7 +275,7 @@ func npcSequence(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter
 func rollNPCAttack(encounter *combat.Encounter, attacker, target uuid.UUID, facts combat.FoeFacts, id string, ac int, body srd521.StruckCreature, dice srd521.Dice) (*srd521.AttackReceipt, error) {
 	t := encounterActor(encounter, target)
 	a := encounterActor(encounter, attacker)
-	near := facts.Summon == nil || !facts.Summon.Insect() || encounter.InReach(attacker, target, 5)
+	near := facts.Summon == nil || !facts.Summon.Insect() && !facts.Summon.Draconic() || encounter.InReach(attacker, target, 5)
 	conditions, err := srd521.ConditionAttack(srd521.Combatant{ID: attacker.String(), Conditions: a.Conditions}, srd521.Combatant{ID: target.String(), Conditions: t.Conditions}, near, encounter.Sees)
 	if err != nil {
 		return nil, ErrActionRefresh
@@ -501,12 +501,6 @@ func resolveAllyTurn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encou
 		// Calm Emotions made it Indifferent, which its turn's start told.
 	case encounter.WakeByAlly(ally.ID):
 		note = " " + ally.Name + " takes an action to wake you."
-	case ally.IsDragonSpirit():
-		var err error
-		receipts, note, err = resolveDragonTurn(ctx, tx, campaignID, encounter, dice)
-		if err != nil {
-			return nil, "", "", err
-		}
 	case ally.Foe != nil && ally.Foe.Summon != nil && !ally.IsSteed() && !ally.Foe.Summon.Attacks():
 		// A raised undead with no command, or told to, dodges, as does a
 		// familiar with none.
@@ -529,6 +523,11 @@ func resolveAllyTurn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encou
 			if err := emanation.insectSpew(ctx, encounter, ally, uuid.Nil); err != nil {
 				return nil, "", "", err
 			}
+			breath, err := emanation.dragonBreath(ctx, encounter, ally)
+			if err != nil {
+				return nil, "", "", err
+			}
+			note += breath
 			break
 		}
 		if ally.Foe == nil {
@@ -546,6 +545,9 @@ func resolveAllyTurn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encou
 			}
 		}
 		if err := emanation.insectSpew(ctx, encounter, ally, foe.ID); err != nil {
+			return nil, "", "", err
+		}
+		if note, err = emanation.dragonBreath(ctx, encounter, ally); err != nil {
 			return nil, "", "", err
 		}
 	}
@@ -568,7 +570,9 @@ func allyClosesIn(ctx context.Context, encounter *combat.Encounter, ally *combat
 	// Dazed moves or acts.
 	familiar := ally.Foe != nil && ally.Foe.Summon != nil && ally.Foe.Summon.Familiar()
 	dazed := encounter.Budget.Dazed
-	went := encounter.CloseIn(!familiar && !dazed && !firesWebs(ally))
+	// A Draconic Spirit flies near enough for its breath rather than Dash.
+	breathes := dragonOf(ally) != nil && encounter.CanNear(ally.ID, srd521.DraconicBreathFeet)
+	went := encounter.CloseIn(!familiar && !dazed && !firesWebs(ally) && !breathes)
 	switch {
 	case went.Foe == nil:
 		return nil, "", " " + ally.Name + " holds its turn: it can't get to a foe.", nil

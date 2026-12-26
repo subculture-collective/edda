@@ -253,7 +253,7 @@ var shapeKinds = []string{
 var shapechangeKinds = []string{
 	srd521.SpellCast, combat.EncounterShield, combat.EncounterCounterspell, srd521.CounterspellReact, combat.EncounterHellishRebuke,
 	srd521.ConsumableUse, srd521.ItemUse, srd521.DetectMagicStudy, srd521.SeemingDismiss,
-	combat.EncounterCommandFamiliar, combat.EncounterCommandDragon, combat.EncounterCommandUndead, combat.EncounterMount,
+	combat.EncounterCommandFamiliar, combat.EncounterCommandUndead, combat.EncounterMount,
 }
 
 // ownShapes reports a later use of the actor's own Animal Shapes, which casts nothing.

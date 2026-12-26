@@ -65,16 +65,16 @@ more of them share the group `srd521-admitted-foes`.
   approaching the player. Otherwise it acts as before.
 - **Closing in** (`internal/combat/closing.go`). Everyone stands on one line that
   starts at the player, at the distance that is ruled for them. An ally goes along it
-  to the nearest foe, 5 feet at a time, and stops within 5 feet. It takes the Dash
-  action when its Speed isn't enough; then it doesn't attack this turn. A Prone ally
-  stands up first. Difficult terrain costs it extra, Spike Growth hurts it and walls
-  stop it.
+  to the nearest foe, 5 feet at a time, and stops within 5 feet, or within the reach of
+  its attacks. It takes the Dash action when its Speed isn't enough; then it doesn't
+  attack this turn. A Prone ally stands up first. Difficult terrain costs it extra, Spike
+  Growth hurts it and walls stop it.
   - It holds its turn when it can't see the foe, a wall or a sphere is between them, or
     the foe frightens it.
   - It keeps its place beside the foe when the player moves. It loses it when the foe
     moves away or is dragged off, and follows on its next turn.
   - Any ruling of who stood near the ally ends when it moves.
-  - A Draconic Spirit, a Riding Horse and the mount you ride go nowhere by themselves.
+  - A Riding Horse and the mount you ride go nowhere by themselves.
 - Limits of closing in: foes don't turn aside for an ally they pass, allies make no
   ranged attack, and an ally that walks into or out of a spell's area doesn't change who
   the storyteller ruled inside it.

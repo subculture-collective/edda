@@ -192,7 +192,6 @@ type CohortPlan struct {
 	Identify            []IdentifyFinding
 	DispelEvil          *DispelEvilPlan
 	Scrying             *ScryingPlan
-	SummonDragon        *DragonPlacementDraft
 	MagicMouth          *MagicMouthPlan
 	InstantSummons      *InstantSummonsPlan
 	Glibness            *GlibnessPlan
@@ -1470,7 +1469,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 	}
 	plan.Targets = slices.DeleteFunc(plan.Targets, func(t CohortTarget) bool {
 		other := slices.ContainsFunc(encounter.Actors, func(a combat.EncounterActor) bool { return !a.Player && !a.Ally && a.ID == t.ID })
-		if srd521.ConjuredChoice(plan.Choice) || plan.Spell.ID == srd521.FindSteedSpell || plan.Spell.ID == srd521.GuardianOfFaithSpell || plan.Spell.ID == srd521.AnimateObjectsSpell || plan.Spell.ID == srd521.GiantInsectSpell {
+		if srd521.ConjuredChoice(plan.Choice) || plan.Spell.ID == srd521.FindSteedSpell || plan.Spell.ID == srd521.GuardianOfFaithSpell || plan.Spell.ID == srd521.AnimateObjectsSpell || plan.Spell.ID == srd521.GiantInsectSpell || plan.Spell.ID == srd521.SummonDragonSpell {
 			return false // These targets are spaces or objects, or were read from the encounter.
 		}
 		if srd521.IsCircleSpell(plan.Spell.ID) {
@@ -1595,7 +1594,6 @@ var cohortRules = map[string]string{
 	srd521.PassWithoutTrace:               "While you concentrate, up to 1 hour, you and up to eight creatures you choose have a +10 bonus to Dexterity (Stealth) checks within 30 feet of you. Edda does not play the tracks it hides.",
 	srd521.WeirdSpell:                     "A ruled 30-foot-radius Sphere within 120 feet, Concentration up to 1 minute. Each creature in it makes a Wisdom saving throw: 10d10 Psychic damage on a failure, half on a success. A creature that fails is also Frightened and saves again at the end of each of its turns: 5d10 Psychic damage on a failure, and a success ends the spell on it. Encounter only.",
 	srd521.ArcaneEyeSpell:                 "An invisible, invulnerable eye appears within 30 feet, Concentration up to 1 hour. It has Darkvision out to 30 feet and you receive what it sees, never sound. A Bonus Action moves it up to 30 feet along a route the GM has ruled. A solid barrier blocks it, but an opening 1 inch across does not.",
-	srd521.SummonDragonSpell:              "A Draconic Spirit appears in a ruled unoccupied Large space within 60 feet, Concentration up to 1 hour. Its Armor Class, Hit Points and attacks grow with the slot. You choose a damage type you resist while it lasts, and the type of its breath. It acts immediately after you and obeys a verbal command, which takes no action. Keeps your engraved object worth 500+ GP. It can't be cast during an encounter yet.",
 	srd521.KnockSpell:                     "Choose a visible object within 60 feet. Open one mundane lock, bar or obstruction, or suppress Arcane Lock for 10 minutes. The knock is audible up to 300 feet from the target.",
 	srd521.ArcaneSwordSpell:               "A spectral sword hovers at an authorized point within 90 feet while you concentrate, up to 1 minute. Its first melee spell attack reaches 5 feet from the sword, for 4d12 plus your spellcasting modifier Force on a hit. Retain the 250+ GP miniature sword. On later encounter turns choose a visible destination within 30 feet of the sword and repeat its attack as a Bonus Action.",
 	srd521.HallucinatoryTerrainSpell:      "In ten minutes, alter a known natural 150-foot cube within 300 feet to look, sound, and smell like another natural terrain for 24 hours. No tactile, travel, equipment, structure or creature changes. A creature in the cube is fooled only by what it can see, hear or smell.",
@@ -1966,10 +1964,6 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 			spell.Costly, spell.MaterialText = false, ""
 		}
 	}
-	if spell.ID == srd521.SummonDragonSpell && len(picks) > 0 {
-		preview.Reason = "Metamagic can't be used with Summon Dragon."
-		return result, nil
-	}
 	if len(picks) > 0 {
 		encounter, readErr := ReadEncounter(ctx, database, campaign.ID)
 		if readErr != nil {
@@ -2116,7 +2110,7 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 	case spell.ID == srd521.PolymorphSpell:
 		blocked, err = polymorphTargets(ctx, database, campaign, pc, plan, self, casting.Concentration, rangeFeet, lock)
 	case spell.ID == srd521.SummonDragonSpell:
-		blocked, err = prepareSummonDragon(ctx, database, campaign, pc, plan, now, lock)
+		blocked, err = prepareSummonDragon(ctx, database, campaign, pc, plan, rangeFeet, lock)
 	case spell.ID == srd521.KnockSpell:
 		conditions, conditionErr := casterConditions(ctx, database, campaign, pc)
 		if conditionErr != nil {
@@ -3064,9 +3058,6 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 	if plan.Hallucinatory != nil {
 		revision = append(revision, plan.Hallucinatory)
 	}
-	if plan.SummonDragon != nil {
-		revision = append(revision, plan.SummonDragon)
-	}
 	if srd521.DepictionSpell(plan.Spell.ID) {
 		revision = append(revision, plan.MajorImage, plan.MajorImageMove)
 	}
@@ -3274,12 +3265,12 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 		}
 		preview.Options = append(preview.Options, fmt.Sprintf("Your declared subject: %s.%s Target's roll and facts remain private.", plan.Scrying.Subject.Name, focus))
 	}
-	if plan.SummonDragon != nil {
+	if spell.ID == srd521.SummonDragonSpell && len(plan.Targets) > 0 {
 		duration := "up to one hour with Concentration"
 		if dragon.Brief {
 			duration = "one minute without Concentration"
 		}
-		material := " Retain your 500+ GP dragon-engraved object."
+		material := " You keep your object with the engraved dragon."
 		switch {
 		case item != nil:
 			material = ""
@@ -3287,7 +3278,7 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 			preview.SourceIDs = append(preview.SourceIDs, srd521.DragonCompanionSource())
 			material = " Dragon Companion waives the Material component."
 		}
-		preview.Options = append(preview.Options, fmt.Sprintf("Manifest one Large Draconic Spirit for %s.%s You gain %s resistance. The spirit joins your next encounter and uses %s breath when commanded to attack.", duration, material, dragon.Resistance, dragon.Breath))
+		preview.Options = append(preview.Options, fmt.Sprintf("The spirit stays for %s.%s You have Resistance to %s damage until the spell ends, and it breathes %s.", duration, material, dragon.Resistance, dragon.Breath))
 	}
 	if spell.ID == srd521.ProgrammedIllusionSpell && plan.ProgrammedIllusion != nil {
 		if srd521.FollowUp(choice) {

@@ -323,13 +323,11 @@ func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID,
 			return nil, err
 		}
 		resistances = append(resistances, poison...)
-		dragon, err := game.DraconicCasterResistance(ctx, tx, campaignID, actorID, now)
+		dragons, err := srd521.DragonResistances(stats, now)
 		if err != nil {
 			return nil, err
 		}
-		if dragon != nil {
-			resistances = append(resistances, *dragon)
-		}
+		resistances = append(resistances, dragons...)
 		resistances = append(resistances, encounterResistances(encounter, actorID)...)
 		// A Petrified character has Resistance to all damage.
 		held, err := srd521.DecodeConditions(stats)

@@ -146,6 +146,9 @@ const (
 	// EncounterRollChoice settles the player's failed roll window
 	// (roll_window.go). It takes nothing from the turn.
 	EncounterRollChoice = srd521.RollChoice
+	// EncounterFree is what an order that takes no action spends. It is never an
+	// intent's kind.
+	EncounterFree = "free"
 	// EncounterCommandUndead commands the player's Animate Dead creatures, a
 	// Bonus Action (allies.go).
 	EncounterCommandUndead = "combat-command-undead"
@@ -380,7 +383,6 @@ func (e *Encounter) Public() *Encounter {
 		if f := copy.Actors[i].Foe; f != nil {
 			parked := *f
 			parked.Horse = nil
-			parked.Dragon, parked.DragonOrder = nil, nil
 			parked.Tactic = ""
 			parked.Space = publicSpace(f.Space)
 			copy.Actors[i].Foe = &parked
@@ -543,7 +545,6 @@ type TurnBudget struct {
 // Encounter is the supported two-actor fixture, separate from legacy combat.
 // Initiative is rolled once. Equal totals put the player first (declared tie choice).
 type Encounter struct {
-	DragonBreath []*srd521.DraconicBreathReceipt `json:"-"`
 	// Actual current location precipitation is re-read from its GM owner.
 	SceneWeather string `json:"-"`
 	// Felt are the foes the player can't see but locates by Tremorsense. It is
@@ -846,7 +847,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 	if w := e.Active().Roll; w != nil && kind != EncounterRollChoice {
 		return fmt.Errorf("%s", RollWaitingReason)
 	}
-	if kind == EncounterCommandDragon || kind == srd521.ItemUseFree {
+	if kind == EncounterFree || kind == srd521.ItemUseFree {
 		return nil
 	}
 	// Anything but a Bonus Action spell closes a smite window: the smite must

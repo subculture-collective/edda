@@ -99,12 +99,12 @@ func settleFleeting(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encoun
 	return goneNote(gone), nil
 }
 
-// goneNote says which objects are ordinary ones again, and which insects, steeds and allies
-// are gone.
+// goneNote says which objects are ordinary ones again, and which insects,
+// spirits, steeds and allies are gone.
 func goneNote(gone []db.GoneSummon) string {
 	var whole, notes []string
 	for _, o := range gone {
-		if o.Source == srd521.GiantInsectSpell {
+		if o.Source == srd521.GiantInsectSpell || o.Source == srd521.SummonDragonSpell {
 			notes = append(notes, o.Name+" disappears.")
 			continue
 		}
