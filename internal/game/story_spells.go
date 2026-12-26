@@ -1068,7 +1068,7 @@ func storyMagicLines(ctx context.Context, database statedb.DBTX, campaign, actor
 }
 
 // storyFollows are the story spells that stay with the caster.
-var storyFollows = []string{srd521.WindWalkSpell, srd521.FloatingDiskSpell, srd521.UnseenServantSpell, srd521.PhantomSteedSpell, srd521.SecretChestSpell, srd521.CreationSpell, srd521.AwakenSpell, srd521.FindThePathSpell, srd521.ControlWeatherSpell, srd521.TreeStrideSpell, srd521.BlinkSpell, srd521.EtherealnessSpell, srd521.DreamSpell, srd521.ProjectImageSpell, srd521.TelekinesisSpell, srd521.ContingencySpell, srd521.ShapechangeSpell, srd521.AnimalShapesSpell, srd521.TruePolymorphSpell}
+var storyFollows = []string{srd521.AntilifeShellSpell, srd521.AntimagicFieldSpell, srd521.WindWalkSpell, srd521.FloatingDiskSpell, srd521.UnseenServantSpell, srd521.PhantomSteedSpell, srd521.SecretChestSpell, srd521.CreationSpell, srd521.AwakenSpell, srd521.FindThePathSpell, srd521.ControlWeatherSpell, srd521.TreeStrideSpell, srd521.BlinkSpell, srd521.EtherealnessSpell, srd521.DreamSpell, srd521.ProjectImageSpell, srd521.TelekinesisSpell, srd521.ContingencySpell, srd521.ShapechangeSpell, srd521.AnimalShapesSpell, srd521.TruePolymorphSpell}
 
 // projectStoryMagic lists a character's live story spells on the sheet, with
 // what they can still do.
@@ -1085,6 +1085,9 @@ func projectStoryMagic(ctx context.Context, database statedb.DBTX, campaign uuid
 	for _, m := range live {
 		spell := m.Contract()
 		sheet.Capabilities = append(sheet.Capabilities, srd521.Capability{ID: spell.ID, Label: m.label(now), SourceID: srd521.SourceID(spell.ID)})
+		if m.Barrier != nil && len(m.Barrier.Quells) > 0 {
+			sheet.Capabilities = append(sheet.Capabilities, srd521.Capability{ID: spell.ID + "-suppresses", Label: "Suppressed until the " + spell.Label + " ends: " + joinNames(m.Barrier.Quells), SourceID: srd521.SourceID(spell.ID)})
+		}
 		if _, seen := uses[spell.ID]; !seen {
 			order = append(order, spell.ID)
 		}

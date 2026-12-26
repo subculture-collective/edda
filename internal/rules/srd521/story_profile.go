@@ -51,7 +51,7 @@ func StoryLines(stats []byte, level, hp, maxHP, xp int) []string {
 		suffered = append(suffered, ConditionProne)
 	}
 	for _, instance := range conditions.Instances {
-		if !slices.Contains(suffered, instance.Condition) {
+		if !instance.Quelled && !slices.Contains(suffered, instance.Condition) {
 			suffered = append(suffered, instance.Condition)
 		}
 	}

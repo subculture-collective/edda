@@ -23,6 +23,8 @@ type BarrierRecord struct {
 	Kinds []string `json:"kinds,omitempty"`
 	// Inside are the creatures inside it.
 	Inside []WallOne `json:"inside"`
+	// Quells name what an Antimagic Field suppressed on its caster as it went up.
+	Quells []string `json:"quells,omitempty"`
 }
 
 // Has reports a creature inside the barrier.
@@ -69,7 +71,7 @@ func (m StoryMagic) Stops(creatureType string, leaves bool) bool {
 func Barriers(live []StoryMagic, location *uuid.UUID) []combat.Barrier {
 	var out []combat.Barrier
 	for _, m := range live {
-		if m.Barrier == nil || location == nil || m.Location != *location && m.Spell != srd521.AntilifeShellSpell {
+		if m.Barrier == nil || location == nil || m.Location != *location && !srd521.BarrierFollows(m.Spell) {
 			continue
 		}
 		b := combat.Barrier{CastID: m.Cast, Spell: m.Spell, Label: m.Contract().Label, Slot: m.Slot, Keeps: m.Choice == srd521.CircleKeepsIn}
@@ -103,6 +105,12 @@ func (m StoryMagic) barrierLine() string {
 		return ""
 	case m.Spell == srd521.AntilifeShellSpell:
 		return fmt.Sprintf(" Call %s when that happens.", domain.EndMagicTool)
+	case m.Spell == srd521.AntimagicFieldSpell:
+		out := " The server refuses the caster's own magic and magic items. Play the field for everybody else within 10 feet of them."
+		if len(m.Barrier.Quells) > 0 {
+			out += " Suppressed on the caster: " + joinNames(m.Barrier.Quells) + "."
+		}
+		return out
 	case m.Spell != srd521.MagicCircleSpell:
 		return ""
 	}
@@ -178,6 +186,18 @@ func prepareBarrier(ctx context.Context, database statedb.DBTX, campaign domain.
 	if err != nil {
 		return "", err
 	}
+	if plan.Spell.ID == srd521.AntimagicFieldSpell {
+		now, err := ReadSpellClock(ctx, database, campaign.ID)
+		if err != nil {
+			return "", err
+		}
+		if blocked, err := antimagicBlocked(ctx, database, campaign.ID, pc, now); blocked != "" || err != nil {
+			return blocked, err
+		}
+		if record.Quells, err = quelledBy(pc, enc, now); err != nil {
+			return "", err
+		}
+	}
 	if plan.Spell.ID != srd521.MagicCircleSpell {
 		// Outside a fight nobody else stands near enough to matter.
 		for _, c := range creatures {
@@ -216,6 +236,9 @@ func (p *StoryPlan) barrierRules() string {
 	}
 	if len(p.Barrier.Inside) > 1 || len(p.Barrier.Kinds) > 0 && len(p.Barrier.Inside) > 0 {
 		out += " Inside it: " + p.Barrier.names() + "."
+	}
+	if len(p.Barrier.Quells) > 0 {
+		out += " While it lasts, these do nothing for you: " + joinNames(p.Barrier.Quells) + "."
 	}
 	return out
 }
@@ -272,7 +295,7 @@ func leaveBarriers(h *HeldMagic, gone []uuid.UUID) bool {
 	changed := false
 	for i := range h.Magic {
 		m := &h.Magic[i]
-		if m.Barrier == nil || m.Spell == srd521.AntilifeShellSpell {
+		if m.Barrier == nil || srd521.BarrierFollows(m.Spell) {
 			continue
 		}
 		for _, one := range slices.Clone(m.Barrier.Inside) {

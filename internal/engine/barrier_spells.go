@@ -48,6 +48,7 @@ func (r *emanationRun) syncBarriers(ctx context.Context, encounter *combat.Encou
 		}
 	}
 	encounter.SetBarriers(barriers)
+	r.areaNotes = append(r.areaNotes, encounter.TakeWinks()...)
 	for _, b := range slices.Clone(encounter.Barriers) {
 		m := of(b.CastID)
 		if m.Barrier == nil {

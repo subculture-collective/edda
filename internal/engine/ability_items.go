@@ -45,7 +45,8 @@ func confirmStudy(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 // settleItemMaximums brings the Hit Point maximum of every character in the
 // campaign into step with the Constitution its magic items give. It runs once a
 // confirmed action has changed what it changes, because nothing else puts an item
-// on, ends an Attunement or gains a level.
+// on, ends an Attunement or gains a level. An Antimagic Field that the clock ends gives
+// an item's Hit Points back with the next action.
 func settleItemMaximums(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter) ([]*srd521.ItemMaximum, error) {
 	rows, err := tx.Query(ctx, `SELECT id,name,level,hp,max_hp,experience,stats FROM player_characters WHERE campaign_id=$1 AND stats ?| $2::text[] ORDER BY id FOR UPDATE`, campaignID, []string{srd521.WornItemsKey, srd521.StudiedKey, srd521.ItemHitPointsKey})
 	if err != nil {

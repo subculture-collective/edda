@@ -51,7 +51,7 @@ func ReadCohortEffects(ctx context.Context, database statedb.DBTX, campaign, rec
  AND p.stats#>>'{srd521,casting,concentration,spell}'=$2
  AND p.stats#>'{srd521,casting,concentration,recipient_ids}' ? $3
  AND (p.stats#>>'{srd521,casting,concentration,started_at}')::int<=$4
- AND (p.stats#>>'{srd521,casting,concentration,expires_at}')::int>$4
+ AND (p.stats#>>'{srd521,casting,concentration,expires_at}')::int>$4` + outsideAntimagic("$3") + `
  ORDER BY (p.stats#>>'{srd521,casting,concentration,started_at}')::int DESC,`
 	if spell == srd521.ResistanceSpell {
 		// Outside combat several confirmations can share one campaign second.
@@ -151,7 +151,7 @@ type WardingBond struct {
 // has Hit Points, both are in the same scene, and the target's ruling still
 // places it within 60 feet of that caster.
 func ReadWardingBond(ctx context.Context, database statedb.DBTX, campaign, target uuid.UUID, now int) (*WardingBond, error) {
-	rows, err := database.Query(ctx, `SELECT c.id,c.stats#>'{srd521,casting,spell_cohort,warding_bond}',t.stats->'`+spellTargetKey+`',t.current_location_id FROM player_characters c JOIN player_characters t ON t.id=$2 AND t.campaign_id=c.campaign_id AND t.current_location_id=c.current_location_id WHERE c.campaign_id=$1 AND c.hp>0 AND c.status='active' AND c.stats#>>'{srd521,casting,spell_cohort,warding_bond,target_id}'=$3 ORDER BY (c.stats#>>'{srd521,casting,spell_cohort,warding_bond,started_at}')::int DESC,c.id`, campaign, target, target.String())
+	rows, err := database.Query(ctx, `SELECT c.id,c.stats#>'{srd521,casting,spell_cohort,warding_bond}',t.stats->'`+spellTargetKey+`',t.current_location_id FROM player_characters c JOIN player_characters t ON t.id=$2 AND t.campaign_id=c.campaign_id AND t.current_location_id=c.current_location_id WHERE c.campaign_id=$1 AND c.hp>0 AND c.status='active' AND c.stats#>>'{srd521,casting,spell_cohort,warding_bond,target_id}'=$3`+outsideAntimagic("$3")+` ORDER BY (c.stats#>>'{srd521,casting,spell_cohort,warding_bond,started_at}')::int DESC,c.id`, campaign, target, target.String())
 	if err != nil {
 		return nil, err
 	}
@@ -241,7 +241,7 @@ type AuraOfLife struct {
 // about membership is cached, so entry, exit and the end take effect at once.
 // allyOnly skips the caster's own aura: the start-of-turn healing is for allies.
 func ReadAuraOfLife(ctx context.Context, database statedb.DBTX, campaign, target uuid.UUID, now int, allyOnly bool) (*AuraOfLife, error) {
-	rows, err := database.Query(ctx, `SELECT c.id,c.stats#>>'{srd521,casting,concentration,id}',t.stats->'`+spellTargetKey+`',t.current_location_id,c.current_location_id,t.user_id=g.created_by FROM player_characters c JOIN campaigns g ON g.id=c.campaign_id JOIN player_characters t ON t.id=$2 AND t.campaign_id=c.campaign_id WHERE c.campaign_id=$1 AND c.hp>0 AND c.status='active' AND c.user_id=g.created_by AND c.stats#>>'{srd521,casting,concentration,spell}'=$3 AND (c.stats#>>'{srd521,casting,concentration,started_at}')::int<=$4 AND (c.stats#>>'{srd521,casting,concentration,expires_at}')::int>$4 ORDER BY (c.stats#>>'{srd521,casting,concentration,started_at}')::int DESC,c.id`, campaign, target, srd521.AuraOfLifeSpell, now)
+	rows, err := database.Query(ctx, `SELECT c.id,c.stats#>>'{srd521,casting,concentration,id}',t.stats->'`+spellTargetKey+`',t.current_location_id,c.current_location_id,t.user_id=g.created_by FROM player_characters c JOIN campaigns g ON g.id=c.campaign_id JOIN player_characters t ON t.id=$2 AND t.campaign_id=c.campaign_id WHERE c.campaign_id=$1 AND c.hp>0 AND c.status='active' AND c.user_id=g.created_by AND c.stats#>>'{srd521,casting,concentration,spell}'=$3 AND (c.stats#>>'{srd521,casting,concentration,started_at}')::int<=$4 AND (c.stats#>>'{srd521,casting,concentration,expires_at}')::int>$4`+outsideAntimagic("$2")+` ORDER BY (c.stats#>>'{srd521,casting,concentration,started_at}')::int DESC,c.id`, campaign, target, srd521.AuraOfLifeSpell, now)
 	if err != nil {
 		return nil, err
 	}

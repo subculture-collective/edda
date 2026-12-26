@@ -188,7 +188,9 @@ func (e *Encounter) CloseIn(dash bool) Closing {
 		e.Budget.Movement -= cost
 		e.Budget.Moved += 5
 		e.travel(a.ID, 5)
-		went.Feet += 5
+		if went.Feet += 5; a.winked() {
+			break
+		}
 	}
 	if went.Feet > 0 {
 		e.leave(a.ID)
@@ -224,6 +226,7 @@ func (e *Encounter) advance(a *EncounterActor, foe uuid.UUID) bool {
 	} else if up < -5 {
 		e.setHeight(a.ID, a.Height-5)
 	}
+	e.settleQuelled()
 	return true
 }
 

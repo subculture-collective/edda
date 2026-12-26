@@ -182,7 +182,7 @@ func (e *Encounter) TurnEffectsDue(at string) []TurnEffect {
 	active := e.Active().ID
 	var due []TurnEffect
 	for _, t := range e.TurnEffects {
-		if t.TargetID == active && (t.At == at || t.At == TurnBoth) {
+		if t.TargetID == active && (t.At == at || t.At == TurnBoth) && !e.suppressed(t) {
 			due = append(due, t)
 		}
 	}
@@ -314,7 +314,7 @@ func (e *Encounter) EndConcentrationEffects(live string) []TurnEffect {
 // (Faerie Fire).
 func (e *Encounter) Shining(target uuid.UUID) bool {
 	return e != nil && slices.ContainsFunc(e.TurnEffects, func(t TurnEffect) bool {
-		return t.TargetID == target && (t.Kind == TurnEffectShining || t.Kind == TurnEffectOutlined || t.Kind == TurnEffectExposed && t.Unmask)
+		return t.TargetID == target && (t.Kind == TurnEffectShining || t.Kind == TurnEffectOutlined || t.Kind == TurnEffectExposed && t.Unmask) && !e.suppressed(t)
 	})
 }
 
@@ -380,13 +380,13 @@ func (e *Encounter) EndKnockOutOnDamage(target uuid.UUID) *TurnEffect {
 	return nil
 }
 
-// turnEffectOn finds one kind of effect on a creature.
+// turnEffectOn finds one kind of effect that works on a creature.
 func (e *Encounter) turnEffectOn(id uuid.UUID, kind string) *TurnEffect {
 	if e == nil {
 		return nil
 	}
 	for i := range e.TurnEffects {
-		if t := &e.TurnEffects[i]; t.Kind == kind && t.TargetID == id {
+		if t := &e.TurnEffects[i]; t.Kind == kind && t.TargetID == id && !e.suppressed(*t) {
 			return t
 		}
 	}

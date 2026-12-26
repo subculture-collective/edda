@@ -120,7 +120,7 @@ func (e *Encounter) FoeAttackNow() string {
 // Humanoid (Edda records no species) and is not already held or down.
 func (e *Encounter) FoeHoldPersonNow() bool {
 	foe := e.Active()
-	if e.Foe == nil || e.Space == nil || foe.ID != e.FocusFoe().ID || !e.Budget.Action || foe.BefuddlementCast != "" || foe.HP <= 0 || e.Silenced(foe.ID) || e.Unseen(foe.ID) || !e.Space.SeenWithin(srd521.CounterspellRangeFeet) {
+	if e.Foe == nil || e.Space == nil || foe.ID != e.FocusFoe().ID || !e.Budget.Action || foe.BefuddlementCast != "" || foe.HP <= 0 || foe.Quelled || e.player().Quelled || e.Silenced(foe.ID) || e.Unseen(foe.ID) || !e.Space.SeenWithin(srd521.CounterspellRangeFeet) {
 		return false
 	}
 	player := e.player()
@@ -134,7 +134,7 @@ func (e *Encounter) FoeHoldPersonNow() bool {
 // the spell could fail, so it closes in instead.
 func (e *Encounter) FoeMissilesNow() bool {
 	foe, level := e.Active(), e.Foe.MissileLevel()
-	if level == 0 || e.Space == nil || foe.ID != e.FocusFoe().ID || !e.Budget.Action || foe.BefuddlementCast != "" || foe.HP <= 0 || foe.UseSpent(srd521.FoeMissiles) || e.Silenced(foe.ID) || e.Slowed(foe.ID) || e.NPCCharmed() {
+	if level == 0 || e.Space == nil || foe.ID != e.FocusFoe().ID || !e.Budget.Action || foe.BefuddlementCast != "" || foe.HP <= 0 || foe.UseSpent(srd521.FoeMissiles) || foe.Quelled || e.player().Quelled || e.Silenced(foe.ID) || e.Slowed(foe.ID) || e.NPCCharmed() {
 		return false
 	}
 	player := e.player()

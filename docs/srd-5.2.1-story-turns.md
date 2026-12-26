@@ -746,7 +746,7 @@ keep creatures apart, in a fight and in the story.
   to the damage or the magic that each one names. In a fight they all stay up, and few foes
   dare to walk in.
 
-Three spells put a barrier 10 feet around a point instead:
+Four spells put a barrier 10 feet around a point instead:
 
 - **Magic Circle** keeps the types of creatures that you choose out, or in. Say who is
   inside, and **ask the storyteller** whether that can be. It takes a minute to cast, so do
@@ -756,6 +756,9 @@ Three spells put a barrier 10 feet around a point instead:
 - **Globe of Invulnerability** stays where you cast it. Spells of level 5 or lower from
   outside do nothing to you while you are in it, and yours do nothing to a creature in it
   while you are outside.
+- **Antimagic Field** moves with you and stops all magic, your own too: no spells, no magic
+  items, and no Hit Points from an Aid. The preview lists what you would give up. It works
+  again when the field ends, if it has time left. End your Concentration to cast again.
 
 The rules are in [the spell notes](spell-cohort.md#walls-and-cages).
 

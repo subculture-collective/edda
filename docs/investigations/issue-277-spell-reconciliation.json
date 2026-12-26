@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "supported": 316,
-   "unavailable": 4,
+   "supported": 317,
+   "unavailable": 3,
    "partial": 19
   },
   "mechanic_keys": {
-   "unavailable": 27,
-   "supported": 1023,
-   "partial": 70
+   "unavailable": 20,
+   "supported": 1031,
+   "partial": 69
   }
  },
  "deduplication": {
@@ -952,25 +952,44 @@
     "components.material",
     "concentration.source-duration"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1824,
-     "tracker": 2153
-    },
-    {
-     "issue": 1825,
-     "tracker": 2153
-    },
-    {
-     "issue": 1826,
-     "tracker": 2153
-    },
-    {
-     "issue": 1827,
-     "tracker": 2153
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/antimagic.go:Quell",
+     "internal/rules/srd521/antimagic.go:Quelled",
+     "internal/rules/srd521/antimagic.go:Conditions.Quell",
+     "internal/rules/srd521/barrier_spells.go:BarrierFollows",
+     "internal/game/antimagic.go:StoredAction.usesMagic",
+     "internal/game/antimagic.go:antimagicGate",
+     "internal/game/antimagic.go:quelledBy",
+     "internal/game/antimagic.go:antimagicBlocked",
+     "internal/combat/antimagic.go:Encounter.Quelled",
+     "internal/combat/antimagic.go:Encounter.settleQuelled",
+     "internal/engine/antimagic.go:quell",
+     "internal/engine/antimagic.go:settleQuelled",
+     "internal/db/antimagic.go:SettleQuelled"
+    ],
+    "tests": [
+     "internal/rules/srd521/antimagic_test.go:TestAntimagicFieldContract",
+     "internal/rules/srd521/antimagic_test.go:TestQuellSetsTheCastersMagicAside",
+     "internal/rules/srd521/antimagic_test.go:TestAntimagicFieldSuppressesOnlyOngoingSpells",
+     "internal/combat/antimagic_test.go:TestAntimagicFieldGoesWithItsCaster",
+     "internal/combat/antimagic_test.go:TestAntimagicFieldOpensOtherBarriers",
+     "internal/combat/antimagic_test.go:TestAntimagicFieldSuppressesTurnEffects",
+     "internal/combat/antimagic_test.go:TestAntimagicFieldMakesAPhantomSteedVanish"
+    ],
+    "integration": [
+     "internal/handlers/antimagic_integration_test.go:TestIntegrationAntimagicFieldSuppressesItsCaster",
+     "internal/handlers/antimagic_integration_test.go:TestIntegrationAntimagicFieldInAFight",
+     "internal/handlers/antimagic_integration_test.go:TestIntegrationAntimagicFieldStopsFoesSpells",
+     "internal/handlers/antimagic_integration_test.go:TestIntegrationAntimagicFieldAndAPhantomSteed",
+     "internal/handlers/antimagic_integration_test.go:TestIntegrationAntimagicFieldAndAidInAFight",
+     "internal/handlers/antimagic_integration_test.go:TestIntegrationAntimagicFieldSetsStorySpellsAside",
+     "internal/handlers/antimagic_integration_test.go:TestIntegrationAntimagicFieldOfAnotherCharacter",
+     "internal/handlers/antimagic_integration_test.go:TestIntegrationAntimagicFieldAndEffectsOfAFight"
+    ]
+   },
+   "status": "supported",
    "source_page": 109
   },
   {
@@ -12011,16 +12030,11 @@
    "owners": []
   },
   "area.antimagic-aura": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "antimagic-field"
    ],
-   "owners": [
-    1824,
-    1825,
-    1826,
-    1827
-   ]
+   "owners": []
   },
   "area.black-tentacles": {
    "status": "supported",
@@ -12110,18 +12124,13 @@
    "owners": []
   },
   "area.emanation-10": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "antilife-shell",
     "antimagic-field",
     "conjure-woodland-beings"
    ],
-   "owners": [
-    1824,
-    1825,
-    1826,
-    1827
-   ]
+   "owners": []
   },
   "area.emanation-15": {
    "status": "supported",
@@ -13344,10 +13353,6 @@
    "owners": [
     1037,
     1038,
-    1824,
-    1825,
-    1826,
-    1827,
     1578,
     1579,
     1580,
@@ -13580,10 +13585,6 @@
     "wind-wall"
    ],
    "owners": [
-    1824,
-    1825,
-    1826,
-    1827,
     949,
     1594,
     1369,
@@ -17232,64 +17233,39 @@
    "owners": []
   },
   "magic.block-areas-of-effect": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "antimagic-field"
    ],
-   "owners": [
-    1824,
-    1825,
-    1826,
-    1827
-   ]
+   "owners": []
   },
   "magic.dispel-magic-immunity": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "antimagic-field"
    ],
-   "owners": [
-    1824,
-    1825,
-    1826,
-    1827
-   ]
+   "owners": []
   },
   "magic.item-properties-suppressed": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "antimagic-field"
    ],
-   "owners": [
-    1824,
-    1825,
-    1826,
-    1827
-   ]
+   "owners": []
   },
   "magic.prevent-casting-and-magic-actions": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "antimagic-field"
    ],
-   "owners": [
-    1824,
-    1825,
-    1826,
-    1827
-   ]
+   "owners": []
   },
   "magic.suppress-ongoing-spells": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "antimagic-field"
    ],
-   "owners": [
-    1824,
-    1825,
-    1826,
-    1827
-   ]
+   "owners": []
   },
   "mark.instant-summons": {
    "status": "supported",
@@ -20387,16 +20363,11 @@
    "owners": []
   },
   "transport.block-teleport-and-planar-travel": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "antimagic-field"
    ],
-   "owners": [
-    1824,
-    1825,
-    1826,
-    1827
-   ]
+   "owners": []
   },
   "transport.return-space-or-nearest-unoccupied": {
    "status": "supported",

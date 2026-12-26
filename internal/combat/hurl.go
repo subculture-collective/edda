@@ -32,8 +32,9 @@ func (e *Encounter) Hurled(id uuid.UUID) bool {
 }
 
 // Away reports an actor that Hurl Through Hell, Banishment or Maze sent away, that a
-// fissure swallowed or that True Polymorph made an object of: no one can target it.
+// fissure swallowed or that True Polymorph made an object of, or that an Antimagic Field
+// keeps out of being: no one can target it.
 func (e *Encounter) Away(id uuid.UUID) bool {
 	a := e.actor(id)
-	return a != nil && (a.HurledBy != uuid.Nil || a.Banished != "" || a.Depth > 0 || a.Player && e.Blinked || a.Shape.IsObject())
+	return a != nil && (a.HurledBy != uuid.Nil || a.Banished != "" || a.Depth > 0 || a.Player && e.Blinked || a.Shape.IsObject() || a.winked())
 }

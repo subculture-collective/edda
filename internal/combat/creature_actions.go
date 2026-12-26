@@ -45,7 +45,7 @@ func (e *Encounter) foeSpecialChoice() (string, int) {
 	}
 	switch tactic {
 	case srd521.FoeTacticInvisibility:
-		if foe.FoeInvisibility == nil && foe.BefuddlementCast == "" {
+		if foe.FoeInvisibility == nil && foe.BefuddlementCast == "" && !foe.Quelled {
 			return srd521.FoeTacticInvisibility, 0
 		}
 	case srd521.FoeTacticScare:

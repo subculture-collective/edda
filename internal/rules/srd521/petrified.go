@@ -15,7 +15,7 @@ import "strings"
 // once, however many sources apply. A creature that is not Petrified has none.
 func PetrifiedResistances(c Conditions) []ResistanceSource {
 	for _, i := range c.Instances {
-		if i.Condition != ConditionPetrified {
+		if i.Condition != ConditionPetrified || i.Quelled {
 			continue
 		}
 		var out []ResistanceSource

@@ -88,7 +88,7 @@ func (r *emanationRun) creatureType(ctx context.Context, encounter *combat.Encou
 func (r *emanationRun) syncGrounds(ctx context.Context, encounter *combat.Encounter) error {
 	for _, b := range encounter.Grounds() {
 		for _, id := range encounter.TakeEntered(b.CastID) {
-			if !activeEncounter(encounter) || !b.Hurts(id) || encounter.StruckEntering(b.CastID, id) {
+			if !activeEncounter(encounter) || !b.Hurts(id) || encounter.Quelled(id) || encounter.StruckEntering(b.CastID, id) {
 				continue
 			}
 			if err := r.groundStrike(ctx, encounter, b, id, srd521.ZoneEnters); err != nil {
@@ -133,7 +133,7 @@ func (r *emanationRun) syncGrounds(ctx context.Context, encounter *combat.Encoun
 // groundTurnEnd hurts a creature that ends its turn on the ground of a Forbiddance.
 func (r *emanationRun) groundTurnEnd(ctx context.Context, encounter *combat.Encounter, creature uuid.UUID) error {
 	for _, b := range encounter.Grounds() {
-		if !activeEncounter(encounter) || !b.Hurts(creature) {
+		if !activeEncounter(encounter) || !b.Hurts(creature) || encounter.Quelled(creature) {
 			continue
 		}
 		if err := r.groundStrike(ctx, encounter, b, creature, srd521.ZoneTurnEnd); err != nil {

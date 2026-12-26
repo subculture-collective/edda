@@ -48,7 +48,7 @@ type Barrier struct {
 }
 
 // follows reports a barrier that moves with its caster, the player.
-func (b Barrier) follows() bool { return b.Spell == srd521.AntilifeShellSpell }
+func (b Barrier) follows() bool { return srd521.BarrierFollows(b.Spell) }
 
 // has reports a creature inside it.
 func (b Barrier) has(id uuid.UUID) bool { return slices.Contains(b.Inside, id) }
@@ -86,6 +86,7 @@ func (e *Encounter) SetBarriers(barriers []Barrier) {
 		e.place(b)
 	}
 	e.Barriers = barriers
+	e.settleQuelled()
 }
 
 // nearest is the distance of the nearest foe still in the fight that is one of those
@@ -149,12 +150,14 @@ func (e *Encounter) pass(barriers []Barrier, mover, foe uuid.UUID, from, to int,
 		return barriers, nil
 	}
 	player, out := e.player().ID, slices.Clone(barriers)
+	// Inside an Antimagic Field no barrier stops anybody.
+	quelled := e.antimagic() != nil && min(from, to) <= srd521.BarrierFeet
 	for i := range out {
 		b := &out[i]
 		if b.Middle == nil {
 			continue
 		}
-		middle, stops := *b.Middle, slices.Contains(b.Stops, foe)
+		middle, stops := *b.Middle, slices.Contains(b.Stops, foe) && !quelled
 		switch {
 		case mover != player || b.follows():
 			was, is := b.reaches(from-middle), b.reaches(to-middle)
@@ -197,6 +200,7 @@ func (e *Encounter) step(mover, foe uuid.UUID, from int, space *Space, forced bo
 	if e.Barriers = after; len(e.Walls) > 0 {
 		*space = e.walled(foe, *space)
 	}
+	e.settleQuelled()
 	return nil
 }
 
@@ -235,12 +239,13 @@ func (e *Encounter) jump(feet map[uuid.UUID]int) {
 		e.Barriers = slices.Concat(e.Barriers[:i:i], b, e.Barriers[i+1:])
 	}
 	e.shiftLayers(way)
+	e.settleQuelled()
 }
 
 // CircleAgainst reports a Magic Circle that gives attacker Disadvantage on its attack
 // rolls against target, and keeps it from charming, frightening or possessing target.
 func (e *Encounter) CircleAgainst(attacker, target uuid.UUID) bool {
-	return e != nil && slices.ContainsFunc(e.Barriers, func(b Barrier) bool {
+	return e != nil && !e.Quelled(attacker) && !e.Quelled(target) && slices.ContainsFunc(e.Barriers, func(b Barrier) bool {
 		return b.Spell == srd521.MagicCircleSpell && slices.Contains(b.Stops, attacker) && b.has(target) != b.Keeps
 	})
 }

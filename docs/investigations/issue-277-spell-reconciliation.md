@@ -38,10 +38,10 @@ besides its saves, damage and conditions, and for where a
 
 | | Supported | Partial | Unavailable | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Spell records | 316 | 19 | 4 | 339 |
-| Mechanic keys | 1,023 | 70 | 27 | 1,120 |
+| Spell records | 317 | 19 | 3 | 339 |
+| Mechanic keys | 1,031 | 69 | 20 | 1,120 |
 
-Of the records that resolve, 334 go through the shared spell cohort
+Of the records that resolve, 335 go through the shared spell cohort
 (`CohortSpellByID`). The other one, Bless, casts through its own code for each
 class that lists it (`class-casting`). Generic keys such as
 `components.material` and `concentration.source-duration` are partial: some of
@@ -53,7 +53,7 @@ Every partial or unavailable record has at least one owner, and every key
 inherits the owners of its records that are not supported. Existing open
 tracker items come first; their numbers are in the JSON.
 
-- 61 tracker items own records: mostly the `Resolve <spell> …` items in
+- 57 tracker items own records: mostly the `Resolve <spell> …` items in
   the Wizard (#2153), Sorcerer (#2151), Warlock (#2154), Ranger (#2155),
   Paladin (#2156), Cleric (#2159) and Druid (#2157) trackers, plus #382, #359
   and #2051.

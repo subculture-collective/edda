@@ -67,12 +67,16 @@ func endWardingBondAtZero(ctx context.Context, tx pgx.Tx, campaignID, actorID uu
 // shareBondDamage deals the Warding Bond caster the same damage its target just
 // took. Nothing reduces, halves or shares it again. It returns the account.
 func shareBondDamage(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, bond *game.WardingBond, damageType string, amount int, source string, dice srd521.Dice) (string, error) {
-	var name, status string
-	if err := tx.QueryRow(ctx, `SELECT name,status FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, bond.CasterID, campaignID).Scan(&name, &status); err != nil {
+	var name string
+	var quelled bool
+	if err := tx.QueryRow(ctx, `SELECT name,stats ? '`+srd521.QuelledKey+`' FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, bond.CasterID, campaignID).Scan(&name, &quelled); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return "", nil
 		}
 		return "", err
+	}
+	if quelled {
+		return "Warding Bond: " + name + " is inside an Antimagic Field and takes none of the damage.", nil
 	}
 	shared, err := applyPlayerDamage(ctx, tx, campaignID, bond.CasterID, srd521.DamagePart{Type: damageType, Amount: amount}, nil, false, "warding-bond-"+source, nil, dice, true)
 	if err != nil {
