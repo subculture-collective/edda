@@ -1,6 +1,7 @@
 package combat
 
 import (
+	"cmp"
 	"slices"
 
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
@@ -41,6 +42,38 @@ func (e *Encounter) Blast(id uuid.UUID, feet int) int {
 	e.EndGrapples()
 	return moved
 }
+
+// windBars reports that creature mover can't go from the side of a on which it is to b, or
+// the other way, because a Wind Wall between them stops it.
+func (e *Encounter) windBars(mover, a, b uuid.UUID) bool {
+	return slices.Contains(e.Walled, a) != slices.Contains(e.Walled, b) && e.windStops(e.actor(mover))
+}
+
+// windStops reports a creature that can't pass through a Wind Wall: one in gaseous form, and
+// a flying one that is Small or smaller. A creature that can fly counts as flying.
+func (e *Encounter) windStops(a *EncounterActor) bool {
+	switch {
+	case a == nil:
+		return false
+	case a.Wards.Mist != "" || a.Wards.Cloud != "":
+		return true
+	case !e.flies(a):
+		return false
+	case a.Player:
+		return e.SmallCaster
+	}
+	var m srd521.Monster
+	var err error
+	if block := e.RosterOf(a.ID); block != nil {
+		m, err = block.Record()
+	} else {
+		m, err = a.Foe.Summon.Record()
+	}
+	size := cmp.Or(m.SwarmOf, a.Size, srd521.LargestSize(m.Sizes))
+	return err == nil && srd521.Slight(e.SizeNow(a.ID, size))
+}
+
+var windWallLabel = func() string { s, _ := srd521.CohortSpellByID(srd521.WindWallSpell); return s.Label }()
 
 // Headwind reports a creature in the Line of a live Gust of Wind: it is ruled there, and
 // the wind has not blown it past the end of the Line.

@@ -437,6 +437,9 @@ func (r *AttackReceipt) RollNote() string {
 	if r.Bane != nil {
 		note = strings.TrimSpace(fmt.Sprintf("%s Bane subtracted %d (1d4).", note, r.Bane.Die))
 	}
+	if r.WindWall {
+		note = strings.TrimSpace(note + " The Wind Wall throws it upward, so it misses.")
+	}
 	if r.PeerlessAim {
 		note = strings.TrimSpace(note + " Peerless Aim: the miss became a hit; it is spent until the start of your next turn.")
 	}

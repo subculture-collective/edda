@@ -24,7 +24,8 @@ none chosen or none spent:
 | `magical_cunning_spent` | 1 once Magical Cunning's rite was performed since the last Long Rest |
 | `invocations` | chosen Eldritch Invocations: `armor-of-shadows`, `agonizing-blast:<cantrip>`, `eldritch-mind`, `eldritch-spear:<cantrip>`, `repelling-blast:<cantrip>`, `fiendish-vigor`, `devils-sight`, `pact-of-the-blade`, `thirsting-blade`, `lifedrinker:<necrotic, psychic or radiant>`, `devouring-blade`, `eldritch-smite`, `witch-sight`, `one-with-shadows`, `gift-of-the-depths`, `gift-of-the-protectors`, `pact-of-the-tome:<c1>,<c2>,<c3>+<r1>,<r2>` |
 | `invocation_replaced_at`, `cantrip_replaced_at`, `spell_replaced_at` | the Warlock level at which it last replaced an invocation, a cantrip and a prepared spell |
-| `pact_weapon` | the weapon Pact of the Blade conjured and bonded |
+| `pact_weapon` | the weapon Pact of the Blade bonds |
+| `pact_magic` | that weapon is a magic weapon, not a conjured one |
 | `mystic_arcanum` | the Mystic Arcanum spells of levels 6, 7, 8 and 9, in that order |
 | `arcanum_6_spent` … `arcanum_9_spent` | 1 once that level's Mystic Arcanum spell was cast since the last Long Rest |
 | `subclass` | `fiend-patron`, from level 3 |
@@ -267,11 +268,18 @@ With the `pact-of-the-blade` invocation, the `pact-of-the-blade` action with a
 Simple or Martial Melee weapon's ID conjures that weapon in hand: an equipped
 item marked `srd521_pact_weapon`. While bonded the Warlock is proficient with
 it and its attack and damage rolls use Charisma
-when that modifier is higher than the weapon's own ability. Conjuring again
-ends the first bond and that weapon disappears; `end` dismisses the bond.
-Conjuring takes a Bonus Action, which is played only outside an encounter for
-now. The web client offers the conjuring and the dismissal; the TUI lists the
-capability.
+when that modifier is higher than the weapon's own ability. Bonding again
+ends the first bond and a conjured weapon disappears; `end` dismisses the bond.
+Each takes a Bonus Action, which a turn of an encounter spends. There a conjured
+weapon needs a free hand. The web client offers them in the character's actions; in
+the TUI they are `/pact-blade`.
+
+The entry `magic/ITEM-ID` bonds with a magic weapon that the Warlock carries. It
+keeps its own bonus and properties, is also marked `srd521_pact_magic`, and stays
+when the bond ends. Attuned means attuned to its carrier in Edda, so nobody else can
+be attuned to it, and only its carrier's Warlock can be bonded with it. True Strike
+accepts a bonded magic weapon without other proficiency. It refuses a conjured one,
+which Edda counts as worth nothing.
 
 - **Damage type** (#1531): each attack with the bonded weapon may add
   `+pact-necrotic`, `+pact-psychic` or `+pact-radiant` to its attack entry to
@@ -292,9 +300,7 @@ capability.
   other field or profile is not read. The ending takes effect when the Warlock
   next attacks with the weapon (the attack is refused) or conjures or dismisses
   (the saved bond is cleared first), so a new bond replaces the vanished weapon
-  in one step.
-
-Bonding with a magic weapon is not played.
+  in one step. A magic weapon is still there: it attacks without the bond.
 
 ## Lessons of the First Ones (#1515)
 
@@ -445,7 +451,6 @@ Rituals are the saved `pact-of-the-tome:` entry.
 
 - Eldritch Blast against an object, and the invocations that change its
   range or push its target.
-- Pact of the Blade in an encounter and its magic weapon bond.
 - Gaze of Two Minds (#1540, #1541): the invocation is refused. Edda has no
   perception through another creature's senses, no planes of existence and
   no shared map to measure a spell's origin from a linked creature, so a

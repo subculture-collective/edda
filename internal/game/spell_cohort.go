@@ -1310,7 +1310,7 @@ var cohortEncounterSpells = []string{srd521.GuardianOfFaithSpell, srd521.FindSte
 	srd521.FogCloudSpell, srd521.HoldPersonSpell, srd521.FreedomOfMovementSpell, srd521.RayOfSicknessSpell, srd521.WebSpell, srd521.StinkingCloudSpell,
 	srd521.AcidSplashSpell, srd521.AnimalFriendshipSpell, srd521.HuntersMarkSpell, srd521.HexSpell, srd521.ProduceFlameSpell, srd521.PoisonSpraySpell, srd521.EntangleSpell, srd521.SpikeGrowthSpell, srd521.SilenceSpell, srd521.BlightSpell, srd521.BlurSpell, srd521.BurningHandsSpell, srd521.ConeOfColdSpell, srd521.FireBoltSpell,
 	srd521.FireballSpell, srd521.FlameStrikeSpell, srd521.IceStormSpell, srd521.InsectPlagueSpell, srd521.LesserRestoration, srd521.LightningBoltSpell,
-	srd521.MistyStepSpell, srd521.RayOfFrostSpell, srd521.ShockingGraspSpell, srd521.SleepSpell, srd521.SleetStormSpell,
+	srd521.MistyStepSpell, srd521.RayOfFrostSpell, srd521.ShockingGraspSpell, srd521.SleepSpell, srd521.SleetStormSpell, srd521.WindWallSpell,
 	srd521.ShieldOfFaithSpell, srd521.DivineSmiteSpell, srd521.DivineFavorSpell, srd521.SearingSmiteSpell, srd521.ShiningSmiteSpell, srd521.EnsnaringStrikeSpell, srd521.ShillelaghSpell, srd521.CommandSpell, srd521.HeroismSpell, srd521.PhantasmalKillerSpell,
 	srd521.BlindnessDeafnessSpell, srd521.ChainLightningSpell, srd521.CharmMonsterSpell, srd521.CharmPersonSpell, srd521.ChillTouchSpell,
 	srd521.ChromaticOrbSpell, srd521.CircleOfDeathSpell, srd521.ColorSpraySpell, srd521.AcidArrowSpell,
@@ -1592,6 +1592,15 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 		case srd521.CureWoundsSpell:
 			touching := encounter.Space != nil && encounter.Space.DistanceFeet != nil && *encounter.Space.DistanceFeet <= 5
 			return t.ID != pc.ID && !(other && touching)
+		case srd521.DispelMagicLow:
+			// Areas, lasting spells and carried objects are here with the caster. An ally that
+			// a spell only binds to its caster stays in the fight.
+			if t.Kind == MagicEffect || t.Kind == "item" {
+				return false
+			}
+			ally := encounter.IsAlly(t.ID) && !slices.ContainsFunc(plan.Ongoing[t.ID], func(o OngoingSpell) bool { return o.Service })
+			s := encounter.SpaceOf(t.ID)
+			return t.ID != pc.ID && (!other && !ally || s == nil || s.Validate() != nil || s.Cover == "total" || encounter.Unseen(t.ID) || *s.DistanceFeet > plan.Spell.RangeFeet)
 		// The encounter holds one player character: its own effects and items, and
 		// for Remove Curse a creature beside it.
 		case srd521.GreaterRestoration:
@@ -1657,7 +1666,7 @@ var cohortRules = map[string]string{
 	srd521.GuidanceSpell:                  "A willing creature you touch adds 1d4 to every ability check using the chosen skill; concentration up to 1 minute. Edda’s limit: yourself and your own characters.",
 	srd521.MendingSpell:                   "Repair one break or tear no larger than 1 foot in any dimension in an object you touch. It restores no magic and revives nothing. Casting takes 1 minute.",
 	srd521.ResistanceSpell:                "A willing creature you touch reduces damage of the chosen type by 1d4, once per turn; concentration up to 1 minute. Edda’s limit: yourself and your own characters.",
-	srd521.DispelMagicLow:                 "One known creature within 120 feet and clear path. The Magic action and selected slot are spent even if no linked spell ends. Outside encounters, you may select a currently authorized Illusory Script object or known Major Image effect. Other object and area targets need a GM ruling.",
+	srd521.DispelMagicLow:                 "Choose one character or creature within 120 feet, one object with a spell on it that somebody here carries, or one spell that works where you are, such as a wall or a fog. Every ongoing spell of your slot's level or lower on it ends. For each one of a higher level you make an ability check with your spellcasting ability, DC 10 plus that level. The Magic action and the slot are spent even if nothing ends. What an Instantaneous spell did stays. An Illusory Script and a Major Image that you know to be one can be chosen outside encounters only.",
 	srd521.GuardianOfFaithSpell:           "A Large spectral guardian, shaped to suit your deity, takes an unoccupied space within 30 feet that the GM has ruled, for 8 hours. It can't be harmed. An enemy that comes within 10 feet of it for the first time on a turn, or starts its turn there, makes a Dexterity save: 20 Radiant damage, or 10 on a success. It vanishes once it has dealt 60 damage.",
 	srd521.FindSteedSpell:                 "A Large Otherworldly Steed (Celestial, Fey or Fiend) appears in an unoccupied space within 30 feet that the GM has ruled. It fights as your ally, takes its turn right after yours and can be ridden. It has AC 10 + the slot level and 5 + 10 per slot level Hit Points, flies from a level 4 slot, and heals with you when a level 1+ spell heals you within 5 feet of it. Casting again replaces it.",
 	srd521.FindFamiliarSpell:              "Casting takes 1 hour, or 1 hour 10 minutes as a Ritual with no slot, and consumes burning incense worth 10+ GP. Choose a form: one of the pinned Challenge Rating 0 Beasts, or a Celestial, Fey or Fiend that looks like it. The familiar appears in an unoccupied space within 10 feet that the GM has ruled, acts independently on its own turn in your encounters and obeys your commands, and can't attack. You and it communicate telepathically within 100 feet; a Bonus Action shares its senses until the start of your next turn. At 0 Hit Points it disappears until you cast this spell again. A Magic action dismisses it to a pocket dimension or forever, and brings a dismissed one back within 30 feet. You have only one familiar: casting again adopts a new form.",

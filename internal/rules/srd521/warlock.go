@@ -279,7 +279,7 @@ func arcanumLevels(level int) int {
 
 // warlockFieldsEmpty reports a fixture with no Warlock field set.
 func warlockFieldsEmpty(f *FeatureFixture) bool {
-	return f.ContactPatronSpent == 0 && f.PactSlotsSpent == 0 && f.Resilience == "" && f.OwnLuckSpent == 0 && f.HurlSpent == 0 && f.MagicalCunningSpent == 0 && len(f.Invocations) == 0 && len(f.MysticArcanum) == 0 && f.ArcanumSixSpent == 0 && f.ArcanumSevenSpent == 0 && f.ArcanumEightSpent == 0 && f.ArcanumNineSpent == 0 && f.InvocationReplacedAt == 0 && f.CantripReplacedAt == 0 && f.SpellReplacedAt == 0 && f.ArcanumReplacedAt == 0 && f.PactWeapon == "" && f.DepthsSpent == 0 && f.ProtectorsSpent == 0 && f.BookGone == 0 && len(f.BookNames) == 0
+	return f.ContactPatronSpent == 0 && f.PactSlotsSpent == 0 && f.Resilience == "" && f.OwnLuckSpent == 0 && f.HurlSpent == 0 && f.MagicalCunningSpent == 0 && len(f.Invocations) == 0 && len(f.MysticArcanum) == 0 && f.ArcanumSixSpent == 0 && f.ArcanumSevenSpent == 0 && f.ArcanumEightSpent == 0 && f.ArcanumNineSpent == 0 && f.InvocationReplacedAt == 0 && f.CantripReplacedAt == 0 && f.SpellReplacedAt == 0 && f.ArcanumReplacedAt == 0 && f.PactWeapon == "" && !f.PactMagic && f.DepthsSpent == 0 && f.ProtectorsSpent == 0 && f.BookGone == 0 && len(f.BookNames) == 0
 }
 
 // validateWarlockFeatures checks a Warlock's saved invocations and Mystic
@@ -309,8 +309,9 @@ func validateWarlockFeatures(b *Build, level int) error {
 	if err := validateResilience(f, level); err != nil {
 		return err
 	}
-	if f.PactWeapon != "" && (!slices.Contains(f.Invocations, FeaturePactOfTheBlade) || !PactWeaponOption(f.PactWeapon)) {
-		return fmt.Errorf("a pact weapon needs Pact of the Blade and a Simple or Martial Melee weapon")
+	_, known := LookupWeapon(f.PactWeapon)
+	if f.PactWeapon != "" && (!slices.Contains(f.Invocations, FeaturePactOfTheBlade) || !PactWeaponOption(f.PactWeapon) && !(f.PactMagic && known)) || f.PactMagic && f.PactWeapon == "" {
+		return fmt.Errorf("a pact weapon needs Pact of the Blade and a Simple or Martial Melee weapon, or a magic weapon")
 	}
 	if err := validateBook(f); err != nil {
 		return err
@@ -475,9 +476,12 @@ func projectWarlockFeatures(sheet *CharacterSheet, b *Build, level int, f *Featu
 			}
 			sheet.Capabilities = append(sheet.Capabilities, Capability{id, label, pactOfTheTomeSource, true})
 		case FeaturePactOfTheBlade:
-			sheet.Capabilities = append(sheet.Capabilities, Capability{id, "Pact of the Blade (conjure a Simple or Martial Melee weapon and bond with it)", pactOfTheBladeSource, true})
+			sheet.Capabilities = append(sheet.Capabilities, Capability{id, "Pact of the Blade (conjure a Simple or Martial Melee weapon, or touch a magic weapon, and bond with it)", pactOfTheBladeSource, true})
 			if f.PactWeapon != "" {
 				w, _ := LookupWeapon(f.PactWeapon)
+				if f.PactMagic {
+					w.Name = "magic " + w.Name
+				}
 				sheet.Capabilities = append(sheet.Capabilities, Capability{id + ":" + f.PactWeapon, "Pact weapon: " + w.Name + " (proficient; Charisma for attack and damage when higher; a Spellcasting Focus)", pactOfTheBladeSource, true})
 			}
 		}

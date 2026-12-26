@@ -93,6 +93,18 @@ func liveDaylight(stats []byte, location *uuid.UUID, now int) (DaylightRuling, b
 	return r, true
 }
 
+// Sunlit lists the creatures that stand in the sunlight of the character's live
+// Daylight: those in its Bright Light.
+func Sunlit(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, now int) ([]uuid.UUID, error) {
+	var stats []byte
+	var location *uuid.UUID
+	if err := database.QueryRow(ctx, `SELECT stats,current_location_id FROM player_characters WHERE id=$1 AND campaign_id=$2`, actor, campaign).Scan(&stats, &location); err != nil {
+		return nil, err
+	}
+	r, _ := liveDaylight(stats, location, now)
+	return r.Bright, nil
+}
+
 var lightOrder = []string{combat.LightDark, combat.LightDim, combat.LightBright}
 
 // LitOn is the light at one creature's space once the caster's live Daylight,

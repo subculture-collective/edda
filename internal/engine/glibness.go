@@ -22,7 +22,7 @@ func confirmGlibness(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc doma
 			return err
 		}
 		r.Glibness = &srd521.GlibnessReceipt{Effect: &state}
-		r.Results = append(r.Results, srd521.CohortResult{Target: pc.Name, Outcome: "Glibness for one hour: immediately after your own Charisma check, choose to keep the kept d20 or replace its rolled number with 15. No automatic social success or truth detection is granted."})
+		r.Results = append(r.Results, srd521.CohortResult{Target: pc.Name, Outcome: "Glibness for one hour: immediately after your own Charisma check, choose to keep the kept d20 or replace its rolled number with 15. Magic that tells whether you speak the truth shows that you do, whatever you say."})
 		return nil
 	}
 	if request.Intent.SlotLevel != 0 || plan.Glibness == nil || plan.Glibness.State == nil || !plan.Glibness.State.Live(r.TimeAfter) {

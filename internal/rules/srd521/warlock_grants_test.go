@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/google/uuid"
 )
 
 const testTome = "pact-of-the-tome:fire-bolt,guidance,light+detect-magic,alarm"
@@ -308,7 +310,7 @@ func TestPactOfTheBladeBond(t *testing.T) {
 		t.Fatal("dismissed with no bond")
 	}
 	b := g.fresh()
-	r, err := BondPactWeapon(&b, "longsword")
+	r, err := BondPactWeapon(&b, "longsword", nil, "")
 	if err != nil || r.Weapon != "longsword" || r.Ended != "" || b.Features.PactWeapon != "longsword" {
 		t.Fatalf("bond %+v %v", r, err)
 	}
@@ -326,13 +328,38 @@ func TestPactOfTheBladeBond(t *testing.T) {
 		t.Fatalf("attack %+v %v", attack, err)
 	}
 	// A greatsword bond ends the longsword's.
-	r, err = BondPactWeapon(&b, "greatsword")
+	r, err = BondPactWeapon(&b, "greatsword", nil, "")
 	if err != nil || r.Ended != "longsword" || b.Features.PactWeapon != "greatsword" {
 		t.Fatalf("rebond %+v %v", r, err)
 	}
-	r, err = BondPactWeapon(&b, PactBladeEnd)
+	r, err = BondPactWeapon(&b, PactBladeEnd, nil, "")
 	if err != nil || r.Ended != "greatsword" || r.Weapon != "" || b.Features.PactWeapon != "" {
 		t.Fatalf("dismiss %+v %v", r, err)
+	}
+	// A bond with a magic weapon keeps the weapon when it ends.
+	carried := uuid.New()
+	entry := PactTouchEntry(carried)
+	if id, ok := PactTouched(entry); !ok || id != carried {
+		t.Fatalf("%q names %v", entry, id)
+	}
+	for _, bad := range []string{"magic/", "magic/longsword", "magic/" + uuid.Nil.String(), strings.ToUpper(entry), carried.String()} {
+		if _, ok := PactTouched(bad); ok || PactBladeReason(&g.build, bad) == "" {
+			t.Errorf("%q names a carried weapon", bad)
+		}
+	}
+	magic := []byte(`{"srd521_item":"` + itemIdentityPrefix + `weapon-1-2-or-3/variant/plus-1","srd521_base":"` + itemIdentityPrefix + `longsword/variant/standard"}`)
+	for _, plain := range []string{`{"srd521_id":"longsword"}`, `{}`, `{"srd521_item":"` + itemIdentityPrefix + `ring-of-protection/variant/standard"}`} {
+		if _, err := BondPactWeapon(&b, entry, []byte(plain), "Sword"); err == nil || b.Features.PactWeapon != "" {
+			t.Errorf("bonded with %s", plain)
+		}
+	}
+	r, err = BondPactWeapon(&b, entry, magic, "Dawn")
+	if err != nil || r.Weapon != "longsword" || r.Item != "Dawn" || !b.Features.PactMagic || !strings.Contains(r.Narrative(), "You touch your Dawn and bond with it.") {
+		t.Fatalf("magic bond %+v %v", r, err)
+	}
+	r, err = BondPactWeapon(&b, "greatsword", nil, "")
+	if err != nil || !r.Kept || b.Features.PactMagic || !strings.Contains(r.Narrative(), "you keep the weapon") {
+		t.Fatalf("rebond from magic %+v %v", r, err)
 	}
 	// A pact weapon without the invocation is unreadable.
 	g.build.Features.Invocations, g.build.Features.PactWeapon = nil, "longsword"

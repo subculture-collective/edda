@@ -730,7 +730,7 @@
         "internal/rules/srd521/pact_blade.go:BondPactWeapon",
         "internal/rules/srd521/pact_blade.go:PactWeaponModifier",
         "internal/engine/pact_blade.go:resolvePactBlade",
-        "internal/engine/pact_blade.go:savePactWeapon"
+        "internal/engine/pact_blade.go:conjurePactWeapon"
       ],
       "tests": [
         "internal/rules/srd521/warlock_grants_test.go:TestPactOfTheBladeBond"

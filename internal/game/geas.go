@@ -4,12 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
+	"git.subcult.tv/subculture-collective/edda/internal/tools"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -184,4 +186,43 @@ func restorableCreatures(ctx context.Context, database statedb.DBTX, campaign do
 		}
 	}
 	return out, nil
+}
+
+// liftGeas ends a Geas of the character that somebody else's magic ended, on the creature
+// that end names or the only one under one. It returns nothing when end means another spell.
+func (s *StoryService) liftGeas(ctx context.Context, campaign, actor uuid.UUID, end tools.MagicEnd, now int) (map[string]any, error) {
+	spell, _ := srd521.CohortSpellByID(srd521.GeasSpell)
+	if !strings.EqualFold(end.Spell, spell.Label) {
+		return nil, nil
+	}
+	rows, err := s.db.Query(ctx, `SELECT id,name,properties FROM npcs WHERE campaign_id=$1 AND alive AND properties ? $2 ORDER BY name,id FOR UPDATE`, campaign, srd521.GeasKey)
+	if err != nil {
+		return nil, fmt.Errorf("read who is under a Geas: %w", err)
+	}
+	var ids []uuid.UUID
+	var names []string
+	var id uuid.UUID
+	var name string
+	var properties []byte
+	if _, err := pgx.ForEachRow(rows, []any{&id, &name, &properties}, func() error {
+		if g, ok := srd521.LiveGeas(properties, now); ok && g.CasterID == actor.String() {
+			ids, names = append(ids, id), append(names, name)
+		}
+		return nil
+	}); err != nil {
+		return nil, fmt.Errorf("read who is under a Geas: %w", err)
+	}
+	if len(ids) == 0 {
+		return nil, errors.New("nobody is under a Geas of the character")
+	}
+	at := slices.IndexFunc(names, func(name string) bool { return strings.EqualFold(name, end.Which) })
+	if at < 0 && (end.Which != "" || len(ids) > 1) {
+		return nil, fmt.Errorf("say in which one of them is free of the Geas: %s", strings.Join(names, ", "))
+	}
+	at = max(at, 0)
+	if err := s.noFight(ctx, campaign, spell.Label); err != nil {
+		return nil, err
+	}
+	_, err = s.db.Exec(ctx, `UPDATE npcs SET properties=properties-$3::text,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, ids[at], campaign, srd521.GeasKey)
+	return map[string]any{"name": spell.Label, "reason": end.Reason, "what": "its hold on " + names[at]}, err
 }

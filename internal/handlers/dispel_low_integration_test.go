@@ -61,21 +61,30 @@ func TestIntegrationDispelLowEndsOnlyKnownRecipientLinks(t *testing.T) {
 	if _, err := e.engine().ConfirmAction(t.Context(), e.campaign, r); err == nil {
 		t.Fatal("stale higher-level link admitted")
 	}
-	// A higher-level spell can be tried, at the cost of an ability check. A link
-	// with no saved level can't.
+	// A higher-level spell can be tried, at the cost of an ability check. The receipt of a
+	// casting says the level that its caster's record leaves out. A casting that Edda knows
+	// nothing of can't be tried.
 	if p := e.prepare(r.Intent); !slices.ContainsFunc(p.Targets, func(x game.ActionTarget) bool { return x.ID == guard && x.UnavailableReason == "" }) {
 		t.Fatalf("level 4 link refused: %+v", p)
 	}
 	e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,casting,concentration,cast_slot_level}','0') WHERE id=$1`, blesser)
+	if p := e.prepare(r.Intent); !slices.ContainsFunc(p.Targets, func(x game.ActionTarget) bool { return x.ID == guard && x.UnavailableReason == "" }) {
+		t.Fatalf("the level of the receipt was not read: %+v", p)
+	}
+	castID := func(id string) {
+		e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,casting,concentration,id}',to_jsonb($2::text)) WHERE id=$1`, blesser, id)
+	}
+	castID(uuid.NewString())
 	p := e.prepare(r.Intent)
 	if !slices.ContainsFunc(p.Targets, func(x game.ActionTarget) bool { return x.ID == guard && x.UnavailableReason != "" }) {
-		t.Fatalf("unleveled link not refused: %+v", p)
+		t.Fatalf("unknown link not refused: %+v", p)
 	}
 	fresh := r
 	fresh.ActionID, fresh.ExpectedRevision = uuid.New(), p.ExpectedRevision
 	if _, err := e.engine().ConfirmAction(t.Context(), e.campaign, fresh); err == nil {
 		t.Fatal("explicitly unsupported link accepted")
 	}
+	castID(bless.ActionID.String())
 
 	e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,casting,concentration,cast_slot_level}','1') WHERE id=$1`, blesser)
 	r = e.request(e.spell(srd521.DispelMagicLow, 3), guard)

@@ -353,6 +353,10 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	if err != nil {
 		return nil, err
 	}
+	now, err := ReadSpellClock(ctx, database, campaign.ID)
+	if err != nil {
+		return nil, err
+	}
 	if options.TrueStrike != "" {
 		if !equipped {
 			preview.Reason = "True Strike must use the equipped weapon in its own attack."
@@ -363,7 +367,7 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 			return nil, err
 		}
 		if reason == "" {
-			reason = trueStrikeReason(pc.Stats, sheet, pc.Level, weapon, properties, result.Scroll)
+			reason = trueStrikeReason(pc.Stats, sheet, pc.Level, weapon, properties, result.Scroll, now)
 		}
 		if reason != "" {
 			preview.Reason = reason
@@ -460,19 +464,24 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		preview.Reason = reason
 		return result, nil
 	}
+	pact := srd521.ReadPactMark(properties)
+	if pact.Bonded && srd521.DecodePactAway(properties).Lapsed(now) {
+		// More than 5 feet away for a minute ends the bond: a conjured weapon is gone.
+		if !pact.Magic {
+			preview.Reason = "Your pact weapon is gone: it was more than 5 feet away from you for 1 minute, which ends the bond."
+			return result, nil
+		}
+		pact.Bonded = false
+	}
 	var modifier srd521.Value
 	if options.TrueStrike != "" {
-		modifier, err = srd521.TrueStrikeModifier(sheet, weapon)
+		modifier, err = srd521.TrueStrikeModifier(sheet, weapon, pact.Bonded)
 	} else {
 		modifier, err = srd521.WeaponModifier(sheet, weapon)
 	}
 	if err != nil {
 		preview.Reason = err.Error()
 		return result, nil
-	}
-	now, err := ReadSpellClock(ctx, database, campaign.ID)
-	if err != nil {
-		return nil, err
 	}
 	magic, _ := srd521.ReadMagicItem(properties)
 	quelled := srd521.Quelled(pc.Stats)
@@ -538,17 +547,6 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		}
 	}
 	// The bonded pact weapon: proficiency, and Charisma when it is higher.
-	var pact struct {
-		Bonded bool `json:"srd521_pact_weapon"`
-	}
-	_ = json.Unmarshal(properties, &pact)
-	if pact.Bonded {
-		// More than 5 feet away for a minute ends the bond and the weapon is gone.
-		if lapsed := srd521.DecodePactAway(properties).Lapsed(now); lapsed {
-			preview.Reason = "Your pact weapon is gone: it was more than 5 feet away from you for 1 minute, which ends the bond."
-			return result, nil
-		}
-	}
 	if result.PactWeapon = pact.Bonded && !result.Shillelagh && srd521.PactWeaponBonded(sheet, weapon.ID); result.PactWeapon {
 		if modifier, err = srd521.PactWeaponModifier(sheet, weapon); err != nil {
 			preview.Reason = err.Error()

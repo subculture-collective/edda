@@ -1,6 +1,7 @@
 package srd521
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -286,6 +287,21 @@ var storedScenes = map[string]string{
 	DaylightSpell:    "Sunlight fills a 60-foot-radius Sphere, with Dim Light for 60 feet more.",
 	SpikeGrowthSpell: "The ground in a 20-foot radius is full of hard thorns. Each 5 feet that a creature moves there deals it 2d4 Piercing damage.",
 }
+
+// standingScenes say what other areas that stay do to a scene.
+var standingScenes = map[string]string{
+	WebSpell:            "Sticky webs fill a 20-foot Cube. They are Difficult Terrain, nobody sees well through them, and they hold creatures that get stuck.",
+	EntangleSpell:       "Grasping plants cover a 20-foot Square of ground, which is Difficult Terrain.",
+	SleetStormSpell:     "Freezing sleet fills a 40-foot-tall, 20-foot-radius Cylinder. Nobody sees through it, open flames in it go out, and the ground is slick.",
+	StinkingCloudSpell:  "Nauseating yellow gas fills a 20-foot-radius Sphere. Nobody sees through it.",
+	InsectPlagueSpell:   "Swarming, biting locusts fill a 20-foot-radius Sphere. Nobody sees well through them, and the area is Difficult Terrain.",
+	BlackTentaclesSpell: "Squirming black tentacles fill a 20-foot Square of ground, which is Difficult Terrain.",
+	WindWallSpell:       "A wall of strong wind stands up to 50 feet long, 15 feet high and 1 foot thick. It keeps fog, smoke and other gases out, no flying creature or object that is Small or smaller and nothing in gaseous form can pass through it, loose light things brought into it fly upward, and arrows and other ordinary projectiles that cross it miss.",
+}
+
+// StandingScene is what the area of a spell that stays does to the scene, for the
+// storyteller, or "" for a spell without one.
+func StandingScene(id string) string { return cmp.Or(storedScenes[id], standingScenes[id]) }
 
 // GlyphStores reports a spell that a glyph can store.
 func GlyphStores(id string) bool {

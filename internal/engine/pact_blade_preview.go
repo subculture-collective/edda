@@ -12,7 +12,8 @@ import (
 // action. It is intentionally not an adapter for the default character.
 func (e *Engine) PreviewPactBlade(ctx context.Context, campaign uuid.UUID, entry string) (*game.ActionPreview, error) {
 	actor, named := ActorFromContext(ctx)
-	if !named || actor == uuid.Nil || e.baseDB == nil || (entry != srd521.PactBladeEnd && !srd521.PactWeaponOption(entry)) {
+	_, touched := srd521.PactTouched(entry)
+	if !named || actor == uuid.Nil || e.baseDB == nil || (entry != srd521.PactBladeEnd && !touched && !srd521.PactWeaponOption(entry)) {
 		return nil, ErrActionRefresh
 	}
 	c, pc, err := e.actingSnapshot(ctx, campaign)

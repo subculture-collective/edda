@@ -63,3 +63,19 @@ func TestIntegrationFoesBreakFreeOfBlackTentacles(t *testing.T) {
 	has(t, s.ends(1, 1, 1, 1, 1), "Bram takes its action to break free of the tentacles with a Strength (Athletics) check and fails.")
 	has(t, s.ends(20, 20), "Bram takes its action and breaks free of the tentacles with a Strength (Athletics) check.")
 }
+
+// #1091: a Tiny flyer can't come through a Wind Wall and its arrow misses, while a bear
+// walks through. The storyteller reads what else the wind does.
+func TestIntegrationWindWallStopsSmallFlyers(t *testing.T) {
+	s := travelTable(t, "druid", srd521.WindWallSpell)
+	s.meets("Rex")
+	s.against(60, map[string]string{"Bram": "sprite", "Rex": "brown-bear"})
+	s.lands(srd521.WindWallSpell, 3, game.SceneAnswers{"inside": {}, "size_feet": {"50"}, "behind": {"Bram", "Rex"}}, 1, 1, 1, 1)
+	s.mustTell("It keeps fog, smoke and other gases out, no flying creature or object that is Small or smaller and nothing in gaseous form can pass through it")
+	stood := s.feet("Bram")
+	told := s.ends(20, 20)
+	has(t, told, "The Wind Wall throws it upward, so it misses.", "The Wind Wall holds Bram back.")
+	if s.feet("Bram") != stood || s.feet("Rex") >= 60 {
+		t.Fatalf("Bram is %d feet away and Rex %d: %s", s.feet("Bram"), s.feet("Rex"), told)
+	}
+}

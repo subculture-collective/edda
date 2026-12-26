@@ -139,6 +139,11 @@ func ApplyEmanationTrigger(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 		if creature.Bless, err = rollBlessCast(ctx, tx, campaignID, id, trigger.Encounter); err != nil {
 			return nil, err
 		}
+		wards := areaSaver{}
+		if err := wardSave(ctx, tx, campaignID, id, "wisdom", trigger.Encounter, &wards); err != nil {
+			return nil, err
+		}
+		creature.Advantage = wards.Notes
 		characters[raw] = creature.character
 		creatures = append(creatures, creature.EmanationCreature)
 	}

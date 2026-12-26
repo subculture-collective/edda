@@ -44,8 +44,9 @@ func (s *StoredAction) TrueStrikeLevel(own int) int {
 }
 
 // trueStrikeReason says why the character can't cast True Strike with this
-// weapon, or "". A scroll it reads stands for having the cantrip.
-func trueStrikeReason(stats []byte, sheet *srd521.CharacterSheet, level int, w srd521.Weapon, properties []byte, scroll *ItemCast) string {
+// weapon, or "". A scroll it reads stands for having the cantrip. now is the
+// campaign's clock, at which a pact bond may be over.
+func trueStrikeReason(stats []byte, sheet *srd521.CharacterSheet, level int, w srd521.Weapon, properties []byte, scroll *ItemCast, now int) string {
 	var source struct {
 		Build srd521.Build `json:"srd521"`
 	}
@@ -56,16 +57,17 @@ func trueStrikeReason(stats []byte, sheet *srd521.CharacterSheet, level int, w s
 	if !source.Build.Casting.Somatic {
 		return "True Strike requires Somatic gestures, not Verbal components."
 	}
-	if !srd521.TrueStrikeTraining(sheet, w) {
+	pact := srd521.ReadPactMark(properties)
+	if !srd521.TrueStrikeTraining(sheet, w, pact.Bonded && !srd521.DecodePactAway(properties).Lapsed(now)) {
 		return "True Strike requires proficiency with that weapon."
 	}
 	var item struct {
-		Conjured bool `json:"srd521_pact_weapon"`
-		ValueCP  *int `json:"value_cp"`
+		ValueCP *int `json:"value_cp"`
 	}
 	_ = json.Unmarshal(properties, &item)
 	price, err := srd521.EquipmentListingFor(srd521.EquipmentIdentityForSlug(w.ID))
-	if err != nil || price.PriceCP < 1 || item.Conjured || item.ValueCP != nil && *item.ValueCP < 1 {
+	// A conjured pact weapon vanishes with its bond, so it is worth nothing.
+	if err != nil || price.PriceCP < 1 || pact.Bonded && !pact.Magic || item.ValueCP != nil && *item.ValueCP < 1 {
 		return "True Strike requires that weapon to be worth at least 1 CP."
 	}
 	return ""

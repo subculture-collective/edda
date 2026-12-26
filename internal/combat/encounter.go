@@ -234,6 +234,9 @@ type EncounterActor struct {
 	// Resized is the live Enlarge or Reduce on this creature (srd521.EnlargeChoice or
 	// ReduceChoice), read again each time the encounter is read, like SpellInvisible.
 	Resized string `json:"-"`
+	// Sunlit says that a live Daylight shines on this creature. It is read again each
+	// time, like Resized.
+	Sunlit bool `json:"-"`
 	// BefuddlementCast is re-read from the NPC source ledger, never exposed on public encounter state.
 	BefuddlementCast string `json:"-"`
 	// FoeInvisibility is the Invisibility a roster foe cast on itself and
@@ -571,8 +574,10 @@ type Encounter struct {
 	Mount  *MountedTurn          `json:"mounted_turn,omitempty"`
 	Bandit *srd521.BanditProfile `json:"bandit,omitempty"`
 	Beast  *srd521.BeastProfile  `json:"beast,omitempty"`
-	// Walled names the creatures on the far side of the caster's Wind Wall.
-	Walled []uuid.UUID `json:"walled,omitempty"`
+	// Walled names the creatures on the far side of the caster's Wind Wall, and SmallCaster
+	// says that the caster is Small or smaller, whom the wind stops in flight.
+	Walled      []uuid.UUID `json:"walled,omitempty"`
+	SmallCaster bool        `json:"small_caster,omitempty"`
 	// Walls are the walls that spells of the player keep between creatures.
 	Walls []Wall `json:"walls,omitempty"`
 	// Chilled are the creatures that already went through the frigid air of a
@@ -955,7 +960,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 		if kind == EncounterDisengage {
 			e.Budget.Disengaged = true
 		}
-	case srd521.ConsumableUse, srd521.ItemUseBonus, srd521.EndGaseousFormBonus, srd521.EndAnimalShape, srd521.BardicInspirationGive, srd521.SpeciesAction, srd521.FlexibleToSlot, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterSpeedAttack, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterNaturesVeil, EncounterDragonWings, EncounterDraconicFlight, EncounterWildShape, EncounterCommandUndead, EncounterCommandFamiliar, EncounterChannelBonus, EncounterHolyNimbus, EncounterNightSpirit, EncounterPresence, EncounterSanctuaryMove, EncounterCloudsJaunt, EncounterLargeForm, srd521.FeatureGazeTwoMinds:
+	case srd521.ConsumableUse, srd521.ItemUseBonus, srd521.EndGaseousFormBonus, srd521.EndAnimalShape, srd521.BardicInspirationGive, srd521.SpeciesAction, srd521.FlexibleToSlot, srd521.FeaturePactOfTheBlade, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterSpeedAttack, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterNaturesVeil, EncounterDragonWings, EncounterDraconicFlight, EncounterWildShape, EncounterCommandUndead, EncounterCommandFamiliar, EncounterChannelBonus, EncounterHolyNimbus, EncounterNightSpirit, EncounterPresence, EncounterSanctuaryMove, EncounterCloudsJaunt, EncounterLargeForm, srd521.FeatureGazeTwoMinds:
 		if !e.Budget.BonusAction {
 			return fmt.Errorf("bonus action already spent")
 		}
@@ -1276,6 +1281,9 @@ func (e *Encounter) Approach(within int) (int, bool, error) {
 				}
 				if e.mirageBars(e.Active().ID, EncounterApproach) != nil {
 					e.barred = mirageLabel
+				}
+				if e.windBars(e.Active().ID, e.player().ID, e.Active().ID) {
+					e.barred = windWallLabel
 				}
 			}
 			break

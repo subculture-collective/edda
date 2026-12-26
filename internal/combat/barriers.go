@@ -187,6 +187,9 @@ func (e *Encounter) step(mover, foe uuid.UUID, from int, space *Space, forced bo
 	if from < 0 || to < 0 {
 		return nil
 	}
+	if to < from && e.windBars(mover, e.player().ID, foe) {
+		return fmt.Errorf("The %s stands in the way.", windWallLabel)
+	}
 	after, err := e.pass(e.Barriers, mover, foe, from, to, forced)
 	if err != nil {
 		return err

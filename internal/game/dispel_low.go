@@ -1,6 +1,7 @@
 package game
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"slices"
@@ -17,28 +18,17 @@ type DispelLink struct {
 	Caster    uuid.UUID
 	Recipient uuid.UUID
 	Effect    srd521.Concentration
-	Linked    bool
-	Observed  bool
+	// Level is the level the spell was cast at.
+	Level    int
+	Linked   bool
+	Observed bool
 }
 
+// DispelLinksSupported reports links to castings that Edda knows of.
 func DispelLinksSupported(links []DispelLink) bool {
 	return !slices.ContainsFunc(links, func(l DispelLink) bool {
 		_, err := uuid.Parse(l.Effect.ID)
-		if err != nil || !l.Observed || l.Effect.CastSlotLevel < 1 || l.Effect.CastSlotLevel > 9 {
-			return true
-		}
-		switch l.Effect.Spell {
-		case srd521.BlessSpell:
-			return !l.Linked || !slices.Contains(l.Effect.RecipientIDs, l.Recipient.String())
-		case srd521.GreaterInvisibilitySpell, srd521.StoneskinSpell, srd521.PolymorphSpell:
-			return l.Effect.CastSlotLevel < 4 || !slices.Contains(l.Effect.RecipientIDs, l.Recipient.String())
-		case srd521.MindSpikeSpell:
-			return l.Effect.CastSlotLevel < 2 || !slices.Contains(l.Effect.RecipientIDs, l.Recipient.String())
-		case "shield-of-faith":
-			return !l.Linked || l.Effect.RecipientID != l.Recipient.String() && (l.Effect.RecipientID != "" || l.Recipient != l.Caster)
-		default:
-			return true
-		}
+		return err != nil || !l.Observed || l.Level < 0 || l.Level > 9
 	})
 }
 
@@ -126,6 +116,21 @@ func prepareDispelLow(ctx context.Context, db statedb.DBTX, campaign domain.Camp
 		rows.Close()
 		if err := rows.Err(); err != nil {
 			return "", err
+		}
+	}
+	casts := []string{}
+	for _, links := range plan.DispelLinks {
+		for _, l := range links {
+			casts = append(casts, l.Effect.ID)
+		}
+	}
+	levels, err := castLevels(ctx, db, campaign.ID, casts)
+	if err != nil {
+		return "", err
+	}
+	for _, links := range plan.DispelLinks {
+		for i, l := range links {
+			links[i].Level = ongoingLevel(l.Effect.Spell, cmp.Or(l.Effect.CastSlotLevel, levels[l.Effect.ID]))
 		}
 	}
 	return "", prepareOngoing(ctx, db, campaign, pc, plan, slot, now, lock)

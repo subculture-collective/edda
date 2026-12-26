@@ -202,8 +202,124 @@ func TestIntegrationPactOfTheBladeConjuresAttacksAndEnds(t *testing.T) {
 	if hit.Modifier.Value != 6 || hit.Total != 21 || hit.DamageModifier != 4 || hit.Damage != 8 {
 		t.Fatalf("attack: %+v", hit)
 	}
-	// Conjuring in the encounter would spend a Bonus Action.
-	f.refused(bond("greatsword"), "Bonus Action")
+	// Conjuring in the encounter spends a Bonus Action, and the first weapon's hand.
+	f.roll(f.request(f.previewIntent(bond("greatsword")), uuid.Nil))
+	if budget := f.encounter().Budget; budget.BonusAction || !slices.Equal(f.pactItems(), []string{"greatsword"}) {
+		t.Fatalf("conjured in a fight: %+v %v", budget, f.pactItems())
+	}
+	f.refused(bond("mace"), "Bonus Action is already spent")
+}
+
+// pactMarks counts the items marked as a pact weapon.
+func (f *featureTable) pactMarks() int {
+	return f.number(`SELECT count(*)::int FROM items WHERE player_character_id=$1 AND jsonb_exists(properties,'srd521_pact_weapon')`, f.actor)
+}
+
+// #1530: Pact of the Blade also bonds with a magic weapon the Warlock carries. It
+// keeps its own bonus, takes the bond's proficiency and Charisma, serves True Strike,
+// and stays when the bond ends.
+func TestIntegrationPactOfTheBladeBondsAMagicWeapon(t *testing.T) {
+	bond := func(entry string) game.ActionIntent {
+		return game.ActionIntent{Kind: srd521.FeaturePactOfTheBlade, EntryID: entry}
+	}
+	touch := func(item uuid.UUID) game.ActionIntent { return bond(srd521.PactTouchEntry(item)) }
+	table := func(t *testing.T) (*featureTable, uuid.UUID, uuid.UUID) {
+		f := newWarlockTable(t, 3, map[string]any{"invocations": []string{srd521.FeaturePactOfTheBlade}}, "eldritch-blast", srd521.TrueStrikeSpell)
+		f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,abilities,charisma}','18') WHERE id=$1`, f.actor)
+		f.openFoe()
+		f.exec(`UPDATE npcs SET hp=100 WHERE id=$1`, f.target)
+		sword := f.magic("Weapon, +1 (Longsword)", "weapon", "uncommon", boughtMagic("weapon-1-2-or-3", "plus-1", "longsword"))
+		dagger := f.equip("dagger", "Dagger")
+		f.exec(`UPDATE items SET equipped=true WHERE id=$1`, sword)
+		return f, sword, dagger
+	}
+
+	t.Run("bond", func(t *testing.T) {
+		f, sword, dagger := table(t)
+		f.refused(touch(dagger), "no such magic weapon")
+		f.refused(touch(uuid.New()), "no such magic weapon")
+		f.refused(bond("magic/longsword"), "Simple or Martial Melee")
+		strike := attackIntent(sword, "true-strike-radiant")
+		f.refused(strike, "proficiency")
+
+		// A conjured weapon is worth nothing, so True Strike refuses it.
+		conjured := f.pactBonded()
+		f.refused(attackIntent(conjured, "true-strike-radiant"), "at least 1 CP")
+		f.exec(`UPDATE items SET equipped=true WHERE id=$1`, sword)
+		f.refused(strike, "proficiency")
+
+		request := f.request(f.previewIntent(touch(sword)), uuid.Nil)
+		f.rollsBack(request, nil, [2]string{"player_characters", "UPDATE"}, [2]string{"items", "DELETE"}, [2]string{"items", "UPDATE"}, [2]string{"session_logs", "INSERT"})
+		request, result := f.races(request)
+		f.replays(request, result)
+		receipt := receiptAs[srd521.PactBladeReceipt](t, result)
+		if receipt.Weapon != "longsword" || receipt.Item != "Weapon, +1 (Longsword)" || receipt.Ended != "longsword" || receipt.Kept || !strings.Contains(result.Narrative, "the weapon disappears") {
+			t.Fatalf("receipt %+v %q", receipt, result.Narrative)
+		}
+		if saved := f.ledger(); saved.PactWeapon != "longsword" || !saved.PactMagic || f.pactMarks() != 1 || f.number(`SELECT count(*)::int FROM items WHERE id=$1`, conjured) != 0 {
+			t.Fatalf("saved %+v, %d marks", saved, f.pactMarks())
+		}
+		f.refused(touch(sword), "already bonded")
+
+		// Charisma 18 (+4), the bond's proficiency (+2) and the weapon's own +1.
+		attack := f.previewIntent(attackIntent(sword))
+		if !attack.Available || attack.Modifier.Value != 7 || !strings.Contains(strings.Join(attack.Options, " "), "Pact weapon") {
+			t.Fatalf("attack preview %+v", attack)
+		}
+		hit := receiptAs[srd521.AttackReceipt](t, f.roll(f.request(f.previewIntent(strike), f.target), 15, 4))
+		if hit.Modifier.Value != 7 || hit.DamageType != "radiant" || hit.Damage != 9 {
+			t.Fatalf("True Strike %+v", hit)
+		}
+
+		// Out of reach for a minute, it is an ordinary magic weapon again: Strength 16
+		// (+3) and its bonus, with no proficiency.
+		now := f.number(`SELECT ((day-1)*86400+hour*3600+minute*60+second)::int FROM campaign_time WHERE campaign_id=$1`, f.campaign)
+		f.exec(`UPDATE items SET properties=properties||jsonb_build_object('srd521_pact_away',jsonb_build_object('profile','pact-away-v1','feet',6,'since',$2::int)) WHERE id=$1`, sword, now-60)
+		if attack := f.previewIntent(attackIntent(sword)); !attack.Available || attack.Modifier.Value != 4 {
+			t.Fatalf("after the bond lapsed %+v", attack)
+		}
+		f.refused(strike, "proficiency")
+		f.refused(bond(srd521.PactBladeEnd), "no pact weapon")
+		f.exec(`UPDATE items SET properties=properties-'srd521_pact_away' WHERE id=$1`, sword)
+
+		ended := f.roll(f.request(f.previewIntent(bond(srd521.PactBladeEnd)), uuid.Nil))
+		if r := receiptAs[srd521.PactBladeReceipt](t, ended); !r.Kept || r.Ended != "longsword" || !strings.Contains(ended.Narrative, "you keep the weapon") || f.pactMarks() != 0 || f.ledger().PactMagic {
+			t.Fatalf("dismissed %+v %q", r, ended.Narrative)
+		}
+
+		// Death ends the bond, and the weapon stays.
+		f.roll(f.request(f.previewIntent(touch(sword)), uuid.Nil))
+		f.exec(`UPDATE player_characters SET hp=0,stats=jsonb_set(stats,'{srd521_death_saves}','{"failures":2}'::jsonb) WHERE id=$1`, f.actor)
+		f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: srd521.DeathSave}), uuid.Nil))
+		f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: srd521.DeathSave}), uuid.Nil), 2)
+		if f.pactMarks() != 0 || f.ledger().PactMagic || f.number(`SELECT count(*)::int FROM items WHERE id=$1`, sword) != 1 {
+			t.Fatalf("after death %+v", f.ledger())
+		}
+	})
+
+	t.Run("in a fight", func(t *testing.T) {
+		f, sword, dagger := table(t)
+		f.act(combat.EncounterStart, "", f.target, 18, 1)
+		// A conjured weapon needs a free hand; a touched one doesn't.
+		f.refused(bond("mace"), "Both of your hands are full")
+		f.exec(`UPDATE items SET equipped=false WHERE id=$1`, dagger)
+		if p := f.previewIntent(bond("mace")); !p.Available {
+			t.Fatalf("with a free hand %+v", p)
+		}
+		f.exec(`UPDATE items SET equipped=true WHERE id=$1`, dagger)
+		p := f.previewIntent(touch(sword))
+		if !p.Available || !slices.Equal(p.Costs, []game.ActionCost{{ResourceID: "bonus-action", Amount: 1}}) {
+			t.Fatalf("preview %+v", p)
+		}
+		f.roll(f.request(p, uuid.Nil))
+		if budget := f.encounter().Budget; budget.BonusAction || !budget.Action || f.pactMarks() != 1 {
+			t.Fatalf("budget %+v", budget)
+		}
+		f.refused(bond(srd521.PactBladeEnd), "Bonus Action is already spent")
+		if hit := receiptAs[srd521.AttackReceipt](t, f.act(srd521.MartialAttack, sword.String(), f.target, 15, 4)); hit.Modifier.Value != 7 || hit.Damage != 9 {
+			t.Fatalf("attack %+v", hit)
+		}
+	})
 }
 
 // #1533, #1738: replacing Pact of the Blade ends its bond and the weapon

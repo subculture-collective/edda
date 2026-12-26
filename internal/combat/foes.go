@@ -92,11 +92,8 @@ func NewEncounterWith(player EncounterActor, foes []FoeStart, dexterity int, dic
 }
 
 // slowed reports a foe that rolls Initiative with Disadvantage.
-func (f FoeStart) slowed() bool { return f.Incapacitated || sunlit(f.Facts) }
-
-// sunlit reports a foe whose Sunlight Sensitivity applies where it stands.
-func sunlit(f FoeFacts) bool {
-	return f.Foe != nil && f.Space != nil && f.Space.Sunlight && f.Foe.SunlightSensitive()
+func (f FoeStart) slowed() bool {
+	return f.Incapacitated || f.Facts.Foe != nil && f.Facts.Foe.SunlightSensitive() && (f.Actor.Sunlit || f.Facts.Space != nil && f.Facts.Space.Sunlight)
 }
 
 // lowerInitiative rolls the second d20 of Disadvantage on a foe's Initiative,
@@ -113,10 +110,11 @@ func lowerInitiative(a *EncounterActor, dice srd521.Dice) error {
 }
 
 // SunlightSensitive reports a creature that has Disadvantage on attack rolls
-// and ability checks because sunlight is ruled where it stands.
+// and ability checks because it stands in sunlight, by a ruling or a live Daylight. An
+// Antimagic Field keeps the spell's sunlight out.
 func (e *Encounter) SunlightSensitive(id uuid.UUID) bool {
-	foe, space := e.RosterOf(id), e.SpaceOf(id)
-	return foe != nil && space != nil && space.Sunlight && foe.SunlightSensitive()
+	foe, space, a := e.RosterOf(id), e.SpaceOf(id), e.actor(id)
+	return foe != nil && foe.SunlightSensitive() && (space != nil && space.Sunlight || a != nil && a.Sunlit && !a.Quelled)
 }
 
 // Foes lists the foes in initiative order, defeated ones included.

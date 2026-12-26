@@ -1,6 +1,9 @@
 package srd521
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestPlantGrowthEnrich(t *testing.T) {
 	crops, fresh := Enrich(nil, "one", "wheat", "farm", "Wheat", 300, 100)
@@ -28,5 +31,23 @@ func TestPlantGrowthCastingTimes(t *testing.T) {
 	enrich, err2 := spell.CastTiming(PlantEnrichment, 3)
 	if err != nil || err2 != nil || overgrow.Seconds != 6 || overgrow.MagicActionTurns != 0 || enrich.Seconds != 8*3600 || enrich.MagicActionTurns != 4800 {
 		t.Fatalf("timing: %+v %v %+v %v", overgrow, err, enrich, err2)
+	}
+}
+
+func TestPlantGrowthCleared(t *testing.T) {
+	casts := []Overgrowth{
+		{CastID: "one", LocationID: "farm", Areas: []string{"a", "b"}, Names: []string{"The hedge", "The meadow"}},
+		{CastID: "two", LocationID: "farm", Areas: []string{"a"}, Names: []string{"The hedge"}},
+		{CastID: "three", LocationID: "wood", Areas: []string{"c"}, Names: []string{"The hedge"}},
+	}
+	left, cleared := Cleared(casts, "farm", "the hedge")
+	if !cleared || len(left) != 2 || !slices.Equal(left[0].Areas, []string{"b"}) || !slices.Equal(left[0].Names, []string{"The meadow"}) || left[1].LocationID != "wood" {
+		t.Fatalf("%+v", left)
+	}
+	if again, cleared := Cleared(left, "farm", "The hedge"); cleared || len(again) != 2 {
+		t.Fatalf("again: %+v", again)
+	}
+	if len(casts[0].Areas) != 2 {
+		t.Fatalf("the casts it read changed: %+v", casts)
 	}
 }

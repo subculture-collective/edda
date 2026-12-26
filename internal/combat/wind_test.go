@@ -1,6 +1,7 @@
 package combat
 
 import (
+	"strings"
 	"testing"
 
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
@@ -111,5 +112,52 @@ func TestAllyWalksAgainstTheWind(t *testing.T) {
 		if went := e.CloseIn(false); !went.Beside || e.Budget.Movement != tc.left {
 			t.Errorf("from %d to %d: %+v with %d feet left", tc.from, tc.foe, went, e.Budget.Movement)
 		}
+	}
+}
+
+// A Wind Wall stops a flying creature that is Small or smaller, whoever moves, and one in
+// gaseous form.
+func TestWindWallStopsSmallFlyers(t *testing.T) {
+	stopped := func(err error) bool {
+		return err != nil && strings.Contains(err.Error(), "The Wind Wall stands in the way.")
+	}
+	e, _, sprite := rosterStart(t, srd521.FoeSprite, 30)
+	e.actor(sprite).Speed, e.Budget.Movement, e.Walled = 30, 30, []uuid.UUID{sprite}
+	if moved, near, err := e.Approach(5); err != nil || moved != 0 || near || e.TakeBarred() != "Wind Wall" {
+		t.Fatalf("a sprite flew %d feet through the wall: %v", moved, err)
+	}
+	if err := e.Spend(sprite, EncounterRetreat); err != nil {
+		t.Fatalf("away from the wall: %v", err)
+	}
+	// Enlarge makes it Small, which changes nothing; on the ground the wind lets it by.
+	if e.actor(sprite).Resized = srd521.EnlargeChoice; !stopped(e.Spend(sprite, EncounterApproach)) {
+		t.Fatal("a Small sprite flew through the wall")
+	}
+	e.actor(sprite).Resized = ""
+	if e.Walled = nil; e.Spend(sprite, EncounterApproach) != nil {
+		t.Fatal("no wall stands there")
+	}
+
+	e, p, foe := apart(t, 30)
+	e.Walled = []uuid.UUID{foe}
+	caster := e.actor(p)
+	for name, tc := range map[string]struct {
+		change func()
+		stops  bool
+	}{
+		"on foot":           {func() { e.SmallCaster = true }, false},
+		"a Small one flies": {func() { e.SmallCaster, caster.WalkBeforeFlight = true, 30 }, true},
+		"a Medium one":      {func() { caster.WalkBeforeFlight = 30 }, false},
+		"a mist":            {func() { caster.Wards.Mist = "cast" }, true},
+		"a cloud":           {func() { caster.Wards.Cloud = "cast" }, true},
+	} {
+		e.SmallCaster, caster.WalkBeforeFlight, caster.Wards = false, 0, srd521.Wards{}
+		tc.change()
+		if got := e.windBars(p, p, foe); got != tc.stops {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+	if e.windBars(p, p, p) {
+		t.Error("the wall stands between a creature and itself")
 	}
 }

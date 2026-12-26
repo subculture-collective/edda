@@ -564,7 +564,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		return prepareMagicalCunning(ctx, database, campaign, pc, intent)
 	}
 	if intent.Kind == srd521.FeaturePactOfTheBlade {
-		return preparePactBlade(ctx, database, campaign, pc, intent)
+		return preparePactBlade(ctx, database, campaign, pc, intent, lock)
 	}
 	if intent.Kind == srd521.WarlockBookAction {
 		return prepareWarlockBook(ctx, database, campaign, pc, intent)
