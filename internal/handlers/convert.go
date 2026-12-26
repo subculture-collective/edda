@@ -249,6 +249,7 @@ func npcToResponse(n statedb.Npc) api.NPCResponse {
 	// A creature's Resistances are not disclosed before they apply; the damage
 	// receipt then names the one that did.
 	delete(properties, srd521.ResistancesKey)
+	delete(properties, srd521.SpellImmunitiesKey)
 	// Who charmed this NPC is knowledge held by that creature, not the party.
 	delete(properties, srd521.CharmAwareKey)
 	// Nor is what a spell made it remember.

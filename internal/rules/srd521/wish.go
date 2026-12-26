@@ -47,7 +47,8 @@ func wishChoices(id string) []SpellChoice {
 	for _, damageType := range monsterDamageTypes {
 		out = append(out, SpellChoice{ID: WishResistance + damageType, Label: "Resistance to " + damageLabel(damageType) + " damage for up to 10 creatures you see, for good"})
 	}
-	return append(out, SpellChoice{ID: WishReality, Label: "Reshape Reality: wish for something else, and the storyteller decides what comes of it"})
+	return append(out, SpellChoice{ID: WishImmunity, Label: "Spell Immunity: up to 10 creatures you see are immune to one spell or other magical effect for 8 hours"},
+		SpellChoice{ID: WishReality, Label: "Reshape Reality: wish for something else, and the storyteller decides what comes of it"})
 }
 
 // WishedResistance is the damage type that a use of Wish grants Resistance to.

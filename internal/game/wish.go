@@ -155,6 +155,10 @@ func prepareWish(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 	if _, asks := srd521.AskedSpellByID(srd521.WishSpell, plan.Choice); asks {
 		return prepareStory(ctx, database, campaign, pc, plan, self, srd521.WishLevel, now, lock)
 	}
+	blocked := ""
+	if plan.Choice == srd521.WishImmunity {
+		blocked = prepareImmunity(pc, plan)
+	}
 	encounter, err := activeEncounter(ctx, database, campaign.ID)
 	if err != nil {
 		return "", err
@@ -191,7 +195,7 @@ func prepareWish(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 	}
 	// MaxTargets above one selects a list, even when only one is offered.
 	plan.MaxTargets = max(2, min(most, len(plan.Targets)))
-	return "", nil
+	return blocked, nil
 }
 
 // WishReaches says whether a Wish reaches the chosen creatures: Instant Health heals its
@@ -199,6 +203,7 @@ func prepareWish(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 // named them.
 func WishReaches(caster uuid.UUID, choice string, targets []CohortTarget) bool {
 	if choice != srd521.WishHealth {
+		// Resistance and Spell Immunity reach the same number.
 		return len(targets) <= srd521.WishResistanceTargets
 	}
 	others := slices.DeleteFunc(slices.Clone(targets), func(t CohortTarget) bool { return t.ID == caster })
@@ -206,9 +211,11 @@ func WishReaches(caster uuid.UUID, choice string, targets []CohortTarget) bool {
 }
 
 // wishRules say what a use of Wish does that asks the storyteller nothing.
-func wishRules(choice string) string {
+func wishRules(choice string, immunity *srd521.WishedImmunity) string {
 	damageType, resists := srd521.WishedResistance(choice)
 	switch {
+	case choice == srd521.WishImmunity:
+		return immunityRules(immunity)
 	case choice == srd521.WishRestDay:
 		return "A day of rest and nothing more than light activity. It takes 2 days off the time that your Strength stays lowered."
 	case choice == srd521.WishHealth:

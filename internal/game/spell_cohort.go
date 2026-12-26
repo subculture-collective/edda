@@ -88,6 +88,8 @@ type CohortTarget struct {
 	Size string `json:",omitempty"`
 	// Leap marks a target that only a leap from an earlier target reaches.
 	Leap bool `json:",omitempty"`
+	// Shut marks a target that a Wish makes immune to the spell.
+	Shut bool `json:",omitempty"`
 }
 
 // CohortFinding is one sensed or located fact, disclosed only on confirmation.
@@ -219,6 +221,8 @@ type CohortPlan struct {
 	// Curses are the curses a Remove Curse would end on each offered creature.
 	// It is never shown.
 	Curses map[uuid.UUID]CreatureCurses
+	// Immunity is what a Wish for Spell Immunity makes the creatures immune to.
+	Immunity *srd521.WishedImmunity
 	// Form describes the Beast a Polymorph gives, and the creatures it can't turn.
 	Form []string
 	Area *CohortArea
@@ -2981,6 +2985,9 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 	if plan.Curses != nil {
 		revision = append(revision, plan.Curses)
 	}
+	if plan.Immunity != nil {
+		revision = append(revision, plan.Immunity)
+	}
 	if plan.Storm || plan.Turn > 0 {
 		revision = append(revision, plan.Storm, plan.Turn)
 	}
@@ -3159,7 +3166,7 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 	case plan.Story != nil:
 		rules = plan.Story.rules(choice, intent.SlotLevel, metamagic)
 	case spell.ID == srd521.WishSpell:
-		rules = wishRules(choice)
+		rules = wishRules(choice, plan.Immunity)
 	}
 	preview.Options = []string{spell.Label + ": " + rules}
 	if spell.ID == srd521.WishSpell && !srd521.FollowUp(choice) {

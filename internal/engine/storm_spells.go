@@ -23,6 +23,17 @@ type storm struct {
 
 // comes resolves what the spell does as its turn starts. zone is nil outside a fight.
 func (s *storm) comes(ctx context.Context, ruling game.AreaRuling, zone *combat.SpellZone) error {
+	open := []uuid.UUID{}
+	for _, id := range ruling.Creatures {
+		shut, err := spellShut(ctx, s.tx, s.campaign, s.encounter, id, s.spell.ID)
+		if err != nil {
+			return err
+		}
+		if !shut {
+			open = append(open, id)
+		}
+	}
+	ruling.Creatures = open
 	if s.spell.ID == srd521.TsunamiSpell {
 		return s.rolls(ctx, ruling, zone)
 	}

@@ -93,7 +93,7 @@ func Quell(stats []byte, build *Build, cast, storyKey string) ([]byte, *QuelledM
 	if err != nil {
 		return nil, nil, err
 	}
-	if after := conditions.Quell(true); !after.Equal(conditions) {
+	if after := conditions.Quell(true, Wards{}); !after.Equal(conditions) {
 		if envelope["srd521_conditions"], err = json.Marshal(after); err != nil {
 			return nil, nil, err
 		}
@@ -151,16 +151,17 @@ func (i ConditionInstance) ongoing() bool {
 	return ok && i.Condition != ConditionProne && !slices.Contains(spentConditions, spell)
 }
 
-// AnyQuelled reports a condition that an Antimagic Field suppresses.
+// AnyQuelled reports a condition that an Antimagic Field or a Spell Immunity suppresses.
 func (c Conditions) AnyQuelled() bool {
 	return slices.ContainsFunc(c.Instances, func(i ConditionInstance) bool { return i.Quelled })
 }
 
-// Quell returns c with the conditions of ongoing spells suppressed, or working again.
-func (c Conditions) Quell(on bool) Conditions {
+// Quell returns c with the conditions of ongoing spells suppressed, or working again. Those
+// of a spell that the creature's wards make it immune to stay suppressed.
+func (c Conditions) Quell(on bool, w Wards) Conditions {
 	out := c.Clone()
 	for i := range out.Instances {
-		out.Instances[i].Quelled = on && out.Instances[i].ongoing()
+		out.Instances[i].Quelled = on && out.Instances[i].ongoing() || w.shutsCondition(out.Instances[i])
 	}
 	return out
 }

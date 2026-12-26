@@ -173,6 +173,26 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			}
 		}
 	}
+	// Who is immune to the spell is left out of it. A new casting that then reaches nobody
+	// ends there, and its Concentration with it.
+	nobody := false
+	if slow == nil || !slow.Failed {
+		if targets, nobody, err = shutOut(ctx, tx, campaignID, pc.ID, plan, targets, prepared.Clock, r); err != nil {
+			return nil, err
+		}
+		if nobody {
+			if !follow {
+				casting.Concentration, fixture.Area = nil, nil
+			}
+			if plan.Material != nil && spell.ComponentNeed().Consumed {
+				if err := consumeMaterial(ctx, tx, campaignID, pc.ID, plan.Material); err != nil {
+					return nil, err
+				}
+			}
+		} else if len(targets) > 0 {
+			first = targets[0]
+		}
+	}
 	// priorCasts is how many times an Augury or Divination was cast since the
 	// caster's last Long Rest, before this casting.
 	resizeResisted, resizeFrom := false, ""
@@ -199,7 +219,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	}
 	// A failed casting cannot establish, replace, or remove any spell effect.
 	// These parts of a successful cast live in the caster's own saved state.
-	if !follow && (slow == nil || !slow.Failed) {
+	if !follow && !nobody && (slow == nil || !slow.Failed) {
 		switch spell.ID {
 		case srd521.EnthrallSpell:
 			for _, t := range targets {
@@ -453,6 +473,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		return err
 	}
 	switch {
+	case nobody:
 	case spell.ID == srd521.EnthrallSpell: // admission and recipient links were committed above.
 
 	case slow != nil && slow.Failed:

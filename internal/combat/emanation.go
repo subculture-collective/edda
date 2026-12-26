@@ -71,7 +71,7 @@ func (e *Encounter) Affects(actor uuid.UUID) bool {
 	if a := e.actor(actor); a != nil && a.Ally {
 		return false
 	}
-	return m != nil && !e.Blinked && actor != m.CasterID && !slices.Contains(m.UnaffectedIDs, actor)
+	return m != nil && !e.Blinked && actor != m.CasterID && !e.Shuts(actor, srd521.SpiritGuardiansSpell) && !slices.Contains(m.UnaffectedIDs, actor)
 }
 
 // InsideEmanation reports an affected creature that is in the area now. The

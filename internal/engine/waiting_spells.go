@@ -112,6 +112,13 @@ func (b beadBlast) explode(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 			return nil, nil, 0, err
 		}
 		hit := beadHit{id: t.id, name: saver.Name, hurt: &hurt{}}
+		if shut, err := spellShut(ctx, tx, campaignID, encounter, t.id, b.spell); err != nil {
+			return nil, nil, 0, err
+		} else if shut {
+			hit.ok, hit.outcome = true, srd521.ShutOut(b.spell)
+			hits = append(hits, hit)
+			continue
+		}
 		if slices.Contains(b.spared, t.id.String()) {
 			hit.ok, hit.outcome = true, saveWord(true, area.Ability)+" ("+b.sparedBy+"): no damage"
 			hits = append(hits, hit)

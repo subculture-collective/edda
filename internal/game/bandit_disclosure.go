@@ -56,7 +56,7 @@ const ExperienceAwardedKey = "srd521_experience_awarded"
 // effectMarks are what spells and fights leave on a living creature. They say
 // what happened to it and not what it is, and a fight reads them from the
 // creature, so one that carries them can still be brought into a fight.
-var effectMarks = []string{"srd521_conditions", srd521.CursesKey, srd521.GeasKey, srd521.CharmAwareKey, srd521.MemoryKey, srd521.HPMaxReductionsKey, srd521.ResistancesKey, srd521.RegenerateKey, srd521.KnockOutKey,
+var effectMarks = []string{"srd521_conditions", srd521.CursesKey, srd521.GeasKey, srd521.CharmAwareKey, srd521.MemoryKey, srd521.HPMaxReductionsKey, srd521.ResistancesKey, srd521.SpellImmunitiesKey, srd521.RegenerateKey, srd521.KnockOutKey,
 	srd521.OilCoatingKey, srd521.HeartSightKey, srd521.ScareKey, BefuddlementKey, BurningKey, MagicAuraKey, PrismaticKey, ExperienceAwardedKey, srd521.NightmareKey, srd521.PolymorphKey}
 
 // ordinaryBanditNPCData accepts a creature Edda keeps no facts of its own about.

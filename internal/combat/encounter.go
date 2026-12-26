@@ -2180,7 +2180,7 @@ func actorSpeed(actor EncounterActor) int {
 	}
 	speed -= srd521.ExhaustionSpeedFeet(actor.Exhaustion)
 	speed = max(0, speed-actor.SlowedFeet)
-	if actor.SlowSpell && !actor.FreeMovement {
+	if actor.SlowSpell && !actor.FreeMovement && !actor.Wards.Shuts(srd521.SlowSpell) {
 		speed = srd521.HalvedSpeed(speed)
 	}
 	if actor.HasteSpell && !actor.Quelled {

@@ -78,8 +78,10 @@ func confirmIceKnife(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc do
 	if plan.Area == nil || target.Kind != "creature" {
 		return ErrActionRefresh
 	}
-	if _, err := confirmSpellAttack(ctx, tx, campaignID, pc, sheet, plan, target, encounter, request, r, dice); err != nil {
-		return err
+	if !target.Shut {
+		if _, err := confirmSpellAttack(ctx, tx, campaignID, pc, sheet, plan, target, encounter, request, r, dice); err != nil {
+			return err
+		}
 	}
 	// A defeated target that ends the encounter leaves nothing to burst on.
 	if encounter != nil && encounter.Status != "active" && encounterActor(encounter, target.ID) != nil {

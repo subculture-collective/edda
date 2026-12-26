@@ -28,7 +28,7 @@ func confirmAreaMove(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc doma
 	var zone *combat.SpellZone
 	if activeEncounter(encounter) && encounter.Zone != nil && encounter.Zone.CastID == r.Before.ID {
 		zone = encounter.Zone
-		zone.Members = ruledMembers(encounter, plan.Area.Ruling)
+		zone.Members = ruledMembers(encounter, plan.Spell.ID, plan.Area.Ruling)
 	}
 	move, _ := srd521.AreaMoveOf(plan.Spell.ID)
 	if zone != nil && move.Casting == "" {

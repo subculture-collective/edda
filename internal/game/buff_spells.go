@@ -107,7 +107,7 @@ func SpellInvisibility(ctx context.Context, database statedb.DBTX, campaign, act
 
 // MarkSpellInvisible sets each player actor's Invisible condition from a live
 // Invisibility spell, the live ward spells of the player and its allies, and the live
-// Enlarge or Reduce on anyone. They are read again every time, never saved.
+// Enlarge or Reduce and Spell Immunity on anyone. They are read again every time, never saved.
 func MarkSpellInvisible(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, encounter *combat.Encounter) error {
 	if encounter == nil || encounter.Status != "active" {
 		return nil
@@ -121,6 +121,9 @@ func MarkSpellInvisible(ctx context.Context, database statedb.DBTX, campaign uui
 	}
 	resized, err := resizedCreatures(ctx, database, campaign, now)
 	if err != nil {
+		return err
+	}
+	if err := markSpellShut(ctx, database, campaign, now, encounter); err != nil {
 		return err
 	}
 	for i, a := range encounter.Actors {
@@ -143,6 +146,7 @@ func MarkSpellInvisible(ctx context.Context, database statedb.DBTX, campaign uui
 			return err
 		}
 	}
+	encounter.SettleShut()
 	return nil
 }
 

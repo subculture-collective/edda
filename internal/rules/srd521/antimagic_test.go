@@ -54,7 +54,7 @@ func TestQuellSetsTheCastersMagicAside(t *testing.T) {
 		t.Fatalf("%s", out)
 	}
 	held, err := DecodeConditions(out)
-	if err != nil || held.Has(ConditionBlinded) || !held.Has(ConditionPoisoned) || !held.AnyQuelled() || held.Quell(false).AnyQuelled() || !held.Quell(false).Has(ConditionBlinded) {
+	if err != nil || held.Has(ConditionBlinded) || !held.Has(ConditionPoisoned) || !held.AnyQuelled() || held.Quell(false, Wards{}).AnyQuelled() || !held.Quell(false, Wards{}).Has(ConditionBlinded) {
 		t.Fatalf("%+v, %v", held, err)
 	}
 	if _, _, err := Quell(out, &build, "again", stories); err == nil {
