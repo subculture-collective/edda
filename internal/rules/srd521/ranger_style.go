@@ -127,8 +127,8 @@ func ResolveRangerStyle(b *Build, sheet *CharacterSheet, entry string) (*Creatio
 }
 
 // projectRangerStyle shows the saved style, or offers the open choice.
-func projectRangerStyle(sheet *CharacterSheet, level int, f *SpellCohortFixture) {
-	if level < 2 {
+func projectRangerStyle(sheet *CharacterSheet, level int, f *SpellCohortFixture, replaced bool) {
+	if level < 2 || replaced {
 		return
 	}
 	switch f.FightingStyle {

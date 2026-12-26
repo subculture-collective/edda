@@ -71,7 +71,8 @@ func (c *BarbarianChoices) valid(b *Build, level int) bool {
 		return false
 	}
 	switch {
-	case c.PrimalSkill == "" && (level > 2 || c.Berserker) && len(primalSkillsLeft(b)) > 0:
+	// A Wish that replaced a feat can have taken a skill that left nothing to choose.
+	case c.PrimalSkill == "" && (level > 2 || c.Berserker) && len(primalSkillsLeft(b)) > 0 && !slices.ContainsFunc(savedFeats(b), func(t SelectedFeat) bool { return t.Wished > 0 }):
 		return false
 	case level == 2 && c.Berserker:
 		if c.PrimalSkill == "" {

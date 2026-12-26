@@ -289,10 +289,6 @@ type InitiateOptions struct {
 // projectInitiateOptions names the spells a class record may choose for each
 // Magic Initiate choice or change it has open.
 func projectInitiateOptions(sheet *CharacterSheet, b *Build, level int) {
-	lists, err := magicInitiateSpells()
-	if err != nil {
-		return
-	}
 	for i := range sheet.FeatGrants {
 		g := &sheet.FeatGrants[i]
 		for _, entry := range g.Compose {
@@ -307,27 +303,38 @@ func projectInitiateOptions(sheet *CharacterSheet, b *Build, level int) {
 				if initiateSelection(b, list) != nil && g.Feat == "" {
 					continue
 				}
-				offer := InitiateOptions{List: list}
+				offer := initiateOffer(b, level, list)
 				if m := initiateSelection(b, list); m != nil {
 					for _, id := range m.Cantrips {
 						offer.Chosen = append(offer.Chosen, CreationOption{ID: id, Name: magicInitiateName(list, 0, id)})
 					}
 					offer.Chosen = append(offer.Chosen, CreationOption{ID: m.Spell, Name: magicInitiateName(list, 1, m.Spell)})
 				}
-				for _, s := range lists[list]["0"] {
-					if initiateUncastable(b, level, s.ID) == "" {
-						offer.Cantrips = append(offer.Cantrips, CreationOption{ID: s.ID, Name: s.Name})
-					}
-				}
-				for _, s := range lists[list]["1"] {
-					if initiateUncastable(b, level, s.ID) == "" {
-						offer.Spells = append(offer.Spells, CreationOption{ID: s.ID, Name: s.Name})
-					}
-				}
 				g.InitiateSpells = append(g.InitiateSpells, offer)
 			}
 		}
 	}
+}
+
+// initiateOffer are the spells of a list that Edda can cast for this character with Magic
+// Initiate.
+func initiateOffer(b *Build, level int, list string) InitiateOptions {
+	offer := InitiateOptions{List: list}
+	lists, err := magicInitiateSpells()
+	if err != nil {
+		return offer
+	}
+	for _, s := range lists[list]["0"] {
+		if initiateUncastable(b, level, s.ID) == "" {
+			offer.Cantrips = append(offer.Cantrips, CreationOption{ID: s.ID, Name: s.Name})
+		}
+	}
+	for _, s := range lists[list]["1"] {
+		if initiateUncastable(b, level, s.ID) == "" {
+			offer.Spells = append(offer.Spells, CreationOption{ID: s.ID, Name: s.Name})
+		}
+	}
+	return offer
 }
 
 // validateInitiateCasting checks the cast entitlement of a build of this level
@@ -642,7 +649,7 @@ func grantLevel(grant string) int {
 // and than its last replacement.
 func initiateReplaceReason(saved SelectedFeat, level int) string {
 	m := saved.Spells
-	if level <= grantLevel(saved.Grant) {
+	if level <= max(grantLevel(saved.Grant), saved.Wished) {
 		return "Magic Initiate changes a spell only when you gain a new level after taking the feat."
 	}
 	if level <= m.ReplacedAt {

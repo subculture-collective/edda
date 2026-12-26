@@ -159,6 +159,10 @@ func prepareWish(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 	if plan.Choice == srd521.WishImmunity {
 		blocked = prepareImmunity(pc, plan)
 	}
+	if plan.Choice == srd521.WishLearning {
+		plan.Targets = []CohortTarget{self}
+		return prepareLearning(pc, plan, now), nil
+	}
 	encounter, err := activeEncounter(ctx, database, campaign.ID)
 	if err != nil {
 		return "", err
@@ -211,11 +215,14 @@ func WishReaches(caster uuid.UUID, choice string, targets []CohortTarget) bool {
 }
 
 // wishRules say what a use of Wish does that asks the storyteller nothing.
-func wishRules(choice string, immunity *srd521.WishedImmunity) string {
+func wishRules(plan *CohortPlan) string {
+	choice := plan.Choice
 	damageType, resists := srd521.WishedResistance(choice)
 	switch {
 	case choice == srd521.WishImmunity:
-		return immunityRules(immunity)
+		return immunityRules(plan.Immunity)
+	case choice == srd521.WishLearning:
+		return learningRules(plan.Learning)
 	case choice == srd521.WishRestDay:
 		return "A day of rest and nothing more than light activity. It takes 2 days off the time that your Strength stays lowered."
 	case choice == srd521.WishHealth:

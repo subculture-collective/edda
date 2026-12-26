@@ -132,7 +132,7 @@ func projectRangerCasting(sheet *CharacterSheet, b *Build, level int) error {
 		}
 	}
 	projectFavoredEnemy(sheet, level, f)
-	projectRangerStyle(sheet, level, f)
+	projectRangerStyle(sheet, level, f, wishedAway(b, fightingStyleGrant))
 	sheet.Concentration = b.Casting.Concentration
 	if rest := b.Features.LastLongRest; rest != nil && (f.PreparedRest == nil || *f.PreparedRest < *rest) && len(rangerHeld(f.Spells)) > 0 {
 		sheet.RangerSwap = &CasterLevelChoice{Verb: rangerSwapVerb, Label: "Replace a prepared spell", Count: 1, Replace: rangerHeld(f.Spells), Options: rangerSpellOptions(b, level)}

@@ -87,6 +87,9 @@ func SpentScene(spell, choice string) string {
 	if spell == srd521.WishSpell && choice == srd521.WishImmunity {
 		return wishImmunityKey
 	}
+	if spell == srd521.WishSpell && choice == srd521.WishLearning {
+		return wishFeatKey
+	}
 	if srd521.MovesArea(choice) || choice == srd521.ThrowGlobe {
 		return areaMoveKey
 	}

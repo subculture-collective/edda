@@ -648,7 +648,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	sheet.Defenses["armor-class"] = derived(Term{Label: "Armor Class set on the saved record", Value: f.ArmorClass, SourceID: IsolatedArmorClassSource})
 	// projectFighterProgression derives the chosen Fighter's below.
 	if derivedAC && !fighter {
-		ac, err := featureArmorClass(sheet, b)
+		ac, err := featureArmorClass(sheet, b, level)
 		if err != nil {
 			return nil, err
 		}
@@ -757,7 +757,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		sheet.Capabilities = append(sheet.Capabilities, Capability{TacticalMaster, "Tactical Master (replace mastery for this attack)", TacticalMasterSource, true})
 	}
 	if b.Class == "paladin" {
-		projectPaladinStyle(sheet, level, f)
+		projectPaladinStyle(sheet, level, f, wishedAway(b, fightingStyleGrant))
 		projectPaladinOathChoice(sheet, b.Class, level, f)
 	}
 	if PaladinMasteryCount(sheet) > 0 {

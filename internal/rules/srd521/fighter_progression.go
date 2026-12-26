@@ -100,12 +100,17 @@ func fighterAdvance(t LevelTransition, b *Build) (LevelTransition, bool) {
 func projectFighterProgression(sheet *CharacterSheet, b *Build, level, hp int) error {
 	f := b.Features
 	c := f.FighterChoices
-	sheet.Capabilities = append(sheet.Capabilities, FighterStyleCapabilities(c, level, f.Subclass)...)
+	held := heldStyles(b, level)
+	for _, style := range FighterStyleCapabilities(c, level, f.Subclass) {
+		if slices.ContainsFunc(held, func(t SelectedFeat) bool { return featCapabilityID(t.Feat) == style.ID }) {
+			sheet.Capabilities = append(sheet.Capabilities, style)
+		}
+	}
 	armor := b.Armor
 	if armor == "none" {
 		armor = ""
 	}
-	ac, err := featArmorClass(sheet, &FeatSelectionFixture{Armor: armor, Shield: b.Shield}, classTraitTable[b.Class].armor, HasFeat(sheet, "defense"))
+	ac, err := featArmorClass(sheet, &FeatSelectionFixture{Armor: armor, Shield: b.Shield}, classTraitTable[b.Class].armor, hasStyle(b, level, "defense"))
 	if err != nil {
 		return err
 	}
@@ -153,7 +158,7 @@ func (t LevelTransition) FighterSummary(b *Build) string {
 	text := fmt.Sprintf("Fighter level %d requires %d total XP. Capacities: Second Wind %d, Action Surge %d, Indomitable %d, Weapon Mastery %d.", l, t.XP(), SecondWindUses(l), ActionSurgeCapacity(l), IndomitableUses(l), fighterMasteryCount(l))
 	if c.Replacement != "" {
 		text += " Replace " + name(c.Style) + " with " + name(c.Replacement) + "."
-	} else {
+	} else if !wishedAway(b, fightingStyleGrant) {
 		text += " Keep Fighting Style: " + name(c.Style) + "."
 	}
 	if c.NextMastery != "" {
@@ -257,6 +262,9 @@ func BindAdvancementChoice(b *Build, level int, entry string) (string, error) {
 	}
 	if err := requiredFighterChoices(c, level, b.Features.Subclass); err != nil {
 		return "", err
+	}
+	if reason := wishedStyleReason(b, c); reason != "" {
+		return "", playerError(reason)
 	}
 	b.Features.FighterChoices = c
 	return parts[0], nil

@@ -2387,8 +2387,8 @@ Tests: `astral_projection_test.go` in `internal/rules/srd521` and
 
 Wish duplicates another spell or does something greater, which puts its caster under stress
 ([for players](srd-5.2.1-story-turns.md#a-wish)). Source: SRD 5.2.1 PDF p. 175. Items:
-#577, #583–#587, #590 and #591. Code: `wish.go` and `wish_immunity.go` in
-`internal/rules/srd521`, `internal/game` and `internal/engine`, and `wish_stress.go` and
+#577, #583–#588, #590 and #591. Code: `wish.go`, `wish_immunity.go` and `wish_learning.go`
+in `internal/rules/srd521`, `internal/game` and `internal/engine`, and `wish_stress.go` and
 `cleric_wish.go` in `internal/rules/srd521`.
 
 Three things cast it besides a level 9 spell slot: a Spell Scroll of Wish, a [Ring of Three
@@ -2402,6 +2402,7 @@ Intervention](cleric-features.md#greater-divine-intervention-577).
 | `health` | the caster and up to 20 creatures in sight regain all Hit Points, and everything that Greater Restoration ends on them is over | |
 | `resistance-<type>` | up to 10 creatures in sight have Resistance to one damage type for good | |
 | `immunity` | up to 10 creatures in sight are immune to one spell or other magical effect for 8 hours | (the player names the spell) |
+| `learning` | replaces one of the caster's feats with another one that they are eligible for | (the player picks both feats) |
 | `reality` | anything else that the player words | whether it can be, how it turns out, and what happens |
 | `rest-day` | not a casting: a day of rest that takes 2 days off the lowered Strength | |
 
@@ -2436,10 +2437,25 @@ Intervention](cleric-features.md#greater-divine-intervention-577).
   - The spells that foes cast in Edda, Magic Missile and Hold Person, follow the same rule.
 - **Another effect** than those spells is a line of up to 80 characters. The storyteller is
   told who is immune to it and plays it.
+- **Sudden Learning (#588).** The form lists the caster's [feats](feat-selection.md) and the
+  ones that they are eligible for, with the choices that the new one needs.
+  - The new feat takes the old one's place on the class record, and `wished_at_level` marks
+    it. Everything that the old one gave is gone: its increases, proficiencies, spells and
+    Hit Points. What the character has spent stays spent.
+  - A Wish isn't bound to what the grant gives at a level, so an Epic Boon can replace a
+    background's feat at level 19 or 20. Each feat's own prerequisites count, without the
+    feat that goes.
+  - A spell cast with the old feat goes on until it ends.
 
 Limits:
 
-- Sudden Learning and Roll Redo aren't played yet (#588 and #589).
+- Roll Redo isn't played yet (#589).
+- Sudden Learning replaces a feat with a different one, not with the same feat and other
+  choices. It doesn't reach the feats of a Warlock's Lessons of the First Ones. An increase
+  that would raise a score above the feat's maximum is refused.
+- Sudden Learning needs the caster's own body: it is refused in another shape, in Magic Jar's
+  host and in an astral form. A character without a class record can't use it, and a new feat
+  that changes the Constitution modifier waits until a lowered Constitution is restored.
 - Spell Immunity by the rules covers only the listed spells. For others, such as Heat Metal,
   Hex, Polymorph, Spiritual Weapon, the smites and the walls, and for class features and the
   powers of items, the player names another effect.
@@ -2452,9 +2468,10 @@ Limits:
 - `health` doesn't free a creature that the caster's own spell charmed outside a fight.
 - A wish that fails still causes the stress.
 
-Tests: `wish_test.go`, `wish_stress_test.go`, `wish_immunity_test.go` and
-`cleric_wish_test.go` in `internal/rules/srd521`, `spell_immunity_test.go` in
-`internal/combat`, `wish_integration_test.go`, `wish_immunity_integration_test.go`,
+Tests: `wish_test.go`, `wish_stress_test.go`, `wish_immunity_test.go`,
+`wish_learning_test.go` and `cleric_wish_test.go` in `internal/rules/srd521`,
+`spell_immunity_test.go` in `internal/combat`, `wish_integration_test.go`,
+`wish_immunity_integration_test.go`, `wish_learning_integration_test.go`,
 `greater_intervention_integration_test.go` and `frontend/tests/WishSpells.test.tsx`.
 
 ### Polymorph

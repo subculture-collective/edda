@@ -55,6 +55,8 @@ func confirmWish(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.P
 		err = wishHealth(ctx, tx, campaign, pc, plan, targets, encounter, casting, r, dice)
 	case plan.Choice == srd521.WishImmunity:
 		err = wishImmunity(ctx, tx, campaign, pc, plan, targets, action, r)
+	case plan.Choice == srd521.WishLearning:
+		err = wishLearning(ctx, tx, campaign, pc, plan, encounter, r)
 	case resists && game.WishReaches(pc.ID, plan.Choice, targets):
 		for _, t := range targets {
 			source := srd521.ResistanceSource{ID: "wish:" + action.String() + ":" + damageType, DamageType: damageType, Name: "Wish", Origin: srd521.SourceID(srd521.WishSpell), Ends: "never"}

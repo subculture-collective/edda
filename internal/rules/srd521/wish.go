@@ -48,6 +48,7 @@ func wishChoices(id string) []SpellChoice {
 		out = append(out, SpellChoice{ID: WishResistance + damageType, Label: "Resistance to " + damageLabel(damageType) + " damage for up to 10 creatures you see, for good"})
 	}
 	return append(out, SpellChoice{ID: WishImmunity, Label: "Spell Immunity: up to 10 creatures you see are immune to one spell or other magical effect for 8 hours"},
+		SpellChoice{ID: WishLearning, Label: "Sudden Learning: replace one of your feats with another one that you are eligible for"},
 		SpellChoice{ID: WishReality, Label: "Reshape Reality: wish for something else, and the storyteller decides what comes of it"})
 }
 
