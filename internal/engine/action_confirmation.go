@@ -2144,9 +2144,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			cast.RecipientIDs = append(cast.RecipientIDs, id.String())
 		}
 		var scroll *srd521.ScrollReceipt
+		paid := ""
 		if prepared.Scroll != nil {
 			srd521.BindWizardCasting(&envelope.Build, sheet)
-			if scroll, err = readItemCasting(ctx, tx, campaignID, pc, &envelope.Build, sheet, encounter, prepared.Scroll, dice); err != nil {
+			if scroll, paid, err = readItemCasting(ctx, tx, campaignID, pc, &envelope.Build, sheet, encounter, prepared.Scroll, dice); err != nil {
 				return nil, err
 			}
 			cast.SlotLevel, cast.Item = prepared.Scroll.Casting.Level, prepared.Scroll.Casting
@@ -2163,7 +2164,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				return nil, err
 			}
 			effect.Scroll = scroll
-			effect.Reason += scrollChecked(scroll)
+			effect.Reason += paid
 			receipt, tool, label = effect, "srd_effect", "Bless"
 			narrative = fmt.Sprintf("%s Slots %d to %d.", effect.Reason, effect.SlotsBefore, effect.SlotsAfter)
 			if prepared.Scroll != nil {

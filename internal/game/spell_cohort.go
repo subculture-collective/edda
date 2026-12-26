@@ -614,7 +614,7 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 	if reason := encounter.RageCastReason(); reason != "" && !s.usesItemPower() {
 		return errors.New(reason)
 	}
-	if s.Scroll.Own() {
+	if s.Scroll.slotted() {
 		return encounter.SpendSpell(actor, false)
 	}
 	if IsLightIntent(intent) {
@@ -716,7 +716,7 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 	switch {
 	// Paladin's Smite and an item spend no slot, so they leave the turn's one
 	// slotted spell. The caster's own Wish spends one, whatever it duplicates.
-	case s.Cohort.Item.Own() || intent.SlotLevel > 0 && s.Cohort.Choice != srd521.CohortPaladinSmite && s.Cohort.Item == nil:
+	case s.Cohort.Item.slotted() || intent.SlotLevel > 0 && s.Cohort.Choice != srd521.CohortPaladinSmite && s.Cohort.Item == nil:
 		return encounter.SpendSpell(actor, bonus)
 	case bonus:
 		return encounter.Spend(actor, srd521.ConsumableUse)
@@ -1803,6 +1803,11 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 	item := held
 	if err == nil {
 		srd521.BindWizardCasting(&envelope.Build, sheet)
+		// A Cleric's own Wish needs no other name than the spell's.
+		if held == nil && intent.ItemID == uuid.Nil && spell.ID == srd521.WishSpell && choice != srd521.WishRestDay && OwnWish(pc) == InterventionSource {
+			intent.ItemID = InterventionSource
+			preview.Intent = intent
+		}
 		if held != nil {
 			spell = held.Casting.Supplied(spell)
 		} else if intent.ItemID != uuid.Nil {
@@ -1882,7 +1887,7 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 		preview.Reason = "Choose a subject named or described in your private GM ruling."
 		if r := readLoreRuling(pc.Stats, pc.CurrentLocationID); r != nil {
 			for _, c := range r.Choices() {
-				preview.Reason += " " + castCommand(intent, spell, c.ID) + " — " + c.Label + "."
+				preview.Reason += " " + castCommand(intent, item, spell, c.ID) + " — " + c.Label + "."
 			}
 		}
 		return result, nil
@@ -1916,7 +1921,7 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 		return result, nil
 	}
 	if spell.ID == srd521.CommuneNatureSpell && choice == "" {
-		preview.Reason = "Choose exactly three distinct categories from settlements, portals, creature, water, and one prevalent kind (plant, mineral, or beast). Example: " + castCommand(intent, spell, "settlements,creature,water")
+		preview.Reason = "Choose exactly three distinct categories from settlements, portals, creature, water, and one prevalent kind (plant, mineral, or beast). Example: " + castCommand(intent, item, spell, "settlements,creature,water")
 		if item == nil {
 			preview.Reason += "; for a Ritual use /spell commune-with-nature:ritual-settlements,creature,water without a slot"
 		}

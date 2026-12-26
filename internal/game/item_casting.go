@@ -61,8 +61,8 @@ func (p *CohortPlan) costly(ctx context.Context, database statedb.DBTX, campaign
 // can't be, or "". level is the level a charged item is to cast it at, or 0 for
 // its lowest.
 func readItemCast(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, build *srd521.Build, sheet *srd521.CharacterSheet, spell srd521.CohortSpell, itemID uuid.UUID, level int, lock bool) (*ItemCast, string, error) {
-	if itemID == WishSource {
-		return readWishCast(ctx, database, campaign.ID, pc, build, sheet, spell)
+	if itemID == WishSource || itemID == InterventionSource {
+		return readWishCast(ctx, database, campaign.ID, pc, build, sheet, spell, itemID)
 	}
 	c, err := readOwnItem(ctx, database, campaign.ID, pc.ID, itemID, lock)
 	if err != nil {
@@ -76,6 +76,9 @@ func readItemCast(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		casting, reason := srd521.SpellItemCasting(c.Record.ItemFacts, spell, level)
 		if reason == "" && c.Quantity != 1 {
 			reason = "Edda can't tell which " + casting.Label + " of the stack you hold."
+		}
+		if reason == "" && casting.Wish {
+			reason = wishReason(pc.Stats, spell)
 		}
 		if reason != "" {
 			return nil, reason, nil
@@ -164,7 +167,7 @@ func CanCast(ctx context.Context, database statedb.DBTX, pc domain.PlayerCharact
 		return false, nil
 	}
 	level := srd521.CasterClassLevel(sheet)
-	if srd521.IsSpellCohortFixture(sheet) && (srd521.CohortEntitledAt(&envelope.Build, level, spell) || srd521.ItemCastLives(&envelope.Build, spell) || castsByWish(srd521.WishSpell, spell) && srd521.CohortEntitledAt(&envelope.Build, level, srd521.WishSpell)) {
+	if srd521.IsSpellCohortFixture(sheet) && (srd521.CohortEntitledAt(&envelope.Build, level, spell) || srd521.ItemCastLives(&envelope.Build, spell)) || (spell == srd521.WishSpell || castsByWish(srd521.WishSpell, spell)) && OwnWish(pc) != uuid.Nil {
 		return true, nil
 	}
 	return ownsItemSpell(ctx, database, pc, spell, append(srd521.SpellItems(), srd521.SpellScrollID))
@@ -235,12 +238,13 @@ func scrollRequest(item srd521.ItemRecord, build *srd521.Build, sheet *srd521.Ch
 }
 
 // castCommand is the terminal's command for a casting with this option: from the
-// scroll the intent names, by a Wish, or from the caster's own slot of the spell's level.
-// No charged item casts a spell that asks for it.
-func castCommand(intent ActionIntent, spell srd521.CohortSpell, choice string) string {
+// item the intent names, by a Wish, or from the caster's own slot of the spell's level.
+func castCommand(intent ActionIntent, item *ItemCast, spell srd521.CohortSpell, choice string) string {
 	switch {
-	case intent.ItemID == WishSource:
+	case item.Own():
 		return "/spell wish:" + spell.ID + ":" + choice
+	case item.Charged():
+		return "/spell item:" + intent.ItemID.String() + ":" + spell.ID + ":" + choice
 	case spell.Wished:
 		return "/spell scroll:" + intent.ItemID.String() + ":" + spell.ID + ":" + choice
 	case intent.ItemID != uuid.Nil:
@@ -282,9 +286,18 @@ func (c *ItemCast) itemNote(sheet *srd521.CharacterSheet, spell srd521.CohortSpe
 		duplicates += fmt.Sprintf(" at level %d", c.Casting.Level)
 	}
 	duplicates += ". It takes the Wish's own action and spoken words: the spell's casting time, components and other requirements don't matter. It causes no stress."
+	const spends = " It spends Divine Intervention, which comes back after 2d4 Long Rests."
 	switch {
-	case c.Own():
+	case c.slotted():
 		return duplicates + fmt.Sprintf(" It spends a level %d spell slot.", c.Casting.PaidSlot)
+	case c.Own() && c.Casting.Wish:
+		return duplicates + spends
+	case c.Own():
+		return "Cast Wish with Divine Intervention: no spell slot." + spends
+	case c.Charged() && c.Casting.Wish:
+		wish := *c.Casting
+		wish.Level = srd521.WishLevel
+		return wish.CastNote(c.Record.ItemFacts, srd521.CohortSpell{ID: srd521.WishSpell, Label: "Wish"}) + " " + duplicates
 	case c.Casting.Wish:
 		return scrollNote(sheet, *c.Scroll) + " " + duplicates
 	case !c.Charged():
@@ -296,8 +309,10 @@ func (c *ItemCast) itemNote(sheet *srd521.CharacterSheet, spell srd521.CohortSpe
 // cost is what casting from the item takes: a scroll itself, or its charges.
 func (c *ItemCast) cost() []ActionCost {
 	switch {
-	case c.Own():
+	case c.slotted():
 		return []ActionCost{{ResourceID: fmt.Sprintf("spell-slot-%d", c.Casting.PaidSlot), Amount: 1}}
+	case c.Own():
+		return []ActionCost{{ResourceID: srd521.ResourceDivineIntervention, Amount: 1}}
 	case !c.Charged():
 		return []ActionCost{{ResourceID: "item:" + c.ID.String(), Amount: 1}}
 	case c.Casting.Charges > 0:

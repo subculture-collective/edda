@@ -13,7 +13,7 @@ import (
 )
 
 // GetWishSpells lists the spells that the character's own Wish can duplicate, or the one
-// on the Spell Scroll that item_id names. A character without that Wish gets none.
+// of the item that item_id names. A character without that Wish gets none.
 func (h *CharacterHandlers) GetWishSpells(w http.ResponseWriter, r *http.Request) {
 	campaign, err := campaignIDFromURL(r)
 	if err != nil {
@@ -30,7 +30,7 @@ func (h *CharacterHandlers) GetWishSpells(w http.ResponseWriter, r *http.Request
 		writeError(w, http.StatusBadRequest, "invalid actor ID")
 		return
 	}
-	item := game.WishSource
+	var item uuid.UUID
 	if named := r.URL.Query().Get("item_id"); named != "" {
 		if item, err = uuid.Parse(named); err != nil || item == uuid.Nil {
 			writeError(w, http.StatusBadRequest, "invalid item ID")
@@ -47,6 +47,9 @@ func (h *CharacterHandlers) GetWishSpells(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if err == nil {
+		if item == uuid.Nil {
+			item = game.OwnWish(pc)
+		}
 		response := api.WishSpellsResponse{ItemID: item.String()}
 		if response.Spells, err = game.WishSpells(r.Context(), h.Pool, pc, item); err == nil {
 			writeJSON(w, http.StatusOK, response)

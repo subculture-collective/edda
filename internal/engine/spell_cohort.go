@@ -126,6 +126,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		r.SourceIDs = append(r.SourceIDs, plan.Focus.Source)
 	}
 
+	if r.Intervention, err = srd521.LockIntervention(&envelope.Build, item, dice); err != nil {
+		return nil, ErrActionRefresh
+	}
+	r.Reason += r.Intervention.Note()
 	// The Boon of Spell Recall's die comes before any die of the spell.
 	if err := srd521.RecallSpellSlot(&envelope.Build, sheet, r, dice); err != nil {
 		return nil, err
@@ -1695,7 +1699,15 @@ func (e *Engine) PreviewSpellCohort(ctx context.Context, campaignID uuid.UUID, e
 		if slot != 0 && slot != srd521.WishLevel {
 			return nil, ErrActionRefresh
 		}
-		prepared, err := e.previewActorAction(ctx, campaignID, game.ActionIntent{Kind: srd521.SpellCast, EntryID: spell, ItemID: game.WishSource})
+		_, pc, err := e.actingSnapshot(ctx, campaignID)
+		if err != nil {
+			return nil, err
+		}
+		source := game.OwnWish(pc)
+		if source == uuid.Nil {
+			source = game.WishSource
+		}
+		prepared, err := e.previewActorAction(ctx, campaignID, game.ActionIntent{Kind: srd521.SpellCast, EntryID: spell, ItemID: source})
 		if err != nil {
 			return nil, err
 		}

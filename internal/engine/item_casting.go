@@ -46,16 +46,26 @@ func readCastScroll(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domai
 	return scroll, nil
 }
 
-// readItemCasting is readCastScroll for Bless and Light, which have castings of their own.
-// The caster's own Wish has no scroll to read, so it returns none and expends the slot.
-func readItemCasting(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, build *srd521.Build, sheet *srd521.CharacterSheet, encounter *combat.Encounter, item *game.ItemCast, dice srd521.Dice) (*srd521.ScrollReceipt, error) {
-	if !item.Own() {
-		return readCastScroll(ctx, tx, campaign, pc, sheet, encounter, item, dice)
+// readItemCasting pays for Bless and Light, which have castings of their own, when an item
+// or a Wish casts them: it reads the scroll, takes the item's charges or spends what the
+// caster's own Wish costs. It says what the receipt adds about that.
+func readItemCasting(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, build *srd521.Build, sheet *srd521.CharacterSheet, encounter *combat.Encounter, item *game.ItemCast, dice srd521.Dice) (*srd521.ScrollReceipt, string, error) {
+	switch {
+	case item.Own():
+		lock, err := srd521.LockIntervention(build, item.Casting, dice)
+		if err != nil || srd521.PayWish(build, sheet, item.Casting) != nil {
+			return nil, "", ErrActionRefresh
+		}
+		return nil, lock.Note(), nil
+	case item.Charged():
+		use, err := useSpellItem(ctx, tx, campaign, pc, sheet, item, dice)
+		if err != nil {
+			return nil, "", err
+		}
+		return nil, use.Line(), nil
 	}
-	if err := srd521.PayWish(build, sheet, item.Casting); err != nil {
-		return nil, ErrActionRefresh
-	}
-	return nil, nil
+	scroll, err := readCastScroll(ctx, tx, campaign, pc, sheet, encounter, item, dice)
+	return scroll, scrollChecked(scroll), err
 }
 
 // useSpellItem takes what a casting costs from its item, which its last charge
@@ -69,7 +79,7 @@ func useSpellItem(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 		return use, destroyItem(ctx, tx, campaign, pc.ID, item.ID)
 	}
 	if use.Plain {
-		return use, plainStaff(ctx, tx, campaign, pc.ID, item.ID)
+		return use, plainItem(ctx, tx, campaign, pc.ID, item)
 	}
 	keys := map[string]any{}
 	if item.Casting.Charges > 0 {
@@ -84,10 +94,16 @@ func useSpellItem(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 	return use, setItemProperties(ctx, tx, campaign, pc.ID, item.ID, keys)
 }
 
-// plainStaff turns a staff that lost its magic into an ordinary Quarterstaff in
-// the same hand.
-func plainStaff(ctx context.Context, tx pgx.Tx, campaign, actor, item uuid.UUID) error {
-	tag, err := tx.Exec(ctx, `UPDATE items SET name='Quarterstaff',description=NULL,rarity='common',properties='{"srd521_id":"quarterstaff"}',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND player_character_id=$3 AND quantity=1`, item, campaign, actor)
+// plainItem turns an item that lost its magic into an ordinary object: a staff into a
+// Quarterstaff in the same hand, and a Ring of Three Wishes into a ring that matters only
+// to the story.
+func plainItem(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, item *game.ItemCast) error {
+	name, kind, description, properties := "Quarterstaff", domain.ItemTypeWeapon, (*string)(nil), `{"srd521_id":"quarterstaff"}`
+	if item.Record.ID == srd521.RingOfThreeWishesID {
+		spent := "An ordinary ring. It granted its last wish, and its magic is gone."
+		name, kind, description, properties = "Ring", domain.ItemTypeQuest, &spent, `{"`+game.StoryItemKey+`":true}`
+	}
+	tag, err := tx.Exec(ctx, `UPDATE items SET name=$4,item_type=$5,description=$6,rarity='common',equipped=equipped AND $5='weapon',properties=$7,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND player_character_id=$3 AND quantity=1`, item.ID, campaign, actor, name, string(kind), description, properties)
 	if err == nil && tag.RowsAffected() != 1 {
 		err = ErrActionRefresh
 	}

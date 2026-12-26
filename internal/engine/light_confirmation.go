@@ -44,9 +44,10 @@ func confirmLight(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 	}
 	var receipt *srd521.LightReceipt
 	var err error
+	paid := ""
 	if prepared.Scroll != nil {
 		srd521.BindWizardCasting(&envelope.Build, sheet)
-		read, readErr := readItemCasting(ctx, tx, campaign, pc, &envelope.Build, sheet, encounter, prepared.Scroll, dice)
+		read, how, readErr := readItemCasting(ctx, tx, campaign, pc, &envelope.Build, sheet, encounter, prepared.Scroll, dice)
 		if readErr != nil {
 			return nil, readErr
 		}
@@ -60,7 +61,7 @@ func confirmLight(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 			return nil, err
 		}
 		if receipt, err = srd521.CastScrollLight(envelope.Build.Casting.Light, object.ID.String(), object.Name, color, request.ActionID.String(), prepared.Clock); err == nil {
-			receipt.Scroll = read
+			receipt.Scroll, paid = read, how
 		}
 	} else {
 		// Only the effect is saved, so the held focus stays an item's state.
@@ -73,6 +74,7 @@ func confirmLight(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 	if receipt.Before != nil {
 		receipt.Reason = "Light on " + object.Name + " (" + color + "); your previous Light on " + prepared.LightItem + " ended. Bright light 20 feet and dim light 20 feet further for one hour; Magic action, no slot."
 	}
+	receipt.Reason += paid
 	return receipt, saveLight(ctx, tx, campaign, pc.ID, receipt.After)
 }
 

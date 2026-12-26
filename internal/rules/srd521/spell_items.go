@@ -37,6 +37,7 @@ const (
 	RingOfAnimalsID         = "ring-of-animal-influence"
 	RingOfTelekinesisID     = "ring-of-telekinesis"
 	RingOfWaterWalkingID    = "ring-of-water-walking"
+	RingOfThreeWishesID     = "ring-of-three-wishes"
 	RodOfResurrectionID     = "rod-of-resurrection"
 
 	StaffOfCharmingID  = "staff-of-charming"
@@ -115,7 +116,9 @@ type spellItem struct {
 	// and the item stays.
 	ends string
 	uses bool
-	// plain says it then loses its magic and stays as a Quarterstaff.
+	// sure says the last charge does that without a roll.
+	sure bool
+	// plain says it then loses its magic and stays as an ordinary object.
 	plain bool
 	// also is what else the item gives, which Edda tells and doesn't play.
 	also   string
@@ -191,6 +194,7 @@ var (
 		MedallionOfThoughtsID: {recharge: recharge{max: 5, die: 4}, place: placeWorn, spells: []itemSpell{{id: DetectThoughtsSpell, cost: 1, dc: 13}}},
 		RingOfAnimalsID:       {recharge: recharge{max: 3, die: 3}, place: placeWorn, open: true, spells: []itemSpell{{id: AnimalFriendshipSpell, cost: 1, dc: 13}, {id: FearSpell, cost: 1, dc: 13, beasts: true, note: "It affects only Beasts."}, {id: SpeakWithAnimalsSpell, cost: 1}}},
 		RingOfTelekinesisID:   {place: placeWorn, spells: []itemSpell{{id: TelekinesisSpell}}},
+		RingOfThreeWishesID:   {recharge: recharge{max: 3}, place: placeWorn, open: true, sure: true, ends: "loses its magic and is an ordinary ring", plain: true, spells: []itemSpell{{id: WishSpell, cost: 1}}},
 		RingOfWaterWalkingID:  {place: placeWorn, open: true, spells: []itemSpell{{id: WaterWalkSpell, self: true}}},
 		RodOfResurrectionID:   {recharge: recharge{max: 5, plus: 1}, ends: "disappears in a harmless burst of radiance", spells: []itemSpell{{id: HealSpell, cost: 1}, {id: ResurrectionSpell, cost: 5}}},
 
@@ -371,14 +375,26 @@ func SpellItemCasting(item ItemFacts, spell CohortSpell, level int) (casting *It
 	}
 	name, known := itemLabel(item.ID), spellItems[item.ID].spells
 	i := slices.IndexFunc(known, func(s itemSpell) bool { return s.id == spell.ID })
+	// An item that casts Wish duplicates other spells with it, at their own level.
+	wish := i < 0 && spell.ID != WishSpell && slices.ContainsFunc(known, func(s itemSpell) bool { return s.id == WishSpell })
+	if wish {
+		if !WishDuplicates(spell.ID) {
+			return nil, "A Wish can't duplicate " + spell.Label + " in Edda."
+		}
+		i = slices.IndexFunc(known, func(s itemSpell) bool { return s.id == WishSpell })
+	}
 	if i < 0 {
 		return nil, "The " + name + " does not cast " + spell.Label + "."
 	}
 	s := known[i]
-	if level == 0 {
-		level = s.level()
+	lowest := s.level()
+	if wish {
+		lowest = spell.Level
 	}
-	cost := s.cost + level - s.level()
+	if level == 0 {
+		level = lowest
+	}
+	cost := s.cost + level - lowest
 	switch {
 	case cost < s.cost || cost > max(s.cost, s.most):
 		return nil, "The " + name + " does not cast " + spell.Label + " at that level."
@@ -389,7 +405,7 @@ func SpellItemCasting(item ItemFacts, spell CohortSpell, level int) (casting *It
 	case cost > 0 && cost > *item.Charges:
 		return nil, fmt.Sprintf("The %s has %s left, and this takes %d.", name, spellItems[item.ID].count(*item.Charges), cost)
 	}
-	return &ItemCasting{Label: name, Source: itemSource(item.ID), Spell: spell.ID, Level: level, SaveDC: s.dc, Attack: s.attack, Charges: cost, Daily: s.daily, AreaFeet: s.feet, Choices: s.choices, Self: s.self, Beasts: s.beasts, Note: s.note}, ""
+	return &ItemCasting{Label: name, Source: itemSource(item.ID), Spell: spell.ID, Wish: wish, Level: level, SaveDC: s.dc, Attack: s.attack, Charges: cost, Daily: s.daily, AreaFeet: s.feet, Choices: s.choices, Self: s.self, Beasts: s.beasts, Note: s.note}, ""
 }
 
 // SpellItemSpells are the spells the item can cast now, as a caster's sheet lists
@@ -456,6 +472,9 @@ func (c *ItemCasting) CastNote(item ItemFacts, spell CohortSpell) string {
 	if c.Charges > 0 && c.Charges == *item.Charges && item.Attuned && use.ends != "" {
 		if use.uses {
 			return note + " That is the last of them: the " + c.Label + " " + use.ends + "."
+		}
+		if use.sure {
+			return note + " That is the last of them: the " + c.Label + " then " + use.ends + "."
 		}
 		note += " That is the last of them: 1d20 is rolled, and on a 1 the " + c.Label + " " + use.ends + "."
 	}
@@ -532,6 +551,8 @@ func (i spellItem) gives() string {
 		switch {
 		case i.uses:
 			out += ", and spending the last one leaves it useless"
+		case i.sure:
+			out += ", and after the last one it " + i.ends
 		case i.ends != "":
 			out += ", and spending the last one risks destroying it"
 		}
@@ -597,7 +618,7 @@ type SpellItemUse struct {
 	// LastRoll is the d20 of the last charge, or 0 when charges remain.
 	LastRoll int `json:"last_roll,omitempty"`
 	// Ends is what became of the item at its last charge, or "", and Plain says it
-	// stays as an ordinary Quarterstaff.
+	// stays as an ordinary object.
 	Ends  string `json:"ends,omitempty"`
 	Plain bool   `json:"plain,omitempty"`
 
@@ -607,16 +628,24 @@ type SpellItemUse struct {
 // Destroyed reports an item its last charge destroyed.
 func (u SpellItemUse) Destroyed() bool { return u.LastRoll == 1 && !u.Plain }
 
+// held is the spell that the item holds for this casting: Wish for one that it duplicates.
+func (c *ItemCasting) held() string {
+	if c.Wish {
+		return WishSpell
+	}
+	return c.Spell
+}
+
 // UseSpellItem takes what the casting costs from the item. A Thief's Use
 // Magic Device can keep the charges; when the last one is spent, 1d20 decides
 // whether the item is destroyed.
 func UseSpellItem(sheet *CharacterSheet, item ItemFacts, casting *ItemCasting, dice Dice) (*SpellItemUse, error) {
-	if reason := spellItemReason(item); reason != "" || casting == nil || casting.Charges < 0 || casting.Charges > 0 && casting.Charges > *item.Charges || casting.Daily && slices.Contains(item.Spent, casting.Spell) || dice == nil {
+	if reason := spellItemReason(item); reason != "" || casting == nil || casting.Charges < 0 || casting.Charges > 0 && casting.Charges > *item.Charges || casting.Daily && slices.Contains(item.Spent, casting.held()) || dice == nil {
 		return nil, fmt.Errorf("the item can't cast that now")
 	}
 	use := &SpellItemUse{ItemID: item.Instance, Item: casting.Label, Spent: item.Spent, hidden: !item.Attuned, uses: spellItems[item.ID].uses}
 	if casting.Daily {
-		use.Spent = append(slices.Clone(item.Spent), casting.Spell)
+		use.Spent = append(slices.Clone(item.Spent), casting.held())
 	}
 	if casting.Charges == 0 {
 		return use, nil
@@ -629,8 +658,8 @@ func UseSpellItem(sheet *CharacterSheet, item ItemFacts, casting *ItemCasting, d
 	spec := spellItems[item.ID]
 	switch {
 	case spend.Spent == 0 || use.After > 0 || spec.ends == "":
-	case spec.uses:
-		use.Ends = spec.ends
+	case spec.uses, spec.sure:
+		use.Ends, use.Plain = spec.ends, spec.plain
 	default:
 		roll := dice.Intn(lastChargeDie)
 		if roll < 0 || roll >= lastChargeDie {

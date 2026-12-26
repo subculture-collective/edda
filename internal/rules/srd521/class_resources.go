@@ -168,7 +168,11 @@ func classResources(class string, level, charisma, wisdom int, f *FeatureFixture
 		add(FeatureChannelDivinity, "Channel Divinity", clericChannelSource, ClericChannelDivinityUses(level), &f.ChannelDivinitySpent, recoversOne, recoversAll)
 		// Divine Intervention's one use comes back on a Long Rest only.
 		if level >= DivineInterventionLevel {
-			add(ResourceDivineIntervention, "Divine Intervention: cast a Cleric spell with no slot or Material component", divineInterventionSource, 1, &f.DivineInterventionSpent, recoversNothing, recoversAll)
+			label, onLongRest := "Divine Intervention: cast a Cleric spell with no slot or Material component", recoversAll
+			if f.InterventionRests > 1 {
+				label, onLongRest = fmt.Sprintf("%s; back after %d more Long Rests", label, f.InterventionRests), recoversNothing
+			}
+			add(ResourceDivineIntervention, label, divineInterventionSource, 1, &f.DivineInterventionSpent, recoversNothing, onLongRest)
 		}
 	case "barbarian":
 		// Intimidating Presence's one use comes back on a Long Rest, or by
@@ -324,6 +328,9 @@ func RecoverClassResources(b *Build, sheet *CharacterSheet, event *RechargeEvent
 		if *r.spent != before {
 			changes = append(changes, ResourceChange{r.id, r.label, r.maximum - before, r.maximum - *r.spent})
 		}
+	}
+	if event.Event == LongRestCompleted {
+		b.Features.InterventionRests = max(0, b.Features.InterventionRests-1)
 	}
 	if change := RecoverFavoredEnemy(b, level, event); change != nil {
 		changes = append(changes, *change)

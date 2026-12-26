@@ -52,7 +52,7 @@ func projectClericProgression(sheet *CharacterSheet, b *Build, level, xp int) {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{"epic-boon", "Epic Boon or another feat", subclassCatalogue + "feature/cleric/epic-boon", false})
 	}
 	if level >= 20 {
-		sheet.Capabilities = append(sheet.Capabilities, Capability{"greater-divine-intervention", "Greater Divine Intervention (casting Wish isn't playable yet)", subclassCatalogue + "feature/cleric/greater-divine-intervention", false})
+		sheet.Capabilities = append(sheet.Capabilities, Capability{"greater-divine-intervention", "Greater Divine Intervention (cast Wish with Divine Intervention, which then comes back after 2d4 Long Rests)", greaterInterventionSource, true})
 	}
 	if supportedClericLevel(level+1) && xp >= clericLevelXP[level+1] && completeClericRow(b, level) {
 		sheet.ClericLevelChoices = clericLevelChoices(b, level+1)
