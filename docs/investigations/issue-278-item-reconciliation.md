@@ -41,8 +41,8 @@ decisions.
 
 | | Supported | Partial | Unavailable | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Variants | 203 | 76 | 234 | 513 |
-| Mechanic keys | 298 | 329 | 708 | 1,335 |
+| Variants | 204 | 76 | 233 | 513 |
+| Mechanic keys | 300 | 329 | 706 | 1,335 |
 
 What runs today:
 

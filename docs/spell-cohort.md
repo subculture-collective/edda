@@ -2387,8 +2387,13 @@ Tests: `astral_projection_test.go` in `internal/rules/srd521` and
 
 Wish duplicates another spell or does something greater, which puts its caster under stress
 ([for players](srd-5.2.1-story-turns.md#a-wish)). Source: SRD 5.2.1 PDF p. 175. Items:
-#583–#586, #590 and #591. Code: `wish.go` in `internal/rules/srd521`, `internal/game` and
-`internal/engine`, and `wish_stress.go` in `internal/rules/srd521`.
+#577, #583–#587, #590 and #591. Code: `wish.go` and `wish_immunity.go` in
+`internal/rules/srd521`, `internal/game` and `internal/engine`, and `wish_stress.go` and
+`cleric_wish.go` in `internal/rules/srd521`.
+
+Three things cast it besides a level 9 spell slot: a Spell Scroll of Wish, a [Ring of Three
+Wishes](item-activation.md#casting-from-an-item), and a level 20 Cleric's [Divine
+Intervention](cleric-features.md#greater-divine-intervention-577).
 
 | Use | What it does | Asks the storyteller |
 |---|---|---|
@@ -2396,13 +2401,15 @@ Wish duplicates another spell or does something greater, which puts its caster u
 | `object` | makes one nonmagical object worth up to 25,000 GP | whether it can be, what appears, and its name on the equipment list if the caster can carry it |
 | `health` | the caster and up to 20 creatures in sight regain all Hit Points, and everything that Greater Restoration ends on them is over | |
 | `resistance-<type>` | up to 10 creatures in sight have Resistance to one damage type for good | |
+| `immunity` | up to 10 creatures in sight are immune to one spell or other magical effect for 8 hours | (the player names the spell) |
 | `reality` | anything else that the player words | whether it can be, how it turns out, and what happens |
 | `rest-day` | not a casting: a day of rest that takes 2 days off the lowered Strength | |
 
 - **A duplicate is cast like a spell from an item.** The action names the spell in `entry_id`
-  and the Wish in `item_id`: `game.WishSource` for the caster's own, or the ID of the Spell
-  Scroll of Wish. It costs an action and the level 9 slot or the scroll, uses the caster's
-  save DC and attack bonus, and counts as a level 9 spell where that matters. The spell
+  and the Wish in `item_id`: `game.WishSource` for the caster's own,
+  `game.InterventionSource` for Divine Intervention, or the ID of the scroll or ring. It
+  costs an action and the level 9 slot, the intervention, the scroll or a charge, uses the
+  caster's save DC and attack bonus, and counts as a level 9 spell where that matters. The spell
   itself is cast at its own level.
 - **Which spells.** `WishDuplicates` leaves out the spells that Edda casts only as an answer
   to something: Reaction spells, the ones cast right after a hit, and True Strike.
@@ -2417,10 +2424,27 @@ Wish duplicates another spell or does something greater, which puts its caster u
   - A d100 of 33 or less takes Wish away for good.
   - Until the next Long Rest each spell of level 1 or higher deals its caster 1d10 Necrotic
     damage per level, which nothing reduces. A duplicate counts as level 9.
+- **Spell Immunity (#587).** Each creature keeps the spell, the cast and the 8 hours in
+  `srd521_spell_immunities`. `srd521.ImmunitySpells` are the spells that Edda leaves out for
+  an immune creature, whoever casts them:
+  - The creature isn't a target, or is left out of the area. The darts, rays and orbs that go
+    for it anyway do nothing. A Chromatic Orb doesn't leap on from it.
+  - What stays in place spares it on every later turn, such as Cloudkill or Spirit Guardians.
+  - A casting that is already on it stops acting while the immunity lasts: its conditions,
+    damage and saving throws. They act again if the spell outlasts the immunity. A creature
+    that lies on the ground stays there.
+  - The spells that foes cast in Edda, Magic Missile and Hold Person, follow the same rule.
+- **Another effect** than those spells is a line of up to 80 characters. The storyteller is
+  told who is immune to it and plays it.
 
 Limits:
 
-- Spell Immunity, Sudden Learning and Roll Redo aren't played yet (#587–#589).
+- Sudden Learning and Roll Redo aren't played yet (#588 and #589).
+- Spell Immunity by the rules covers only the listed spells. For others, such as Heat Metal,
+  Hex, Polymorph, Spiritual Weapon, the smites and the walls, and for class features and the
+  powers of items, the player names another effect.
+- An immunity to Befuddlement doesn't let a creature cast that an earlier Befuddlement has
+  kept from casting.
 - A duplicate can't be cast at a higher level than its own or changed with Metamagic.
 - A spell that Edda plays only outside fights can't be wished for in one.
 - A duplicated Instant Summons still needs the sapphire, because the spell stays in it.
@@ -2428,8 +2452,10 @@ Limits:
 - `health` doesn't free a creature that the caster's own spell charmed outside a fight.
 - A wish that fails still causes the stress.
 
-Tests: `wish_test.go` and `wish_stress_test.go` in `internal/rules/srd521`,
-`wish_integration_test.go` and `frontend/tests/WishSpells.test.tsx`.
+Tests: `wish_test.go`, `wish_stress_test.go`, `wish_immunity_test.go` and
+`cleric_wish_test.go` in `internal/rules/srd521`, `spell_immunity_test.go` in
+`internal/combat`, `wish_integration_test.go`, `wish_immunity_integration_test.go`,
+`greater_intervention_integration_test.go` and `frontend/tests/WishSpells.test.tsx`.
 
 ### Polymorph
 
@@ -3003,8 +3029,9 @@ Tests: `dispel_spells_integration_test.go`.
 The web action panel offers a spell option, slot level and targets. The TUI
 uses `/spell <spell>[:<option>] [slot=<level>]`, then the same with target
 numbers, then `/confirm-spell` or `/cancel-spell`. For a [Wish](#wish) the panel also asks
-which spell it duplicates; the TUI takes `/spell wish:<spell>[:<option>]`, or
-`/spell scroll:<item ID>:<spell>[:<option>]` for a scroll of it.
+which spell it duplicates; the TUI takes `/spell wish:<spell>[:<option>]`,
+`/spell scroll:<item ID>:<spell>[:<option>]` for a scroll of it, or
+`/spell item:<item ID>:<spell>[:<option>]` for a Ring of Three Wishes.
 
 Tests: `spell_cohort_test.go`, `life_spells_test.go`, `area_spells_test.go`,
 `area_spells_wave2_test.go`, `combat/spell_effects_test.go`,

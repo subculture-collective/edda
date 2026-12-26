@@ -659,6 +659,9 @@ It can also do something greater. Leave **Spell to duplicate** empty and choose 
 - **Instant Health.** You and up to 20 creatures you see have all their Hit Points again. Their
   curses, Exhaustion and everything else that Greater Restoration can end are gone.
 - **Resistance.** Up to 10 creatures you see resist one kind of damage from now on.
+- **Spell Immunity.** Name one spell. Up to 10 creatures you see are immune to it for 8 hours,
+  whoever casts it. Choose **Another spell or magical effect** for anything that isn't on the
+  list, such as a dragon's breath: the storyteller then plays the immunity.
 - **Something else.** Put your wish into words and **ask the storyteller**. The greater it is,
   the likelier it goes wrong. You learn how it turned out only when you have cast it.
 
@@ -668,6 +671,13 @@ Each of these puts you under stress:
   its levels, whatever protects you.
 - Your Strength is 3 for 2d4 days. **Rest for a day** takes 2 days off that.
 - One time in three you can never cast Wish again.
+
+A **Ring of Three Wishes** grants three of them to whoever wears it, and is an ordinary ring
+after the last. In the terminal, use `/spell item:<item ID>:<spell>` to duplicate a spell and
+`/spell item:<item ID>:wish:health`, for example, for something greater.
+
+A level 20 Cleric can cast Wish with Divine Intervention, which then takes 2d4 Long Rests to
+come back.
 
 The rules are in [the spell notes](spell-cohort.md#wish).
 

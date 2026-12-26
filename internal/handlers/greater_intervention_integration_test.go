@@ -197,6 +197,12 @@ func TestIntegrationRingOfThreeWishes(t *testing.T) {
 	if spells, err := game.WishSpells(t.Context(), testPool, s.character(), ring); err != nil || len(spells) < 200 {
 		t.Fatalf("%d duplicates, %v", len(spells), err)
 	}
+	for _, entry := range []string{srd521.StoneskinSpell, wishFire} {
+		p, err := s.featureEngine().PreviewSpellCohort(engine.WithActor(t.Context(), s.actor), s.campaign, "item:"+ring.String()+":"+entry, 0)
+		if err != nil || !p.Available || p.Intent.EntryID != entry || p.Intent.ItemID != ring {
+			t.Fatalf("%s: %v, %+v", entry, err, p)
+		}
+	}
 	slots := s.resources()
 	p := s.previewIntent(scrollIntent(srd521.StoneskinSpell, ring))
 	if !p.Available || !containsCost(p.Costs, "item-charge:"+ring.String(), 1) || len(p.Costs) != 2 {

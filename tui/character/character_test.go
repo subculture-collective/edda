@@ -159,6 +159,7 @@ func TestViewShowsSpellcastingEffects(t *testing.T) {
 		Spellcasting: &srd521.Spellcasting{Ability: "wisdom", Modifier: srd521.Value{Value: 3}, Spells: []srd521.Spell{
 			{ID: "light", Label: "Light", Known: true, Prepared: true, Playable: true},
 			{ID: "guidance", Label: "Guidance", Known: true},
+			{ID: "wish", Label: "Wish, with Divine Intervention", GrantedAction: true, Playable: true},
 		}},
 		Concentration: &srd521.Concentration{SpellLabel: "Shield of Faith", ExpiresAt: 29400},
 		Light:         &srd521.LightEffect{Color: "blue", ExpiresAt: 32400},
@@ -166,7 +167,7 @@ func TestViewShowsSpellcastingEffects(t *testing.T) {
 	}
 	assertShows(t, screen(&game.CharacterRecord{RulesVersion: "srd-5.2.1", Sheet: sheet}),
 		"Casting ability: Wisdom (+3)", "Light · Known · Prepared · Supported",
-		"Guidance · Known · Not prepared · Effect unavailable",
+		"Guidance · Known · Not prepared · Effect unavailable", "Wish, with Divine Intervention · Granted action  ",
 		"Concentration: Shield of Faith, expires Day 1, 08:10:00", "Light on Mace (blue), expires Day 1, 09:00:00.")
 
 	sheet.Light, sheet.Concentration = nil, nil
