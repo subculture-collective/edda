@@ -72,7 +72,7 @@ func TestIntegrationDetectThoughtsSensesPresenceOnly(t *testing.T) {
 	// ruling; probing is a slotless follow-up, never a slotted initial cast.
 	f.refused(castIntent("detect-thoughts", 2), "Copper Piece")
 	pouch := f.pouch(1)
-	for entry, want := range map[string]string{"detect-thoughts:read": "No current surface thought", "detect-thoughts:probe": "spends no slot"} {
+	for entry, want := range map[string]string{"detect-thoughts:read": "ask the storyteller", "detect-thoughts:probe": "spends no slot"} {
 		f.refused(castIntent(entry, 2), want)
 	}
 	f.refused(castIntent("detect-thoughts", 1), "level 2")
@@ -158,9 +158,9 @@ func TestIntegrationDetectThoughtsSensesPresenceOnly(t *testing.T) {
 	}
 	f.refused(castIntent("detect-thoughts:sense", 0), "concentration is required")
 
-	// It is cast outside an encounter.
+	// In a fight too the storyteller says what it shows.
 	f.act(combat.EncounterStart, "", f.target, 18, 1)
-	f.refused(castIntent("detect-thoughts", 2), "outside encounters only")
+	f.refused(castIntent("detect-thoughts", 2), "Ask the storyteller")
 }
 
 // #1307: Enlarge grows a willing character one size category for a minute of

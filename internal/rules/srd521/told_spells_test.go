@@ -22,14 +22,15 @@ func TestToldSpellsMatchTheSource(t *testing.T) {
 			t.Errorf("%s is a story spell already", id)
 		}
 		r := records[id]
-		// The answer to a Message comes at once, so nothing is left of its round.
-		if lasting := s.Span("", s.Level, false); lasting != r.DurationSeconds && id != MessageSpell {
+		// The answers to a Message and to Contact Other Plane come at once, so nothing is left of their time.
+		if lasting := s.Span("", s.Level, false); lasting != r.DurationSeconds && id != MessageSpell && id != ContactOtherPlaneSpell {
 			t.Errorf("%s lasts %d seconds, source %d", id, lasting, r.DurationSeconds)
 		}
 		if dispelled := strings.Contains(r.Duration, "dispelled"); s.Dispelled != dispelled {
 			t.Errorf("%s: until dispelled %v, source %q", id, s.Dispelled, r.Duration)
 		}
-		if s.Effect == "" || (s.Asks == "") != (s.Check == "") {
+		// The save decides whether Contact Other Plane reaches anyone, so the storyteller confirms nothing first.
+		if s.Effect == "" || (s.Asks == "") != (s.Check == "") && id != ContactOtherPlaneSpell {
 			t.Errorf("%s doesn't say what it does or asks", id)
 		}
 		if lasts := slices.ContainsFunc(s.Uses(false), func(c SpellChoice) bool { return c.ID == FoesNotice }); lasts != s.Illusion {

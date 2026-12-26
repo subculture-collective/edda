@@ -267,7 +267,7 @@ func confirmBuff(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 				return err
 			}
 			r.AlterSelfAppearance = &appearance
-			outcome = "takes the GM-authorized appearance: " + appearance.Description + "; size, basic shape, and game statistics are unchanged"
+			outcome = "now looks like this: \u201c" + appearance.Description + "\u201d. Size, basic shape and game statistics stay the same"
 		} else if kind := srd521.AlterSelfDamageType(choice); kind != "" {
 			outcome = fmt.Sprintf("grows %s: its Unarmed Strike damage uses its spellcasting ability, 1d6, and %s damage", choice, kind)
 		}

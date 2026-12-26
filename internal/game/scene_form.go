@@ -676,7 +676,7 @@ func SceneFormSubject(intent ActionIntent) SceneSubject {
 		}
 	case srd521.SpellCast:
 		if spell, choice, ok := srd521.ParseCohortEntry(intent.EntryID); ok {
-			if srd521.FreeCast(choice) {
+			if srd521.FreeCast(choice) && choice != srd521.ContactPatronChoice {
 				choice = ""
 			}
 			return SceneSubject{Spell: spell.ID, Choice: choice, SlotLevel: intent.SlotLevel, Item: intent.ItemID}

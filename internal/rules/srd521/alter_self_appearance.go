@@ -12,6 +12,9 @@ const (
 	AlterSelfAppearanceStateKey  = "srd521_alter_self_appearance"
 )
 
+// AlterSelfLookMax is how many characters describe a changed appearance.
+const AlterSelfLookMax = 300
+
 // AlterSelfAppearanceRuling is the GM-authorized cosmetic form. It cannot
 // change the caster's size, basic body plan, or game statistics.
 type AlterSelfAppearanceRuling struct {
@@ -21,7 +24,7 @@ type AlterSelfAppearanceRuling struct {
 }
 
 func (r AlterSelfAppearanceRuling) Valid() bool {
-	return r.SameSize && r.SameBasicShape && utf8.RuneCountInString(strings.TrimSpace(r.Description)) > 0 && utf8.RuneCountInString(r.Description) <= 300
+	return r.SameSize && r.SameBasicShape && utf8.RuneCountInString(strings.TrimSpace(r.Description)) > 0 && utf8.RuneCountInString(r.Description) <= AlterSelfLookMax
 }
 
 type AlterSelfAppearanceState struct {

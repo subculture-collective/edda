@@ -33,6 +33,12 @@ func AlterSelfChange(choice string) (string, bool) {
 	return form, true
 }
 
+// AlterSelfLooks reports a choice that changes the caster's appearance.
+func AlterSelfLooks(choice string) bool {
+	next, changing := AlterSelfChange(choice)
+	return choice == AlterSelfAppearance || changing && next == AlterSelfAppearance
+}
+
 func AlterSelfSpellChoices() []SpellChoice {
 	out := make([]SpellChoice, 0, 2*len(alterSelfChoices))
 	out = append(out, alterSelfChoices...)

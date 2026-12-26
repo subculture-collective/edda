@@ -6,6 +6,9 @@ This slice makes only that free use playable, outside encounters. Slot casting,
 Ritual casting and every other feat stay unavailable. Source: SRD 5.2.1 p. 87
 (Magic Initiate) and p. 123 (Detect Magic).
 
+Where the owner recorded no magic, [the storyteller
+answers](spell-cohort.md#older-spells-the-storyteller-plays) what the spell shows.
+
 ## Actions
 
 | Intent | Cost | Effect |

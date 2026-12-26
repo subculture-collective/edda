@@ -24,7 +24,7 @@ func confirmTold(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.P
 		return ErrActionRefresh
 	}
 	if srd521.ToldUse(spell.ID, choice) {
-		return useTold(ctx, tx, campaign, pc, plan, first, encounter, r)
+		return useTold(ctx, tx, campaign, pc, plan, first, encounter, r, dc, dice)
 	}
 	if plan.Material != nil && plan.Spell.ComponentNeed().Consumed {
 		if err := consumeMaterial(ctx, tx, campaign, pc.ID, plan.Material); err != nil {
@@ -36,6 +36,7 @@ func confirmTold(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.P
 	}
 	if story.SaysNo() {
 		says(spell.Label, "“"+story.Ruling.What+"”. "+spell.Fails)
+		story.Told.Over = spell.Concentration > 0
 		return nil
 	}
 	slot := max(spell.Level, request.Intent.SlotLevel)
@@ -54,7 +55,41 @@ func confirmTold(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.P
 	if plan.Item != nil && plan.Item.Record.ID == srd521.HatOfDisguiseID {
 		cast.Told.Hat = request.Intent.ItemID
 	}
+	live := slices.Clone(story.Live)
 	switch spell.ID {
+	case srd521.ContactOtherPlaneSpell:
+		if choice != srd521.ContactPatronChoice {
+			reached, err := reachesPlane(ctx, tx, campaign, pc, encounter, request.ActionID, r, dice)
+			if err != nil || !reached {
+				return err
+			}
+		}
+	case srd521.ScryingSpell:
+		if choice == srd521.ScryingLocationChoice {
+			break
+		}
+		save, err := srd521.AreaSave{DC: dc, Modifier: story.Ruling.Told.Save}.Roll(dice)
+		if err != nil {
+			return err
+		}
+		if save.Success {
+			says(spell.Label, "“"+cast.What+"”. The creature succeeds on its Wisdom saving throw. No sensor appears, and you can't use this spell on it again for 24 hours")
+			story.Told.Over = true
+			return game.ResistScrying(ctx, tx, campaign, pc, cast.What, r.TimeAfter)
+		}
+	case srd521.DetectThoughtsSpell:
+		if choice == srd521.CohortReadThoughts {
+			cast.Told.Read = game.ReadNow(encounter)
+		}
+	case srd521.MagicAuraSpell:
+		days, err := game.RenewStory(ctx, tx, campaign, pc, story.Ruling.Told.Area, &cast, r.TimeAfter)
+		if err != nil {
+			return err
+		}
+		cast.Told.Area, cast.Told.Days = days.Area, days.Days
+		live = slices.DeleteFunc(live, func(m game.StoryMagic) bool {
+			return m.Spell == spell.ID && m.Told != nil && m.Told.Area == days.Area
+		})
 	case srd521.SendingSpell:
 		face, arrives, err := srd521.SendingArrival(!story.Ruling.Told.Elsewhere, dice)
 		if err != nil {
@@ -116,6 +151,10 @@ func confirmTold(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.P
 	}
 	outcome += spell.EffectFor(choice, slot)
 	switch {
+	case spell.ID == srd521.MagicAuraSpell && cast.Until == 0:
+		outcome += fmt.Sprintf(" You have cast it on this target for %d days in a row, so it lasts until dispelled", cast.Told.Days)
+	case spell.ID == srd521.MagicAuraSpell && cast.Told.Days > 1:
+		outcome += fmt.Sprintf(" It lasts %s. That is day %d in a row of %d", srd521.TimeLeft(span), cast.Told.Days, srd521.MagicAuraDays)
 	case spell.Permanent(slot), spell.Dispelled:
 		outcome += " It lasts until dispelled"
 	case span > 0 && spell.Concentration == 0:
@@ -125,7 +164,6 @@ func confirmTold(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.P
 	if !spell.Lasts() {
 		return nil
 	}
-	live := slices.Clone(story.Live)
 	if spell.Once {
 		live = slices.DeleteFunc(live, func(m game.StoryMagic) bool {
 			again := m.Spell == spell.ID && m.Told != nil
@@ -140,7 +178,7 @@ func confirmTold(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.P
 }
 
 // useTold uses a live told spell again.
-func useTold(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, target game.CohortTarget, encounter *combat.Encounter, r *srd521.CohortCastReceipt) error {
+func useTold(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, target game.CohortTarget, encounter *combat.Encounter, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
 	story := plan.Story
 	live := slices.Clone(story.Live)
 	i := slices.IndexFunc(live, func(m game.StoryMagic) bool {
@@ -166,7 +204,25 @@ func useTold(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.Playe
 		outcome += storySaid(*m)
 	case srd521.DancingLightsMove:
 		outcome = "move up to 60 feet"
-	case srd521.SilentImageMove, srd521.MajorImageMove:
+	case srd521.CohortReadThoughtsAgain:
+		m.Told.Read, m.Told.Probed = game.ReadNow(encounter), false
+		outcome = storySaid(*m)
+	case srd521.CohortProbeThoughts:
+		said, over, err := probesMind(m, story.Ruling.Told, dc, dice)
+		if err != nil {
+			return err
+		}
+		if outcome = said; over {
+			story.Told.Over = true
+			live = slices.Delete(live, i, i+1)
+		}
+	case srd521.CohortSense:
+		if m.Spell == srd521.DetectThoughtsSpell {
+			// The caster no longer pays attention to one mind.
+			m.What, m.Told.Read, m.Told.Probed = "", nil, false
+		}
+		outcome = storySaid(*m)
+	case srd521.SilentImageMove, srd521.MajorImageMove, srd521.MisleadMove:
 		// The image is something new for whoever took it for real.
 		if encounter != nil {
 			encounter.ForgetNotices(m.Cast)
@@ -176,11 +232,37 @@ func useTold(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.Playe
 	default:
 		outcome = storySaid(*m)
 	}
-	if plan.Choice != srd521.CohortSense && plan.Choice != srd521.ClairvoyanceSwitch {
+	if !story.Told.Over && !slices.Contains([]string{srd521.CohortSense, srd521.ClairvoyanceSwitch, srd521.MisleadSense}, plan.Choice) {
 		m.Location, m.Place = *pc.CurrentLocationID, story.Place
 	}
 	r.Results = append(r.Results, srd521.CohortResult{Target: plan.Spell.Label, Outcome: strings.TrimSuffix(strings.TrimSpace(outcome), ".")})
 	return game.SaveStoryMagic(ctx, tx, campaign, pc.ID, live)
+}
+
+// probesMind has the caster of Detect Thoughts probe deeper into the mind that they read.
+// It returns what happens, and whether the spell is over.
+func probesMind(m *game.StoryMagic, ruling *game.ToldRuling, dc int, dice srd521.Dice) (string, bool, error) {
+	save, err := srd521.AreaSave{DC: dc, Modifier: ruling.Save}.Roll(dice)
+	if err != nil {
+		return "", false, err
+	}
+	out := "“" + m.What + "”. "
+	if save.Success {
+		return out + "The creature succeeds on its Wisdom saving throw. It knows that you probed its mind, and the spell ends", true, nil
+	}
+	m.Told.Read, m.Told.Probed = nil, true
+	out += "The creature fails its Wisdom saving throw. " + m.TellsLabel() + ": “" + m.Tells + "”. It knows that you are in its mind"
+	if !ruling.Resists {
+		return out, false, nil
+	}
+	check, err := srd521.AreaSave{DC: dc, Modifier: ruling.Arcana}.Roll(dice)
+	if err != nil {
+		return "", false, err
+	}
+	if check.Success {
+		return out + ", and throws you out with an Intelligence (Arcana) check. The spell ends", true, nil
+	}
+	return out + ". It tries to throw you out with an Intelligence (Arcana) check, and fails", false, nil
 }
 
 // foesNotice has the enemies in a fight act on an illusion, as the storyteller said.

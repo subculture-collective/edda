@@ -46,7 +46,7 @@ func TestIntegrationScryingPreviouslySeenFixedLocation(t *testing.T) {
 		t.Fatal("missing actual creature history")
 	}
 	location := "scrying:location"
-	f.refused(castIntent(location, 5), "prior sight")
+	f.refused(castIntent(location, 5), "ask the storyteller")
 	yes, no := true, false
 	r := srd521.ScryingLocationRuling{Profile: "scrying-seen-location-v1", CasterLocation: f.location(), Location: seenLoc, Seen: &yes, SamePlane: &yes}
 	bad := r
@@ -95,7 +95,7 @@ func TestIntegrationScryingPreviouslySeenFixedLocation(t *testing.T) {
 		t.Fatalf("location route %d %s", rec.Code, rec.Body)
 	}
 	f.exec(`UPDATE items SET properties=jsonb_set(properties,'{value_gp}','999') WHERE player_character_id=$1 AND properties->>'srd521_id'='crystal-ball'`, f.actor)
-	f.refused(castIntent(location, 5), "1,000+ GP")
+	f.refused(castIntent(location, 5), "1,000 GP or more")
 	f.exec(`UPDATE items SET properties=jsonb_set(properties,'{value_gp}','1000') WHERE player_character_id=$1 AND properties->>'srd521_id'='crystal-ball'`, f.actor)
 	f.refused(castIntent(location, 4), "level")
 	before := campaignSnapshot(t, f.campaign)

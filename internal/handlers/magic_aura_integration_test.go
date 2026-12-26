@@ -73,10 +73,10 @@ func TestIntegrationMagicAuraAdmissionAndPermanence(t *testing.T) {
 		t.Fatal("foreign touch author")
 	}
 	author(f.target, "creature", false)
-	f.refused(castIntent(spell, 2), "No authorized touch")
+	f.refused(castIntent(spell, 2), "Choose what the creature or the object that you touch should seem to be")
 	author(f.target, "creature", true)
 	f.exec(`UPDATE npcs SET properties=jsonb_set(properties,'{srd521_spell_target,willing}','false') WHERE id=$1`, f.target)
-	f.refused(castIntent(spell, 2), "No authorized touch")
+	f.refused(castIntent(spell, 2), "Choose what the creature or the object that you touch should seem to be")
 	f.exec(`UPDATE npcs SET properties=jsonb_set(properties,'{srd521_spell_target,willing}','true') WHERE id=$1`, f.target)
 	p := f.cast(spell, 2)
 	before := campaignSnapshot(t, f.campaign)
@@ -111,10 +111,10 @@ func TestIntegrationMagicAuraAdmissionAndPermanence(t *testing.T) {
 	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: srd521.LongRest}), uuid.Nil))
 	author(object, "object", true)
 	f.exec(`UPDATE npcs SET properties=jsonb_set(properties,'{srd521_object,attended}','true') WHERE id=$1`, object)
-	f.refused(castIntent(spell, 2), "No authorized touch")
+	f.refused(castIntent(spell, 2), "Choose what the creature or the object that you touch should seem to be")
 	f.exec(`UPDATE npcs SET properties=jsonb_set(properties,'{srd521_object,attended}','false') WHERE id=$1`, object)
 	f.exec(`UPDATE npcs SET properties=jsonb_set(properties,'{srd521_object,distance_feet}','6') WHERE id=$1`, object)
-	f.refused(castIntent(spell, 2), "No authorized touch")
+	f.refused(castIntent(spell, 2), "Choose what the creature or the object that you touch should seem to be")
 	f.exec(`UPDATE npcs SET properties=jsonb_set(properties,'{srd521_object,distance_feet}','5') WHERE id=$1`, object)
 	objectEntry := spell + ":" + srd521.FalseAuraMagical
 	for i := 1; i <= 30; i++ {

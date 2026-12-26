@@ -225,18 +225,19 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		case srd521.EnthrallSpell:
 			for _, t := range targets {
 				rec := srd521.EnthrallSaveReceipt{TargetID: t.ID.String()}
-				if t.Kind == "creature" {
+				creature := t.Kind == "creature"
+				if creature && encounter != nil && encounter.Status == "active" {
 					a := encounterActor(encounter, t.ID)
 					if a == nil || a.Player || a.Ally {
 						return nil, ErrActionRefresh
 					}
 					rec.Success, rec.Automatic = true, true
-				} else if t.Kind == "character" {
+				} else if creature || t.Kind == "character" {
 					saver, err := saverFor(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, t.ID, "wisdom", "none", srd521.SpellSaveDC(sheet), encounter)
 					if err != nil {
 						return nil, err
 					}
-					if !saver.Character {
+					if saver.Character == creature {
 						return nil, ErrActionRefresh
 					}
 					roll, err := saver.Save.Roll(dice)
@@ -479,6 +480,12 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	case plan.Story != nil && plan.Story.Spell.Told:
 		if err := confirmStory(ctx, tx, campaignID, pc, &envelope.Build, plan, first, encounter, request, r, srd521.SpellSaveDC(sheet), dice); err != nil {
 			return nil, err
+		}
+		if plan.Story.Told != nil && plan.Story.Told.Over {
+			casting.Concentration, r.After = nil, nil
+			if err := saveCaster(ctx, tx, campaignID, pc.ID, &envelope.Build, pc.HP); err != nil {
+				return nil, err
+			}
 		}
 	case spell.ID == srd521.DaylightSpell:
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Daylight", Outcome: plan.Daylight.Outcome()})

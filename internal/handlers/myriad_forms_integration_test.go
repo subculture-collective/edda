@@ -28,7 +28,7 @@ func TestIntegrationMyriadForms(t *testing.T) {
 	}
 	f.refused(intent("aquatic", 3), "no spell slot")
 	f.refused(intent("wings", 0), "option")
-	f.refused(intent("appearance", 0), "unused GM cosmetic")
+	f.refused(intent("appearance", 0), "Say what you make yourself look like first.")
 	for _, field := range []string{"verbal", "somatic"} {
 		f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,ARRAY['srd521','casting',$2],'false') WHERE id=$1`, f.actor, field)
 		if f.previewIntent(intent("aquatic", 0)).Available {

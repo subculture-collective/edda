@@ -264,22 +264,34 @@ location. The rules are in [the spell notes](spell-cohort.md#story-spells).
 
 ## Illusions, errands and far sight
 
-These spells work the same way: Animal Messenger, Arcane Eye, Clairvoyance, Commune with
-Nature, Dancing Lights, Disguise Self, Hallucinatory Terrain, Illusory Script, Knock,
-Legend Lore, Locate Creature, Locate Object, Mage Hand, Magic Mouth, Major Image, Mending,
-Message, Minor Illusion, Programmed Illusion, Seeming, Sending and Silent Image.
+These spells work the same way: Animal Messenger, Arcane Eye, Arcanist's Magic Aura,
+Clairvoyance, Commune with Nature, Contact Other Plane, Dancing Lights, Detect Evil and
+Good, Detect Magic, Detect Poison and Disease, Detect Thoughts, Disguise Self, Find Traps,
+Hallucinatory Terrain, Illusory Script, Knock, Legend Lore, Locate Creature, Locate Object,
+Mage Hand, Magic Mouth, Major Image, Mending, Message, Minor Illusion, Mislead, Programmed
+Illusion, Scrying, Seeming, Sending and Silent Image.
 
 1. Choose the spell and write what it asks: what the image shows, whom you whisper to,
    which door you open. Messages have a line of their own, up to 25 words.
 2. Choose **Ask the storyteller** (TUI: `/gm ask`). What it finds out for you, such as an
    answer to your Sending or what your Arcane Eye sees, you read once you cast the spell.
-3. Cast it. Dancing Lights and an empty Mage Hand ask nothing.
+3. Cast it. Dancing Lights, Detect Magic and an empty Mage Hand ask nothing.
 
 - **Later uses** are on the sheet while the spell lasts: move the image, send the eye on,
   sense again, switch between seeing and hearing.
 - **Legend Lore** works only for something famous. You find that out by casting it.
 - **An Animal Messenger** may refuse. The sheet says how long its way takes, and tells you
   if the spell ends before that; a higher slot lasts longer.
+- **Detect Magic** asks once it is up: sense what is around you as often as you like, or
+  take a Magic action to see one aura and its school.
+- **Detect Thoughts** counts the minds around you or reads one. After you have read a mind,
+  probe deeper. If the creature resists, the spell ends.
+- **Scrying** asks how well you know the creature and what you have of it. If it resists,
+  you see nothing and can't try it again for 24 hours.
+- **Contact Other Plane** takes an Intelligence saving throw first. If you fail it, you get
+  no answer and can't act until you have finished a Long Rest.
+- **Arcanist's Magic Aura** lasts until dispelled once you have cast it on the same target
+  for 30 days in a row.
 - **Seeming** asks who looks different. Somebody who doesn't want it makes a Charisma
   saving throw.
 
@@ -296,6 +308,10 @@ Move the image to give your enemies something new to believe, or choose **Ask wh
 enemies make of it** on a later turn; that takes no action. An enemy that has seen through
 the illusion stays wise to it. The rules are in
 [the spell notes](spell-cohort.md#older-spells-the-storyteller-plays).
+
+**Alter Self** asks what you look and sound like each time you change your appearance. Your
+size and your basic shape stay the same. **Enthrall** also works outside a fight, on
+everybody you can see within 60 feet.
 
 ## Spells that take you to another place
 

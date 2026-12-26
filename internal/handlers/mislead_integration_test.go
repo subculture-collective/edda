@@ -26,7 +26,9 @@ func TestIntegrationMisleadDoubleSurvivesSpell(t *testing.T) {
 	en := f.featureEngine()
 	m := castIntent(srd521.MisleadSpell, 5)
 	review := castIntent(srd521.MisleadSpell+":"+srd521.MisleadReview, 0)
-	f.refused(m, "current occupied point")
+	if p := f.previewIntent(m); !p.Available {
+		t.Fatalf("without a ruling by hand the storyteller plays the double: %s", p.Reason)
+	}
 	yes, no := true, false
 	space := srd521.MisleadSpace{Scene: f.location(), Point: uuid.New(), Occupied: &yes}
 	call := func(user uuid.UUID, method, path string, body any) *httptest.ResponseRecorder {
@@ -143,7 +145,7 @@ func TestIntegrationMisleadDoubleSurvivesSpell(t *testing.T) {
 		t.Fatal("history exposed private point")
 	}
 	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: srd521.EndConcentration}), uuid.Nil))
-	f.refused(review, "No live double")
+	f.refused(review, "No double is here")
 }
 
 func TestIntegrationMisleadNonDamagingAttackReveals(t *testing.T) {

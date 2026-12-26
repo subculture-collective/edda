@@ -84,6 +84,19 @@ func TestIntegrationToldSpells(t *testing.T) {
 			{entry: "legend-lore", slot: 5, asks: with("The crown of Harrow", map[string]string{"tells": "Whoever wears it dreams of drowning."}), says: "Whoever wears it dreams of drowning."},
 			{entry: "programmed-illusion", slot: 6, asks: words("A king speaks from the throne when somebody bows"), says: "Nobody can see the illusion until", lasts: "Programmed Illusion: A king"},
 			{entry: "seeming", slot: 5, asks: game.SceneAnswers{"what": {"Two old farmers"}, "who": {"me", "Bram"}, "possible": {"yes"}}, says: "Two old farmers", lasts: "8 hours left"},
+			{entry: "detect-magic", slot: 1, says: "senses the magical effects within 30 feet", lasts: "10 minutes left", next: srd521.CohortSense, nextAsks: game.SceneAnswers{"tells": {"Something in the chest."}}, nextSays: "The answer: “Something in the chest.”"},
+			{entry: "detect-magic", slot: 1, says: "senses the magical effects within 30 feet", lasts: "10 minutes left", next: srd521.CohortStudyAura, nextAsks: with("The ring in the chest", map[string]string{"tells": "Conjuration."}), nextSays: "“The ring in the chest”. The answer: “Conjuration.”"},
+			{entry: "detect-thoughts", slot: 2, asks: game.SceneAnswers{"tells": {"Two minds upstairs."}}, says: "The answer: “Two minds upstairs.”", lasts: "1 minute left", next: srd521.CohortReadThoughtsAgain, nextAsks: with("The guard at the door", map[string]string{"tells": "He is hungry."}), nextSays: "“The guard at the door”. The answer: “He is hungry.”"},
+			{entry: "contact-other-plane", slot: 5, asks: game.SceneAnswers{"what": {"An old sage: is the king alive?"}, "tells": {"Yes."}}, says: "The answer: “Yes.”", face: 20},
+			{entry: "scrying:location", slot: 5, asks: with("The throne room of Harrow", map[string]string{"tells": "It is empty."}), says: "It is empty.", lasts: "10 minutes left", next: srd521.ScryingObserve, nextAsks: game.SceneAnswers{"tells": {"The king walks in."}}, nextSays: "The king walks in."},
+			{entry: "arcanists-magic-aura:mask-as-fey", slot: 2, asks: words("Bram, who agrees"), says: "treat the creature as Fey", lasts: "24 hours left"},
+			{entry: "arcanists-magic-aura:appear-nonmagical", slot: 2, asks: with("The amulet on the table", map[string]string{"area": "new"}), says: "the object seems nonmagical", lasts: "24 hours left"},
+			{entry: "mislead", slot: 5, says: "A double of the caster appears", lasts: "1 hour left", next: srd521.MisleadMove, nextAsks: words("It runs to the gate and shouts"), nextSays: "“It runs to the gate and shouts”"},
+		},
+		"cleric": {
+			{entry: "detect-evil-and-good", slot: 1, asks: game.SceneAnswers{"tells": {"A Fiend behind the altar."}}, says: "A Fiend behind the altar.", lasts: "10 minutes left", next: srd521.CohortSense, nextAsks: game.SceneAnswers{"tells": {"It is gone."}}, nextSays: "It is gone."},
+			{entry: "detect-poison-and-disease", slot: 1, asks: game.SceneAnswers{"tells": {"Poison in the wine."}}, says: "Poison in the wine.", lasts: "10 minutes left", next: srd521.CohortSense, nextAsks: game.SceneAnswers{"tells": {"Nothing now."}}, nextSays: "Nothing now."},
+			{entry: "find-traps", slot: 2, asks: game.SceneAnswers{"tells": {"There is one: it drops you into something."}}, says: "it drops you into something"},
 		},
 		"druid": {
 			{entry: "animal-messenger", slot: 2, asks: with("The raven on the fence, to the mill at Harrow, for the miller", map[string]string{"message": "The bridge is out.", "beast": "raven", "miles": "10"}), says: "sets off", lasts: "the Raven gets there in 4 hours 48 minutes", face: 2},
@@ -93,7 +106,7 @@ func TestIntegrationToldSpells(t *testing.T) {
 		t.Run(class, func(t *testing.T) {
 			s := storyMagicTable(t, class)
 			s.meets("Bram")
-			for id, gp := range map[string]int{srd521.MagicMouthJadeID: 100, "ink": 100, srd521.ClairvoyanceEyeID: 100, srd521.IncenseID: 250, srd521.IvoryStripID: 50} {
+			for id, gp := range map[string]int{srd521.MagicMouthJadeID: 100, "ink": 100, srd521.ClairvoyanceEyeID: 100, srd521.IncenseID: 250, srd521.IvoryStripID: 50, srd521.ScryingFocusID: 1000} {
 				s.component(id, gp)
 			}
 			s.component(srd521.MagicMouthJadeID, 25) // Magic Mouth uses up the other one.

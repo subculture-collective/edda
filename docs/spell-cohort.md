@@ -1662,7 +1662,7 @@ spell made in a zone stays as it is. Code: `mirage.go` in `internal/combat` and
 
 ### Older spells the storyteller plays
 
-22 spells were first built for an owner who rules on every fact by hand. They are now
+31 spells were first built for an owner who rules on every fact by hand. They are now
 story spells as well ([for players](srd-5.2.1-story-turns.md#illusions-errands-and-far-sight)):
 the player says what they want, the storyteller answers, and Edda pays the cost and keeps
 the time. Contracts: `toldSpells` in `internal/rules/srd521/told_spells.go`. Code:
@@ -1685,6 +1685,14 @@ the time. Contracts: `toldSpells` in `internal/rules/srd521/told_spells.go`. Cod
 | Magic Mouth, Illusory Script | whether it can be done | dismiss (Illusory Script) |
 | Minor Illusion, Silent Image, Major Image, Programmed Illusion, Hallucinatory Terrain | whether it fits the spell's limits; in a fight, [what each enemy makes of it](#illusions-in-a-fight) | move or change the image (Silent and Major Image, Magic action), dismiss |
 | Disguise Self, Seeming | the same; for Seeming also who is there and who doesn't want it | dismiss |
+| Mislead | in a fight, what each enemy makes of the double | move the double and have it act (Magic action), see and hear through it (no action) |
+| Arcanist's Magic Aura | whether the target can be touched and is willing, or isn't worn or carried | |
+| Detect Magic | nothing when it is cast | sense the magic around the caster (no action), see one aura (Magic action) |
+| Detect Evil and Good, Detect Poison and Disease | what is within 30 feet | sense again (no action) |
+| Detect Thoughts | how many minds are within 30 feet, or what one mind thinks | sense again, read a mind, probe deeper (Magic action each) |
+| Find Traps | what kinds of traps are in sight, not where | |
+| Scrying | how well the caster knows the creature, what they have of it, and what they see | look again (no action) |
+| Contact Other Plane | the answers | |
 
 - **Which path plays.** A ruling by hand that makes the casting ready is used as before.
   Without one, or when the ruling lacks something, the storyteller's form takes over
@@ -1696,6 +1704,22 @@ the time. Contracts: `toldSpells` in `internal/rules/srd521/told_spells.go`. Cod
 - **Rolls.** Edda rolls an unwilling creature's Charisma save against Seeming, the Beast's
   Charisma save against Animal Messenger with the modifier in its stat block (one whose
   Challenge Rating isn't 0 succeeds by itself), and whether a Sending reaches another plane.
+- **What the caster only learns by casting** stays out of the form, the preview and the
+  character data that the client gets: the answers, and a no for a spell such as Scrying.
+- **Detect Thoughts.** A deeper probe needs a mind that the caster read before, in a fight on
+  their last turn. Edda rolls the creature's Wisdom save against the caster's spell save DC
+  with the modifier the storyteller gives, and its Intelligence (Arcana) check if it fights
+  back. A save or a check that succeeds ends the spell.
+- **Scrying.** Edda adds the modifiers for knowledge and connection to the creature's Wisdom
+  save. A creature that saves can't be scried on for 24 hours: the names are kept in
+  `stats.srd521_scrying_resisted`, and the same name is refused. The storyteller judges any
+  other wording for the same creature.
+- **Contact Other Plane.** Edda rolls the DC 15 Intelligence save. On a failure the caster
+  takes 6d6 Psychic damage, is Incapacitated until a Long Rest or Greater Restoration, and
+  gets no answer. A Warlock's own patron needs no save.
+- **Arcanist's Magic Aura** asks which target it is when an earlier one is recent. 30 days in
+  a row on the same one, counted in `stats.srd521_ward_days` as for the
+  [warded places](#wards-on-places), make it last until dispelled.
 - **An Animal Messenger's way** takes 24 hours for 25 miles, or 50 if the Beast flies. The
   sheet says when it gets there, or that the spell ends before. The storyteller reads in
   its Magic line when the message has been given.
@@ -1729,10 +1753,14 @@ answers are kept as `Notices` on the encounter and carried out on that enemy's n
 Limits: outside a fight the storyteller decides who examines an illusion and what they find.
 An illusion that was ruled by hand before the fight stays as it was ruled, without
 `foes-notice`. An illusion doesn't block a line of sight for the fight's rules: an enemy that
-takes a wall for real loses its turn, and one that doesn't can attack through it.
+takes a wall for real loses its turn, and one that doesn't can attack through it. An enemy
+can't study a Mislead double, because no check shows what it is. A creature whose mind is
+probed makes its check at once, also in a fight, and that doesn't cost it its action. The
+save against Contact Other Plane can't be changed with Heroic Inspiration.
 
 Tests: `told_spells_test.go` in `internal/rules/srd521`, `notices_test.go` in
-`internal/combat` and `told_spells_integration_test.go`.
+`internal/combat`, `told_spells_integration_test.go` and
+`told_divinations_integration_test.go`.
 
 ### Travel spells
 

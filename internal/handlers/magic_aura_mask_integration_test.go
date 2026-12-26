@@ -34,9 +34,9 @@ func TestIntegrationMagicAuraCreatureMask(t *testing.T) {
 		t.Fatal("not actual skeleton")
 	}
 	set(&no)
-	f.refused(castIntent(entry, 2), "No authorized touch")
+	f.refused(castIntent(entry, 2), "ask the storyteller")
 	set(&yes)
-	f.refused(castIntent(srd521.MagicAuraSpell+":mask-as-undead", 2), "different creature type")
+	f.refused(castIntent(srd521.MagicAuraSpell+":mask-as-undead", 2), "ask the storyteller")
 	f.refused(castIntent(srd521.MagicAuraSpell+":mask-as-vehicle", 2), "option")
 	before := campaignSnapshot(t, f.campaign)
 	p := f.cast(entry, 2)

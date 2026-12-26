@@ -52,6 +52,9 @@ func ReadScryingTarget(ctx context.Context, db statedb.DBTX, campaign, subject, 
 	f.Defense = d
 	return f, nil
 }
+
+const noScryingFocus = "Scrying needs a focus that you own and that is worth 1,000 GP or more, such as a crystal ball, a mirror or a font filled with water. You keep it."
+
 func prepareScrying(ctx context.Context, db statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, plan *CohortPlan, now int, lock bool) (string, error) {
 	const reason = "Scrying needs a current GM-authorized known subject and actual same-plane facts."
 	if pc.CurrentLocationID == nil {
@@ -112,7 +115,7 @@ func prepareScrying(ctx context.Context, db statedb.DBTX, campaign domain.Campai
 	}
 	p.Focus = plan.scryingFocus(gear)
 	if p.Focus == nil {
-		return "Scrying needs an owned focus worth 1,000+ GP, retained.", nil
+		return noScryingFocus, nil
 	}
 	plan.Scrying = p
 	plan.Material = p.Focus

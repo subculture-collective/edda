@@ -68,6 +68,10 @@ func SpentScene(spell, choice string) string {
 		return insectSpaceKey
 	case srd521.SummonDragonSpell:
 		return dragonSpaceKey
+	case srd521.AlterSelfSpell:
+		if srd521.AlterSelfLooks(choice) {
+			return srd521.AlterSelfAppearanceRulingKey
+		}
 	case srd521.DelayedBlastSpell:
 		if choice == srd521.BeadTouch {
 			return beadTouchKey
@@ -99,7 +103,7 @@ func SpentScene(spell, choice string) string {
 		return areaMoveKey
 	}
 	if spell == srd521.DisintegrateSpell && choice == srd521.DisintegrateObject || srd521.ResizesObject(choice) || spell == srd521.WishSpell && slices.Contains([]string{srd521.WishObject, srd521.WishRedoOther, srd521.WishReality}, choice) {
-		return storyRulingKey
+		return StoryRulingKey
 	}
 	if choice == srd521.FoesNotice {
 		return noticeRulingKey
@@ -108,7 +112,7 @@ func SpentScene(spell, choice string) string {
 		if srd521.StoryUse(choice) || !told.StoryAsks(srd521.CastChoice(choice)) {
 			return ""
 		}
-		return storyRulingKey
+		return StoryRulingKey
 	}
 	if srd521.HeldAsks(spell, choice) && !srd521.StoryUse(choice) {
 		return heldRulingKey
@@ -135,7 +139,7 @@ func SpentScene(spell, choice string) string {
 			return mirageRulingKey
 		}
 		if story.StoryAsks(choice) {
-			return storyRulingKey
+			return StoryRulingKey
 		}
 	}
 	return ""
@@ -256,6 +260,8 @@ func (b *sceneBuilder) spellForm(s SceneSubject, spell srd521.CohortSpell) (*Sce
 		return b.heatObject(s.Choice == srd521.CohortRepeat)
 	case spell.ID == srd521.MeldStoneSpell:
 		return b.stone(s.Choice), nil
+	case spell.ID == srd521.AlterSelfSpell && srd521.AlterSelfLooks(s.Choice):
+		return b.changedLook(), nil
 	case spell.ID == srd521.LocateAnimalsOrPlants && s.Choice != "":
 		return b.nature(srd521.LocateKind(s.Choice)), nil
 	case spell.ID == srd521.SpeakWithPlantsSpell && s.Choice == "":

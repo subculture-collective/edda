@@ -22,7 +22,7 @@ func prepareMislead(ctx context.Context, db statedb.DBTX, c domain.Campaign, pc 
 	if srd521.MisleadFollowUp(p.Choice) {
 		d := LookupMislead(pc, now)
 		if d == nil {
-			return "No live double from your current Mislead concentration.", nil
+			return "No double is here whose exact place the GM recorded. If your sheet shows one, the storyteller plays it.", nil
 		}
 		p.MisleadDouble = d
 		if why, err := prepareMisleadOperation(ctx, db, c, pc, p, now); why != "" || err != nil {
