@@ -230,6 +230,15 @@ func SceneEffects(ctx context.Context, database statedb.DBTX, campaign, actor uu
 	if held != "" {
 		out = append(out, held)
 	}
+	var at *uuid.UUID
+	if err := database.QueryRow(ctx, `SELECT current_location_id FROM player_characters WHERE id=$1 AND campaign_id=$2`, actor, campaign).Scan(&at); err != nil {
+		return nil, err
+	}
+	astral, err := astralLines(ctx, database, campaign, actor, at)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, astral...)
 	undead, err := undeadLines(ctx, database, campaign, actor, now)
 	if err != nil {
 		return nil, err

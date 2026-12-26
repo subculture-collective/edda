@@ -45,6 +45,9 @@ func finalLocationIDFromApplied(defaultLocationID *uuid.UUID, applied []AppliedT
 				}
 			}
 		}
+		if id, ok := uuidStringField(data, wokeAt); ok {
+			locationID = &id
+		}
 	}
 	return locationID
 }

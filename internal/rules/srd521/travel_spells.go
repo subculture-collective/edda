@@ -122,6 +122,8 @@ type Trip struct {
 	// Planes goes to another plane. Any other chosen destination is on the
 	// caster's own plane.
 	Planes bool
+	// Plane is the only plane it goes to, or "".
+	Plane string
 	// Rod goes only to the plane that a forked metal rod is attuned to.
 	Rod bool
 	// Portal is a Gate: it has a width and a front, and shows what is behind it.
@@ -180,6 +182,10 @@ func (s StorySpell) Trip(choice string, slot int) (Trip, bool) {
 		if !StoryUse(choice) {
 			return etherealTrip(slot), true
 		}
+	case AstralProjectionSpell:
+		if !StoryUse(choice) {
+			return Trip{Company: astralCompany, Feet: astralFeet, Chosen: true, Planes: true, Plane: AstralPlane}, true
+		}
 	case WindWalkSpell:
 		if !StoryUse(choice) {
 			return Trip{Stay: true, Company: windWalkCompany, Feet: windWalkFeet}, true
@@ -213,6 +219,8 @@ func (t Trip) Asks() string {
 		return "Is that one precise place on another plane? Can the character see the space for the portal, within 60 feet and unoccupied? Say no if a god or another ruler of a plane is there, or rules there, and keeps such portals from opening."
 	case t.Link:
 		return "Is the first plant Large or larger, within 10 feet and not a creature, and has the character seen or touched the other one, on this plane?"
+	case t.Plane != "":
+		return "Can astral bodies leave for the " + t.Plane + " from here? Say no only if something keeps creatures from travelling between planes."
 	case t.Rod:
 		return "Does the character name a place on another plane, and is a forked metal rod they have attuned to that plane?"
 	case t.Chosen:

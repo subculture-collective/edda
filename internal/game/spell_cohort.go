@@ -447,9 +447,19 @@ func (m *CohortMaterial) Worth(minGP int) bool {
 }
 
 // readCostlyItem returns the caster's least valuable item recorded as the
-// component and worth at least minGP, or nil. An item on the equipment list, as
-// Holy Water is, is worth its listed price; no other name is a price.
+// component and worth at least minGP, or nil.
 func readCostlyItem(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, id string, minGP int, lock bool) (*CohortMaterial, error) {
+	all, err := readCostlyItems(ctx, database, campaign, actor, id, minGP, lock)
+	if err != nil || len(all) == 0 {
+		return nil, err
+	}
+	return &all[0], nil
+}
+
+// readCostlyItems returns the caster's items recorded as the component and
+// worth at least minGP, the least valuable first. An item on the equipment list,
+// as Holy Water is, is worth its listed price; no other name is a price.
+func readCostlyItems(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, id string, minGP int, lock bool) ([]CohortMaterial, error) {
 	locking := ""
 	if lock {
 		locking = " FOR UPDATE"
@@ -463,18 +473,19 @@ func readCostlyItem(ctx context.Context, database statedb.DBTX, campaign, actor 
 		return nil, err
 	}
 	defer rows.Close()
-	var best *CohortMaterial
+	var out []CohortMaterial
 	for rows.Next() {
 		var m CohortMaterial
 		var raw []byte
 		if err := rows.Scan(&m.ID, &m.Quantity, &raw); err != nil {
 			return nil, err
 		}
-		if json.Unmarshal(raw, &m.ValueGP) == nil && m.ValueGP >= minGP && (best == nil || m.ValueGP < best.ValueGP) {
-			best = &m
+		if json.Unmarshal(raw, &m.ValueGP) == nil && m.ValueGP >= minGP {
+			out = append(out, m)
 		}
 	}
-	return best, rows.Err()
+	slices.SortStableFunc(out, func(a, b CohortMaterial) int { return a.ValueGP - b.ValueGP })
+	return out, rows.Err()
 }
 
 // spellPoint returns the creatures within 30 feet of the caster's ruled point:
@@ -3367,7 +3378,7 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 			if plan.MisleadOperation != nil && plan.MisleadOperation.Route != nil {
 				preview.Options = append(preview.Options, fmt.Sprintf("Direct your double along the authorized %d-foot route and use your staged performance.", *plan.MisleadOperation.Route.Distance))
 			}
-		case srd521.MageHandControl, srd521.SilentImageMove, srd521.MajorImageMove, srd521.CohortBreak, srd521.CohortDismiss, srd521.StoryRecall, srd521.StoryHide, srd521.StoryHound, srd521.StoryImage, srd521.StoryToJar:
+		case srd521.MageHandControl, srd521.SilentImageMove, srd521.MajorImageMove, srd521.CohortBreak, srd521.CohortDismiss, srd521.StoryRecall, srd521.StoryHide, srd521.StoryHound, srd521.StoryImage, srd521.StoryToJar, srd521.StoryHome:
 			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
 		case srd521.StoryRoll, srd521.StoryPossess, srd521.StoryReturn:
 			preview.Costs = []ActionCost{{ResourceID: "action", Amount: 1}}
@@ -3552,6 +3563,9 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.MushroomPowderID, Amount: 1})
 	case srd521.ArcaneLockSpell, srd521.SequesterSpell, srd521.AwakenSpell, srd521.GlyphSpell, srd521.SymbolSpell, srd521.CloneSpell, srd521.HallowSpell:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: storyMaterials[spell.ID].id, Amount: 1})
+	}
+	if plan.Story != nil {
+		preview.Costs = append(preview.Costs, plan.Story.Astral.costs()...)
 	}
 	if plan.Story != nil && plan.Story.Ruling != nil && plan.Story.Ruling.Ward.StoredSlot > 0 {
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: fmt.Sprintf("spell-slot-%d", plan.Story.Ruling.Ward.StoredSlot), Amount: 1})

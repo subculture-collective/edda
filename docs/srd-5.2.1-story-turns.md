@@ -618,6 +618,30 @@ Magic Jar sends your soul into a gem, and from there into the body of a Humanoid
 
 The rules are in [the spell notes](spell-cohort.md#magic-jar).
 
+## On the Astral Plane
+
+Astral Projection sends you and up to eight others to the Astral Plane as astral forms. Your
+bodies stay behind, asleep and safe from hunger, thirst and age.
+
+1. Get a jacinth worth 1,000 GP or more and a silver bar worth 100 GP or more for each of you.
+   The spell uses them up.
+2. Choose Astral Projection, say who goes along, and **ask the storyteller** who is willing and
+   whether it works here.
+3. Cast it. That takes an hour. You are on the Astral Plane then, with the same numbers, spells
+   and gear.
+
+- Nothing that happens to your astral form happens to your body. If the form drops to
+  0 Hit Points, you wake in your body, as it was when you left.
+- If you leave the Astral Plane, by a portal or by a spell, your body comes after you. You are
+  in it again where you arrive, with your gear and what you found.
+- **Dismiss the spell** (a Magic action) wakes all of you where your bodies lie. What you found
+  on the Astral Plane stays there.
+- Leave your bodies somewhere safe. If one of them is brought to 0 Hit Points, the spell ends
+  for its owner, who is dying there.
+- Few things can cut the silver cord between you and your body. One that does kills you.
+
+The rules are in [the spell notes](spell-cohort.md#astral-projection).
+
 ## Another shape
 
 Polymorph turns you, a companion or a foe into a Beast for up to an hour, while you

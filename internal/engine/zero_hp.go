@@ -432,11 +432,10 @@ func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID,
 			return nil, err
 		}
 	}
-	// The body of a host dies at 0 Hit Points. What becomes of the character's soul is
-	// settled when the action is over (settleHosts).
-	host := srd521.HostOf(stats)
-	if host != nil && zero != nil && after == 0 {
-		zero = srd521.HostDeath(zero, host.Name)
+	// The body of a host dies at 0 Hit Points, and an astral form is gone. What becomes of
+	// the character is settled when the action is over (settleHosts, settleAstral).
+	if zero != nil && after == 0 {
+		zero = srd521.SpareDrop(stats, zero)
 	}
 	if _, err := tx.Exec(ctx, `UPDATE player_characters SET hp=$1,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, after, actorID, campaignID); err != nil {
 		return nil, err
@@ -495,7 +494,7 @@ func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID,
 	}
 	if encounter != nil && encounter.Status == "active" {
 		encounter.SetHP(actorID, after)
-		if zero != nil && (zero.After.Dead || zero.Event == srd521.ZeroHPHost) {
+		if zero != nil && (zero.After.Dead || zero.Spared()) {
 			encounter.Status = "completed"
 		}
 	}

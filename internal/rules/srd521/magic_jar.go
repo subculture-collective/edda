@@ -3,7 +3,6 @@ package srd521
 import (
 	"encoding/json"
 	"fmt"
-	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -88,12 +87,18 @@ type OwnBody struct {
 	Keys    map[string]json.RawMessage `json:"keys,omitempty"`
 }
 
+// nutritionKey and waterKey count what a character ate and drank, day by day.
+const (
+	nutritionKey = "srd521_nutrition"
+	waterKey     = "srd521_water"
+)
+
 // bodyKeys are the records of a character's stats that are about its body. Curses, a Geas,
 // Bardic Inspiration and Concentration go where the soul goes.
 var bodyKeys = []string{AidKey, FeastKey, HPMaxReductionsKey, AbilityReductionsKey, ItemHitPointsKey, DeathWardKey, TempHPKey, TempHPOfferKey,
 	"srd521_conditions", "srd521_death_saves", ExhaustionKey, RangerEffectsKey, PotionsKey, FreedomOfMovementKey, RegenerateKey, DisguiseMarkKey, SeemingMarkKey,
 	"srd521_magic_aura", FeatherFallKey, SizeKey, ResizedGearKey, RaiseDeadPenaltyKey, KnockOutKey, FailedSaveKey, OilCoatingKey, "srd521_suffocation",
-	"srd521_nutrition", "srd521_burning", "srd521_burning_hazard", "srd521_withered", "srd521_frozen_statue", "srd521_flame_exposure", "srd521_swim_hour", "srd521_swim_history"}
+	nutritionKey, waterKey, "srd521_burning", "srd521_burning_hazard", "srd521_withered", "srd521_frozen_statue", "srd521_flame_exposure", "srd521_swim_hour", "srd521_swim_history"}
 
 // monster is the host's stat block.
 func (h *Host) monster() (Monster, error) {
@@ -131,20 +136,17 @@ func EnterHost(stats []byte, host Host, ownHP, ownMax int) ([]byte, *Host, error
 	if err != nil {
 		return nil, nil, err
 	}
-	host.Own = OwnBody{HP: ownHP, MaxHP: ownMax, BaseHP: ownMax - bonus + lowered, HitDice: b.HitDice, Armor: worn.Armor, Shield: worn.Shield, Keys: map[string]json.RawMessage{}}
-	for _, key := range bodyKeys {
-		if value := body.stats[key]; len(value) > 0 {
-			host.Own.Keys[key] = value
-			delete(body.stats, key)
-		}
+	host.Own = OwnBody{HP: ownHP, MaxHP: ownMax, BaseHP: ownMax - bonus + lowered, HitDice: b.HitDice, Armor: worn.Armor, Shield: worn.Shield, Keys: bodyRecords(body.stats)}
+	for key := range host.Own.Keys {
+		delete(body.stats, key)
 	}
 	out, err := body.wear(&host, m.HP.Dice, "none", false)
 	return out, &host, err
 }
 
-// LeaveHost puts a character's soul back into its own body, with what the body had when
-// the soul left it. It returns the stats and the Hit Points there.
-func LeaveHost(stats []byte) (out []byte, own OwnBody, err error) {
+// LeaveHost puts a character's soul back into its own body at the time now, with what the body
+// had when the soul left it. It returns the stats and the Hit Points there.
+func LeaveHost(stats []byte, now int) (out []byte, own OwnBody, err error) {
 	host := HostOf(stats)
 	if host == nil {
 		return nil, own, fmt.Errorf("the soul is in its own body")
@@ -153,10 +155,7 @@ func LeaveHost(stats []byte) (out []byte, own OwnBody, err error) {
 	if err != nil {
 		return nil, own, err
 	}
-	for _, key := range bodyKeys {
-		delete(body.stats, key)
-	}
-	maps.Copy(body.stats, host.Own.Keys)
+	body.restore(host.Own.Keys, now)
 	armor := host.Own.Armor
 	if armor == "" {
 		armor = "none"

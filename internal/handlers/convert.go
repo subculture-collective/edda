@@ -83,6 +83,8 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	delete(stats, game.SwimHistoryKey)
 	delete(stats, game.NutritionKey)
 	delete(stats, game.WaterKey)
+	// The body that an astral form left: the sheet says where it lies.
+	delete(stats, srd521.AstralFormKey)
 	delete(stats, game.AltitudeResidenceKey)
 	// Individual extended travel rolls and prior day ledgers are private
 	// to the acting character, not generic character or public world state.

@@ -140,7 +140,7 @@ func EndMagicTool() llm.Tool {
 			"type": "object",
 			"properties": map[string]any{
 				"spell":  map[string]any{"type": "string", "description": "The spell's name, such as Unseen Servant."},
-				"which":  map[string]any{"type": "string", "description": "A few words of the quoted text in its Magic line, when the character has cast the same spell more than once. For a spell that holds creatures, such as a charm, a suggestion or Sleep, the name of a creature it holds: the spell ends on that creature alone."},
+				"which":  map[string]any{"type": "string", "description": "A few words of the quoted text in its Magic line, when the character has cast the same spell more than once. For a spell that holds creatures, such as a charm, a suggestion or Sleep, the name of a creature it holds: the spell ends on that creature alone. For Astral Projection also “Name's body” when that body drops to 0 Hit Points, or “Name's cord” when an effect says that it cuts the silver cord."},
 				"reason": map[string]any{"type": "string", "description": "What ended it, in a few words. The player sees it."},
 			},
 			"required":             []string{"spell", "reason"},
