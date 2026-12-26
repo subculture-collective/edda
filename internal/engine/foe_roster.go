@@ -186,6 +186,9 @@ func (e *emanationRun) missiles(ctx context.Context, encounter *combat.Encounter
 	if encounter.Shielded(player.ID) {
 		shielded = "Shield"
 	}
+	if encounter.Shuts(player.ID, srd521.MagicMissileSpell) {
+		shielded = "Spell Immunity"
+	}
 	spell, err := srd521.ResolveFoeMissiles(*encounter.Foe, foe.Name, foe.ID.String(), player.Name, player.ID.String(), shielded, dc, e.dice)
 	if err != nil {
 		return nil, ErrActionRefresh

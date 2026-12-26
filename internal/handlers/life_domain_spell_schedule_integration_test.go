@@ -49,6 +49,10 @@ func TestIntegrationLifeDomainSpellSchedule(t *testing.T) {
 			var actual []string
 			for _, spell := range response.Sheet.Spellcasting.Spells {
 				id := spell.ID
+				if spell.GrantedAction && id == srd521.WishSpell && tc.level == 20 {
+					// Greater Divine Intervention casts it; it isn't prepared.
+					continue
+				}
 				if id == srd521.ClericBlessEntry {
 					// A class record casts Bless through its own entry.
 					id = srd521.BlessSpell

@@ -196,7 +196,7 @@ func DivineInterventionReason(b *Build, level int, spell CohortSpell, slot int) 
 	case slot != spell.Level:
 		return fmt.Sprintf("Divine Intervention casts %s at level %d only.", spell.Label, spell.Level)
 	case b.Features.DivineInterventionSpent > 0:
-		return "You have used Divine Intervention since your last Long Rest."
+		return interventionSpentReason(b.Features)
 	}
 	return ""
 }
@@ -231,8 +231,9 @@ func CohortEntitledFor(b *Build, level int, spell CohortSpell, choice string) bo
 		_, cohort := CohortSpellByID(spell.ID)
 		return cohort && b != nil && b.Casting != nil && b.Casting.SpellCohort != nil && divineInterventionSpell(b, level, spell)
 	}
-	if storyUseOf(spell.ID, choice) {
-		// The live spell gives its later uses, whoever cast it and from what.
+	if storyUseOf(spell.ID, choice) || spell.ID == WishSpell && choice == WishRestDay {
+		// The live spell gives its later uses, and the stress of Wish its day of rest,
+		// whoever cast it and from what.
 		return b != nil && b.Casting != nil && b.Casting.SpellCohort != nil
 	}
 	return CohortEntitledAt(b, level, spell.ID)

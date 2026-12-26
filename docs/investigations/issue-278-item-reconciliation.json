@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "unavailable": 234,
-   "supported": 203,
+   "unavailable": 233,
+   "supported": 204,
    "partial": 76
   },
   "mechanic_keys": {
-   "unavailable": 708,
+   "unavailable": 706,
    "partial": 329,
-   "supported": 298
+   "supported": 300
   }
  },
  "deduplication": {
@@ -591,8 +591,7 @@
     "srd-5.2.1:content/items/ring-of-elemental-command/variant/fire",
     "srd-5.2.1:content/items/ring-of-elemental-command/variant/water",
     "srd-5.2.1:content/items/ring-of-spell-storing/variant/standard",
-    "srd-5.2.1:content/items/ring-of-spell-turning/variant/standard",
-    "srd-5.2.1:content/items/ring-of-three-wishes/variant/standard"
+    "srd-5.2.1:content/items/ring-of-spell-turning/variant/standard"
    ],
    "pages": [
     237,
@@ -7838,13 +7837,25 @@
     "spell.cast-wish",
     "item.nonmagical-after-last-charge"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I30",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_items.go:SpellItemCasting",
+     "internal/rules/srd521/spell_items.go:UseSpellItem",
+     "internal/game/wish.go:WishSpells"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemsMatchTheCatalogue",
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemUses",
+     "internal/rules/srd521/cleric_wish_test.go:TestRingOfThreeWishes"
+    ],
+    "integration": [
+     "internal/handlers/greater_intervention_integration_test.go:TestIntegrationRingOfThreeWishes",
+     "internal/handlers/greater_intervention_integration_test.go:TestIntegrationFighterWishesWithTheRing"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/ring-of-warmth/variant/standard",
@@ -24796,13 +24807,11 @@
    ]
   },
   "item.nonmagical-after-last-charge": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "ring-of-three-wishes/variant/standard"
    ],
-   "owners": [
-    "I30"
-   ]
+   "owners": []
   },
   "item.nonmagical-if-djinni-dies": {
    "status": "unavailable",
@@ -28326,13 +28335,11 @@
    ]
   },
   "spell.cast-wish": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "ring-of-three-wishes/variant/standard"
    ],
-   "owners": [
-    "I30"
-   ]
+   "owners": []
   },
   "spell.charm-person-save-dc-13": {
    "status": "supported",

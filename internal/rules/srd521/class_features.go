@@ -180,6 +180,9 @@ type FeatureFixture struct {
 	// DivineInterventionSpent is 1 once the level 10 Cleric used Divine
 	// Intervention since the last Long Rest (cleric_features.go).
 	DivineInterventionSpent int `json:"divine_intervention_spent,omitempty"`
+	// InterventionRests is how many more Long Rests a level 20 Cleric who cast Wish with
+	// Divine Intervention finishes before it comes back (cleric_wish.go).
+	InterventionRests int `json:"intervention_rests,omitempty"`
 	// SpellsPreparedRest is the campaign second of the completed Long Rest after
 	// which a Cleric last prepared its spells for it (cleric_prepare.go).
 	SpellsPreparedRest *int `json:"spells_prepared_rest,omitempty"`

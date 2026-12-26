@@ -970,9 +970,11 @@ type CohortCastReceipt struct {
 	Charges *SpellItemUse `json:"charges,omitempty"`
 	// Wish says that a Wish duplicated the spell. WishStress is what one of its other
 	// uses did to the caster, and StressDamage what this spell cost a caster under it.
-	Wish         bool          `json:"wish,omitempty"`
-	WishStress   *WishStress   `json:"wish_stress,omitempty"`
-	StressDamage *StressDamage `json:"stress_damage,omitempty"`
+	Wish bool `json:"wish,omitempty"`
+	// Intervention is what a Wish cast with Divine Intervention cost.
+	Intervention *InterventionLock `json:"intervention,omitempty"`
+	WishStress   *WishStress       `json:"wish_stress,omitempty"`
+	StressDamage *StressDamage     `json:"stress_damage,omitempty"`
 	// SlowCast is the Somatic-failure draw of a Slowed caster's spell.
 	SlowCast       *SlowCastReceipt    `json:"slow_cast,omitempty"`
 	Identified     *IdentifiedObject   `json:"identified,omitempty"`

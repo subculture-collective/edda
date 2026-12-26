@@ -11879,7 +11879,43 @@
      "internal/engine/wish.go:restoreCreature",
      "internal/engine/wish.go:strain",
      "internal/engine/wish.go:recoverWishStress",
-     "internal/handlers/wish_spells.go:CharacterHandlers.GetWishSpells"
+     "internal/handlers/wish_spells.go:CharacterHandlers.GetWishSpells",
+     "internal/rules/srd521/cleric_wish.go:InterventionLock.Note",
+     "internal/rules/srd521/cleric_wish.go:hasGreaterIntervention",
+     "internal/rules/srd521/cleric_wish.go:interventionWish",
+     "internal/rules/srd521/cleric_wish.go:CastsWish",
+     "internal/rules/srd521/cleric_wish.go:GreaterInterventionReason",
+     "internal/rules/srd521/cleric_wish.go:interventionSpentReason",
+     "internal/rules/srd521/cleric_wish.go:InterventionCasting",
+     "internal/rules/srd521/cleric_wish.go:LockIntervention",
+     "internal/rules/srd521/wish_immunity.go:ImmunitySpells",
+     "internal/rules/srd521/wish_immunity.go:WishedImmunity.Valid",
+     "internal/rules/srd521/wish_immunity.go:WishedImmunity.Text",
+     "internal/rules/srd521/wish_immunity.go:DecodeSpellImmunities",
+     "internal/rules/srd521/wish_immunity.go:Wards.shut",
+     "internal/rules/srd521/wish_immunity.go:Wards.Shuts",
+     "internal/rules/srd521/wish_immunity.go:ShutWards",
+     "internal/rules/srd521/wish_immunity.go:Wards.Immunities",
+     "internal/rules/srd521/wish_immunity.go:Wards.shutsCondition",
+     "internal/rules/srd521/wish_immunity.go:CanShut",
+     "internal/rules/srd521/wish_immunity.go:AimsEach",
+     "internal/rules/srd521/wish_immunity.go:ShutOut",
+     "internal/game/wish.go:ItemCast.slotted",
+     "internal/game/wish.go:OwnWish",
+     "internal/game/wish_immunity.go:readWishImmunity",
+     "internal/game/wish_immunity.go:sceneBuilder.wishImmunity",
+     "internal/game/wish_immunity.go:immunityRules",
+     "internal/game/wish_immunity.go:SpellShut",
+     "internal/game/wish_immunity.go:immuneCreatures",
+     "internal/game/wish_immunity.go:immunityLines",
+     "internal/game/wish_immunity.go:markSpellShut",
+     "internal/game/wish_immunity.go:prepareImmunity",
+     "internal/engine/wish_immunity.go:wishImmunity",
+     "internal/engine/wish_immunity.go:grantImmunity",
+     "internal/engine/wish_immunity.go:spellShut",
+     "internal/engine/wish_immunity.go:shutOut",
+     "internal/combat/spell_immunity.go:Encounter.Shuts",
+     "internal/combat/spell_immunity.go:Encounter.SettleShut"
     ],
     "tests": [
      "internal/rules/srd521/wish_test.go:TestWishDuplicatesEverySpellOfLevelEightOrLower",
@@ -11889,7 +11925,15 @@
      "internal/rules/srd521/wish_stress_test.go:TestWishStressDamagePerSpellLevel",
      "internal/rules/srd521/wish_stress_test.go:TestWishStressRestAndStrength",
      "internal/rules/srd521/wish_stress_test.go:TestWishStressIsReadFromStats",
-     "internal/rules/srd521/wish_stress_test.go:TestWishStressMatchesTheSourceRecord"
+     "internal/rules/srd521/wish_stress_test.go:TestWishStressMatchesTheSourceRecord",
+     "internal/rules/srd521/cleric_wish_test.go:TestGreaterInterventionCastsWish",
+     "internal/rules/srd521/cleric_wish_test.go:TestInterventionComesBackAfterItsLongRests",
+     "internal/rules/srd521/cleric_wish_test.go:TestRingOfThreeWishes",
+     "internal/rules/srd521/wish_immunity_test.go:TestImmunitySpellsArePlayed",
+     "internal/rules/srd521/wish_immunity_test.go:TestWishedImmunity",
+     "internal/rules/srd521/wish_immunity_test.go:TestDecodeSpellImmunities",
+     "internal/rules/srd521/wish_immunity_test.go:TestSpellImmunitySuppressesConditions",
+     "internal/combat/spell_immunity_test.go:TestSpellImmunityStopsWhatASpellDid"
     ],
     "integration": [
      "internal/handlers/wish_integration_test.go:TestIntegrationWishDuplicatesSpells",
@@ -11905,19 +11949,29 @@
      "internal/handlers/wish_integration_test.go:TestIntegrationWishDuplicatesBlessAndLight",
      "internal/handlers/wish_integration_test.go:TestIntegrationWishRefusals",
      "internal/handlers/wish_integration_test.go:TestIntegrationStorytellerAnswersAWish",
-     "internal/handlers/wish_integration_test.go:TestIntegrationClientsListWishes"
+     "internal/handlers/wish_integration_test.go:TestIntegrationClientsListWishes",
+     "internal/handlers/greater_intervention_integration_test.go:TestIntegrationGreaterDivineIntervention",
+     "internal/handlers/greater_intervention_integration_test.go:TestIntegrationInterventionDuplicatesSpells",
+     "internal/handlers/greater_intervention_integration_test.go:TestIntegrationInterventionWishRefusals",
+     "internal/handlers/greater_intervention_integration_test.go:TestIntegrationClientsListInterventionWishes",
+     "internal/handlers/greater_intervention_integration_test.go:TestIntegrationRingOfThreeWishes",
+     "internal/handlers/greater_intervention_integration_test.go:TestIntegrationFighterWishesWithTheRing",
+     "internal/handlers/wish_immunity_integration_test.go:TestIntegrationSpellImmunityShutsEverySpell",
+     "internal/handlers/wish_immunity_integration_test.go:TestIntegrationSpellImmunityShutsEverySpellInAFight",
+     "internal/handlers/wish_immunity_integration_test.go:TestIntegrationSpellImmunityHoldsThroughTheRound",
+     "internal/handlers/wish_immunity_integration_test.go:TestIntegrationWishMakesCreaturesImmune",
+     "internal/handlers/wish_immunity_integration_test.go:TestIntegrationSpellImmunityStopsAHold",
+     "internal/handlers/wish_immunity_integration_test.go:TestIntegrationSpellImmunitySpendsDarts",
+     "internal/handlers/wish_immunity_integration_test.go:TestIntegrationSpellImmunityAgainstWhatComesLater",
+     "internal/handlers/wish_immunity_integration_test.go:TestIntegrationSpellImmunityAgainstFoes"
     ]
    },
    "status": "partial",
    "gaps": [
-    "Spell Immunity, Sudden Learning (replacing a feat) and Roll Redo are not played.",
+    "Sudden Learning (replacing a feat) and Roll Redo are not played.",
     "A duplicate is cast at the level of its own spell, never higher."
    ],
    "owners": [
-    {
-     "issue": 587,
-     "tracker": 2159
-    },
     {
      "issue": 588,
      "tracker": 2159
@@ -15606,7 +15660,6 @@
     "wish"
    ],
    "owners": [
-    587,
     588,
     589
    ]
@@ -17719,7 +17772,6 @@
     "wish"
    ],
    "owners": [
-    587,
     588,
     589
    ]
@@ -18285,7 +18337,6 @@
     "wish"
    ],
    "owners": [
-    587,
     588,
     589
    ]
@@ -20547,7 +20598,6 @@
     "wish"
    ],
    "owners": [
-    587,
     588,
     589
    ]
@@ -20558,7 +20608,6 @@
     "wish"
    ],
    "owners": [
-    587,
     588,
     589
    ]

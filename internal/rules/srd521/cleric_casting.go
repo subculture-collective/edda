@@ -133,7 +133,7 @@ func ClericPreparedCount(level int) int {
 func validateClericFields(b *Build, level int) error {
 	f := b.Features
 	if b.Class != "cleric" {
-		if f.SpellsPreparedRest != nil || f.ClericCantripReplacedAt != 0 || f.DivineInterventionSpent != 0 || f.DivineOrder != "" {
+		if f.SpellsPreparedRest != nil || f.ClericCantripReplacedAt != 0 || f.DivineInterventionSpent != 0 || f.InterventionRests != 0 || f.DivineOrder != "" {
 			return fmt.Errorf("the saved class resources don’t match the class level")
 		}
 		return nil
@@ -143,6 +143,9 @@ func validateClericFields(b *Build, level int) error {
 	}
 	if f.ClericCantripReplacedAt < 0 || f.ClericCantripReplacedAt > level || (f.SpellsPreparedRest != nil && (f.LastLongRest == nil || *f.SpellsPreparedRest < 0 || *f.SpellsPreparedRest > *f.LastLongRest)) {
 		return fmt.Errorf("invalid Cleric preparation record")
+	}
+	if f.InterventionRests < 0 || f.InterventionRests > interventionDice*interventionSides || f.InterventionRests > 0 && (level < GreaterInterventionLevel || f.DivineInterventionSpent != 1) {
+		return fmt.Errorf("invalid Divine Intervention record")
 	}
 	return nil
 }
@@ -242,6 +245,9 @@ func projectClericCasting(sheet *CharacterSheet, b *Build, level int) error {
 			choices = append(choices, SpellChoice{ID: CohortIntervention, Label: "Divine Intervention: cast with no slot or Material component, once until a Long Rest", Slotless: false})
 		}
 		sheet.Spellcasting.Spells = append(sheet.Spellcasting.Spells, Spell{ID: id, Label: spell.Label, Known: true, Prepared: true, Playable: true, Components: components, ComponentsAvailable: b.Casting.CohortComponents(spell) == "", SlotLevels: levels, SourceID: prefix + "spells/" + id, Choices: choices, ChoiceRequired: spell.ChoiceRequired()})
+	}
+	if hasGreaterIntervention(b, level) {
+		sheet.Spellcasting.Spells = append(sheet.Spellcasting.Spells, interventionWish())
 	}
 	for i := range sheet.Capabilities {
 		if c := &sheet.Capabilities[i]; c.ID == FeatureClericSpellcasting {

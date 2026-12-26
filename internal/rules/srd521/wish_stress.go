@@ -205,10 +205,14 @@ func (s *WishStress) Text(now int) string {
 	return strings.Join(out, " ")
 }
 
-// AddWishRest lists the day of rest that helps a weakened caster to recover.
+// AddWishRest lists the day of rest that helps a weakened caster to recover, whatever they
+// cast Wish from.
 func AddWishRest(sheet *CharacterSheet, stress *WishStress) {
-	if sheet.Spellcasting == nil || stress == nil || !stress.Weakened() {
+	if stress == nil || !stress.Weakened() {
 		return
+	}
+	if sheet.Spellcasting == nil {
+		sheet.Spellcasting = itemSpellcasting()
 	}
 	spell, _ := CohortSpellByID(WishSpell)
 	listFollowUps(sheet.Spellcasting, spell, []SpellChoice{{ID: WishRestDay, Label: "Rest for a day, with nothing but light activity (24 hours; no slot)", Slotless: true}})

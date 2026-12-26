@@ -513,6 +513,10 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 		add("Casting ability: %s (%+d)", words(casting.Ability), casting.Modifier.Value)
 		light := false
 		for _, spell := range casting.Spells {
+			if spell.GrantedAction {
+				add("%s · Granted action", spell.Label)
+				continue
+			}
 			known, prepared, use := "Unknown", "Not prepared", "Effect unavailable"
 			if spell.Known {
 				known = "Known"

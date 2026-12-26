@@ -111,6 +111,17 @@ cohort spell on the Cleric list of level 1 to 5 whose casting time is an action
 or a Bonus Action, with no option of its own to choose and no costly or consumed
 Material component. A Long Rest restores the use; a Short Rest does not.
 
+## Greater Divine Intervention (#577)
+
+A level 20 Cleric can cast [Wish](spell-cohort.md#wish) with Divine Intervention: as an
+action, with spoken words and no slot. It duplicates a spell or does one of the greater
+things, with the same stress as any other Wish. The sheet lists it as "Wish, with Divine
+Intervention".
+
+Divine Intervention then comes back only after 2d4 Long Rests, rolled with the cast and kept
+in `intervention_rests`. Used for a Cleric spell, it still comes back after one. A
+Cleric who has lost Wish to its stress can't cast it this way either.
+
 ## Thaumaturge (#560)
 
 `features.divine_order` is `protector` or `thaumaturge`. A Thaumaturge prepares
@@ -127,8 +138,6 @@ See [Channel Divinity](channel-divinity.md).
 ## Not covered
 
 - #578 Life Domain spells as an item (waits for #621).
-- #577 Greater Divine Intervention and the Wish lock of #575: Divine Intervention can't cast
-  [Wish](spell-cohort.md#wish) yet, so it is never locked for 2d4 Long Rests.
 - Divine Intervention casts no spell with a costly or consumed Material
   component (Revivify, Greater Restoration, Raise Dead, Continual Flame) and none
   that needs a choice (Guidance, Lesser Restoration, Locate Object).

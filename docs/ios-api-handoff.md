@@ -585,7 +585,7 @@ Recommended UX:
 | GET | `/campaigns/{id}/character` | `CharacterResponse` |
 | PUT | `/campaigns/{id}/character/name` | Body `character_id`, `name`; 204. A name that shows nothing (spaces, controls, invisible characters) or is over 64 Unicode code points after trimming gets `400` with `error`; world build applies the same rule to `character_profile.name`. Offer it only when `CharacterResponse.needs_name` is true or the server is known to have it |
 | GET | `/campaigns/{id}/character/inventory` | `ItemResponse[]` |
-| GET | `/campaigns/{id}/character/wish-spells?actor_id={character}` | `WishSpellsResponse`: the spells that the character's Wish can duplicate, and the `item_id` that a `spell-cast` action then names. Add `item_id={scroll}` for a Spell Scroll of Wish |
+| GET | `/campaigns/{id}/character/wish-spells?actor_id={character}` | `WishSpellsResponse`: the spells that the character's Wish can duplicate, and the `item_id` that a `spell-cast` action then names. Add `item_id={item}` for a Spell Scroll of Wish or a Ring of Three Wishes |
 | GET | `/campaigns/{id}/character/abilities` | `CharacterAbility[]` |
 | GET | `/campaigns/{id}/character/feats` | `FeatResponse[]` |
 | GET | `/campaigns/{id}/character/skills` | `SkillResponse[]` |

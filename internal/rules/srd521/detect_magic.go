@@ -225,8 +225,11 @@ func (c *Concentration) ExpiryNote() string {
 // case. The spell records that hold SRD names are not built into the binary, so
 // a name with punctuation, such as "Hunter’s Mark", loses it here.
 func ConcentrationLabel(spell string) string {
-	if spell == HuntersMarkSpell {
+	switch spell {
+	case HuntersMarkSpell:
 		return "Hunter's Mark"
+	case BlindnessDeafnessSpell:
+		return "Blindness/Deafness"
 	}
 	words := strings.FieldsFunc(spell, func(r rune) bool { return r == '-' })
 	if len(words) == 0 {

@@ -41,6 +41,15 @@ it('describes supported Action Surge separately from bounded Tactical Mind', () 
  expect(screen.getByText('Tactical Mind (saved failed-check window only)')).toBeVisible();
 });
 
+it('names what a granted spell does only when there is one thing', () => {
+ const sheet = structuredClone(fixture.sheet) as CharacterSheetProjection;
+ const granted = (id: string, label: string, choices: string[]) => ({ id, label, granted_action: true, playable: true, known: false, prepared: false, components: [], components_available: true, slot_levels: [], source_id: id, choices: choices.map(choice => ({ id: choice, label: choice })) });
+ sheet.spellcasting = { ...sheet.spellcasting!, spells: [granted('dragons-breath', "Dragon's Breath", ['Exhale']), granted('wish', 'Wish, with Divine Intervention', ['An object', 'Instant Health'])] };
+ render(<RulesSheet sheet={sheet} />);
+ expect(screen.getByText("Dragon's Breath · Granted action · Exhale")).toBeVisible();
+ expect(screen.getByText('Wish, with Divine Intervention · Granted action')).toBeVisible();
+});
+
 it('shows a Wizard its spellbook and says casting is not playable', () => {
  const sheet = structuredClone(fixture.sheet) as CharacterSheetProjection;
  sheet.spellbook = { size: 'Tiny', weight_lb: 3, pages: 100, appearance: 'ash-grey cover', material: 'oiled leather', cantrips: ['acid-splash'], book: ['magic-missile', 'shield'], prepared: ['shield'], prepared_max: 4, source_ids: ['srd-5.2.1:content/wizard/spellcasting'] };

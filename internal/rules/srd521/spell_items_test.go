@@ -218,6 +218,8 @@ func TestSpellItemsMatchTheCatalogue(t *testing.T) {
 		v := f.Variants[0]
 		if d := v.Details.WaterWalking; d != nil {
 			add(f.ID, v.Equip.Mode, v.Attunement.Mode != "none", spellItem{spells: only(itemSpell{id: d.Spell, self: true})})
+		} else if d := v.Details.ThreeWishes; d != nil {
+			add(f.ID, v.Equip.Mode, v.Attunement.Mode != "none", spellItem{recharge: recharge{max: d.MaxCharges}, sure: true, plain: d.AfterLastCharge == "becomes-nonmagical", spells: only(itemSpell{id: d.Spell, cost: d.ChargeCost})})
 		}
 	}
 	for _, f := range b241.Families {
@@ -239,7 +241,7 @@ func TestSpellItemsMatchTheCatalogue(t *testing.T) {
 			t.Errorf("%s: no catalogue record compared", id)
 			continue
 		}
-		if item.recharge != printed.recharge || item.place != printed.place || item.open != printed.open || item.uses != printed.uses || len(item.spells) != len(printed.spells) {
+		if item.recharge != printed.recharge || item.place != printed.place || item.open != printed.open || item.uses != printed.uses || item.sure != printed.sure || item.plain != printed.plain || len(item.spells) != len(printed.spells) {
 			t.Errorf("%s: %+v, printed %+v", id, item, printed)
 			continue
 		}

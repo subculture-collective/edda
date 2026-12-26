@@ -19,9 +19,9 @@ export function getCampaignCharacterInventory(campaignId: string): Promise<ItemR
   return apiFetch<ItemResponse[]>(buildCharacterPath(campaignId, 'inventory'));
 }
 
-/** The spells that the character's own Wish can duplicate, or the one on this scroll. */
-export function getWishSpells(campaignId: string, actorId: string, scroll?: string): Promise<WishSpells> {
-  const params = new URLSearchParams({ actor_id: actorId, ...(scroll ? { item_id: scroll } : {}) });
+/** The spells that the character's own Wish can duplicate, or the one of this scroll or ring. */
+export function getWishSpells(campaignId: string, actorId: string, item?: string): Promise<WishSpells> {
+  const params = new URLSearchParams({ actor_id: actorId, ...(item ? { item_id: item } : {}) });
   return apiFetch<WishSpells>(`${buildCampaignPath(campaignId, 'character', 'wish-spells')}?${params}`);
 }
 

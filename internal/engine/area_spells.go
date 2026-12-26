@@ -1489,7 +1489,7 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		}
 		return nil
 	}
-	members := ruledMembers(encounter, ruled.Ruling)
+	members := ruledMembers(encounter, spell.ID, ruled.Ruling)
 	switch {
 	case srd521.ZoneSpell(spell.ID) && spell.Concentration == 0:
 		// No Concentration owns this zone: it holds for its own span.
@@ -1527,11 +1527,12 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 	return nil
 }
 
-// ruledMembers are the ruled creatures that are actors of the encounter.
-func ruledMembers(encounter *combat.Encounter, ruling game.AreaRuling) []uuid.UUID {
+// ruledMembers are the ruled creatures that are actors of the encounter and that the spell
+// can affect.
+func ruledMembers(encounter *combat.Encounter, spell string, ruling game.AreaRuling) []uuid.UUID {
 	members := []uuid.UUID{}
 	for _, a := range encounter.Actors {
-		if slices.Contains(ruling.Creatures, a.ID) {
+		if slices.Contains(ruling.Creatures, a.ID) && !a.Wards.Shuts(spell) {
 			members = append(members, a.ID)
 		}
 	}

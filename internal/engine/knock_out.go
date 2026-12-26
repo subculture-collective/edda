@@ -131,7 +131,7 @@ func spellKnockOutTarget(plan *game.CohortPlan, t game.CohortTarget, encounter *
 }
 
 func saveKnockOut(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.UUID, conditions srd521.Conditions, record srd521.KnockOutRecord) error {
-	state, err := json.Marshal(map[string]any{"srd521_conditions": conditions.Quell(false), srd521.KnockOutKey: record})
+	state, err := json.Marshal(map[string]any{"srd521_conditions": conditions.Quell(false, srd521.Wards{}), srd521.KnockOutKey: record})
 	if err != nil {
 		return err
 	}

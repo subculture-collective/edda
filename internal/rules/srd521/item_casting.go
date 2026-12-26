@@ -51,7 +51,13 @@ type ItemCasting struct {
 	// spell slot that pays for it, or 0 when an item does.
 	Wish     bool
 	PaidSlot int
+	// Intervention marks a Wish that a Cleric casts with Divine Intervention
+	// (cleric_wish.go).
+	Intervention bool
 }
+
+// Own reports the caster's own Wish, which their spell slot or Divine Intervention pays for.
+func (c *ItemCasting) Own() bool { return c != nil && (c.PaidSlot > 0 || c.Intervention) }
 
 // ScrollCasting is a Spell Scroll's casting: the printed table's values, or its
 // scribe's saved ones.
@@ -68,7 +74,7 @@ func (c *ItemCasting) Supplied(spell CohortSpell) CohortSpell {
 		spell.Casting, spell.Somatic, spell.NoVerbal, spell.Wished = CastingAction, false, false, true
 		return spell
 	}
-	if !c.Scroll {
+	if !c.Scroll && !c.Intervention {
 		spell.Somatic, spell.NoVerbal = false, true
 	}
 	if c.AreaFeet > 0 {
@@ -82,7 +88,8 @@ func (c *ItemCasting) Supplied(spell CohortSpell) CohortSpell {
 // the entry is that spell's follow-up, so its later saves and attacks keep the
 // item's values. Call it after BindWizardCasting and before InitiateCastSheet.
 func BindItemCasting(b *Build, sheet *CharacterSheet, entry string, item *ItemCasting) {
-	if item != nil {
+	// Whoever wished from an item can rest off its stress as well.
+	if item != nil || entry == WishSpell+":"+WishRestDay {
 		BindItemCaster(b, sheet)
 	}
 	if b == nil || b.Casting == nil || sheet == nil || sheet.Spellcasting == nil {
@@ -94,7 +101,7 @@ func BindItemCasting(b *Build, sheet *CharacterSheet, entry string, item *ItemCa
 			item = liveItemCasting(b, spell.ID)
 		}
 	}
-	if item != nil && !item.Scroll && !item.Later && !item.Wish {
+	if item != nil && !item.Scroll && !item.Later && !item.Own() {
 		// Of several spellcasting abilities the user chooses one for the item: the
 		// one with the highest modifier.
 		for _, g := range spellGrants(b, CasterClassLevel(sheet)) {
@@ -392,6 +399,10 @@ func FailedScrollCast(b *Build, sheet *CharacterSheet, entry string, scroll *Scr
 // costLine tells the receipt how the item paid for the casting.
 func (c *ItemCasting) costLine() string {
 	switch {
+	case c.Wish && c.Intervention:
+		return "; a Wish cast with Divine Intervention duplicates it, no spell slot, no component of its own"
+	case c.Intervention:
+		return "; cast with Divine Intervention, no spell slot"
 	case c.Wish && c.PaidSlot > 0:
 		return fmt.Sprintf("; a Wish duplicates it, one level %d slot, no component of its own", c.PaidSlot)
 	case c.Wish:

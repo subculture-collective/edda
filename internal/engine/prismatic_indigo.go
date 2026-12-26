@@ -209,7 +209,7 @@ func persistPrismaticPetrified(ctx context.Context, tx pgx.Tx, campaignID uuid.U
 }
 
 func saveIndigoConditions(ctx context.Context, tx pgx.Tx, campaignID, target uuid.UUID, conditions srd521.Conditions) error {
-	encoded, err := json.Marshal(conditions.Quell(false))
+	encoded, err := json.Marshal(conditions.Quell(false, srd521.Wards{}))
 	if err != nil {
 		return err
 	}

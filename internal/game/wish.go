@@ -1,6 +1,7 @@
 package game
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -15,9 +16,13 @@ import (
 	"github.com/google/uuid"
 )
 
-// WishSource names the caster's own Wish where an action names the item that casts its
-// spell: the Wish casts the spell that it duplicates as an item does, with a level 9 slot.
-var WishSource = uuid.NewSHA1(uuid.NameSpaceOID, []byte(srd521.SourceID(srd521.WishSpell)))
+// WishSource and InterventionSource name the caster's own Wish where an action names the
+// item that casts its spell: the Wish casts the spell that it duplicates as an item does. A
+// level 9 slot pays for it, or a level 20 Cleric's Divine Intervention.
+var (
+	WishSource         = uuid.NewSHA1(uuid.NameSpaceOID, []byte(srd521.SourceID(srd521.WishSpell)))
+	InterventionSource = uuid.NewSHA1(uuid.NameSpaceOID, []byte("srd-5.2.1:greater-divine-intervention"))
+)
 
 const (
 	wishLost = "You can never cast Wish again."
@@ -30,17 +35,50 @@ func init() {
 	cohortEncounterSpells = append(cohortEncounterSpells, srd521.WishSpell)
 }
 
-// Own reports the caster's own Wish, which a level 9 spell slot pays for.
-func (c *ItemCast) Own() bool { return c != nil && c.Casting != nil && c.Casting.PaidSlot > 0 }
+// Own reports the caster's own Wish, which their spell slot or Divine Intervention pays for.
+func (c *ItemCast) Own() bool { return c != nil && c.Casting.Own() }
+
+// slotted reports the caster's own Wish that a spell slot pays for.
+func (c *ItemCast) slotted() bool { return c.Own() && c.Casting.PaidSlot > 0 }
+
+// OwnWish is what an action names as the item for this character's own Wish: WishSource,
+// InterventionSource, or nothing for a character without one.
+func OwnWish(pc domain.PlayerCharacter) uuid.UUID {
+	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+	var envelope struct {
+		Build srd521.Build `json:"srd521"`
+	}
+	if err != nil || json.Unmarshal(pc.Stats, &envelope) != nil || !srd521.IsSpellCohortFixture(sheet) {
+		return uuid.Nil
+	}
+	switch slot, intervention := srd521.CastsWish(&envelope.Build, srd521.CasterClassLevel(sheet)); {
+	case slot:
+		return WishSource
+	case intervention:
+		return InterventionSource
+	}
+	return uuid.Nil
+}
 
 // readWishCast is the caster's own Wish as what casts the spell that it duplicates, or why
-// it can't.
-func readWishCast(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, pc domain.PlayerCharacter, build *srd521.Build, sheet *srd521.CharacterSheet, spell srd521.CohortSpell) (*ItemCast, string, error) {
+// it can't. With Divine Intervention it also casts the Wish itself.
+func readWishCast(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, pc domain.PlayerCharacter, build *srd521.Build, sheet *srd521.CharacterSheet, spell srd521.CohortSpell, source uuid.UUID) (*ItemCast, string, error) {
 	now, err := ReadSpellClock(ctx, database, campaign)
 	if err != nil {
 		return nil, "", err
 	}
-	switch reason := wishReason(pc.Stats, spell); {
+	reason := wishReason(pc.Stats, spell)
+	if source == InterventionSource {
+		level := srd521.CasterClassLevel(sheet)
+		if _, intervention := srd521.CastsWish(build, level); intervention && spell.ID == srd521.WishSpell && reason != wishLost {
+			reason = ""
+		}
+		if reason = cmp.Or(reason, srd521.GreaterInterventionReason(build, level)); reason != "" {
+			return nil, reason, nil
+		}
+		return &ItemCast{ID: InterventionSource, Quantity: 1, Casting: srd521.InterventionCasting(sheet, spell)}, "", nil
+	}
+	switch {
 	case sheet.Spellcasting == nil || !srd521.CohortEntitledAt(build, srd521.CasterClassLevel(sheet), srd521.WishSpell):
 		return nil, "Wish is not available to this caster.", nil
 	case reason != "":
@@ -72,22 +110,17 @@ func castsByWish(scroll, spell string) bool {
 }
 
 // WishSpells are the spells that the character's Wish can duplicate, with the item that
-// an action names for them: WishSource for their own Wish, or the Spell Scroll of Wish that
-// they can read. There are none without a Wish.
+// an action names for them: OwnWish for their own Wish, or the item that they can cast Wish
+// from. There are none without a Wish.
 func WishSpells(ctx context.Context, database statedb.DBTX, pc domain.PlayerCharacter, item uuid.UUID) ([]srd521.Spell, error) {
 	stress, err := srd521.DecodeWishStress(pc.Stats)
 	if err != nil || stress != nil && stress.Lost {
 		return nil, err
 	}
-	if item == WishSource {
-		sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-		var envelope struct {
-			Build srd521.Build `json:"srd521"`
-		}
-		if err != nil || json.Unmarshal(pc.Stats, &envelope) != nil || !srd521.IsSpellCohortFixture(sheet) || !srd521.CohortEntitledAt(&envelope.Build, srd521.CasterClassLevel(sheet), srd521.WishSpell) {
-			return nil, nil
-		}
-	} else {
+	if item == uuid.Nil {
+		return nil, nil
+	}
+	if item != OwnWish(pc) {
 		held, err := ReadItemSpells(ctx, database, pc, item)
 		if err != nil || !slices.ContainsFunc(held, func(s srd521.Spell) bool { return s.ID == srd521.WishSpell }) {
 			return nil, err
@@ -121,6 +154,10 @@ func prepareWish(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 	}
 	if _, asks := srd521.AskedSpellByID(srd521.WishSpell, plan.Choice); asks {
 		return prepareStory(ctx, database, campaign, pc, plan, self, srd521.WishLevel, now, lock)
+	}
+	blocked := ""
+	if plan.Choice == srd521.WishImmunity {
+		blocked = prepareImmunity(pc, plan)
 	}
 	encounter, err := activeEncounter(ctx, database, campaign.ID)
 	if err != nil {
@@ -158,7 +195,7 @@ func prepareWish(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 	}
 	// MaxTargets above one selects a list, even when only one is offered.
 	plan.MaxTargets = max(2, min(most, len(plan.Targets)))
-	return "", nil
+	return blocked, nil
 }
 
 // WishReaches says whether a Wish reaches the chosen creatures: Instant Health heals its
@@ -166,6 +203,7 @@ func prepareWish(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 // named them.
 func WishReaches(caster uuid.UUID, choice string, targets []CohortTarget) bool {
 	if choice != srd521.WishHealth {
+		// Resistance and Spell Immunity reach the same number.
 		return len(targets) <= srd521.WishResistanceTargets
 	}
 	others := slices.DeleteFunc(slices.Clone(targets), func(t CohortTarget) bool { return t.ID == caster })
@@ -173,9 +211,11 @@ func WishReaches(caster uuid.UUID, choice string, targets []CohortTarget) bool {
 }
 
 // wishRules say what a use of Wish does that asks the storyteller nothing.
-func wishRules(choice string) string {
+func wishRules(choice string, immunity *srd521.WishedImmunity) string {
 	damageType, resists := srd521.WishedResistance(choice)
 	switch {
+	case choice == srd521.WishImmunity:
+		return immunityRules(immunity)
 	case choice == srd521.WishRestDay:
 		return "A day of rest and nothing more than light activity. It takes 2 days off the time that your Strength stays lowered."
 	case choice == srd521.WishHealth:

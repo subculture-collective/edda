@@ -251,7 +251,7 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 		if g.Spell == srd521.GuardianOfFaithSpell {
 			members = guardianMembers(encounter, caster)
 		} else if ruling, ok := ruleFor(encounter, caster, g.Spell, g.Slot); ok {
-			members = ruledMembers(encounter, ruling)
+			members = ruledMembers(encounter, g.Spell, ruling)
 		}
 		var entered []uuid.UUID
 		for _, id := range members {
@@ -271,7 +271,7 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 	}
 	if h := encounter.Hail; h != nil && fixture != nil {
 		if ruling, ok := ruleFor(encounter, caster, srd521.IceStormSpell, 4); ok {
-			h.Members = ruledMembers(encounter, ruling)
+			h.Members = ruledMembers(encounter, srd521.IceStormSpell, ruling)
 		} else {
 			h.Members = []uuid.UUID{}
 		}
@@ -283,7 +283,7 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 	var near []uuid.UUID
 	top := 0
 	if ruling, ok := ruleFor(encounter, caster, concentration.Spell, fixture.Area.SlotLevel); ok {
-		members, near = ruledMembers(encounter, ruling), ruledNear(encounter, ruling)
+		members, near = ruledMembers(encounter, concentration.Spell, ruling), ruledNear(encounter, ruling)
 		if ruling.Top != nil {
 			top = *ruling.Top
 		}
@@ -453,7 +453,7 @@ func actorName(e *combat.Encounter, id uuid.UUID) string {
 // zoneTrigger makes one creature save against the live zone, once per turn.
 func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encounter, caster *areaCaster, zone *combat.SpellZone, id uuid.UUID, trigger string) error {
 	actor := encounterActor(encounter, id)
-	if zone == nil || actor == nil || !activeEncounter(encounter) || encounter.Away(id) || encounter.Quelled(id) || encounter.Beyond(zone) {
+	if zone == nil || actor == nil || !activeEncounter(encounter) || encounter.Away(id) || encounter.Quelled(id) || encounter.Shuts(id, zone.Spell) || encounter.Beyond(zone) {
 		return nil
 	}
 	// A creature the webs already hold needs no second save.

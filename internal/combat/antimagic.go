@@ -61,7 +61,7 @@ func (e *Encounter) settleQuelled() {
 		}
 		was := a.winked()
 		a.Quelled = in
-		a.Conditions = a.Quell(in)
+		a.Conditions = a.Quell(in, a.Wards)
 		switch is := a.winked(); {
 		case is && !was:
 			e.winks = append(e.winks, a.Name+" vanishes: it is inside the Antimagic Field.")
@@ -78,9 +78,10 @@ func (e *Encounter) settleQuelled() {
 var ongoingEffects = []string{TurnEffectMirrorImage, TurnEffectFireShield, TurnEffectShield, TurnEffectHaste, TurnEffectBestowCurse}
 
 // suppressed reports an effect that the Antimagic Field suppresses: that of an ongoing
-// spell, or of a potion, on a creature inside it.
+// spell, or of a potion, on a creature inside it. A Spell Immunity suppresses all that its
+// spell does to a creature.
 func (e *Encounter) suppressed(t TurnEffect) bool {
-	return (t.Concentration || slices.Contains(ongoingEffects, t.Kind) || t.Kind == TurnEffectExposed && t.Spell == srd521.GuidingBoltSpell) && e.Quelled(t.TargetID)
+	return e.Shuts(t.TargetID, t.Spell) || (t.Concentration || slices.Contains(ongoingEffects, t.Kind) || t.Kind == TurnEffectExposed && t.Spell == srd521.GuidingBoltSpell) && e.Quelled(t.TargetID)
 }
 
 // Suppressible names the spells whose effects the fight keeps on the player, and that an

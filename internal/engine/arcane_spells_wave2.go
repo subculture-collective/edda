@@ -40,6 +40,9 @@ func confirmRays(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		if t.Kind != "creature" && (t.Kind != "object" || plan.Spell.ID != srd521.EldritchBlastSpell) {
 			return ErrActionRefresh
 		}
+		if t.Shut {
+			continue
+		}
 		if down[t.ID] {
 			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: fmt.Sprintf("%s %d: it is already down, so the %s is spent with no effect", word, i+1, word)})
 			continue
@@ -74,6 +77,9 @@ func confirmMissiles(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc do
 	for i, t := range targets {
 		if t.Kind != "creature" {
 			return ErrActionRefresh
+		}
+		if t.Shut {
+			continue
 		}
 		var p *pile
 		for _, existing := range piles {

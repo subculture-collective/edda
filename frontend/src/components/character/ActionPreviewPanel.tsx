@@ -300,7 +300,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
   // Detect Magic's Magic Initiate free use has no slot level to choose.
   // A spell cast from an item names both: "fireball@<item ID>". The item sets its level; a charged one can have several.
   const itemSpells = (inventory.data ?? []).filter(item => item.quantity > 0).flatMap(item => (item.spells ?? []).map(spell => ({ ...spell, id: `${spell.id}@${item.id}`, label: `${spell.label} from ${item.name}`, level: spell.slot_levels[0] ?? 0, slot_levels: spell.slot_levels.length > 1 ? spell.slot_levels : [] })));
-  // A Wish, the character's own or a scroll's, duplicates another spell or has a use of its own.
+  // A Wish, the character's own or an item's, duplicates another spell or has a use of its own.
   const wish = /^spell-cast:wish(?:@(.+))?$/.exec(selection);
   const wishes = useQuery({ queryKey: ['campaign', campaignId, 'wish-spells', actorId, wish?.[1] ?? ''], queryFn: () => getWishSpells(campaignId, actorId, wish?.[1]), enabled: !!wish });
   const wishSpells = (wish && wishes.data ? wishes.data.spells : []).map(spell => ({ ...spell, id: `${spell.id}@${wishes.data?.item_id}`, slot_levels: [] }));

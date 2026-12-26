@@ -193,6 +193,11 @@ func SceneEffects(ctx context.Context, database statedb.DBTX, campaign, actor uu
 	if line := wishStressLine(stress, now); line != "" {
 		out = append(out, line)
 	}
+	immune, err := immunityLines(ctx, database, campaign, actor, now)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, immune...)
 	var b *srd521.Build
 	if err := json.Unmarshal(build, &b); err != nil {
 		return nil, err

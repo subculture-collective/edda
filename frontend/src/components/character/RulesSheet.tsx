@@ -134,7 +134,7 @@ export function RulesSheet({ sheet, receipts = [], campaignId, actorId, initialP
       <h3 className="font-heading text-gold">Spellcasting</h3>
       {sheet.spellcasting.ability && <p>Casting ability: {sheet.spellcasting.ability} ({sheet.spellcasting.modifier.value >= 0 ? '+' : ''}{sheet.spellcasting.modifier.value})</p>}
       {sheet.spellcasting.spells.map(spell => spell.granted_action
-        ? <p key={spell.id}>{spell.label} · Granted action · {spell.choices?.[0]?.label}</p>
+        ? <p key={spell.id}>{spell.label} · Granted action{spell.choices?.length === 1 && ` · ${spell.choices[0].label}`}</p>
         : <p key={spell.id}>{spell.label} · {spell.known ? 'Known' : 'Unknown'} · {spell.prepared ? 'Prepared' : 'Not prepared'} · Components: {spell.components.join(', ')} ({spell.components_available ? 'available' : 'unavailable'}) · {spell.playable === false ? 'Effect unavailable' : spell.slot_levels.length ? `Supported slots: ${spell.slot_levels.join(', ')}` : 'Cantrip: no slot'}</p>)}
       {sheet.spellcasting.choices && <p>Divine Order: {sheet.spellcasting.choices.divine_order} · Magic Initiate ({sheet.spellcasting.choices.magic_initiate_ability}): {sheet.spellcasting.choices.magic_initiate_spell}</p>}
       {sheet.spellcasting.ability && <p className="text-sm text-pewter">Cast a spell from the action menu. The preview says who or what it can target and why it may be unavailable.</p>}

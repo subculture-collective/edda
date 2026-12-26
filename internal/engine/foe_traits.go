@@ -265,6 +265,10 @@ func holdPlayer(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter 
 		return ErrActionRefresh
 	}
 	r.Target, r.TargetID = player.Name, player.ID.String()
+	if encounter.Shuts(player.ID, srd521.HoldPersonSpell) {
+		r.Immune = true
+		return nil
+	}
 	saver, err := saverFor(ctx, tx, campaignID, foe.ID, nil, player.ID, "wisdom", "none", dc, encounter)
 	if err != nil {
 		return err

@@ -80,6 +80,10 @@ type Wards struct {
 	// Sanctuary guards the creature, and SanctuaryDC is its caster's spell save DC.
 	Sanctuary   string
 	SanctuaryDC int
+	// Shut holds the IDs of the spells that a Wish makes the creature immune to, each with
+	// a comma after it, and ShutOther the other effects in the player's words.
+	Shut      string
+	ShutOther string
 }
 
 // DeathSavingThrow is the Death Saving Throw as Wards.Advantage names it.
@@ -151,10 +155,11 @@ func (w Wards) Immune(condition string) string {
 	return ""
 }
 
-// Suppress returns c without the conditions a ward gives immunity to. The
-// instances stay on the creature and act again when the ward ends first.
+// Suppress returns c without the conditions a ward gives immunity to, or whose spell
+// the creature is immune to. The instances stay on the creature and act again when the
+// ward ends first.
 func (w Wards) Suppress(c Conditions) Conditions {
-	out, _ := c.Without(func(i ConditionInstance) bool { return w.Immune(i.Condition) != "" })
+	out, _ := c.Without(func(i ConditionInstance) bool { return w.Immune(i.Condition) != "" || w.shutsCondition(i) })
 	return out
 }
 
@@ -207,7 +212,9 @@ func StoredWards(stats []byte, recipient string, now int) (Wards, error) {
 	if walk := WindWalkOn(stats, now); walk.IsCloud(now) {
 		w.Cloud = walk.Cast
 	}
-	return w, nil
+	immunities, err := DecodeSpellImmunities(stats, now)
+	w.shut(immunities)
+	return w, err
 }
 
 // EndForesight drops one caster's Foresight from a character's effects: the
@@ -236,6 +243,9 @@ func (w Wards) Capabilities() []Capability {
 	add(w.Feast, HeroesFeastSpell, "Heroes' Feast: Resistance to Poison damage and Immunity to the Frightened and Poisoned conditions.")
 	add(w.Mist, GaseousFormSpell, "Gaseous Form: you are a cloud of mist. You only drift, at a Fly Speed of 10 feet, and can hover, pass through narrow openings and share another creature's space; liquids are solid to you. Resistance to Bludgeoning, Piercing and Slashing damage, Immunity to Prone, and Advantage on Strength, Dexterity and Constitution saving throws. You can't talk, attack, cast spells, or use or drop what you carry.")
 	add(w.Sanctuary, SanctuarySpell, fmt.Sprintf("Sanctuary: a creature that targets you with an attack roll or a damaging spell must succeed on a Wisdom saving throw (DC %d) or lose it. Areas of effect still reach you. The spell ends when you make an attack roll, cast a spell or deal damage.", w.SanctuaryDC))
+	if immune := w.Immunities(); immune != "" {
+		out = append(out, Capability{ID: SpellImmunitiesKey, Label: "Spell Immunity (Wish): nothing of this affects you: " + immune + ".", SourceID: SourceID(WishSpell)})
+	}
 	add(w.HolyAura, HolyAuraSpell, "Holy Aura: Advantage on all saving throws, and other creatures have Disadvantage on attack rolls against you.")
 	return out
 }

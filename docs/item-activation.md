@@ -354,6 +354,7 @@ pp. 205–206 and 215–251). The rules are the table `spellItems` in
 | Hat of Disguise | yes | Disguise Self at will, until the hat comes off | |
 | Helm of Comprehending Languages | no | Comprehend Languages at will | |
 | Ring of Water Walking | no | Water Walk at will, on yourself | |
+| Ring of Three Wishes | no | [Wish](spell-cohort.md#wish) for 1 charge, which can duplicate another spell | |
 
 - **Who can use them.** Anyone, unless the table names a spellcaster or classes. The user
   needs no such spell on their class list and no spells of their own. A spellcaster
@@ -375,7 +376,8 @@ pp. 205–206 and 215–251). The rules are the table `spellItems` in
   Charming. The same dawn gives back what is used once a day. Spending the last
   charge of a wand, a staff or the rod rolls 1d20: on a 1 the item is gone, and the
   Staff of the Woodlands stays as an ordinary Quarterstaff. The chime cracks at its
-  tenth use, with no roll.
+  tenth use, with no roll. The Ring of Three Wishes holds 3 charges and regains none:
+  after the last it is an ordinary ring.
 - **Staffs in the hand.** A staff is also a Quarterstaff and an Arcane Focus.
 - **Who knows the charges.** The owner once attuned, in the inventory
   (`magic_item.charges` and `max_charges`), and whoever casts Identify on it.
