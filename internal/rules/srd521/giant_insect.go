@@ -62,8 +62,8 @@ func NewGiantInsect(form, caster, cast string, slot, attackBonus, saveDC, now in
 func (s Summon) Insect() bool { return s.Source == GiantInsectSpell }
 
 // Fleeting reports a creature that is gone as soon as its spell ends: an animated object is
-// an ordinary one again, and a giant insect disappears.
-func (s Summon) Fleeting() bool { return s.Animated() || s.Insect() }
+// an ordinary one again, and a giant insect or a Draconic Spirit disappears.
+func (s Summon) Fleeting() bool { return s.Animated() || s.Insect() || s.Draconic() }
 
 // insectRecord is the Giant Insect in the form and at the spell level of the bond.
 func insectRecord(s Summon) (Monster, error) {

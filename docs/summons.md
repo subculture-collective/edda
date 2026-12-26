@@ -3,7 +3,7 @@
 A summoned creature is a creature a spell made. It is bound to its caster and
 to the cast that made it, fights on the caster's side, and keeps the stat block
 the spell names. Animate Dead, Animate Objects, Create Undead, Find Familiar, Find Steed,
-Finger of Death, Giant Insect and Phantom Steed make them. SRD 5.2.1 PDF pp. 108-109, 121-122, 130, 131, 152, 287-288, 300, 309, 316, 325-326, 341, 343-344 and
+Finger of Death, Giant Insect, Phantom Steed and Summon Dragon make them. SRD 5.2.1 PDF pp. 108-109, 121-122, 130, 131, 152, 166, 287-288, 300, 309, 316, 325-326, 341, 343-344 and
 345-364, adapted; see the
 [source pin and attribution](srd-5.2.1-conformance.md).
 
@@ -209,6 +209,39 @@ keeps no map.
 Code: `giant_insect.go` in `internal/rules/srd521`, `internal/game` and `internal/engine`, and
 `closing.go` in `internal/combat`. Tests: `conjured_spirits_test.go` in `internal/rules/srd521`,
 `giant_insect_test.go` in `internal/combat` and `giant_insect_integration_test.go`.
+
+## Summon Dragon (#1437-#1443)
+
+- Cohort spell `summon-dragon`: level 5, for the Wizard and the Draconic Sorcerer. An action, 60
+  feet, V, S, M, Concentration up to 1 hour. [How to cast it](operations/summon-dragon.md) has the
+  choices, the object it needs and what Dragon Companion changes.
+- **The space.** As for a giant insect. A Sorcerer with Distant Spell may name one up to 120 feet
+  away. In a fight the spirit joins right after the caster.
+- **Stat block** (SRD 5.2.1 PDF p. 166). AC 14 + the spell's level. 50 Hit Points, and 10 more for
+  each level above 5. Speed 30 feet, Fly Speed 60 feet, Swim Speed 30 feet. Its Proficiency Bonus
+  is the caster's. It resists Acid, Cold, Fire, Lightning and Poison damage and is immune to
+  Charmed, Frightened and Poisoned. Blindsight 30 feet, Darkvision 60 feet.
+- **Orders.** `combat-command-undead` with entry `summon-dragon:attack` or `summon-dragon:dodge`,
+  under the same rules as for a giant insect.
+- **Attacks.** Half as many Rends as the spell's level, rounded down, with the caster's spell
+  attack modifier: reach 10 feet, 1d6 + 4 + the spell's level Piercing damage.
+- **Breath Weapon.** On the same turn, after its Rends, it breathes a 30-foot Cone. Each foe in it
+  makes a Dexterity save against the caster's spell save DC: 2d6 damage of the chosen type, half
+  on a success. The damage is rolled once. A breath is no spell, so Magic Resistance doesn't help.
+  With no foe in reach of a Rend the spirit flies to within 30 feet and only breathes, and when
+  that is too far it takes the Dash action.
+- **The caster's Resistance** lasts until the spell ends, also when the spirit is gone.
+- **How it ends.** The spirit disappears at 0 Hit Points, when the Concentration ends and when the
+  time is over.
+
+Limits: Edda keeps no map, so a Cone covers one side of the spirit on the line from the player: the
+side with more foes, or else the one away from the player. The spirit always aims past the player
+and everyone who fights beside them. A spirit that Dragon Companion calls for a minute can't be
+sent away early.
+
+Code: `summon_dragon.go` in `internal/rules/srd521`, `internal/game` and `internal/engine`, and
+`closing.go` in `internal/combat`. Tests: `summon_dragon_test.go` in `internal/rules/srd521` and
+`internal/combat`, `summon_dragon_integration_test.go` and `dragon_companion_integration_test.go`.
 
 ## True Polymorph (#1641)
 
@@ -426,7 +459,6 @@ uses it: no offered form forces a saving throw.
 
 ## Not done
 
-- Most Summon spells. Each needs its own stat blocks and placement rulings.
 - The other Pact of the Chain forms (Imp, Pseudodragon, Quasit, Skeleton,
   Slaad Tadpole and Sprite, #1535), giving up an attack for the familiar's, and
   the Octopus's Ink Cloud (#1717). The Imp's Invisibility and the
@@ -437,7 +469,7 @@ uses it: no offered form forces a saving throw.
   the invocation. Both command raised undead and animated objects: the web's action list,
   and `/fight animate-dead attack|dodge`, `/fight create-undead attack|dodge`,
   `/fight animate-objects attack|dodge`, `/fight giant-insect attack|dodge`,
-  `/fight true-polymorph attack|dodge`, `/fight planar-ally attack|dodge`,
+  `/fight summon-dragon attack|dodge`, `/fight true-polymorph attack|dodge`, `/fight planar-ally attack|dodge`,
   `/fight planar-binding attack|dodge` and `/fight simulacrum attack|dodge`.
 
 ## Offline spell-created creature catalogue (#184)

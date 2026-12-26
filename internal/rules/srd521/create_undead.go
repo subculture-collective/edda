@@ -137,6 +137,8 @@ func CommandFeet(spell string) int {
 		return FingerOfDeathCommandFeet
 	case GiantInsectSpell:
 		return InsectCommandFeet
+	case SummonDragonSpell:
+		return DragonCommandFeet
 	case TruePolymorphSpell:
 		return TrueCommandFeet
 	case PlanarAllySpell, PlanarBindingSpell, SimulacrumSpell:
@@ -147,7 +149,7 @@ func CommandFeet(spell string) int {
 
 // SpokenOrder reports a spell whose creatures follow a spoken order, which costs no action.
 func SpokenOrder(spell string) bool {
-	return spell == FingerOfDeathSpell || spell == TruePolymorphSpell || spell == PlanarAllySpell || spell == PlanarBindingSpell || spell == SimulacrumSpell || spell == GiantInsectSpell
+	return spell == FingerOfDeathSpell || spell == TruePolymorphSpell || spell == PlanarAllySpell || spell == PlanarBindingSpell || spell == SimulacrumSpell || spell == GiantInsectSpell || spell == SummonDragonSpell
 }
 
 // UndeadCommand reads the entry of the command to the creatures of one spell: "attack" for Animate Dead's, "create-undead:attack" for Create

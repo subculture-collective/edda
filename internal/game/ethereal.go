@@ -225,7 +225,7 @@ func etherealRefuses(intent ActionIntent, result *StoredAction) string {
 		switch spell.ID {
 		case srd521.BlinkSpell, srd521.EtherealnessSpell:
 			return etherealAgainReason
-		case srd521.TeleportSpell, srd521.TransportPlantsSpell, srd521.TreeStrideSpell:
+		case srd521.TeleportSpell, srd521.DimensionDoorSpell, srd521.TransportPlantsSpell, srd521.TreeStrideSpell:
 			return etherealTravelReason
 		case srd521.GateSpell:
 			return etherealGateReason

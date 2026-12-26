@@ -127,7 +127,7 @@ func medicineHelperConscious(raw []byte) bool {
 	if json.Unmarshal(raw, &props) != nil {
 		return false
 	}
-	if props["srd521_plant"] != nil || props[srd521.SummonKey] != nil || props[srd521.SummonDragonNPCKey] != nil {
+	if props["srd521_plant"] != nil || props[srd521.SummonKey] != nil {
 		return false
 	}
 	if raw := props["srd521_target"]; raw != nil {

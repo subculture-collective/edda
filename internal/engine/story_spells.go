@@ -28,7 +28,7 @@ func confirmStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 	}
 	var journey *traveller
 	if story.Trip != nil {
-		journey = &traveller{ctx: ctx, tx: tx, campaign: campaign, pc: pc, spell: story.Spell, plan: story.Trip, encounter: encounter, action: request.ActionID, receipt: r, dice: dice}
+		journey = &traveller{ctx: ctx, tx: tx, campaign: campaign, pc: pc, spell: story.Spell, plan: story.Trip, encounter: encounter, action: request.ActionID, landing: story.Landing, receipt: r, dice: dice}
 	}
 	if srd521.JarUse(plan.Choice) {
 		return useJar(ctx, tx, campaign, pc, plan, first, encounter, r, dice)

@@ -3,177 +3,153 @@
 package handlers_test
 
 import (
-	"errors"
 	"slices"
 	"strings"
 	"testing"
 
-	"git.subcult.tv/subculture-collective/edda/internal/combat"
-	"git.subcult.tv/subculture-collective/edda/internal/db"
-	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
 )
 
-func companionSpace(t *testing.T, f *featureTable, x int) uuid.UUID {
+// companionTable is a level 18 Draconic Sorcerer, whose Dragon Companion waives the Material
+// component, lets it cast Summon Dragon once without a slot, and lets any casting last a
+// minute without Concentration.
+func companionTable(t *testing.T) sceneTable {
 	t.Helper()
-	yes, dist := true, x
-	d := srd521.DragonPlacement{SceneCube: srd521.SceneCube{Location: f.location(), Point: uuid.New(), Corner: []int{x, 0, 0}, Side: 10}, Distance: &dist, ClearPath: &yes, Visible: &yes, Unoccupied: &yes}
-	f.must(f.featureEngine().SetSummonDragonPlacement(t.Context(), f.campaign, testUserID, f.actor, d))
-	return d.Point
+	f := newSorcererChoiceTable(t, 18, map[string]any{"subclass": srd521.DraconicSorcery})
+	return sceneTable{ruledTable: ruledTable{featureTable: f}, class: "sorcerer", names: map[string]uuid.UUID{"me": f.actor}, kept: map[string]bool{}}
 }
 
-// Neither paid nor free casts need the 500 GP object at level 18. The
-// one-minute mode is a separate choice for either payment method.
+// resists are the damage types that live castings of Summon Dragon let their caster resist.
+func (s sceneTable) resists() string {
+	s.t.Helper()
+	found, err := srd521.DragonResistances([]byte(s.word(`SELECT stats::text FROM player_characters WHERE id=$1`, s.actor)), s.clock())
+	s.must(err)
+	var out []string
+	for _, r := range found {
+		out = append(out, r.DamageType)
+	}
+	return strings.Join(out, " ")
+}
+
+// A casting may use a slot or the free use, and may take Concentration or last a minute,
+// in any mix.
 func TestIntegrationDragonCompanion(t *testing.T) {
 	for _, mode := range []string{"", "free-", "brief-", "free-brief-"} {
 		t.Run(mode+"cold-fire", func(t *testing.T) {
-			f := newSorcererChoiceTable(t, 18, map[string]any{"subclass": srd521.DraconicSorcery})
-			f.openFoe()
-			point := companionSpace(t, f, 10)
-			entry := "summon-dragon:" + mode + "cold-fire"
+			s := companionTable(t)
+			s.dragonSpace(10)
 			free, brief := strings.HasPrefix(mode, "free-"), strings.Contains(mode, "brief-")
-			slot, level, spent, resource := 6, 6, 1, "spell-slot-6"
+			slot, level, spent, resource, lasts := 6, 6, 1, "spell-slot-6", "1 hour"
 			if free {
 				slot, level, spent, resource = 0, 5, 0, srd521.FeatureDragonCompanion
 			}
-			before := campaignSnapshot(t, f.campaign)
-			p := f.cast(entry, slot)
-			if !p.Available || !slices.Contains(p.Costs, game.ActionCost{ResourceID: resource, Amount: 1}) || campaignSnapshot(t, f.campaign) != before || !slices.Contains(p.SourceIDs, srd521.DragonCompanionSource()) || strings.Contains(strings.Join(p.Options, " "), "Replaces your current concentration") == brief {
-				t.Fatalf("preview %+v", p)
+			if brief {
+				lasts = "1 minute"
 			}
-			req := f.request(p, point)
-			f.rollsBack(req, nil, append(actionStages, [2]string{"npcs", "INSERT"})...)
-			req, result := f.races(req)
-			f.replays(req, result)
-			r := receiptAs[srd521.CohortCastReceipt](t, result)
-			if r.SlotsBefore-r.SlotsAfter != spent || r.SlotLevel != level || (r.After == nil) != brief || f.ledger().DragonCompanionSpent != 1-spent || !slices.Contains(r.SourceIDs, srd521.DragonCompanionSource()) {
-				t.Fatalf("cast %+v", r)
+			before := campaignSnapshot(t, s.campaign)
+			p := s.featureTable.cast(srd521.SummonDragonSpell+":"+mode+"cold-fire", slot)
+			if !p.Available || !slices.Contains(p.Costs, game.ActionCost{ResourceID: resource, Amount: 1}) || campaignSnapshot(t, s.campaign) != before || !slices.Contains(p.SourceIDs, srd521.DragonCompanionSource()) || strings.Contains(strings.Join(p.Options, " "), "Replaces your current concentration") == brief {
+				t.Fatalf("%+v", p)
 			}
-			resistance, err := game.DraconicCasterResistance(t.Context(), testPool, f.campaign, f.actor, r.TimeAfter)
-			f.must(err)
-			if resistance == nil || resistance.DamageType != "cold" {
-				t.Fatalf("missing cast resistance %+v", resistance)
+			has(t, strings.Join(p.Options, " "), "Dragon Companion waives the Material component.")
+			request := s.request(p, p.Targets[0].ID)
+			s.rollsBack(request, nil, append(actionStages, [2]string{"npcs", "INSERT"})...)
+			request, done := s.races(request)
+			s.replays(request, done)
+			r := receiptAs[srd521.CohortCastReceipt](t, done)
+			if r.SlotsBefore-r.SlotsAfter != spent || r.SlotLevel != level || (r.After == nil) != brief || s.ledger().DragonCompanionSpent != 1-spent || !slices.Contains(r.SourceIDs, srd521.DragonCompanionSource()) {
+				t.Fatalf("%+v", r)
 			}
-			start := f.previewIntent(game.ActionIntent{Kind: combat.EncounterStart})
-			if !start.Available || !strings.Contains(strings.Join(start.Options, " "), "Draconic Spirit") {
-				t.Fatalf("no ally %+v", start)
+			s.names["spirit"] = uuid.MustParse(r.Results[0].TargetID)
+			if got := s.resists(); got != "cold" {
+				t.Fatalf("resists %q", got)
 			}
-			f.roll(f.request(start, f.target), 18, 1)
-			spirit := f.encounter().DragonSpirit()
-			if spirit == nil || spirit.Foe.Dragon.Cast != req.ActionID || spirit.Foe.Dragon.Slot != level || spirit.Foe.Dragon.NonConcentrating != brief {
-				t.Fatal("encounter did not retain selected casting mode")
+			if got := s.undead(); !strings.HasSuffix(got, "'s Draconic Spirit ("+lasts+" left)") {
+				t.Fatal(got)
 			}
 		})
 	}
 }
 
+// Only a Long Rest gives the free casting back, and a brief casting leaves the caster's
+// Concentration alone. Two castings may be live at once, each with its own Resistance.
 func TestIntegrationDragonCompanionRestAndConcentration(t *testing.T) {
-	f := newSorcererChoiceTable(t, 18, map[string]any{"subclass": srd521.DraconicSorcery})
-	const free = "summon-dragon:free-brief-cold-fire"
-	point := companionSpace(t, f, 10)
-	f.refused(castIntent(free, 5), "no spell slot")
-	old := f.request(f.cast(free, 0), point)
-	point = companionSpace(t, f, 20)
-	if _, err := f.featureEngine().ConfirmAction(t.Context(), f.campaign, old); !errors.Is(err, engine.ErrActionRefresh) {
-		t.Fatalf("stale placement: %v", err)
+	s := companionTable(t)
+	const free = srd521.SummonDragonSpell + ":free-brief-cold-fire"
+	s.dragonSpace(10)
+	s.refused(castIntent(free, 5), "no spell slot")
+	long := s.calls("fire-fire", 6, 10)
+	first := s.names["spirit"]
+	short := s.calls("free-brief-cold-fire", 0, 10)
+	if long.After == nil || short.After == nil || short.After.ID != long.After.ID || short.After.ExpiresAt != long.After.ExpiresAt {
+		t.Fatal("the brief casting took the caster's Concentration")
 	}
-	original := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(f.cast("summon-dragon:fire-fire", 6), point)))
-	point = companionSpace(t, f, 30)
-	short := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(f.cast(free, 0), point)))
-	if original.After == nil || short.After == nil || short.After.ID != original.After.ID || short.After.ExpiresAt != original.After.ExpiresAt {
-		t.Fatal("short casting replaced prior concentration")
+	s.names["first"] = first
+	if a, b, r := s.object("first"), s.object("spirit"), s.resists(); a != "t 60 here animated" || b != "t 50 here animated" || r != "fire cold" {
+		t.Fatalf("%s; %s; %s", a, b, r)
 	}
-	point = companionSpace(t, f, 40)
-	f.refused(castIntent(free, 0), "Long Rest")
-	ordinary := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(f.cast("summon-dragon:acid-fire", 5), point)))
-	if ordinary.After == nil || ordinary.After.ID == original.After.ID || ordinary.After.ExpiresAt-ordinary.After.StartedAt != 3600 {
-		t.Fatal("ordinary cast failed after free use")
+	s.dragonSpace(10)
+	s.refused(castIntent(free, 0), "Long Rest")
+	// The brief spirit leaves after a minute, and its record goes with it.
+	s.passes(60)
+	if a, b, r := s.object("first"), s.object("spirit"), s.resists(); a != "t 60 here animated" || b != "f 0 gone" || r != "fire" {
+		t.Fatalf("%s; %s; %s", a, b, r)
 	}
-	f.restOnce(game.ActionIntent{Kind: srd521.ShortRest})
-	companionSpace(t, f, 10)
-	f.refused(castIntent(free, 0), "Long Rest")
-	if f.ledger().DragonCompanionSpent != 1 {
-		t.Fatal("Short Rest restored free cast")
+	if s.number(`SELECT count(*) FROM player_characters WHERE id=$1 AND stats ? 'srd521_dragon_companions'`, s.actor) != 0 {
+		t.Fatal("an expired companion's record stays")
 	}
-	long := f.restOnce(game.ActionIntent{Kind: srd521.LongRest})
-	if !slices.Contains(long.Recovered, srd521.ResourceChange{ID: srd521.FeatureDragonCompanion, Label: "Dragon Companion", Before: 0, After: 1}) || f.ledger().DragonCompanionSpent != 0 {
-		t.Fatalf("lost free use: %+v", long.Recovered)
+	s.restOnce(game.ActionIntent{Kind: srd521.ShortRest})
+	s.dragonSpace(10)
+	s.refused(castIntent(free, 0), "Long Rest")
+	if got := s.object("first"); got != "f 0 gone" || s.resists() != "" {
+		t.Fatalf("after an hour: %s, resists %q", got, s.resists())
 	}
-	companionSpace(t, f, 10)
-	if p := f.cast(free, 0); !p.Available {
-		t.Fatalf("after Long Rest: %s", p.Reason)
+	rest := s.restOnce(game.ActionIntent{Kind: srd521.LongRest})
+	if !slices.Contains(rest.Recovered, srd521.ResourceChange{ID: srd521.FeatureDragonCompanion, Label: "Dragon Companion", Before: 0, After: 1}) || s.ledger().DragonCompanionSpent != 0 {
+		t.Fatalf("%+v", rest.Recovered)
 	}
-}
-
-func TestIntegrationBriefDragonCompanionExpiresWithoutConcentration(t *testing.T) {
-	f := newSorcererChoiceTable(t, 18, map[string]any{"subclass": srd521.DraconicSorcery})
-	point := companionSpace(t, f, 10)
-	result := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(f.cast("summon-dragon:free-brief-cold-fire", 0), point)))
-	spirit := uuid.MustParse(result.Results[0].TargetID)
-	if result.After != nil {
-		t.Fatal("brief cast created concentration")
-	}
-	if _, _, _, err := db.AdvanceCampaignTime(t.Context(), testPool, f.campaign, 0, 1); err != nil {
-		t.Fatal(err)
-	}
-	if f.number(`SELECT count(*) FROM npcs WHERE id=$1 AND alive`, spirit) != 0 {
-		t.Fatal("brief spirit survived one minute")
-	}
-	if f.number(`SELECT count(*) FROM player_characters WHERE id=$1 AND stats ? 'srd521_dragon_companions'`, f.actor) != 0 {
-		t.Fatal("expired companion record remained")
-	}
-	now, err := game.ReadSpellClock(t.Context(), testPool, f.campaign)
-	f.must(err)
-	if resistance, err := game.DraconicCasterResistance(t.Context(), testPool, f.campaign, f.actor, now); err != nil || resistance != nil {
-		t.Fatalf("expired resistance %+v, %v", resistance, err)
+	s.dragonSpace(10)
+	if p := s.featureTable.cast(free, 0); !p.Available {
+		t.Fatal(p.Reason)
 	}
 }
 
-func TestIntegrationDragonCompanionRejectsCopiedSpirit(t *testing.T) {
-	f := newSorcererChoiceTable(t, 18, map[string]any{"subclass": srd521.DraconicSorcery})
-	f.openFoe()
-	point := companionSpace(t, f, 10)
-	r := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(f.cast("summon-dragon:free-brief-cold-fire", 0), point)))
-	id := uuid.MustParse(r.Results[0].TargetID)
-	f.exec(`INSERT INTO npcs (campaign_id,name,hp,location_id,properties) SELECT campaign_id,name,hp,location_id,properties FROM npcs WHERE id=$1`, id)
-	f.exec(`UPDATE npcs SET properties=properties-'srd521_draconic_spirit' WHERE id=$1`, id)
-	resistance, err := game.DraconicCasterResistance(t.Context(), testPool, f.campaign, f.actor, r.TimeAfter)
-	f.must(err)
-	if resistance != nil {
-		t.Error("copied spirit granted resistance")
+// Metamagic works on the spell: Distant Spell sets the spirit down 120 feet away, Extended
+// Spell doubles the hour, and a brief casting has no Concentration to extend.
+func TestIntegrationSummonDragonMetamagic(t *testing.T) {
+	s := companionTable(t)
+	s.spend(map[string]any{"metamagic": []string{"careful-spell", "distant-spell", "extended-spell", "heightened-spell", "quickened-spell", "subtle-spell"}})
+	cast := func(choice string, slot int, options ...string) game.ActionIntent {
+		return castIntent(strings.Join(append([]string{srd521.SummonDragonSpell + ":" + choice}, options...), "+"), slot)
 	}
-	start := f.previewIntent(game.ActionIntent{Kind: combat.EncounterStart})
-	if !start.Available || strings.Contains(strings.Join(start.Options, " "), "Draconic Spirit") {
-		t.Fatalf("copied spirit changed the encounter preview: %+v", start)
+	form := s.form(game.SceneFormSubject(cast("cold-fire", 5)))
+	s.mustRefuse(form, game.SceneAnswers{"distance_feet": {"121"}}, "120")
+	s.must(s.answer(form, game.SceneAnswers{"distance_feet": {"120"}}))
+	s.refused(cast("cold-fire", 5), "within 60 feet")
+	p := s.previewIntent(cast("cold-fire", 5, "distant-spell"))
+	if !p.Available {
+		t.Fatal(p.Reason)
 	}
-}
-
-func TestIntegrationDragonCompanionOverlappingCasts(t *testing.T) {
-	f := newSorcererChoiceTable(t, 18, map[string]any{"subclass": srd521.DraconicSorcery})
-	f.openFoe()
-	point := companionSpace(t, f, 10)
-	long := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(f.cast("summon-dragon:free-fire-cold", 0), point)))
-	point = companionSpace(t, f, 30)
-	short := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(f.cast("summon-dragon:brief-cold-fire", 6), point)))
-	if long.After == nil || short.After == nil || short.After.ID != long.After.ID {
-		t.Fatal("lost original cast")
+	has(t, outcomes(receiptAs[srd521.CohortCastReceipt](t, s.confirm(s.request(p, p.Targets[0].ID), 3))), "appears 120 feet from you")
+	s.dragonSpace(10)
+	s.refused(cast("brief-cold-fire", 5, "extended-spell"), "")
+	p = s.previewIntent(cast("cold-fire", 5, "extended-spell"))
+	if !p.Available {
+		t.Fatal(p.Reason)
 	}
-	check := func(want string) {
-		t.Helper()
-		r, err := game.DraconicCasterResistance(t.Context(), testPool, f.campaign, f.actor, f.clock())
-		f.must(err)
-		if r == nil || r.DamageType != want {
-			t.Fatalf("expected %s resistance, got %+v", want, r)
-		}
+	r := receiptAs[srd521.CohortCastReceipt](t, s.confirm(s.request(p, p.Targets[0].ID), 3))
+	if r.After == nil || r.After.ExpiresAt-r.After.StartedAt != 7200 {
+		t.Fatalf("%+v", r.After)
 	}
-	check("cold")
-	_, _, _, err := db.AdvanceCampaignTime(t.Context(), testPool, f.campaign, 0, 1)
-	f.must(err)
-	check("fire")
-	f.act(combat.EncounterStart, "", f.target, 18, 1)
-	if a := f.encounter().DragonSpirit(); a == nil || a.ID.String() != long.Results[0].TargetID {
-		t.Fatal("the hour-long cast did not survive the brief one")
+	if got := s.undead(); !strings.HasSuffix(got, "(2 hours left)") {
+		t.Fatal(got)
+	}
+	s.besets("skeleton", 60, 20, 1)
+	s.dragonSpace(10)
+	p = s.previewIntent(cast("cold-fire", 5, "quickened-spell"))
+	if !p.Available || !slices.Contains(p.Costs, game.ActionCost{ResourceID: "bonus-action", Amount: 1}) {
+		t.Fatalf("%+v", p)
 	}
 }

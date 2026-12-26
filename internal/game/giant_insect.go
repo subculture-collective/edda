@@ -2,6 +2,7 @@ package game
 
 import (
 	"encoding/json"
+	"fmt"
 
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
@@ -19,8 +20,8 @@ const (
 	insectSpaceProfile = "srd521-insect-space-v1"
 )
 
-// insectSpaceRuling is that ruling.
-type insectSpaceRuling struct {
+// summonSpaceRuling is a ruling on where a summoned creature appears.
+type summonSpaceRuling struct {
 	Profile    string    `json:"profile"`
 	Location   uuid.UUID `json:"location_id"`
 	Distance   *int      `json:"distance_feet"`
@@ -30,10 +31,14 @@ type insectSpaceRuling struct {
 
 // ReadInsectSpace reads the ruled space at the caster's location, or nil.
 func ReadInsectSpace(stats []byte, location *uuid.UUID) *srd521.FamiliarSpace {
+	return readSummonSpace(stats, location, insectSpaceKey, insectSpaceProfile)
+}
+
+func readSummonSpace(stats []byte, location *uuid.UUID, key, profile string) *srd521.FamiliarSpace {
 	var stored map[string]json.RawMessage
-	var r insectSpaceRuling
-	if location == nil || json.Unmarshal(stats, &stored) != nil || json.Unmarshal(stored[insectSpaceKey], &r) != nil ||
-		r.Profile != insectSpaceProfile || r.Location != *location || r.Distance == nil || r.Sight == nil || r.Unoccupied == nil {
+	var r summonSpaceRuling
+	if location == nil || json.Unmarshal(stats, &stored) != nil || json.Unmarshal(stored[key], &r) != nil ||
+		r.Profile != profile || r.Location != *location || r.Distance == nil || r.Sight == nil || r.Unoccupied == nil {
 		return nil
 	}
 	return &srd521.FamiliarSpace{DistanceFeet: *r.Distance, Sight: *r.Sight, Unoccupied: *r.Unoccupied}
@@ -41,25 +46,39 @@ func ReadInsectSpace(stats []byte, location *uuid.UUID) *srd521.FamiliarSpace {
 
 // insectSpace asks where a giant insect appears.
 func (b *sceneBuilder) insectSpace() *SceneForm {
+	return b.summonSpace("giant insect", insectSpaceKey, insectSpaceProfile, srd521.GiantInsectRangeFeet, srd521.GiantInsectRangeFeet)
+}
+
+// summonSpace asks where a Large summoned creature appears: within feet, or as far as reach
+// with Distant Spell.
+func (b *sceneBuilder) summonSpace(what, key, profile string, feet, reach int) *SceneForm {
 	distance := -1
-	if now := ReadInsectSpace(b.pc.Stats, b.pc.CurrentLocationID); now != nil {
+	if now := readSummonSpace(b.pc.Stats, b.pc.CurrentLocationID, key, profile); now != nil {
 		distance = now.DistanceFeet
 	}
-	form := &SceneForm{Title: "Where your giant insect appears", Help: "It appears in a Large unoccupied space you can see within 60 feet.",
-		Fields: []SceneField{feetField(fieldDistance, "Distance to the space, in feet", 0, srd521.GiantInsectRangeFeet, distance)}}
-	return b.settle(form, insectSpaceKey, "The GM ruled on where the giant insect can appear.", func(stats []byte) bool {
-		s := ReadInsectSpace(stats, b.pc.CurrentLocationID)
-		return s == nil || !s.CanAppear(srd521.GiantInsectRangeFeet)
+	form := &SceneForm{Title: "Where your " + what + " appears", Help: fmt.Sprintf("It appears in a Large unoccupied space you can see within %d feet.", feet),
+		Fields: []SceneField{feetField(fieldDistance, "Distance to the space, in feet", 0, reach, distance)}}
+	if reach > feet {
+		form.Help += fmt.Sprintf(" With Distant Spell the space can be up to %d feet away.", reach)
+	}
+	return b.settle(form, key, "The GM ruled on where the "+what+" can appear.", func(stats []byte) bool {
+		s := readSummonSpace(stats, b.pc.CurrentLocationID, key, profile)
+		return s == nil || !s.CanAppear(reach)
 	}, func(v SceneAnswers) (any, error) {
-		return b.fact(insectSpaceProfile, space(v.number(fieldDistance))), nil
+		return b.fact(profile, space(v.number(fieldDistance))), nil
 	})
 }
 
 // prepareGiantInsect offers a casting at the ruled space, and returns what blocks it.
 func prepareGiantInsect(pc domain.PlayerCharacter, plan *CohortPlan) string {
-	where := ReadInsectSpace(pc.Stats, pc.CurrentLocationID)
-	if where == nil || !where.CanAppear(srd521.GiantInsectRangeFeet) {
-		return "Giant Insect needs a Large unoccupied space within 60 feet that you can see, ruled by the GM."
+	return appearsAt(pc, plan, ReadInsectSpace(pc.Stats, pc.CurrentLocationID), srd521.GiantInsectRangeFeet)
+}
+
+// appearsAt offers a casting whose Large creature appears at the ruled space within feet, and
+// returns what blocks it.
+func appearsAt(pc domain.PlayerCharacter, plan *CohortPlan, where *srd521.FamiliarSpace, feet int) string {
+	if where == nil || !where.CanAppear(feet) {
+		return fmt.Sprintf("%s needs a Large unoccupied space within %d feet that you can see, ruled by the GM.", plan.Spell.Label, feet)
 	}
 	raw, err := json.Marshal(where)
 	if err != nil {

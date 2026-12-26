@@ -36,6 +36,7 @@ func TestTripsOfTheTravelSpells(t *testing.T) {
 		{TransportPlantsSpell, StoryEnd, Trip{}, false},
 		{WordOfRecallSpell, RecallReturn, Trip{Company: 5, Feet: 5}, true},
 		{WordOfRecallSpell, RecallPrepare, Trip{}, false},
+		{DimensionDoorSpell, "", Trip{Company: 1, Feet: 5, Chosen: true, Exact: true}, true},
 		{TreeStrideSpell, "", Trip{}, false},
 		{TreeStrideSpell, StoryStride, Trip{}, false},
 	} {
@@ -106,6 +107,9 @@ func TestTeleportDice(t *testing.T) {
 	}
 	if dice, total, err := RollMishap(&faceDice{faces: []int{2, 7, 10}}); err != nil || total != 19 || !slices.Equal(dice, []int{2, 7, 10}) {
 		t.Errorf("mishap %v %d %v", dice, total, err)
+	}
+	if dice, total, err := RollCollision(&faceDice{faces: []int{1, 6, 3, 2}}); err != nil || total != 12 || !slices.Equal(dice, []int{1, 6, 3, 2}) {
+		t.Errorf("a taken spot %v %d %v", dice, total, err)
 	}
 	for d8, want := range []string{"east", "southeast", "south", "southwest", "west", "northwest", "north", "northeast"} {
 		if miles, direction, err := RollOffTarget(&faceDice{faces: []int{3, 12, d8 + 1}}); err != nil || miles != 15 || direction != want {

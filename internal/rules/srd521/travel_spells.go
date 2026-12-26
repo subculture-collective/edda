@@ -8,7 +8,7 @@ import (
 )
 
 // Travel spells carry the caster, and whoever comes along, to another place
-// (SRD 5.2.1 pp. 135, 153, 168-170 and 175; adapted, see Attribution). They are story
+// (SRD 5.2.1 pp. 123, 135, 153, 168-170 and 175; adapted, see Attribution). They are story
 // spells: the player says where to, and the storyteller says how well the
 // character knows it.
 const (
@@ -18,6 +18,10 @@ const (
 	WordOfRecallSpell    = "word-of-recall"
 	TreeStrideSpell      = "tree-stride"
 	GateSpell            = "gate"
+	DimensionDoorSpell   = "dimension-door"
+
+	// DimensionDoorRange is how many feet away a Dimension Door can end.
+	DimensionDoorRange = 500
 
 	ForkedRodID    = "forked-metal-rod"
 	ForkedRodMinGP = 250
@@ -75,6 +79,8 @@ var travelSpells = []StorySpell{
 		Effect: "A Large or larger plant that isn't a creature is linked with another plant on the same plane, at any distance, which the caster has seen or touched. Any creature can step into the first plant and out of the other with 5 feet of movement."},
 	{CohortSpell: CohortSpell{ID: WordOfRecallSpell, Label: "Word of Recall", Level: 6, Casting: CastingAction, RangeFeet: 5},
 		Effect: "The caster and up to five willing creatures within 5 feet are at once in the sanctuary the caster prepared by casting this spell there."},
+	{CohortSpell: CohortSpell{ID: DimensionDoorSpell, Label: "Dimension Door", Level: 4, Casting: CastingAction, RangeFeet: DimensionDoorRange},
+		Effect: "The caster is at once at the exact spot they want, up to 500 feet away. It can be one they see, one they picture, or one they describe by distance and direction. One willing creature within 5 feet can come along and arrives within 5 feet of that spot. If a creature is in either space, or objects fill it completely, everybody who travels takes 4d6 Force damage and stays where they are."},
 	{CohortSpell: CohortSpell{ID: TreeStrideSpell, Label: "Tree Stride", Level: 5, Casting: CastingAction, Concentration: 60, Somatic: true},
 		Asks: "Where you want to come out", Check: "Is a living tree at least your size within 5 feet of you, and does another living tree of the same kind and at least your size stand there, within 500 feet?",
 		Effect: "Once on each of their turns the caster can enter a living tree at least their size and come out of another of the same kind within 500 feet. That takes 10 feet of movement. The caster knows where all the trees of that kind within 500 feet are."},
@@ -137,6 +143,9 @@ type Trip struct {
 	Stay bool
 	// Alone takes nobody but the caster.
 	Alone bool
+	// Exact is a Dimension Door: it ends at the very spot the caster wants, also one in
+	// the place where they are, and does harm when that spot is taken.
+	Exact bool
 }
 
 // Trip is what a casting at slot, or a use, with choice does to where its caster
@@ -150,6 +159,8 @@ func (s StorySpell) Trip(choice string, slot int) (Trip, bool) {
 		case TeleportObject:
 			return Trip{Object: true, Feet: 10, Chosen: true, Familiar: true}, true
 		}
+	case DimensionDoorSpell:
+		return Trip{Company: 1, Feet: 5, Chosen: true, Exact: true}, !StoryUse(choice)
 	case PlaneShiftSpell:
 		if !StoryUse(choice) {
 			return Trip{Company: 8, Feet: 5, Chosen: true, Planes: true, Rod: true}, true
@@ -223,6 +234,8 @@ func (t Trip) Asks() string {
 		return "Can astral bodies leave for the " + t.Plane + " from here? Say no only if something keeps creatures from travelling between planes."
 	case t.Rod:
 		return "Does the character name a place on another plane, and is a forked metal rod they have attuned to that plane?"
+	case t.Exact:
+		return fmt.Sprintf("Is that spot within %d feet of the character, on the plane they are on? Does the character see it or picture it, or do they say how far away it is and in which direction?", DimensionDoorRange)
 	case t.Chosen:
 		return "Does the character know that place, and is it on the plane they are on?"
 	}
@@ -318,6 +331,10 @@ func (f Familiarity) RollArrival(dice Dice) (ArrivalRoll, error) {
 
 // RollMishap rolls the 3d10 Force damage of one mishap for one traveller.
 func RollMishap(dice Dice) ([]int, int, error) { return RollCohortDice(3, 10, dice) }
+
+// RollCollision rolls the 4d6 Force damage of a Dimension Door to a spot that is taken,
+// for one traveller.
+func RollCollision(dice Dice) ([]int, int, error) { return RollCohortDice(4, 6, dice) }
 
 // RollOffTarget rolls how many miles from the destination an off-target arrival
 // is, and in what direction.

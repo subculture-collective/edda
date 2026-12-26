@@ -51,7 +51,7 @@ func (s sceneTable) emptyHands() {
 // Etherealness takes the caster to the Ethereal Plane, where they and the plane
 // beside it can't affect each other.
 func TestIntegrationEtherealness(t *testing.T) {
-	s := travelTable(t, "wizard", srd521.EtherealnessSpell, srd521.TeleportSpell, srd521.BlinkSpell, resilientSphere, "mage-armor")
+	s := travelTable(t, "wizard", srd521.EtherealnessSpell, srd521.TeleportSpell, door, srd521.BlinkSpell, resilientSphere, "mage-armor")
 	s.beside("Bram")
 	home := s.whereabouts()
 	cast := castIntent(srd521.EtherealnessSpell, 7)
@@ -85,6 +85,7 @@ func TestIntegrationEtherealness(t *testing.T) {
 	s.refill()
 	s.refused(castIntent(srd521.EtherealnessSpell, 7), "on the Ethereal Plane already")
 	s.refused(castIntent(srd521.TeleportSpell+":"+srd521.TeleportCreatures, 7), "End Etherealness first")
+	s.refused(castIntent(door, 4), "End Etherealness first")
 	s.refused(game.ActionIntent{Kind: combat.EncounterStart}, "You are on the Ethereal Plane.")
 	p = s.previewIntent(castIntent(resilientSphere, 4))
 	if got := reaches(); got != [2]bool{} || !p.Available || !s.offers(resilientSphere, 4, "me") {

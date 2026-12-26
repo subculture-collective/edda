@@ -713,7 +713,7 @@ func confirmSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	}
 	preciseHunter(&facts, &sources, sheet, t.ID, now)
 	slot := r.SlotLevel
-	if plan.Choice == srd521.CohortRepeat || plan.Choice == srd521.ArcaneSwordRepeat || srd521.HandLater(plan.Choice) {
+	if plan.Choice == srd521.CohortRepeat || srd521.HandLater(plan.Choice) {
 		slot = plan.RepeatSlot
 	}
 	attack, err := srd521.ResolveChoiceSpellAttack(sheet, spell, plan.Level, slot, damageType, ac, facts, dice)
@@ -1470,7 +1470,7 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			return ErrActionRefresh
 		}
 		r.Results = append(r.Results, srd521.CohortResult{Target: spell.Label, Outcome: stormOutcome(ruled, spell.ID)})
-	case srd521.ConjureElementalSpell, srd521.DelayedBlastSpell:
+	case srd521.ConjureAnimalsSpell, srd521.ConjureElementalSpell, srd521.DelayedBlastSpell:
 		r.Results = append(r.Results, srd521.CohortResult{Target: spell.Label, Outcome: waitingOutcome(plan, r.SlotLevel)})
 	case srd521.FreezingSphereSpell:
 		if ruled.Ruling.Water {

@@ -354,27 +354,41 @@ func cagedTraveller(ctx context.Context, tx pgx.Tx, campaign, character uuid.UUI
 // the storyteller said stand before it. It returns what to say of it, and false when
 // a Forcecage keeps the character where it is.
 func teleportTo(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, encounter *combat.Encounter, to *game.Teleport, dice srd521.Dice) (string, bool, error) {
-	feet := to.FeetFrom(encounter)
-	if feet == nil {
-		return "", false, ErrActionRefresh
+	if stays, err := leaveCage(ctx, tx, campaign, pc.ID, encounter, to, dice); err != nil || stays != "" {
+		return stays, false, err
 	}
-	if cage := encounter.CageAround(); cage != nil && slices.Contains(to.Crosses, cage.CastID) {
-		stays, err := caged(ctx, tx, campaign, pc.ID, encounter, cage.DC, dice)
-		if err != nil || stays != "" {
-			return stays, false, err
-		}
-	}
-	if encounter.TeleportTo(feet) != nil {
-		return "", false, ErrActionRefresh
-	}
-	if err := crossByMagic(ctx, tx, campaign, pc, encounter, to.Crosses); err != nil {
-		return "", false, err
-	}
-	return game.TeleportText(encounter, feet), true, nil
+	text, err := land(ctx, tx, campaign, pc, encounter, to, nil)
+	return text, err == nil, err
 }
 
-// crossByMagic puts the character on the other side of its walls that casts name.
-func crossByMagic(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, encounter *combat.Encounter, casts []uuid.UUID) error {
+// leaveCage rolls the saving throw of a character whose teleport ends outside the
+// Forcecage it is in. It returns what to say when the character stays, or "".
+func leaveCage(ctx context.Context, tx pgx.Tx, campaign, character uuid.UUID, encounter *combat.Encounter, to *game.Teleport, dice srd521.Dice) (string, error) {
+	if to.FeetFrom(encounter) == nil {
+		return "", ErrActionRefresh
+	}
+	if cage := encounter.CageAround(); cage != nil && slices.Contains(to.Crosses, cage.CastID) {
+		return caged(ctx, tx, campaign, character, encounter, cage.DC, dice)
+	}
+	return "", nil
+}
+
+// land puts the character, and who comes along, in a space of the fight. It returns how
+// far everybody is then.
+func land(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, encounter *combat.Encounter, to *game.Teleport, company []game.Traveller) (string, error) {
+	feet := to.FeetFrom(encounter)
+	if feet == nil || encounter.TeleportTo(feet) != nil {
+		return "", ErrActionRefresh
+	}
+	if err := crossByMagic(ctx, tx, campaign, pc, encounter, to.Crosses, company); err != nil {
+		return "", err
+	}
+	return game.TeleportText(encounter, feet), nil
+}
+
+// crossByMagic puts the character on the other side of its walls that casts name, and
+// the company on the same side.
+func crossByMagic(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, encounter *combat.Encounter, casts []uuid.UUID, company []game.Traveller) error {
 	if len(casts) == 0 {
 		return nil
 	}
@@ -385,6 +399,11 @@ func crossByMagic(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 	for i := range h.Magic {
 		if m := &h.Magic[i]; m.Wall != nil && slices.Contains(casts, m.Cast) {
 			m.Cross(game.WallOne{ID: pc.ID, Name: pc.Name, Character: true, Caster: true})
+			for _, c := range company {
+				if m.Wall.Has(c.ID) != m.Wall.Has(pc.ID) {
+					m.Cross(game.WallOne{ID: c.ID, Name: c.Name, Character: c.Party})
+				}
+			}
 		}
 	}
 	if err := game.SaveHeldMagic(ctx, tx, campaign, h); err != nil {

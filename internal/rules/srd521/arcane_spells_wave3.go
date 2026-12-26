@@ -102,7 +102,6 @@ var arcaneWave3Spells = []CohortSpell{
 	{ID: ClairvoyanceSpell, Label: "Clairvoyance", Level: 3, Casting: CastingTenMinutes, RangeFeet: ClairvoyanceRangeFeet, Somatic: true, Costly: true, Concentration: ClairvoyanceSeconds, MaterialText: "a jeweled horn or glass eye worth 100+ GP, retained"},
 	{ID: ArcaneSwordSpell, Label: "Arcane Sword", Level: 7, Casting: CastingAction, RangeFeet: ArcaneSwordRange, Somatic: true, Costly: true, Concentration: 60, MaterialText: "a miniature sword worth 250+ GP, retained"},
 	{ID: HallucinatoryTerrainSpell, Label: "Hallucinatory Terrain", Level: 4, Casting: CastingTenMinutes, RangeFeet: HallucinatoryTerrainRange, Somatic: true, MaterialText: "a mushroom"},
-	{ID: DimensionDoorSpell, Label: "Dimension Door", Level: 4, Casting: CastingAction, RangeFeet: DimensionDoorRange},
 	{ID: TeleportCircleSpell, Label: "Teleportation Circle", Level: 5, Casting: CastingMinute, RangeFeet: 10, Costly: true, MaterialText: "rare inks worth 50+ GP, consumed"},
 	{ID: ScryingSpell, Label: "Scrying", Level: 5, Casting: CastingTenMinutes, Somatic: true, Costly: true, Concentration: 600, MaterialText: "a focus worth 1,000+ GP, retained"},
 	{ID: ProgrammedIllusionSpell, Label: "Programmed Illusion", Level: 6, Casting: CastingAction, RangeFeet: ProgrammedIllusionRange, Somatic: true, Costly: true, MaterialText: "jade dust worth 25+ GP, retained"},
@@ -167,7 +166,7 @@ func arcaneWave3Choices(id string) []SpellChoice {
 			{ID: MageHandControl, Label: "Use the hand again (Magic action)", Slotless: true},
 		}
 	case ArcaneSwordSpell:
-		return []SpellChoice{{ID: ArcaneSwordRepeat, Label: "Move and attack again (Bonus Action; no slot)", Slotless: true}}
+		return []SpellChoice{{ID: CohortRepeat, Label: "Move the sword up to 30 feet and attack again (Bonus Action; no slot)", Slotless: true}}
 	case HallucinatoryTerrainSpell:
 		return []SpellChoice{{ID: HallucinatoryWitness, Label: "Read a known witness’s authorized terrain impressions (no action or slot)", Slotless: true}}
 	case TeleportCircleSpell:

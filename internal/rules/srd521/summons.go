@@ -80,15 +80,20 @@ type Summon struct {
 	Investment string `json:"investment,omitempty"`
 	// Dismissed marks a familiar the caster sent to a pocket dimension.
 	Dismissed bool `json:"dismissed,omitempty"`
-	// A steed, an animated object and a giant insect keep the cast's slot level and the
-	// caster's spell attack bonus. An animated object keeps the caster's spellcasting
-	// ability modifier too, and a steed and an insect the save DC. A steed also keeps
+	// A steed, an animated object, a giant insect and a Draconic Spirit keep the cast's slot
+	// level and the caster's spell attack bonus. An animated object keeps the caster's
+	// spellcasting ability modifier too, and the others the save DC. A steed also keeps
 	// whether its Bonus Action is spent until a Long Rest.
 	Slot        int  `json:"slot,omitempty"`
 	Modifier    int  `json:"modifier,omitempty"`
 	AttackBonus int  `json:"attack_bonus,omitempty"`
 	SaveDC      int  `json:"save_dc,omitempty"`
 	BonusSpent  bool `json:"bonus_spent,omitempty"`
+	// A Draconic Spirit has its caster's Proficiency Bonus and the breath damage chosen when
+	// it was called. Brief marks one that needs no Concentration (Dragon Companion).
+	ProficiencyBonus int    `json:"proficiency_bonus,omitempty"`
+	Breath           string `json:"breath,omitempty"`
+	Brief            bool   `json:"brief,omitempty"`
 	// FromItem marks a steed an item's casting summoned: it keeps the item's
 	// attack bonus and save DC when the caster's own change.
 	FromItem bool `json:"from_item,omitempty"`
@@ -122,7 +127,7 @@ func (s Summon) Validate() error {
 		return fmt.Errorf("unsupported summon")
 	}
 	if s.Size != "" && s.Source != CreateUndeadSpell && !s.Animated() && !s.Transformed() && !s.Copied() || !s.SharesInitiative() && (s.Slot != 0 || s.AttackBonus != 0) ||
-		!s.Animated() && s.Modifier != 0 || !s.Steed() && (s.SaveDC != 0 && !s.Insect() || s.BonusSpent) || !s.Serves() && (s.MaxHP != 0 && !s.Phantom() || s.Stays) || s.Fading && !s.Phantom() {
+		!s.Animated() && s.Modifier != 0 || !s.Steed() && (s.SaveDC != 0 && !s.Insect() && !s.Draconic() || s.BonusSpent) || !s.Draconic() && (s.ProficiencyBonus != 0 || s.Breath != "" || s.Brief) || !s.Serves() && (s.MaxHP != 0 && !s.Phantom() || s.Stays) || s.Fading && !s.Phantom() {
 		return fmt.Errorf("unsupported summon")
 	}
 	switch s.Source {
@@ -134,7 +139,7 @@ func (s Summon) Validate() error {
 		if s.Kind != SummonZombie || s.ControlledUntil != 0 || s.Type != "" || s.Dismissed || s.ChainForm || s.WildCompanion {
 			return fmt.Errorf("unsupported summon")
 		}
-	case AnimateDeadSpell, CreateUndeadSpell, AnimateObjectsSpell, TruePolymorphSpell, GiantInsectSpell:
+	case AnimateDeadSpell, CreateUndeadSpell, AnimateObjectsSpell, TruePolymorphSpell, GiantInsectSpell, SummonDragonSpell:
 		if s.Type != "" || s.Dismissed || s.ChainForm || s.WildCompanion {
 			return fmt.Errorf("unsupported summon")
 		}
@@ -186,6 +191,9 @@ func (s Summon) Record() (Monster, error) {
 	}
 	if s.Insect() {
 		return insectRecord(s)
+	}
+	if s.Draconic() {
+		return draconicRecord(s)
 	}
 	if s.Phantom() {
 		return phantomRecord(s)
@@ -250,7 +258,8 @@ func (s Summon) Controls(caster string, now int) bool {
 
 // ResolveSummonAttack makes the creature's melee attack at a target within 5
 // feet: the Skeleton's Shortsword, the Zombie's or an animated object's Slam or,
-// when Investment of the Chain Master infused it, a familiar's commanded attack.
+// when Investment of the Chain Master infused it, a familiar's commanded attack. A Draconic
+// Spirit's Rend reaches 10 feet.
 func ResolveSummonAttack(s Summon, armorClass int, target IncomingAttack, dice Dice) (*AttackReceipt, error) {
 	if s.Source == FindFamiliarSpell {
 		if s.Investment == "" {
@@ -264,6 +273,9 @@ func ResolveSummonAttack(s Summon, armorClass int, target IncomingAttack, dice D
 	if s.Animated() {
 		return resolveObjectSlam(s, armorClass, target, dice)
 	}
+	if s.Draconic() {
+		return resolveDraconicRend(s, armorClass, target, dice)
+	}
 	switch s.Kind {
 	case SummonSkeleton:
 		return ResolveSkeletonAttack(SkeletonProfile{Version: s.Version, ActionID: SkeletonShortsword}, armorClass, 5, target, dice)
@@ -274,7 +286,8 @@ func ResolveSummonAttack(s Summon, armorClass int, target IncomingAttack, dice D
 }
 
 // SummonDamage is the damage the creature takes from one instance after its
-// stat block's Vulnerability and Immunity.
+// stat block's Vulnerability and Immunity. A Draconic Spirit's Resistances count with
+// whatever else it has (StatBlockDamage), since Resistances don't stack.
 func SummonDamage(s Summon, damageType string, amount int) int {
 	if s.Source == FindFamiliarSpell {
 		if c, err := SmallCreature(s.Kind); err == nil {

@@ -115,7 +115,7 @@ func KnockOutEntry(entry string) bool {
 func KnockOutSpellReason(spell, choice string) string {
 	attack, ok := AttacksWith(spell, choice)
 	switch {
-	case !ok, choice == "" && spell == FlameBladeSpell, choice != "" && choice != CohortRepeat && choice != ArcaneSwordRepeat && spell != ArcaneHandSpell && !attack.Ranged:
+	case !ok, choice == "" && spell == FlameBladeSpell, choice != "" && choice != CohortRepeat && spell != ArcaneHandSpell && !attack.Ranged:
 		return KnockOutNoAttackReason
 	case attack.Ranged:
 		return KnockOutMeleeReason

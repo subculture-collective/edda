@@ -36,10 +36,10 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 	live, reach := b.liveArea(spell.ID), spell.RangeFeet
 	rule, _ := srd521.ZoneRuleFor(spell.ID)
 	if live && rule.Drifts {
-		reach = packMeasureFeet
+		reach = farFeet
 	}
 	if live && srd521.StaysPut(spell.ID) {
-		reach = packMeasureFeet
+		reach = farFeet
 	}
 	wide := 0
 	switch spell.ID {
@@ -47,6 +47,8 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 		wide = srd521.WallOfFireReach
 	case srd521.ConjureElementalSpell:
 		wide = srd521.ElementalReach
+	case srd521.ConjureAnimalsSpell:
+		wide = srd521.PackSpace
 	case srd521.EarthquakeSpell:
 		wide = srd521.RubbleReach(mostStructureFeet)
 	}
@@ -54,11 +56,12 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 	if err != nil {
 		return nil, err
 	}
-	gravity, quake, sphere := spell.ID == srd521.ReverseGravitySpell, spell.ID == srd521.EarthquakeSpell, spell.ID == srd521.FlamingSphereSpell
+	gravity, quake, sphere, pack := spell.ID == srd521.ReverseGravitySpell, spell.ID == srd521.EarthquakeSpell, spell.ID == srd521.FlamingSphereSpell, spell.ID == srd521.ConjureAnimalsSpell
 	if gravity && b.fighting() {
 		feet = alongGround(feet, b.enc)
 	}
-	if area.FromCaster {
+	// A pack never hurts its caster.
+	if area.FromCaster || pack {
 		known = slices.DeleteFunc(known, func(t CohortTarget) bool { return t.Kind == "self" })
 		creatures = slices.DeleteFunc(creatures, func(o SceneOption) bool { return o.ID == b.pc.ID.String() })
 	}
@@ -71,6 +74,11 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 			return nil, err
 		}
 		stands = reason == ""
+	}
+	steps := 0
+	if pack && live && b.fighting() && b.enc.Zone != nil && b.enc.Zone.Spell == spell.ID {
+		steps = b.enc.Zone.Steps
+		stands = stands && ruling.Steps == steps
 	}
 	form := &SceneForm{Needed: !stands, Title: "Who is in the area of " + spell.Label}
 	if live {
@@ -99,7 +107,7 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 		}
 	}
 	form.Fields = []SceneField{{ID: fieldInside, Label: inside, Kind: SceneMany, Options: creatures, Value: idStrings(ruling.Creatures)}}
-	if area.Ability == "dexterity" && len(creatures) > 0 && spell.ID != srd521.ConjureElementalSpell && !gravity && !quake && !sphere {
+	if area.Ability == "dexterity" && len(creatures) > 0 && spell.ID != srd521.ConjureElementalSpell && !gravity && !quake && !sphere && !pack {
 		// An area from the caster starts where the declared cover is measured.
 		if area.FromCaster && !stands && b.fighting() {
 			for _, a := range b.enc.Actors {
@@ -187,6 +195,9 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 	if spell.ID == srd521.ConjureElementalSpell {
 		b.spiritArea(form, live, creatures, ruling)
 	}
+	if pack {
+		packArea(form, live, creatures, ruling)
+	}
 	if gravity {
 		b.gravityArea(form, live, creatures, ruling)
 	}
@@ -244,6 +255,9 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 			beside = v.ids(fieldNear)
 		}
 		distance, err := areaDistance(slices.Concat(inside, beside), feet, area.FromCaster, size, reach)
+		if pack {
+			distance, err = packDistance(inside, feet, v.one(fieldBeside) == yes, reach)
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -283,6 +297,7 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 			top := v.number(fieldTop)
 			r.Near, r.Top = slices.DeleteFunc(v.ids(fieldNear), outside), &top
 		}
+		r.Beside, r.Steps = pack && v.one(fieldBeside) == yes, steps
 		if quake {
 			r.Quake = quakeAnswers(v, live, inside, ruling.Quake)
 		}
@@ -324,6 +339,8 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 		}
 		if spell.ID == srd521.ConjureElementalSpell {
 			out.Text = spiritText(creatures, r)
+		} else if pack {
+			out.Text = packText(creatures, r)
 		} else if gravity {
 			out.Text += gravityText(func(id uuid.UUID) string { return labelOf(creatures, id) }, r)
 		} else if quake {

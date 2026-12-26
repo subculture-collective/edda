@@ -239,14 +239,17 @@ func TestIntegrationSpellsConfirmForNewlyAllowedClasses(t *testing.T) {
 		{srd521.EnthrallSpell, "bard", 3, "", 2, func(f table) { f.watcher() }, false, []int{1}, func(_ table, r srd521.CohortCastReceipt) bool {
 			return len(r.EnthrallSaves) == 1 && !r.EnthrallSaves[0].Success
 		}},
-		{srd521.ConjureAnimalsSpell, "druid", 5, "", 3, ruled(srd521.ConjureAnimalsSpell), false, nil, func(_ table, r srd521.CohortCastReceipt) bool { return r.ConjureAnimals != nil }},
+		{srd521.ConjureAnimalsSpell, "druid", 5, "", 3, func(f table) { f.ruleArea(srd521.ConjureAnimalsSpell, srd521.PackSpace, []uuid.UUID{}...) }, false, nil, func(f table, r srd521.CohortCastReceipt) bool {
+			p := f.previewIntent(game.ActionIntent{Kind: srd521.EndConcentration})
+			return r.After != nil && p.Available
+		}},
 		{srd521.SendingSpell, "cleric", 5, "", 3, ruled(srd521.SendingSpell), true, nil, nil},
 		{srd521.MajorImageSpell, "warlock", 5, "", 3, ruled(srd521.MajorImageSpell), false, nil, func(f table, r srd521.CohortCastReceipt) bool {
 			p := f.previewIntent(game.ActionIntent{Kind: srd521.EndConcentration})
 			return r.After != nil && p.Available
 		}},
 		{srd521.DimensionDoorSpell, "warlock", 7, "", 4, ruled(srd521.DimensionDoorSpell), false, nil, func(f table, _ srd521.CohortCastReceipt) bool {
-			return f.number(`SELECT count(*) FROM player_characters p JOIN locations l ON l.id=p.current_location_id WHERE p.id=$1 AND l.name='Mapped point'`, f.actor) == 1
+			return f.number(`SELECT count(*) FROM player_characters p JOIN locations l ON l.id=p.current_location_id WHERE p.id=$1 AND l.name='The mill'`, f.actor) == 1
 		}},
 		{srd521.SeemingSpell, "bard", 9, "", 5, ruled(srd521.SeemingSpell), false, nil, nil},
 		{srd521.TeleportCircleSpell, "warlock", 9, "", 5, costly(srd521.TeleportCircleSpell, srd521.TeleportCircleInk, 50), false, nil, nil},

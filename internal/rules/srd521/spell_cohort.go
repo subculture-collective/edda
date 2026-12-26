@@ -412,7 +412,7 @@ func FollowUp(choice string) bool {
 	_, alterSelfChange := AlterSelfChange(choice)
 	_, eyebiteRetarget := EyebiteRetargetChoice(choice)
 	_, elementals := ElementalStrike(choice)
-	return elementals || choice == TeleportCircleStudy || choice == GeasDisobeyed || alterSelfChange || MovesArea(choice) || choice == NextTurn || GlobeUse(choice) || choice == DancingLightsMove || choice == MageHandControl || choice == HallucinatoryWitness || choice == ScryingObserve || ClairvoyanceFollowUp(choice) || choice == ArcaneEyeMove || eyebiteRetarget || choice == ArcaneSwordRepeat || choice == ProgrammedIllusionTrigger || choice == ProgrammedIllusionStatus || choice == ScriptDismiss || choice == MagicMouthTrigger || MisleadFollowUp(choice) || choice == SilentImageMove || choice == MajorImageMove || GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == CohortProbeThoughts || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortSteedBonus || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || DispelEvilUse(choice) || ConjuredChoice(choice) || DominateOrder(choice) || Compels(choice) || MeldChoice(choice) || choice == MessengerJourney || PlantTerrainChoice(choice) || BeadChoice(choice) || HandLater(choice) || choice == WishRestDay || StoryUse(choice)
+	return elementals || choice == TeleportCircleStudy || choice == GeasDisobeyed || alterSelfChange || MovesArea(choice) || choice == NextTurn || GlobeUse(choice) || choice == DancingLightsMove || choice == MageHandControl || choice == HallucinatoryWitness || choice == ScryingObserve || ClairvoyanceFollowUp(choice) || choice == ArcaneEyeMove || eyebiteRetarget || choice == ProgrammedIllusionTrigger || choice == ProgrammedIllusionStatus || choice == ScriptDismiss || choice == MagicMouthTrigger || MisleadFollowUp(choice) || choice == SilentImageMove || choice == MajorImageMove || GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == CohortProbeThoughts || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortSteedBonus || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || DispelEvilUse(choice) || ConjuredChoice(choice) || DominateOrder(choice) || Compels(choice) || MeldChoice(choice) || choice == MessengerJourney || PlantTerrainChoice(choice) || BeadChoice(choice) || HandLater(choice) || choice == WishRestDay || StoryUse(choice)
 }
 
 // SpellCohortFixture stores the isolated caster's entitlement, its entitled
@@ -698,6 +698,9 @@ func validCohortConcentration(c *Concentration) bool {
 	case PolymorphSpell:
 		_, err := BeastFormRecord(c.Choice)
 		return err == nil && len(c.RecipientIDs) == 1
+	case SummonDragonSpell:
+		cast, ok := ParseDragonCast(c.Choice)
+		return ok && !cast.Brief && len(c.RecipientIDs) == 0
 	case ProtectionFromEvilAndGoodSpell, ResilientSphereSpell:
 		return c.Choice == "" && len(c.RecipientIDs) == 1
 	}
@@ -937,14 +940,11 @@ type CohortCastReceipt struct {
 	DispelChecks         []DispelCheck             `json:"dispel_checks,omitempty"`
 	Dispelled            []DispelledLink           `json:"dispelled,omitempty"`
 	MinorIllusion        *MinorIllusionCastReceipt `json:"minor_illusion,omitempty"`
-	ConjureAnimals       *ConjureAnimalsReceipt    `json:"conjure_animals,omitempty"`
 	MajorImage           *MajorImageCastReceipt    `json:"major_image,omitempty"`
 	MisleadDouble        *MisleadDouble            `json:"mislead_double,omitempty"`
 	MisleadBehavior      *MisleadBehavior          `json:"mislead_behavior,omitempty"`
 	MisleadPerception    *MisleadPerception        `json:"mislead_perception,omitempty"`
 	SilentImage          *MajorImageCastReceipt    `json:"silent_image,omitempty"`
-	DimensionDoor        *DimensionDoorReceipt     `json:"dimension_door,omitempty"`
-	ArcaneSword          *ArcaneSwordMark          `json:"arcane_sword,omitempty"`
 	DisguiseSelf         *MajorImageCastReceipt    `json:"disguise_self,omitempty"`
 	Seeming              *SeemingCastReceipt       `json:"seeming,omitempty"`
 	HallucinatoryTerrain *HallucinatoryMark        `json:"hallucinatory_terrain,omitempty"`
@@ -1304,7 +1304,7 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 	if spell.Concentrates(slot) {
 		c.Concentration = &Concentration{ID: actionID, Spell: spell.ID, StartedAt: r.TimeAfter, ExpiresAt: r.TimeAfter + spell.ConcentrationFor(slot)}
 		// Extended Spell doubles the duration, to 24 hours at most.
-		if spell.ID == GreaterInvisibilitySpell || spell.ID == StoneskinSpell || spell.ID == SummonDragonSpell || spell.ID == EyebiteSpell || spell.ID == FlamingSphereSpell || spell.ID == PolymorphSpell || spell.ID == ShieldOfFaithSpell || spell.ID == MindSpikeSpell {
+		if spell.ID == GreaterInvisibilitySpell || spell.ID == StoneskinSpell || spell.ID == EyebiteSpell || spell.ID == FlamingSphereSpell || spell.ID == PolymorphSpell || spell.ID == ShieldOfFaithSpell || spell.ID == MindSpikeSpell {
 			c.Concentration.CastSlotLevel = r.SlotLevel
 		}
 		if HasMetamagic(picks, "extended-spell") {
@@ -1314,7 +1314,7 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 		if spell.ID == ConjureMinorElementalsSpell {
 			c.Concentration.Choice = strconv.Itoa(slot)
 		}
-		if spell.ID == GuidanceSpell || spell.ID == ResistanceSpell || spell.ID == EnhanceAbilitySpell || spell.ID == ProtectionFromEnergySpell || spell.ID == HexSpell || spell.ID == EnlargeReduceSpell || spell.ID == DragonsBreathSpell || spell.ID == AlterSelfSpell || spell.ID == ConjureElementalSpell || spell.ID == PolymorphSpell {
+		if spell.ID == GuidanceSpell || spell.ID == ResistanceSpell || spell.ID == EnhanceAbilitySpell || spell.ID == ProtectionFromEnergySpell || spell.ID == HexSpell || spell.ID == EnlargeReduceSpell || spell.ID == DragonsBreathSpell || spell.ID == AlterSelfSpell || spell.ID == ConjureElementalSpell || spell.ID == PolymorphSpell || spell.ID == SummonDragonSpell {
 			c.Concentration.Choice = choice
 		}
 		if item != nil {

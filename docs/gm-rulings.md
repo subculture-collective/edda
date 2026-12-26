@@ -56,7 +56,8 @@ The forms cover:
   spell needs besides, such as what holds a Web, who stands by the hot side
   of a Wall of Fire or how high a Tsunami rises;
 - which metal object Heat Metal heats, and who touches it;
-- whom a Spiritual Weapon can reach once anyone has moved;
+- whom a Spiritual Weapon, a Conjure Fey spirit or an Arcane Sword can reach once
+  anyone has moved;
 - the space Misty Step, Blink Steps and Cloud's Jaunt teleport to, with its
   distance from each creature in a fight;
 - who stands near enough for Mass Cure Wounds, Chain Lightning and Chromatic Orb;
@@ -1343,79 +1344,6 @@ Use the GM “Bullseye Lantern directional cone” ruling or `/gm bullseye NUMBE
 
 ### Otherworldly Leap
 An entitled Warlock of level 2 or higher who selected Otherworldly Leap may cast Jump on themself as a Bonus Action with its normal components and no spell slot. Use /spell jump:otherworldly-leap 1 and confirm. The existing Jump movement, expiry, and dismissal owners remain authoritative.
-
-### Conjure Animals: spectral pack
-
-To place the pack for any caster with the spell, use **Spectral pack ruling** or
-`/gm pack-place FEET wolves|serpents|birds visible-clear-unoccupied` followed
-by `/confirm-gm`. The GM confirms a visible, clear, unoccupied space within
-60 feet and chooses the pack's appearance. Preview and confirm Conjure
-Animals separately. The single Large pack is intangible and lasts while the
-caster concentrates, up to ten minutes.
-
-The caster's Strength saves have Advantage with a current measured distance
-of five feet or less. If movement or another position change invalidates
-the measurement, use **Measure range to current pack** or
-`/gm pack-range FEET` followed by `/confirm-gm`. This records distance to the
-same pack, not movement of the pack.
-
-To move the pack, use **Move the current pack** or
-`/gm pack-move TRAVEL DISTANCE visible-clear-unoccupied [NUMBER...]` followed by
-`/confirm-gm`. TRAVEL is how far the pack moves (1 to 30 feet), DISTANCE is from
-the caster to the destination, and the numbers name the creatures within 10 feet
-of it that the caster sees. `/gm` lists them. The caster then confirms
-`conjure-animals:move-pack`; the [Ranger spells](spell-cohort.md#ranger-spells)
-table gives the saves and damage. The pack has no creature body and takes no
-ability test or attack.
-
-### Dimension Door: surveyed map points
-
-Any class that has Dimension Door casts it with a level-4 or higher
-slot and a Verbal Magic action, outside an encounter. It does not open a
-reusable portal. Choose a player-known existing location used as a mapped
-arrival point, not an entire ambiguous room or an unnamed space. As GM, record
-the actual signed east/north/up displacement from the caster and verify the
-precise arrival point is unoccupied and large enough. An unseen exact point
-can be described by its surveyed distance and direction; seen and visualized
-points likewise need exact measurements. Distances are checked against 500
-feet, and co-location is never used to infer reach.
-
-For one other controlled character, use a separate actual displacement from
-the caster (within 5 feet) and independently mapped vacant location within 5
-feet of the caster's arrival. Select that character in the separate **Respond as** control to accept or
-decline its specific offer. The cast is unavailable until that
-character accepts. Old acceptance does not apply to a changed or newly
-recorded offer. Treat each destination location as the exact position the GM
-surveyed; the system cannot infer room coordinates, occupancy, line of sight,
-or willingness. A ruled spot must still exist, be known, and have no saved
-living occupant when the spell resolves.
-
-TUI: `/gm` lists known points, companions, and invitations. Use
-`/gm dimension-door DESTINATION mapped E,N,U free [COMPANION START-E,N,U ARRIVAL END-E,N,U free]`
-and `/confirm-gm` to record a map. Use `/as COMPANION /gm` to list its offers, then
-`/as COMPANION /gm dimension-consent NUMBER accept|decline` and `/confirm-gm`. Then return
-to the caster and preview `/spell dimension-door slot=4`. In web, use
-**GM rulings → Dimension Door mapped travel**, then preview the spell from
-the caster's action list. Neither ruling spends a slot or moves a character.
-Cross-scene encounter turns are unavailable.
-
-For a spell whose arrival may be blocked, select **Resolve arrival at spell
-confirmation** rather than declaring the points verified vacant. For each
-traveler, independently survey its precise arrival: list the existing
-physical object IDs at that point, and mark completely filled only when those
-objects together leave no space. An empty list explicitly means no surveyed
-objects. The TUI uses `resolve:none`, `resolve:partial:ID[,ID...]`, or
-`resolve:full:ID[,ID...]` instead of `free` on both arrival points. This
-mode does not let the spell preview inspect living occupants or disclose
-the contents of the survey.
-
-At confirmation, a living creature occupying either point or a current,
-completely filled object survey causes the spell to fail. The slot is still
-spent, neither traveler moves, and each takes its own 4d6 Force damage
-through the standard character damage owner. Partially filling objects do
-not trigger the failure. No replacement point is chosen. The private cast
-receipt records the attempt and damage without identifying what obstructed
-it; public history does not include the dice or locations.
 
 ### Dispel a known Major Image
 

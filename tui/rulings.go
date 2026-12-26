@@ -101,7 +101,7 @@ func (a *App) enableRulings(user uuid.UUID) {
 	}
 }
 
-const gmHelp = sceneFormHelp + " · " + "/gm teleport FEET [FOE-FEET] (a free space the character sees, for Cloud's Jaunt or Misty Step; with several foes use /gm scene teleport) · /gm large-room yes|no (room for Large Form) · " + bookStudyHelp + " · " + inkMaterialHelp + " · " + magicPolicyStatusHelp + " · " + magicOfferHelp + " · " + magicOfferWithdrawHelp + " · " + magicOfferCreateHelp + " · " + medicineRulingHelp + " · " + foeRulingHelp + " · " + circleHelp + " · " + "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water · /gm fly-height FEET solid|water · /gm backpack-volume ITEM-ID MILLIFTCUBED · /gm movement walk|climb|swim|acrobatic-wall|acrobatic-liquid not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster) · /gm script-read ITEM-ID FEET readable|unreadable clear|blocked known-effect|unknown-effect · /gm sunburst-overlap FEET · /gm hearing (private current listener contacts) · /gm illusion JSON (sound or image declaration; then /confirm-gm) · /gm terrain-discovery JSON (observer and exact linked cast; then /confirm-gm) · /gm major-image JSON (sensory depiction; then /confirm-gm) · /gm major-image-move JSON (current live move; then /confirm-gm) · /gm silent-image or /gm silent-image-move JSON (visual-only source; then /confirm-gm) · /gm swim-hour DEPTH not-required|required-unresolved|required-passed air · /gm altitude FEET native|not-native · /gm route-altitude NUMBER FEET TERRAIN road|no-road ELEVATION · /gm food 0 | /gm food 1|2|3 NUMBER discard | /gm food 4 NUMBER · /gm burning NUMBER caught ground|no-ground · /gm burning-ground · /gm air airless-nonwater|choking|breathing · /gm flame NUMBER open|protected · /gm weather clear|heavy-rain|heavy-snow whole-scene · /gm ground stone|other whole-scene · /gm ice enter|stay|leave|outside step|approach|retreat · /gm oil-square FEET current|step [creature IDs] · /gm between NUMBER FOE-NUMBER[,FOE-NUMBER...] [SIZE] | /gm between none (which creature stands between a Halfling and its foes) · /gm tinderbox-fire NUMBER exposed|prepared-unexposed · /gm bullseye NUMBER [target NUMBER ...] · /gm gaze JSON (current recipient facts; then /confirm-gm) · /gm pack-place FEET wolves|serpents|birds visible-clear-unoccupied · /gm pack-range FEET · /gm pack-move TRAVEL DISTANCE visible-clear-unoccupied [NUMBER...] · /gm dispel-image SOURCE-ACTOR-ID CAST-ID FEET clear"
+const gmHelp = sceneFormHelp + " · " + "/gm teleport FEET [FOE-FEET] (a free space the character sees, for Cloud's Jaunt or Misty Step; with several foes use /gm scene teleport) · /gm large-room yes|no (room for Large Form) · " + bookStudyHelp + " · " + inkMaterialHelp + " · " + magicPolicyStatusHelp + " · " + magicOfferHelp + " · " + magicOfferWithdrawHelp + " · " + magicOfferCreateHelp + " · " + medicineRulingHelp + " · " + foeRulingHelp + " · " + circleHelp + " · " + "/gm route NUMBER FEET TERRAIN road|no-road [navigation|search-known-trail|track-known-trail DC] · /gm door open|closed FEET NAME (known, unlocked) · /gm fall FEET solid|water · /gm fly-height FEET solid|water · /gm backpack-volume ITEM-ID MILLIFTCUBED · /gm movement walk|climb|swim|acrobatic-wall|acrobatic-liquid not-required|required-unresolved|required-passed · /gm route-scale NUMBER FEET TERRAIN road|no-road minute|hour|day [perception|survival|stealth DC] · /gm route-special NUMBER FEET TERRAIN road|no-road HOURS · /gm party NUMBER [NUMBER...] (explicit walking roster) · /gm script-read ITEM-ID FEET readable|unreadable clear|blocked known-effect|unknown-effect · /gm sunburst-overlap FEET · /gm hearing (private current listener contacts) · /gm illusion JSON (sound or image declaration; then /confirm-gm) · /gm terrain-discovery JSON (observer and exact linked cast; then /confirm-gm) · /gm major-image JSON (sensory depiction; then /confirm-gm) · /gm major-image-move JSON (current live move; then /confirm-gm) · /gm silent-image or /gm silent-image-move JSON (visual-only source; then /confirm-gm) · /gm swim-hour DEPTH not-required|required-unresolved|required-passed air · /gm altitude FEET native|not-native · /gm route-altitude NUMBER FEET TERRAIN road|no-road ELEVATION · /gm food 0 | /gm food 1|2|3 NUMBER discard | /gm food 4 NUMBER · /gm burning NUMBER caught ground|no-ground · /gm burning-ground · /gm air airless-nonwater|choking|breathing · /gm flame NUMBER open|protected · /gm weather clear|heavy-rain|heavy-snow whole-scene · /gm ground stone|other whole-scene · /gm ice enter|stay|leave|outside step|approach|retreat · /gm oil-square FEET current|step [creature IDs] · /gm between NUMBER FOE-NUMBER[,FOE-NUMBER...] [SIZE] | /gm between none (which creature stands between a Halfling and its foes) · /gm tinderbox-fire NUMBER exposed|prepared-unexposed · /gm bullseye NUMBER [target NUMBER ...] · /gm gaze JSON (current recipient facts; then /confirm-gm) · /gm dispel-image SOURCE-ACTOR-ID CAST-ID FEET clear"
 
 func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 	if cmd, handled := a.updateDruidic(msg); handled {
@@ -304,26 +304,6 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 		}
 		if g.scene.SunburstOverlapRevision != "" {
 			text += fmt.Sprintf("Current known Darkness slot %d. /gm sunburst-overlap FEET declares actual center separation. ", g.scene.SunburstDarknessSlot)
-		}
-		if d := g.scene.DimensionDoor; d != nil {
-			if d.Revision != "" {
-				text += "Dimension Door: /gm dimension-door DESTINATION seen|visualized|mapped EAST,NORTH,UP free|resolve:none|resolve:partial:IDS|resolve:full:IDS [COMPANION START-E,N,U ARRIVAL END-E,N,U ARRIVAL-RULING], then /confirm-gm. "
-				for i, x := range d.Destinations {
-					text += fmt.Sprintf("Door point %d: %s. ", i+1, x.Name)
-				}
-				for i, x := range d.Companions {
-					text += fmt.Sprintf("Door companion %d: %s. ", i+1, x.Name)
-				}
-			}
-			for i, x := range d.Incoming {
-				text += fmt.Sprintf("Offer %d from %s to %s. Accepted: %t. /gm dimension-consent %d accept|decline then /confirm-gm. ", i+1, x.Label, x.Arrival, x.Willing, i+1)
-			}
-		}
-		if g.scene.SpectralPackCast != nil {
-			text += "Spectral pack move: /gm pack-move TRAVEL DISTANCE visible-clear-unoccupied [NUMBER...], naming who is within 10 feet of the destination and seen. "
-			for i, x := range g.scene.SpectralPackCreatures {
-				text += fmt.Sprintf("pack creature %d: %s; ", i+1, x.Name)
-			}
 		}
 		if g.scene.IceRevision != "" {
 			text += fmt.Sprintf("Ice occupancy tracked: %t, currently on ice: %t. ", g.scene.IceTracked, g.scene.IceOccupied)
@@ -531,65 +511,6 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 		}
 		summary := ""
 		switch {
-		case (fields[1] == "pack-place" && len(fields) == 5 || fields[1] == "pack-range" && len(fields) == 3) && s.Location != nil && s.SpectralPackRevision != "":
-			svc, ok := a.engine.(interface {
-				DeclareSpectralPack(context.Context, uuid.UUID, uuid.UUID, game.PackRuling) error
-			})
-			feet, err := strconv.Atoi(fields[2])
-			if !ok || err != nil {
-				break
-			}
-			d := game.PackRuling{Actor: s.Actor, Scene: *s.Location, Revision: s.SpectralPackRevision, Distance: &feet}
-			if fields[1] == "pack-range" {
-				d.Cast = s.SpectralPackCast
-				if d.Cast == nil {
-					break
-				}
-			} else {
-				if fields[4] != "visible-clear-unoccupied" {
-					break
-				}
-				yes := true
-				d.Form = fields[3]
-				d.Visible = &yes
-				d.Clear = &yes
-				d.Unoccupied = &yes
-			}
-			if !d.Valid() {
-				break
-			}
-			summary = fmt.Sprintf("Record a confirmed spectral pack distance of %d feet. This does not cast the spell.", feet)
-			g.pending = func() tea.Msg { return gmSavedMsg{svc.DeclareSpectralPack(ctx, campaign, owner, d)} }
-		case fields[1] == "pack-move" && len(fields) >= 5 && fields[4] == "visible-clear-unoccupied" && s.Location != nil && s.SpectralPackRevision != "" && s.SpectralPackCast != nil:
-			svc, ok := a.engine.(interface {
-				DeclareSpectralPack(context.Context, uuid.UUID, uuid.UUID, game.PackRuling) error
-			})
-			travel, travelErr := strconv.Atoi(fields[2])
-			feet, feetErr := strconv.Atoi(fields[3])
-			if !ok || travelErr != nil || feetErr != nil {
-				break
-			}
-			yes := true
-			d := game.PackRuling{Actor: s.Actor, Scene: *s.Location, Revision: s.SpectralPackRevision, Cast: s.SpectralPackCast, Distance: &feet, Travel: &travel, Visible: &yes, Clear: &yes, Unoccupied: &yes, Creatures: []uuid.UUID{}}
-			names := []string{}
-			for _, raw := range fields[5:] {
-				n, err := strconv.Atoi(raw)
-				if err != nil || n < 1 || n > len(s.SpectralPackCreatures) {
-					d.Creatures = nil // An unknown number refuses the whole ruling.
-					break
-				}
-				d.Creatures = append(d.Creatures, s.SpectralPackCreatures[n-1].ID)
-				names = append(names, s.SpectralPackCreatures[n-1].Name)
-			}
-			if !d.Valid() {
-				break
-			}
-			within := "nobody"
-			if len(names) > 0 {
-				within = strings.Join(names, ", ")
-			}
-			summary = fmt.Sprintf("Record a spectral pack destination %d feet away after a %d foot move, with %s within 10 feet of it. This does not move the pack.", feet, travel, within)
-			g.pending = func() tea.Msg { return gmSavedMsg{svc.DeclareSpectralPack(ctx, campaign, owner, d)} }
 		case fields[1] == "dispel-image" && len(fields) == 6 && s.Location != nil:
 			svc, ok := a.engine.(interface {
 				DeclareDispelDepiction(context.Context, uuid.UUID, uuid.UUID, game.DispelDepictionRuling) error
@@ -1324,55 +1245,6 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 			if text, ok := betweenRuling(&d, s.BetweenCreatures, fields[2:]); ok && d.Validate() == nil {
 				summary = text
 				g.pending = func() tea.Msg { return gmSavedMsg{service.DeclareCreatureBetween(ctx, campaign, owner, d)} }
-			}
-		case fields[1] == "dimension-door" && (len(fields) == 6 || len(fields) == 11) && s.Location != nil && s.DimensionDoor != nil && s.DimensionDoor.Revision != "":
-			svc, ok := service.(interface {
-				DeclareDimensionDoor(context.Context, uuid.UUID, uuid.UUID, srd521.DimensionDoorRuling) (uuid.UUID, error)
-			})
-			if !ok {
-				break
-			}
-			d := s.DimensionDoor
-			dest, ok := doorNumber(fields[2], len(d.Destinations))
-			offset := doorVector(fields[4])
-			free, fill, good := doorArrival(fields[5])
-			if !ok || offset == nil || !good {
-				break
-			}
-			offer := srd521.DimensionDoorRuling{Actor: s.Actor, Origin: *s.Location, Arrival: d.Destinations[dest].ID, Revision: d.Revision, Mode: fields[3], Offset: offset, Free: free, Fill: fill}
-			if len(fields) == 11 {
-				member, ok := doorNumber(fields[6], len(d.Companions))
-				there, valid := doorNumber(fields[8], len(d.Destinations))
-				free, fill, good := doorArrival(fields[10])
-				if !ok || !valid || !good {
-					break
-				}
-				offer.Companion = &srd521.DimensionDoorCompanion{Actor: d.Companions[member].ID, Arrival: d.Destinations[there].ID, FromCaster: doorVector(fields[7]), FromArrival: doorVector(fields[9]), Free: free, Fill: fill}
-			}
-			if !offer.Valid() {
-				break
-			}
-			summary = fmt.Sprintf("Record independently surveyed point %s at %v (east, north, up feet). A proposed companion must accept independently before casting.", d.Destinations[dest].Name, *offset)
-			g.pending = func() tea.Msg {
-				_, err := svc.DeclareDimensionDoor(ctx, campaign, owner, offer)
-				return gmSavedMsg{err}
-			}
-		case fields[1] == "dimension-consent" && len(fields) == 4 && s.DimensionDoor != nil:
-			svc, ok := service.(interface {
-				ConsentDimensionDoor(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID, bool) error
-			})
-			if !ok {
-				break
-			}
-			index, ok := doorNumber(fields[2], len(s.DimensionDoor.Incoming))
-			if !ok || fields[3] != "accept" && fields[3] != "decline" {
-				break
-			}
-			x := s.DimensionDoor.Incoming[index]
-			willing := fields[3] == "accept"
-			summary = fmt.Sprintf("As %s, %s %s's exact offer to arrive at %s.", s.Name, fields[3], x.Label, x.Arrival)
-			g.pending = func() tea.Msg {
-				return gmSavedMsg{svc.ConsentDimensionDoor(ctx, campaign, owner, s.Actor, x.Caster, x.ID, willing)}
 			}
 		case fields[1] == "ice" && len(fields) == 4 && s.Location != nil && s.IceRevision != "":
 			movement, ok := service.(interface {

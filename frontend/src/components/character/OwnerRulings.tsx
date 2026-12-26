@@ -1,7 +1,6 @@
 import { TerrainDiscoveryControl } from './TerrainDiscoveryControl';
 import { GazeControl } from './GazeControl';
 import { InkMaterialControl, inkCraftProduct } from './InkMaterialControl';
-import { SpectralPackControl } from './SpectralPackControl';
 import { PotionHelperControl } from './PotionHelperControl';
 import { KitHelperControl } from './KitHelperControl';
 import { MedicineHelperControl } from './MedicineHelperControl';
@@ -14,7 +13,6 @@ import { VesselDeckIdentityControl } from './VesselDeckIdentityControl';
 import { VesselGangwayAccessControl } from './VesselGangwayAccessControl';
 import { MagicOfferReadback } from './MagicOfferReadback';
 import { CircleFloorControl } from './CircleFloorControl';
-import { DimensionDoorControl } from './DimensionDoorControl';
 import {TravelMountControl} from './TravelMountControl';
 import { SpaceRulingControl } from './SpaceRulingControl';
 import { LiveAreasControl } from './LiveAreasControl';
@@ -129,8 +127,6 @@ export function OwnerRulings({ campaign, actor, sheet, localRoute }: { campaign:
     {open && sheet?.scope === 'cleric-1-cure-wounds-self-fixture' &&
       sheet.crafting?.options.some(option => option.product === inkCraftProduct) &&
       <InkMaterialControl key={"ink-material:" + campaign.id + ":" + actor} campaignId={campaign.id} actorId={actor} />}
-    {open && <SpectralPackControl key={"pack:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>}
-    {open && <DimensionDoorControl key={"dimension-door:" + campaign.id + ":" + actor} campaignId={campaign.id} actorId={actor} />}
     {open && <DispelDepictionControl key={"dispel-image:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>}
     {open && <ScriptReadControl key={"script-read:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>}
     {open && <SunburstOverlapControl key={"sunburst:"+campaign.id+actor} campaignId={campaign.id} actorId={actor}/>}

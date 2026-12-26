@@ -282,9 +282,10 @@ func (b *sceneBuilder) wallsBefore(key string) []SceneOption {
 	if key == blinkKey {
 		return nil
 	}
+	unseen := key == doorKey // It can end where the caster doesn't see.
 	var out []SceneOption
 	for _, m := range StoryMagicOn(b.pc.Stats, b.pc.CurrentLocationID, b.now) {
-		if facts := m.WallFacts(); m.Wall == nil || m.Wall.Open || m.Location != *b.pc.CurrentLocationID || facts.Opaque || facts.Rolls {
+		if facts := m.WallFacts(); m.Wall == nil || m.Wall.Open || m.Location != *b.pc.CurrentLocationID || facts.Opaque && !unseen || facts.Rolls {
 			continue
 		}
 		label := m.Contract().Label

@@ -121,11 +121,21 @@ func prepareAreaMove(ctx context.Context, database statedb.DBTX, campaign domain
 		case enc.Active().ID != pc.ID || enc.Budget.Moved == 0:
 			return "You can " + move.Does + " when you move on your turn: move first.", nil
 		case zone != nil && zone.PackMoved == enc.TurnKey():
-			return "You have already moved the pillar on this turn.", nil
+			return "You can " + move.Does + " only once on each of your turns.", nil
 		}
 	}
 	if move.Later && zone != nil && zone.Round == enc.Round && zone.Turn == enc.Turn {
 		return "You can " + move.Does + " on your later turns, not on the turn you cast the spell.", nil
+	}
+	pack := spell.ID == srd521.ConjureAnimalsSpell
+	if pack {
+		conditions, err := casterConditions(ctx, database, campaign, pc)
+		if err != nil {
+			return "", err
+		}
+		if conditions.Has(srd521.ConditionBlinded) {
+			return packUnseen, nil
+		}
 	}
 	moved, ok := readAreaMove(pc.Stats, pc.CurrentLocationID, enc, spell, cast)
 	if !ok {
@@ -141,6 +151,9 @@ func prepareAreaMove(ctx context.Context, database statedb.DBTX, campaign domain
 		// Whoever has made this save on this turn makes no other.
 		caught := move.Catches && !slices.Contains(before.Creatures, t.ID) && (zone == nil || zone.Saved[t.ID.String()] != enc.TurnKey())
 		if !caught && (moved.Rammed == nil || t.ID != *moved.Rammed) {
+			continue
+		}
+		if pack && zone != nil && (slices.Contains(zone.Spared, t.ID) || enc.IsAlly(t.ID) || enc.Unseen(t.ID)) {
 			continue
 		}
 		if t.Kind == "creature" {
@@ -165,6 +178,8 @@ func moveUnruled(spell string) string {
 		return "The GM has to say who is near the sphere once it has rolled."
 	case srd521.ConjureCelestialSpell:
 		return "The GM has to say who stands in the pillar once it has moved."
+	case srd521.ConjureAnimalsSpell:
+		return "The GM has to say who is near the pack once it has moved."
 	}
 	return "The GM has to say who stands in the beam once it has moved."
 }
@@ -178,6 +193,8 @@ func moveTarget(spell string) string {
 		return "The sphere, near: "
 	case srd521.ConjureCelestialSpell:
 		return "The pillar: "
+	case srd521.ConjureAnimalsSpell:
+		return "The pack, near: "
 	}
 	return "The beam: "
 }
@@ -192,6 +209,8 @@ func (p *CohortPlan) moveOption() string {
 		out = "Within 5 feet of the sphere then: "
 	case srd521.ConjureCelestialSpell:
 		out = "In the pillar then: "
+	case srd521.ConjureAnimalsSpell:
+		out = "Within 10 feet of the pack then: "
 	}
 	out += p.Area.Names() + "."
 	if len(p.Struck) == 0 {
@@ -206,6 +225,9 @@ func (p *CohortPlan) moveOption() string {
 	}
 	if p.Spell.ID == srd521.ConjureCelestialSpell {
 		return out + " It moves onto " + joinNames(names) + ". " + lightsText(p.Area.Ruling, p.Struck)
+	}
+	if p.Spell.ID == srd521.ConjureAnimalsSpell {
+		return out + " It comes near " + joinNames(names) + ", and each saves at once."
 	}
 	return out + " It moves onto " + joinNames(names) + ", and each saves at once."
 }
@@ -239,6 +261,10 @@ func (b *sceneBuilder) areaMove(spell srd521.CohortSpell) (*SceneForm, error) {
 		form.Title = "Who is in the pillar once it moves"
 		form.Help = "When you move on your turn, your pillar of light moves up to 30 feet, and a light shines at once on each creature that it moves onto. The pillar is a Cylinder with a 10-foot radius. Edda keeps no map, so say who stands in it then. The lights shine only on creatures that you can see, so leave out the others."
 		said = "The GM ruled on where your pillar of light can move to: "
+	case srd521.ConjureAnimalsSpell:
+		form.Title = "Who is near the spectral pack once it moves"
+		form.Help = "When you move on your turn, your spectral pack moves up to 30 feet to an unoccupied space that you can see. A creature that it comes within 10 feet of saves at once. Edda keeps no map, so say who is that near it then."
+		said = "The GM ruled on where your spectral pack can move to: "
 	default:
 		form.Title = "Who is in the beam once it moves"
 		form.Help = "Your Moonbeam moves up to 60 feet, and a creature that it moves onto saves at once. The beam is a Cylinder with a 5-foot radius. Edda keeps no map, so say who stands in it then."
@@ -255,6 +281,8 @@ func (b *sceneBuilder) areaMove(spell srd521.CohortSpell) (*SceneForm, error) {
 			form.Fields[i].Value = idStrings(now.Area.Bright)
 		case fieldDim:
 			form.Fields[i].Value = idStrings(now.Area.Dim)
+		case fieldBeside:
+			form.Fields[i].Value = []string{yesOr(now.Area.Beside)}
 		case fieldHealed:
 			if ok {
 				form.Fields[i].Value = idStrings(now.Area.Healed)
@@ -295,6 +323,8 @@ func (b *sceneBuilder) areaMove(spell srd521.CohortSpell) (*SceneForm, error) {
 		where := "in it"
 		if move.Rams {
 			where = "within 5 feet of it"
+		} else if spell.ID == srd521.ConjureAnimalsSpell {
+			where = "within 10 feet of it" + besideText(v.one(fieldBeside) == yes)
 		}
 		text := said + areaNames(there, v.ids(fieldInside), "stand") + " " + where + "."
 		if rammed != nil {

@@ -93,12 +93,17 @@ func (r *emanationRun) sceneLight(ctx context.Context, encounter *combat.Encount
 		if a.Player {
 			continue
 		}
-		if facts, ok := encounter.FactsOf(a.ID); ok && a.HP > 0 && a.Ally && facts.Summon != nil && facts.Summon.ChainForm && facts.Summon.Controls(caster.ID.String(), now) {
-			if monster, err := facts.Summon.Record(); err == nil && monster.Senses.Special["blindsight"] > 0 {
-				light.Blindsight[a.ID] = monster.Senses.Special["blindsight"]
+		var monster srd521.Monster
+		if facts, ok := encounter.FactsOf(a.ID); ok && a.HP > 0 && a.Ally && facts.Summon != nil {
+			own, err := facts.Summon.Record()
+			if err == nil {
+				monster = own
+			}
+			sees := facts.Summon.ChainForm && facts.Summon.Controls(caster.ID.String(), now) || facts.Summon.Draconic()
+			if feet := own.Senses.Special["blindsight"]; err == nil && sees && feet > 0 {
+				light.Blindsight[a.ID] = feet
 			}
 		}
-		var monster srd521.Monster
 		bandit, beast := encounter.FoeProfile(a.ID)
 		switch {
 		case bandit != nil:

@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "supported": 328,
+   "supported": 329,
    "unavailable": 0,
-   "partial": 11
+   "partial": 10
   },
   "mechanic_keys": {
    "unavailable": 0,
-   "supported": 1083,
-   "partial": 37
+   "supported": 1086,
+   "partial": 34
   }
  },
  "deduplication": {
@@ -890,7 +890,7 @@
      "internal/game/summons.go:prepareSummonCommand",
      "internal/engine/animate_objects.go:confirmAnimatedObjects",
      "internal/engine/animate_objects.go:settleFleeting",
-     "internal/combat/dragon.go:Encounter.JoinAlly",
+     "internal/combat/joining.go:Encounter.JoinAlly",
      "internal/db/campaign_time.go:SettleFleeting"
     ],
     "tests": [
@@ -1188,14 +1188,14 @@
    "evidence": {
     "code": [
      "internal/rules/srd521/arcane_sword.go:ArcaneSwordSpell",
-     "internal/game/arcane_sword.go:prepareArcaneSword"
+     "internal/game/list_spells.go:prepareStriker"
     ],
     "tests": [
      "internal/rules/srd521/knock_out_test.go:TestKnockOutOnSpellEntries"
     ],
     "integration": [
-     "internal/handlers/arcane_sword_integration_test.go:TestIntegrationArcaneSwordCreatedAttack",
-     "internal/handlers/arcane_sword_integration_test.go:TestIntegrationArcaneSword34RepeatedMove"
+     "internal/handlers/conjured_spirits_integration_test.go:TestIntegrationArcaneSword",
+     "internal/handlers/conjured_spirits_integration_test.go:TestIntegrationArcaneSwordOutsideAFight"
     ]
    },
    "status": "supported",
@@ -2509,15 +2509,23 @@
    "evidence": {
     "code": [
      "internal/rules/srd521/conjure_animals.go:ConjureAnimalsSpell",
-     "internal/game/conjure_animals.go:prepareConjureAnimals",
-     "internal/game/conjured.go:prepareConjured"
+     "internal/game/conjure_animals.go:PackStrengthCast",
+     "internal/game/conjure_animals.go:packArea",
+     "internal/game/conjure_animals.go:packDistance",
+     "internal/game/conjure_animals.go:AreaRuling.PackSteps",
+     "internal/game/conjured.go:prepareConjured",
+     "internal/game/moving_areas.go:prepareAreaMove",
+     "internal/engine/moving_areas.go:confirmAreaMove",
+     "internal/combat/encounter.go:Encounter.strays"
     ],
     "tests": [
-     "internal/game/conjured_test.go:TestPackMoveRuling"
+     "internal/rules/srd521/waiting_spells_test.go:TestSpectralPack",
+     "internal/combat/travel_test.go:TestSpectralPackCountsItsCastersSteps"
     ],
     "integration": [
-     "internal/handlers/conjure_animals_integration_test.go:TestIntegrationConjureAnimalsVerifiedStationaryPack",
-     "internal/handlers/conjured_areas_integration_test.go:TestIntegrationConjureAnimalsPackDamageAndMovement"
+     "internal/handlers/conjure_animals_integration_test.go:TestIntegrationConjureAnimalsInAFight",
+     "internal/handlers/conjure_animals_integration_test.go:TestIntegrationConjureAnimalsLendsStrength",
+     "internal/handlers/conjured_areas_integration_test.go:TestIntegrationConjureAnimalsPackDamage"
     ]
    },
    "status": "supported",
@@ -3447,16 +3455,16 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/dimension_door.go:DimensionDoorSpell",
-     "internal/game/dimension_door.go:prepareDimensionDoor",
-     "internal/rules/srd521/dimension_door.go:RollDoorCollision"
+     "internal/rules/srd521/travel_spells.go:DimensionDoorSpell",
+     "internal/game/travel_spells.go:prepareTrip",
+     "internal/rules/srd521/travel_spells.go:RollCollision"
     ],
     "tests": [
-     "internal/rules/srd521/dimension_door_test.go:TestDimensionDoorExactSurvey"
+     "internal/rules/srd521/travel_spells_test.go:TestTripsOfTheTravelSpells"
     ],
     "integration": [
-     "internal/handlers/dimension_door_integration_test.go:TestIntegrationDimensionDoorMappedCompanion",
-     "internal/handlers/dimension_door_collision_integration_test.go:TestIntegrationDimensionDoorCollisionProof"
+     "internal/handlers/dimension_door_integration_test.go:TestIntegrationDimensionDoor",
+     "internal/handlers/dimension_door_integration_test.go:TestIntegrationDimensionDoorInAFight"
     ]
    },
    "status": "supported",
@@ -10646,52 +10654,42 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/summon_dragon.go:SummonDragonSpell",
-     "internal/rules/srd521/summon_dragon.go:SummonDragonChoice",
-     "internal/game/summon_dragon.go:prepareSummonDragon"
+     "internal/rules/srd521/summon_dragon.go:NewDraconicSpirit",
+     "internal/rules/srd521/summon_dragon.go:Summon.Rends",
+     "internal/rules/srd521/summon_dragon.go:RollDraconicBreath",
+     "internal/rules/srd521/summon_dragon.go:DragonResistances",
+     "internal/game/summon_dragon.go:sceneBuilder.dragonSpace",
+     "internal/game/summon_dragon.go:prepareSummonDragon",
+     "internal/engine/summon_dragon.go:confirmSummonDragon",
+     "internal/engine/summon_dragon.go:keepDragonCompanion",
+     "internal/engine/summon_dragon.go:emanationRun.dragonBreath",
+     "internal/combat/closing.go:Encounter.Cone",
+     "internal/combat/closing.go:Encounter.CanNear",
+     "internal/combat/joining.go:Encounter.JoinAlly",
+     "internal/db/campaign_time.go:SettleFleeting"
     ],
     "tests": [
-     "internal/rules/srd521/summon_dragon_defense_test.go:TestSummonDragonChoiceBindsTwoIndependentTypes",
-     "internal/rules/srd521/summon_dragon_defense_test.go:TestDraconicManifestHasItsStatBlockDefenses"
+     "internal/rules/srd521/summon_dragon_test.go:TestDraconicSpiritStatBlock",
+     "internal/rules/srd521/summon_dragon_test.go:TestDraconicSpiritRefusesBadBonds",
+     "internal/rules/srd521/summon_dragon_test.go:TestDraconicSpiritAttacks",
+     "internal/rules/srd521/summon_dragon_test.go:TestSummonDragonChoices",
+     "internal/rules/srd521/summon_dragon_test.go:TestDragonResistances",
+     "internal/combat/summon_dragon_test.go:TestDraconicSpiritGoesToAFoe",
+     "internal/combat/summon_dragon_test.go:TestDraconicSpiritCone"
     ],
     "integration": [
-     "internal/handlers/summon_dragon_integration_test.go:TestIntegrationSummonDragonManifestation"
+     "internal/handlers/summon_dragon_integration_test.go:TestIntegrationSummonDragonInTheStory",
+     "internal/handlers/summon_dragon_integration_test.go:TestIntegrationDraconicSpiritFights",
+     "internal/handlers/summon_dragon_integration_test.go:TestIntegrationDraconicSpiritBreathesOnSeveralFoes",
+     "internal/handlers/summon_dragon_integration_test.go:TestIntegrationDraconicSpiritBreathesFromAfar",
+     "internal/handlers/summon_dragon_integration_test.go:TestIntegrationDraconicSpiritFalls",
+     "internal/handlers/summon_dragon_integration_test.go:TestIntegrationDraconicSpiritIsStruck",
+     "internal/handlers/dragon_companion_integration_test.go:TestIntegrationDragonCompanion",
+     "internal/handlers/dragon_companion_integration_test.go:TestIntegrationDragonCompanionRestAndConcentration",
+     "internal/handlers/dragon_companion_integration_test.go:TestIntegrationSummonDragonMetamagic"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Summon Dragon cannot be cast during an encounter yet."
-   ],
-   "owners": [
-    {
-     "issue": 1437,
-     "tracker": 2151
-    },
-    {
-     "issue": 1438,
-     "tracker": 2151
-    },
-    {
-     "issue": 1439,
-     "tracker": 2151
-    },
-    {
-     "issue": 1440,
-     "tracker": 2151
-    },
-    {
-     "issue": 1441,
-     "tracker": 2151
-    },
-    {
-     "issue": 1442,
-     "tracker": 2151
-    },
-    {
-     "issue": 1443,
-     "tracker": 2151
-    }
-   ],
+   "status": "supported",
    "source_page": 166
   },
   {
@@ -13660,13 +13658,6 @@
    ],
    "owners": [
     1880,
-    1437,
-    1438,
-    1439,
-    1440,
-    1441,
-    1442,
-    1443,
     1429,
     1430
    ]
@@ -13869,14 +13860,7 @@
    "owners": [
     949,
     1594,
-    1080,
-    1437,
-    1438,
-    1439,
-    1440,
-    1441,
-    1442,
-    1443
+    1080
    ]
   },
   "condition.antipathy-frightened-flee": {
@@ -19322,19 +19306,11 @@
    "owners": []
   },
   "scaling.stat-block-by-slot": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "summon-dragon"
    ],
-   "owners": [
-    1437,
-    1438,
-    1439,
-    1440,
-    1441,
-    1442,
-    1443
-   ]
+   "owners": []
   },
   "scaling.stat-block-spell-level": {
    "status": "supported",
@@ -19665,19 +19641,11 @@
    "owners": []
   },
   "stat-block.draconic-spirit": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "summon-dragon"
    ],
-   "owners": [
-    1437,
-    1438,
-    1439,
-    1440,
-    1441,
-    1442,
-    1443
-   ]
+   "owners": []
   },
   "stat-block.otherworldly-steed": {
    "status": "supported",
@@ -19878,19 +19846,11 @@
    "owners": []
   },
   "summon.summon-dragon": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "summon-dragon"
    ],
-   "owners": [
-    1437,
-    1438,
-    1439,
-    1440,
-    1441,
-    1442,
-    1443
-   ]
+   "owners": []
   },
   "summon.unseen-servant": {
    "status": "supported",

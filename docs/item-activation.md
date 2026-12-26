@@ -344,7 +344,7 @@ pp. 205–206 and 215–251). The rules are the table `spellItems` in
 | Medallion of Thoughts | yes | Detect Thoughts for 1 charge | 13 |
 | Ring of Animal Influence | no | Animal Friendship, Fear (Beasts only) or Speak with Animals for 1 charge | 13 |
 | Chime of Opening | no | Knock, 10 times in all | |
-| Cape of the Mountebank | no | Dimension Door, once until the next dawn | |
+| Cape of the Mountebank | no | [Dimension Door](spell-cohort.md#travel-spells), once until the next dawn | |
 | Circlet of Blasting | no | Scorching Ray, +5 to hit, once until the next dawn | |
 | Helm of Telepathy | yes | Detect Thoughts and Suggestion, each once until the next dawn | 13 for Suggestion |
 | Helm of Teleportation | yes | [Teleport](spell-cohort.md#travel-spells) for 1 charge | |

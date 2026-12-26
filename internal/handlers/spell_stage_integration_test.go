@@ -93,9 +93,6 @@ func stagedSpells() map[string]spellStage {
 		srd521.SilentImageSpell: {"silent-image", 1, func(f *featureTable) {
 			f.must(f.featureEngine().SetSilentImageRuling(f.t.Context(), f.campaign, testUserID, f.actor, f.stageImage(srd521.SilentImageSpell)))
 		}},
-		srd521.ConjureAnimalsSpell: {"conjure-animals", 3, func(f *featureTable) {
-			f.must(f.featureEngine().DeclareSpectralPack(f.t.Context(), f.campaign, testUserID, game.PackRuling{Actor: f.actor, Scene: f.location(), Revision: f.rulingScene().SpectralPackRevision, Distance: feet(5), Unoccupied: &yes, Visible: &yes, Clear: &yes, Form: "birds"}))
-		}},
 		srd521.SendingSpell: {"sending", 3, func(f *featureTable) {
 			f.spellRuled(f.target)
 			e := f.featureEngine()
@@ -106,10 +103,9 @@ func stagedSpells() map[string]spellStage {
 			f.must(f.featureEngine().SetMajorImageRuling(f.t.Context(), f.campaign, testUserID, f.actor, f.stageImage("")))
 		}},
 		srd521.DimensionDoorSpell: {"dimension-door", 4, func(f *featureTable) {
-			_, pc, err := game.ReadActionSnapshot(f.t.Context(), testPool, f.campaign, f.actor, testUserID, false)
-			f.must(err)
-			_, err = f.featureEngine().DeclareDimensionDoor(f.t.Context(), f.campaign, testUserID, srd521.DimensionDoorRuling{Actor: f.actor, Origin: f.location(), Arrival: f.place("Mapped point", "room"), Revision: game.DoorPose(pc), Mode: "mapped", Offset: &srd521.DoorVector{0, 0, -200}, Free: &yes})
-			f.must(err)
+			mill := f.place("The mill", "building")
+			s := sceneTable{ruledTable: ruledTable{f}}
+			f.must(s.answer(s.form(game.SceneSubject{Spell: srd521.DimensionDoorSpell, SlotLevel: 4}), game.SceneAnswers{"to": {mill.String()}, "what": {"The loft"}, "possible": {"yes"}, "blocked": {"no"}}))
 		}},
 		srd521.SeemingSpell: {"seeming", 5, func(f *featureTable) {
 			d := disguise
@@ -123,14 +119,13 @@ func stagedSpells() map[string]spellStage {
 			f.must(e.SetCircleTeleport(f.t.Context(), f.campaign, testUserID, f.actor, srd521.CircleRuling{Placement: &srd521.CirclePlacement{Scene: f.location(), Plane: "material", Distance: 10, Radius: 5, Ground: true, Destination: north}}))
 		}},
 		srd521.SummonDragonSpell: {"summon-dragon:cold-fire", 5, func(f *featureTable) {
-			f.must(f.featureEngine().SetSummonDragonPlacement(f.t.Context(), f.campaign, testUserID, f.actor, srd521.DragonPlacement{SceneCube: srd521.SceneCube{Location: f.location(), Point: uuid.New(), Corner: []int{5, 10, 15}, Side: 10}, Distance: feet(60), ClearPath: &yes, Visible: &yes, Unoccupied: &yes}))
+			f.dragonSpace(60)
 		}},
 		srd521.ArcaneEyeSpell: {"arcane-eye", 4, func(f *featureTable) {
 			f.must(f.featureEngine().SetArcaneEyeRuling(f.t.Context(), f.campaign, testUserID, f.actor, srd521.ArcaneEyeRuling{Location: f.location(), DistanceFeet: feet(30), SightFeet: feet(30), Visible: true, Light: "dark", Obscurement: "none", Observation: "a sealed vault"}))
 		}},
 		srd521.ArcaneSwordSpell: {"arcane-sword", 7, func(f *featureTable) {
 			f.spellRuled(f.target)
-			f.must(f.featureEngine().SetArcaneSwordRuling(f.t.Context(), f.campaign, testUserID, f.actor, srd521.ArcaneSwordPoint{Scene: f.location(), Point: uuid.New(), Target: f.target, OriginDistance: feet(90), ClearOrigin: &yes, TargetDistance: feet(5), Cover: "none"}))
 		}},
 		srd521.ClairvoyanceSpell: {"clairvoyance:seeing", 3, func(f *featureTable) {
 			f.must(f.featureEngine().SetClairvoyanceRuling(f.t.Context(), f.campaign, testUserID, f.actor, srd521.ClairvoyanceRuling{Profile: "clairvoyance-location-v1", CasterLocation: f.location(), Destination: f.place("Known distant grove", "room"), DistanceFeet: feet(5280), Familiarity: "visited"}))

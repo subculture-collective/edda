@@ -55,7 +55,7 @@ func TestKnockOutOnSpellEntries(t *testing.T) {
 		{VampiricTouchSpell, "", ""},
 		{VampiricTouchSpell, CohortRepeat, ""},
 		{ArcaneSwordSpell, "", ""},
-		{ArcaneSwordSpell, ArcaneSwordRepeat, ""},
+		{ArcaneSwordSpell, CohortRepeat, ""},
 		{ArcaneHandSpell, HandFist, ""},
 		{ArcaneHandSpell, HandAgain + HandFist, ""},
 		{ArcaneHandSpell, HandGrasp, KnockOutNoAttackReason},

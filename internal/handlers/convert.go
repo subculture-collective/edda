@@ -60,9 +60,6 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	delete(stats, game.BullseyeKey)
 	delete(stats, "srd521_resourceful_recipient")
 	delete(stats, game.BurningHazardKey)
-	delete(stats, game.PackMarkKey)
-	delete(stats, game.PackRangeKey)
-	delete(stats, game.PackPlacementKey)
 	delete(stats, "srd521_flaming_sphere_ruling")
 	delete(stats, "srd521_flaming_sphere")
 	delete(stats, game.SuffocationKey)
@@ -97,10 +94,10 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	delete(stats, srd521.GlibnessWindowKey)
 	delete(stats, srd521.InstantSummonsRulingKey)
 	delete(stats, srd521.SummonsWhereKey)
-	delete(stats, srd521.DimensionDoorOfferKey)
-	delete(stats, srd521.DimensionDoorConsentKey)
-	delete(stats, srd521.ArcaneSwordDraftKey)
-	delete(stats, srd521.ArcaneSwordStateKey)
+	// The storyteller's answer can say that the destination is false or taken.
+	delete(stats, game.TravelKey)
+	delete(stats, "srd521_dimension_door_offer")
+	delete(stats, "srd521_dimension_door_consent")
 	delete(stats, srd521.TerrainDiscoveryRulingKey)
 	delete(stats, srd521.TerrainDiscernedKey)
 	delete(stats, game.GazeRulingKey)
@@ -108,9 +105,7 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	delete(stats, srd521.HallucinatoryPlacementKey)
 	delete(stats, srd521.HallucinatoryMarksKey)
 	delete(stats, srd521.HallucinatoryWitnessKey)
-	delete(stats, srd521.SummonDragonPlacementKey)
 	delete(stats, srd521.DragonCompanionsKey)
-	delete(stats, game.DragonSceneKey)
 	delete(stats, game.VioletDestinationKey)
 	delete(stats, "srd521_prismatic_indigo")
 	delete(stats, "srd521_fly_landing")
@@ -269,7 +264,6 @@ func npcToResponse(n statedb.Npc) api.NPCResponse {
 	// What a Sprite learned with Heart Sight is the Sprite's knowledge.
 	delete(properties, srd521.HeartSightKey)
 	delete(properties, game.GlassBottleKey)
-	delete(properties, srd521.SummonDragonNPCKey)
 	if target, ok := properties["srd521_target"].(map[string]any); ok {
 		delete(target, "eyebite_flight_route")
 	}
@@ -797,15 +791,8 @@ func appendHeroicRallyEvent(out []api.ResolutionEvent, r *srd521.HeroicRallyRece
 // concentration_after_attack lists its saves after all the attacks.
 func appendEncounterEvents(out []api.ResolutionEvent, raw json.RawMessage) []api.ResolutionEvent {
 	var result struct {
-		NPCReceipts  []*srd521.AttackReceipt         `json:"npc_receipts"`
-		DragonBreath []*srd521.DraconicBreathReceipt `json:"dragon_breath"`
-		DragonTurn   *struct {
-			Encounter uuid.UUID `json:"encounter_id"`
-			Round     int       `json:"round"`
-			Actor     uuid.UUID `json:"actor_id"`
-			Spirit    uuid.UUID `json:"spirit_id"`
-		} `json:"dragon_turn"`
-		Effects []*srd521.EffectReceipt `json:"concentration_receipts"`
+		NPCReceipts []*srd521.AttackReceipt `json:"npc_receipts"`
+		Effects     []*srd521.EffectReceipt `json:"concentration_receipts"`
 		// AfterAttack numbers, from 1, the attack that caused each save.
 		AfterAttack []int `json:"concentration_after_attack"`
 		// A player turn that starts at 0 HP: the repair of a missing
@@ -826,15 +813,8 @@ func appendEncounterEvents(out []api.ResolutionEvent, raw json.RawMessage) []api
 	out = appendSpeedEvents(out, result.Speeds)
 	saved := 0
 	for i, receipt := range result.NPCReceipts {
-		if receipt != nil && receipt.RulesVersion == "srd-5.2.1" && (receipt.Weapon == "Unarmed Strike" || receipt.Weapon == "Scimitar" || receipt.Weapon == "Light Crossbow" || receipt.Weapon == "Bite" || receipt.Weapon == "Claw" || receipt.Weapon == "Draconic Spirit Rend") {
+		if receipt != nil && receipt.RulesVersion == "srd-5.2.1" && (receipt.Weapon == "Unarmed Strike" || receipt.Weapon == "Scimitar" || receipt.Weapon == "Light Crossbow" || receipt.Weapon == "Bite" || receipt.Weapon == "Claw") {
 			out = append(out, api.ResolutionEvent{Type: "srd_attack", Label: "NPC " + receipt.Weapon, Outcome: receipt.Outcome, Details: map[string]any{"receipt": receipt}})
-		}
-		if receipt != nil && receipt.Weapon == "Draconic Spirit Rend" && (i+1 == len(result.NPCReceipts) || result.NPCReceipts[i+1] == nil || result.NPCReceipts[i+1].Weapon != "Draconic Spirit Rend") {
-			for _, breath := range result.DragonBreath {
-				if breath != nil && breath.RulesVersion == "srd-5.2.1" && srd521.DraconicSpiritDamageType(breath.DamageType) {
-					out = append(out, api.ResolutionEvent{Type: "srd_dragon_breath", Label: "Draconic Spirit Breath Weapon", Outcome: fmt.Sprintf("%s takes %d %s damage", breath.Creature, breath.Damage, breath.DamageType), Details: map[string]any{"receipt": breath}})
-				}
-			}
 		}
 		for saved < min(len(result.AfterAttack), len(result.Effects)) && result.AfterAttack[saved] == i+1 {
 			out = appendEffectEvents(out, result.Effects[saved])
@@ -845,9 +825,6 @@ func appendEncounterEvents(out []api.ResolutionEvent, raw json.RawMessage) []api
 	out = appendDelayedEvents(out, result.Delayed)
 	out = appendHeroicRallyEvent(out, result.Rally)
 	out = appendZeroHPEvents(out, result.Repair, result.DeathSave)
-	if turn := result.DragonTurn; turn != nil && turn.Encounter != uuid.Nil && turn.Round > 0 && turn.Spirit != uuid.Nil && turn.Actor != uuid.Nil {
-		out = append(out, api.ResolutionEvent{Type: "srd_dragon_turn", Label: "Draconic Spirit", Outcome: fmt.Sprintf("Round %d", turn.Round), Details: map[string]any{"dragon_turn": turn}})
-	}
 	return appendEffectEvents(out, result.Effects[saved:]...)
 }
 

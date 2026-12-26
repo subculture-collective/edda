@@ -67,6 +67,9 @@ func reach(a *EncounterActor) int {
 	if a.Foe != nil && a.Foe.Summon != nil && a.Foe.Summon.Insect() {
 		return srd521.InsectJabFeet
 	}
+	if a.Foe != nil && a.Foe.Summon != nil && a.Foe.Summon.Draconic() {
+		return srd521.DraconicRendFeet
+	}
 	return 5
 }
 
@@ -122,7 +125,7 @@ func (e *Encounter) way(a *EncounterActor, foe EncounterActor) int {
 // a foe beside its caster while the caster is Incapacitated. It is nil without one.
 func (e *Encounter) Quarry(ally uuid.UUID) (*EncounterActor, int) {
 	a := e.actor(ally)
-	if a == nil || !a.Ally || a.Foe == nil || a.Foe.Space == nil || a.IsDragonSpirit() || a.Foe.Horse != nil || e.Mount != nil && e.Mount.Horse == ally {
+	if a == nil || !a.Ally || a.Foe == nil || a.Foe.Space == nil || a.Foe.Horse != nil || e.Mount != nil && e.Mount.Horse == ally {
 		return nil, 0
 	}
 	guards := a.IsSteed() && e.player().IsIncapacitated()
@@ -146,6 +149,46 @@ func (e *Encounter) Quarry(ally uuid.UUID) (*EncounterActor, int) {
 func (e *Encounter) CanReach(ally uuid.UUID) bool {
 	foe, feet := e.Quarry(ally)
 	return foe != nil && feet <= actorSpeed(*e.actor(ally))
+}
+
+// CanNear reports an ally that can have its quarry within feet of it in one turn without the
+// Dash action.
+func (e *Encounter) CanNear(ally uuid.UUID, feet int) bool {
+	foe, away := e.Quarry(ally)
+	return foe != nil && away-(feet-reach(e.actor(ally))) <= actorSpeed(*e.actor(ally))
+}
+
+// Cone is every foe in a Cone of this many feet that ally aims. On the line that a fight is
+// played on, a Cone covers one side of the ally: the one with more foes that it sees, or else
+// the one away from the player. The ally aims past the player and everyone who fights beside
+// them.
+func (e *Encounter) Cone(ally uuid.UUID, feet int) []uuid.UUID {
+	from := e.GroundTo(ally)
+	var sides [2][]uuid.UUID
+	var seen [2]int
+	for i := range e.Actors {
+		a := &e.Actors[i]
+		if a.Player || a.Ally || !e.standing(a.ID) || e.Away(a.ID) || !e.InReach(ally, a.ID, feet) {
+			continue
+		}
+		at, sees := e.GroundTo(a.ID), e.CanSee(ally, a.ID)
+		for side, in := range []bool{at >= from, at <= from} {
+			if in {
+				sides[side] = append(sides[side], a.ID)
+			}
+			if in && sees {
+				seen[side]++
+			}
+		}
+	}
+	side := 0
+	if seen[1] > seen[0] {
+		side = 1
+	}
+	if seen[side] == 0 {
+		return nil
+	}
+	return sides[side]
 }
 
 // Closing is how an ally's way to its quarry went.

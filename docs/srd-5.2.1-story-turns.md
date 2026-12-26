@@ -299,9 +299,9 @@ the illusion stays wise to it. The rules are in
 
 ## Spells that take you to another place
 
-Teleport, Plane Shift, Transport via Plants, Word of Recall, Tree Stride and Gate work
-on the sheet too, in and out of a fight. Teleportation Circle takes a minute, so it
-works only outside a fight.
+Teleport, Dimension Door, Plane Shift, Transport via Plants, Word of Recall, Tree Stride
+and Gate work on the sheet too, in and out of a fight. Teleportation Circle takes a
+minute, so it works only outside a fight.
 
 1. Choose the spell. Pick a place from the story as the destination, or choose
    **Another place** and describe it. Then pick who comes along.
@@ -316,6 +316,11 @@ works only outside a fight.
 
 - **Teleport** can go wrong. A mishap hurts everyone and rolls again; other rolls end at
   a place like the one you meant, or miles away from it.
+- **Dimension Door** goes to an exact spot up to 500 feet away: one you see, one you can
+  picture, or one you describe, such as "200 feet straight down". Pick **Another spot in
+  this place** to stay where the scene is; in a fight you then keep fighting from there.
+  One willing creature beside you can come along. If the spot turns out to be taken, you
+  both take damage and go nowhere.
 - **Plane Shift** needs a forked metal rod worth 250+ GP. The first casting attunes a new
   rod to the plane you go to, and it takes you only there afterwards.
 - **Transport via Plants** opens a way for one minute. Step through it from the sheet.
@@ -834,15 +839,16 @@ The rules are in the spell notes for
 
 ## Areas that you move, and a globe that you keep
 
-You can roll a Flaming Sphere, move a Moonbeam or the pillar of a Conjure Celestial, and turn a Gust
-of Wind after the cast.
+You can roll a Flaming Sphere, move a Moonbeam, the pillar of a Conjure Celestial or the pack of a
+Conjure Animals, and turn a Gust of Wind after the cast.
 
 1. Choose the spell's second entry in the action list, such as rolling the sphere.
 2. Say who is where it goes, and **ask the storyteller**.
-3. Confirm the move. It takes the Bonus Action or the action that the preview names. The pillar
-   takes neither, but in a fight you can move it only on a turn on which you moved.
+3. Confirm the move. It takes the Bonus Action or the action that the preview names. The pillar and
+   the pack take neither, but in a fight you can move them only on a turn on which you moved.
 
-For the pillar you also say whom its light heals. It burns the others.
+For the pillar you also say whom its light heals. It burns the others. For the pack you also say
+whether you stand beside it: that gives you Advantage on Strength saving throws until you move.
 
 Freezing Sphere can wait in your hand. Choose to hold the globe when you cast it. Your sheet
 then lists what you can do with it: throw it, hand it over, set it down or take it back.

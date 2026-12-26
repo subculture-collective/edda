@@ -66,6 +66,8 @@ func OwnedComponentOf(spell string) (OwnedComponent, bool) {
 		return OwnedComponent{BlackPearlPowderID, BlackPearlPowderMinGP, "powder of crushed black pearl"}, true
 	case ChromaticOrbSpell:
 		return OwnedComponent{RevivifyDiamondID, ChromaticDiamondMinGP, "a diamond"}, true
+	case ArcaneSwordSpell:
+		return OwnedComponent{ArcaneSwordFocusID, ArcaneSwordFocusGP, "a miniature sword"}, true
 	}
 	return OwnedComponent{}, false
 }

@@ -245,7 +245,6 @@ var areaSpells = map[string]AreaSpell{
 	SilenceSpell:       {Shape: "sphere", SizeFeet: 20},
 	AlarmSpell:         {Shape: "cube", SizeFeet: 20, UpTo: true},
 	// The conjured areas force their saves later, from their zone.
-	ConjureAnimalsSpell:        {Shape: "emanation", SizeFeet: 10, Ability: "dexterity", Damage: []DamageDice{{"slashing", 3, 10}}},
 	ConjureWoodlandBeingsSpell: {Shape: "emanation", SizeFeet: 10, FromCaster: true, Ability: "wisdom", Damage: []DamageDice{{"force", 5, 8}}, HalfOnSave: true},
 	// Wind Wall's length is up to 50 feet; its damage is rolled once, when it
 	// appears. The ruling must state a continuous path along the ground.
@@ -340,7 +339,6 @@ type ZoneRule struct {
 
 var zoneRules = map[string]ZoneRule{
 	GuardianOfFaithSpell:       {Triggers: []string{ZoneEnters, ZoneTurnStart}},
-	ConjureAnimalsSpell:        {Triggers: []string{ZoneEnters, ZoneTurnEnd}, Damage: true},
 	ConjureWoodlandBeingsSpell: {Triggers: []string{ZoneEnters, ZoneTurnEnd}, Damage: true},
 	InsectPlagueSpell:          {Obscurement: ObscurementLight, Difficult: true, Triggers: []string{ZoneEnters, ZoneTurnEnd}, Damage: true},
 	SleetStormSpell:            {Obscurement: ObscurementHeavy, Difficult: true, Triggers: []string{ZoneEnters, ZoneTurnStart}},

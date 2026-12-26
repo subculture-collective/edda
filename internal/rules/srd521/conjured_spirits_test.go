@@ -25,7 +25,11 @@ func TestConjuredSpiritContracts(t *testing.T) {
 	if fey.CastingFor(CohortRepeat) != CastingBonusAction || !IsRepeatSpell(ConjureFeySpell) || !UsedLater(ConjureFeySpell) || !UsedLater(HeatMetalSpell) || UsedLater(SpiritualWeaponSpell) {
 		t.Errorf("the spirit's later attack takes %q", fey.CastingFor(CohortRepeat))
 	}
-	for id, want := range map[string]ConjuredStriker{SpiritualWeaponSpell: {"weapon", "moves", 20}, ConjureFeySpell: {"spirit", "teleports", 30}} {
+	sword, _ := CohortSpellByID(ArcaneSwordSpell)
+	if sword.CastingFor(CohortRepeat) != CastingBonusAction || !IsRepeatSpell(ArcaneSwordSpell) || !UsedLater(ArcaneSwordSpell) || sword.RangeFeet != 90 || sword.Concentration != 60 {
+		t.Errorf("%+v", sword)
+	}
+	for id, want := range map[string]ConjuredStriker{SpiritualWeaponSpell: {"weapon", "moves", 20}, ConjureFeySpell: {"spirit", "teleports", 30}, ArcaneSwordSpell: {"sword", "moves", 30}} {
 		if got, ok := StrikerOf(id); !ok || got != want {
 			t.Errorf("%s: %+v", id, got)
 		}

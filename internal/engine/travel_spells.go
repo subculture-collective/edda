@@ -29,8 +29,10 @@ type traveller struct {
 	plan      *game.TripPlan
 	encounter *combat.Encounter
 	action    uuid.UUID
-	receipt   *srd521.CohortCastReceipt
-	dice      srd521.Dice
+	// landing is where a Dimension Door ends in the fight.
+	landing *game.Teleport
+	receipt *srd521.CohortCastReceipt
+	dice    srd521.Dice
 }
 
 func (t *traveller) result(id uuid.UUID, target, outcome string) *srd521.CohortResult {
@@ -157,6 +159,9 @@ func (t *traveller) caged() (bool, error) {
 
 // confirm casts a spell that takes the caster to its destination.
 func (t *traveller) confirm() error {
+	if t.plan.Trip.Exact {
+		return t.door()
+	}
 	if !t.plan.Trip.Object {
 		if stays, err := t.caged(); err != nil || stays {
 			return err
@@ -182,6 +187,58 @@ func (t *traveller) confirm() error {
 	return t.arrive(to, how)
 }
 
+// door takes everyone to the exact spot of a Dimension Door. When it is taken, they are
+// hurt and stay.
+func (t *traveller) door() error {
+	if t.plan.Ruling == nil {
+		return ErrActionRefresh
+	}
+	fight := t.plan.Here && t.encounter != nil && t.encounter.Status == "active"
+	if !fight {
+		if stays, err := t.caged(); err != nil || stays {
+			return err
+		}
+	} else if stays, err := leaveCage(t.ctx, t.tx, t.campaign, t.pc.ID, t.encounter, t.landing, t.dice); err != nil || stays != "" {
+		if stays != "" {
+			t.result(uuid.Nil, t.spell.Label, stays)
+		}
+		return err
+	}
+	spot := "“" + t.plan.Ruling.What + "”. "
+	if t.plan.Ruling.Blocked {
+		t.result(uuid.Nil, t.spell.Label, spot+"The space there is taken, so the teleportation fails and hurts. Everybody stays")
+		return t.hurt(srd521.RollCollision)
+	}
+	to, err := t.destination()
+	if err != nil {
+		return err
+	}
+	if !t.plan.Here {
+		return t.arrive(to, spot+"You are at once at ")
+	}
+	outcome := spot + "You are there at once"
+	if with := t.company(); with != "" {
+		outcome += ", with " + with + " beside you"
+	}
+	if fight {
+		text, err := land(t.ctx, t.tx, t.campaign, t.pc, t.encounter, t.landing, t.plan.Who)
+		if err != nil {
+			return err
+		}
+		outcome += "; " + text
+	} else {
+		gone := []uuid.UUID{t.pc.ID}
+		for _, c := range t.plan.Who {
+			gone = append(gone, c.ID)
+		}
+		if err := game.LeaveWalls(t.ctx, t.tx, t.campaign, gone...); err != nil {
+			return err
+		}
+	}
+	t.result(uuid.Nil, t.spell.Label, outcome)
+	return nil
+}
+
 // teleport rolls on the Teleportation Outcome table, as often as a mishap makes
 // it, and takes everyone, or the object, where that says.
 func (t *traveller) teleport() error {
@@ -202,7 +259,7 @@ func (t *traveller) teleport() error {
 			break
 		}
 		t.result(uuid.Nil, "Teleportation Outcome", fmt.Sprintf("d100 %d: a mishap. The journey hurts, and the table is rolled again", roll.D100))
-		if err := t.mishap(); err != nil {
+		if err := t.hurt(srd521.RollMishap); err != nil {
 			return err
 		}
 	}
@@ -260,11 +317,11 @@ func (t *traveller) send(rolled, outcome string) error {
 	return nil
 }
 
-// mishap deals each traveller, or the object, 3d10 Force damage of its own.
-func (t *traveller) mishap() error {
-	source := fmt.Sprintf("teleport-%s-%d", t.action, len(t.receipt.Results))
+// hurt deals each traveller, or the object, Force damage of its own.
+func (t *traveller) hurt(roll func(srd521.Dice) ([]int, int, error)) error {
+	source := fmt.Sprintf("%s-%s-%d", t.spell.ID, t.action, len(t.receipt.Results))
 	hurt := func(id uuid.UUID, name string, character, recorded bool) error {
-		dice, total, err := srd521.RollMishap(t.dice)
+		dice, total, err := roll(t.dice)
 		if err != nil {
 			return err
 		}
@@ -285,6 +342,14 @@ func (t *traveller) mishap() error {
 	}
 	if err := hurt(t.pc.ID, t.pc.Name, true, true); err != nil {
 		return err
+	}
+	// The damage can break the caster's Concentration.
+	var kept []byte
+	if err := t.tx.QueryRow(t.ctx, `SELECT stats#>'{srd521,casting,concentration}' FROM player_characters WHERE id=$1 AND campaign_id=$2`, t.pc.ID, t.campaign).Scan(&kept); err != nil {
+		return fmt.Errorf("read the caster's concentration: %w", err)
+	}
+	if len(kept) == 0 || string(kept) == "null" {
+		t.receipt.After = nil
 	}
 	for _, c := range t.plan.Who {
 		if err := hurt(c.ID, c.Name, c.Party, c.Recorded); err != nil {

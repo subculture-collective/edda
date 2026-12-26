@@ -50,7 +50,7 @@ func scrollTable(t *testing.T, class string, fight bool) sceneTable {
 		die = 4
 	}
 	s := newSceneTable(t, class, die, fight, map[string]int{"near": 5, "far": 20})
-	for id, gp := range map[string]int{srd521.RevivifyDiamondID: 25000, srd521.BindingJewelID: 1000, srd521.HolyWaterID: 25, srd521.RestorationDustID: 1000, srd521.SilverRodID: 10, srd521.RubyDustID: 1500, srd521.SilverPowderID: 100, srd521.HeroesFeastBowl: 1000, srd521.MushroomPowderID: 25, srd521.HolyAuraReliquary: 1000, srd521.BlackPearlPowderID: 500, srd521.GoldDustID: 25, srd521.GemDustID: 5000, srd521.MiniatureDoorID: 15, srd521.AgateID: 1000, srd521.DivinationToolsID: 100, srd521.RareChestID: 5000, srd521.ChestReplicaID: 50, srd521.ForkedRodID: 250, srd521.SelfStatuetteID: 1500, srd521.SealableVesselID: 2000, srd521.JadeCircletID: srd521.JadeCircletMinGP, srd521.RareOilsID: srd521.RareOilsMinGP, srd521.IncenseID: srd521.HallowIncenseMinGP, srd521.IdentifyPearlID: srd521.IdentifyPearlGP, srd521.SoulGemID: srd521.SoulGemMinGP, srd521.JacinthID: srd521.JacinthMinGP, srd521.SilverBarID: srd521.SilverBarMinGP, "ink": 10, srd521.MagicMouthJadeID: srd521.ProgrammedIllusionJadeGP, srd521.ClairvoyanceEyeID: srd521.ClairvoyanceFocusGP, srd521.ClairvoyanceHornID: srd521.ClairvoyanceFocusGP} {
+	for id, gp := range map[string]int{srd521.RevivifyDiamondID: 25000, srd521.BindingJewelID: 1000, srd521.HolyWaterID: 25, srd521.RestorationDustID: 1000, srd521.SilverRodID: 10, srd521.RubyDustID: 1500, srd521.SilverPowderID: 100, srd521.HeroesFeastBowl: 1000, srd521.MushroomPowderID: 25, srd521.HolyAuraReliquary: 1000, srd521.BlackPearlPowderID: 500, srd521.GoldDustID: 25, srd521.GemDustID: 5000, srd521.MiniatureDoorID: 15, srd521.AgateID: 1000, srd521.DivinationToolsID: 100, srd521.RareChestID: 5000, srd521.ChestReplicaID: 50, srd521.ForkedRodID: 250, srd521.SelfStatuetteID: 1500, srd521.SealableVesselID: 2000, srd521.JadeCircletID: srd521.JadeCircletMinGP, srd521.RareOilsID: srd521.RareOilsMinGP, srd521.IncenseID: srd521.HallowIncenseMinGP, srd521.IdentifyPearlID: srd521.IdentifyPearlGP, srd521.SoulGemID: srd521.SoulGemMinGP, srd521.JacinthID: srd521.JacinthMinGP, srd521.SilverBarID: srd521.SilverBarMinGP, "ink": 10, srd521.MagicMouthJadeID: srd521.ProgrammedIllusionJadeGP, srd521.ClairvoyanceEyeID: srd521.ClairvoyanceFocusGP, srd521.ClairvoyanceHornID: srd521.ClairvoyanceFocusGP, srd521.ArcaneSwordFocusID: srd521.ArcaneSwordFocusGP} {
 		s.component(id, gp)
 	}
 	for range srd521.IvoryStripCount {
@@ -624,11 +624,9 @@ func TestIntegrationSpellScrollsUseGMRulings(t *testing.T) {
 	for id, stage := range stagedSpells() {
 		t.Run(id, func(t *testing.T) {
 			f := newWizardCastTable(t)
-			for _, other := range []struct{ spell, class string }{{srd521.ConjureAnimalsSpell, "druid"}, {srd521.DancingLightsSpell, "bard"}} {
-				if id == other.spell {
-					f = newResourceTable(t, other.class, 11, 10)
-					f.hold(other.class, 11)
-				}
+			if id == srd521.DancingLightsSpell {
+				f = newResourceTable(t, "bard", 11, 10)
+				f.hold("bard", 11)
 			}
 			listed := func() []srd521.SpellChoice {
 				// The sheet route shows the last character made, which can be a witness.

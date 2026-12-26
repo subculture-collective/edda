@@ -24,6 +24,13 @@ type DragonCast struct {
 	Resistance, Breath string
 }
 
+// DragonCompanion is one live casting without Concentration, kept in its caster's stats
+// (DragonCompanionsKey) under the casting's ID: what the caster chose, and until when.
+type DragonCompanion struct {
+	Choice    string `json:"choice"`
+	ExpiresAt int    `json:"expires_at"`
+}
+
 func ParseDragonCast(choice string) (DragonCast, bool) {
 	choice, free := strings.CutPrefix(choice, "free-")
 	choice, brief := strings.CutPrefix(choice, "brief-")

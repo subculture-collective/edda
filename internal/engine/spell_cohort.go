@@ -574,7 +574,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			return nil, err
 		}
 	case spell.ID == srd521.SummonDragonSpell:
-		if err := confirmSummonDragon(ctx, tx, campaignID, pc, plan, first, request, r, sheet); err != nil {
+		if err := confirmSummonDragon(ctx, tx, campaignID, pc, plan, sheet, encounter, request, r); err != nil {
 			return nil, err
 		}
 	case spell.ID == srd521.KnockSpell:
@@ -610,11 +610,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			return nil, err
 		}
 	case srd521.ConjuredChoice(plan.Choice):
-		if err := confirmConjured(ctx, tx, campaignID, pc, encounter, plan, first, r); err != nil {
-			return nil, err
-		}
-	case spell.ID == srd521.ConjureAnimalsSpell:
-		if err := confirmConjureAnimals(ctx, tx, campaignID, pc, encounter, plan, request, r); err != nil {
+		if err := confirmConjured(encounter, plan, first, r); err != nil {
 			return nil, err
 		}
 	case spell.ID != srd521.MessageSpell && srd521.IsRangerSpell(spell.ID):
@@ -685,16 +681,8 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if err := confirmMinorIllusion(ctx, tx, campaignID, pc, plan, request, sheet, r); err != nil {
 			return nil, err
 		}
-	case spell.ID == srd521.DimensionDoorSpell:
-		if err := confirmDimensionDoor(ctx, tx, campaignID, pc, plan, request, r, dice); err != nil {
-			return nil, err
-		}
 	case spell.ID == srd521.ArcaneHandSpell:
 		if err := confirmArcaneHand(ctx, tx, campaignID, pc, sheet, plan, first, encounter, request, r, dice); err != nil {
-			return nil, err
-		}
-	case spell.ID == srd521.ArcaneSwordSpell:
-		if err := confirmArcaneSword(ctx, tx, campaignID, pc, sheet, plan, first, encounter, request, r, dice); err != nil {
 			return nil, err
 		}
 	case spell.ID == srd521.HallucinatoryTerrainSpell:

@@ -168,6 +168,17 @@ func TestIntegrationMoonbeamMoves(t *testing.T) {
 	has(t, told, "Bram fails the Constitution save against Moonbeam (turn-end).", "Rex fails the Constitution save against Moonbeam (turn-end).")
 }
 
+// A beam that has struck nobody yet moves onto a creature like any other.
+func TestIntegrationMoonbeamMovesFromAnEmptySpot(t *testing.T) {
+	s := travelTable(t, "druid", moonbeam)
+	s.against(80, map[string]string{"Bram": "brown-bear"})
+	s.sturdy("Bram")
+	s.trip(moonbeam, 2, game.SceneAnswers{"inside": {}}, 5, 5)
+	s.passesTurn()
+	s.must(s.answer(s.shown(castIntent(beamMove, 0)).SceneForm, game.SceneAnswers{"inside": {"Bram"}}))
+	has(t, outcomes(s.trip(beamMove, 0, nil, 10, 9, 1)), "Bram: fails the Constitution save: takes 19 radiant damage")
+}
+
 // Whoever has shape-shifted has its true form back after a failed save, and keeps it
 // until it leaves the beam.
 func TestIntegrationMoonbeamEndsShapes(t *testing.T) {

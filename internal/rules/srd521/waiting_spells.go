@@ -2,9 +2,9 @@ package srd521
 
 import "slices"
 
-// Two areas that force no save as they appear (SRD 5.2.1 PDF pp. 118-119 and
-// 122; adapted, see Attribution): a spirit that seizes whoever comes near it,
-// and a bead that explodes when its spell ends.
+// Areas that force no save as they appear (SRD 5.2.1 PDF pp. 117-119 and 122;
+// adapted, see Attribution): a spectral pack (conjure_animals.go), a spirit that
+// seizes whoever comes near it, and a bead that explodes when its spell ends.
 const (
 	// ConjureElementalSpell is a level 5 Action, range 60 feet, Concentration up
 	// to 10 minutes. Its Large spirit fills a space 10 feet across.
@@ -35,8 +35,9 @@ const (
 	beadSeconds = 60
 )
 
-// waitingSpells are the spells of this file.
+// waitingSpells are the spells of this file, and Conjure Animals.
 var waitingSpells = []CohortSpell{
+	{ID: ConjureAnimalsSpell, Label: "Conjure Animals", Level: 3, Casting: CastingAction, Concentration: 600, RangeFeet: 60, Somatic: true},
 	{ID: ConjureElementalSpell, Label: "Conjure Elemental", Level: 5, Casting: CastingAction, Concentration: 600, RangeFeet: 60, Somatic: true},
 	{ID: DelayedBlastSpell, Label: "Delayed Blast Fireball", Level: 7, Casting: CastingAction, Concentration: beadSeconds, RangeFeet: 150, Somatic: true, MaterialText: "a ball of bat guano and sulfur"},
 }
@@ -134,7 +135,9 @@ func waitingChoices(id string) []SpellChoice {
 		for _, e := range elements {
 			out = append(out, SpellChoice{ID: e.choice, Label: e.label})
 		}
-		return slices.Concat(out, conjuredChoices(id))
+		return slices.Concat(out, conjuredChoices())
+	case ConjureAnimalsSpell:
+		return conjuredChoices()
 	case DelayedBlastSpell:
 		return []SpellChoice{
 			{ID: BeadExplode, Label: "End the spell: the bead explodes (no action)", Slotless: true},

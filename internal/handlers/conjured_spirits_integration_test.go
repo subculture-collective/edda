@@ -67,6 +67,63 @@ func TestIntegrationConjureFey(t *testing.T) {
 	s.refused(castIntent(feyAgain, 0), "")
 }
 
+// An Arcane Sword needs the miniature sword, which the caster keeps. It strikes from beside
+// its target when it appears, and as a Bonus Action on later turns.
+func TestIntegrationArcaneSword(t *testing.T) {
+	const cast, again = srd521.ArcaneSwordSpell, srd521.ArcaneSwordSpell + ":" + srd521.CohortRepeat
+	s := newSceneTable(t, "wizard", 6, false, nil)
+	s.hold(cast)
+	s.emptyHands()
+	s.component(srd521.ArcaneSwordFocusID, srd521.ArcaneSwordFocusGP-1)
+	s.meets("Bram", "Rex")
+	s.against(80, map[string]string{"Bram": "brown-bear", "Rex": "brown-bear"})
+	s.sturdy("Bram", "Rex")
+	s.refused(castIntent(cast, 7), "Arcane Sword needs a miniature sword you own recorded at 250 GP or more; the cast doesn't use it up.")
+	s.component(srd521.ArcaneSwordFocusID, srd521.ArcaneSwordFocusGP)
+	p := s.previewIntent(castIntent(cast, 7))
+	r := receiptAs[srd521.CohortCastReceipt](t, s.roll(s.request(p, s.names["Bram"]), 10, 5, 6, 7, 8))
+	has(t, outcomes(r), "Bram: hit (d20 10, total 19): takes 32 force damage")
+	if s.hp(s.names["Bram"]) != 200-32 || s.concentrationOf() == nil {
+		t.Fatalf("Bram has %d Hit Points", s.hp(s.names["Bram"]))
+	}
+	s.refused(castIntent(again, 0), "on your later turns, not on the turn you cast it")
+	s.misses()
+	// Moving the sword doesn't take the miniature.
+	s.exec(`DELETE FROM items WHERE player_character_id=$1 AND properties->>'srd521_id'=$2`, s.actor, srd521.ArcaneSwordFocusID)
+	form := s.shown(castIntent(again, 0)).SceneForm
+	if form == nil || form.Title != "Whom your Arcane Sword can reach" {
+		t.Fatalf("%+v", form)
+	}
+	s.must(s.answer(form, game.SceneAnswers{"inside": {"Rex"}}))
+	p = s.previewIntent(castIntent(again, 0))
+	if !p.Available || s.costs(p) != "bonus-action" || len(p.Targets) != 1 || p.Targets[0].ID != s.names["Rex"] {
+		t.Fatalf("%+v", p)
+	}
+	has(t, s.goes(again, "Rex", 20, 1, 1, 1, 1, 1, 1, 1, 1), "Rex: ", "critical")
+	if s.hp(s.names["Rex"]) != 200-11 { // The Evoker adds its modifier only to a cast.
+		t.Fatalf("Rex has %d Hit Points", s.hp(s.names["Rex"]))
+	}
+	s.featureTable.act(srd521.EndConcentration, "", uuid.Nil)
+	s.refused(castIntent(again, 0), "")
+}
+
+// Outside a fight the sword strikes a creature that the storyteller places.
+func TestIntegrationArcaneSwordOutsideAFight(t *testing.T) {
+	s := newSceneTable(t, "wizard", 6, false, nil)
+	s.hold(srd521.ArcaneSwordSpell)
+	s.emptyHands()
+	s.component(srd521.ArcaneSwordFocusID, srd521.ArcaneSwordFocusGP)
+	s.meets("Bram")
+	s.here("Brown Bear", 95, "Bram")
+	p := s.previewIntent(castIntent(srd521.ArcaneSwordSpell, 7))
+	if !p.Available || len(p.Targets) != 1 {
+		t.Fatalf("%+v", p)
+	}
+	has(t, outcomes(receiptAs[srd521.CohortCastReceipt](t, s.roll(s.request(p, s.names["Bram"]), 10, 1, 1, 1, 1))), "Bram: hit (d20 10, total 19): takes 10 force damage")
+	s.here("Brown Bear", 96, "Bram")
+	s.refused(castIntent(srd521.ArcaneSwordSpell, 7), "")
+}
+
 // The pillar of light heals whom its caster chooses and burns the others: when it
 // appears, when it moves onto them, and when they end their turn in it.
 func TestIntegrationConjureCelestial(t *testing.T) {
@@ -102,7 +159,7 @@ func TestIntegrationConjureCelestial(t *testing.T) {
 	if s.hp(s.names["Rex"]) != 185 || s.hp(s.names["Bram"]) != 164 {
 		t.Fatalf("Rex %d, Bram %d", s.hp(s.names["Rex"]), s.hp(s.names["Bram"]))
 	}
-	s.refused(castIntent(pillarGoesAlong, 0), "You have already moved the pillar on this turn.")
+	s.refused(castIntent(pillarGoesAlong, 0), "You can move the pillar only once on each of your turns.")
 	has(t, s.passesTurn(), "Bram fails the Dexterity save against Conjure Celestial (turn-end).", "Rex fails the Dexterity save against Conjure Celestial (turn-end).")
 }
 

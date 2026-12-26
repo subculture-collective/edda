@@ -296,6 +296,9 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 		zone := &combat.SpellZone{CastID: concentration.ID, Spell: concentration.Spell, CasterID: caster.ID, Slot: fixture.Area.SlotLevel, ItemDC: concentration.ItemDC, Members: members, Near: near, Saved: map[string]string{}, Round: encounter.Round, Turn: encounter.Turn}
 		if ruling, ok := ruleFor(encounter, caster, concentration.Spell, fixture.Area.SlotLevel); ok {
 			zone.Anchor = ruling.Anchor
+			if zone.Spell == srd521.ConjureAnimalsSpell {
+				zone.Steps = ruling.PackSteps(caster.Location, encounter)
+			}
 		}
 		if dc, err := caster.zoneDC(zone); err == nil {
 			zone.DC = dc
@@ -471,10 +474,11 @@ func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encoun
 	if slices.Contains(zone.Spared, id) || zone.Rule().Headwind && !encounter.Headwind(id) {
 		return nil
 	}
-	// A conjured area forces nothing on its caster, or while the caster can't see.
+	// A conjured area forces nothing on its caster, on the caster's allies or on a
+	// creature that the caster can't see.
 	if srd521.ConjuredSpell(zone.Spell) {
 		c := encounterActor(encounter, zone.CasterID)
-		if id == zone.CasterID || c == nil || c.Has(srd521.ConditionBlinded) {
+		if id == zone.CasterID || encounter.IsAlly(id) || c == nil || c.Has(srd521.ConditionBlinded) || encounter.Unseen(id) {
 			return nil
 		}
 	}
