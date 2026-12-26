@@ -13,13 +13,13 @@
  },
  "counts": {
   "records": {
-   "supported": 317,
-   "unavailable": 3,
+   "supported": 318,
+   "unavailable": 2,
    "partial": 19
   },
   "mechanic_keys": {
-   "unavailable": 20,
-   "supported": 1031,
+   "unavailable": 15,
+   "supported": 1036,
    "partial": 69
   }
  },
@@ -7151,29 +7151,51 @@
     "cast.one-minute",
     "components.material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1898,
-     "tracker": 2153
-    },
-    {
-     "issue": 1899,
-     "tracker": 2153
-    },
-    {
-     "issue": 1900,
-     "tracker": 2153
-    },
-    {
-     "issue": 1901,
-     "tracker": 2153
-    },
-    {
-     "issue": 1902,
-     "tracker": 2153
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/magic_jar.go:JarUse",
+     "internal/rules/srd521/magic_jar.go:EnterHost",
+     "internal/rules/srd521/magic_jar.go:LeaveHost",
+     "internal/rules/srd521/magic_jar.go:WearInHost",
+     "internal/rules/srd521/magic_jar.go:applyHost",
+     "internal/rules/srd521/magic_jar.go:StatBlock.HostCarries",
+     "internal/rules/srd521/magic_jar.go:JarResisted",
+     "internal/rules/srd521/magic_jar.go:HostDeath",
+     "internal/game/magic_jar.go:settleJar",
+     "internal/game/magic_jar.go:jarReason",
+     "internal/game/magic_jar.go:prepareJar",
+     "internal/game/magic_jar.go:preparePossession",
+     "internal/game/magic_jar.go:hostReason",
+     "internal/game/magic_jar.go:Possess",
+     "internal/game/magic_jar.go:LeaveHost",
+     "internal/game/magic_jar.go:EndJar",
+     "internal/game/magic_jar.go:LoseJar",
+     "internal/game/magic_jar.go:awayFromBody",
+     "internal/game/magic_jar.go:StoryService.endJar",
+     "internal/engine/magic_jar.go:useJar",
+     "internal/engine/magic_jar.go:outOfHost",
+     "internal/engine/magic_jar.go:settleHosts",
+     "internal/engine/magic_jar.go:hostDied"
+    ],
+    "tests": [
+     "internal/rules/srd521/magic_jar_test.go:TestHostGivesItsBody",
+     "internal/rules/srd521/magic_jar_test.go:TestLeavingAHostRestoresTheBody",
+     "internal/rules/srd521/magic_jar_test.go:TestHostsAndTheirGear",
+     "internal/rules/srd521/magic_jar_test.go:TestRestsInAHost",
+     "internal/rules/srd521/magic_jar_test.go:TestMagicJarContract"
+    ],
+    "integration": [
+     "internal/handlers/magic_jar_integration_test.go:TestIntegrationMagicJarPutsTheSoulInAContainer",
+     "internal/handlers/magic_jar_integration_test.go:TestIntegrationMagicJarPossessesAHumanoid",
+     "internal/handlers/magic_jar_integration_test.go:TestIntegrationMagicJarHostDies",
+     "internal/handlers/magic_jar_integration_test.go:TestIntegrationMagicJarLeavesAHostInAFight",
+     "internal/handlers/magic_jar_integration_test.go:TestIntegrationMagicJarEnds",
+     "internal/handlers/magic_jar_integration_test.go:TestIntegrationMagicJarWards",
+     "internal/handlers/magic_jar_integration_test.go:TestIntegrationMagicJarRestsAndChangesShape"
+    ]
+   },
+   "status": "supported",
    "source_page": 146
   },
   {
@@ -12622,12 +12644,7 @@
    ],
    "owners": [
     945,
-    946,
-    1898,
-    1899,
-    1900,
-    1901,
-    1902
+    946
    ]
   },
   "cast.plant-growth-casting-time-choice": {
@@ -13359,11 +13376,6 @@
     1880,
     1605,
     1606,
-    1898,
-    1899,
-    1900,
-    1901,
-    1902,
     1369,
     1370,
     1371,
@@ -16293,17 +16305,11 @@
    "owners": []
   },
   "ending.magic-jar-soul-return-or-death": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "magic-jar"
    ],
-   "owners": [
-    1898,
-    1899,
-    1900,
-    1901,
-    1902
-   ]
+   "owners": []
   },
   "ending.magic-weapon-recast": {
    "status": "supported",
@@ -17753,17 +17759,11 @@
    "owners": []
   },
   "possession.magic-jar": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "magic-jar"
    ],
-   "owners": [
-    1898,
-    1899,
-    1900,
-    1901,
-    1902
-   ]
+   "owners": []
   },
   "probe.thoughts-wisdom-save": {
    "status": "supported",
@@ -18132,17 +18132,11 @@
    "owners": []
   },
   "return.magic-jar": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "magic-jar"
    ],
-   "owners": [
-    1898,
-    1899,
-    1900,
-    1901,
-    1902
-   ]
+   "owners": []
   },
   "return.maze": {
    "status": "supported",
@@ -18679,17 +18673,11 @@
    "owners": []
   },
   "save.magic-jar-charisma": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "magic-jar"
    ],
-   "owners": [
-    1898,
-    1899,
-    1900,
-    1901,
-    1902
-   ]
+   "owners": []
   },
   "save.once-per-turn": {
    "status": "supported",
@@ -19450,17 +19438,11 @@
    "owners": []
   },
   "soul.magic-jar-transfer": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "magic-jar"
    ],
-   "owners": [
-    1898,
-    1899,
-    1900,
-    1901,
-    1902
-   ]
+   "owners": []
   },
   "sound.knock": {
    "status": "supported",

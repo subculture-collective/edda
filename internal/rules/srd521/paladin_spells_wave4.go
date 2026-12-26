@@ -35,9 +35,10 @@ func init() {
 // Magic action the caster touches a creature within reach that is possessed by,
 // or has the Charmed or Frightened condition from, a Celestial, Elemental, Fey,
 // Fiend or Undead. Those conditions end, and then the spell ends. A condition
-// from any other creature stays, whatever its source. Edda holds no possession
-// state, so possession is not played, and a creature type it does not know is
-// never guessed: only the creature types the encounter's stat blocks state.
+// from any other creature stays, whatever its source. The only possession Edda
+// plays is Magic Jar's by a player's character, which this spell doesn't end. A
+// creature type it does not know is never guessed: only the creature types the
+// encounter's stat blocks state.
 const DispelBreakSource = prefix + "spells/dispel-evil-and-good"
 
 // DispelBreakInstances lists the Charmed and Frightened instances on c whose

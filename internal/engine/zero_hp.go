@@ -432,6 +432,12 @@ func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID,
 			return nil, err
 		}
 	}
+	// The body of a host dies at 0 Hit Points. What becomes of the character's soul is
+	// settled when the action is over (settleHosts).
+	host := srd521.HostOf(stats)
+	if host != nil && zero != nil && after == 0 {
+		zero = srd521.HostDeath(zero, host.Name)
+	}
 	if _, err := tx.Exec(ctx, `UPDATE player_characters SET hp=$1,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, after, actorID, campaignID); err != nil {
 		return nil, err
 	}
@@ -489,7 +495,7 @@ func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID,
 	}
 	if encounter != nil && encounter.Status == "active" {
 		encounter.SetHP(actorID, after)
-		if zero != nil && zero.After.Dead {
+		if zero != nil && (zero.After.Dead || zero.Event == srd521.ZeroHPHost) {
 			encounter.Status = "completed"
 		}
 	}
@@ -694,7 +700,7 @@ func saveDeathSaves(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUI
 		return err
 	}
 	if saves.Dead {
-		if err := steedVanishes(ctx, tx, campaignID, actorID); err != nil {
+		if err := game.SteedVanishes(ctx, tx, campaignID, actorID); err != nil {
 			return err
 		}
 	}

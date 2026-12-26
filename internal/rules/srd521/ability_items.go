@@ -259,9 +259,10 @@ type ItemMaximum struct {
 // items gave with what they give now. It returns the part to save and the new
 // maximum, or nil when nothing changes. Raising the maximum leaves current Hit
 // Points alone. A shape that isn't its own keeps the character's Hit Points, so nothing moves
-// until it ends, and losing an item never takes the last Hit Point of a maximum.
+// until it ends, and a Magic Jar's host keeps the ones of its stat block. Losing an item
+// never takes the last Hit Point of a maximum.
 func SettleItemMaximum(stats []byte, level, hp, maxHP, xp, now int) (gives int, changed *ItemMaximum, err error) {
-	if maxHP < 1 || Shifted(readBuild(stats), now) {
+	if b := readBuild(stats); maxHP < 1 || Shifted(b, now) || b.host() != nil {
 		return 0, nil, nil
 	}
 	sheet, err := Project(stats, level, hp, maxHP, xp)

@@ -160,6 +160,9 @@ func antimagicBlocked(ctx context.Context, database statedb.DBTX, campaign uuid.
 	if srd521.DecodeMelded(pc.Stats, now) != nil {
 		return "Leave the stone first: the field would end Meld into Stone around you.", nil
 	}
+	if jarOn(pc.Stats) != nil {
+		return "Go back to your own body first: Edda can't suppress a Magic Jar that has your soul.", nil
+	}
 	ethereal, err := etherealCreatures(ctx, database, campaign)
 	if err != nil || !ethereal[pc.ID] {
 		return "", err

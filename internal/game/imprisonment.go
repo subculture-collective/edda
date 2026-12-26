@@ -23,8 +23,8 @@ func init() {
 	cohortRules[srd521.ImprisonmentSpell] = "A creature you can see within 30 feet makes a Wisdom saving throw. On a success the spell can't affect it for 24 hours. On a failure it is imprisoned until something ends the spell: entombed beneath the earth, chained, trapped in a demiplane or a gemstone, or asleep. It needs no air, food or drink, doesn't age, can't teleport, and no Divination spell finds it. Say what ends the spell; the storyteller says whether somebody could see that happen and whether it is likely within the next ten years. You need a statuette of the creature worth 5,000+ GP, which the spell doesn't use up. Dispel Magic ends it only with a level 9 slot."
 }
 
-// imprisonedCreatures are the creatures of a campaign that Imprisonment holds,
-// each with its prison.
+// imprisonedCreatures are the creatures of a campaign that Imprisonment holds, each with
+// its prison, and those whose souls a Magic Jar keeps from their bodies.
 func imprisonedCreatures(ctx context.Context, database statedb.DBTX, campaign uuid.UUID) (map[uuid.UUID]string, error) {
 	rows, err := database.Query(ctx, `SELECT m->>'choice',m->'held' FROM player_characters p, jsonb_array_elements(p.stats->'`+StoryMagicKey+`') m WHERE p.campaign_id=$1 AND p.stats->'`+StoryMagicKey+`' @> '[{"spell":"`+srd521.ImprisonmentSpell+`"}]' AND m->>'spell'='`+srd521.ImprisonmentSpell+`'`, campaign)
 	if err != nil {
@@ -46,7 +46,14 @@ func imprisonedCreatures(ctx context.Context, database statedb.DBTX, campaign uu
 			out[one.ID] = prison
 		}
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	away, err := awayFromBody(ctx, database, campaign)
+	for _, id := range away {
+		out[id] = srd521.PrisonJar
+	}
+	return out, err
 }
 
 // WithdrawImprisoned takes a creature out of the fight it was to join: nobody
@@ -68,19 +75,24 @@ func prisonGate(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, 
 	}
 	spell, _, cast := srd521.ParseCohortEntry(intent.EntryID)
 	perceives := cast && intent.Kind == srd521.SpellCast && srd521.PerceivesCreature(spell.ID)
-	gone := map[uuid.UUID]bool{}
+	gone, reason := map[uuid.UUID]bool{}, possessedReason
 	for id, prison := range imprisoned {
-		if perceives || srd521.PrisonHides(prison) {
-			gone[id] = true
+		if !perceives && !srd521.PrisonHides(prison) {
+			continue
+		}
+		gone[id] = true
+		switch {
+		case prison == srd521.PrisonJar:
+		case perceives:
+			reason = prisonUnseenReason
+		default:
+			reason = prisonReason
 		}
 	}
 	if !result.without(gone) {
 		return "", nil
 	}
-	if perceives {
-		return prisonUnseenReason, nil
-	}
-	return prisonReason, nil
+	return reason, nil
 }
 
 // prepareImprisonment checks the statuette and who the spell can't affect. It

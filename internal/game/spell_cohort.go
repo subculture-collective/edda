@@ -3367,9 +3367,9 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 			if plan.MisleadOperation != nil && plan.MisleadOperation.Route != nil {
 				preview.Options = append(preview.Options, fmt.Sprintf("Direct your double along the authorized %d-foot route and use your staged performance.", *plan.MisleadOperation.Route.Distance))
 			}
-		case srd521.MageHandControl, srd521.SilentImageMove, srd521.MajorImageMove, srd521.CohortBreak, srd521.CohortDismiss, srd521.StoryRecall, srd521.StoryHide, srd521.StoryHound, srd521.StoryImage:
+		case srd521.MageHandControl, srd521.SilentImageMove, srd521.MajorImageMove, srd521.CohortBreak, srd521.CohortDismiss, srd521.StoryRecall, srd521.StoryHide, srd521.StoryHound, srd521.StoryImage, srd521.StoryToJar:
 			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
-		case srd521.StoryRoll:
+		case srd521.StoryRoll, srd521.StoryPossess, srd521.StoryReturn:
 			preview.Costs = []ActionCost{{ResourceID: "action", Amount: 1}}
 		case srd521.CohortShake:
 			if spell.ID == srd521.EyebiteSpell {

@@ -113,8 +113,8 @@ type StorySpell struct {
 // storySpells are the spells that change the scene, the travel spells, those that
 // take the caster out of the world, Dream, the wards on places, the walls, the barriers,
 // the spells that the caster directs, the ones that lift, Contingency, Clone, the
-// ones that give other shapes, those that give a servant and Wind Walk.
-var storySpells = slices.Concat(sceneSpells, travelSpells, etherealSpells, dreamSpells, placeWardSpells, holyGroundSpells, wallSpells, barrierSpells, directedSpells, liftSpells, contingencySpells, cloneSpells, shapeSpells, serviceSpells, cloudSpells)
+// ones that give other shapes, those that give a servant, Wind Walk and Magic Jar.
+var storySpells = slices.Concat(sceneSpells, travelSpells, etherealSpells, dreamSpells, placeWardSpells, holyGroundSpells, wallSpells, barrierSpells, directedSpells, liftSpells, contingencySpells, cloneSpells, shapeSpells, serviceSpells, cloudSpells, jarSpells)
 
 var sceneSpells = []StorySpell{
 	{CohortSpell: CohortSpell{ID: FloatingDiskSpell, Label: "Floating Disk", Level: 1, Casting: CastingAction, Ritual: true, RangeFeet: 30, Somatic: true, MaterialText: "a drop of mercury"}, Seconds: storyHour,
@@ -438,6 +438,8 @@ func (s StorySpell) Uses(hidden bool) []SpellChoice {
 		out = append(out, liftUses(s.ID)...)
 	case CloneSpell:
 		out = append(out, cloneUses()...)
+	case MagicJarSpell:
+		out = append(out, jarUses()...)
 	case ShapechangeSpell, AnimalShapesSpell:
 		out = append(out, shapeUses(s.ID)...)
 	case PlanarBindingSpell, SimulacrumSpell, PlanarAllySpell:
@@ -458,7 +460,7 @@ func StoryUse(choice string) bool {
 	case StoryEnd, StoryCommand, StoryWeather, StoryArea, StoryRecall, StoryHide, StoryStep, StorySend, StoryStride, StoryBlinkBack, StoryEnterDream, StorySpring, StoryGround, StoryTerrain, StoryRoll, StoryHound, StoryImage, StoryShift:
 		return true
 	}
-	return WaterAgain(choice) != "" || liftLater(choice) || cloneUse(choice) || servesUse(choice)
+	return WaterAgain(choice) != "" || liftLater(choice) || cloneUse(choice) || servesUse(choice) || JarUse(choice)
 }
 
 // StoryAgain reports a use that changes what a live concentration spell does.

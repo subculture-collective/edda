@@ -652,6 +652,11 @@ func SpringWard(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, plan 
 	if err != nil {
 		return nil, err
 	}
+	souls, err := settleHosts(ctx, tx, campaign, nil, uuid.Nil, nil, false, dice)
+	if err != nil {
+		return nil, err
+	}
+	freed += souls
 	out := []string{}
 	for _, r := range results {
 		out = append(out, r.Target+" "+strings.TrimSuffix(r.Outcome, ".")+".")

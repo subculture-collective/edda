@@ -526,6 +526,11 @@ func HarmWall(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, plan to
 	if err != nil {
 		return nil, err
 	}
+	souls, err := settleHosts(ctx, tx, campaign, nil, uuid.Nil, nil, false, dice)
+	if err != nil {
+		return nil, err
+	}
+	freed += souls
 	if freed = strings.TrimSpace(freed); freed != "" {
 		out = append(out, freed)
 	}

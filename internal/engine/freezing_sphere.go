@@ -305,6 +305,11 @@ func (e *Engine) explodeGlobes(ctx context.Context, tx pgx.Tx, campaign uuid.UUI
 	if err != nil || told == "" {
 		return err
 	}
+	souls, err := settleHosts(ctx, tx, campaign, nil, uuid.Nil, nil, false, dice)
+	if err != nil {
+		return err
+	}
+	told += souls
 	if result.Data == nil {
 		result.Data = map[string]any{}
 	}

@@ -1,6 +1,7 @@
 package srd521
 
 import (
+	"cmp"
 	"fmt"
 	"strconv"
 	"strings"
@@ -83,7 +84,7 @@ func FeatureLongRest(b *Build, sheet *CharacterSheet, entry, actionID string, no
 	base, choices, parsed := ParseLongRestChoices(entry)
 	resumed, stopped, ok := ParseLongRestEntry(base)
 	last := restingLastLongRest(b)
-	if last == nil || !restingFixture(sheet) || FeatureHitDie(b.Class) == 0 || !parsed || !ok || actionID == "" || now < 0 {
+	if last == nil || !restingFixture(sheet) || b.HitDieSides() == 0 || !parsed || !ok || actionID == "" || now < 0 {
 		return nil, fmt.Errorf("unsupported Long Rest")
 	}
 	if sheet.HP.Value < 1 {
@@ -109,8 +110,7 @@ func FeatureLongRest(b *Build, sheet *CharacterSheet, entry, actionID string, no
 	} else {
 		r.TimeAfter = now + (LongRestHours(sheet)+resumed)*3600
 		r.HPAfter = sheet.MaxHP.Value
-		_, level := hitDiceResource(sheet)
-		b.HitDice = level
+		b.HitDice = mostHitDice(sheet)
 		*last = &r.TimeAfter
 		r.Reason = "Completed an eight-hour Long Rest, at least six hours asleep; all HP and Hit Dice recovered."
 		if HasSpeciesTrait(sheet, TraitTrance) {
@@ -223,14 +223,28 @@ func (r *EffectReceipt) recoverClassResources(b *Build, sheet *CharacterSheet) {
 	r.SourceIDs = append(r.SourceIDs, ClassResourceSources(b, level, r.Recovered)...)
 }
 
-// hitDiceResource is the sheet's remaining and maximum Hit Dice.
-func hitDiceResource(sheet *CharacterSheet) (current, maximum int) {
+// hitDiceResource is the sheet's remaining Hit Dice and the character's level, which is
+// also its maximum of them unless it is in a host.
+func hitDiceResource(sheet *CharacterSheet) (current, level int) {
 	for _, r := range sheet.Resources {
 		if r.ID == "hit-dice" {
-			return r.Current, r.Maximum
+			return r.Current, cmp.Or(sheet.levels, r.Maximum)
 		}
 	}
 	return 0, 0
+}
+
+// CharacterLevel is the level that a sheet's features go by.
+func CharacterLevel(sheet *CharacterSheet) int { return hitDiceLevel(sheet) }
+
+// mostHitDice is how many Hit Dice a Long Rest leaves the character with.
+func mostHitDice(sheet *CharacterSheet) int {
+	for _, r := range sheet.Resources {
+		if r.ID == "hit-dice" {
+			return r.Maximum
+		}
+	}
+	return 0
 }
 
 // RechargeEvent is the single event a completed rest publishes. Features that
@@ -334,7 +348,7 @@ func FeatureShortRest(b *Build, sheet *CharacterSheet, entry, actionID string, n
 	ok = ok && parsed
 	sides := 0
 	if b != nil {
-		sides = FeatureHitDie(b.Class)
+		sides = b.HitDieSides()
 	}
 	if restingLastLongRest(b) == nil || !restingFixture(sheet) || sides == 0 || !ok || actionID == "" || now < 0 {
 		return nil, fmt.Errorf("unsupported Short Rest")

@@ -42,7 +42,10 @@ type Build struct {
 	// on a record saved before species were open, which is a Human's.
 	Species *SpeciesRecord `json:"species,omitempty"`
 	// Polymorph is the Beast's shape a live Polymorph gives the character.
-	Polymorph     *Polymorphed   `json:"polymorph,omitempty"`
+	Polymorph *Polymorphed `json:"polymorph,omitempty"`
+	// Host is the Humanoid whose body the character's soul is in through Magic Jar.
+	// HitDice, Armor and Shield are then that body's.
+	Host          *Host          `json:"host,omitempty"`
 	FightingStyle string         `json:"fighting_style"`
 	Class         string         `json:"class"`
 	Abilities     map[string]int `json:"abilities"`
@@ -109,6 +112,9 @@ type CharacterSheet struct {
 	// and tomes added to each score (ability_items.go).
 	buildConstitution, itemHitPoints int
 	studied                          map[string]int
+	// levels is the character's level where the "hit-dice" resource is not about it: in
+	// a host, whose Hit Point Dice it has (magic_jar.go).
+	levels int
 	// spellAttack are the bonuses held magic items add to spell attack rolls, and
 	// pastHalfCover says those rolls ignore Half Cover.
 	spellAttack   []Term
@@ -398,15 +404,9 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	// The saved Hit Point maximum includes a live Aid, a live Heroes' Feast, what
 	// magic items give and every reduction, so the build is checked without them
 	// and their source terms are added back.
-	bonus, lowered := itemHP, totalReduction(reductions)
-	for _, r := range weakened {
-		lowered += r.HPMaximum
-	}
-	if aid != nil {
-		bonus += aid.Bonus
-	}
-	if feast != nil {
-		bonus += feast.Bonus
+	bonus, lowered, err := maximumChanges(stats)
+	if err != nil {
+		return nil, err
 	}
 	adjusted := bonus > 0 || lowered > 0
 	buildHP, buildMax := hp, maxHP
@@ -414,12 +414,26 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 		buildMax = maxHP - bonus + lowered
 		buildHP = min(hp, buildMax)
 	}
-	sheet, err := projectBuild(stats, level, buildHP, buildMax, xp)
+	// The build of a character in a host is checked with the Hit Points of its own body.
+	host, own := readBuild(stats).host(), stats
+	ownHP, ownMax := buildHP, buildMax
+	if host != nil {
+		if own, err = host.ownView(stats); err != nil {
+			return nil, err
+		}
+		ownHP, ownMax, studied = host.Own.BaseHP, host.Own.BaseHP, ownScoresOnly(studied)
+	}
+	sheet, err := projectBuild(own, level, ownHP, ownMax, xp)
 	if err != nil {
 		return nil, err
 	}
 	if err := applySpecies(sheet, stats, level); err != nil {
 		return nil, err
+	}
+	if host != nil {
+		if err := applyHost(sheet, host, readBuild(stats).HitDice, buildHP, buildMax); err != nil {
+			return nil, err
+		}
 	}
 	// The held flag is shown only; an unreadable one shows as not held, and the
 	// Heroic Inspiration action refuses it.
@@ -493,6 +507,41 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 		sheet.Defenses["initiative"] = withExhaustion(sheet, sheet.Defenses["initiative"])
 	}
 	return sheet, nil
+}
+
+// maximumChanges are what the saved Hit Point maximum has on top of the one the levels
+// give, from Aid, Heroes' Feast and magic items, and what is taken off it.
+func maximumChanges(stats []byte) (bonus, lowered int, err error) {
+	aid, err := DecodeAid(stats)
+	if err != nil {
+		return 0, 0, err
+	}
+	feast, err := DecodeFeast(stats)
+	if err != nil {
+		return 0, 0, err
+	}
+	reductions, err := DecodeHPMaxReductions(stats)
+	if err != nil {
+		return 0, 0, err
+	}
+	weakened, err := DecodeAbilityReductions(stats)
+	if err != nil {
+		return 0, 0, err
+	}
+	if bonus, err = DecodeItemHitPoints(stats); err != nil {
+		return 0, 0, err
+	}
+	lowered = totalReduction(reductions)
+	for _, r := range weakened {
+		lowered += r.HPMaximum
+	}
+	if aid != nil {
+		bonus += aid.Bonus
+	}
+	if feast != nil {
+		bonus += feast.Bonus
+	}
+	return bonus, lowered, nil
 }
 
 func projectBuild(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {

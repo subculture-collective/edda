@@ -281,12 +281,6 @@ func steedLifeBond(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 	return nil
 }
 
-// steedVanishes removes the dead caster's steed (the spell's "if you die").
-func steedVanishes(ctx context.Context, tx pgx.Tx, campaignID, caster uuid.UUID) error {
-	_, err := tx.Exec(ctx, `UPDATE npcs SET alive=false,hp=0,location_id=NULL,updated_at=clock_timestamp() WHERE campaign_id=$1 AND properties->'`+srd521.SummonKey+`'->>'source'=$2 AND properties->'`+srd521.SummonKey+`'->>'caster_id'=$3 AND alive`, campaignID, srd521.FindSteedSpell, caster.String())
-	return err
-}
-
 // restSteedBonus lets the caster's steed use its Bonus Action again after a
 // Long Rest.
 func restSteedBonus(ctx context.Context, tx pgx.Tx, campaignID, caster uuid.UUID) error {

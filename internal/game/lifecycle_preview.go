@@ -331,7 +331,7 @@ func prepareFeatureRest(sheet *srd521.CharacterSheet, b srd521.Build, intent Act
 		p.Reason = "A Short Rest needs at least 1 Hit Point."
 		return
 	}
-	sides := srd521.FeatureHitDie(b.Class)
+	sides := b.HitDieSides()
 	p.Available, p.Reason, p.Modifier = true, "", nil
 	p.Options = []string{"Confirm one completed hour of downtime no more strenuous than reading, talking or eating. Rolling Initiative, casting a spell other than a cantrip or taking damage would interrupt it, so a rest cannot start during an encounter."}
 	p.Costs = []ActionCost{}
