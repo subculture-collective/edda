@@ -239,7 +239,10 @@ func TestIntegrationSpellsConfirmForNewlyAllowedClasses(t *testing.T) {
 		{srd521.EnthrallSpell, "bard", 3, "", 2, func(f table) { f.watcher() }, false, []int{1}, func(_ table, r srd521.CohortCastReceipt) bool {
 			return len(r.EnthrallSaves) == 1 && !r.EnthrallSaves[0].Success
 		}},
-		{srd521.ConjureAnimalsSpell, "druid", 5, "", 3, ruled(srd521.ConjureAnimalsSpell), false, nil, func(_ table, r srd521.CohortCastReceipt) bool { return r.ConjureAnimals != nil }},
+		{srd521.ConjureAnimalsSpell, "druid", 5, "", 3, func(f table) { f.ruleArea(srd521.ConjureAnimalsSpell, srd521.PackSpace, []uuid.UUID{}...) }, false, nil, func(f table, r srd521.CohortCastReceipt) bool {
+			p := f.previewIntent(game.ActionIntent{Kind: srd521.EndConcentration})
+			return r.After != nil && p.Available
+		}},
 		{srd521.SendingSpell, "cleric", 5, "", 3, ruled(srd521.SendingSpell), true, nil, nil},
 		{srd521.MajorImageSpell, "warlock", 5, "", 3, ruled(srd521.MajorImageSpell), false, nil, func(f table, r srd521.CohortCastReceipt) bool {
 			p := f.previewIntent(game.ActionIntent{Kind: srd521.EndConcentration})

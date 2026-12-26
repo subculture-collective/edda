@@ -1137,6 +1137,8 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 			if e.dragging() {
 				e.travel(e.other().ID, e.ruledMovementFeet())
 			}
+		} else {
+			e.strays(actor)
 		}
 		if e.Active().WalkBeforeFlight > 0 {
 			e.Budget.SpecialMovement = true
@@ -1295,6 +1297,18 @@ type Travel struct {
 
 func (e *Encounter) travel(id uuid.UUID, feet int) {
 	e.travelled = append(e.travelled, Travel{id, feet})
+	e.strays(id)
+}
+
+// strays counts that a creature moved, in case it stood beside its spectral pack. A
+// preview's copy of the encounter shares the zone, so this changes a copy.
+func (e *Encounter) strays(id uuid.UUID) {
+	if e.Zone == nil || e.Zone.Spell != srd521.ConjureAnimalsSpell || e.Zone.CasterID != id {
+		return
+	}
+	zone := *e.Zone
+	zone.Steps++
+	e.Zone = &zone
 }
 
 // TakeTravel returns the movement not yet followed, once.

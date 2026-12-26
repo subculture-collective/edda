@@ -274,7 +274,7 @@ func (b *sceneBuilder) beadTouch(spell srd521.CohortSpell, slot int) (*SceneForm
 					return nil, fmt.Errorf("%s stands %d feet from you and %s %d feet, so a throw of 40 feet can't bring the bead within 20 feet of it.", labelOf(creatures, id), d, labelOf(creatures, by), from)
 				}
 			}
-			distance, err := areaDistance(inside, feet, false, 20, packMeasureFeet)
+			distance, err := areaDistance(inside, feet, false, 20, farFeet)
 			if err != nil {
 				return nil, err
 			}

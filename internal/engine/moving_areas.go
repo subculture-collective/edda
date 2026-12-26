@@ -40,6 +40,8 @@ func confirmAreaMove(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc doma
 		return blowsAlong(ctx, tx, campaign, "the wind turns and blows along another Line from you", plan.Area, r, dice)
 	case srd521.ConjureCelestialSpell:
 		outcome = "the pillar of light moves up to 30 feet; in it now: "
+	case srd521.ConjureAnimalsSpell:
+		outcome = "the pack moves up to 30 feet; within 10 feet of it now: "
 	case srd521.FlamingSphereSpell:
 		outcome = "the sphere rolls up to 30 feet; within 5 feet of it now: "
 		if len(plan.Struck) > 0 {
@@ -48,6 +50,9 @@ func confirmAreaMove(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc doma
 	}
 	r.Results = append(r.Results, srd521.CohortResult{Target: plan.Spell.Label, Outcome: outcome + plan.Area.Names()})
 	if zone != nil && move.Catches {
+		if zone.Saved == nil {
+			zone.Saved = map[string]string{}
+		}
 		// A creature saves against the beam once a turn. The sphere's ram is a save of its own.
 		for _, t := range plan.Struck {
 			zone.Saved[t.ID.String()] = turnKey(encounter)

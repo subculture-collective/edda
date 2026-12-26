@@ -36,6 +36,30 @@ func TestElementalSpirit(t *testing.T) {
 	}
 }
 
+func TestSpectralPack(t *testing.T) {
+	spell, _ := CohortSpellByID(ConjureAnimalsSpell)
+	area, _ := spell.Area()
+	// It hurts nobody as it appears, so the cast rolls nothing.
+	if !WaitingArea(spell.ID) || CastDealsDamage(spell.ID) || spell.ChoiceRequired() || area.SizeAt(3, 5) != PackReach || spell.Concentration != 600 {
+		t.Fatalf("%+v", spell)
+	}
+	if got := ZoneDamage(spell, 5); got != (DamageDice{"slashing", 5, 10}) {
+		t.Errorf("a level 5 slot deals %v", got)
+	}
+	for _, choice := range []string{PackMove, ConjuredSpare, ConjuredForce} {
+		if !FollowUp(choice) || !slices.ContainsFunc(spell.Choices(), func(c SpellChoice) bool { return c.ID == choice && c.Slotless }) {
+			t.Errorf("%s is no later use", choice)
+		}
+	}
+	if move, ok := AreaMoveOf(spell.ID); !ok || move.Later || move.Casting != "" || !move.Catches || !MovesArea(PackMove) || !StaysPut(spell.ID) {
+		t.Errorf("%+v", move)
+	}
+	rule, _ := ZoneRuleFor(spell.ID)
+	if !rule.Forces(ZoneEnters) || !rule.Forces(ZoneTurnEnd) || rule.Forces(ZoneTurnStart) || !rule.Damage {
+		t.Errorf("%+v", rule)
+	}
+}
+
 func TestDelayedBlastBead(t *testing.T) {
 	for _, tc := range []struct{ slot, turns, want int }{{7, 0, 12}, {7, 10, 22}, {8, 1, 14}, {9, 3, 17}} {
 		if got := BeadDice(tc.slot, tc.turns); got != tc.want {

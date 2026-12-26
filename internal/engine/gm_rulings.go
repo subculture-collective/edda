@@ -379,33 +379,12 @@ func (e *Engine) RulingScene(ctx context.Context, campaign, owner, actor uuid.UU
 	if err != nil {
 		return nil, err
 	}
-	clock, err := game.ReadSpellClock(ctx, e.baseDB, campaign)
-	if err != nil {
-		return nil, err
-	}
 	encounter, err := game.ReadEncounter(ctx, e.baseDB, campaign)
 	if err != nil {
 		return nil, err
 	}
 	if scene.LiveAreas, err = game.LiveSceneForms(ctx, e.baseDB, c, pc); err != nil {
 		return nil, err
-	}
-	pack, err := game.CanCast(ctx, e.baseDB, pc, srd521.ConjureAnimalsSpell)
-	if err != nil {
-		return nil, err
-	}
-	if pack {
-		scene.SpectralPackRevision = game.PackPose(pc, encounter)
-	}
-	if pack := game.ReadLivePack(ctx, e.baseDB, campaign, pc, clock); pack != nil {
-		scene.SpectralPackCast = &pack.Cast
-		if encounter != nil && encounter.Status == "active" {
-			for _, a := range encounter.Actors {
-				if !a.Player {
-					scene.SpectralPackCreatures = append(scene.SpectralPackCreatures, game.RulingExit{ID: a.ID, Name: a.Name})
-				}
-			}
-		}
 	}
 	scene.TravelRecord, _ = game.ReadTravelDay(pc.Stats)
 	scene.TravelMount, err = game.PrepareTravelMountPlan(ctx, e.baseDB, c, pc, encounter, false)

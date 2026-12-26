@@ -1345,30 +1345,6 @@ Use the GM “Bullseye Lantern directional cone” ruling or `/gm bullseye NUMBE
 ### Otherworldly Leap
 An entitled Warlock of level 2 or higher who selected Otherworldly Leap may cast Jump on themself as a Bonus Action with its normal components and no spell slot. Use /spell jump:otherworldly-leap 1 and confirm. The existing Jump movement, expiry, and dismissal owners remain authoritative.
 
-### Conjure Animals: spectral pack
-
-To place the pack for any caster with the spell, use **Spectral pack ruling** or
-`/gm pack-place FEET wolves|serpents|birds visible-clear-unoccupied` followed
-by `/confirm-gm`. The GM confirms a visible, clear, unoccupied space within
-60 feet and chooses the pack's appearance. Preview and confirm Conjure
-Animals separately. The single Large pack is intangible and lasts while the
-caster concentrates, up to ten minutes.
-
-The caster's Strength saves have Advantage with a current measured distance
-of five feet or less. If movement or another position change invalidates
-the measurement, use **Measure range to current pack** or
-`/gm pack-range FEET` followed by `/confirm-gm`. This records distance to the
-same pack, not movement of the pack.
-
-To move the pack, use **Move the current pack** or
-`/gm pack-move TRAVEL DISTANCE visible-clear-unoccupied [NUMBER...]` followed by
-`/confirm-gm`. TRAVEL is how far the pack moves (1 to 30 feet), DISTANCE is from
-the caster to the destination, and the numbers name the creatures within 10 feet
-of it that the caster sees. `/gm` lists them. The caster then confirms
-`conjure-animals:move-pack`; the [Ranger spells](spell-cohort.md#ranger-spells)
-table gives the saves and damage. The pack has no creature body and takes no
-ability test or attack.
-
 ### Dimension Door: surveyed map points
 
 Any class that has Dimension Door casts it with a level-4 or higher

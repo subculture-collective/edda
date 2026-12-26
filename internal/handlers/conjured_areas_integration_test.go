@@ -3,7 +3,6 @@
 package handlers_test
 
 import (
-	"context"
 	"slices"
 	"strings"
 	"testing"
@@ -14,20 +13,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// placePack rules the current placement or destination of the spectral pack.
-func (e *circleEnv) placePack(r game.PackRuling) error {
-	e.t.Helper()
-	ctx := context.Background()
-	en := e.engine()
-	scene, err := en.RulingScene(ctx, e.campaign, testUserID, e.mira)
-	e.must(err)
-	r.Actor, r.Scene, r.Revision = e.mira, e.location, scene.SpectralPackRevision
-	if r.Travel != nil {
-		r.Cast = scene.SpectralPackCast
-	}
-	return en.DeclareSpectralPack(ctx, e.campaign, testUserID, r)
-}
-
 // sync takes an action that changes nothing about the area, so the encounter
 // reads the current ruling.
 func (e *circleEnv) syncAction(kind string) circlePayload {
@@ -35,14 +20,14 @@ func (e *circleEnv) syncAction(kind string) circlePayload {
 	return payloadOf(e.t, e.action(kind))
 }
 
-func TestIntegrationConjureAnimalsPackDamageAndMovement(t *testing.T) {
+// The pack hurts whoever enters its reach or ends a turn there, once a turn
+// (conjure_animals_integration_test.go plays its moves).
+func TestIntegrationConjureAnimalsPackDamage(t *testing.T) {
 	e := newRangerEnv(t, "Spectral pack damage", srd521.ConjureAnimalsSpell)
 	rival := startWaveEncounter(t, e, false)
 	inside := areaOptions{distance: 10, size: 10, creatures: []uuid.UUID{rival}}
 	outside := areaOptions{distance: 10, size: 10}
 	e.area(srd521.ConjureAnimalsSpell, inside)
-	yes, no, five := true, false, 5
-	e.must(e.placePack(game.PackRuling{Distance: &five, Unoccupied: &yes, Visible: &yes, Clear: &yes, Form: "wolves"}))
 	e.cast(srd521.ConjureAnimalsSpell, 3, e.mira)
 	// The pack appearing beside a creature is not the pack moving there.
 	if z := e.encounter().Zone; z == nil || z.Spell != srd521.ConjureAnimalsSpell || !slices.Equal(z.Members, []uuid.UUID{rival}) || e.hp(rival) != "200" {
@@ -78,7 +63,6 @@ func TestIntegrationConjureAnimalsPackDamageAndMovement(t *testing.T) {
 	}
 	hp = e.hp(rival)
 	e.area(srd521.ConjureAnimalsSpell, outside)
-	e.unavailable("conjure-animals:move-pack", 0, "ruled destination")
 	e.area(srd521.ConjureAnimalsSpell, inside)
 	if turn = e.endTurnWith(3); len(turn.Saves) != 1 || e.hp(rival) == hp {
 		t.Fatalf("the next turn saves again: %+v", turn.Saves)
@@ -100,6 +84,7 @@ func TestIntegrationConjureAnimalsPackDamageAndMovement(t *testing.T) {
 		})
 	}
 	blind(true)
+	e.unavailable(srd521.ConjureAnimalsSpell, 3, "you are Blinded")
 	hp = e.hp(rival)
 	if turn = e.endTurnWith(3); len(turn.Saves) != 0 || e.hp(rival) != hp {
 		t.Fatalf("blinded caster: %+v", turn.Saves)
@@ -116,50 +101,6 @@ func TestIntegrationConjureAnimalsPackDamageAndMovement(t *testing.T) {
 		t.Fatalf("forced again: %+v", turn.Saves)
 	}
 
-	// The pack moves only after the caster has moved on their turn, to a ruled
-	// visible, unoccupied destination within 30 feet.
-	e.area(srd521.ConjureAnimalsSpell, outside)
-	e.unavailable("conjure-animals:move-pack", 0, "move first")
-	e.syncAction(combat.EncounterMove)
-	e.unavailable("conjure-animals:move-pack", 0, "ruled destination")
-	ten, thirty, far := 10, 30, 31
-	destination := game.PackRuling{Distance: &ten, Travel: &thirty, Unoccupied: &yes, Visible: &yes, Clear: &yes, Creatures: []uuid.UUID{rival}}
-	for name, change := range map[string]func(*game.PackRuling){
-		"31 feet":  func(r *game.PackRuling) { r.Travel = &far },
-		"occupied": func(r *game.PackRuling) { r.Unoccupied = &no },
-		"unseen":   func(r *game.PackRuling) { r.Visible = &no },
-		"inferred": func(r *game.PackRuling) { r.Creatures = nil },
-	} {
-		bad := destination
-		change(&bad)
-		if e.placePack(bad) == nil {
-			t.Fatalf("%s: accepted", name)
-		}
-	}
-	e.must(e.placePack(destination))
-	before := campaignSnapshot(t, e.campaign)
-	calls := e.dice.calls
-	req := e.request(e.spell("conjure-animals:move-pack", 0), e.mira)
-	if e.dice.calls != calls || campaignSnapshot(t, e.campaign) != before {
-		t.Fatal("a preview wrote or rolled")
-	}
-	hp = e.hp(rival)
-	slots := e.slotsLeft()
-	// The pack moving within 10 feet of the creature makes it save, in the
-	// same receipt.
-	result := e.confirm(req)
-	receipt := receiptAs[srd521.CohortCastReceipt](t, result)
-	payload := payloadOf(t, result)
-	if receipt.ConjureAnimals == nil || receipt.ConjureAnimals.Travel != 30 || receipt.ConjureAnimals.Distance != 10 || e.slotsLeft() != slots ||
-		len(payload.Saves) != 1 || payload.Saves[0].Trigger != srd521.ZoneEnters || e.hp(rival) == hp || !strings.Contains(receipt.Results[0].Outcome, "moves 30 feet") {
-		t.Fatalf("move: %+v saves=%+v hp=%s", receipt, payload.Saves, e.hp(rival))
-	}
-	after := e.hp(rival)
-	if !sameTurnResult(result, e.confirm(req)) || e.hp(rival) != after {
-		t.Fatal("replay applied twice")
-	}
-	e.unavailable("conjure-animals:move-pack", 0, "already moved")
-
 	// Ending Concentration ends the pack; a level 4 slot deals one more die.
 	e.endTurnWith(20)
 	e.action(srd521.EndConcentration)
@@ -167,12 +108,28 @@ func TestIntegrationConjureAnimalsPackDamageAndMovement(t *testing.T) {
 		t.Fatal("the pack outlived its concentration")
 	}
 	e.area(srd521.ConjureAnimalsSpell, outside)
-	e.must(e.placePack(game.PackRuling{Distance: &five, Unoccupied: &yes, Visible: &yes, Clear: &yes, Form: "birds"}))
 	e.cast(srd521.ConjureAnimalsSpell, 4, e.mira)
 	e.area(srd521.ConjureAnimalsSpell, inside)
 	// It enters on the caster's turn and ends its own turn there: two turns.
 	if turn = e.endTurnWith(3); len(turn.Saves) != 2 || len(turn.Saves[0].Dice) != 4 || len(turn.Saves[1].Dice) != 4 {
 		t.Fatalf("level 4: %+v", turn.Saves)
+	}
+
+	// The pack leaves an ally alone without being told.
+	e.area(srd521.ConjureAnimalsSpell, outside)
+	e.syncAction(combat.EncounterDodge)
+	e.mutateEncounter(func(enc *combat.Encounter) {
+		for i := range enc.Actors {
+			enc.Actors[i].Ally = enc.Actors[i].ID == rival
+		}
+	})
+	hp = e.hp(rival)
+	e.area(srd521.ConjureAnimalsSpell, inside)
+	if moved = e.syncAction(combat.EncounterMove); len(moved.Saves) != 0 || e.hp(rival) != hp {
+		t.Fatalf("an ally: %+v", moved.Saves)
+	}
+	if p := e.prepare(e.spell("conjure-animals:spare-creature", 0)); p.Available || len(p.Targets) != 0 {
+		t.Fatalf("spares %+v", p.Targets)
 	}
 }
 

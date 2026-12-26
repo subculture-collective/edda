@@ -1470,7 +1470,7 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			return ErrActionRefresh
 		}
 		r.Results = append(r.Results, srd521.CohortResult{Target: spell.Label, Outcome: stormOutcome(ruled, spell.ID)})
-	case srd521.ConjureElementalSpell, srd521.DelayedBlastSpell:
+	case srd521.ConjureAnimalsSpell, srd521.ConjureElementalSpell, srd521.DelayedBlastSpell:
 		r.Results = append(r.Results, srd521.CohortResult{Target: spell.Label, Outcome: waitingOutcome(plan, r.SlotLevel)})
 	case srd521.FreezingSphereSpell:
 		if ruled.Ruling.Water {

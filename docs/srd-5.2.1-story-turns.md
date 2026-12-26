@@ -834,15 +834,16 @@ The rules are in the spell notes for
 
 ## Areas that you move, and a globe that you keep
 
-You can roll a Flaming Sphere, move a Moonbeam or the pillar of a Conjure Celestial, and turn a Gust
-of Wind after the cast.
+You can roll a Flaming Sphere, move a Moonbeam, the pillar of a Conjure Celestial or the pack of a
+Conjure Animals, and turn a Gust of Wind after the cast.
 
 1. Choose the spell's second entry in the action list, such as rolling the sphere.
 2. Say who is where it goes, and **ask the storyteller**.
-3. Confirm the move. It takes the Bonus Action or the action that the preview names. The pillar
-   takes neither, but in a fight you can move it only on a turn on which you moved.
+3. Confirm the move. It takes the Bonus Action or the action that the preview names. The pillar and
+   the pack take neither, but in a fight you can move them only on a turn on which you moved.
 
-For the pillar you also say whom its light heals. It burns the others.
+For the pillar you also say whom its light heals. It burns the others. For the pack you also say
+whether you stand beside it: that gives you Advantage on Strength saving throws until you move.
 
 Freezing Sphere can wait in your hand. Choose to hold the globe when you cast it. Your sheet
 then lists what you can do with it: throw it, hand it over, set it down or take it back.

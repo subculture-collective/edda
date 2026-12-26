@@ -66,9 +66,6 @@ type RulingScene struct {
 	Nutrition               *NutritionPlan            `json:"nutrition,omitempty"`
 	SunburstOverlapRevision string                    `json:"sunburst_overlap_revision,omitempty"`
 	SunburstDarknessSlot    int                       `json:"sunburst_darkness_slot,omitempty"`
-	SpectralPackRevision    string                    `json:"spectral_pack_revision,omitempty"`
-	SpectralPackCast        *uuid.UUID                `json:"spectral_pack_cast,omitempty"`
-	SpectralPackCreatures   []RulingExit              `json:"spectral_pack_creatures,omitempty"`
 }
 type RulingExit struct {
 	ID   uuid.UUID `json:"id"`

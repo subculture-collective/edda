@@ -20,6 +20,9 @@ func waitingOutcome(plan *game.CohortPlan, slot int) string {
 	if plan.Spell.ID == srd521.DelayedBlastSpell {
 		return fmt.Sprintf("a glowing bead hangs at the ruled point for up to 1 minute. It explodes when the spell ends: %dd6 damage so far, and 1d6 more each time your turn ends; ruled within 20 feet of it: %s", srd521.BeadDice(slot, 0), plan.Area.Names())
 	}
+	if plan.Spell.ID == srd521.ConjureAnimalsSpell {
+		return fmt.Sprintf("a Large pack of spectral animals appears in an unoccupied space for up to 10 minutes. A creature that it comes within %d feet of, or that comes that near it or ends its turn there, makes a Dexterity save: %dd10 Slashing damage on a failure; ruled that near: %s", srd521.PackReach, max(plan.Spell.Level, slot), plan.Area.Names())
+	}
 	return fmt.Sprintf("a Large spirit that deals %s damage appears in the ruled space for up to 10 minutes. A creature that enters its space, or starts its turn within 5 feet of it, makes a Dexterity save while the spirit holds nobody: %dd8 damage and Restrained on a failure", srd521.ElementalDamage(plan.Choice), srd521.ElementalDice(slot, false))
 }
 

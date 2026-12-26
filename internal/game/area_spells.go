@@ -185,6 +185,11 @@ type AreaRuling struct {
 	// Healed are the creatures of a Conjure Celestial's Cylinder on which the Healing
 	// Light shines. The Searing Light shines on the others. No other spell states them.
 	Healed []uuid.UUID `json:"healed_ids,omitempty"`
+	// Beside says that the caster stands within 5 feet of a Conjure Animals' pack. No
+	// other spell states it.
+	Beside bool `json:"beside,omitempty"`
+	// Steps is how often that caster had moved in the fight when this was ruled.
+	Steps int `json:"steps,omitempty"`
 	// Calmed are the creatures of a Calm Emotions that its caster keeps from being
 	// Charmed or Frightened; it makes the others Indifferent. nil, the caster
 	// didn't say: then it is whoever fights on the caster's side.
@@ -229,24 +234,21 @@ func ReadAreaRuling(stats []byte, location *uuid.UUID, spell srd521.CohortSpell,
 	if spell.ID == srd521.EarthquakeSpell {
 		keys = append(keys, "quake")
 	}
-	if !exactFieldsWith(raw, keys, "pose", "sleepless_ids", "near_ids", fieldFlames, "bright_ids", "dim_ids", fieldWater, "swimming_ids", "healed_ids", "calmed_ids", "storm") || json.Unmarshal(raw, &r) != nil || (spell.ID == srd521.WebSpell && !slices.Contains([]string{srd521.WebAnchored, srd521.WebSurface, srd521.WebUnanchored}, r.Anchor)) || (spell.ID == srd521.WindWallSpell && (r.Grounded == nil || !*r.Grounded)) {
+	if !exactFieldsWith(raw, keys, "pose", "sleepless_ids", "near_ids", fieldFlames, "bright_ids", "dim_ids", fieldWater, "swimming_ids", "healed_ids", "calmed_ids", "storm", fieldBeside, "steps") || json.Unmarshal(raw, &r) != nil || (spell.ID == srd521.WebSpell && !slices.Contains([]string{srd521.WebAnchored, srd521.WebSurface, srd521.WebUnanchored}, r.Anchor)) || (spell.ID == srd521.WindWallSpell && (r.Grounded == nil || !*r.Grounded)) {
 		return r, false
 	}
 	reach := spell.RangeFeet
 	if area.FromCaster {
 		reach = 0
 	}
-	// The spectral pack moves; the casting range doesn't hold it.
-	if spell.ID == srd521.ConjureAnimalsSpell {
-		reach = packMeasureFeet
-	}
-	// Nor a spirit, a bead or a Cylinder whose caster has walked away from it.
+	// The casting range doesn't hold a pack that moves, nor a spirit, a bead or a
+	// Cylinder whose caster has walked away from it.
 	if srd521.StaysPut(spell.ID) {
-		reach = packMeasureFeet
+		reach = farFeet
 	}
 	// Neither does it hold a cloud that has rolled away.
 	if rule, _ := srd521.ZoneRuleFor(spell.ID); rule.Drifts {
-		reach = packMeasureFeet
+		reach = farFeet
 	}
 	if r.Profile != areaProfile || r.Location != *location || r.Hidden == nil || *r.Hidden || r.ClearPath == nil || !*r.ClearPath || r.Distance == nil || *r.Distance < 0 || *r.Distance > reach || r.Size == nil || !area.AllowsSize(*r.Size, spell.Level, slot) {
 		return r, false
@@ -272,6 +274,9 @@ func ReadAreaRuling(stats []byte, location *uuid.UUID, spell srd521.CohortSpell,
 		return r, false
 	}
 	if r.Water && spell.ID != srd521.FreezingSphereSpell || len(r.Swimming) > 0 && !r.Water || slices.ContainsFunc(r.Swimming, func(id uuid.UUID) bool { return !slices.Contains(r.Creatures, id) }) {
+		return r, false
+	}
+	if (r.Beside || r.Steps != 0) && spell.ID != srd521.ConjureAnimalsSpell {
 		return r, false
 	}
 	if len(r.Healed) > 0 && (spell.ID != srd521.ConjureCelestialSpell || slices.ContainsFunc(r.Healed, func(id uuid.UUID) bool { return !slices.Contains(r.Creatures, id) })) {
@@ -1129,6 +1134,9 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 		plan.Targets = calmSide(encounter, self)
 		plan.MaxTargets = max(2, len(plan.Targets))
 	case hasArea:
+		if spell.ID == srd521.ConjureAnimalsSpell && !sees {
+			return packUnseen, nil
+		}
 		if spell.ID == srd521.CalmEmotionsSpell {
 			if encounter, err := activeEncounter(ctx, database, campaign.ID); err != nil || encounter == nil {
 				return calmNeedsEncounter, err

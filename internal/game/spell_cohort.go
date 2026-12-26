@@ -181,7 +181,6 @@ type CohortPlan struct {
 	Seeming          []SeemingTargetPlan
 	DancingLights    *DancingLightsPlan
 	MageHand         *MageHandPlan
-	Pack             *PackPlacement
 	// The recipient spends its action, using the concentrating caster's DC.
 	DragonBreathDC     int
 	DragonBreathCastID string
@@ -703,10 +702,10 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 	if s.Cohort.Choice == srd521.CohortDisperse || srd521.ConjuredChoice(s.Cohort.Choice) || s.Cohort.Choice == srd521.BeadTouch || s.Cohort.Choice == srd521.MessageReadReply || s.Cohort.Choice == srd521.MessageDismiss {
 		return nil
 	}
-	// A pillar of light goes along with its caster's own movement.
+	// A pillar of light or a spectral pack goes along with its caster's own movement.
 	if move, _ := srd521.AreaMoveOf(s.Cohort.Spell.ID); srd521.MovesArea(s.Cohort.Choice) && move.Casting == "" {
 		if encounter.Active().ID != actor || encounter.Budget.Moved == 0 {
-			return errors.New("command refused: the pillar moves when you move on your turn")
+			return errors.New("command refused: you can " + move.Does + " when you move on your turn")
 		}
 		return nil
 	}
@@ -1291,7 +1290,7 @@ const cohortUnavailableEncounter = "This spell is available outside encounters o
 
 // cohortEncounterSpells can be cast during the two-actor encounter. Dispersing
 // a Fog Cloud can always be chosen.
-var cohortEncounterSpells = []string{srd521.GuardianOfFaithSpell, srd521.FindSteedSpell, srd521.SpeakWithPlantsSpell, srd521.MeldStoneSpell, srd521.PlantGrowthSpell, srd521.ConjureAnimalsSpell, srd521.ConjureWoodlandBeingsSpell, srd521.AlterSelfSpell, srd521.ArcaneEyeSpell, srd521.DancingLightsSpell, srd521.MageHandSpell, srd521.SacredFlameSpell, srd521.MassHealingWord, srd521.CureWoundsSpell,
+var cohortEncounterSpells = []string{srd521.GuardianOfFaithSpell, srd521.FindSteedSpell, srd521.SpeakWithPlantsSpell, srd521.MeldStoneSpell, srd521.PlantGrowthSpell, srd521.ConjureWoodlandBeingsSpell, srd521.AlterSelfSpell, srd521.ArcaneEyeSpell, srd521.DancingLightsSpell, srd521.MageHandSpell, srd521.SacredFlameSpell, srd521.MassHealingWord, srd521.CureWoundsSpell,
 	srd521.FogCloudSpell, srd521.HoldPersonSpell, srd521.FreedomOfMovementSpell, srd521.RayOfSicknessSpell, srd521.WebSpell, srd521.StinkingCloudSpell,
 	srd521.AcidSplashSpell, srd521.AnimalFriendshipSpell, srd521.HuntersMarkSpell, srd521.HexSpell, srd521.ProduceFlameSpell, srd521.PoisonSpraySpell, srd521.EntangleSpell, srd521.SpikeGrowthSpell, srd521.SilenceSpell, srd521.BlightSpell, srd521.BlurSpell, srd521.BurningHandsSpell, srd521.ConeOfColdSpell, srd521.FireBoltSpell,
 	srd521.FireballSpell, srd521.FlameStrikeSpell, srd521.IceStormSpell, srd521.InsectPlagueSpell, srd521.LesserRestoration, srd521.LightningBoltSpell,
@@ -1528,7 +1527,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 		case srd521.SpiritGuardiansSpell:
 			return other != (plan.Choice == srd521.GuardiansSpare)
 		// The encounter holds one player character, so a buff touches only it.
-		case srd521.ConjureAnimalsSpell, srd521.ConjureWoodlandBeingsSpell, srd521.JumpSpell, srd521.MisleadSpell, srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.GaseousFormSpell, srd521.SpiderClimbSpell, srd521.MindBlankSpell, srd521.SanctuarySpell:
+		case srd521.ConjureWoodlandBeingsSpell, srd521.JumpSpell, srd521.MisleadSpell, srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.GaseousFormSpell, srd521.SpiderClimbSpell, srd521.MindBlankSpell, srd521.SanctuarySpell:
 			return t.ID != pc.ID
 		case srd521.ResilientSphereSpell:
 			s := encounter.SpaceOf(t.ID)
@@ -1612,7 +1611,6 @@ var cohortRules = map[string]string{
 	srd521.HideousLaughterSpell:           "A creature you can see within 30 feet, one more for each slot level above 1, makes a Wisdom saving throw, Concentration up to 1 minute. Failure: the Prone and Incapacitated conditions for the duration, and it can't end Prone on itself. At the end of each of its turns and each time it takes damage it saves again, with Advantage after damage; a success ends the spell on it. Encounter only.",
 	srd521.DancingLightsSpell:             "Each light sheds Dim Light for 10 feet. Keep lights within 20 feet of another and within 120 feet of you. Concentration lasts up to 1 minute.",
 	srd521.MageHandSpell:                  "A spectral hand lasts up to 1 minute within 30 feet. It can carry up to 10 pounds. It cannot attack or activate magic items.",
-	srd521.ConjureAnimalsSpell:            "Magic action, 60 feet, V/S, Concentration up to 10 minutes. One Large intangible pack appears in a visible, unoccupied space. A verified distance of 5 feet or less gives the caster Advantage on Strength saving throws. In an encounter a creature you can see saves Dexterity, once a turn, when the pack comes within 10 feet of it, when it enters that space or when it ends its turn there: 3d10 Slashing damage on a failure, none on a success, +1d10 for each slot level above 3. You may spare a creature. After you move on your turn you may move the pack up to 30 feet to a ruled destination.",
 	srd521.ConjureWoodlandBeingsSpell:     "Magic action, Self, V/S, Concentration up to 10 minutes. Spirits flit in a 10-foot Emanation around you. In an encounter a creature you can see saves Wisdom, once a turn, when it enters the Emanation or ends its turn there: 5d8 Force damage on a failure, half on a success, +1d8 for each slot level above 4. You may spare a creature. While the spell lasts you can also Disengage with a Bonus Action.",
 	srd521.DarknessSpell:                  "Magical Darkness fills a ruled 15-foot-radius Sphere at a point within 60 feet, Concentration up to 10 minutes. Darkvision can't see through it, nonmagical light can't illuminate it, and Devil's Sight can. A creature ruled inside can't be seen by one without Devil's Sight: attacks against it have Disadvantage and its own attacks Advantage. A Continual Flame on an object you carry is dispelled when you are ruled inside. Making the darkness from an object is not offered.",
 	srd521.PhantasmalKillerSpell:          "A creature you can see within 120 feet makes a Wisdom saving throw, Concentration up to 1 minute. Failure: 4d10 Psychic damage, and Disadvantage on ability checks and attack rolls for the duration; at the end of each of its turns it saves again, taking the damage again on a failure and ending the spell on a success. Success: half damage, and the spell ends. +1d10 for each slot level above 4. Encounter only.",
@@ -2049,12 +2047,6 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 		blocked, err = prepareCompulsion(ctx, database, campaign, pc, plan, self, casting, now)
 	case srd521.ConjuredChoice(choice):
 		blocked, err = prepareConjured(ctx, database, campaign, pc, plan, self)
-	case spell.ID == srd521.ConjureAnimalsSpell:
-		if intent.SlotLevel < 3 || len(picks) > 0 {
-			blocked = "Cast Conjure Animals with a level 3 or higher slot and no Metamagic."
-		} else {
-			blocked, err = prepareConjureAnimals(ctx, database, campaign, pc, plan)
-		}
 	case spell.ID == srd521.DispelMagicLow:
 		preview.Options = append(preview.Options, "Spells cast at or below your slot's level end. Each higher spell needs its own "+srd521.AbilityLabel(sheet.Spellcasting.Ability)+" check.")
 		blocked, err = prepareDispelLow(ctx, database, campaign, pc, plan, self, intent.SlotLevel, lock)
@@ -3026,9 +3018,6 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 	}
 	if plan.DancingLights != nil || plan.MageHand != nil {
 		revision = append(revision, plan.DancingLights, plan.MageHand)
-	}
-	if plan.Pack != nil {
-		revision = append(revision, plan.Pack)
 	}
 	if len(plan.Struck) > 0 {
 		revision = append(revision, plan.Struck)

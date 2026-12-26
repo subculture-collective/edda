@@ -654,7 +654,7 @@ cast adapters.
 | Entangle | A ruled 20-foot square within 90 feet, concentration up to 1 minute, Difficult Terrain. Each creature in it when you cast, other than you, makes a Strength save (its `strength_save_modifier` in `srd521_spell_defense` must be ruled) or has a source-bound Restrained instance until the spell ends. The Escape action is a Strength (Athletics) check against your spell save DC, as for Web, also [outside a fight](#riders-and-areas-outside-a-fight). A creature entering later is not restrained. |
 | Spike Growth | A ruled 20-foot-radius Sphere within 150 feet, concentration up to 10 minutes, Difficult Terrain in an encounter. A creature ruled inside takes 2d4 Piercing damage for every 5 feet it travels on the ground, each step separately, also when it is pushed or dragged; standing there, being ruled in, jumping or flying takes nothing. [Outside a fight](#riders-and-areas-outside-a-fight) the storyteller says who walks over the thorns and who searches the ground first. |
 | Silence | An action or a Ritual (`silence:ritual`: 10 minutes longer, no slot). A ruled 20-foot-radius Sphere within 120 feet, concentration up to 10 minutes. The ruling's `creature_ids` and `object_ids` are those **entirely** inside: leave out anything only partly in. They have Immunity to Thunder damage, the creatures are Deafened, and none of them can cast a spell with a Verbal component, a roster foe included. Subtle Spell and spells without a Verbal component still work. A Cleric casts it the same way. **Not played:** sound that only passes through the Sphere. |
-| Conjure Animals | A level 3 slot or higher, concentration up to 10 minutes. The GM places the [spectral pack](gm-rulings.md#conjure-animals-spectral-pack) first. In an encounter, a creature ruled within 10 feet of the pack (`creature_ids` of the area ruling, `size_feet` 10) makes a Dexterity save when it is ruled in or ends its turn there, at most once a turn: 3d10 Slashing on a failure, none on a success, +1d10 for each slot level above 3. After you move on your turn, `conjure-animals:move-pack` moves the pack up to 30 feet, once a turn, with no action, to the destination the GM ruled; creatures the ruling names near the destination save then. A Blinded caster forces no save. `conjure-animals:spare-creature` and `conjure-animals:force-save` choose who saves, with no action. |
+| Conjure Animals | A level 3 slot or higher, concentration up to 10 minutes. The storyteller says who is within 10 feet of the pack and whether the caster is within 5 feet of it. In an encounter, a creature that the pack comes that near, or that comes near it or ends its turn there, makes a Dexterity save, at most once a turn: 3d10 Slashing on a failure, none on a success, +1d10 for each slot level above 3. [Areas that move](#areas-that-move) covers moving the pack and the caster's Advantage. A Blinded caster can't cast it and forces no save. `conjure-animals:spare-creature` and `conjure-animals:force-save` choose who saves, with no action. The caster's allies never save. |
 | Conjure Woodland Beings | A level 4 slot or higher, concentration up to 10 minutes, a 10-foot Emanation (`creature_ids` of the area ruling). In an encounter, a creature makes a Wisdom save when it is ruled in or ends its turn there, at most once a turn: 5d8 Force, half on a success, +1d8 for each slot level above 4. A Blinded caster forces no save. `conjure-woodland-beings:spare-creature` and `conjure-woodland-beings:force-save` choose who saves. While the spell lasts, `combat-disengage:conjure-woodland-beings` takes Disengage with a Bonus Action (#1045); it spends the Bonus Action and nothing else, and needs the caster's own live concentration on the spell. The web action panel offers it; the TUI has no Disengage command. |
 | Alarm | A 1-minute casting or a Ritual (`alarm:audible`, `alarm:mental`, `alarm:ritual-audible`, `alarm:ritual-mental`; the Ritual takes 10 minutes longer and no slot). The ruled cube is up to 20 feet (`size_feet` 1 to 20) within 30 feet; the creatures it names are designated not to set it off. The ward lasts 8 hours and is saved in the caster's entitlement (`alarms`). `AlarmWard.Trigger` says what a creature touching or entering sets off; **nothing calls it yet**, because Edda has no map to move a creature into the area. |
 | Hunter's Mark | A Bonus Action, one visible creature within 90 feet, concentration 1 hour (8 hours with a level 3 or 4 slot, 24 with level 5 or more). Every attack roll that hits it adds 1d6 Force, two dice on a Critical Hit, as a separate damage instance: Unarmed Strike and the spell attack cantrips. Not once per turn. **Not played:** the Advantage to find the creature. Moving the mark is `hunters-mark:move`, below. |
@@ -1152,12 +1152,12 @@ Tests: `wind_spell_test.go` in `internal/rules/srd521` and `internal/game`, `win
 
 ## Areas that move
 
-Source: SRD 5.2.1 PDF pp. 132 and 150, CC-BY-4.0; the restrictions are Edda adaptations.
-Item: #1330. Code: `moving_areas.go` in `internal/rules/srd521`, `internal/game` and
-`internal/engine`.
+Source: SRD 5.2.1 PDF pp. 117, 132 and 150, CC-BY-4.0; the restrictions are Edda
+adaptations. Items: #1330 and, for the pack, #1041 to #1043. Code: `moving_areas.go` in
+`internal/rules/srd521`, `internal/game` and `internal/engine`, and `conjure_animals.go`.
 
-The caster of a Flaming Sphere, a Moonbeam or a [Gust of Wind](#gust-of-wind) can move it
-while it lasts. The move has an entry of its own in the action panel. Its form asks who is
+The caster of a Flaming Sphere, a Moonbeam, a spectral pack or a
+[Gust of Wind](#gust-of-wind) can move it while it lasts. The move has an entry of its own in the action panel. Its form asks who is
 where the area goes, and the answer changes nothing until the player confirms the move.
 
 **Flaming Sphere** (level 2; Druid, Sorcerer and Wizard) is a 5-foot-diameter sphere on
@@ -1180,15 +1180,29 @@ unoccupied ground within 60 feet, for up to 1 minute of Concentration.
   shape-shift until it leaves the beam. That ends Wild Shape, Polymorph and a foe's own
   Shape-Shift.
 
+**Conjure Animals** (level 3; Druid and Ranger) is a Large pack of spectral animals, 10 feet
+across. Creatures can pass through it, and it can't be attacked.
+
+- **`conjure-animals:move-pack`** moves it up to 30 feet and takes no action. In a fight the
+  caster must have moved on this turn, and can do it once a turn. Whoever the pack comes
+  within 10 feet of saves at once, unless it saved against the pack that turn or stood that
+  near it before.
+- **Advantage.** While the caster is within 5 feet of the pack, they have Advantage on
+  Strength saving throws. The storyteller says so with the same answer. In a fight it holds
+  until the caster moves, whoever else moves; then the storyteller is asked again.
+- Its appearance hurts nobody, and it spares the caster's allies by itself.
+
 Limits:
 
 - Edda keeps no map. The storyteller says who is near, and the sphere can be rolled over a
   gap or up a slope only in the story.
 - Outside a fight nobody ends a turn, so only the cast of Moonbeam, a ram and a move of the
-  beam hurt somebody. The beam doesn't keep a creature from shape-shifting again there.
-- Careful, Empowered and Heightened Spell are refused for both.
+  beam or the pack hurt somebody. The beam doesn't keep a creature from shape-shifting again there.
+- Careful, Empowered and Heightened Spell are refused for the sphere and the beam.
+- What the pack looks like is for the player to tell.
 
-Tests: `moving_areas_test.go` in `internal/game` and `moving_areas_integration_test.go`.
+Tests: `moving_areas_test.go` in `internal/game`, `moving_areas_integration_test.go` and
+`conjure_animals_integration_test.go`.
 
 ## Conjured spirits and a giant insect
 

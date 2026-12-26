@@ -283,7 +283,6 @@ func registerAPIRoutes(logger logging.Logger, r chi.Router, campaignH *handlers.
 						campaign.Post("/rulings/creature-between", handlers.AnyRulesWrite, actionH.DeclareCreatureBetween)
 						campaign.Post("/rulings/tinderbox-fire", handlers.AnyRulesWrite, actionH.DeclareTinderboxFire)
 						campaign.Post("/rulings/bullseye-lantern", handlers.AnyRulesWrite, actionH.DeclareBullseye)
-						campaign.Post("/rulings/spectral-pack", handlers.AnyRulesWrite, actionH.DeclareSpectralPack)
 						campaign.Get("/rulings/faith-recipients", actionH.ListFaithRecipients)
 						campaign.Post("/rulings/faith-recipients", handlers.AnyRulesWrite, actionH.DeclareFaithRecipient)
 						campaign.Get("/rulings/bandit-disclosure", actionH.PreviewBanditDisclosure)

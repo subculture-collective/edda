@@ -159,7 +159,7 @@ func TestIntegrationConjureCelestial(t *testing.T) {
 	if s.hp(s.names["Rex"]) != 185 || s.hp(s.names["Bram"]) != 164 {
 		t.Fatalf("Rex %d, Bram %d", s.hp(s.names["Rex"]), s.hp(s.names["Bram"]))
 	}
-	s.refused(castIntent(pillarGoesAlong, 0), "You have already moved the pillar on this turn.")
+	s.refused(castIntent(pillarGoesAlong, 0), "You can move the pillar only once on each of your turns.")
 	has(t, s.passesTurn(), "Bram fails the Dexterity save against Conjure Celestial (turn-end).", "Rex fails the Dexterity save against Conjure Celestial (turn-end).")
 }
 

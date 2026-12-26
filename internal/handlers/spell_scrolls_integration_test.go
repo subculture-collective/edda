@@ -624,11 +624,9 @@ func TestIntegrationSpellScrollsUseGMRulings(t *testing.T) {
 	for id, stage := range stagedSpells() {
 		t.Run(id, func(t *testing.T) {
 			f := newWizardCastTable(t)
-			for _, other := range []struct{ spell, class string }{{srd521.ConjureAnimalsSpell, "druid"}, {srd521.DancingLightsSpell, "bard"}} {
-				if id == other.spell {
-					f = newResourceTable(t, other.class, 11, 10)
-					f.hold(other.class, 11)
-				}
+			if id == srd521.DancingLightsSpell {
+				f = newResourceTable(t, "bard", 11, 10)
+				f.hold("bard", 11)
 			}
 			listed := func() []srd521.SpellChoice {
 				// The sheet route shows the last character made, which can be a witness.

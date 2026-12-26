@@ -1,8 +1,9 @@
 package srd521
 
 // Some lasting areas go where their caster sends them: a Flaming Sphere rolls along the
-// ground, a Moonbeam's Cylinder of light moves, and a Gust of Wind turns (SRD 5.2.1 PDF
-// pp. 132, 138 and 150; adapted, see Attribution).
+// ground, a Moonbeam's Cylinder of light moves, a Gust of Wind turns, and a pillar of light
+// or a spectral pack goes along with its caster (SRD 5.2.1 PDF pp. 117, 118, 132, 138 and
+// 150; adapted, see Attribution).
 const (
 	// FlamingSphereSpell is a level 2 Action, range 60 feet, Concentration up to 1
 	// minute. A creature that ends its turn within FlamingSphereReach feet of the sphere
@@ -69,7 +70,7 @@ func (m AreaMove) CostName() string {
 
 // MovesArea reports a later use of a live spell that moves its area.
 func MovesArea(choice string) bool {
-	return choice == SphereRoll || choice == GustTurn || choice == BeamMove || choice == PillarMove
+	return choice == SphereRoll || choice == GustTurn || choice == BeamMove || choice == PillarMove || choice == PackMove
 }
 
 // moveChoices are the later use of a live area that moves.

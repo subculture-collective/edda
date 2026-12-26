@@ -52,8 +52,11 @@ type SpellZone struct {
 	// Top is how high up Reverse Gravity takes whoever it turns around: 100 feet, or
 	// a ceiling below that.
 	Top int `json:"top,omitempty"`
-	// PackMoved is the turn of the spectral pack's last move.
+	// PackMoved is the turn of the last move of a spectral pack or a pillar of light.
 	PackMoved string `json:"pack_moved,omitempty"`
+	// Steps is how often the caster of a spectral pack has moved. Whether they stand
+	// beside it holds until they move again.
+	Steps int `json:"steps,omitempty"`
 	// Fires are the 5-foot Cubes of a Web that fire has reached.
 	Fires []WebFire `json:"fires,omitempty"`
 	// Type is the damage type of a conjured spirit's element, or of a bead.
@@ -474,6 +477,7 @@ func (e *Encounter) TeleportTo(feet map[uuid.UUID]int) error {
 		moved[id] = space
 	}
 	e.jump(feet)
+	e.strays(e.player().ID)
 	for i, a := range e.Actors {
 		space, ok := moved[a.ID]
 		switch {

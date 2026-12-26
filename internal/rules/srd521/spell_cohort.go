@@ -940,7 +940,6 @@ type CohortCastReceipt struct {
 	DispelChecks         []DispelCheck             `json:"dispel_checks,omitempty"`
 	Dispelled            []DispelledLink           `json:"dispelled,omitempty"`
 	MinorIllusion        *MinorIllusionCastReceipt `json:"minor_illusion,omitempty"`
-	ConjureAnimals       *ConjureAnimalsReceipt    `json:"conjure_animals,omitempty"`
 	MajorImage           *MajorImageCastReceipt    `json:"major_image,omitempty"`
 	MisleadDouble        *MisleadDouble            `json:"mislead_double,omitempty"`
 	MisleadBehavior      *MisleadBehavior          `json:"mislead_behavior,omitempty"`
