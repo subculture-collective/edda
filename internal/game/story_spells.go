@@ -1402,6 +1402,15 @@ func (s *StoryService) EndMagic(ctx context.Context, campaign, actor uuid.UUID, 
 	if out, err := s.endLastingShape(ctx, campaign, actor, end, live, now); out != nil || err != nil {
 		return out, err
 	}
+	if out, err := s.clearPlants(ctx, campaign, actor, end, at); out != nil || err != nil {
+		return out, err
+	}
+	if out, err := s.liftGeas(ctx, campaign, actor, end, now); out != nil || err != nil {
+		return out, err
+	}
+	if out, err := s.endStanding(ctx, campaign, actor, end, at, live, now); out != nil || err != nil {
+		return out, err
+	}
 	if len(live) == 0 {
 		return nil, errors.New("the character has no lasting spell for the story to end")
 	}

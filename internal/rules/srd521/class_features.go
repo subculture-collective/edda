@@ -251,9 +251,10 @@ type FeatureFixture struct {
 	SpellReplacedAt      int `json:"spell_replaced_at,omitempty"`
 	// ArcanumReplacedAt is the last own Warlock level at which a Mystic Arcanum was replaced. Replacing the spell does not restore its spent resource.
 	ArcanumReplacedAt int `json:"arcanum_replaced_at,omitempty"`
-	// PactWeapon is the weapon the Pact of the Blade conjured and bonded
-	// (pact_blade.go).
+	// PactWeapon is the weapon the Pact of the Blade bonds, and PactMagic says that
+	// it is a magic weapon and not a conjured one (pact_blade.go).
 	PactWeapon string `json:"pact_weapon,omitempty"`
+	PactMagic  bool   `json:"pact_magic,omitempty"`
 	// ContactPatronSpent is the once-per-Long-Rest own-patron casting.
 	ContactPatronSpent int `json:"contact_patron_spent,omitempty"`
 	// DepthsSpent is 1 once Gift of the Depths cast Water Breathing without a

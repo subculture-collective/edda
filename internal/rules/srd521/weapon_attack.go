@@ -241,6 +241,11 @@ func bowTraining(sheet *CharacterSheet, w Weapon) Term {
 	return Term{Label: bow.Label + " proficiency", Value: sheet.Proficiency.Value, SourceID: bow.SourceID}
 }
 
+// pactTraining is the proficiency that Pact of the Blade gives with its weapon.
+func pactTraining(sheet *CharacterSheet) Term {
+	return Term{Label: "Pact of the Blade proficiency", Value: sheet.Proficiency.Value, SourceID: pactOfTheBladeSource}
+}
+
 // weaponModifierWith is WeaponModifier with the attack's ability chosen.
 func weaponModifierWith(sheet *CharacterSheet, w Weapon, ability string) (Value, error) {
 	return weaponModifierFor(sheet, w, ability, false)
@@ -251,12 +256,15 @@ func weaponModifierWith(sheet *CharacterSheet, w Weapon, ability string) (Value,
 func weaponModifierFor(sheet *CharacterSheet, w Weapon, ability string, pact bool) (Value, error) {
 	class := WeaponAttackerClass(sheet)
 	if w.trueStrike {
-		if !TrueStrikeTraining(sheet, w) || ability != sheet.Spellcasting.Ability {
+		if !TrueStrikeTraining(sheet, w, pact) || ability != sheet.Spellcasting.Ability {
 			return Value{}, fmt.Errorf("True Strike needs trained weapon use and your spellcasting ability")
 		}
 		training := weaponTraining(scopeClass(sheet), w, sheet)
 		if !WeaponProficient(scopeClass(sheet), w.ItemWeapon) {
-			training = bowTraining(sheet, w)
+			training = pactTraining(sheet)
+			if sheet.BowItem(w).Value > 0 {
+				training = bowTraining(sheet, w)
+			}
 		}
 		return derived(term(abilityLabels[ability], sheet.Abilities[ability].Modifier.Value, "character/ability-modifiers"), training), nil
 	}
@@ -267,7 +275,7 @@ func weaponModifierFor(sheet *CharacterSheet, w Weapon, ability string, pact boo
 	if WeaponProficient(class, w.ItemWeapon) {
 		terms = append(terms, weaponTraining(class, w, sheet))
 	} else if pact && PactWeaponBonded(sheet, w.ID) {
-		terms = append(terms, Term{Label: "Pact of the Blade proficiency", Value: sheet.Proficiency.Value, SourceID: pactOfTheBladeSource})
+		terms = append(terms, pactTraining(sheet))
 	} else if sheet.BowItem(w).Value > 0 {
 		terms = append(terms, bowTraining(sheet, w))
 	}

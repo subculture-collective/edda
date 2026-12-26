@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "supported": 330,
+   "supported": 338,
    "unavailable": 0,
-   "partial": 9
+   "partial": 1
   },
   "mechanic_keys": {
    "unavailable": 0,
-   "supported": 1087,
-   "partial": 33
+   "supported": 1116,
+   "partial": 4
   }
  },
  "deduplication": {
@@ -1519,29 +1519,21 @@
     "code": [
      "internal/rules/srd521/beacon_of_hope.go:BeaconOfHopeSpell",
      "internal/rules/srd521/beacon_of_hope.go:BeaconDice",
-     "internal/rules/srd521/beacon_of_hope.go:BeaconOfHopeAppliesTo"
+     "internal/rules/srd521/beacon_of_hope.go:BeaconOfHopeAppliesTo",
+     "internal/rules/srd521/spirit_guardians.go:EmanationCreature"
     ],
     "tests": [
      "internal/rules/srd521/beacon_of_hope_test.go:TestBeaconOfHope",
      "internal/rules/srd521/beacon_of_hope_test.go:TestBeaconOfHopeSecondWindAndDeathSaves",
-     "internal/rules/srd521/beacon_of_hope_test.go:TestBeaconOfHopeConcentration"
+     "internal/rules/srd521/beacon_of_hope_test.go:TestBeaconOfHopeConcentration",
+     "internal/rules/srd521/spirit_guardians_test.go:TestSpiritGuardiansSaveWithAdvantage"
     ],
     "integration": [
      "internal/handlers/beacon_of_hope_integration_test.go:TestIntegrationBeaconOfHope",
      "internal/handlers/beacon_of_hope_integration_test.go:TestIntegrationBeaconOfHopeInAFight"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "The older isolated Spirit Guardians saving throw takes no Advantage from Beacon of Hope.",
-    "Healing worked out from damage dealt, such as Vampiric Touch, is not a roll and is not maximised."
-   ],
-   "owners": [
-    {
-     "issue": 949,
-     "tracker": 2156
-    }
-   ],
+   "status": "supported",
    "source_page": 112
   },
   {
@@ -3240,26 +3232,23 @@
     "code": [
      "internal/rules/srd521/daylight.go:DaylightSpell",
      "internal/game/daylight.go:prepareDaylight",
-     "internal/game/daylight.go:ReadDaylightRuling"
+     "internal/game/daylight.go:ReadDaylightRuling",
+     "internal/game/daylight.go:Sunlit",
+     "internal/combat/foes.go:Encounter.SunlightSensitive",
+     "internal/game/standing_lines.go:standingLines",
+     "internal/game/standing_lines.go:StoryService.endStanding"
     ],
     "tests": [
      "internal/game/daylight_test.go:TestDaylightRulingAndLight"
     ],
     "integration": [
-     "internal/handlers/daylight_integration_test.go:TestIntegrationDaylight"
+     "internal/handlers/daylight_integration_test.go:TestIntegrationDaylight",
+     "internal/handlers/undead_actions_integration_test.go:TestIntegrationDaylightWeakensAWight",
+     "internal/handlers/dispel_ongoing_integration_test.go:TestIntegrationDispelMagicEndsWhatStandsHere",
+     "internal/handlers/story_ends_integration_test.go:TestIntegrationStoryEndsAStandingArea"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "No Edda rule reads sunlight yet; the receipt only calls the light sunlight.",
-    "Only the caster's latest Daylight is tracked, and no other caster's Darkness."
-   ],
-   "owners": [
-    {
-     "issue": 934,
-     "tracker": 2156
-    }
-   ],
+   "status": "supported",
    "source_page": 122
   },
   {
@@ -3701,7 +3690,14 @@
      "internal/game/dispel_low.go:prepareDispelLow",
      "internal/game/dispel_low.go:DispelLinksSupported",
      "internal/game/dispel_spells.go:prepareOngoing",
-     "internal/engine/dispel_low.go:confirmDispelOngoing"
+     "internal/engine/dispel_low.go:confirmDispelOngoing",
+     "internal/game/ongoing_spells.go:spellsKept.ongoing",
+     "internal/game/ongoing_spells.go:ongoingOn",
+     "internal/game/ongoing_spells.go:castLevels",
+     "internal/game/dispel_spells.go:turnSpell",
+     "internal/game/dispel_spells.go:CohortPlan.dispelWhere",
+     "internal/game/dispel_spells.go:CohortPlan.dispelPlaced",
+     "internal/engine/dispel_low.go:endKept"
     ],
     "tests": [],
     "integration": [
@@ -3709,29 +3705,14 @@
      "internal/handlers/dispel_depiction_integration_test.go:TestIntegrationDispelKnownMajorImageOnly",
      "internal/handlers/dispel_higher_integration_test.go:TestIntegrationPaladinDispelRollsSeparatelyAndUpcasts",
      "internal/handlers/dispel_spells_integration_test.go:TestIntegrationDispelMagicEndsLastingSpells",
-     "internal/handlers/dispel_spells_integration_test.go:TestIntegrationDispelMagicFreesACreatureInAFight"
+     "internal/handlers/dispel_spells_integration_test.go:TestIntegrationDispelMagicFreesACreatureInAFight",
+     "internal/handlers/dispel_ongoing_integration_test.go:TestIntegrationDispelMagicEndsEverySpellOnACreature",
+     "internal/handlers/dispel_ongoing_integration_test.go:TestIntegrationDispelMagicEndsSpellsOnObjectsAndPlaces",
+     "internal/handlers/dispel_ongoing_integration_test.go:TestIntegrationDispelMagicEndsWhatStandsHere",
+     "internal/handlers/dispel_ongoing_integration_test.go:TestIntegrationDispelMagicInAFight"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Dispel Magic does not end an area such as Wall of Fire, or any other lasting magical effect as a target, in a fight.",
-    "It does not end a Geas, or a Power Word Stun, Divine Word or Prismatic Spray condition.",
-    "It does not reach a Bestow Curse cast with a level 5 or higher slot."
-   ],
-   "owners": [
-    {
-     "issue": 965,
-     "tracker": 2156
-    },
-    {
-     "issue": 966,
-     "tracker": 2156
-    },
-    {
-     "issue": 359,
-     "tracker": 2168
-    }
-   ],
+   "status": "supported",
    "source_page": 124
   },
   {
@@ -5459,7 +5440,9 @@
     "code": [
      "internal/rules/srd521/geas.go:GeasSpell",
      "internal/rules/srd521/geas.go:GeasDuration",
-     "internal/rules/srd521/geas.go:RollGeasDamage"
+     "internal/rules/srd521/geas.go:RollGeasDamage",
+     "internal/game/geas.go:StoryService.liftGeas",
+     "internal/game/curses.go:readCreatureCurses"
     ],
     "tests": [
      "internal/rules/srd521/geas_test.go:TestGeasDurationAndLife",
@@ -5468,25 +5451,11 @@
     "integration": [
      "internal/handlers/geas_integration_test.go:TestIntegrationGeas",
      "internal/handlers/geas_integration_test.go:TestIntegrationGeasDamage",
-     "internal/handlers/geas_integration_test.go:TestIntegrationGeasEndingsAndEncounter"
+     "internal/handlers/geas_integration_test.go:TestIntegrationGeasEndingsAndEncounter",
+     "internal/handlers/story_ends_integration_test.go:TestIntegrationGeasEndsByWishAndStory"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Geas can be cast outside encounters only.",
-    "Wish ending a Geas is not played.",
-    "A Geas on a player character is not played."
-   ],
-   "owners": [
-    {
-     "issue": 945,
-     "tracker": 2156
-    },
-    {
-     "issue": 946,
-     "tracker": 2156
-    }
-   ],
+   "status": "supported",
    "source_page": 135
   },
   {
@@ -5587,26 +5556,19 @@
     "code": [
      "internal/rules/srd521/glibness.go:GlibnessSpell",
      "internal/rules/srd521/glibness.go:ResolveGlibness",
-     "internal/game/glibness.go:prepareGlibness"
+     "internal/game/glibness.go:prepareGlibness",
+     "internal/game/standing_lines.go:glibnessLine"
     ],
     "tests": [
      "internal/rules/srd521/glibness_test.go:TestGlibnessReplacementKeptNumber"
     ],
     "integration": [
      "internal/handlers/glibness_integration_test.go:TestIntegrationGlibness",
-     "internal/handlers/glibness_integration_test.go:TestIntegrationGlibnessWarlockArcanum"
+     "internal/handlers/glibness_integration_test.go:TestIntegrationGlibnessWarlockArcanum",
+     "internal/handlers/dispel_ongoing_integration_test.go:TestIntegrationDispelMagicEndsEverySpellOnACreature"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Edda plays no magic that detects lies, so the part of Glibness that makes such magic read the caster as truthful has no effect."
-   ],
-   "owners": [
-    {
-     "issue": 1604,
-     "tracker": 2154
-    }
-   ],
+   "status": "supported",
    "source_page": 136
   },
   {
@@ -6607,7 +6569,7 @@
      "internal/rules/srd521/identify_object.go:IdentifySpell",
      "internal/rules/srd521/identify_object.go:IdentifyPinnedItem",
      "internal/game/identify_object.go:prepareIdentify",
-     "internal/game/identify_creature.go:spellsOn",
+     "internal/game/ongoing_spells.go:spellsOn",
      "internal/game/identify_creature.go:identifiable",
      "internal/game/identify_creature.go:CohortPlan.Identified"
     ],
@@ -8460,32 +8422,24 @@
     "code": [
      "internal/rules/srd521/plant_growth.go:PlantGrowthSpell",
      "internal/rules/srd521/plant_growth.go:PlantTerrainChoice",
-     "internal/game/plant_growth.go:preparePlantTerrain"
+     "internal/game/plant_growth.go:preparePlantTerrain",
+     "internal/rules/srd521/plant_growth.go:Cleared",
+     "internal/rules/srd521/plant_growth.go:Enrich",
+     "internal/game/plant_growth.go:plantLines",
+     "internal/game/plant_growth.go:StoryService.clearPlants"
     ],
     "tests": [
      "internal/rules/srd521/plant_growth_test.go:TestPlantGrowthEnrich",
-     "internal/rules/srd521/plant_growth_test.go:TestPlantGrowthCastingTimes"
+     "internal/rules/srd521/plant_growth_test.go:TestPlantGrowthCastingTimes",
+     "internal/rules/srd521/plant_growth_test.go:TestPlantGrowthCleared"
     ],
     "integration": [
      "internal/handlers/plant_growth_integration_test.go:TestIntegrationPlantGrowthOvergrowth",
-     "internal/handlers/plant_growth_integration_test.go:TestIntegrationPlantGrowthEnrichment"
+     "internal/handlers/plant_growth_integration_test.go:TestIntegrationPlantGrowthEnrichment",
+     "internal/handlers/story_ends_integration_test.go:TestIntegrationPlantGrowthInTheStory"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Harvesting the enriched crop is not played.",
-    "Overgrowth does not end when the plants are cut or burned; the GM's ruling removes them."
-   ],
-   "owners": [
-    {
-     "issue": 1073,
-     "tracker": 2155
-    },
-    {
-     "issue": 1074,
-     "tracker": 2155
-    }
-   ],
+   "status": "supported",
    "source_page": 153
   },
   {
@@ -10065,23 +10019,17 @@
     "code": [
      "internal/rules/srd521/ranger_spells.go:SilenceSpell",
      "internal/game/silence.go:silenceGate",
-     "internal/game/silence.go:InSilence"
+     "internal/game/silence.go:InSilence",
+     "internal/rules/srd521/place_wards.go:StandingScene",
+     "internal/game/standing_lines.go:standingLines"
     ],
     "tests": [],
     "integration": [
-     "internal/handlers/silence_integration_test.go:TestIntegrationSilence"
+     "internal/handlers/silence_integration_test.go:TestIntegrationSilence",
+     "internal/handlers/story_ends_integration_test.go:TestIntegrationStoryEndsAStandingArea"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Sound that only passes through the Sphere is not played."
-   ],
-   "owners": [
-    {
-     "issue": 1080,
-     "tracker": 2155
-    }
-   ],
+   "status": "supported",
    "source_page": 162
   },
   {
@@ -11402,31 +11350,24 @@
     "code": [
      "internal/rules/srd521/spell_cohort.go:TrueStrikeSpell",
      "internal/rules/srd521/true_strike.go:TrueStrikeModifier",
-     "internal/rules/srd521/true_strike.go:TrueStrikeRadiant"
+     "internal/rules/srd521/true_strike.go:TrueStrikeRadiant",
+     "internal/rules/srd521/pact_blade.go:PactMagicWeapon",
+     "internal/rules/srd521/pact_blade.go:BondPactWeapon",
+     "internal/rules/srd521/pact_blade.go:PactWeaponBonded",
+     "internal/rules/srd521/true_strike.go:TrueStrikeTraining"
     ],
     "tests": [
      "internal/rules/srd521/true_strike_test.go:TestTrueStrikeSharedWeaponChoice",
-     "internal/rules/srd521/true_strike_test.go:TestTrueStrikeRadiantTotalLevel"
+     "internal/rules/srd521/true_strike_test.go:TestTrueStrikeRadiantTotalLevel",
+     "internal/rules/srd521/warlock_grants_test.go:TestPactOfTheBladeBond"
     ],
     "integration": [
      "internal/handlers/true_strike_integration_test.go:TestIntegrationTrueStrikeWeapon",
-     "internal/handlers/true_strike_integration_test.go:TestIntegrationTrueStrikeTotalLevelAndTypedDamage"
+     "internal/handlers/true_strike_integration_test.go:TestIntegrationTrueStrikeTotalLevelAndTypedDamage",
+     "internal/handlers/warlock_grants_integration_test.go:TestIntegrationPactOfTheBladeBondsAMagicWeapon"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "A weapon known only through Pact of the Blade is not accepted."
-   ],
-   "owners": [
-    {
-     "issue": 1429,
-     "tracker": 2151
-    },
-    {
-     "issue": 1430,
-     "tracker": 2151
-    }
-   ],
+   "status": "supported",
    "source_page": 171
   },
   {
@@ -12008,13 +11949,18 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/ranger_spells_wave2.go:WindWallSpell"
+     "internal/rules/srd521/ranger_spells_wave2.go:WindWallSpell",
+     "internal/combat/wind.go:Encounter.windBars",
+     "internal/combat/wind.go:Encounter.windStops",
+     "internal/rules/srd521/place_wards.go:StandingScene"
     ],
     "tests": [
-     "internal/rules/srd521/ranger_spells_wave2_test.go:TestWindWallIsAnAreaSpellThatDamagesOnAppearance"
+     "internal/rules/srd521/ranger_spells_wave2_test.go:TestWindWallIsAnAreaSpellThatDamagesOnAppearance",
+     "internal/combat/wind_test.go:TestWindWallStopsSmallFlyers"
     ],
     "integration": [
-     "internal/handlers/ranger_spells_wave2_integration_test.go:TestIntegrationRangerWindWall"
+     "internal/handlers/ranger_spells_wave2_integration_test.go:TestIntegrationRangerWindWall",
+     "internal/handlers/zone_escape_integration_test.go:TestIntegrationWindWallStopsSmallFlyers"
     ]
    },
    "status": "supported",
@@ -12338,14 +12284,11 @@
    "owners": []
   },
   "ability.true-strike-spellcasting": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "true-strike"
    ],
-   "owners": [
-    1429,
-    1430
-   ]
+   "owners": []
   },
   "action.bonus-action-repeat-attack": {
    "status": "supported",
@@ -12742,22 +12685,18 @@
    "owners": []
   },
   "area.sunlight-emanation-60": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "daylight"
    ],
-   "owners": [
-    934
-   ]
+   "owners": []
   },
   "area.sunlight-sphere-60": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "daylight"
    ],
-   "owners": [
-    934
-   ]
+   "owners": []
   },
   "area.wall-straight-or-ring": {
    "status": "supported",
@@ -12839,14 +12778,11 @@
    "owners": []
   },
   "attack.true-strike": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "true-strike"
    ],
-   "owners": [
-    1429,
-    1430
-   ]
+   "owners": []
   },
   "attitude.chosen-after-charm": {
    "status": "supported",
@@ -13051,7 +12987,7 @@
    "owners": []
   },
   "cast.one-minute": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "alarm",
     "animate-dead",
@@ -13081,20 +13017,14 @@
     "tsunami",
     "wind-walk"
    ],
-   "owners": [
-    945,
-    946
-   ]
+   "owners": []
   },
   "cast.plant-growth-casting-time-choice": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "plant-growth"
    ],
-   "owners": [
-    1073,
-    1074
-   ]
+   "owners": []
   },
   "cast.reaction-trigger": {
    "status": "supported",
@@ -13105,7 +13035,7 @@
    "owners": []
   },
   "cast.ritual": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "alarm",
     "animal-messenger",
@@ -13136,9 +13066,7 @@
     "water-breathing",
     "water-walk"
    ],
-   "owners": [
-    1080
-   ]
+   "owners": []
   },
   "cast.ten-minutes": {
    "status": "supported",
@@ -13173,14 +13101,11 @@
    "owners": []
   },
   "charm.geas-command": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "geas"
    ],
-   "owners": [
-    945,
-    946
-   ]
+   "owners": []
   },
   "check.action-strength-athletics-spell-dc": {
    "status": "supported",
@@ -13204,15 +13129,11 @@
    "owners": []
   },
   "check.dispel-ongoing-spell-level-4-or-higher": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "dispel-magic"
    ],
-   "owners": [
-    965,
-    966,
-    359
-   ]
+   "owners": []
   },
   "check.enhance-ability-advantage": {
    "status": "supported",
@@ -13229,13 +13150,11 @@
    "owners": []
   },
   "check.glibness-charisma-15": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "glibness"
    ],
-   "owners": [
-    1604
-   ]
+   "owners": []
   },
   "check.hallucinatory-terrain-investigation": {
    "status": "supported",
@@ -13776,9 +13695,7 @@
     "wind-wall"
    ],
    "owners": [
-    1880,
-    1429,
-    1430
+    1880
    ]
   },
   "components.priced-consumed-material": {
@@ -13840,7 +13757,7 @@
    "owners": []
   },
   "concentration.source-duration": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "alter-self",
     "animate-objects",
@@ -13976,10 +13893,7 @@
     "weird",
     "wind-wall"
    ],
-   "owners": [
-    949,
-    1080
-   ]
+   "owners": []
   },
   "condition.antipathy-frightened-flee": {
    "status": "supported",
@@ -14364,13 +14278,11 @@
    "owners": []
   },
   "condition.silence-deafened": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "silence"
    ],
-   "owners": [
-    1080
-   ]
+   "owners": []
   },
   "condition.sleep-incapacitated": {
    "status": "supported",
@@ -15255,14 +15167,11 @@
    "owners": []
   },
   "damage.geas-psychic": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "geas"
    ],
-   "owners": [
-    945,
-    946
-   ]
+   "owners": []
   },
   "damage.giant-insect-poison-jab-piercing": {
    "status": "supported",
@@ -15750,14 +15659,11 @@
    "owners": []
   },
   "damage.true-strike-upgrade": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "true-strike"
    ],
-   "owners": [
-    1429,
-    1430
-   ]
+   "owners": []
   },
   "damage.tsunami-appear": {
    "status": "supported",
@@ -16019,13 +15925,11 @@
    "owners": []
   },
   "defense.silence-thunder-immunity": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "silence"
    ],
-   "owners": [
-    1080
-   ]
+   "owners": []
   },
   "defense.stoneskin-resistance": {
    "status": "supported",
@@ -16189,24 +16093,18 @@
    "owners": []
   },
   "dispel.ongoing-spell-level-3-or-lower": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "dispel-magic"
    ],
-   "owners": [
-    965,
-    966,
-    359
-   ]
+   "owners": []
   },
   "dispel.overlapping-darkness-spell-level-3-or-lower": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "daylight"
    ],
-   "owners": [
-    934
-   ]
+   "owners": []
   },
   "dispel.overlapping-light-spell-level-2-or-lower": {
    "status": "supported",
@@ -16547,24 +16445,18 @@
    "owners": []
   },
   "ending.geas-listed-spells": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "geas"
    ],
-   "owners": [
-    945,
-    946
-   ]
+   "owners": []
   },
   "ending.geas-suicidal-command": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "geas"
    ],
-   "owners": [
-    945,
-    946
-   ]
+   "owners": []
   },
   "ending.guardian-total-damage": {
    "status": "supported",
@@ -16903,14 +16795,11 @@
    "owners": []
   },
   "growth.plant-growth-enrichment": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "plant-growth"
    ],
-   "owners": [
-    1073,
-    1074
-   ]
+   "owners": []
   },
   "healing.aura-of-life-revive": {
    "status": "supported",
@@ -16920,13 +16809,11 @@
    "owners": []
   },
   "healing.beacon-maximum-and-save-advantage": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "beacon-of-hope"
    ],
-   "owners": [
-    949
-   ]
+   "owners": []
   },
   "healing.conjure-celestial-healing-light": {
    "status": "supported",
@@ -18373,13 +18260,11 @@
    "owners": []
   },
   "restriction.silence-verbal-spells": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "silence"
    ],
-   "owners": [
-    1080
-   ]
+   "owners": []
   },
   "restriction.spells-and-magic-action": {
    "status": "supported",
@@ -19154,15 +19039,11 @@
    "owners": []
   },
   "scaling.auto-end-by-slot-level": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "dispel-magic"
    ],
-   "owners": [
-    965,
-    966,
-    359
-   ]
+   "owners": []
   },
   "scaling.barrier-level-per-slot": {
    "status": "supported",
@@ -19209,7 +19090,7 @@
    "owners": []
   },
   "scaling.cantrip-upgrade": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "acid-splash",
     "chill-touch",
@@ -19224,10 +19105,7 @@
     "true-strike",
     "vicious-mockery"
    ],
-   "owners": [
-    1429,
-    1430
-   ]
+   "owners": []
   },
   "scaling.creature-count-by-slot": {
    "status": "supported",
@@ -19285,14 +19163,11 @@
    "owners": []
   },
   "scaling.geas-slot-duration": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "geas"
    ],
-   "owners": [
-    945,
-    946
-   ]
+   "owners": []
   },
   "scaling.leaps-equal-slot-level": {
    "status": "supported",
@@ -20032,13 +19907,11 @@
    "owners": []
   },
   "target.any-number-in-range": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "beacon-of-hope"
    ],
-   "owners": [
-    949
-   ]
+   "owners": []
   },
   "target.beast-or-plant-intelligence-3-or-natural-plant": {
    "status": "supported",
@@ -20344,14 +20217,11 @@
    "owners": []
   },
   "terrain.plant-growth-overgrowth": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "plant-growth"
    ],
-   "owners": [
-    1073,
-    1074
-   ]
+   "owners": []
   },
   "terrain.reverse-gravity": {
    "status": "supported",
@@ -20634,13 +20504,11 @@
    "owners": []
   },
   "truth.glibness-magic-indicates-truthful": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "glibness"
    ],
-   "owners": [
-    1604
-   ]
+   "owners": []
   },
   "undead.create-undead-ghoul": {
    "status": "supported",
@@ -20874,13 +20742,11 @@
    "owners": []
   },
   "zone.silence-no-sound": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "silence"
    ],
-   "owners": [
-    1080
-   ]
+   "owners": []
   }
  }
 }

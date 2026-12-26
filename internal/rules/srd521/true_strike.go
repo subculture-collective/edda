@@ -3,10 +3,11 @@ package srd521
 import "strings"
 
 // TrueStrikeTraining reads the caster's class weapon training without opening
-// ordinary weapon actions for a character that only casts.
-func TrueStrikeTraining(sheet *CharacterSheet, w Weapon) bool {
+// ordinary weapon actions for a character that only casts. pact says that the
+// weapon is the one a Warlock's Pact of the Blade bonds.
+func TrueStrikeTraining(sheet *CharacterSheet, w Weapon, pact bool) bool {
 	return sheet != nil && IsSpellCohortFixture(sheet) && sheet.Spellcasting != nil &&
-		(WeaponProficient(scopeClass(sheet), w.ItemWeapon) || sheet.BowItem(w).Value > 0)
+		(WeaponProficient(scopeClass(sheet), w.ItemWeapon) || sheet.BowItem(w).Value > 0 || pact && PactWeaponBonded(sheet, w.ID))
 }
 
 func scopeClass(sheet *CharacterSheet) string {
@@ -14,8 +15,8 @@ func scopeClass(sheet *CharacterSheet) string {
 	return class
 }
 
-func TrueStrikeModifier(sheet *CharacterSheet, w Weapon) (Value, error) {
-	return weaponModifierFor(sheet, w, sheet.Spellcasting.Ability, false)
+func TrueStrikeModifier(sheet *CharacterSheet, w Weapon, pact bool) (Value, error) {
+	return weaponModifierFor(sheet, w, sheet.Spellcasting.Ability, pact)
 }
 
 // TrueStrikeRadiantDice follows total character level, not class level.

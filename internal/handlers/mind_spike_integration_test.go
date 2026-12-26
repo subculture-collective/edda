@@ -43,7 +43,7 @@ func TestIntegrationMindSpikeTracksItsTarget(t *testing.T) {
 	s.mustTell("always knows where Bram is")
 
 	// Dispel Magic on the creature ends the spell, and so does the end of its hour.
-	has(t, s.dispels(3, "Bram", 2), "1 spell effects ended")
+	has(t, s.dispels(3, "Bram", 2), "1 spell effect ended")
 	if s.concentrationOf() != nil || s.shownMagic(srd521.MindSpikeSpell) != "" {
 		t.Fatalf("after Dispel Magic: %s", s.shownMagic(srd521.MindSpikeSpell))
 	}

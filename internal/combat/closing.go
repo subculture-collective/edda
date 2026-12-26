@@ -109,7 +109,7 @@ func (e *Encounter) way(a *EncounterActor, foe EncounterActor) int {
 		// A sphere has no room to walk.
 		return -1
 	}
-	if feet < 0 || e.Parted(a.ID, foe.ID) || e.shelled(a.ID, foe.ID) || e.Mirage.parts(a.ID, foe.ID) || !e.CanSee(a.ID, foe.ID) ||
+	if feet < 0 || e.Parted(a.ID, foe.ID) || e.shelled(a.ID, foe.ID) || e.Mirage.parts(a.ID, foe.ID) || e.windBars(a.ID, a.ID, foe.ID) || !e.CanSee(a.ID, foe.ID) ||
 		e.conditionsOf(*a).CanApproach(foe.ID.String()) != "" {
 		return -1
 	}

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -19,35 +20,11 @@ import (
 // it works.
 const MagicEffect = "magic-effect"
 
-// OngoingSpell is one spell that Dispel Magic can end and that no DispelLink
-// covers: a lasting spell that works here, or a spell that has hold of a
-// creature. It is fingerprinted, never shown.
-type OngoingSpell struct {
-	Caster uuid.UUID
-	Cast   string
-	Spell  string
-	Level  int
-	// Fight says the encounter keeps it.
-	Fight bool
-	// Shape says that it gives the target another shape, and Service that it makes the
-	// target serve its caster. A fight changes nothing about either.
-	Shape, Service bool
-	// Refuses is why this slot can't end it, or "".
-	Refuses string
-}
-
 // undispelled are the lasting spells Dispel Magic can't reach here: those whose
 // caster or chest is on another plane, the ones that have happened already, and the ones
 // that give a creature another shape, which it targets on the creature. Nothing it does
 // touches an Antimagic Field. A wall says so itself.
 var undispelled = []string{srd521.EtherealnessSpell, srd521.BlinkSpell, srd521.SecretChestSpell, srd521.AwakenSpell, srd521.CloneSpell, srd521.ShapechangeSpell, srd521.AnimalShapesSpell, srd521.TruePolymorphSpell, srd521.WindWalkSpell, srd521.PowerWordStunSpell, srd521.IceStormSpell, srd521.AntimagicFieldSpell}
-
-// ongoingLevel is the level a spell was cast at: the slot, or its own level when
-// nothing recorded one.
-func ongoingLevel(spell string, slot int) int {
-	printed, _ := srd521.CohortSpellByID(spell)
-	return cmp.Or(slot, printed.Level)
-}
 
 // magicCaster is a character of the campaign with the spells it has cast.
 type magicCaster struct {
@@ -80,7 +57,8 @@ func magicCasters(ctx context.Context, database statedb.DBTX, campaign uuid.UUID
 }
 
 // prepareOngoing finds the spells that Dispel Magic can end on the plan's
-// targets, and outside a fight adds the lasting spells that work here.
+// targets, and adds the spells that work here, in a fight or outside one: areas, walls and
+// other lasting magic, and the objects with a spell on them.
 func prepareOngoing(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, plan *CohortPlan, slot, now int, lock bool) error {
 	plan.Ongoing = map[uuid.UUID][]OngoingSpell{}
 	shapes, err := ReadShifted(ctx, database, campaign.ID)
@@ -117,9 +95,10 @@ func prepareOngoing(ctx context.Context, database statedb.DBTX, campaign domain.
 	if err != nil {
 		return err
 	}
-	if encounter != nil && encounter.Status == "active" {
+	fight := encounter != nil && encounter.Status == "active"
+	if fight {
 		for _, a := range encounter.Afflictions {
-			if spell, ok := srd521.CohortSpellByID(a.Spell); !ok || spell.Level == 0 || a.Persistent || srd521.IsAfterEffect(a.Spell) || a.Source == srd521.IceSource || a.Spell == srd521.PrismaticSpraySpell || a.Spell == srd521.PrismaticWallSpell || a.Spell == srd521.PowerWordStunSpell || a.Spell == srd521.DivineWordSpell {
+			if spell, ok := srd521.CohortSpellByID(a.Spell); !ok || spell.Level == 0 || a.Persistent || srd521.IsAfterEffect(a.Spell) || a.Source == srd521.IceSource || a.Spell == srd521.PrismaticSpraySpell || a.Spell == srd521.PrismaticWallSpell || a.Spell == srd521.PowerWordStunSpell || a.Spell == srd521.DivineWordSpell || srd521.ZoneSpell(a.Spell) {
 				continue
 			}
 			cast, _, _ := strings.Cut(a.CastID, ":")
@@ -128,13 +107,98 @@ func prepareOngoing(ctx context.Context, database statedb.DBTX, campaign domain.
 				plan.Ongoing[a.TargetID] = append(on, OngoingSpell{Caster: a.CasterID, Cast: cast, Spell: a.Spell, Level: ongoingLevel(a.Spell, a.Slot), Fight: true})
 			}
 		}
-		return nil
+		for _, t := range encounter.TurnEffects {
+			if turnSpell(t) {
+				plan.ongoing(t.TargetID, OngoingSpell{Caster: t.CasterID, Cast: t.ID, Spell: t.Spell, Kept: KeptOnTurns})
+			}
+		}
 	}
+	if err := plan.dispelWhere(ctx, database, campaign.ID, pc, casters, encounter, slot, now, lock); err != nil {
+		return err
+	}
+	on, err := ongoingOn(ctx, database, campaign.ID, now)
+	if err != nil {
+		return err
+	}
+	for id, spells := range on {
+		for _, o := range spells {
+			// Webs hold a creature without being on it: only the area can be dispelled.
+			if o.Shape || srd521.HoldsInZone(o.Spell) || slices.Contains(undispelled, o.Spell) || o.Spell == srd521.ImprisonmentSpell || o.Spell == srd521.AuraOfLifeSpell && o.Kept == "" {
+				continue
+			}
+			plan.ongoing(id, o)
+		}
+	}
+	return plan.levelOngoing(ctx, database, campaign.ID)
+}
+
+// ongoing adds a spell on one creature, unless it is known by another record already.
+func (p *CohortPlan) ongoing(on uuid.UUID, o OngoingSpell) {
+	if !slices.ContainsFunc(p.Ongoing[on], func(other OngoingSpell) bool { return other.Cast == o.Cast }) &&
+		!slices.ContainsFunc(p.DispelLinks[on], func(l DispelLink) bool { return l.Effect.ID == o.Cast }) {
+		p.Ongoing[on] = append(p.Ongoing[on], o)
+	}
+}
+
+// levelOngoing finds the level of each spell whose record doesn't say it: the receipt of
+// its casting does.
+func (p *CohortPlan) levelOngoing(ctx context.Context, database statedb.DBTX, campaign uuid.UUID) error {
+	casts := []string{}
+	for _, on := range p.Ongoing {
+		for _, o := range on {
+			if o.Level == 0 {
+				casts = append(casts, o.Cast)
+			}
+		}
+	}
+	levels, err := castLevels(ctx, database, campaign, casts)
+	if err != nil {
+		return err
+	}
+	for _, on := range p.Ongoing {
+		for i, o := range on {
+			on[i].Level = ongoingLevel(o.Spell, cmp.Or(o.Level, levels[o.Cast]))
+		}
+	}
+	return nil
+}
+
+// turnSpell reports a turn effect that is an ongoing spell, and not what a spell without a
+// duration, a potion or a class feature left behind.
+func turnSpell(t combat.TurnEffect) bool {
+	spell, ok := srd521.CohortSpellByID(t.Spell)
+	return ok && !srd521.ZoneSpell(spell.ID) && !srd521.IsAfterEffect(spell.ID) && spell.ID != srd521.StarryWispSpell && t.Choice != combat.HasteFromPotion &&
+		!slices.Contains([]string{combat.TurnEffectLethargy, combat.TurnEffectSmiteProtection, combat.TurnEffectSeared, combat.TurnEffectDaze}, t.Kind)
+}
+
+// dispelWhere offers the spells that work where the caster is, each as a target of its own.
+func (plan *CohortPlan) dispelWhere(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, pc domain.PlayerCharacter, casters []magicCaster, encounter *combat.Encounter, slot, now int, lock bool) error {
 	if pc.CurrentLocationID == nil {
 		return nil
 	}
+	// effect offers one that has no level yet: levelOngoing finds it.
+	effect := func(c magicCaster, name string, o OngoingSpell) {
+		id, err := uuid.Parse(o.Cast)
+		if err != nil || slices.ContainsFunc(plan.Targets, func(t CohortTarget) bool { return t.ID == id }) {
+			return
+		}
+		if c.id != pc.ID {
+			name = c.name + "’s " + name
+		}
+		plan.Targets = append(plan.Targets, CohortTarget{ID: id, Kind: MagicEffect, Name: name})
+		plan.Ongoing[id] = []OngoingSpell{o}
+	}
+	// held reports a casting that has hold of creatures in the fight: it is on them.
+	held := func(cast string) bool {
+		return slices.ContainsFunc(slices.Collect(maps.Values(plan.Ongoing)), func(on []OngoingSpell) bool {
+			return slices.ContainsFunc(on, func(o OngoingSpell) bool { return o.Cast == cast })
+		})
+	}
 	for _, c := range casters {
 		with := c.location != nil && *c.location == *pc.CurrentLocationID
+		if err := plan.dispelPlaced(ctx, database, campaign, pc, c, with, held, effect, now); err != nil {
+			return err
+		}
 		for _, m := range StoryMagicOn(c.stats, c.location, now) {
 			one := OngoingSpell{Caster: c.id, Cast: m.Cast.String(), Spell: m.Spell, Level: ongoingLevel(m.Spell, m.Slot)}
 			name := m.label(now)
@@ -143,7 +207,7 @@ func prepareOngoing(ctx context.Context, database statedb.DBTX, campaign domain.
 				continue
 			case m.Spell == srd521.ImprisonmentSpell:
 				// Only the prison or the statuette will do.
-				reach, err := prisonReach(ctx, database, campaign.ID, pc, c.id, with, m, lock)
+				reach, err := prisonReach(ctx, database, campaign, pc, c.id, with, m, lock)
 				if err != nil {
 					return err
 				}
@@ -162,7 +226,7 @@ func prepareOngoing(ctx context.Context, database statedb.DBTX, campaign domain.
 				continue
 			case len(m.Held) > 0:
 				for _, held := range m.Held {
-					plan.Ongoing[held.ID] = append(plan.Ongoing[held.ID], one)
+					plan.ongoing(held.ID, one)
 				}
 				continue
 			case m.Location != *pc.CurrentLocationID && (!with || !slices.Contains(storyFollows, m.Spell)):
@@ -175,8 +239,141 @@ func prepareOngoing(ctx context.Context, database statedb.DBTX, campaign domain.
 			plan.Ongoing[m.Cast] = []OngoingSpell{one}
 		}
 	}
+	if encounter == nil || encounter.Status != "active" {
+		return nil
+	}
+	for _, z := range encounter.Ground {
+		if z.Spell == srd521.GuardianOfFaithSpell {
+			continue // It is kept on its caster.
+		}
+		if i := slices.IndexFunc(casters, func(c magicCaster) bool { return c.id == z.CasterID }); i >= 0 {
+			effect(casters[i], srd521.ConcentrationLabel(z.Spell), OngoingSpell{Caster: z.CasterID, Cast: z.CastID, Spell: z.Spell, Level: z.Slot, Kept: KeptOnGround})
+		}
+	}
 	return nil
 }
+
+// dispelPlaced offers what one character keeps at the caster's place that is no story spell:
+// the spell the character concentrates on when it is on nobody, Daylight, a Guardian of
+// Faith, and the objects it carries with a spell on them. with says that it is there.
+func (plan *CohortPlan) dispelPlaced(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, pc domain.PlayerCharacter, c magicCaster, with bool, held func(string) bool, effect func(magicCaster, string, OngoingSpell), now int) error {
+	var kept spellsKept
+	var stored struct {
+		Build struct {
+			Casting struct {
+				Light  *srd521.LightEffect `json:"light"`
+				Cohort struct {
+					Daylight *srd521.DaylightEffect `json:"daylight"`
+				} `json:"spell_cohort"`
+			} `json:"casting"`
+		} `json:"srd521"`
+	}
+	if err := json.Unmarshal(c.stats, &kept); err != nil {
+		return fmt.Errorf("read the spells of %s: %w", c.id, err)
+	}
+	if err := json.Unmarshal(c.stats, &stored); err != nil {
+		return fmt.Errorf("read the light of %s: %w", c.id, err)
+	}
+	here := pc.CurrentLocationID.String()
+	if day := stored.Build.Casting.Cohort.Daylight; day.Live(now) && day.LocationID == here {
+		effect(c, "Daylight ("+srd521.TimeLeft(day.ExpiresAt-now)+" left)", OngoingSpell{Caster: c.id, Cast: day.CastID, Spell: srd521.DaylightSpell, Kept: KeptOnCharacter, Holder: c.id, Path: "srd521,casting,spell_cohort,daylight"})
+	}
+	if g := ReadGuardian(c.stats); g.Live(here, now) {
+		effect(c, "Guardian of Faith ("+srd521.TimeLeft(g.ExpiresAt-now)+" left)", OngoingSpell{Caster: c.id, Cast: g.CastID, Spell: srd521.GuardianOfFaithSpell, Level: g.Slot, Kept: KeptOnCharacter, Holder: c.id, Path: srd521.GuardianKey})
+	}
+	if !with {
+		return nil
+	}
+	// The player finds out that a Major Image is one first (dispel_depiction.go).
+	focus, self := kept.focus(now)
+	// An area that holds creatures is a lasting spell only for whom it holds.
+	story := focus != nil && !srd521.HoldsInZone(focus.Spell) && slices.ContainsFunc(StoryMagicOn(c.stats, c.location, now), func(m StoryMagic) bool { return m.Cast.String() == focus.ID })
+	if focus != nil && !self && !story && focus.Spell != srd521.MajorImageSpell && !slices.Contains(undispelled, focus.Spell) && (srd521.ZoneSpell(focus.Spell) || !held(focus.ID)) {
+		effect(c, srd521.ConcentrationLabel(focus.Spell)+" ("+srd521.TimeLeft(focus.ExpiresAt-now)+" left)", OngoingSpell{Caster: c.id, Cast: focus.ID, Spell: focus.Spell, Level: focus.CastSlotLevel, Kept: KeptInMind})
+	}
+	items, err := enchantedItems(ctx, database, campaign, c, stored.Build.Casting.Light, now)
+	if err != nil {
+		return err
+	}
+	for _, item := range items {
+		if c.id != pc.ID {
+			item.Target.Name = c.name + "’s " + item.Target.Name
+		}
+		plan.Targets = append(plan.Targets, item.Target)
+		plan.Ongoing[item.Target.ID] = item.On
+	}
+	return nil
+}
+
+// enchantedItem is an object that a character carries with the ongoing spells on it.
+type enchantedItem struct {
+	Target CohortTarget
+	On     []OngoingSpell
+}
+
+// enchantedItems are the objects that a character carries with ongoing spells on them at
+// campaign second now. light is the character's own Light.
+func enchantedItems(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, c magicCaster, light *srd521.LightEffect, now int) ([]enchantedItem, error) {
+	lit := ""
+	if light.Active(now) {
+		lit = light.ItemID
+	}
+	rows, err := database.Query(ctx, `SELECT id,name,properties FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 AND (properties ?| $3 OR id::text=$4) ORDER BY name,id`,
+		campaign, c.id, []string{srd521.ContinualFlameKey, magicWeaponKey, srd521.ShillelaghKey, srd521.MagicMouthItemKey}, lit)
+	if err != nil {
+		return nil, fmt.Errorf("read the spells on the objects: %w", err)
+	}
+	defer rows.Close()
+	var out []enchantedItem
+	for rows.Next() {
+		one := enchantedItem{Target: CohortTarget{Kind: "item", Holder: c.id}}
+		if err := rows.Scan(&one.Target.ID, &one.Target.Name, &one.Target.Raw); err != nil {
+			return nil, err
+		}
+		var kept struct {
+			Flame  *srd521.ContinualFlameEffect `json:"srd521_continual_flame"`
+			Weapon *MagicWeaponEffect           `json:"srd521_magic_weapon"`
+			Staff  *srd521.ShillelaghEffect     `json:"srd521_shillelagh"`
+			Mouths []srd521.MagicMouthMark      `json:"srd521_magic_mouth_messages"`
+		}
+		if err := json.Unmarshal(one.Target.Raw, &kept); err != nil {
+			return nil, fmt.Errorf("read the spells on %s: %w", one.Target.ID, err)
+		}
+		add := func(spell, cast, path string, list bool) {
+			one.On = append(one.On, OngoingSpell{Cast: cast, Spell: spell, Kept: KeptOnItem, Holder: one.Target.ID, Path: path, List: list})
+		}
+		if kept.Flame != nil {
+			add(srd521.ContinualFlameSpell, kept.Flame.CastID, srd521.ContinualFlameKey, false)
+		}
+		if MagicWeaponBonus(one.Target.Raw, now) > 0 {
+			add(srd521.MagicWeaponSpell, kept.Weapon.CastID, magicWeaponKey, false)
+		}
+		if kept.Staff.Live(now) {
+			add(srd521.ShillelaghSpell, kept.Staff.CastID, srd521.ShillelaghKey, false)
+		}
+		for _, m := range kept.Mouths {
+			add(srd521.MagicMouthSpell, m.CastID.String(), srd521.MagicMouthItemKey, true)
+		}
+		if one.Target.ID.String() == lit {
+			one.On = append(one.On, OngoingSpell{Caster: c.id, Cast: light.ID, Spell: srd521.LightSpell, Kept: KeptOnCharacter, Holder: c.id, Path: "srd521,casting,light"})
+		}
+		if len(one.On) == 0 {
+			continue
+		}
+		names := []string{}
+		for _, o := range one.On {
+			if label := srd521.ConcentrationLabel(o.Spell); !slices.Contains(names, label) {
+				names = append(names, label)
+			}
+		}
+		one.Target.Name += " (" + strings.Join(names, ", ") + ")"
+		out = append(out, one)
+	}
+	return out, rows.Err()
+}
+
+// magicWeaponKey holds a Magic Weapon in the properties of its weapon.
+const magicWeaponKey = "srd521_magic_weapon"
 
 // prisonReach names what of an Imprisonment is in reach here: the chains where
 // they hold their creature, or the statuette its caster still has. It is "" when

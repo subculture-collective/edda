@@ -2,7 +2,6 @@ package game
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -23,12 +22,7 @@ type HeldItem struct {
 }
 
 // pactWeapon reports the weapon a Warlock's Pact of the Blade bonds.
-func (h HeldItem) pactWeapon() bool {
-	var record struct {
-		Bonded bool `json:"srd521_pact_weapon"`
-	}
-	return json.Unmarshal(h.properties, &record) == nil && record.Bonded
-}
+func (h HeldItem) pactWeapon() bool { return srd521.ReadPactMark(h.properties).Bonded }
 
 // HeldObjects is what becoming Unconscious does to a character's equipped
 // items (SRD 5.2.1 p. 191: an Unconscious creature drops whatever it is

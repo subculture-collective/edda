@@ -455,7 +455,7 @@ func ApplyWarlockChoice(b *Build, level int, entry string) (*Build, *WarlockChoi
 			f.InvocationReplacedAt = level
 			removed = GrantInvocation + "/" + old
 			if invocationID(old) == FeaturePactOfTheBlade {
-				f.PactWeapon = ""
+				f.endPactBond()
 			}
 			// The page goes with Gift of the Protectors.
 			if invocationID(old) == FeatureGiftOfTheProtectors {

@@ -153,6 +153,7 @@ func TestIntegrationWizardAreasGoOnOutsideAFight(t *testing.T) {
 
 	// The caster slips in its own Sleet Storm.
 	s.lays(srd521.SleetStormSpell, 3, both)
+	s.mustTell("Freezing sleet fills a 40-foot-tall, 20-foot-radius Cylinder.")
 	s.mustHold("")
 	_, got = s.waits(srd521.SleetStormSpell, game.SceneAnswers{"inside": {"me", "Bram"}}, 1, 1)
 	has(t, got, "Bram: fails the Dexterity save; it falls Prone", s.name()+": fails the Dexterity save; it falls Prone and loses its Concentration")

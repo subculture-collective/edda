@@ -280,6 +280,9 @@ func ValidSize(size string) bool { return slices.Contains(creatureSizes, size) }
 // SizeRank orders the creature sizes from Tiny (0), or is -1 for an unknown size.
 func SizeRank(size string) int { return slices.Index(creatureSizes, size) }
 
+// Slight reports a size that is Small or smaller.
+func Slight(size string) bool { return ValidSize(size) && SizeRank(size) <= SizeRank("small") }
+
 // EnlargeStrengthAdvantage reports a Strength check or Strength saving throw of
 // a sheet that lists a live Enlarge. Attack rolls and the other abilities get
 // nothing.

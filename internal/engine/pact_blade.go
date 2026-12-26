@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 
 	"git.subcult.tv/subculture-collective/edda/internal/db"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
@@ -12,9 +13,9 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// resolvePactBlade bonds the locked Warlock with a newly conjured weapon or
-// dismisses its bond. The weapon conjured earlier disappears either way, and
-// the new one is an equipped inventory item marked as the pact weapon.
+// resolvePactBlade bonds the locked Warlock with a newly conjured weapon or a magic
+// weapon it carries, or dismisses its bond. A weapon conjured earlier disappears
+// either way, and the bonded one is an inventory item marked as the pact weapon.
 func resolvePactBlade(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, entry string) (*srd521.PactBladeReceipt, error) {
 	var stats []byte
 	if err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, db.ToPgUUID(pc.ID), db.ToPgUUID(campaignID)).Scan(&stats); err != nil {
@@ -31,43 +32,62 @@ func resolvePactBlade(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc d
 		return nil, err
 	}
 	if lapsed {
-		envelope.Build.Features.PactWeapon = ""
+		envelope.Build.Features.PactWeapon, envelope.Build.Features.PactMagic = "", false
 	}
-	receipt, err := srd521.BondPactWeapon(&envelope.Build, entry)
+	touched, magic := srd521.PactTouched(entry)
+	var item game.PactItem
+	if magic {
+		read, err := game.ReadPactItem(ctx, tx, campaignID, pc.ID, touched, true)
+		if err != nil {
+			return nil, err
+		}
+		if read == nil {
+			return nil, ErrActionRefresh
+		}
+		item = *read
+	}
+	receipt, err := srd521.BondPactWeapon(&envelope.Build, entry, item.Properties, item.Name)
 	if err != nil {
 		return nil, ErrActionRefresh
 	}
-	if err := savePactWeapon(ctx, tx, campaignID, pc.ID, envelope.Build.Features); err != nil {
+	if err := savePactFeatures(ctx, tx, campaignID, pc.ID, envelope.Build.Features); err != nil {
 		return nil, err
+	}
+	if err := unmarkPactWeapon(ctx, tx, campaignID, pc.ID); err != nil {
+		return nil, err
+	}
+	switch {
+	case magic:
+		return receipt, guarded(ctx, tx, `UPDATE items SET properties=properties||$4::jsonb,updated_at=clock_timestamp() WHERE campaign_id=$1 AND player_character_id=$2 AND id=$3`, campaignID, pc.ID, touched, fmt.Sprintf(`{%q:true,%q:true}`, srd521.PactWeaponKey, srd521.PactMagicKey))
+	case receipt.Weapon != "":
+		return receipt, conjurePactWeapon(ctx, tx, campaignID, pc.ID, receipt.Weapon)
 	}
 	return receipt, nil
 }
 
-// savePactWeapon saves the Warlock's feature ledger and makes its items match
-// the bond: the conjured weapon of an ended bond disappears, and a new bond's
-// weapon appears in hand.
-func savePactWeapon(ctx context.Context, tx pgx.Tx, campaignID, pcID uuid.UUID, features *srd521.FeatureFixture) error {
+// savePactFeatures saves the Warlock's feature ledger.
+func savePactFeatures(ctx context.Context, tx pgx.Tx, campaignID, pcID uuid.UUID, features *srd521.FeatureFixture) error {
 	saved, err := json.Marshal(features)
 	if err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features}',$3::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, db.ToPgUUID(pcID), db.ToPgUUID(campaignID), saved); err != nil {
+	_, err = tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features}',$3::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, db.ToPgUUID(pcID), db.ToPgUUID(campaignID), saved)
+	return err
+}
+
+// unmarkPactWeapon ends the bond on the Warlock's items: a conjured weapon disappears,
+// and a magic weapon stays without its mark.
+func unmarkPactWeapon(ctx context.Context, tx pgx.Tx, campaignID, pcID uuid.UUID) error {
+	if _, err := tx.Exec(ctx, `DELETE FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND jsonb_exists(properties,$3) AND NOT jsonb_exists(properties,$4)`, db.ToPgUUID(campaignID), db.ToPgUUID(pcID), srd521.PactWeaponKey, srd521.PactMagicKey); err != nil {
 		return err
 	}
-	var current string
-	if err := tx.QueryRow(ctx, `SELECT COALESCE((SELECT properties->>'srd521_id' FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND jsonb_exists(properties,$3) LIMIT 1),'')`, db.ToPgUUID(campaignID), db.ToPgUUID(pcID), srd521.PactWeaponKey).Scan(&current); err != nil {
-		return err
-	}
-	if current == features.PactWeapon {
-		return nil
-	}
-	if _, err := tx.Exec(ctx, `DELETE FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND jsonb_exists(properties,$3)`, db.ToPgUUID(campaignID), db.ToPgUUID(pcID), srd521.PactWeaponKey); err != nil {
-		return err
-	}
-	if features.PactWeapon == "" {
-		return nil
-	}
-	w, _ := srd521.LookupWeapon(features.PactWeapon)
+	_, err := tx.Exec(ctx, `UPDATE items SET properties=properties-$3::text[],updated_at=clock_timestamp() WHERE campaign_id=$1 AND player_character_id=$2 AND jsonb_exists(properties,$4)`, db.ToPgUUID(campaignID), db.ToPgUUID(pcID), []string{srd521.PactWeaponKey, srd521.PactMagicKey, srd521.PactAwayKey}, srd521.PactMagicKey)
+	return err
+}
+
+// conjurePactWeapon puts a conjured weapon of this kind in the Warlock's hand.
+func conjurePactWeapon(ctx context.Context, tx pgx.Tx, campaignID, pcID uuid.UUID, id string) error {
+	w, _ := srd521.LookupWeapon(id)
 	properties, err := json.Marshal(map[string]any{"srd521_id": w.ID, srd521.PactWeaponKey: true})
 	if err != nil {
 		return err
@@ -103,21 +123,23 @@ func confirmWarlockChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, 
 			return nil, err
 		}
 	}
-	if err := savePactWeapon(ctx, tx, campaignID, pc.ID, next.Features); err != nil {
+	if err := savePactFeatures(ctx, tx, campaignID, pc.ID, next.Features); err != nil {
 		return nil, err
+	}
+	if next.Features.PactWeapon == "" {
+		return again, unmarkPactWeapon(ctx, tx, campaignID, pc.ID)
 	}
 	return again, nil
 }
 
-// endPactBondAtDeath ends the Warlock's bond when it dies: the pact weapon
+// endPactBondAtDeath ends the Warlock's bond when it dies: a conjured pact weapon
 // disappears with it. A character with no bond is untouched.
 func endPactBondAtDeath(ctx context.Context, tx pgx.Tx, campaignID, pcID uuid.UUID) error {
-	tag, err := tx.Exec(ctx, `UPDATE player_characters SET stats=stats#-'{srd521,features,pact_weapon}',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND stats#>>'{srd521,features,pact_weapon}' IS NOT NULL`, db.ToPgUUID(pcID), db.ToPgUUID(campaignID))
+	tag, err := tx.Exec(ctx, `UPDATE player_characters SET stats=stats#-'{srd521,features,pact_weapon}'#-'{srd521,features,pact_magic}',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND stats#>>'{srd521,features,pact_weapon}' IS NOT NULL`, db.ToPgUUID(pcID), db.ToPgUUID(campaignID))
 	if err != nil || tag.RowsAffected() == 0 {
 		return err
 	}
-	_, err = tx.Exec(ctx, `DELETE FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND jsonb_exists(properties,$3)`, db.ToPgUUID(campaignID), db.ToPgUUID(pcID), srd521.PactWeaponKey)
-	return err
+	return unmarkPactWeapon(ctx, tx, campaignID, pcID)
 }
 
 // confirmClericChoice saves a Cleric choice the locked row still allows: the

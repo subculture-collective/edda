@@ -41,7 +41,7 @@ func ReadIdentifyFinding(ctx context.Context, db statedb.DBTX, campaign, actor, 
 	}
 	// A class-feature-bound object is outside these named item/spell owners;
 	// never describe it as an ordinary nonmagical object.
-	if properties[srd521.SacredWeaponKey] != nil || properties[srd521.PactWeaponKey] != nil {
+	if properties[srd521.SacredWeaponKey] != nil || properties[srd521.PactWeaponKey] != nil && properties[srd521.PactMagicKey] == nil {
 		return nil, nil
 	}
 	// Missing charge storage is the source owner's printed starting state;

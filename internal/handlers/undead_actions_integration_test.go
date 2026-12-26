@@ -356,3 +356,37 @@ func TestIntegrationWightBowAndSunlight(t *testing.T) {
 		t.Fatalf("drain %+v", drains)
 	}
 }
+
+// #934: the Bright Light of a live Daylight is sunlight to a creature that sunlight
+// weakens; its Dim Light is not.
+func TestIntegrationDaylightWeakensAWight(t *testing.T) {
+	e := newCircleEnv(t, "Daylight and a Wight")
+	e.entitle(srd521.DaylightSpell)
+	shines := func(bright, dim []uuid.UUID) {
+		if dim == nil {
+			dim = []uuid.UUID{}
+		}
+		e.rule("srd521_daylight_ruling", map[string]any{"profile": "daylight-v1", "location_id": e.location, "hidden": false, "distance_feet": 30, "clear_path": true, "bright_ids": bright, "dim_ids": dim})
+	}
+	inSun := func() bool {
+		p := e.prepare(game.ActionIntent{ActorID: e.mira, Kind: combat.EncounterEndTurn})
+		return strings.Contains(strings.Join(p.Options, " "), "in sunlight")
+	}
+	wight := e.startRoster("Wight", srd521.FoeWight, 82, 5)
+	if inSun() {
+		t.Fatal("sunlight before the spell")
+	}
+	shines([]uuid.UUID{e.mira, wight}, nil)
+	e.cast(srd521.DaylightSpell, 3, e.mira)
+	if !inSun() {
+		t.Fatal("no sunlight in Daylight")
+	}
+	hp := e.playerHP()
+	if _, hits := e.endWith(15, 2, 11); len(hits) != 1 || hits[0].Outcome != "miss" || !strings.Contains(e.encode(hits[0]), srd521.SunlightSensitivityDisadvantage) || e.playerHP() != hp {
+		t.Fatalf("sword in Daylight: %s", e.encode(hits))
+	}
+	shines([]uuid.UUID{e.mira}, []uuid.UUID{wight})
+	if inSun() {
+		t.Fatal("Dim Light is no sunlight")
+	}
+}

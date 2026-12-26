@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
@@ -15,10 +17,10 @@ import (
 )
 
 // preparePactBlade previews the owning Warlock's Pact of the Blade: conjure
-// the weapon the entry names and bond with it, or "end" to dismiss the bond.
-// The conjuring is a Bonus Action, which an encounter's turn would have to
-// spend; it is played outside an encounter only. It rolls and writes nothing.
-func preparePactBlade(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent) (*StoredAction, error) {
+// the weapon the entry names and bond with it, bond with the magic weapon that it
+// names, or "end" to dismiss the bond. Each is a Bonus Action, which an
+// encounter's turn spends. It rolls and writes nothing.
+func preparePactBlade(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, lock bool) (*StoredAction, error) {
 	p, err := PrepareCharacterAction(ctx, campaign, pc, ActionIntent{ActorID: intent.ActorID, Kind: srd521.AbilityCheck, Ability: "charisma"})
 	if err != nil {
 		return nil, err
@@ -42,42 +44,128 @@ func preparePactBlade(ctx context.Context, database statedb.DBTX, campaign domai
 		return nil, err
 	}
 	if lapsed {
-		envelope.Build.Features.PactWeapon = ""
+		envelope.Build.Features.PactWeapon, envelope.Build.Features.PactMagic = "", false
 	}
 	if reason := srd521.PactBladeReason(envelope.Build, intent.EntryID); reason != "" {
 		p.Reason = reason
 		return result, nil
+	}
+	old, kept := envelope.Build.Features.PactWeapon, envelope.Build.Features.PactMagic
+	if old == "" {
+		bondID = uuid.Nil
+	}
+	touched, magic := srd521.PactTouched(intent.EntryID)
+	var item *PactItem
+	if magic {
+		if item, err = ReadPactItem(ctx, database, campaign.ID, pc.ID, touched, lock); err != nil {
+			return nil, err
+		}
+		switch {
+		case item == nil:
+			p.Reason = "You carry no such magic weapon."
+			return result, nil
+		case bondID == touched:
+			p.Reason = "You are already bonded with that weapon."
+			return result, nil
+		}
 	}
 	encounter, err := ReadEncounter(ctx, database, campaign.ID)
 	if err != nil {
 		return nil, err
 	}
 	if encounter != nil && encounter.Status == "active" {
-		p.Reason = "Conjuring a pact weapon takes a Bonus Action, which Edda plays only outside an encounter; conjure it before the encounter starts."
-		return result, nil
-	}
-	old := envelope.Build.Features.PactWeapon
-	if old == "" {
-		bondID = uuid.Nil
+		reason, err := pactTurnReason(ctx, database, campaign.ID, pc.ID, encounter, intent.EntryID, bondID, kept)
+		if err != nil {
+			return nil, err
+		}
+		if reason != "" {
+			p.Reason = reason
+			return result, nil
+		}
+		result.Encounter = encounter
+		p.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}
 	}
 	p.ExpectedRevision = pactBladeRevision(p.ExpectedRevision, intent.EntryID, old, bondID)
 	p.CostStatus = "fixture-only"
 	p.SourceIDs = []string{"srd-5.2.1:content/warlock/invocations/pact-of-the-blade"}
+	prior, _ := srd521.LookupWeapon(old)
+	ends := "The bond with your " + prior.Name + " ends and that weapon disappears."
+	if kept {
+		ends = "The bond with your magic " + prior.Name + " ends, and you keep the weapon."
+	}
 	if intent.EntryID == srd521.PactBladeEnd {
-		w, _ := srd521.LookupWeapon(old)
-		p.Options = []string{"Dismiss your pact weapon: the bond with your " + w.Name + " ends and the weapon disappears."}
+		p.Options = []string{"With a Bonus Action, dismiss your pact weapon. " + ends}
 	} else {
 		w, _ := srd521.LookupWeapon(intent.EntryID)
-		option := "Conjure a " + w.Name + " in your hand and bond with it: you are proficient with it, it is a Spellcasting Focus, and its attack and damage rolls can use your Charisma modifier."
+		option := "Conjure a " + w.Name + " in your hand"
+		if item != nil {
+			w, option = item.Weapon, "Touch your "+item.Name
+		}
+		option = "With a Bonus Action: " + option + " and bond with it. You are proficient with it, it is a Spellcasting Focus, and its attack and damage rolls can use your Charisma modifier."
 		if old != "" {
-			prior, _ := srd521.LookupWeapon(old)
-			option += " The bond with your " + prior.Name + " ends and that weapon disappears."
+			option += " " + ends
 		}
 		p.Options = []string{option}
 		p.SourceIDs = append(p.SourceIDs, w.SourceID)
 	}
 	p.Available, p.Reason = true, ""
 	return result, nil
+}
+
+// pactTurnReason says why the Warlock can't bond or dismiss its bond on this turn of
+// the fight, or "". A conjured weapon needs a hand that is free once the weapon of
+// the ended bond has disappeared.
+func pactTurnReason(ctx context.Context, database statedb.DBTX, campaign, pc uuid.UUID, e *combat.Encounter, entry string, bond uuid.UUID, kept bool) (string, error) {
+	switch {
+	case e.Reaction != nil && e.Reaction.Pending != nil:
+		return "Choose or decline the pending reaction before continuing.", nil
+	case !e.Active().Player || e.Active().ID != pc:
+		return "Pact of the Blade needs your own encounter turn.", nil
+	case !e.Budget.BonusAction:
+		return "Your Bonus Action is already spent this turn.", nil
+	}
+	if _, magic := srd521.PactTouched(entry); magic || entry == srd521.PactBladeEnd {
+		return "", nil
+	}
+	held, err := ReadHeldObjects(ctx, database, campaign, pc, false)
+	if err != nil {
+		return "", err
+	}
+	if !kept {
+		held.Drop = slices.DeleteFunc(held.Drop, func(h HeldItem) bool { return h.ID == bond })
+	}
+	held.Unclassified = nil
+	if _, err := FreeHand(held, GrapplingHands(e, pc)); err != nil {
+		return "Both of your hands are full, and the weapon appears in a hand. Put something away first.", nil
+	}
+	return "", nil
+}
+
+// PactItem is a carried magic weapon that Pact of the Blade may bond.
+type PactItem struct {
+	Name       string
+	Weapon     srd521.Weapon
+	Properties []byte
+}
+
+// ReadPactItem reads the character's magic weapon with this item ID, or nil when it
+// carries none.
+func ReadPactItem(ctx context.Context, database statedb.DBTX, campaign, pc, id uuid.UUID, lock bool) (*PactItem, error) {
+	query := `SELECT name,properties FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND id=$3 AND quantity=1 AND COALESCE((properties->>'` + ThrownKey + `')::int,0)=0`
+	if lock {
+		query += " FOR UPDATE"
+	}
+	var item PactItem
+	if err := database.QueryRow(ctx, query, campaign, pc, id).Scan(&item.Name, &item.Properties); errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	} else if err != nil {
+		return nil, err
+	}
+	var magic bool
+	if item.Weapon, magic = srd521.PactMagicWeapon(item.Properties); !magic {
+		return nil, nil
+	}
+	return &item, nil
 }
 
 func pactBladeRevision(base, entry, weapon string, bondID uuid.UUID) string {

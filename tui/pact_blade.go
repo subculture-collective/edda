@@ -10,7 +10,7 @@ import (
 	"github.com/google/uuid"
 )
 
-const pactBladeUsage = "Use /as ACTOR-UUID /pact-blade WEAPON-SLUG or /as ACTOR-UUID /pact-blade dismiss."
+const pactBladeUsage = "Use /as ACTOR-UUID /pact-blade WEAPON-SLUG to conjure a weapon, /as ACTOR-UUID /pact-blade ITEM-ID to bond with a magic weapon you carry, or /as ACTOR-UUID /pact-blade dismiss."
 
 type pactBladeReader interface {
 	PreviewPactBlade(context.Context, uuid.UUID, string) (*game.ActionPreview, error)
@@ -25,6 +25,8 @@ func (a *App) previewPactBlade(ctx context.Context, campaign uuid.UUID, fields [
 	entry := fields[1]
 	if entry == "dismiss" {
 		entry = srd521.PactBladeEnd
+	} else if item, err := uuid.Parse(entry); err == nil && item != uuid.Nil {
+		entry = srd521.PactTouchEntry(item)
 	} else if !srd521.PactWeaponOption(entry) {
 		a.systemSay(pactBladeUsage)
 		return nil

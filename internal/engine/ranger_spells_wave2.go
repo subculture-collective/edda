@@ -120,7 +120,7 @@ func confirmPlantGrowth(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	} else {
 		grown := srd521.Overgrowth{CastID: request.ActionID.String(), LocationID: location}
 		for _, t := range targets {
-			grown.Areas = append(grown.Areas, t.ID.String())
+			grown.Areas, grown.Names = append(grown.Areas, t.ID.String()), append(grown.Names, t.Name)
 			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: "grows thick: each foot through it costs 4 feet of movement"})
 		}
 		value = append(stored.Overgrowth, grown)

@@ -292,5 +292,5 @@ func bestowCurseSpan(slot int) string {
 	case 7, 8:
 		return " for 24 hours with no Concentration (it lasts to the end of this encounter, the longest Edda holds an effect)"
 	}
-	return " until dispelled, with no Concentration (it lasts to the end of this encounter, the longest Edda holds an effect; nothing dispels it yet)"
+	return " until dispelled, with no Concentration (it lasts to the end of this encounter, the longest Edda holds an effect)"
 }

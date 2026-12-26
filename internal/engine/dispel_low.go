@@ -22,9 +22,9 @@ func confirmDispelLow(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, target
 	}
 	for _, link := range links {
 		c := link.Effect
-		if c.CastSlotLevel > r.SlotLevel {
+		if link.Level > r.SlotLevel {
 			result, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Ability: sheet.Spellcasting.Ability},
-				srd521.Difficulty{Value: 10 + c.CastSlotLevel, OutcomeKnown: true}, dice)
+				srd521.Difficulty{Value: 10 + link.Level, OutcomeKnown: true}, dice)
 			if err != nil {
 				return err
 			}
@@ -61,6 +61,12 @@ func confirmDispelLow(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, target
 		if tag.RowsAffected() != 1 {
 			return ErrActionRefresh
 		}
+		if len(remaining) == 0 {
+			forgetFocus(r, c.ID)
+		} else if activeEncounter(encounter) {
+			encounter.EndTurnEffect(c.ID, target.ID)
+		}
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: target.ID.String(), Target: srd521.ConcentrationLabel(c.Spell), Outcome: "ends on " + target.Name})
 		r.SourceIDs = append(r.SourceIDs, srd521.SourceID(c.Spell))
 		r.Dispelled = append(r.Dispelled, srd521.DispelledLink{CastID: c.ID, Spell: c.Spell, RecipientID: target.ID.String()})
 	}
@@ -74,21 +80,29 @@ func confirmDispelLow(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, target
 	}
 	word := "no eligible linked spell ended"
 	if len(r.DispelChecks) > 0 {
-		word = fmt.Sprintf("%d spell effects ended on this target after %d separate ability checks", len(r.Dispelled), len(r.DispelChecks))
+		word = fmt.Sprintf("%s ended on this target after %s", counted(len(r.Dispelled), "spell effect"), counted(len(r.DispelChecks), "separate ability check"))
 	} else if len(r.Dispelled) > 0 {
-		word = fmt.Sprintf("%d spell effects ended on this target", len(r.Dispelled))
+		word = counted(len(r.Dispelled), "spell effect") + " ended on this target"
 	}
 	r.Results = append(r.Results, srd521.CohortResult{TargetID: target.ID.String(), Target: target.Name, Outcome: word})
 	return nil
 }
 
+// counted is a number of things in words, such as "1 spell effect".
+func counted(n int, word string) string {
+	if n != 1 {
+		word += "s"
+	}
+	return fmt.Sprintf("%d %s", n, word)
+}
+
 // confirmDispelOngoing ends a lasting spell, or the hold a spell has on the
 // target, unless it was cast at a higher level and the check fails.
 func confirmDispelOngoing(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, target game.CohortTarget, o game.OngoingSpell, encounter *combat.Encounter, sheet *srd521.CharacterSheet, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
-	if o.Refuses != "" || o.Level < 1 || o.Level > 9 || !o.Shape && !o.Service && o.Fight != activeEncounter(encounter) {
+	if o.Refuses != "" || o.Level < 0 || o.Level > 9 || o.Fight && !activeEncounter(encounter) {
 		return ErrActionRefresh
 	}
-	label := o.Spell
+	label := srd521.ConcentrationLabel(o.Spell)
 	if spell, ok := srd521.CohortSpellByID(o.Spell); ok {
 		label = spell.Label
 	}
@@ -122,6 +136,13 @@ func confirmDispelOngoing(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, ta
 			return err
 		}
 		outcome = "ends on " + target.Name
+	} else if o.Kept != "" {
+		if err := endKept(ctx, tx, campaign, target, o, encounter, r); err != nil {
+			return err
+		}
+		if target.Kind != game.MagicEffect {
+			outcome = "ends on " + target.Name
+		}
 	} else if o.Fight {
 		ended, err := game.EndOngoing(ctx, tx, campaign, encounter, o, target.ID)
 		if err != nil {
@@ -150,6 +171,107 @@ func confirmDispelOngoing(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, ta
 	r.SourceIDs = append(r.SourceIDs, srd521.SourceID(o.Spell))
 	r.Dispelled = append(r.Dispelled, srd521.DispelledLink{CastID: o.Cast, Spell: o.Spell, RecipientID: target.ID.String()})
 	return nil
+}
+
+// forgetFocus has the receipt say that the caster of this Dispel Magic no longer
+// concentrates, when it ended the caster's own spell.
+func forgetFocus(r *srd521.CohortCastReceipt, cast string) {
+	if r.After != nil && r.After.ID == cast {
+		r.After = nil
+	}
+}
+
+// endKept ends a spell where Edda keeps it, when that is no lasting story spell. What a
+// fight drew from the record goes when its areas are settled (syncAreas).
+func endKept(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, target game.CohortTarget, o game.OngoingSpell, encounter *combat.Encounter, r *srd521.CohortCastReceipt) error {
+	focus := func() error {
+		cast, err := uuid.Parse(o.Cast)
+		if err != nil {
+			return ErrActionRefresh
+		}
+		forgetFocus(r, o.Cast)
+		return game.EndCast(ctx, tx, campaign, o.Caster, cast)
+	}
+	switch o.Kept {
+	case game.KeptInMind:
+		// Whom an area such as Web holds is kept as a lasting spell besides.
+		if ended, err := game.DispelStoryMagic(ctx, tx, campaign, o, target.ID, r.TimeBefore); ended || err != nil {
+			forgetFocus(r, o.Cast)
+			return err
+		}
+		return focus()
+	case game.KeptOnTurns:
+		if !activeEncounter(encounter) {
+			return ErrActionRefresh
+		}
+		i := slices.IndexFunc(encounter.TurnEffects, func(t combat.TurnEffect) bool { return t.ID == o.Cast && t.TargetID == target.ID })
+		if i < 0 {
+			return ErrActionRefresh
+		}
+		others := func(t combat.TurnEffect) bool { return t.ID == o.Cast && t.TargetID != target.ID }
+		if encounter.TurnEffects[i].Concentration && !slices.ContainsFunc(encounter.TurnEffects, others) &&
+			!slices.ContainsFunc(encounter.Afflictions, func(a combat.Affliction) bool { return a.OfCast(o.Cast) && a.TargetID != target.ID }) {
+			return focus()
+		}
+		encounter.EndTurnEffect(o.Cast, target.ID)
+		return nil
+	case game.KeptOnGround:
+		if !activeEncounter(encounter) {
+			return ErrActionRefresh
+		}
+		before := len(encounter.Ground)
+		encounter.Ground = slices.DeleteFunc(slices.Clone(encounter.Ground), func(z *combat.SpellZone) bool { return z.CastID == o.Cast })
+		if len(encounter.Ground) == before {
+			return ErrActionRefresh
+		}
+		return nil
+	case game.KeptOnCharacter:
+		if o.Path == srd521.AidKey || o.Path == srd521.FeastKey {
+			return endRaisedHP(ctx, tx, campaign, o, encounter)
+		}
+		return endRecord(ctx, tx, "player_characters", "stats", campaign, o)
+	case game.KeptOnCreature:
+		if a := encounterActor(encounter, o.Holder); a != nil && o.Spell == srd521.GeasSpell {
+			a.Conditions, _ = a.Without(func(c srd521.ConditionInstance) bool {
+				return c.ID == srd521.GeasEffect{CastID: o.Cast}.Charm().ID
+			})
+		}
+		return endRecord(ctx, tx, "npcs", "properties", campaign, o)
+	case game.KeptOnItem:
+		return endRecord(ctx, tx, "items", "properties", campaign, o)
+	}
+	return ErrActionRefresh
+}
+
+// endRecord removes the record of a spell from the column of its holder, or its entry from a
+// list of them.
+func endRecord(ctx context.Context, tx pgx.Tx, table, column string, campaign uuid.UUID, o game.OngoingSpell) error {
+	if !o.List {
+		return guarded(ctx, tx, `UPDATE `+table+` SET `+column+`=`+column+` #- string_to_array($3,','),updated_at=clock_timestamp()
+ WHERE id=$1 AND campaign_id=$2 AND `+column+` #> string_to_array($3,',') IS NOT NULL`, o.Holder, campaign, o.Path)
+	}
+	return guarded(ctx, tx, `UPDATE `+table+` h SET `+column+`=CASE WHEN l.left_over IS NULL THEN h.`+column+` #- string_to_array($3,',') ELSE jsonb_set(h.`+column+`,string_to_array($3,','),l.left_over) END,updated_at=clock_timestamp()
+ FROM (SELECT o.id,jsonb_agg(e.value ORDER BY e.n) FILTER (WHERE e.value->>'cast_id'<>$4) AS left_over
+  FROM `+table+` o CROSS JOIN LATERAL jsonb_array_elements(o.`+column+` #> string_to_array($3,',')) WITH ORDINALITY e(value,n)
+  WHERE o.id=$1 AND o.campaign_id=$2 GROUP BY o.id HAVING bool_or(e.value->>'cast_id'=$4)) l
+ WHERE h.id=l.id`, o.Holder, campaign, o.Path, o.Cast)
+}
+
+// endRaisedHP ends Aid or Heroes' Feast on a character, which takes the Hit Points it added
+// to the maximum with it. An Aid that a stronger one suppressed ends too.
+func endRaisedHP(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, o game.OngoingSpell, encounter *combat.Encounter) error {
+	if err := guarded(ctx, tx, `UPDATE player_characters SET stats=jsonb_set(stats #- ARRAY[$3::text,'suppressed'],ARRAY[$3::text,'expires_at'],'0'),updated_at=clock_timestamp()
+ WHERE id=$1 AND campaign_id=$2 AND stats ? $3::text`, o.Holder, campaign, o.Path); err != nil {
+		return err
+	}
+	if err := db.ExpireAid(ctx, tx, campaign); err != nil {
+		return err
+	}
+	var hp, maxHP int
+	if err := tx.QueryRow(ctx, `SELECT hp,max_hp FROM player_characters WHERE id=$1 AND campaign_id=$2`, o.Holder, campaign).Scan(&hp, &maxHP); err != nil {
+		return err
+	}
+	return moveHPMaximum(ctx, tx, campaign, o.Holder, encounter, hp, maxHP)
 }
 
 // confirmScriptDispel removes both scripts, keeping the physical item and

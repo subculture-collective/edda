@@ -187,14 +187,16 @@ func SceneEffects(ctx context.Context, database statedb.DBTX, campaign, actor uu
 		out = append(out, others)
 	}
 	var stats []byte
-	if err := database.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2`, actor, campaign).Scan(&stats); err != nil {
+	var location *uuid.UUID
+	if err := database.QueryRow(ctx, `SELECT stats,current_location_id FROM player_characters WHERE id=$1 AND campaign_id=$2`, actor, campaign).Scan(&stats, &location); err != nil {
 		return nil, err
 	}
-	for _, line := range []string{wishStressLine(stats, now), alterSelfLine(stats, actor, now)} {
+	for _, line := range []string{wishStressLine(stats, now), alterSelfLine(stats, actor, now), glibnessLine(stats, now)} {
 		if line != "" {
 			out = append(out, line)
 		}
 	}
+	out = append(out, plantLines(stats, location, now)...)
 	immune, err := immunityLines(ctx, database, campaign, actor, now)
 	if err != nil {
 		return nil, err
@@ -216,6 +218,7 @@ func SceneEffects(ctx context.Context, database statedb.DBTX, campaign, actor uu
 		if globe := liveGlobe(b.Casting, now); globe != nil {
 			out = append(out, globeLine(globe, actor, now))
 		}
+		out = append(out, standingLines(b.Casting, stats, location, now)...)
 		if b.Casting != nil {
 			tracked, err := mindSpikeLine(ctx, database, campaign, actor, b.Casting.Concentration, now)
 			if err != nil {
@@ -245,11 +248,7 @@ func SceneEffects(ctx context.Context, database statedb.DBTX, campaign, actor uu
 	if held != "" {
 		out = append(out, held)
 	}
-	var at *uuid.UUID
-	if err := database.QueryRow(ctx, `SELECT current_location_id FROM player_characters WHERE id=$1 AND campaign_id=$2`, actor, campaign).Scan(&at); err != nil {
-		return nil, err
-	}
-	astral, err := astralLines(ctx, database, campaign, actor, at)
+	astral, err := astralLines(ctx, database, campaign, actor, location)
 	if err != nil {
 		return nil, err
 	}

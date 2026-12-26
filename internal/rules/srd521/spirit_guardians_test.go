@@ -223,6 +223,15 @@ func TestSpiritGuardiansOneRollForCreaturesThatSaveTogether(t *testing.T) {
 	}
 }
 
+// Advantage on Wisdom saves counts here too: the creature keeps the higher of two d20s.
+func TestSpiritGuardiansSaveWithAdvantage(t *testing.T) {
+	dice := &blessDice{t: t, values: []int{3, 4, 5, 2, 13, 2}, sides: []int{8, 8, 8, 20, 20, 20}}
+	saves, err := ResolveEmanationSaves(guardianCast(t, 5, 3, "good"), "caster", guardianTurn, TriggerTurnEnd, []EmanationCreature{{ID: "a", Name: "A", WisdomSave: 1, Advantage: []string{BeaconOfHopeAdvantage}}, {ID: "b", Name: "B", WisdomSave: 1}}, dice)
+	if err != nil || len(dice.values) != 0 || saves[0].Die != 14 || !saves[0].Success || saves[1].Die != 3 || saves[1].Success {
+		t.Fatalf("saves: %+v %v", saves, err)
+	}
+}
+
 func TestSpiritGuardiansResolveRefusals(t *testing.T) {
 	cast := guardianCast(t, 5, 3, "good", "ally")
 	one := []EmanationCreature{{ID: "foe", Name: "Foe"}}

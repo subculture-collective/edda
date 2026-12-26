@@ -1,5 +1,7 @@
 package srd521
 
+import "strings"
+
 // Plant Growth (SRD 5.2.1 PDF p. 153), adapted to Edda's positionless scenes:
 // a ruling names the separate areas of normal plants in the Sphere and who
 // stands in each, and the crops within half a mile.
@@ -55,6 +57,31 @@ type Overgrowth struct {
 	CastID     string   `json:"cast_id"`
 	LocationID string   `json:"location_id"`
 	Areas      []string `json:"areas"`
+	// Names are the areas' names, in the same order.
+	Names []string `json:"names,omitempty"`
+}
+
+// Cleared is casts without the area named name at location, which was cut down or
+// burned, and whether one of them had it.
+func Cleared(casts []Overgrowth, location, name string) ([]Overgrowth, bool) {
+	out, cleared := []Overgrowth{}, false
+	for _, c := range casts {
+		if c.LocationID == location && len(c.Names) == len(c.Areas) {
+			left := Overgrowth{CastID: c.CastID, LocationID: c.LocationID}
+			for i, id := range c.Areas {
+				if strings.EqualFold(c.Names[i], name) {
+					cleared = true
+					continue
+				}
+				left.Areas, left.Names = append(left.Areas, id), append(left.Names, c.Names[i])
+			}
+			c = left
+		}
+		if len(c.Areas) > 0 {
+			out = append(out, c)
+		}
+	}
+	return out, cleared
 }
 
 // EnrichedCrop is one crop a cast enriched: its normal harvest, the harvest it

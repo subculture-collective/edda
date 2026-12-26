@@ -473,6 +473,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, ErrActionRefresh
 		}
 		// Every other legal member of the target's declared group joins.
+		sunlit, err := game.Sunlit(ctx, tx, campaignID, pc.ID, prepared.Clock)
+		if err != nil {
+			return nil, err
+		}
 		foes := []combat.FoeStart{}
 		for _, t := range append([]game.MartialTarget{*target}, prepared.Targets...) {
 			if len(foes) > 0 && (t.ID == target.ID || t.Group == "" || t.Group != target.Group) {
@@ -485,6 +489,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			if err := charmByGeas(ctx, tx, campaignID, t, &foe.Actor, prepared.Clock); err != nil {
 				return nil, err
 			}
+			foe.Actor.Sunlit = slices.Contains(sunlit, t.ID)
 			foes = append(foes, foe)
 		}
 		// So does every legal ally of the group, after the foes, and every
@@ -1335,15 +1340,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, err
 		}
-		receipt, tool, label = bond, "srd_encounter", "Pact of the Blade"
-		if bond.Weapon == "" {
-			narrative = fmt.Sprintf("Pact of the Blade: the bond with your %s ends and the weapon disappears.", bond.Ended)
-		} else {
-			narrative = fmt.Sprintf("Pact of the Blade: a %s appears in your hand, bonded to you.", bond.Weapon)
-			if bond.Ended != "" {
-				narrative += fmt.Sprintf(" The %s you bonded before disappears.", bond.Ended)
-			}
-		}
+		receipt, tool, label, narrative = bond, "srd_encounter", "Pact of the Blade", bond.Narrative()
 	} else if request.Intent.Kind == srd521.WarlockBookAction {
 		page, err := resolveWarlockBook(ctx, tx, campaignID, pc, request.Intent.EntryID)
 		if err != nil {
@@ -1893,7 +1890,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				// or Gift of the Protectors clears its weapon or page.
 				changes = map[string]any{
 					"subclass": f.Subclass, "invocations": f.Invocations, "mystic_arcanum": f.MysticArcanum,
-					"pact_weapon": f.PactWeapon, "book_names": f.BookNames,
+					"pact_weapon": f.PactWeapon, "pact_magic": f.PactMagic, "book_names": f.BookNames,
 					"invocation_replaced_at": f.InvocationReplacedAt, "cantrip_replaced_at": f.CantripReplacedAt,
 					"spell_replaced_at": f.SpellReplacedAt, "arcanum_replaced_at": f.ArcanumReplacedAt,
 				}

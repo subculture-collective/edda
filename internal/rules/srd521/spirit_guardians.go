@@ -325,6 +325,8 @@ type EmanationCreature struct {
 	Bless      string
 	// Lucky says the creature is a Halfling character: Luck rerolls a 1.
 	Lucky bool
+	// Advantage names what gives this save Advantage.
+	Advantage []string
 }
 
 // EmanationSave is the private record of one committed save. Die, modifier and
@@ -388,7 +390,11 @@ func ResolveEmanationSaves(cast *Concentration, casterID string, turn TurnIdenti
 	}
 	saves := make([]EmanationSave, 0, len(creatures))
 	for _, creature := range creatures {
-		faces, luck, err := rollD20s(1, roller{lucky: creature.Lucky, creature: creature.Name}, dice)
+		count := 1
+		if len(creature.Advantage) > 0 {
+			count = 2
+		}
+		faces, luck, err := rollD20s(count, roller{lucky: creature.Lucky, creature: creature.Name}, dice)
 		if err != nil {
 			return nil, err
 		}
@@ -396,7 +402,7 @@ func ResolveEmanationSaves(cast *Concentration, casterID string, turn TurnIdenti
 		if err != nil {
 			return nil, err
 		}
-		save := EmanationSave{CastID: cast.ID, CreatureID: creature.ID, Creature: creature.Name, Turn: turn, Trigger: trigger, SaveDC: effect.SaveDC, Die: faces[0], Luck: luck, Modifier: creature.WisdomSave, Bless: bless, DamageType: effect.DamageType, DamageDice: slices.Clone(damageDice), Rolled: rolled, Damage: rolled}
+		save := EmanationSave{CastID: cast.ID, CreatureID: creature.ID, Creature: creature.Name, Turn: turn, Trigger: trigger, SaveDC: effect.SaveDC, Die: slices.Max(faces), Luck: luck, Modifier: creature.WisdomSave, Bless: bless, DamageType: effect.DamageType, DamageDice: slices.Clone(damageDice), Rolled: rolled, Damage: rolled}
 		save.Total = save.Die + save.Modifier + bless.Bonus()
 		save.Success = save.Total >= effect.SaveDC
 		save.Damage = SaveForHalfDamage("wisdom", rolled, save.Success, false)

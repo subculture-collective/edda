@@ -155,9 +155,13 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 		return err
 	}
 	live := fixture != nil && concentration != nil && concentration.StartedAt <= now && concentration.ExpiresAt > now
-	encounter.Walled = nil
+	encounter.Walled, encounter.SmallCaster = nil, false
 	if live && concentration.Spell == srd521.WindWallSpell {
-		encounter.Walled = game.WindWalled(caster.Stats, caster.Location)
+		size, err := sizeInFight(ctx, r.tx, r.campaignID, encounter, caster.ID)
+		if err != nil {
+			return err
+		}
+		encounter.Walled, encounter.SmallCaster = game.WindWalled(caster.Stats, caster.Location), srd521.Slight(size)
 	}
 	if live {
 		encounter.SetMinorElementalsGround(concentration)
