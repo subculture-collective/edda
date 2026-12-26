@@ -25,7 +25,7 @@ func TestIntegrationVisionsOfDistantRealms(t *testing.T) {
 	}) {
 		t.Fatal("source projection")
 	}
-	f.refused(castIntent(entry, 0), "current GM ruling")
+	f.refused(castIntent(entry, 0), "sk the storyteller")
 	en := f.featureEngine()
 	ctx := t.Context()
 	near, zero := 30, 0

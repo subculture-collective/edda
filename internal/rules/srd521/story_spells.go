@@ -108,6 +108,14 @@ type StorySpell struct {
 	Shape bool
 	// Serves marks a spell that gives its caster a servant (service_spells.go).
 	Serves bool
+	// Told marks an older spell that the storyteller plays (told_spells.go).
+	Told bool
+	// Illusion marks one that creatures can take for real, and Message one that carries
+	// up to MessageWords words.
+	Illusion, Message bool
+	// Fails is what a casting does when the storyteller's answer is no, for a spell whose
+	// caster finds that out only by casting it.
+	Fails string
 }
 
 // storySpells are the spells that change the scene, the travel spells, those that
@@ -261,6 +269,12 @@ func (s StorySpell) Lasts() bool {
 // dispelled.
 func (s StorySpell) Span(choice string, slot int, extended bool) int {
 	seconds := max(s.Seconds, s.Concentration)
+	if s.Permanent(slot) {
+		return 0
+	}
+	if s.ID == AnimalMessengerSpell {
+		seconds = MessengerSeconds(slot)
+	}
 	if s.ID == PlanarBindingSpell {
 		seconds = bindingDays[max(slot, s.Level)] * storyDay
 	}
@@ -289,6 +303,9 @@ func (s StorySpell) AsksFor(choice string) string {
 	if s.ID == CloneSpell && cloneUse(choice) {
 		return cloneAsks(choice)
 	}
+	if s.Told {
+		return s.toldLabel(choice)
+	}
 	switch choice {
 	case StoryOrder:
 		return "What you order it to do now"
@@ -314,6 +331,9 @@ func (s StorySpell) CheckFor(choice string, slot int) string {
 	}
 	if s.Lift {
 		return liftCheck(s.ID, choice)
+	}
+	if s.Told {
+		return s.toldCheck(choice)
 	}
 	if choice == StoryBargain {
 		return allyAgrees
@@ -371,6 +391,9 @@ func (s StorySpell) EffectFor(choice string, slot int) string {
 		if choice == DreamNightmare {
 			return s.Effect + " A terrifying messenger says no more than ten words, and the sleeper makes a Wisdom saving throw. On a failure it gains no benefit from its rest and takes 3d6 Psychic damage when it wakes. That ends the spell."
 		}
+	}
+	if s.Told {
+		return s.toldEffect(choice)
 	}
 	if s.Ward {
 		return placeWardEffect(s.ID, choice, slot)
@@ -448,6 +471,14 @@ func (s StorySpell) Uses(hidden bool) []SpellChoice {
 	case PlanarBindingSpell, SimulacrumSpell, PlanarAllySpell:
 		out = append(out, servesUses(s.ID)...)
 	}
+	if s.Told {
+		for _, u := range toldSpells[s.ID].Uses {
+			use(u.ID, u.Label)
+		}
+	}
+	if s.Illusion {
+		use(FoesNotice, "Ask what your enemies make of your "+s.Label+" (no action)")
+	}
 	// A caster dismisses a spell with a time span; what Awaken, Power Word Stun and a
 	// spell without a duration did stays, and ending concentration has a button of its own.
 	// A Teleportation Circle closes by itself after a round.
@@ -460,7 +491,7 @@ func (s StorySpell) Uses(hidden bool) []SpellChoice {
 // StoryUse reports a later use of a live story spell.
 func StoryUse(choice string) bool {
 	switch choice {
-	case StoryEnd, StoryCommand, StoryWeather, StoryArea, StoryRecall, StoryHide, StoryStep, StorySend, StoryStride, StoryBlinkBack, StoryEnterDream, StorySpring, StoryGround, StoryTerrain, StoryRoll, StoryHound, StoryImage, StoryShift, StoryHome:
+	case StoryEnd, StoryCommand, StoryWeather, StoryArea, StoryRecall, StoryHide, StoryStep, StorySend, StoryStride, StoryBlinkBack, StoryEnterDream, StorySpring, StoryGround, StoryTerrain, StoryRoll, StoryHound, StoryImage, StoryShift, StoryHome, FoesNotice:
 		return true
 	}
 	return WaterAgain(choice) != "" || liftLater(choice) || cloneUse(choice) || servesUse(choice) || JarUse(choice)
@@ -485,6 +516,9 @@ func (s StorySpell) StoryAsks(choice string) bool {
 	}
 	if s.Lift {
 		return LiftTells(choice)
+	}
+	if s.Told {
+		return s.toldAsks(choice)
 	}
 	return s.Asks != "" && (!StoryUse(choice) || StoryAgain(choice) || cloneUse(choice) || servesUse(choice) || choice == StoryShift)
 }

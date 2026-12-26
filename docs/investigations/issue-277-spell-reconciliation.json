@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "supported": 320,
+   "supported": 328,
    "unavailable": 0,
-   "partial": 19
+   "partial": 11
   },
   "mechanic_keys": {
    "unavailable": 0,
-   "supported": 1053,
-   "partial": 67
+   "supported": 1083,
+   "partial": 37
   }
  },
  "deduplication": {
@@ -749,31 +749,36 @@
     "code": [
      "internal/rules/srd521/animal_messenger.go:AnimalMessengerSpell",
      "internal/rules/srd521/animal_messenger.go:MessengerSeconds",
-     "internal/game/animal_messenger.go:prepareMessenger"
+     "internal/game/animal_messenger.go:prepareMessenger",
+     "internal/rules/srd521/told_spells.go:ToldSpell",
+     "internal/rules/srd521/told_spells.go:ToldUse",
+     "internal/game/told_spells.go:toldPlays",
+     "internal/game/told_spells.go:prepareTold",
+     "internal/game/told_spells.go:sceneBuilder.told",
+     "internal/engine/told_spells.go:confirmTold",
+     "internal/engine/told_spells.go:useTold",
+     "internal/rules/srd521/told_spells.go:TinyBeasts",
+     "internal/rules/srd521/told_spells.go:TinyBeastNamed",
+     "internal/rules/srd521/told_spells.go:TinyBeast.Travels",
+     "internal/game/told_spells.go:ToldRecord.journey",
+     "internal/game/told_spells.go:StoryMagic.toldLine"
     ],
     "tests": [
-     "internal/rules/srd521/animal_messenger_test.go:TestAnimalMessengerJourney"
+     "internal/rules/srd521/animal_messenger_test.go:TestAnimalMessengerJourney",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellsMatchTheSource",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellSpans",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellChoices",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellQuestions",
+     "internal/rules/srd521/told_spells_test.go:TestTinyBeasts"
     ],
     "integration": [
      "internal/handlers/animal_messenger_integration_test.go:TestIntegrationAnimalMessengerJourney",
-     "internal/handlers/animal_messenger_integration_test.go:TestIntegrationAnimalMessengerAdmission"
+     "internal/handlers/animal_messenger_integration_test.go:TestIntegrationAnimalMessengerAdmission",
+     "internal/handlers/told_spells_integration_test.go:TestIntegrationToldSpells",
+     "internal/handlers/told_spells_integration_test.go:TestIntegrationToldAnimalMessenger"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Animal Messenger cannot be cast in an encounter.",
-    "The recipient acting on the message is not played."
-   ],
-   "owners": [
-    {
-     "issue": 1037,
-     "tracker": 2155
-    },
-    {
-     "issue": 1038,
-     "tracker": 2155
-    }
-   ],
+   "status": "supported",
    "source_page": 108
   },
   {
@@ -3471,29 +3476,44 @@
     "code": [
      "internal/rules/srd521/disguise_self.go:DisguiseSelfSpell",
      "internal/game/disguise_self.go:prepareDisguiseSelf",
-     "internal/game/disguise_self.go:ValidateDisguiseRuling"
+     "internal/game/disguise_self.go:ValidateDisguiseRuling",
+     "internal/rules/srd521/told_spells.go:ToldSpell",
+     "internal/rules/srd521/told_spells.go:ToldUse",
+     "internal/game/told_spells.go:toldPlays",
+     "internal/game/told_spells.go:prepareTold",
+     "internal/game/told_spells.go:sceneBuilder.told",
+     "internal/engine/told_spells.go:confirmTold",
+     "internal/engine/told_spells.go:useTold",
+     "internal/rules/srd521/told_spells.go:StorySpell.Solid",
+     "internal/rules/srd521/told_spells.go:StorySpell.Sees",
+     "internal/game/told_spells.go:sceneBuilder.notice",
+     "internal/game/told_spells.go:prepareNotice",
+     "internal/game/told_spells.go:KnowIllusion",
+     "internal/engine/told_spells.go:foesNotice",
+     "internal/engine/told_spells.go:emanationRun.noticed",
+     "internal/combat/notices.go:Encounter.Notice",
+     "internal/combat/notices.go:Encounter.NoticeOf",
+     "internal/combat/notices.go:Encounter.Noticed",
+     "internal/combat/notices.go:Encounter.ForgetNotices",
+     "internal/rules/srd521/told_spells.go:Disguises",
+     "internal/engine/told_spells.go:settleDisguiseHats"
     ],
     "tests": [
-     "internal/rules/srd521/disguise_self_test.go:TestDisguiseSelfSource"
+     "internal/rules/srd521/disguise_self_test.go:TestDisguiseSelfSource",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellsMatchTheSource",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellSpans",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellChoices",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellQuestions",
+     "internal/combat/notices_test.go:TestNotices"
     ],
     "integration": [
-     "internal/handlers/disguise_self_integration_test.go:TestIntegrationDisguiseSelfBodyAndInspection"
+     "internal/handlers/disguise_self_integration_test.go:TestIntegrationDisguiseSelfBodyAndInspection",
+     "internal/handlers/told_spells_integration_test.go:TestIntegrationToldSpells",
+     "internal/handlers/told_spells_integration_test.go:TestIntegrationToldSpellsFromElsewhere",
+     "internal/handlers/told_spells_integration_test.go:TestIntegrationDisguisesInAFight"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Disguise Self cannot be cast during an encounter yet."
-   ],
-   "owners": [
-    {
-     "issue": 1293,
-     "tracker": 2151
-    },
-    {
-     "issue": 2051,
-     "tracker": 2168
-    }
-   ],
+   "status": "supported",
    "source_page": 124
   },
   {
@@ -5915,28 +5935,41 @@
     "code": [
      "internal/rules/srd521/hallucinatory_terrain.go:HallucinatoryTerrainSpell",
      "internal/game/hallucinatory_terrain.go:prepareHallucinatoryTerrain",
-     "internal/game/terrain_discovery.go:prepareTerrainDiscovery"
+     "internal/game/terrain_discovery.go:prepareTerrainDiscovery",
+     "internal/rules/srd521/told_spells.go:ToldSpell",
+     "internal/rules/srd521/told_spells.go:ToldUse",
+     "internal/game/told_spells.go:toldPlays",
+     "internal/game/told_spells.go:prepareTold",
+     "internal/game/told_spells.go:sceneBuilder.told",
+     "internal/engine/told_spells.go:confirmTold",
+     "internal/engine/told_spells.go:useTold",
+     "internal/rules/srd521/told_spells.go:StorySpell.Solid",
+     "internal/rules/srd521/told_spells.go:StorySpell.Sees",
+     "internal/game/told_spells.go:sceneBuilder.notice",
+     "internal/game/told_spells.go:prepareNotice",
+     "internal/game/told_spells.go:KnowIllusion",
+     "internal/engine/told_spells.go:foesNotice",
+     "internal/engine/told_spells.go:emanationRun.noticed",
+     "internal/combat/notices.go:Encounter.Notice",
+     "internal/combat/notices.go:Encounter.NoticeOf",
+     "internal/combat/notices.go:Encounter.Noticed",
+     "internal/combat/notices.go:Encounter.ForgetNotices"
     ],
-    "tests": [],
+    "tests": [
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellsMatchTheSource",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellSpans",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellChoices",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellQuestions",
+     "internal/combat/notices_test.go:TestNotices"
+    ],
     "integration": [
      "internal/handlers/hallucinatory_terrain_integration_test.go:TestIntegrationHallucinatoryTerrainNaturalWitness",
-     "internal/handlers/terrain_discovery_integration_test.go:TestIntegrationTerrainDiscoveryIndependentStudy"
+     "internal/handlers/terrain_discovery_integration_test.go:TestIntegrationTerrainDiscoveryIndependentStudy",
+     "internal/handlers/told_spells_integration_test.go:TestIntegrationToldSpells",
+     "internal/handlers/told_spells_integration_test.go:TestIntegrationEarlierIllusionsInAFight"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Examining the terrain to see through the illusion works only outside encounters."
-   ],
-   "owners": [
-    {
-     "issue": 1605,
-     "tracker": 2154
-    },
-    {
-     "issue": 1606,
-     "tracker": 2154
-    }
-   ],
+   "status": "supported",
    "source_page": 139
   },
   {
@@ -7368,36 +7401,45 @@
     "code": [
      "internal/rules/srd521/major_image.go:MajorImageSpell",
      "internal/game/major_image.go:prepareMajorImage",
-     "internal/game/major_image.go:ReadLiveMajorImage"
+     "internal/game/major_image.go:ReadLiveMajorImage",
+     "internal/rules/srd521/told_spells.go:ToldSpell",
+     "internal/rules/srd521/told_spells.go:ToldUse",
+     "internal/game/told_spells.go:toldPlays",
+     "internal/game/told_spells.go:prepareTold",
+     "internal/game/told_spells.go:sceneBuilder.told",
+     "internal/engine/told_spells.go:confirmTold",
+     "internal/engine/told_spells.go:useTold",
+     "internal/rules/srd521/told_spells.go:StorySpell.Solid",
+     "internal/rules/srd521/told_spells.go:StorySpell.Sees",
+     "internal/game/told_spells.go:sceneBuilder.notice",
+     "internal/game/told_spells.go:prepareNotice",
+     "internal/game/told_spells.go:KnowIllusion",
+     "internal/engine/told_spells.go:foesNotice",
+     "internal/engine/told_spells.go:emanationRun.noticed",
+     "internal/combat/notices.go:Encounter.Notice",
+     "internal/combat/notices.go:Encounter.NoticeOf",
+     "internal/combat/notices.go:Encounter.Noticed",
+     "internal/combat/notices.go:Encounter.ForgetNotices",
+     "internal/rules/srd521/told_spells.go:StorySpell.Permanent"
     ],
     "tests": [
      "internal/rules/srd521/major_image_test.go:TestMajorImageInitialExactSource",
-     "internal/rules/srd521/major_image_test.go:TestMajorImageMoveRangeAndSource"
+     "internal/rules/srd521/major_image_test.go:TestMajorImageMoveRangeAndSource",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellsMatchTheSource",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellSpans",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellChoices",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellQuestions",
+     "internal/combat/notices_test.go:TestNotices"
     ],
     "integration": [
      "internal/handlers/major_image_integration_test.go:TestIntegrationMajorImageInitialSensorySource",
      "internal/handlers/major_image_integration_test.go:TestIntegrationMajorImageMovementAndDiscernment",
-     "internal/handlers/major_image_permanent_integration_test.go:TestIntegrationMajorImagePermanentSlotFour"
+     "internal/handlers/major_image_permanent_integration_test.go:TestIntegrationMajorImagePermanentSlotFour",
+     "internal/handlers/told_spells_integration_test.go:TestIntegrationToldSpells",
+     "internal/handlers/told_spells_integration_test.go:TestIntegrationDisguisesInAFight"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Major Image cannot be cast, moved, studied or touched during an encounter yet."
-   ],
-   "owners": [
-    {
-     "issue": 1369,
-     "tracker": 2151
-    },
-    {
-     "issue": 1370,
-     "tracker": 2151
-    },
-    {
-     "issue": 1371,
-     "tracker": 2151
-    }
-   ],
+   "status": "supported",
    "source_page": 147
   },
   {
@@ -7724,31 +7766,44 @@
     "code": [
      "internal/rules/srd521/minor_illusion.go:MinorIllusionSpell",
      "internal/game/minor_illusion.go:prepareMinorIllusion",
-     "internal/game/minor_illusion.go:prepareIllusionStudy"
+     "internal/game/minor_illusion.go:prepareIllusionStudy",
+     "internal/rules/srd521/told_spells.go:ToldSpell",
+     "internal/rules/srd521/told_spells.go:ToldUse",
+     "internal/game/told_spells.go:toldPlays",
+     "internal/game/told_spells.go:prepareTold",
+     "internal/game/told_spells.go:sceneBuilder.told",
+     "internal/engine/told_spells.go:confirmTold",
+     "internal/engine/told_spells.go:useTold",
+     "internal/rules/srd521/told_spells.go:StorySpell.Solid",
+     "internal/rules/srd521/told_spells.go:StorySpell.Sees",
+     "internal/game/told_spells.go:sceneBuilder.notice",
+     "internal/game/told_spells.go:prepareNotice",
+     "internal/game/told_spells.go:KnowIllusion",
+     "internal/engine/told_spells.go:foesNotice",
+     "internal/engine/told_spells.go:emanationRun.noticed",
+     "internal/combat/notices.go:Encounter.Notice",
+     "internal/combat/notices.go:Encounter.NoticeOf",
+     "internal/combat/notices.go:Encounter.Noticed",
+     "internal/combat/notices.go:Encounter.ForgetNotices"
     ],
     "tests": [
      "internal/rules/srd521/minor_illusion_test.go:TestMinorIllusionExactSoundSchedule",
-     "internal/rules/srd521/minor_illusion_test.go:TestMinorIllusionImageScope"
+     "internal/rules/srd521/minor_illusion_test.go:TestMinorIllusionImageScope",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellsMatchTheSource",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellSpans",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellChoices",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellQuestions",
+     "internal/combat/notices_test.go:TestNotices"
     ],
     "integration": [
      "internal/handlers/minor_illusion_integration_test.go:TestIntegrationMinorIllusionSoundStudy",
-     "internal/handlers/minor_illusion_integration_test.go:TestIntegrationMinorIllusionImageContactAndStudy"
+     "internal/handlers/minor_illusion_integration_test.go:TestIntegrationMinorIllusionImageContactAndStudy",
+     "internal/handlers/told_spells_integration_test.go:TestIntegrationToldSpells",
+     "internal/handlers/told_spells_integration_test.go:TestIntegrationDisguisesInAFight",
+     "internal/handlers/told_spells_integration_test.go:TestIntegrationEarlierIllusionsInAFight"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Minor Illusion cannot be cast during an encounter yet, and its sound cannot be studied during one."
-   ],
-   "owners": [
-    {
-     "issue": 1375,
-     "tracker": 2151
-    },
-    {
-     "issue": 1376,
-     "tracker": 2151
-    }
-   ],
+   "status": "supported",
    "source_page": 149
   },
   {
@@ -8720,37 +8775,42 @@
     "code": [
      "internal/rules/srd521/programmed_illusion.go:ProgrammedIllusionSpell",
      "internal/game/programmed_illusion.go:prepareProgrammedIllusion",
-     "internal/game/programmed_discovery.go:prepareProgrammedDiscovery"
+     "internal/game/programmed_discovery.go:prepareProgrammedDiscovery",
+     "internal/rules/srd521/told_spells.go:ToldSpell",
+     "internal/rules/srd521/told_spells.go:ToldUse",
+     "internal/game/told_spells.go:toldPlays",
+     "internal/game/told_spells.go:prepareTold",
+     "internal/game/told_spells.go:sceneBuilder.told",
+     "internal/engine/told_spells.go:confirmTold",
+     "internal/engine/told_spells.go:useTold",
+     "internal/rules/srd521/told_spells.go:StorySpell.Solid",
+     "internal/rules/srd521/told_spells.go:StorySpell.Sees",
+     "internal/game/told_spells.go:sceneBuilder.notice",
+     "internal/game/told_spells.go:prepareNotice",
+     "internal/game/told_spells.go:KnowIllusion",
+     "internal/engine/told_spells.go:foesNotice",
+     "internal/engine/told_spells.go:emanationRun.noticed",
+     "internal/combat/notices.go:Encounter.Notice",
+     "internal/combat/notices.go:Encounter.NoticeOf",
+     "internal/combat/notices.go:Encounter.Noticed",
+     "internal/combat/notices.go:Encounter.ForgetNotices"
     ],
     "tests": [
-     "internal/rules/srd521/programmed_discovery_test.go:TestProgrammedDiscoverySource"
+     "internal/rules/srd521/programmed_discovery_test.go:TestProgrammedDiscoverySource",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellsMatchTheSource",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellSpans",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellChoices",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellQuestions",
+     "internal/combat/notices_test.go:TestNotices"
     ],
     "integration": [
-     "internal/handlers/programmed_illusion_integration_test.go:TestIntegrationProgrammedIllusionAuthorizedPerformance"
+     "internal/handlers/programmed_illusion_integration_test.go:TestIntegrationProgrammedIllusionAuthorizedPerformance",
+     "internal/handlers/told_spells_integration_test.go:TestIntegrationToldSpells",
+     "internal/handlers/told_spells_integration_test.go:TestIntegrationEarlierIllusionsInAFight",
+     "internal/handlers/told_spells_integration_test.go:TestIntegrationToldSpellsFromElsewhere"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Inspecting a Programmed Illusion to see through it works only outside encounters."
-   ],
-   "owners": [
-    {
-     "issue": 1946,
-     "tracker": 2153
-    },
-    {
-     "issue": 1947,
-     "tracker": 2153
-    },
-    {
-     "issue": 1948,
-     "tracker": 2153
-    },
-    {
-     "issue": 1949,
-     "tracker": 2153
-    }
-   ],
+   "status": "supported",
    "source_page": 156
   },
   {
@@ -9527,30 +9587,43 @@
     "code": [
      "internal/rules/srd521/seeming.go:SeemingSpell",
      "internal/game/seeming.go:prepareSeeming",
-     "internal/game/seeming.go:VerifiedSeeming"
+     "internal/game/seeming.go:VerifiedSeeming",
+     "internal/rules/srd521/told_spells.go:ToldSpell",
+     "internal/rules/srd521/told_spells.go:ToldUse",
+     "internal/game/told_spells.go:toldPlays",
+     "internal/game/told_spells.go:prepareTold",
+     "internal/game/told_spells.go:sceneBuilder.told",
+     "internal/engine/told_spells.go:confirmTold",
+     "internal/engine/told_spells.go:useTold",
+     "internal/rules/srd521/told_spells.go:StorySpell.Solid",
+     "internal/rules/srd521/told_spells.go:StorySpell.Sees",
+     "internal/game/told_spells.go:sceneBuilder.notice",
+     "internal/game/told_spells.go:prepareNotice",
+     "internal/game/told_spells.go:KnowIllusion",
+     "internal/engine/told_spells.go:foesNotice",
+     "internal/engine/told_spells.go:emanationRun.noticed",
+     "internal/combat/notices.go:Encounter.Notice",
+     "internal/combat/notices.go:Encounter.NoticeOf",
+     "internal/combat/notices.go:Encounter.Noticed",
+     "internal/combat/notices.go:Encounter.ForgetNotices",
+     "internal/rules/srd521/told_spells.go:Disguises",
+     "internal/game/told_spells.go:prepareSeemingTold"
     ],
     "tests": [
-     "internal/rules/srd521/seeming_test.go:TestSeemingSource"
+     "internal/rules/srd521/seeming_test.go:TestSeemingSource",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellsMatchTheSource",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellSpans",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellChoices",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellQuestions",
+     "internal/combat/notices_test.go:TestNotices"
     ],
     "integration": [
-     "internal/handlers/seeming_integration_test.go:TestIntegrationSeemingAppearanceIndependentSavesAndInspection"
+     "internal/handlers/seeming_integration_test.go:TestIntegrationSeemingAppearanceIndependentSavesAndInspection",
+     "internal/handlers/told_spells_integration_test.go:TestIntegrationToldSpells",
+     "internal/handlers/told_spells_integration_test.go:TestIntegrationDisguisesInAFight"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Seeming cannot be cast during an encounter yet.",
-    "A Seeming disguise cannot be studied or inspected during an encounter yet."
-   ],
-   "owners": [
-    {
-     "issue": 1396,
-     "tracker": 2151
-    },
-    {
-     "issue": 1397,
-     "tracker": 2151
-    }
-   ],
+   "status": "supported",
    "source_page": 160
   },
   {
@@ -9901,25 +9974,42 @@
     "code": [
      "internal/rules/srd521/major_image.go:SilentImageSpell",
      "internal/game/major_image.go:prepareMajorImage",
-     "internal/game/major_image.go:ReadLiveDepiction"
+     "internal/game/major_image.go:ReadLiveDepiction",
+     "internal/rules/srd521/told_spells.go:ToldSpell",
+     "internal/rules/srd521/told_spells.go:ToldUse",
+     "internal/game/told_spells.go:toldPlays",
+     "internal/game/told_spells.go:prepareTold",
+     "internal/game/told_spells.go:sceneBuilder.told",
+     "internal/engine/told_spells.go:confirmTold",
+     "internal/engine/told_spells.go:useTold",
+     "internal/rules/srd521/told_spells.go:StorySpell.Solid",
+     "internal/rules/srd521/told_spells.go:StorySpell.Sees",
+     "internal/game/told_spells.go:sceneBuilder.notice",
+     "internal/game/told_spells.go:prepareNotice",
+     "internal/game/told_spells.go:KnowIllusion",
+     "internal/engine/told_spells.go:foesNotice",
+     "internal/engine/told_spells.go:emanationRun.noticed",
+     "internal/combat/notices.go:Encounter.Notice",
+     "internal/combat/notices.go:Encounter.NoticeOf",
+     "internal/combat/notices.go:Encounter.Noticed",
+     "internal/combat/notices.go:Encounter.ForgetNotices"
     ],
     "tests": [
-     "internal/rules/srd521/major_image_test.go:TestSilentImageExactSource"
+     "internal/rules/srd521/major_image_test.go:TestSilentImageExactSource",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellsMatchTheSource",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellSpans",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellChoices",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellQuestions",
+     "internal/combat/notices_test.go:TestNotices"
     ],
     "integration": [
-     "internal/handlers/silent_image_integration_test.go:TestIntegrationSilentImageVisualMovementAndObserver"
+     "internal/handlers/silent_image_integration_test.go:TestIntegrationSilentImageVisualMovementAndObserver",
+     "internal/handlers/told_spells_integration_test.go:TestIntegrationToldSpells",
+     "internal/handlers/told_spells_integration_test.go:TestIntegrationIllusionsInAFight",
+     "internal/handlers/told_spells_integration_test.go:TestIntegrationToldSpellsFromElsewhere"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Silent Image cannot be cast, moved, studied or touched during an encounter yet."
-   ],
-   "owners": [
-    {
-     "issue": 1400,
-     "tracker": 2151
-    }
-   ],
+   "status": "supported",
    "source_page": 162
   },
   {
@@ -12930,13 +13020,11 @@
     "water-walk"
    ],
    "owners": [
-    1037,
-    1038,
     1080
    ]
   },
   "cast.ten-minutes": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "clairvoyance",
     "contingency",
@@ -12951,10 +13039,7 @@
     "prayer-of-healing",
     "private-sanctum"
    ],
-   "owners": [
-    1605,
-    1606
-   ]
+   "owners": []
   },
   "cast.twelve-hours": {
    "status": "supported",
@@ -12995,14 +13080,11 @@
    "owners": []
   },
   "check.disguise-self-investigation": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "disguise-self"
    ],
-   "owners": [
-    1293,
-    2051
-   ]
+   "owners": []
   },
   "check.dispel-ongoing-spell-level-4-or-higher": {
    "status": "partial",
@@ -13039,25 +13121,18 @@
    ]
   },
   "check.hallucinatory-terrain-investigation": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "hallucinatory-terrain"
    ],
-   "owners": [
-    1605,
-    1606
-   ]
+   "owners": []
   },
   "check.major-image-investigation": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "major-image"
    ],
-   "owners": [
-    1369,
-    1370,
-    1371
-   ]
+   "owners": []
   },
   "check.maze-escape-investigation": {
    "status": "supported",
@@ -13067,14 +13142,11 @@
    "owners": []
   },
   "check.minor-illusion-investigation": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "minor-illusion"
    ],
-   "owners": [
-    1375,
-    1376
-   ]
+   "owners": []
   },
   "check.phantasmal-force-investigation": {
    "status": "supported",
@@ -13084,16 +13156,11 @@
    "owners": []
   },
   "check.programmed-illusion-investigation": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "programmed-illusion"
    ],
-   "owners": [
-    1946,
-    1947,
-    1948,
-    1949
-   ]
+   "owners": []
   },
   "check.project-image-investigation": {
    "status": "supported",
@@ -13103,13 +13170,11 @@
    "owners": []
   },
   "check.silent-image-investigation": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "silent-image"
    ],
-   "owners": [
-    1400
-   ]
+   "owners": []
   },
   "check.spike-growth-recognition": {
    "status": "supported",
@@ -13126,14 +13191,11 @@
    "owners": []
   },
   "check.study-investigation-spell-dc": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "seeming"
    ],
-   "owners": [
-    1396,
-    1397
-   ]
+   "owners": []
   },
   "check.symbol-perception": {
    "status": "supported",
@@ -13248,14 +13310,11 @@
    "owners": []
   },
   "choice.minor-illusion-sound-or-image": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "minor-illusion"
    ],
-   "owners": [
-    1375,
-    1376
-   ]
+   "owners": []
   },
   "choice.per-creature-effect": {
    "status": "supported",
@@ -13600,21 +13659,7 @@
     "wind-wall"
    ],
    "owners": [
-    1037,
-    1038,
     1880,
-    1605,
-    1606,
-    1369,
-    1370,
-    1371,
-    1375,
-    1376,
-    1946,
-    1947,
-    1948,
-    1949,
-    1400,
     1437,
     1438,
     1439,
@@ -13824,11 +13869,7 @@
    "owners": [
     949,
     1594,
-    1369,
-    1370,
-    1371,
     1080,
-    1400,
     1437,
     1438,
     1439,
@@ -14475,15 +14516,11 @@
    "owners": []
   },
   "control.major-image-magic-action": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "major-image"
    ],
-   "owners": [
-    1369,
-    1370,
-    1371
-   ]
+   "owners": []
   },
   "control.mislead-double-magic-action": {
    "status": "supported",
@@ -14500,13 +14537,11 @@
    "owners": []
   },
   "control.silent-image-magic-action": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "silent-image"
    ],
-   "owners": [
-    1400
-   ]
+   "owners": []
   },
   "control.suggestion-activity": {
    "status": "supported",
@@ -15919,14 +15954,11 @@
    "owners": []
   },
   "delivery.animal-messenger": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "animal-messenger"
    ],
-   "owners": [
-    1037,
-    1038
-   ]
+   "owners": []
   },
   "delivery.familiar-touch-spells": {
    "status": "supported",
@@ -16517,14 +16549,11 @@
    "owners": []
   },
   "ending.minor-illusion-recast": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "minor-illusion"
    ],
-   "owners": [
-    1375,
-    1376
-   ]
+   "owners": []
   },
   "ending.mislead-invisibility": {
    "status": "supported",
@@ -16942,24 +16971,18 @@
    "owners": []
   },
   "illusion.disguise-self": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "disguise-self"
    ],
-   "owners": [
-    1293,
-    2051
-   ]
+   "owners": []
   },
   "illusion.hallucinatory-terrain": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "hallucinatory-terrain"
    ],
-   "owners": [
-    1605,
-    1606
-   ]
+   "owners": []
   },
   "illusion.illusory-script": {
    "status": "supported",
@@ -16983,35 +17006,25 @@
    "owners": []
   },
   "illusion.major-image": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "major-image"
    ],
-   "owners": [
-    1369,
-    1370,
-    1371
-   ]
+   "owners": []
   },
   "illusion.minor-illusion-image": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "minor-illusion"
    ],
-   "owners": [
-    1375,
-    1376
-   ]
+   "owners": []
   },
   "illusion.minor-illusion-sound": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "minor-illusion"
    ],
-   "owners": [
-    1375,
-    1376
-   ]
+   "owners": []
   },
   "illusion.mirage-arcane-terrain": {
    "status": "supported",
@@ -17042,26 +17055,18 @@
    "owners": []
   },
   "illusion.physical-inspection": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "seeming"
    ],
-   "owners": [
-    1396,
-    1397
-   ]
+   "owners": []
   },
   "illusion.programmed-illusion": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "programmed-illusion"
    ],
-   "owners": [
-    1946,
-    1947,
-    1948,
-    1949
-   ]
+   "owners": []
   },
   "illusion.project-image": {
    "status": "supported",
@@ -17071,23 +17076,18 @@
    "owners": []
   },
   "illusion.seeming-appearance": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "seeming"
    ],
-   "owners": [
-    1396,
-    1397
-   ]
+   "owners": []
   },
   "illusion.silent-image": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "silent-image"
    ],
-   "owners": [
-    1400
-   ]
+   "owners": []
   },
   "immunity.charmed-frightened-suppression": {
    "status": "supported",
@@ -18435,14 +18435,11 @@
    "owners": []
   },
   "save.automatic-success-nonzero-challenge-rating": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "animal-messenger"
    ],
-   "owners": [
-    1037,
-    1038
-   ]
+   "owners": []
   },
   "save.charisma": {
    "status": "supported",
@@ -18456,25 +18453,19 @@
    "owners": []
   },
   "save.charisma-negates": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "animal-messenger",
     "planar-binding"
    ],
-   "owners": [
-    1037,
-    1038
-   ]
+   "owners": []
   },
   "save.charisma-unwilling": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "seeming"
    ],
-   "owners": [
-    1396,
-    1397
-   ]
+   "owners": []
   },
   "save.charisma-zone-of-truth": {
    "status": "supported",
@@ -19186,15 +19177,12 @@
    "owners": []
   },
   "scaling.duration-per-slot": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "animal-messenger",
     "magic-circle"
    ],
-   "owners": [
-    1037,
-    1038
-   ]
+   "owners": []
   },
   "scaling.geas-slot-duration": {
    "status": "partial",
@@ -19383,15 +19371,11 @@
    "owners": []
   },
   "scaling.until-dispelled-by-slot": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "major-image"
    ],
-   "owners": [
-    1369,
-    1370,
-    1371
-   ]
+   "owners": []
   },
   "sense.chosen-seeing-or-hearing": {
    "status": "supported",
@@ -20122,14 +20106,11 @@
    "owners": []
   },
   "target.visible-tiny-beast": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "animal-messenger"
    ],
-   "owners": [
-    1037,
-    1038
-   ]
+   "owners": []
   },
   "target.visible-willing-creatures": {
    "status": "supported",
@@ -20549,14 +20530,11 @@
    "owners": []
   },
   "travel.overland-rate": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "animal-messenger"
    ],
-   "owners": [
-    1037,
-    1038
-   ]
+   "owners": []
   },
   "trigger.bonus-action-after-melee-or-unarmed-hit": {
    "status": "supported",
@@ -20566,16 +20544,11 @@
    "owners": []
   },
   "trigger.programmed-illusion": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "programmed-illusion"
    ],
-   "owners": [
-    1946,
-    1947,
-    1948,
-    1949
-   ]
+   "owners": []
   },
   "trigger.symbol": {
    "status": "supported",

@@ -60,6 +60,8 @@ type SceneForm struct {
 	company, party bool
 	// first marks a company form that a spell's own question waits for.
 	first bool
+	// told marks the form of a told spell, which a ruling by hand makes needless.
+	told bool
 	// own checks the player's answers beyond what their fields say.
 	own    func(SceneAnswers) error
 	answer func(SceneAnswers) (*SceneRuling, error)
@@ -389,6 +391,9 @@ func PreviewStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 		// Who is here matters only to a spell that looks for someone, or whose own
 		// question waits for the answer.
+		if form != nil && form.told && prepared.Preview.Available && prepared.Cohort != nil && prepared.Cohort.Story == nil {
+			form = nil
+		}
 		if form != nil && (!form.company || looked.creatures || looked.party && form.party || form.first && !prepared.Preview.Available) {
 			form.Needed = form.Needed && (!form.company || !prepared.Preview.Available)
 			prepared.Preview.SceneForm = form
@@ -547,6 +552,12 @@ func (b *sceneBuilder) form(s SceneSubject, feet int) (*SceneForm, error) {
 	}
 	if _, asks := srd521.AskedSpellByID(spell.ID, s.Choice); asks && spell.ID == srd521.WishSpell || spell.ID == srd521.DisintegrateSpell || srd521.ResizesObject(s.Choice) {
 		return b.story(s)
+	}
+	if s.Choice == srd521.FoesNotice {
+		return b.notice(s), nil
+	}
+	if srd521.IsToldSpell(spell.ID) {
+		return b.told(s)
 	}
 	if spell.ID == srd521.SecretChestSpell {
 		return b.chest(s.Choice)

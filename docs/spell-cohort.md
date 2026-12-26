@@ -1637,6 +1637,80 @@ stopped: attacks, sight and spells cross what is in the way. Difficult Terrain t
 spell made in a zone stays as it is. Code: `mirage.go` in `internal/combat` and
 `mirage_arcane.go` in `internal/game` and `internal/engine`.
 
+### Older spells the storyteller plays
+
+22 spells were first built for an owner who rules on every fact by hand. They are now
+story spells as well ([for players](srd-5.2.1-story-turns.md#illusions-errands-and-far-sight)):
+the player says what they want, the storyteller answers, and Edda pays the cost and keeps
+the time. Contracts: `toldSpells` in `internal/rules/srd521/told_spells.go`. Code:
+`told_spells.go` in `internal/game` and `internal/engine`, `notices.go` in
+`internal/combat`.
+
+| Spell | What the storyteller settles | Later uses |
+|---|---|---|
+| Dancing Lights, Mage Hand (an empty hand) | nothing | move the lights (Bonus Action) |
+| Mage Hand (used at once) | whether the hand can do it | use it again (Magic action), dismiss |
+| Message | whether it reaches the creature, and the whispered answer | |
+| Mending, Knock | whether it can be done; for Knock, what still holds the object shut | |
+| Locate Object, Locate Creature | where it is, or that the spell finds nothing | sense again (no action) |
+| Clairvoyance | whether the place can be reached, and what the caster sees or hears | switch the sense (Bonus Action) |
+| Arcane Eye | the same, for the eye | move it (Bonus Action) |
+| Commune with Nature | what the caster learns of the three things they chose | |
+| Legend Lore | whether it is famous, and the lore; a no costs the slot and the incense | |
+| Sending | whether the creature is on another plane (then 1 on a d20 loses the message), and the answer | |
+| Animal Messenger | which Tiny Beast it is and how many miles its way is | dismiss |
+| Magic Mouth, Illusory Script | whether it can be done | dismiss (Illusory Script) |
+| Minor Illusion, Silent Image, Major Image, Programmed Illusion, Hallucinatory Terrain | whether it fits the spell's limits; in a fight, [what each enemy makes of it](#illusions-in-a-fight) | move or change the image (Silent and Major Image, Magic action), dismiss |
+| Disguise Self, Seeming | the same; for Seeming also who is there and who doesn't want it | dismiss |
+
+- **Which path plays.** A ruling by hand that makes the casting ready is used as before.
+  Without one, or when the ruling lacks something, the storyteller's form takes over
+  (`toldPlays`). Later uses follow the casting that is live.
+- **The record.** `stats.srd521_story_ruling` gains `told`: the message, the Beast and its
+  miles, whom Seeming changes and what the enemies do. A live casting keeps what lasts of
+  it under `told` in `stats.srd521_story_magic`, with the caster's spell save DC for an
+  illusion and the creatures that know it for one.
+- **Rolls.** Edda rolls an unwilling creature's Charisma save against Seeming, the Beast's
+  Charisma save against Animal Messenger with the modifier in its stat block (one whose
+  Challenge Rating isn't 0 succeeds by itself), and whether a Sending reaches another plane.
+- **An Animal Messenger's way** takes 24 hours for 25 miles, or 50 if the Beast flies. The
+  sheet says when it gets there, or that the spell ends before. The storyteller reads in
+  its Magic line when the message has been given.
+- **Free castings** work the same way: Mask of Many Faces, Misty Visions, Visions of
+  Distant Realms, a Spell Scroll, a Wish and the Hat of Disguise. The disguise from the hat
+  ends when the hat comes off.
+- **Components.** Jade dust, ink and incense are used up. The glass eye, the jeweled horn,
+  Programmed Illusion's jade dust and the ivory strips are only needed.
+- **Dispel Magic** ends them like the other story spells.
+
+#### Illusions in a fight
+
+Every enemy that could take an illusion for real gets a question when the illusion is cast
+or changed: it ignores it, takes it for real, doubts it and studies it, or goes at it. The
+answers are kept as `Notices` on the encounter and carried out on that enemy's next turn.
+
+| Answer | On its turn |
+|---|---|
+| Ignores | it fights on |
+| Takes it for real | it spends its turn on it, once |
+| Studies it | an Intelligence (Investigation) check against the caster's spell save DC; on a success it knows the illusion |
+| Goes at it | it spends its turn and knows the illusion. Not for a sound or a disguise |
+
+- An enemy that knows an illusion isn't asked about it again, also after the image moves.
+- An enemy with Truesight isn't taken in by what is only there to see.
+- `<spell>:foes-notice` asks again on a later turn and takes no action, such as when the
+  enemies reach a Hallucinatory Terrain or set off a Programmed Illusion. An enemy that has
+  already spent a turn on the image can then only doubt it or go at it.
+- An enemy that is Incapacitated, turned or under a Command does that first.
+
+Limits: outside a fight the storyteller decides who examines an illusion and what they find.
+An illusion that was ruled by hand before the fight stays as it was ruled, without
+`foes-notice`. An illusion doesn't block a line of sight for the fight's rules: an enemy that
+takes a wall for real loses its turn, and one that doesn't can attack through it.
+
+Tests: `told_spells_test.go` in `internal/rules/srd521`, `notices_test.go` in
+`internal/combat` and `told_spells_integration_test.go`.
+
 ### Travel spells
 
 Eight story spells also move the caster

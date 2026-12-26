@@ -30,7 +30,7 @@ func TestIntegrationCommuneNature(t *testing.T) {
 		t.Fatal("below own class threshold")
 	}
 	e.exec(`UPDATE player_characters SET level=17,hp=140,max_hp=140,experience=225000,stats=jsonb_set(jsonb_set(stats,'{srd521,hit_dice}', '17'),'{srd521,casting,spell_cohort,slots}','[4,3,3,3,1,0,0,0,0]') WHERE id=$1`, e.mira)
-	e.unavailable(choice, 5, "ruled")
+	e.unavailable(choice, 5, "sk the storyteller")
 	e.unavailable("commune-with-nature", 0, "Choose exactly three distinct categories")
 	e.unavailable("commune-with-nature:settlements,creature,water,plant", 5, "Choose")
 	d := 300

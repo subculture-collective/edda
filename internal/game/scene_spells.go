@@ -99,6 +99,15 @@ func SpentScene(spell, choice string) string {
 	if spell == srd521.DisintegrateSpell && choice == srd521.DisintegrateObject || srd521.ResizesObject(choice) || spell == srd521.WishSpell && slices.Contains([]string{srd521.WishObject, srd521.WishRedoOther, srd521.WishReality}, choice) {
 		return storyRulingKey
 	}
+	if choice == srd521.FoesNotice {
+		return noticeRulingKey
+	}
+	if told, ok := srd521.ToldSpell(spell, choice); ok {
+		if srd521.StoryUse(choice) || !told.StoryAsks(srd521.CastChoice(choice)) {
+			return ""
+		}
+		return storyRulingKey
+	}
 	if srd521.HeldAsks(spell, choice) && !srd521.StoryUse(choice) {
 		return heldRulingKey
 	}

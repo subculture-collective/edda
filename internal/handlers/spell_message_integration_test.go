@@ -93,7 +93,7 @@ func TestIntegrationRangerMessage(t *testing.T) {
 			beyond = false
 		}
 		stage()
-		f.refused(castIntent("message", 0), "No current authorized Message")
+		f.refused(castIntent("message", 0), "sk the storyteller")
 		distance, inches, silence, familiar, beyond = 120, 11, false, true, true
 		path.Barrier = "metal"
 	}

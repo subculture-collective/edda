@@ -153,7 +153,7 @@ func arcaneWave3Choices(id string) []SpellChoice {
 	case ScryingSpell:
 		return []SpellChoice{{ID: ScryingLocationChoice, Label: "Cast on a previously seen location (fixed sensor, no save)"}, {ID: ScryingObserve, Label: "See and hear through your live sensor (no action or slot)", Slotless: true}}
 	case ClairvoyanceSpell:
-		return []SpellChoice{{ID: ClairvoyanceSeeing, Label: "Seeing (retained 100+ GP glass eye)"}, {ID: ClairvoyanceHearing, Label: "Hearing (retained 100+ GP jeweled horn)"}, {ID: ClairvoyancePerceive, Label: "Perceive through the selected sense (no action or slot)", Slotless: true}, {ID: ClairvoyanceSwitch, Label: "Switch sense (Bonus Action; no slot)", Slotless: true}}
+		return []SpellChoice{{ID: ClairvoyanceSeeing, Label: "Seeing (needs a glass eye worth 100+ GP)"}, {ID: ClairvoyanceHearing, Label: "Hearing (needs a jeweled horn worth 100+ GP)"}, {ID: ClairvoyancePerceive, Label: "Perceive through the selected sense (no action or slot)", Slotless: true}, {ID: ClairvoyanceSwitch, Label: "Switch between seeing and hearing (Bonus Action)", Slotless: true}}
 	case DancingLightsSpell:
 		return []SpellChoice{
 			{ID: "lights", Label: "Cast up to four dim lights"},
@@ -163,8 +163,8 @@ func arcaneWave3Choices(id string) []SpellChoice {
 	case MageHandSpell:
 		return []SpellChoice{
 			{ID: MageHandManifest, Label: "Create a spectral hand"},
-			{ID: MageHandUse, Label: "Create the hand and manipulate an object"},
-			{ID: MageHandControl, Label: "Control the existing hand (Magic action)", Slotless: true},
+			{ID: MageHandUse, Label: "Create the hand and use it"},
+			{ID: MageHandControl, Label: "Use the hand again (Magic action)", Slotless: true},
 		}
 	case ArcaneSwordSpell:
 		return []SpellChoice{{ID: ArcaneSwordRepeat, Label: "Move and attack again (Bonus Action; no slot)", Slotless: true}}
@@ -177,11 +177,11 @@ func arcaneWave3Choices(id string) []SpellChoice {
 	case IllusoryScriptSpell:
 		return []SpellChoice{{ID: ScriptDismiss, Label: "Dismiss a live script you wrote; no action or slot", Slotless: true}}
 	case SilentImageSpell:
-		return []SpellChoice{{ID: SilentImageMove, Label: "Move the live visual image (Magic action; no slot)", Slotless: true}}
+		return []SpellChoice{{ID: SilentImageMove, Label: "Move or change your image (Magic action)", Slotless: true}}
 	case MajorImageSpell:
-		return []SpellChoice{{ID: MajorImageMove, Label: "Move or naturally alter the live image (Magic action; no slot)", Slotless: true}}
+		return []SpellChoice{{ID: MajorImageMove, Label: "Move or change your image (Magic action)", Slotless: true}}
 	case MinorIllusionSpell:
-		return []SpellChoice{{ID: MinorIllusionSound, Label: "Sound (GM-ruled point and audible observers)"}, {ID: MinorIllusionImage, Label: "Image (static object at most 5 feet in each dimension)"}}
+		return []SpellChoice{{ID: MinorIllusionSound, Label: "A sound"}, {ID: MinorIllusionImage, Label: "The image of an object, in at most a 5-foot Cube"}}
 	case ProgrammedIllusionSpell:
 		return []SpellChoice{{ID: ProgrammedIllusionTrigger, Label: "Resolve an observed trigger (no action or slot)", Slotless: true}, {ID: ProgrammedIllusionStatus, Label: "Review your illusion’s current phase (no action or slot)", Slotless: true}}
 	case VampiricTouchSpell:

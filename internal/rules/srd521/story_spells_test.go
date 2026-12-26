@@ -12,6 +12,12 @@ import (
 // storyRecords are the source records of the story spells.
 func storyRecords(t *testing.T) map[string]SpellRecord {
 	t.Helper()
+	return spellRecords(t, IsStorySpell)
+}
+
+// spellRecords are the source records of the spells that wanted picks.
+func spellRecords(t *testing.T, wanted func(string) bool) map[string]SpellRecord {
+	t.Helper()
 	paths, err := filepath.Glob("testdata/spells_*.json")
 	if err != nil || len(paths) == 0 {
 		t.Fatalf("no spell records: %v", err)
@@ -29,7 +35,7 @@ func storyRecords(t *testing.T) map[string]SpellRecord {
 			continue
 		}
 		for _, r := range file.Records {
-			if id := strings.TrimPrefix(r.ID, "srd-5.2.1:content/spells/"); IsStorySpell(id) {
+			if id := strings.TrimPrefix(r.ID, "srd-5.2.1:content/spells/"); wanted(id) {
 				out[id] = r
 			}
 		}

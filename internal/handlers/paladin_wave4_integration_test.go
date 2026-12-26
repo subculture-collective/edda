@@ -191,8 +191,8 @@ func TestIntegrationLocateCreature(t *testing.T) {
 	f.locateRuling(stranger, "fiend", false, false, 100, "south", "", false, false)
 	f.refused(game.ActionIntent{Kind: srd521.SpellCast, EntryID: srd521.LocateCreatureSpell, SlotLevel: 4}, "hoose")
 
-	// The preview names only the familiar creature; the unfamiliar is not listed
-	// and a kind never seen up close is not offered.
+	// The preview names only the familiar creature; the unfamiliar is not listed,
+	// and the storyteller answers for a kind that no ruling says was seen up close.
 	before := campaignSnapshot(t, f.campaign)
 	specific := f.cast(srd521.LocateCreatureSpell+":specific", 4)
 	if !specific.Available || len(specific.Targets) != 1 || specific.Targets[0].ID != hound || strings.Contains(specific.Targets[0].Label, "Secret") || campaignSnapshot(t, f.campaign) != before {
@@ -211,7 +211,7 @@ func TestIntegrationLocateCreature(t *testing.T) {
 	if raw := strings.ToLower(f.encode(visible)); strings.Contains(raw, "999") || strings.Contains(raw, "east") || strings.Contains(raw, "north") || strings.Contains(raw, "secret") || strings.Contains(raw, stranger.String()) || strings.Contains(raw, "distance_feet") {
 		t.Fatalf("preview disclosed the ruling: %s", raw)
 	}
-	f.refused(game.ActionIntent{Kind: srd521.SpellCast, EntryID: srd521.LocateCreatureSpell + ":nearest-fiend", SlotLevel: 4}, "seen a creature of that kind")
+	f.refused(game.ActionIntent{Kind: srd521.SpellCast, EntryID: srd521.LocateCreatureSpell + ":nearest-fiend", SlotLevel: 4}, "Ask the storyteller")
 	f.refused(game.ActionIntent{Kind: srd521.SpellCast, EntryID: srd521.LocateCreatureSpell + ":specific", SlotLevel: 3}, "level 4")
 	f.refused(game.ActionIntent{Kind: srd521.SpellCast, EntryID: srd521.LocateCreatureSpell + ":sense"}, "concentration")
 

@@ -28,7 +28,7 @@ func TestIntegrationHallucinatoryTerrainNaturalWitness(t *testing.T) {
 	cube := srd521.SceneCube{Location: place, Point: uuid.New(), Corner: []int{0, 0, 0}, Side: 150}
 	p := srd521.HallucinatoryPlacement{SceneCube: cube, Distance: &near, ClearPath: &yes, Natural: "field", Apparent: "pond"}
 	intent := castIntent(srd521.HallucinatoryTerrainSpell, 4)
-	f.refused(intent, "natural 150-foot cube")
+	f.refused(intent, "sk the storyteller")
 	call := func(user uuid.UUID, method, path string, body any) *httptest.ResponseRecorder {
 		q := statedb.New(testPool)
 		logger := log.New(io.Discard)

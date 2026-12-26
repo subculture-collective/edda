@@ -174,6 +174,9 @@ func AskedSpellByID(id, choice string) (StorySpell, bool) {
 	if id == WishSpell {
 		return wishAsks(choice)
 	}
+	if IsToldSpell(id) {
+		return ToldSpell(id, choice)
+	}
 	if id != DisintegrateSpell {
 		return LastingSpellByID(id)
 	}

@@ -125,6 +125,8 @@ type StoryMagic struct {
 	Servant *ServantRecord `json:"servant,omitempty"`
 	// Jar is where the souls of a Magic Jar are.
 	Jar *JarRecord `json:"jar,omitempty"`
+	// Told is what a told spell keeps besides (told_spells.go).
+	Told *ToldRecord `json:"told,omitempty"`
 }
 
 // Contract is the spell's contract.
@@ -174,7 +176,7 @@ func (m StoryMagic) label(now int) string {
 	if now < m.Ready {
 		notes = append(notes, "the change is complete in "+srd521.TimeLeft(m.Ready-now))
 	}
-	notes = slices.Concat(notes, m.wardNotes(now), m.wallNotes(), m.barrierNotes(), m.directedNotes(), m.handNotes(), m.liftNotes(), m.cloneNotes(now), m.servantNotes(), m.jarNotes())
+	notes = slices.Concat(notes, m.wardNotes(now), m.wallNotes(), m.barrierNotes(), m.directedNotes(), m.handNotes(), m.liftNotes(), m.cloneNotes(now), m.servantNotes(), m.jarNotes(), m.toldNotes(now))
 	if len(notes) > 0 {
 		out += " (" + strings.Join(notes, "; ") + ")"
 	}
@@ -272,7 +274,7 @@ func (m StoryMagic) line(now int, here bool) string {
 		out += ". It " + map[bool]string{true: "still affects ", false: "holds "}[srd521.IsAfterEffect(m.Spell)] + on
 	}
 	if m.Tells != "" {
-		out += ". " + spell.Tells + ": “" + m.Tells + "”"
+		out += ". " + m.TellsLabel() + ": “" + m.Tells + "”"
 	}
 	if now < m.Ready {
 		out += ". That change is complete only in " + srd521.TimeLeft(m.Ready-now)
@@ -288,7 +290,7 @@ func (m StoryMagic) line(now int, here bool) string {
 	case m.Spell == srd521.EtherealnessSpell && m.company() != "":
 		out += " With the character on the Ethereal Plane: " + m.company() + "."
 	}
-	out += m.wardLine(now) + m.wallLine() + m.barrierLine() + m.handLine() + m.liftLine() + m.cloneLine(now)
+	out += m.wardLine(now) + m.wallLine() + m.barrierLine() + m.handLine() + m.liftLine() + m.cloneLine(now) + m.toldLine(now)
 	return strings.TrimSuffix(out, ".")
 }
 
@@ -380,6 +382,8 @@ type storyRuling struct {
 	Servant *servantRuling `json:"servant,omitempty"`
 	// Wish is what a wish's own question settled.
 	Wish *wishRuling `json:"wish,omitempty"`
+	// Told is what a told spell settles besides.
+	Told *toldRuling `json:"told,omitempty"`
 }
 
 // storyChoice is the choice a ruling is about: a free casting is a casting.
@@ -388,6 +392,14 @@ func storyChoice(choice string) string {
 		return ""
 	}
 	return choice
+}
+
+// rulingChoice is the choice that a ruling about this spell names.
+func rulingChoice(spell srd521.StorySpell, choice string) string {
+	if spell.Told {
+		return srd521.CastChoice(choice)
+	}
+	return storyChoice(choice)
 }
 
 // storySlot is the slot level a ruling is about.
@@ -428,12 +440,16 @@ func readStoryRuling(stats []byte, location *uuid.UUID, spell srd521.StorySpell,
 	if spell.ID == srd521.WishSpell {
 		fields = append(fields, "wish")
 	}
+	if spell.Told {
+		fields = append(fields, "told")
+	}
 	if location == nil || json.Unmarshal(stats, &stored) != nil || !exactFields(stored[storyRulingKey], fields...) || json.Unmarshal(stored[storyRulingKey], &r) != nil {
 		return nil
 	}
-	if r.Profile != storyRulingProfile || r.Location != *location || r.Spell != spell.ID || r.Choice != storyChoice(choice) || r.Slot != storySlot(spell, slot) ||
+	if r.Profile != storyRulingProfile || r.Location != *location || r.Spell != spell.ID || r.Choice != rulingChoice(spell, choice) || r.Slot != storySlot(spell, slot) ||
 		r.What == "" || r.Room < 0 || r.Room > len(storyRooms(stats)) || r.Possible && (spell.Tells != "") != (r.Tells != "") || spell.Ward && !r.Ward.valid(spell, r.Choice, max(spell.Level, slot)) ||
-		spell.Shape && (r.Shape == nil || len(r.Shape.Ones) == 0) || spell.Serves && r.Servant == nil || spell.ID == srd521.WishSpell && !r.Wish.valid(r.Choice, r.Possible) {
+		spell.Shape && (r.Shape == nil || len(r.Shape.Ones) == 0) || spell.Serves && r.Servant == nil || spell.ID == srd521.WishSpell && !r.Wish.valid(r.Choice, r.Possible) ||
+		spell.Told && !r.Told.valid(spell, r.Choice, r.Possible) {
 		return nil
 	}
 	return &r
@@ -711,6 +727,8 @@ type StoryPlan struct {
 	Servant *ServantPlan
 	// Astral is what a casting of Astral Projection uses up.
 	Astral *AstralPlan
+	// Told is what a told spell reads besides.
+	Told *ToldPlan
 }
 
 // rules says what a casting or a later use does, for its preview.
@@ -763,6 +781,8 @@ func (p *StoryPlan) rules(choice string, slot int, metamagic *CohortMetamagic) s
 		return p.groundRules()
 	case srd521.StoryTerrain:
 		return p.mirageRules()
+	case srd521.FoesNotice:
+		return "The storyteller says what each enemy makes of it. They act on that on their next turns. It takes no action."
 	case srd521.StoryRoll:
 		return "As an action you push against the sphere's wall and roll it. Until your turn ends, you move in it at up to half your Speed."
 	case srd521.StoryHound:
@@ -778,6 +798,9 @@ func (p *StoryPlan) rules(choice string, slot int, metamagic *CohortMetamagic) s
 	}
 	if srd521.JarUse(choice) {
 		return p.jarRules(choice)
+	}
+	if p.Spell.Told {
+		return p.toldRules(choice, slot, metamagic)
 	}
 	spell := p.Spell
 	extended := metamagic != nil && metamagic.Plan.ExtendsSpell(spell.ID)
@@ -831,6 +854,10 @@ var storyMaterials = map[string]struct {
 	srd521.SimulacrumSpell:    {srd521.RubyDustID, "powdered ruby", srd521.SimulacrumDustGP},
 	srd521.GateSpell:          {srd521.RevivifyDiamondID, "a diamond", srd521.GateDiamondMinGP},
 	srd521.MagicJarSpell:      {srd521.SoulGemID, "a gem, crystal or reliquary", srd521.SoulGemMinGP},
+
+	srd521.MagicMouthSpell:         {srd521.MagicMouthJadeID, "jade dust", srd521.MagicMouthJadeGP},
+	srd521.ProgrammedIllusionSpell: {srd521.MagicMouthJadeID, "jade dust", srd521.ProgrammedIllusionJadeGP},
+	srd521.LegendLoreSpell:         {srd521.IncenseID, "incense", srd521.LegendLoreIncenseGP},
 }
 
 // prepareStory prepares a casting of a story spell, or a later use of a live
@@ -847,6 +874,9 @@ func prepareStory(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	}
 	if spell.Lift {
 		return prepareLift(ctx, database, campaign, pc, plan, self, slot, now, lock)
+	}
+	if spell.Told && !srd521.StoryUse(plan.Choice) {
+		return prepareTold(ctx, database, campaign, pc, plan, self, slot, now, lock)
 	}
 	if srd521.StoryUse(plan.Choice) {
 		conditions, err := casterConditions(ctx, database, campaign, pc)
@@ -887,6 +917,9 @@ func prepareStory(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		if blocked, err := prepareStoryMaterials(ctx, database, campaign, pc, plan, lock); blocked != "" || err != nil {
 			return blocked, err
 		}
+	}
+	if plan.Choice == srd521.FoesNotice {
+		return prepareNotice(ctx, database, campaign, pc, plan)
 	}
 	if spell.ID == srd521.MagicJarSpell {
 		return prepareJar(ctx, database, campaign, pc, plan, self, now, lock)
@@ -1004,7 +1037,14 @@ func prepareStoryMaterials(ctx context.Context, database statedb.DBTX, campaign 
 		return "Call your chest back first: a new casting would leave it on the Ethereal Plane for good.", nil
 	}
 	need, ok := storyMaterials[spell.ID]
-	if !ok {
+	switch {
+	case spell.ID == srd521.ClairvoyanceSpell && srd521.CastChoice(plan.Choice) == srd521.ClairvoyanceHearing:
+		need.id, need.label, need.gp = srd521.ClairvoyanceHornID, "a jeweled horn", srd521.ClairvoyanceFocusGP
+	case spell.ID == srd521.ClairvoyanceSpell:
+		need.id, need.label, need.gp = srd521.ClairvoyanceEyeID, "a glass eye", srd521.ClairvoyanceFocusGP
+	case spell.ID == srd521.IllusoryScriptSpell:
+		return plan.readInk(ctx, database, campaign.ID, pc.ID, lock)
+	case !ok:
 		return "", nil
 	}
 	missing := func(label string, gp int) string {
@@ -1019,6 +1059,8 @@ func prepareStoryMaterials(ctx context.Context, database statedb.DBTX, campaign 
 	}
 	second := need
 	switch spell.ID {
+	case srd521.LegendLoreSpell:
+		return plan.readIvory(ctx, database, campaign.ID, pc.ID, lock)
 	case srd521.SecretChestSpell:
 		second.id, second.label, second.gp = srd521.ChestReplicaID, "a Tiny replica of the chest", srd521.SecretChestReplicaGP
 	case srd521.CloneSpell:
@@ -1117,7 +1159,7 @@ func storyMagicLines(ctx context.Context, database statedb.DBTX, campaign, actor
 }
 
 // storyFollows are the story spells that stay with the caster.
-var storyFollows = []string{srd521.AntilifeShellSpell, srd521.AntimagicFieldSpell, srd521.WindWalkSpell, srd521.FloatingDiskSpell, srd521.UnseenServantSpell, srd521.PhantomSteedSpell, srd521.SecretChestSpell, srd521.CreationSpell, srd521.AwakenSpell, srd521.FindThePathSpell, srd521.ControlWeatherSpell, srd521.TreeStrideSpell, srd521.BlinkSpell, srd521.EtherealnessSpell, srd521.DreamSpell, srd521.ProjectImageSpell, srd521.TelekinesisSpell, srd521.ContingencySpell, srd521.ShapechangeSpell, srd521.AnimalShapesSpell, srd521.TruePolymorphSpell, srd521.MagicJarSpell, srd521.AstralProjectionSpell}
+var storyFollows = []string{srd521.AntilifeShellSpell, srd521.AntimagicFieldSpell, srd521.WindWalkSpell, srd521.FloatingDiskSpell, srd521.UnseenServantSpell, srd521.PhantomSteedSpell, srd521.SecretChestSpell, srd521.CreationSpell, srd521.AwakenSpell, srd521.FindThePathSpell, srd521.ControlWeatherSpell, srd521.TreeStrideSpell, srd521.BlinkSpell, srd521.EtherealnessSpell, srd521.DreamSpell, srd521.ProjectImageSpell, srd521.TelekinesisSpell, srd521.ContingencySpell, srd521.ShapechangeSpell, srd521.AnimalShapesSpell, srd521.TruePolymorphSpell, srd521.MagicJarSpell, srd521.AstralProjectionSpell, srd521.DisguiseSelfSpell, srd521.SeemingSpell, srd521.DancingLightsSpell, srd521.MageHandSpell, srd521.LocateObjectSpell, srd521.LocateCreatureSpell}
 
 // projectStoryMagic lists a character's live story spells on the sheet, with
 // what they can still do.
@@ -1149,6 +1191,13 @@ func projectStoryMagic(ctx context.Context, database statedb.DBTX, campaign uuid
 				if fighting, err := fight(); err != nil {
 					return err
 				} else if !fighting {
+					continue
+				}
+			}
+			if use.ID == srd521.FoesNotice {
+				if encounter, err := ReadEncounter(ctx, database, campaign); err != nil {
+					return err
+				} else if !m.illusionAt(pc.CurrentLocationID) || len(m.fooled(encounter)) == 0 {
 					continue
 				}
 			}

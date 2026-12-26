@@ -107,8 +107,8 @@ func TestIntegrationMageHand(t *testing.T) {
 	}
 	const manifest = "mage-hand:manifest"
 	const control = "mage-hand:control-hand"
-	if f.cast(manifest, 0).Available {
-		t.Fatal("unknown point")
+	if p := f.cast(manifest, 0); !p.Available || len(p.Targets) != 1 || p.Targets[0].ID != f.actor {
+		t.Fatalf("without a ruled point: %+v", p)
 	}
 	declare()
 	if f.cast(manifest, 1).Available || f.cast(control, 0).Available || f.cast("mage-hand:use", 0).Available {
@@ -202,8 +202,8 @@ func TestIntegrationDancingLightsForm(t *testing.T) {
 	rule := game.DancingLightsRuling{Actor: f.actor, Location: f.location(), Mode: "form", ClearPath: &yes, Lights: []int{120}}
 	en := f.featureEngine()
 	f.must(en.DeclareDancingLights(t.Context(), f.campaign, testUserID, rule))
-	if f.cast("dancing-lights:lights", 0).Available {
-		t.Fatal("mixed two forms")
+	if p := f.cast("dancing-lights:lights", 0); !p.Available || p.Targets[0].ID != f.actor {
+		t.Fatalf("lights without a ruling: %+v", p)
 	}
 	first := confirmCantrip(t, f, "dancing-lights:form", "magic-action", false)
 	if first.DancingLights == nil || first.DancingLights.Mode != "form" || first.DancingLights.Points != 1 {

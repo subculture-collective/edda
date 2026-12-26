@@ -82,7 +82,7 @@ func TestIntegrationMinorIllusionSoundStudy(t *testing.T) {
 		t.Fatalf("ruling %d %s", rec.Code, rec.Body)
 	}
 	initial := castIntent("minor-illusion:sound", 0)
-	f.refused(castIntent("minor-illusion:image", 0), "matching GM-authored")
+	f.refused(castIntent("minor-illusion:image", 0), "sk the storyteller")
 	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,casting,somatic}','false')WHERE id=$1`, f.actor)
 	f.refused(initial, "somatic")
 	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,casting,somatic}','true')WHERE id=$1`, f.actor)
@@ -292,7 +292,7 @@ func TestIntegrationMinorIllusionImageContactAndStudy(t *testing.T) {
 	if rec := author(client); rec.Code != 204 {
 		t.Fatalf("image author %d %s", rec.Code, rec.Body)
 	}
-	f.refused(castIntent("minor-illusion:sound", 0), "matching GM-authored")
+	f.refused(castIntent("minor-illusion:sound", 0), "sk the storyteller")
 	items := f.number(`SELECT COUNT(*) FROM items WHERE campaign_id=$1`, f.campaign)
 	npcs := f.number(`SELECT COUNT(*) FROM npcs WHERE campaign_id=$1`, f.campaign)
 	hp := f.hp()

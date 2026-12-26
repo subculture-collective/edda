@@ -367,6 +367,7 @@ func (e *Encounter) Public() *Encounter {
 	copy.Violet = nil
 	copy.Mount = nil
 	copy.Rolls = nil
+	copy.Notices = nil
 	copy.Actors = append([]EncounterActor(nil), e.Actors...)
 	for i := range copy.Actors {
 		copy.Actors[i].Conditions = copy.Actors[i].Conditions.Clone()
@@ -607,6 +608,8 @@ type Encounter struct {
 	Tangled []uuid.UUID `json:"tangled,omitempty"`
 	// Mirage is what the player's Mirage Arcane does to the ground here, or nil.
 	Mirage *Mirage `json:"mirage,omitempty"`
+	// Notices are what enemies make of the player's illusions, as the storyteller said.
+	Notices []Notice `json:"notices,omitempty"`
 	// Foe is a roster stat block (docs/foe-roster.md).
 	Foe      *srd521.FoeStatBlock `json:"foe,omitempty"`
 	Reaction *ReactionState       `json:"reaction,omitempty"`

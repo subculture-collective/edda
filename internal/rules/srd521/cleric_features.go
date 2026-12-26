@@ -231,7 +231,7 @@ func CohortEntitledFor(b *Build, level int, spell CohortSpell, choice string) bo
 		_, cohort := CohortSpellByID(spell.ID)
 		return cohort && b != nil && b.Casting != nil && b.Casting.SpellCohort != nil && divineInterventionSpell(b, level, spell)
 	}
-	if storyUseOf(spell.ID, choice) || spell.ID == WishSpell && choice == WishRestDay {
+	if storyUseOf(spell.ID, choice) || ToldUse(spell.ID, choice) || spell.ID == WishSpell && choice == WishRestDay {
 		// The live spell gives its later uses, and the stress of Wish its day of rest,
 		// whoever cast it and from what.
 		return b != nil && b.Casting != nil && b.Casting.SpellCohort != nil

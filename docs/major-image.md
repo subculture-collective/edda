@@ -1,5 +1,9 @@
 # Major Image initial sensory depiction (#1369)
 
+> This page is about ruling on the spell by hand. Without such a ruling the storyteller
+> plays it, in a fight too: see
+> [Older spells the storyteller plays](spell-cohort.md#older-spells-the-storyteller-plays).
+
 Adapted from SRD 5.2.1 pp. 147–148;
 [attribution and conformance](srd-5.2.1-conformance.md).
 

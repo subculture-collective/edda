@@ -35,7 +35,7 @@ func TestIntegrationMagicMouthImplant(t *testing.T) {
 			en := f.featureEngine()
 			normal := castIntent(srd521.MagicMouthSpell, 2)
 			ritual := castIntent("magic-mouth:ritual", 0)
-			f.refused(normal, "GM-attested spoken declaration")
+			f.refused(normal, "needs jade dust")
 			item := func(name, id string, q, gp int) uuid.UUID {
 				props := map[string]any{"srd521_id": id}
 				if gp > 0 {
@@ -111,21 +111,21 @@ func TestIntegrationMagicMouthImplant(t *testing.T) {
 			if rec := call(owner, "GET", "/character", ""); rec.Code != 200 || strings.Contains(rec.Body.String(), "PRIVATE MESSAGE") || strings.Contains(rec.Body.String(), "PRIVATE TRIGGER") {
 				t.Fatalf("sheet leakage %d %s", rec.Code, rec.Body)
 			}
-			f.refused(normal, "separate jade dust")
+			f.refused(normal, "needs jade dust")
 			jade := item("Jade dust", "jade-dust", 2, 10)
 			over := 31
 			bad = d
 			bad.Distance = &over
 			f.must(en.SetMagicMouthRuling(ctx, f.campaign, testUserID, f.actor, bad))
-			f.refused(normal, "within 30 feet")
+			f.refused(normal, "sk the storyteller")
 			bad = d
 			bad.Visible = &no
 			f.must(en.SetMagicMouthRuling(ctx, f.campaign, testUserID, f.actor, bad))
-			f.refused(normal, "visible object")
+			f.refused(normal, "sk the storyteller")
 			bad = d
 			bad.CarriedByOther = &yes
 			f.must(en.SetMagicMouthRuling(ctx, f.campaign, testUserID, f.actor, bad))
-			f.refused(normal, "carried by another")
+			f.refused(normal, "sk the storyteller")
 			f.must(en.SetMagicMouthRuling(ctx, f.campaign, testUserID, f.actor, d))
 			p := f.previewIntent(normal)
 			if !p.Available || len(p.Targets) != 1 || p.Targets[0].ID != object || !strings.Contains(strings.Join(p.Options, " "), d.Message) {
@@ -174,7 +174,7 @@ func TestIntegrationMagicMouthImplant(t *testing.T) {
 			if quantity != 0 {
 				t.Fatal("ritual component cost", quantity)
 			}
-			f.refused(ritual, "separate jade dust")
+			f.refused(ritual, "needs jade dust")
 			var raw []byte
 			f.must(testPool.QueryRow(ctx, "SELECT properties FROM items WHERE id=$1", object).Scan(&raw))
 			marks, e := srd521.DecodeMagicMouthMarks(raw)

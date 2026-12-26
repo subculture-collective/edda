@@ -261,7 +261,7 @@ func CohortAccessReasonAt(b *Build, level int, spell CohortSpell, choice string,
 	}
 
 	// The live spell gives its later uses, whoever cast it and from what.
-	if StoryUse(choice) {
+	if LaterUse(spell.ID, choice) {
 		if slot != 0 {
 			return "Using a spell you already cast spends no slot."
 		}

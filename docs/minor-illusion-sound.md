@@ -1,5 +1,9 @@
 # Minor Illusion sound (#1375)
 
+> This page is about ruling on the spell by hand. Without such a ruling the storyteller
+> plays it, in a fight too: see
+> [Older spells the storyteller plays](spell-cohort.md#older-spells-the-storyteller-plays).
+
 Adapted from the SRD 5.2.1 p. 149; attribution and adaptations:
 [SRD conformance](srd-5.2.1-conformance.md).
 

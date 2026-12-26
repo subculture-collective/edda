@@ -133,7 +133,7 @@ func TestIntegrationProgrammedIllusionAuthorizedPerformance(t *testing.T) {
 	review := spell + ":" + srd521.ProgrammedIllusionStatus
 	var dust uuid.UUID
 	f.must(testPool.QueryRow(t.Context(), `INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,quantity,properties) VALUES($1,$2,'Jade dust','misc','common',1,'{"srd521_id":"jade-dust","value_gp":24}') RETURNING id`, f.campaign, f.actor).Scan(&dust))
-	f.refused(castIntent(spell, 6), "25+ GP")
+	f.refused(castIntent(spell, 6), "at 25 GP or more")
 	f.exec(`UPDATE items SET properties=jsonb_set(properties,'{value_gp}','25') WHERE id=$1`, dust)
 	before := campaignSnapshot(t, f.campaign)
 	p := f.cast(spell, 6)

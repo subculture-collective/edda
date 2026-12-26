@@ -236,6 +236,14 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			return receipts, effects, emanation.endTurn(ctx, encounter)
 		}
 	}
+	// One that the storyteller says acts on an illusion of the player's does so now.
+	if resume == nil && !cast {
+		if spent, err := emanation.noticed(ctx, encounter); err != nil {
+			return nil, nil, err
+		} else if spent {
+			return receipts, effects, emanation.endTurn(ctx, encounter)
+		}
+	}
 	// Nothing of a caster merged with stone or gone to the Ethereal Plane can be
 	// detected: a foe turns on an ally in reach or holds.
 	if encounter.Merged != uuid.Nil || encounter.Blinked {
