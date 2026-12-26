@@ -8,7 +8,7 @@ import (
 func TestInstantSummonsMarkExactBoundaries(t *testing.T) {
 	yes, no := true, false
 	seconds, dim := 660, 72
-	x := SummonsObjectTouch{Touch: IdentifyTouch{ItemID: uuid.New(), Seconds: &seconds, Continuous: &yes}, LongestInches: &dim}
+	x := SummonsObjectTouch{Touch: SummonsItemTouch{ItemID: uuid.New(), Seconds: &seconds, Continuous: &yes}, LongestInches: &dim}
 	if !SummonsObjectEligible(x, WholePounds(10), 660) || SummonsObjectEligible(x, Pounds{Numerator: 161, Denominator: 16}, 660) {
 		t.Fatal("weight boundary")
 	}

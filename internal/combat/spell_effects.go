@@ -402,13 +402,17 @@ func (e *Encounter) Difficult(id uuid.UUID) bool {
 	if a := e.actor(id); a != nil && a.FreeMovement {
 		return false
 	}
-	return e.IceDifficult(id) || slices.ContainsFunc(e.Zones(), func(z *SpellZone) bool { return z.Rule().Difficult && slices.Contains(z.Members, id) }) || (e.Hail != nil && slices.Contains(e.Hail.Members, id)) || slices.Contains(e.Tangled, id)
+	if slices.ContainsFunc(e.Zones(), func(z *SpellZone) bool { return z.Rule().Difficult && slices.Contains(z.Members, id) }) || e.Hail != nil && slices.Contains(e.Hail.Members, id) {
+		return true
+	}
+	// The illusion of Mirage Arcane is over the ground of the place itself.
+	return e.Mirage.rough(id) || !e.Mirage.even(id) && (e.IceDifficult(id) || slices.Contains(e.Tangled, id))
 }
 
 // Thickets reports ground where each foot costs the actor 4 feet: plants that
 // Plant Growth thickened, or a Wall of Thorns.
 func (e *Encounter) Thickets(id uuid.UUID) bool {
-	return slices.Contains(e.Overgrown, id) || slices.ContainsFunc(e.Zones(), func(z *SpellZone) bool { return z.Rule().Thick && slices.Contains(z.Members, id) })
+	return slices.Contains(e.Overgrown, id) && !e.Mirage.even(id) || slices.ContainsFunc(e.Zones(), func(z *SpellZone) bool { return z.Rule().Thick && slices.Contains(z.Members, id) })
 }
 
 // EndHail ends Ice Storm's terrain once the end of the caster's next turn has

@@ -25,7 +25,7 @@ func TestIntegrationInstantSummonsHeldCarrierPrivateAndAtomic(t *testing.T) {
 	object := item("PRIVATE CHAIN", `{"srd521_id":"chain"}`)
 	gem := item("Sapphire", `{"srd521_id":"sapphire","value_gp":1000}`)
 	y, seconds, dimension := true, 60, 30
-	r := srd521.SummonsTouchRuling{Profile: "instant-summons-touch-v1", Location: f.location(), Sapphires: []srd521.IdentifyTouch{{ItemID: gem, Continuous: &y, Seconds: &seconds}}, Objects: []srd521.SummonsObjectTouch{{Touch: srd521.IdentifyTouch{ItemID: object, Continuous: &y, Seconds: &seconds}, LongestInches: &dimension}}}
+	r := srd521.SummonsTouchRuling{Profile: "instant-summons-touch-v1", Location: f.location(), Sapphires: []srd521.SummonsItemTouch{{ItemID: gem, Continuous: &y, Seconds: &seconds}}, Objects: []srd521.SummonsObjectTouch{{Touch: srd521.SummonsItemTouch{ItemID: object, Continuous: &y, Seconds: &seconds}, LongestInches: &dimension}}}
 	en := f.featureEngine()
 	f.must(en.SetInstantSummonsRuling(tctx, f.campaign, testUserID, f.actor, r))
 	cast := f.request(f.cast(srd521.InstantSummonsSpell, 6), object)

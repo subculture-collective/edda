@@ -1,37 +1,19 @@
 package game
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"io"
 	"slices"
 )
 
-func readIdentifyRuling(stats []byte, location *uuid.UUID) *srd521.IdentifyRuling {
-	if location == nil {
-		return nil
-	}
-	var outer map[string]json.RawMessage
-	if json.Unmarshal(stats, &outer) != nil {
-		return nil
-	}
-	var r srd521.IdentifyRuling
-	d := json.NewDecoder(bytes.NewReader(outer[srd521.IdentifyTouchKey]))
-	d.DisallowUnknownFields()
-	if d.Decode(&r) != nil || d.Decode(new(any)) != io.EOF || r.Validate(location.String()) != nil {
-		return nil
-	}
-	return &r
-}
-
+// IdentifyFinding is what Identify would learn of one thing or creature. It is
+// fingerprinted, never shown before the spell is cast.
 type IdentifyFinding struct {
 	Item uuid.UUID
 	Info srd521.IdentifiedObject
@@ -46,7 +28,7 @@ func ReadIdentifyFinding(ctx context.Context, db statedb.DBTX, campaign, actor, 
 	if lock {
 		suffix = " FOR UPDATE"
 	}
-	if err := db.QueryRow(ctx, `SELECT name,properties,equipped FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND id=$3 AND quantity=1`+suffix, campaign, actor, item).Scan(&name, &raw, &equipped); err != nil {
+	if err := db.QueryRow(ctx, `SELECT name,properties,equipped FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND id=$3 AND quantity>0`+suffix, campaign, actor, item).Scan(&name, &raw, &equipped); err != nil {
 		return nil, err
 	}
 	record, valid := srd521.DecodeItemRecord(item.String(), raw, true, equipped)
@@ -177,42 +159,10 @@ func ReadIdentifyFinding(ctx context.Context, db statedb.DBTX, campaign, actor, 
 	}
 	return &IdentifyFinding{Item: item, Info: r, Raw: raw}, nil
 }
+
+// prepareIdentify offers what the caster can touch for the whole casting: each thing it
+// carries that Edda knows, itself and whoever is willing beside it.
 func prepareIdentify(ctx context.Context, db statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, plan *CohortPlan, now int, lock bool) (string, error) {
-	const reason = "Identify needs one supported known object that you can touch throughout the entire casting, ruled by the GM."
-	r := readIdentifyRuling(pc.Stats, pc.CurrentLocationID)
-	if r == nil {
-		return reason, nil
-	}
-	seconds := 60
-	if srd521.IsRitualChoice(plan.Choice) {
-		seconds += 600
-	}
-	plan.Targets = nil
-	for _, touch := range r.Items {
-		if !r.CanTouch(touch.ItemID, seconds) {
-			continue
-		}
-		// The ruling's item is owned and known, revalidated at both boundaries.
-		var name string
-		if err := db.QueryRow(ctx, `SELECT name FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND id=$3 AND quantity=1`, campaign.ID, pc.ID, touch.ItemID).Scan(&name); err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				continue
-			}
-			return "", err
-		}
-		f, err := ReadIdentifyFinding(ctx, db, campaign.ID, pc.ID, touch.ItemID, now+seconds, lock)
-		if err != nil {
-			return "", err
-		}
-		if f == nil {
-			continue
-		}
-		plan.Identify = append(plan.Identify, *f)
-		plan.Targets = append(plan.Targets, CohortTarget{ID: touch.ItemID, Name: name, Kind: "item", Raw: f.Raw})
-	}
-	if len(plan.Targets) == 0 {
-		return reason, nil
-	}
 	pearl, err := plan.costly(ctx, db, campaign.ID, pc.ID, srd521.IdentifyPearlID, srd521.IdentifyPearlGP, lock)
 	if err != nil {
 		return "", err
@@ -221,5 +171,43 @@ func prepareIdentify(ctx context.Context, db statedb.DBTX, campaign domain.Campa
 		return "Identify requires a pearl you own worth 100 GP or more; it is not consumed.", nil
 	}
 	plan.Material = pearl
+	seconds := 60
+	if srd521.IsRitualChoice(plan.Choice) {
+		seconds += 600
+	}
+	plan.Targets, err = identifiable(ctx, db, campaign, pc, now, lock)
+	if err != nil {
+		return "", err
+	}
+	on, err := spellsOn(ctx, db, campaign.ID, now+seconds)
+	if err != nil {
+		return "", err
+	}
+	for _, t := range plan.Targets {
+		plan.Identify = append(plan.Identify, creatureFinding(t, on))
+	}
+	rows, err := db.Query(ctx, `SELECT id,name FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 ORDER BY name,id`, campaign.ID, pc.ID)
+	if err != nil {
+		return "", fmt.Errorf("read what the caster carries: %w", err)
+	}
+	carried, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (CohortTarget, error) {
+		t := CohortTarget{Kind: "item"}
+		return t, row.Scan(&t.ID, &t.Name)
+	})
+	if err != nil {
+		return "", fmt.Errorf("read what the caster carries: %w", err)
+	}
+	for _, t := range carried {
+		f, err := ReadIdentifyFinding(ctx, db, campaign.ID, pc.ID, t.ID, now+seconds, lock)
+		if err != nil {
+			return "", err
+		}
+		if f == nil {
+			continue
+		}
+		t.Raw = f.Raw
+		plan.Identify = append(plan.Identify, *f)
+		plan.Targets = append(plan.Targets, t)
+	}
 	return "", nil
 }

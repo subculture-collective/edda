@@ -77,7 +77,8 @@ stores as one number does not change.
 - The web sheet and the terminal do not list a character's curses. The spell
   previews name them.
 - Greater Restoration's curse choice covers the owner's characters. For a creature
-  under a Geas use the choice `charmed`, or Remove Curse.
+  under a Geas use the choice `charmed`, or Remove Curse; for one under a
+  [Befuddlement](befuddlement.md) the choice `befuddlement`.
 
 Tests: `internal/rules/srd521/curses_test.go` and
 `internal/handlers/curses_integration_test.go`.

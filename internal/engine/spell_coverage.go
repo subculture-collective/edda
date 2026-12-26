@@ -48,12 +48,38 @@ func confirmCoverageEffect(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 	return nil
 }
 
+// healCreature ends the conditions of event and a Befuddlement on a creature that
+// Heal healed, and says so.
+func healCreature(ctx context.Context, tx pgx.Tx, campaignID, id uuid.UUID, event srd521.ConditionEndEvent, now int) (string, error) {
+	ended, err := endCreatureConditions(ctx, tx, campaignID, id, event)
+	if err != nil {
+		return "", err
+	}
+	note := ""
+	if ended {
+		note = "; its Blinded, Deafened and Poisoned conditions end"
+	}
+	mind, err := clearMind(ctx, tx, campaignID, id, now)
+	return note + mind, err
+}
+
 // confirmHeal restores Heal's Hit Points to its target and ends the Blinded,
 // Deafened and Poisoned conditions on it, from every source.
 func confirmHeal(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, targets []game.CohortTarget, r *srd521.CohortCastReceipt, encounter *combat.Encounter, dice srd521.Dice) error {
 	r.Total = srd521.HealAmount(r.SlotLevel)
 	return healSpellRecipients(ctx, tx, campaignID, pc, sheet, targets, r, encounter, dice, r.Total, func(t game.CohortTarget, entry *srd521.CohortResult) error {
-		ended, err := EndConditionsByEffect(ctx, tx, campaignID, t.ID, nil, srd521.ConditionEndEvent{Source: srd521.HealSource, Conditions: srd521.HealEndedConditions()})
+		event := srd521.ConditionEndEvent{Source: srd521.HealSource, Conditions: srd521.HealEndedConditions()}
+		if t.Kind == "creature" {
+			note, err := healCreature(ctx, tx, campaignID, t.ID, event, r.TimeAfter)
+			entry.Outcome += note
+			return err
+		}
+		// Only the caster stands in the encounter.
+		var enc *combat.Encounter
+		if t.ID == pc.ID {
+			enc = encounter
+		}
+		ended, err := EndConditionsByEffect(ctx, tx, campaignID, t.ID, enc, event)
 		if err != nil {
 			return err
 		}

@@ -203,6 +203,15 @@ func SceneEffects(ctx context.Context, database statedb.DBTX, campaign, actor uu
 		if globe := liveGlobe(b.Casting, now); globe != nil {
 			out = append(out, globeLine(globe, actor, now))
 		}
+		if b.Casting != nil {
+			tracked, err := mindSpikeLine(ctx, database, campaign, actor, b.Casting.Concentration, now)
+			if err != nil {
+				return nil, err
+			}
+			if tracked != "" {
+				out = append(out, tracked)
+			}
+		}
 	}
 	winds, err := windWalkLines(ctx, database, campaign, actor, now)
 	if err != nil {

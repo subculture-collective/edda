@@ -23,6 +23,9 @@ type CreatureCurses struct {
 	// Memory says that Modify Memory changed what it remembers, which is no
 	// curse but which Remove Curse restores all the same.
 	Memory bool
+	// Befuddled says that a Befuddlement is on it, which only Greater Restoration,
+	// Heal and Wish end.
+	Befuddled bool
 }
 
 // Any reports a creature that Remove Curse does something for.
@@ -39,7 +42,11 @@ func readCreatureCurses(ctx context.Context, database statedb.DBTX, campaignID, 
 		c.Geas = geas.CastID
 	}
 	c.Memory = len(srd521.AlteredMemories(properties)) > 0
-	var err error
+	mind, err := befuddled(properties, id, now)
+	if err != nil {
+		return c, err
+	}
+	c.Befuddled = mind != nil
 	if c.Hexes, err = ReadCohortEffects(ctx, database, campaignID, id, srd521.HexSpell, now); err != nil {
 		return c, err
 	}

@@ -427,18 +427,19 @@ func (r *heldRuling) said() string {
 }
 
 // boundLines tell the storyteller about the creatures here that the character's
-// magic changed: a Geas, a charm that is over and a modified memory.
+// magic changed: a Geas, a charm that is over, a modified memory and a Befuddlement.
 func boundLines(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, now int) ([]string, error) {
-	rows, err := database.Query(ctx, `SELECT n.name,n.properties FROM npcs n JOIN player_characters p ON p.current_location_id=n.location_id AND p.campaign_id=n.campaign_id WHERE p.id=$1 AND p.campaign_id=$2 AND n.alive AND n.properties ?| $3 ORDER BY n.name,n.id`, actor, campaign, []string{srd521.GeasKey, srd521.CharmAwareKey, srd521.MemoryKey})
+	rows, err := database.Query(ctx, `SELECT n.id,n.name,n.properties FROM npcs n JOIN player_characters p ON p.current_location_id=n.location_id AND p.campaign_id=n.campaign_id WHERE p.id=$1 AND p.campaign_id=$2 AND n.alive AND n.properties ?| $3 ORDER BY n.name,n.id`, actor, campaign, []string{srd521.GeasKey, srd521.CharmAwareKey, srd521.MemoryKey, BefuddlementKey})
 	if err != nil {
 		return nil, fmt.Errorf("read who the character's magic changed: %w", err)
 	}
 	defer rows.Close()
 	var out []string
 	for rows.Next() {
+		var id uuid.UUID
 		var name string
 		var properties []byte
-		if err := rows.Scan(&name, &properties); err != nil {
+		if err := rows.Scan(&id, &name, &properties); err != nil {
 			return nil, err
 		}
 		if g, ok := srd521.LiveGeas(properties, now); ok && g.CasterID == actor.String() {
@@ -456,6 +457,9 @@ func boundLines(ctx context.Context, database statedb.DBTX, campaign, actor uuid
 			if m.CasterID == actor.String() {
 				out = append(out, "has modified a memory of "+name+", who "+m.Line())
 			}
+		}
+		if line := befuddledLine(properties, id, actor, name, now); line != "" {
+			out = append(out, line)
 		}
 	}
 	return out, rows.Err()

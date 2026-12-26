@@ -34,6 +34,8 @@ const (
 
 	// StoryGround says who is on the ground of a Forbiddance or a Hallow in a fight.
 	StoryGround = "who-is-there"
+	// StoryTerrain says whom the terrain of a Mirage Arcane slows or stops in a fight.
+	StoryTerrain = "how-they-walk"
 )
 
 // The extra effects of Hallow.

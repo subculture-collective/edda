@@ -83,6 +83,16 @@ func TestSeeInvisibleAndTruesight(t *testing.T) {
 	if attack, _, err := e.PlayerAttack(); err != nil || !e.PlayerSees(n) || len(attack.Disadvantage) != 0 || !npcActor(e).Has(srd521.ConditionInvisible) {
 		t.Fatalf("See Invisibility: %+v %v", attack, err)
 	}
+	// Mind Spike shows the player the creature it tracks, and no other.
+	e.Light = &SceneLight{Spiked: n}
+	if attack, _, err := e.PlayerAttack(); err != nil || !e.PlayerSees(n) || len(attack.Disadvantage) != 0 {
+		t.Fatalf("Mind Spike: %+v %v", attack, err)
+	}
+	e.Light = &SceneLight{Spiked: uuid.New()}
+	if e.PlayerSees(n) {
+		t.Fatal("Mind Spike on another creature showed this one")
+	}
+	e.Light = &SceneLight{SeesInvisible: []uuid.UUID{p}}
 	// The foe's own attack on the player is unchanged: it has no such sense.
 	if incoming, err := e.IncomingAttack(); err != nil || len(incoming.Advantage)+len(incoming.Disadvantage) != 0 {
 		t.Fatalf("the foe's attack: %+v %v", incoming, err)

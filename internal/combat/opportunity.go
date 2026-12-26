@@ -57,7 +57,7 @@ const opportunityReach = 5
 // player drags along, a shape that provokes none and any unresolved spatial ruling
 // provoke nothing.
 func (e *Encounter) Provoker() *EncounterActor {
-	if e.Status != "active" || !e.Active().Player || e.TimeStopped() || e.Budget.Disengaged || e.player().agile() || e.Space == nil || e.Space.Validate() != nil || e.dragging() {
+	if e.Status != "active" || !e.Active().Player || e.TimeStopped() || e.disengaged() || e.player().agile() || e.Space == nil || e.Space.Validate() != nil || e.dragging() {
 		return nil
 	}
 	reach := e.meleeReach()
@@ -80,6 +80,15 @@ func (e *Encounter) Provoker() *EncounterActor {
 		return nil
 	}
 	return foe
+}
+
+// disengaged reports that the active player's movement provokes no Opportunity Attacks
+// this turn. On a mount that it directs, the mount is what moves.
+func (e *Encounter) disengaged() bool {
+	if e.Ridden() != nil {
+		return e.Mount.Budget.Disengaged
+	}
+	return e.Budget.Disengaged
 }
 
 // WouldFlee reports whether FleeByReaction would move the focus. It changes nothing.

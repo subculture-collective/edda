@@ -249,7 +249,12 @@ said of it. From there you can also:
 - command your servant (a Bonus Action in a fight);
 - change the weather or the ground again, once the last change is complete;
 - call your chest back and send it away. What you put in from your inventory leaves it
-  while the chest is gone, and comes back with it.
+  while the chest is gone, and comes back with it;
+- in a fight, ride your **Phantom Steed**: choose **Mount and control** in the action menu
+  (TUI: `/mount ride`). Your steps are then the steed's, up to 100 feet a turn. If it takes any damage,
+  the spell ends and you have one minute to dismount;
+- in a fight on the ground of your **Mirage Arcane**, ask the storyteller whom the terrain
+  slows or stops.
 
 Dispel Magic ends most of them: cast it where the spell works and choose the spell as
 the target. A spell cast with a higher slot needs an ability check. When something in

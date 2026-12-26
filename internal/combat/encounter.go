@@ -598,6 +598,8 @@ type Encounter struct {
 	Sanctuary *Sanctuary `json:"natures_sanctuary,omitempty"`
 	// Tangled names who else stands in plants that are Difficult Terrain.
 	Tangled []uuid.UUID `json:"tangled,omitempty"`
+	// Mirage is what the player's Mirage Arcane does to the ground here, or nil.
+	Mirage *Mirage `json:"mirage,omitempty"`
 	// Foe is a roster stat block (docs/foe-roster.md).
 	Foe      *srd521.FoeStatBlock `json:"foe,omitempty"`
 	Reaction *ReactionState       `json:"reaction,omitempty"`
@@ -747,6 +749,9 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 	}
 	if err := e.cloudTurn(actor, kind); err != nil {
 		return err
+	}
+	if (kind == EncounterMove || kind == EncounterApproach || kind == EncounterRetreat) && e.Active().ID == actor && e.RidingHorse(actor) {
+		return e.ride(actor, kind)
 	}
 	return e.spend(actor, kind)
 }
@@ -1090,6 +1095,9 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 			if err != nil {
 				return err
 			}
+			if err := e.mirageBars(e.npc().ID, kind); err != nil {
+				return err
+			}
 			if err := e.step(actor, e.npc().ID, e.Space.along(), &space, false); err != nil {
 				return err
 			}
@@ -1252,6 +1260,9 @@ func (e *Encounter) Approach(within int) (int, bool, error) {
 					if _, err := e.pass([]Barrier{b}, e.Active().ID, e.Active().ID, d, d-5, false); err != nil {
 						e.barred = b.Label
 					}
+				}
+				if e.mirageBars(e.Active().ID, EncounterApproach) != nil {
+					e.barred = mirageLabel
 				}
 			}
 			break
@@ -1428,6 +1439,9 @@ func (e *Encounter) FreeMove(kind string, feet int, feature string) error {
 			return err
 		}
 	}
+	if err := e.mirageBars(e.npc().ID, kind); err != nil {
+		return err
+	}
 	if err := e.step(a.ID, e.npc().ID, e.Space.along(), &space, false); err != nil {
 		return err
 	}
@@ -1582,6 +1596,9 @@ func (e *Encounter) SetHP(id uuid.UUID, hp int) {
 			}
 			e.Actors[i].HP = hp
 		}
+	}
+	if hp <= 0 && e.Mount != nil && e.Mount.Horse == id {
+		e.unseat(id)
 	}
 	if e.Defeated() {
 		e.Status = "completed"

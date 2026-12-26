@@ -1,9 +1,6 @@
 package srd521
 
-import (
-	"github.com/google/uuid"
-	"testing"
-)
+import "testing"
 
 func TestIdentifySourceObject(t *testing.T) {
 	charges := 3
@@ -21,15 +18,16 @@ func TestIdentifySourceObject(t *testing.T) {
 	if _, ok := IdentifyPinnedItem("invented", ItemRecord{}); ok {
 		t.Fatal("unknown source")
 	}
-	id := uuid.New()
-	seconds := 60
+	charges = 3
 	yes := true
-	rule := IdentifyRuling{Profile: IdentifyTouchProfile, Location: "here", Items: []IdentifyTouch{{ItemID: id, Seconds: &seconds, Continuous: &yes}}}
-	if rule.Validate("here") != nil || !rule.CanTouch(id, 60) || rule.CanTouch(id, 660) || rule.CanTouch(uuid.New(), 60) {
-		t.Fatal("touch boundaries")
-	}
-	yes = false
-	if rule.CanTouch(id, 60) {
-		t.Fatal("interrupted touch")
+	for want, r := range map[string]IdentifiedObject{
+		"Bram: No ongoing spell is affecting this creature.":                    {Name: "Bram", Creature: true},
+		"Bram: Ongoing spells affecting this creature: Aid, Bless.":             {Name: "Bram", Creature: true, Ongoing: []string{"Aid", "Bless"}},
+		"Rock: It is a rock. No ongoing spells. Created by Creation.":           {Name: "Rock", Properties: []string{"It is a rock."}, CreatedBy: "Creation"},
+		"Wand: Requires Attunement. Current charges: 3. Ongoing spells: Light.": {Name: "Wand", AttunementRequired: &yes, Charges: &charges, Ongoing: []string{"Light"}},
+	} {
+		if got := r.Summary(); got != want {
+			t.Errorf("got %q, want %q", got, want)
+		}
 	}
 }

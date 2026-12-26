@@ -32,16 +32,19 @@ type SceneLight struct {
 	// SeesInvisible lists the creatures that see Invisible creatures at any
 	// range they can otherwise see (See Invisibility).
 	SeesInvisible []uuid.UUID `json:"sees_invisible,omitempty"`
+	// Spiked is the creature the player tracks through Mind Spike: the Invisible
+	// condition gives it no benefit against the player.
+	Spiked uuid.UUID `json:"spiked,omitzero"`
 }
 
 // seesInvisible reports whether a sees Invisible creatures as if they were
 // visible, as far as the other creature is concerned: through See Invisibility,
-// or Truesight that reaches it.
+// Mind Spike or Truesight that reaches it.
 func (e *Encounter) seesInvisible(a, other uuid.UUID) bool {
 	if e.Light == nil {
 		return false
 	}
-	if slices.Contains(e.Light.SeesInvisible, a) {
+	if p := e.player(); slices.Contains(e.Light.SeesInvisible, a) || e.Light.Spiked != uuid.Nil && e.Light.Spiked == other && p != nil && a == p.ID {
 		return true
 	}
 	feet := e.Light.Truesight[a]

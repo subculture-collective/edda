@@ -25,6 +25,8 @@ const (
 	// GreaterRestorationMemory is it restoring the true memory of a creature that
 	// Modify Memory changed (SRD 5.2.1 p. 151).
 	GreaterRestorationMemory = "true-memory"
+	// GreaterRestorationMind is it ending a Befuddlement (SRD 5.2.1 p. 112).
+	GreaterRestorationMind = "befuddlement"
 
 	// RemoveCurseSpell is a level 3 Action, touch: it ends every curse on a
 	// creature, or the Attunement of a cursed magic item's owner.

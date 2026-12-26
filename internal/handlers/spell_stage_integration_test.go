@@ -139,8 +139,7 @@ func stagedSpells() map[string]spellStage {
 			f.must(f.featureEngine().SetContactRuling(f.t.Context(), f.campaign, testUserID, f.actor, srd521.ContactRuling{Profile: srd521.ContactRulingProfile, EntityID: uuid.New(), EntityKind: "long-dead-sage", OtherPlane: &yes, Questions: []srd521.ContactQuestionRuling{{ID: question, Question: "Is it open?", Answer: "Yes"}}}))
 		}},
 		srd521.IdentifySpell: {"identify", 1, func(f *featureTable) {
-			cloak := f.item("A cloak", fmt.Sprintf(`{"srd521_id":%q}`, srd521.CloakOfProtectionID), false)
-			f.must(f.featureEngine().SetIdentifyRuling(f.t.Context(), f.campaign, testUserID, f.actor, srd521.IdentifyRuling{Profile: srd521.IdentifyTouchProfile, Location: f.location().String(), Items: []srd521.IdentifyTouch{{ItemID: cloak, Seconds: feet(60), Continuous: &yes}}}))
+			f.item("A cloak", fmt.Sprintf(`{"srd521_id":%q}`, srd521.CloakOfProtectionID), false)
 		}},
 		srd521.LegendLoreSpell: {"legend-lore:subject-" + lore.String(), 5, func(f *featureTable) {
 			f.must(f.featureEngine().SetLegendLoreRuling(f.t.Context(), f.campaign, testUserID, f.actor, srd521.LegendLoreRuling{Profile: srd521.LegendLoreProfile, Location: f.location().String(), Subjects: []srd521.LegendLoreSubject{{ID: lore.String(), Subject: "Bronze crown", Kind: "object", Famous: &yes, Summary: "It last belonged to a queen."}}}))
@@ -180,10 +179,10 @@ func stagedSpells() map[string]spellStage {
 		}},
 		srd521.InstantSummonsSpell: {"instant-summons", 6, func(f *featureTable) {
 			gem, chain := f.component(srd521.InstantSummonsSapphireID, 1000), f.item("A chain", `{"srd521_id":"chain"}`, false)
-			touch := func(id uuid.UUID) srd521.IdentifyTouch {
-				return srd521.IdentifyTouch{ItemID: id, Seconds: feet(60), Continuous: &yes}
+			touch := func(id uuid.UUID) srd521.SummonsItemTouch {
+				return srd521.SummonsItemTouch{ItemID: id, Seconds: feet(60), Continuous: &yes}
 			}
-			f.must(f.featureEngine().SetInstantSummonsRuling(f.t.Context(), f.campaign, testUserID, f.actor, srd521.SummonsTouchRuling{Profile: "instant-summons-touch-v1", Location: f.location(), Sapphires: []srd521.IdentifyTouch{touch(gem)}, Objects: []srd521.SummonsObjectTouch{{Touch: touch(chain), LongestInches: feet(6)}}}))
+			f.must(f.featureEngine().SetInstantSummonsRuling(f.t.Context(), f.campaign, testUserID, f.actor, srd521.SummonsTouchRuling{Profile: "instant-summons-touch-v1", Location: f.location(), Sapphires: []srd521.SummonsItemTouch{touch(gem)}, Objects: []srd521.SummonsObjectTouch{{Touch: touch(chain), LongestInches: feet(6)}}}))
 		}},
 	}
 }

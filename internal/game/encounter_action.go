@@ -1157,6 +1157,14 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				p.Options = append(p.Options, fmt.Sprintf("%s, your steed, fights on your side: it shares your Initiative and takes its turn right after yours, going to the nearest foe and attacking it. Mount it with the mount choices.", ally.Name))
 				continue
 			}
+			if ally.Summon != nil && ally.Summon.Phantom() {
+				what := fmt.Sprintf("Mount it with the mount choices to ride at its Speed of %d feet. The spell ends when it takes any damage, and it is gone a minute later.", srd521.PhantomSteedFeet)
+				if ally.Summon.Fading {
+					what = "It is fading, so nobody can mount it any more."
+				}
+				p.Options = append(p.Options, fmt.Sprintf("%s goes with you: it has its own initiative, and on its turn it takes the Dodge action. It doesn't attack. %s", ally.Name, what))
+				continue
+			}
 			if ally.Summon != nil && ally.Summon.Animated() {
 				p.Options = append(p.Options, fmt.Sprintf("%s fights on your side: it shares your Initiative and takes its turn right after yours. It follows your last command (a Bonus Action on your turn) or, with none, takes the Dodge action.", ally.Name))
 				continue
@@ -1661,8 +1669,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		if intent != (ActionIntent{ActorID: pc.ID, Kind: combat.EncounterMount, EntryID: intent.EntryID}) {
 			return unavailable("Choose only a mounted action.")
 		}
-		choice := MountChoice(intent.EntryID)
-		if choice == "" {
+		if MountChoice(intent.EntryID) == "" {
 			return unavailable("Choose a supported mounted action.")
 		}
 		size := srd521.CurrentSize(pc.Stats, result.Clock)
@@ -1670,10 +1677,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			return unavailable("A current rider size is required.")
 		}
 		encounter.Active().Size = size
-		if steed := encounter.Steed(); steed != nil && !slices.ContainsFunc(encounter.Actors, func(a combat.EncounterActor) bool { return a.Foe != nil && a.Foe.Horse != nil }) {
-			choice = strings.ReplaceAll(choice, "Riding Horse", "steed")
-		}
-		p.Options = []string{choice}
+		p.Options = []string{mountText(encounter, intent.EntryID)}
 		p.Costs = []ActionCost{}
 		if intent.EntryID == "move" {
 			p.Costs = []ActionCost{{ResourceID: "horse-movement-feet", Amount: 5}}
@@ -1859,6 +1863,11 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			if encounter.Active().IsProne() {
 				p.Options = append(p.Options, fmt.Sprintf("Prone: you crawl, so these 5 feet cost %d feet of movement.", encounter.MoveCost()))
 				p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rules-glossary/prone", "srd-5.2.1:content/rules-glossary/crawling")
+			}
+			if ride := rideText(encounter); ride != "" {
+				p.Costs[0].ResourceID = "horse-movement-feet"
+				p.Options = append(p.Options, ride)
+				p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/mounts-and-other-animals/horse-riding")
 			}
 		}
 		if intent.Kind == combat.EncounterDash {

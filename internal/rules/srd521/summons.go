@@ -92,10 +92,13 @@ type Summon struct {
 	// FromItem marks a steed an item's casting summoned: it keeps the item's
 	// attack bonus and save DC when the caster's own change.
 	FromItem bool `json:"from_item,omitempty"`
-	// MaxHP is the Hit Point maximum of a simulacrum.
+	// MaxHP is the Hit Point maximum of a simulacrum, and of a Phantom Steed, which fades
+	// once it has fewer.
 	MaxHP int `json:"max_hp,omitempty"`
 	// Stays says that a servant keeps to where it is when its caster goes elsewhere.
 	Stays bool `json:"stays,omitempty"`
+	// Fading marks a Phantom Steed whose spell is over. It is gone at ControlledUntil.
+	Fading bool `json:"fading,omitempty"`
 }
 
 // DecodeSummon strictly reads a stored summon. Missing is none.
@@ -119,7 +122,7 @@ func (s Summon) Validate() error {
 		return fmt.Errorf("unsupported summon")
 	}
 	if s.Size != "" && s.Source != CreateUndeadSpell && !s.Animated() && !s.Transformed() && !s.Copied() || !s.SharesInitiative() && (s.Slot != 0 || s.AttackBonus != 0) ||
-		!s.Animated() && s.Modifier != 0 || !s.Steed() && (s.SaveDC != 0 && !s.Insect() || s.BonusSpent) || !s.Serves() && (s.MaxHP != 0 || s.Stays) {
+		!s.Animated() && s.Modifier != 0 || !s.Steed() && (s.SaveDC != 0 && !s.Insect() || s.BonusSpent) || !s.Serves() && (s.MaxHP != 0 && !s.Phantom() || s.Stays) || s.Fading && !s.Phantom() {
 		return fmt.Errorf("unsupported summon")
 	}
 	switch s.Source {
@@ -133,6 +136,10 @@ func (s Summon) Validate() error {
 		}
 	case AnimateDeadSpell, CreateUndeadSpell, AnimateObjectsSpell, TruePolymorphSpell, GiantInsectSpell:
 		if s.Type != "" || s.Dismissed || s.ChainForm || s.WildCompanion {
+			return fmt.Errorf("unsupported summon")
+		}
+	case PhantomSteedSpell:
+		if !s.phantomValid() {
 			return fmt.Errorf("unsupported summon")
 		}
 	case PlanarAllySpell, PlanarBindingSpell, SimulacrumSpell:
@@ -179,6 +186,9 @@ func (s Summon) Record() (Monster, error) {
 	}
 	if s.Insect() {
 		return insectRecord(s)
+	}
+	if s.Phantom() {
+		return phantomRecord(s)
 	}
 	if s.Source == FindFamiliarSpell {
 		c, err := SmallCreature(s.Kind)

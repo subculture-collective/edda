@@ -188,6 +188,7 @@ type CohortPlan struct {
 	Lore                *srd521.LegendLoreSubject
 	IvoryStrips         []CohortMaterial
 	Identify            []IdentifyFinding
+	DispelEvil          *DispelEvilPlan
 	Scrying             *ScryingPlan
 	SummonDragon        *DragonPlacementDraft
 	MagicMouth          *MagicMouthPlan
@@ -1242,7 +1243,7 @@ var cohortEncounterSpells = []string{srd521.GuardianOfFaithSpell, srd521.FindSte
 	srd521.MisleadSpell, srd521.MindSpikeSpell, srd521.FalseLifeSpell, srd521.MageArmorSpell, srd521.InvisibilitySpell, srd521.GreaterInvisibilitySpell, srd521.FlySpell, srd521.GaseousFormSpell, srd521.ProtectionFromPoisonSpell, srd521.ProtectionFromEvilAndGoodSpell, srd521.DispelEvilAndGoodSpell,
 	srd521.ThunderwaveSpell, srd521.SunbeamSpell, srd521.VampiricTouchSpell, srd521.FleshToStoneSpell,
 	srd521.BefuddlementSpell, srd521.BaneSpell, srd521.RayOfEnfeeblementSpell, srd521.HideousLaughterSpell, srd521.DarknessSpell,
-	srd521.HealingWordSpell, srd521.PowerWordHealSpell, srd521.PowerWordKillSpell, srd521.ViciousMockerySpell,
+	srd521.HealingWordSpell, srd521.HealSpell, srd521.PowerWordHealSpell, srd521.PowerWordKillSpell, srd521.ViciousMockerySpell,
 	srd521.InflictWoundsSpell, srd521.MoonbeamSpell, srd521.EnlargeReduceSpell, srd521.MessageSpell, srd521.SendingSpell, srd521.DispelMagicLow,
 	srd521.DaylightSpell, srd521.GreaterRestoration, srd521.RemoveCurseSpell}
 
@@ -1459,7 +1460,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 			}
 			s := encounter.Space
 			return !other || s == nil || s.Validate() != nil || !*s.LineOfSight || s.Cover == "total" || encounter.Unseen(t.ID) || *s.DistanceFeet > srd521.ProduceFlameRange
-		case srd521.AlterSelfSpell, srd521.ArcaneEyeSpell, srd521.DancingLightsSpell, srd521.MageHandSpell, srd521.MassHealingWord, srd521.HealingWordSpell, srd521.PowerWordHealSpell, srd521.DaylightSpell, srd521.MassHealSpell:
+		case srd521.AlterSelfSpell, srd521.ArcaneEyeSpell, srd521.DancingLightsSpell, srd521.MageHandSpell, srd521.MassHealingWord, srd521.HealingWordSpell, srd521.HealSpell, srd521.PowerWordHealSpell, srd521.DaylightSpell, srd521.MassHealSpell:
 			return t.ID != pc.ID
 		case srd521.SpiritGuardiansSpell:
 			return other != (plan.Choice == srd521.GuardiansSpare)
@@ -1480,10 +1481,18 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 			return false // Read from the encounter: the caster and its allies.
 		case srd521.ShieldOfFaithSpell:
 			return t.ID != pc.ID && !encounter.IsAlly(t.ID)
-		case srd521.DivineFavorSpell, srd521.DispelEvilAndGoodSpell, srd521.HeroismSpell, srd521.MirrorImageSpell, srd521.FireShieldSpell, srd521.ExpeditiousRetreatSpell, srd521.HasteSpell, srd521.ConjureMinorElementalsSpell:
+		case srd521.DivineFavorSpell, srd521.HeroismSpell, srd521.MirrorImageSpell, srd521.FireShieldSpell, srd521.ExpeditiousRetreatSpell, srd521.HasteSpell, srd521.ConjureMinorElementalsSpell:
 			return t.ID != pc.ID
 		case srd521.DivineSmiteSpell, srd521.SearingSmiteSpell, srd521.ShiningSmiteSpell, srd521.EnsnaringStrikeSpell:
 			return !other
+		// The ward is the caster's own. Its special functions reach a creature beside it.
+		case srd521.DispelEvilAndGoodSpell:
+			if !srd521.DispelEvilUse(plan.Choice) {
+				return t.ID != pc.ID
+			}
+			s := encounter.SpaceOf(t.ID)
+			return t.ID != pc.ID && (!other && !encounter.IsAlly(t.ID) || s == nil || s.Validate() != nil || s.Cover == "total" || *s.DistanceFeet > srd521.DispelEvilFeet ||
+				plan.Choice == srd521.CohortDismiss && (!*s.LineOfSight || encounter.Unseen(t.ID)))
 		// Flame Blade's blade is the caster's own; striking needs a foe within reach.
 		case srd521.FlameBladeSpell:
 			if plan.Choice != srd521.CohortRepeat {
@@ -1624,13 +1633,13 @@ var cohortRules = map[string]string{
 	srd521.SorcerousBurstSpell:            "A ranged spell attack against a creature or object within 120 feet: 1d8 damage of a type you choose (Acid, Cold, Fire, Lightning, Poison, Psychic or Thunder), with more dice at total levels 5, 11 and 17. Each d8 that shows an 8 lets you roll one more d8 and add it, up to your spellcasting modifier in extra dice for the cast.",
 	srd521.SunburstSpell:                  "Each creature in a 60-foot-radius Sphere at a ruled point within 150 feet makes a Constitution saving throw, taking 12d6 Radiant damage and becoming Blinded for 1 minute on a failure, or half damage on a success. A Blinded creature saves again at the end of each of its turns, or outside a fight every 6 seconds. A fully contained, explicitly measured current spell-created Darkness sphere ends regardless of its spell level; disjoint darkness remains. Partial clipping is unavailable.",
 	srd521.VitriolicSphereSpell:           "Each creature in a 20-foot-radius Sphere at a ruled point within 150 feet makes a Dexterity saving throw, taking 10d4 Acid damage now and 5d4 Acid damage at the end of its next turn on a failure, or half of the first damage and nothing later on a success; +2d4 to the first damage for each slot level above 4. Outside a fight the later damage follows at once.",
-	srd521.ProtectionFromEvilAndGoodSpell: "A willing creature you touch, concentration up to 10 minutes: Aberrations, Celestials, Elementals, Fey, Fiends and Undead have Disadvantage on attack rolls against it and can't give it the Charmed or Frightened condition. Consumes a flask of Holy Water you own recorded at 25 GP or more. Edda’s limit: yourself and your own characters. Edda has no foe of those types in an encounter yet, so the Disadvantage is read, never rolled, today.",
-	srd521.DispelEvilAndGoodSpell:         "Self, concentration up to 1 minute: Celestials, Elementals, Fey, Fiends and Undead have Disadvantage on attack rolls against you. Its Magic actions that break an enchantment or dismiss a creature are not modelled. Edda has no foe of those types in an encounter yet, so the Disadvantage is read, never rolled, today.",
+	srd521.ProtectionFromEvilAndGoodSpell: "A willing creature you touch, concentration up to 10 minutes: Aberrations, Celestials, Elementals, Fey, Fiends and Undead have Disadvantage on attack rolls against it and can't give it the Charmed or Frightened condition. Consumes a flask of Holy Water you own recorded at 25 GP or more. Edda’s limit: yourself and your own characters.",
+	srd521.DispelEvilAndGoodSpell:         "Self, concentration up to 1 minute: Celestials, Elementals, Fey, Fiends and Undead have Disadvantage on attack rolls against you. Break Enchantment and Dismissal are Magic actions that end the spell.",
 	srd521.ResilientSphereSpell:           "Enclose one Large or smaller creature or object within 30 feet. A willing creature or object is enclosed without a roll; an unwilling creature makes a Dexterity save. Concentration up to one minute. Nothing passes through the sphere, in or out, and nothing damages it. The creature inside can take an action to roll it at up to half its Speed.",
 	srd521.PrayerOfHealingSpell:           "A 10 minute casting: up to five of your own characters that stay within 30 feet for the whole casting each regain 2d8 plus your spellcasting modifier Hit Points, plus 1d8 for each slot level above 2, from one shared roll. A character can't benefit again until its own Long Rest completes. Eligible recipients gain the Short Rest benefit and may choose to spend their Hit Dice afterward. Outside encounters only.",
 	srd521.RaiseDeadSpell:                 "A 1 hour casting: a dead creature you touch returns with 1 Hit Point if it died no more than 10 days ago (Gentle Repose days don't count), was not Undead when it died, its spirit is willing and its body keeps every part it needs to live. It neutralizes the poisons the creature died with and closes mortal wounds, restores no missing body part, and leaves a -4 penalty on every D20 Test that each of the creature's completed Long Rests reduces by 1. Consumes a diamond you own recorded at 500 GP or more. Outside encounters only.",
 	srd521.RemoveCurseSpell:               "A creature you touch is freed from every curse on it: a curse one of your characters carries, a creature's Geas, Bestow Curse or Hex. Or touch a cursed magic item its owner is attuned to: the Attunement ends, so the item can be taken off or discarded, and the item keeps its curse. Only a curse with a recorded source counts; no other spell is a curse. It also restores what Modify Memory changed.",
-	srd521.GreaterRestoration:             "A creature you touch loses one chosen effect: the Charmed or Petrified condition from every source, one Exhaustion level, one curse, its Attunement to one cursed magic item, every reduction to one ability score, or one reduction to its Hit Point maximum, which heals nothing. A cursed item keeps its curse. Outside a fight it also frees a creature from a Geas, or restores what Modify Memory changed. Edda’s limit otherwise: yourself and your own characters. Consumes diamond dust worth 100+ GP.",
+	srd521.GreaterRestoration:             "A creature you touch loses one chosen effect: the Charmed or Petrified condition from every source, one Exhaustion level, one curse, its Attunement to one cursed magic item, every reduction to one ability score, or one reduction to its Hit Point maximum, which heals nothing. A cursed item keeps its curse. Outside a fight it also frees a creature from a Geas or a Befuddlement, or restores what Modify Memory changed. Edda’s limit otherwise: yourself and your own characters. Consumes diamond dust worth 100+ GP.",
 }
 
 // living drops dead characters, and any whose 0-HP state is unreadable.
@@ -2257,16 +2266,12 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 				blocked = "Detect Thoughts needs a Copper Piece in your recorded coins; it is not used up."
 			}
 		}
-	case spell.ID == srd521.DispelEvilAndGoodSpell && choice == srd521.CohortBreak:
+	case srd521.DispelEvilUse(choice):
 		if c := casting.Concentration; c == nil || c.Spell != spell.ID || c.StartedAt > now || c.ExpiresAt <= now {
 			plan.Targets, blocked = []CohortTarget{self}, "Dispel Evil and Good concentration is required."
 			break
 		}
-		var found []CohortTarget
-		if found, err = characters(cohortNeeds{rangeFeet: 5}); err != nil {
-			break
-		}
-		plan.Targets, blocked, err = dispelBreakTargets(ctx, database, campaign, append([]CohortTarget{self}, found...))
+		blocked, err = prepareDispelEvil(ctx, database, campaign, pc, plan, self, now, lock)
 	case spell.ID == srd521.DetectMagicID || spell.ID == srd521.DetectEvilGoodSpell || spell.ID == srd521.DetectPoisonSpell || spell.ID == srd521.AuraOfLifeSpell || spell.ID == srd521.DivineFavorSpell || spell.ID == srd521.DispelEvilAndGoodSpell:
 		plan.Targets = []CohortTarget{self}
 	case spell.ID == srd521.ShieldOfFaithSpell:
@@ -2281,9 +2286,12 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 		}
 		plan.Targets = append(append([]CohortTarget{self}, living(found)...), creatures...)
 	case spell.ID == srd521.HealSpell:
-		var found []CohortTarget
-		found, err = characters(cohortNeeds{rangeFeet: rangeFeet})
-		plan.Targets = append([]CohortTarget{self}, living(found)...)
+		needs := cohortNeeds{rangeFeet: rangeFeet, visible: true}
+		var found, creatures []CohortTarget
+		if found, err = characters(needs); err == nil {
+			creatures, err = readCohortCreatures(ctx, database, campaign, pc, needs, lock)
+		}
+		plan.Targets = slices.Concat([]CohortTarget{self}, living(found), creatures)
 	case spell.ID == srd521.DeathWardSpell:
 		var found []CohortTarget
 		found, err = characters(cohortNeeds{rangeFeet: rangeFeet})
@@ -2371,7 +2379,7 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 		for _, t := range append([]CohortTarget{self}, found...) {
 			plan.Targets = append(plan.Targets, restorable(t, choice)...)
 		}
-		if choice == srd521.ConditionCharmed || choice == srd521.GreaterRestorationMemory {
+		if slices.Contains([]string{srd521.ConditionCharmed, srd521.GreaterRestorationMemory, srd521.GreaterRestorationMind}, choice) {
 			var held []CohortTarget
 			if held, err = restorableCreatures(ctx, database, campaign, pc, choice, rangeFeet, now, lock); err != nil {
 				break
@@ -3359,7 +3367,7 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 			if plan.MisleadOperation != nil && plan.MisleadOperation.Route != nil {
 				preview.Options = append(preview.Options, fmt.Sprintf("Direct your double along the authorized %d-foot route and use your staged performance.", *plan.MisleadOperation.Route.Distance))
 			}
-		case srd521.MageHandControl, srd521.SilentImageMove, srd521.MajorImageMove, srd521.CohortBreak, srd521.StoryRecall, srd521.StoryHide, srd521.StoryHound, srd521.StoryImage:
+		case srd521.MageHandControl, srd521.SilentImageMove, srd521.MajorImageMove, srd521.CohortBreak, srd521.CohortDismiss, srd521.StoryRecall, srd521.StoryHide, srd521.StoryHound, srd521.StoryImage:
 			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
 		case srd521.StoryRoll:
 			preview.Costs = []ActionCost{{ResourceID: "action", Amount: 1}}
@@ -3631,58 +3639,3 @@ func isInitiateFree(choice string) bool {
 // HellishRebukeWindowReason refuses Hellish Rebuke outside the reaction window
 // a foe's damaging hit opens.
 const HellishRebukeWindowReason = "Hellish Rebuke is a Reaction to taking damage from a creature you can see within 60 feet: cast it from the reaction window after the damaging hit."
-
-// DispelBreakTypeOf names a creator's creature type in the encounter, or "".
-func DispelBreakTypeOf(ctx context.Context, db statedb.DBTX, campaign uuid.UUID, encounter *combat.Encounter) (func(string) string, error) {
-	types := map[string]string{}
-	for _, a := range encounter.Actors {
-		kind, err := MagicCreatureType(ctx, db, campaign, a.ID, ChannelCreatureType(encounter, a.ID))
-		if err != nil {
-			return nil, err
-		}
-		types[a.ID.String()] = kind
-	}
-	return func(id string) string { return types[id] }, nil
-}
-
-// dispelBreakTargets offers each creature within reach, and the caster, that
-// holds a condition Break Enchantment can end. Creature types are known only
-// in an active encounter, so there is nothing to offer outside one.
-func dispelBreakTargets(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, holders []CohortTarget) ([]CohortTarget, string, error) {
-	none := "No creature within reach has a Charmed or Frightened condition from a Celestial, Elemental, Fey, Fiend or Undead."
-	encounter, err := ReadEncounter(ctx, database, campaign.ID)
-	if err != nil {
-		return nil, "", err
-	}
-	if encounter == nil || encounter.Status != "active" {
-		return nil, "Break Enchantment needs an active encounter: the types of the creatures behind a condition are known only there.", nil
-	}
-	types, err := DispelBreakTypeOf(ctx, database, campaign.ID, encounter)
-	if err != nil {
-		return nil, "", err
-	}
-	var out []CohortTarget
-	for _, h := range holders {
-		if h.HP <= 0 {
-			continue
-		}
-		i := slices.IndexFunc(encounter.Actors, func(a combat.EncounterActor) bool { return a.Player && a.ID == h.ID })
-		if i < 0 {
-			continue
-		}
-		if ended := srd521.DispelBreakInstances(encounter.Actors[i].Conditions, types); len(ended) > 0 {
-			// The instances it would end are part of the revision; they are
-			// never shown.
-			ids := make([]string, 0, len(ended))
-			for _, c := range ended {
-				ids = append(ids, c.ID)
-			}
-			h.Instance = strings.Join(ids, ",")
-			out = append(out, h)
-		}
-	}
-	if len(out) == 0 {
-		return nil, none, nil
-	}
-	return out, "", nil
-}

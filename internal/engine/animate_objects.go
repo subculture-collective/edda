@@ -56,9 +56,10 @@ func confirmAnimatedObjects(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID
 
 // settleFleeting turns the objects Animate Objects no longer holds back into
 // ordinary ones, and has giant insects disappear: those at 0 Hit Points, and all of a cast
-// whose Concentration or time is over. An ally of Planar Ally whose service is over has gone
-// home. In an encounter each keeps its place in the turn order at 0 Hit Points, where it
-// does nothing. The note says what became of them.
+// whose Concentration or time is over. A Phantom Steed whose spell is over starts to fade,
+// and is gone a minute later. An ally of Planar Ally whose service is over has gone home. In
+// an encounter each keeps its place in the turn order at 0 Hit Points, where it does
+// nothing. The note says what became of them.
 func settleFleeting(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter) (string, error) {
 	now, err := damageClock(ctx, tx, campaignID, encounter)
 	if err != nil {
@@ -71,15 +72,22 @@ func settleFleeting(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encoun
 	if activeEncounter(encounter) {
 		// The clock may have ended some before the encounter heard of it.
 		for _, a := range encounter.Allies() {
-			if a.HP <= 0 || a.Foe == nil || a.Foe.Summon == nil || !a.Foe.Summon.Fleeting() && !a.Foe.Summon.Hired() {
+			if a.HP <= 0 || a.Foe == nil || a.Foe.Summon == nil || !a.Foe.Summon.Fleeting() && !a.Foe.Summon.Hired() && !a.Foe.Summon.Phantom() {
 				continue
 			}
 			// An ally that goes home lives on. It has lost its bond.
 			var serves bool
-			if err := tx.QueryRow(ctx, `SELECT alive AND properties ? '`+srd521.SummonKey+`' FROM npcs WHERE id=$1 AND campaign_id=$2`, a.ID, campaignID).Scan(&serves); err != nil {
+			var fades int
+			if err := tx.QueryRow(ctx, `SELECT alive AND properties ? '`+srd521.SummonKey+`',COALESCE((CASE WHEN properties->'`+srd521.SummonKey+`' ? 'fading' THEN properties->'`+srd521.SummonKey+`'->>'controlled_until' END)::int,0) FROM npcs WHERE id=$1 AND campaign_id=$2`, a.ID, campaignID).Scan(&serves, &fades); err != nil {
 				return "", err
 			}
 			if serves {
+				if fades > 0 && !a.Foe.Summon.Fading {
+					encounter.Fade(a.ID, fades)
+					if !slices.ContainsFunc(gone, func(o db.GoneSummon) bool { return o.ID == a.ID }) {
+						gone = append(gone, db.GoneSummon{ID: a.ID, Name: a.Name, Source: a.Foe.Summon.Source, FadesAt: fades})
+					}
+				}
 				continue
 			}
 			encounter.SetHP(a.ID, 0)
@@ -91,12 +99,21 @@ func settleFleeting(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encoun
 	return goneNote(gone), nil
 }
 
-// goneNote says which objects are ordinary ones again, and which insects and allies are gone.
+// goneNote says which objects are ordinary ones again, and which insects, steeds and allies
+// are gone.
 func goneNote(gone []db.GoneSummon) string {
 	var whole, notes []string
 	for _, o := range gone {
 		if o.Source == srd521.GiantInsectSpell {
 			notes = append(notes, o.Name+" disappears.")
+			continue
+		}
+		if o.Source == srd521.PhantomSteedSpell {
+			if o.FadesAt > 0 {
+				notes = append(notes, "The spell that made "+o.Name+" is over: the steed starts to fade, and is gone in a minute. Whoever rides it has that long to dismount.")
+			} else {
+				notes = append(notes, o.Name+" is gone, and its gear with it.")
+			}
 			continue
 		}
 		if o.Source == srd521.PlanarAllySpell {

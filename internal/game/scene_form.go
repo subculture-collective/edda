@@ -542,6 +542,9 @@ func (b *sceneBuilder) form(s SceneSubject, feet int) (*SceneForm, error) {
 	if spell.ID == srd521.SecretChestSpell {
 		return b.chest(s.Choice)
 	}
+	if srd521.DispelEvilUse(s.Choice) {
+		return b.dispelEvil(s.Choice)
+	}
 	if spell.ID == srd521.TeleportCircleSpell {
 		if srd521.StoryUse(s.Choice) {
 			return b.trip(s)
@@ -565,6 +568,8 @@ func (b *sceneBuilder) form(s SceneSubject, feet int) (*SceneForm, error) {
 			return b.spring(s)
 		case s.Choice == srd521.StoryGround:
 			return b.onGround(s)
+		case s.Choice == srd521.StoryTerrain:
+			return b.mirage(), nil
 		case srd521.LiftRaises(s.Choice) && b.fighting():
 			return b.headroom(), nil
 		case spell.ID == srd521.TruePolymorphSpell:

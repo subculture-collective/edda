@@ -882,7 +882,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			}
 		}
 		if request.Intent.Kind == combat.EncounterMount {
-			narrative = game.MountChoice(request.Intent.EntryID)
+			narrative = preview.Options[0]
 			receipt = map[string]any{"rules_version": "srd-5.2.1", "choice": request.Intent.EntryID, "costs": preview.Costs, "source_ids": preview.SourceIDs}
 		}
 		if request.Intent.Kind == combat.EncounterDropProne {
@@ -3112,6 +3112,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			narrative += " A visible foe is about to leave your reach. Choose an opportunity attack or decline; no reaction has been spent."
 		}
 		narrative += fmt.Sprintf(" Round %d; %s. Action: %t; bonus action: %t; movement: %d feet; encounter %s.", encounter.Round, encounter.Active().Name, encounter.Budget.Action, encounter.Budget.BonusAction, encounter.Budget.Movement, encounter.Status)
+		if mount := encounter.Ridden(); mount != nil {
+			narrative += fmt.Sprintf(" %s has %d feet of movement left.", mount.Name, encounter.Mount.Budget.Movement)
+		}
 		if encounter.Budget.Attacks > 0 && encounter.Status == "active" {
 			narrative += fmt.Sprintf(" Attacks left in this Attack action: %d.", encounter.Budget.Attacks)
 		}
@@ -3278,18 +3281,17 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if !ok {
 			return nil, ErrActionRefresh
 		}
-		identified, err := game.ReadIdentifyFinding(ctx, tx, campaignID, pc.ID, request.TargetID, r.TimeAfter, true)
+		identified, err := prepared.Cohort.Identified(ctx, tx, campaignID, pc.ID, request.TargetID, r.TimeAfter)
 		if err != nil {
 			return nil, err
 		}
 		if identified == nil {
 			return nil, ErrActionRefresh
 		}
-		r.Identified = &identified.Info
-		outcome := identified.Info.Summary()
-		r.Results = append(r.Results, srd521.CohortResult{TargetID: request.TargetID.String(), Target: identified.Info.Name, Outcome: outcome})
-		r.Reason += " " + outcome
-		narrative += " " + outcome
+		r.Identified = identified
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: request.TargetID.String(), Target: identified.Name, Outcome: identified.Learned()})
+		r.Reason += " " + identified.Summary()
+		narrative += " " + identified.Summary()
 	}
 	var privateSnapshot []byte
 	// Keep private associations out of history, including the action that

@@ -35,7 +35,7 @@ func (e *Engine) SetInstantSummonsRuling(ctx context.Context, campaign, owner, a
 	if r.Validate(*pc.CurrentLocationID) != nil {
 		return RulingRefusal{Reason: "Invalid Instant Summons touch ruling."}
 	}
-	touches := append([]srd521.IdentifyTouch{}, r.Sapphires...)
+	touches := append([]srd521.SummonsItemTouch{}, r.Sapphires...)
 	for _, o := range r.Objects {
 		touches = append(touches, o.Touch)
 	}

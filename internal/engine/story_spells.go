@@ -176,6 +176,13 @@ func confirmStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 			return nil
 		}
 	}
+	if spell.ID == srd521.PhantomSteedSpell {
+		one, err := summonPhantomSteed(ctx, tx, campaign, pc, cast)
+		if err != nil {
+			return err
+		}
+		raised = append(raised, one)
+	}
 	outcome := storySaid(cast) + spell.EffectFor(cast.Choice, slot)
 	if cast.Clone != nil {
 		outcome = "a clone of " + cast.Clone.Name + ". " + outcome
@@ -247,6 +254,9 @@ func storyDelay(spell string, dice srd521.Dice) (int, error) {
 func useStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, build *srd521.Build, plan *game.CohortPlan, target game.CohortTarget, encounter *combat.Encounter, journey *traveller, action uuid.UUID, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
 	if plan.Choice == srd521.StoryGround {
 		return standOnGround(plan, encounter, r)
+	}
+	if plan.Choice == srd521.StoryTerrain {
+		return standInMirage(plan, encounter, r)
 	}
 	live, cast := slices.Clone(plan.Story.Live), target.ID
 	if post, ok := houndPost(plan, target.ID); ok {

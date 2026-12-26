@@ -27,7 +27,7 @@ func TestIntegrationIdentifyObject(t *testing.T) {
 	en := f.featureEngine()
 	normal := castIntent("identify", 1)
 	ritual := castIntent("identify:ritual", 0)
-	f.refused(normal, "touch throughout")
+	f.refused(normal, "100 GP")
 	item := func(id, name string, gp, quantity int, props map[string]any) uuid.UUID {
 		var key uuid.UUID
 		if props == nil {
@@ -42,25 +42,11 @@ func TestIntegrationIdentifyObject(t *testing.T) {
 	}
 	wand := item(srd521.MissileWandID, "A wand", 0, 1, map[string]any{srd521.ItemChargesKey: 3})
 	cloak := item(srd521.CloakOfProtectionID, "A cloak", 0, 1, nil)
-	unknown := item("unknown-magic-object", "Unknown relic", 0, 1, nil)
-	badCharge := item(srd521.WandOfMagicDetectionID, "Unrecorded charge wand", 0, 1, map[string]any{srd521.ItemChargesKey: nil})
+	item("unknown-magic-object", "Unknown relic", 0, 1, nil)
+	item(srd521.WandOfMagicDetectionID, "Unrecorded charge wand", 0, 1, map[string]any{srd521.ItemChargesKey: nil})
 	item(srd521.IdentifyPearlID, "Pearl", 99, 1, nil)
-	short := 59
-	continuous := true
-	ruling := srd521.IdentifyRuling{Profile: srd521.IdentifyTouchProfile, Location: f.location().String(), Items: []srd521.IdentifyTouch{{ItemID: wand, Seconds: &short, Continuous: &continuous}}}
-	f.must(en.SetIdentifyRuling(ctx, f.campaign, testUserID, f.actor, ruling))
-	f.refused(normal, "touch throughout")
-	short = 60
-	f.must(en.SetIdentifyRuling(ctx, f.campaign, testUserID, f.actor, ruling))
 	f.refused(normal, "100 GP")
 	pearl := item(srd521.IdentifyPearlID, "Pearl", 100, 1, nil)
-	f.refused(ritual, "touch throughout")
-	continuous = false
-	f.must(en.SetIdentifyRuling(ctx, f.campaign, testUserID, f.actor, ruling))
-	f.refused(normal, "touch throughout")
-	continuous = true
-	short = 660
-	ruling.Items = append(ruling.Items, srd521.IdentifyTouch{ItemID: cloak, Seconds: &short, Continuous: &continuous}, srd521.IdentifyTouch{ItemID: unknown, Seconds: &short, Continuous: &continuous}, srd521.IdentifyTouch{ItemID: badCharge, Seconds: &short, Continuous: &continuous})
 	routerFor := func(user uuid.UUID) http.Handler {
 		q := statedb.New(testPool)
 		logger := log.New(io.Discard)
@@ -71,7 +57,6 @@ func TestIntegrationIdentifyObject(t *testing.T) {
 		r.Use(auth.NewNoOpMiddleware(user).Authenticate)
 		r.Route("/campaigns/{id}", func(r chi.Router) {
 			routes := owner.CampaignRoutes(r)
-			routes.Put("/character/identify-touch", handlers.AnyRulesWrite, action.SetIdentifyRuling)
 			routes.Get("/character", character.GetCharacter)
 			routes.Get("/action", action.GetActionReceipt)
 		})
@@ -84,15 +69,8 @@ func TestIntegrationIdentifyObject(t *testing.T) {
 		r.ServeHTTP(rec, httptest.NewRequest(method, base+path, strings.NewReader(body)))
 		return rec
 	}
-	body, _ := json.Marshal(map[string]any{"actor_id": f.actor, "ruling": ruling})
-	if rec := call(foreign, "PUT", "/character/identify-touch", string(body)); rec.Code < 400 {
-		t.Fatal("foreign ruling")
-	}
-	if rec := call(owner, "PUT", "/character/identify-touch", string(body)); rec.Code != 204 {
-		t.Fatalf("owner ruling: %d %s", rec.Code, rec.Body)
-	}
 	// Apply real Continual Flame to the wand. Identify names the live spell
-	// from the actual item effect record, not the GM touch ruling.
+	// from the actual item effect record.
 	item(srd521.RubyDustID, "Ruby dust", 50, 1, nil)
 	flame := f.previewIntent(castIntent(srd521.ContinualFlameSpell, 2))
 	if !flame.Available {
@@ -102,7 +80,11 @@ func TestIntegrationIdentifyObject(t *testing.T) {
 	p := f.previewIntent(normal)
 	before := campaignSnapshot(t, f.campaign)
 	text, _ := json.Marshal(p)
-	if !p.Available || len(p.Targets) != 2 || strings.Contains(string(text), "Current charges") || strings.Contains(string(text), "Continual Flame") || strings.Contains(string(text), "Unknown relic") || strings.Contains(string(text), "Unrecorded charge wand") || campaignSnapshot(t, f.campaign) != before {
+	labels := []string{}
+	for _, target := range p.Targets {
+		labels = append(labels, target.Label)
+	}
+	if !p.Available || strings.Join(labels, ", ") != "Mira (self), A cloak, A wand, Longsword" || strings.Contains(string(text), "Current charges") || strings.Contains(string(text), "Continual Flame") || strings.Contains(string(text), "Unknown relic") || strings.Contains(string(text), "Unrecorded charge wand") || campaignSnapshot(t, f.campaign) != before {
 		t.Fatalf("preview: %s", text)
 	}
 	req := f.request(p, wand)
@@ -158,8 +140,6 @@ func TestIntegrationIdentifyObject(t *testing.T) {
 	}
 	// Read the charge at casting completion, after the actual dawn owner.
 	dawnWand := item(srd521.MissileWandID, "Another wand", 0, 1, map[string]any{srd521.ItemChargesKey: 1})
-	ruling.Items = append(ruling.Items, srd521.IdentifyTouch{ItemID: dawnWand, Seconds: &short, Continuous: &continuous})
-	f.must(en.SetIdentifyRuling(ctx, f.campaign, testUserID, f.actor, ruling))
 	f.exec(`UPDATE campaign_time SET day=2,hour=5,minute=59,second=30 WHERE campaign_id=$1`, f.campaign)
 	dawnTurn := f.roll(f.request(f.previewIntent(normal), dawnWand), 2, 2)
 	dawn := receiptAs[srd521.CohortCastReceipt](t, dawnTurn)
@@ -187,8 +167,6 @@ func TestIntegrationIdentifyObject(t *testing.T) {
 	var berry uuid.UUID
 	f.must(testPool.QueryRow(ctx, `SELECT id FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND properties#>>'{srd521_goodberry,cast_id}'=$3 ORDER BY id LIMIT 1`, f.campaign, ranger, berryRequest.ActionID.String()).Scan(&berry))
 	f.exec(`UPDATE items SET player_character_id=$2 WHERE id=$1`, berry, f.actor)
-	ruling.Items = append(ruling.Items, srd521.IdentifyTouch{ItemID: berry, Seconds: &short, Continuous: &continuous})
-	f.must(en.SetIdentifyRuling(ctx, f.campaign, testUserID, f.actor, ruling))
 	fruit := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(f.previewIntent(ritual), berry)))
 	if fruit.Identified == nil || fruit.Identified.CreatedBy != "Goodberry" || !strings.Contains(fruit.Identified.Summary(), "Created by Goodberry") {
 		t.Fatalf("actual spell provenance: %+v", fruit)

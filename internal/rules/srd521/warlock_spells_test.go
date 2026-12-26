@@ -150,4 +150,20 @@ func TestMindSpikeContract(t *testing.T) {
 	if r, err := BeginCohortCast(&b, sheet, MindSpikeSpell, 3, "cast-1", 100); err != nil || r.After == nil || r.After.Spell != MindSpikeSpell || r.After.ExpiresAt-r.After.StartedAt != 3600 {
 		t.Fatalf("cast: %+v %v", r, err)
 	}
+	// The creature that failed the save is the one its concentration names: one at most.
+	c := b.Casting.Concentration
+	if MindSpiked(c, 100) != "" {
+		t.Fatal("tracked a creature that saved")
+	}
+	c.RecipientIDs = []string{"owl"}
+	if !validCohortConcentration(c) {
+		t.Fatal("one tracked creature was refused")
+	}
+	if MindSpiked(c, 3699) != "owl" || MindSpiked(c, 3700) != "" || MindSpiked(nil, 100) != "" {
+		t.Fatal("tracked for another time than its concentration")
+	}
+	c.RecipientIDs = []string{"owl", "wolf"}
+	if validCohortConcentration(c) {
+		t.Fatal("two tracked creatures were accepted")
+	}
 }
