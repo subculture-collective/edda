@@ -267,6 +267,7 @@ func registerAPIRoutes(logger logging.Logger, r chi.Router, campaignH *handlers.
 						campaign.Get("/action-suggestions", charH.SuggestActions)
 						campaign.Get("/character/inventory", charH.GetCharacterInventory)
 						campaign.Get("/character/backpacks", charH.ReadBackpacks)
+						campaign.Get("/character/wish-spells", charH.GetWishSpells)
 						campaign.Get("/character/abilities", charH.GetCharacterAbilities)
 						campaign.Get("/character/feats", charH.GetCharacterFeats)
 						campaign.Get("/character/skills", charH.GetCharacterSkills)

@@ -13,8 +13,12 @@ import (
 
 // ChannelCreatureType is a creature's type in the encounter, from its pinned
 // stat block (a summoned creature's own, a familiar's chosen type replacing
-// Beast), or "" when it is unknown. The player is its own creature: "".
+// Beast), or "" when it is unknown or there is no fight. The player is its own
+// creature: "".
 func ChannelCreatureType(encounter *combat.Encounter, id uuid.UUID) string {
+	if encounter == nil {
+		return ""
+	}
 	facts, ok := encounter.FactsOf(id)
 	if !ok {
 		return ""

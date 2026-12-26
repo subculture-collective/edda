@@ -335,7 +335,7 @@ func TestSpellReconciliation(t *testing.T) {
 	}
 	broken.Records = slices.Clone(m.Records)
 	for i, r := range broken.Records {
-		if r.Status == "unavailable" {
+		if r.Status != "supported" {
 			broken.Records[i].Owners = nil
 			break
 		}

@@ -186,9 +186,12 @@ func SceneEffects(ctx context.Context, database statedb.DBTX, campaign, actor uu
 	if others != "" {
 		out = append(out, others)
 	}
-	var build []byte
-	if err := database.QueryRow(ctx, `SELECT COALESCE(stats->'srd521','null'::jsonb) FROM player_characters WHERE id=$1 AND campaign_id=$2`, actor, campaign).Scan(&build); err != nil {
+	var build, stress []byte
+	if err := database.QueryRow(ctx, `SELECT COALESCE(stats->'srd521','null'::jsonb),jsonb_strip_nulls(jsonb_build_object($3::text,stats->$3::text)) FROM player_characters WHERE id=$1 AND campaign_id=$2`, actor, campaign, srd521.WishStressKey).Scan(&build, &stress); err != nil {
 		return nil, err
+	}
+	if line := wishStressLine(stress, now); line != "" {
+		out = append(out, line)
 	}
 	var b *srd521.Build
 	if err := json.Unmarshal(build, &b); err != nil {

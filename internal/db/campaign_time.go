@@ -180,11 +180,29 @@ FROM kept
 WHERE p.id = kept.id AND p.campaign_id = $1
 `
 
+// expireWishStressSQL gives the Strength back to the casters whose weakness after a Wish
+// (srd521.WishStress) the campaign clock has passed. A record that holds nothing else goes.
+const expireWishStressSQL = `
+WITH now AS (
+  SELECT (t.day-1)::bigint*86400 + t.hour*3600 + t.minute*60 + t.second AS s
+  FROM campaign_time t WHERE t.campaign_id = $1
+)
+UPDATE player_characters p
+SET stats = CASE WHEN p.stats#>'{srd521_wish_stress,strained}' = 'true'::jsonb OR p.stats#>'{srd521_wish_stress,lost}' = 'true'::jsonb
+      THEN jsonb_set(p.stats, '{srd521_wish_stress,recovers_at}', '0') ELSE p.stats - 'srd521_wish_stress' END,
+    updated_at = clock_timestamp()
+FROM now
+WHERE p.campaign_id = $1 AND (p.stats#>>'{srd521_wish_stress,recovers_at}')::bigint BETWEEN 1 AND now.s
+`
+
 // ExpireTimedConditions ends the timed conditions the saved campaign clock has
-// passed. Every writer of that clock calls it in the same transaction.
+// passed, and the weakness that a Wish leaves. Every writer of that clock calls it in the
+// same transaction.
 func ExpireTimedConditions(ctx context.Context, database DBTX, campaignID uuid.UUID) error {
-	if _, err := database.Exec(ctx, expireTimedConditionsSQL, ToPgUUID(campaignID)); err != nil {
-		return err
+	for _, expire := range []string{expireTimedConditionsSQL, expireWishStressSQL} {
+		if _, err := database.Exec(ctx, expire, ToPgUUID(campaignID)); err != nil {
+			return err
+		}
 	}
 	if err := SettleRegeneration(ctx, database, campaignID); err != nil {
 		return err

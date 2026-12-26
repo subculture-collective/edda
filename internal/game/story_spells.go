@@ -378,6 +378,8 @@ type storyRuling struct {
 	Shape *shapeRuling `json:"shape,omitempty"`
 	// Servant is which creature a casting binds or copies, or what a servant is told.
 	Servant *servantRuling `json:"servant,omitempty"`
+	// Wish is what a wish's own question settled.
+	Wish *wishRuling `json:"wish,omitempty"`
 }
 
 // storyChoice is the choice a ruling is about: a free casting is a casting.
@@ -423,12 +425,15 @@ func readStoryRuling(stats []byte, location *uuid.UUID, spell srd521.StorySpell,
 	if spell.Serves {
 		fields = append(fields, "servant")
 	}
+	if spell.ID == srd521.WishSpell {
+		fields = append(fields, "wish")
+	}
 	if location == nil || json.Unmarshal(stats, &stored) != nil || !exactFields(stored[storyRulingKey], fields...) || json.Unmarshal(stored[storyRulingKey], &r) != nil {
 		return nil
 	}
 	if r.Profile != storyRulingProfile || r.Location != *location || r.Spell != spell.ID || r.Choice != storyChoice(choice) || r.Slot != storySlot(spell, slot) ||
 		r.What == "" || r.Room < 0 || r.Room > len(storyRooms(stats)) || r.Possible && (spell.Tells != "") != (r.Tells != "") || spell.Ward && !r.Ward.valid(spell, r.Choice, max(spell.Level, slot)) ||
-		spell.Shape && (r.Shape == nil || len(r.Shape.Ones) == 0) || spell.Serves && r.Servant == nil {
+		spell.Shape && (r.Shape == nil || len(r.Shape.Ones) == 0) || spell.Serves && r.Servant == nil || spell.ID == srd521.WishSpell && !r.Wish.valid(r.Choice, r.Possible) {
 		return nil
 	}
 	return &r
@@ -508,6 +513,9 @@ func (b *sceneBuilder) story(s SceneSubject) (*SceneForm, error) {
 	}
 	if spell.Tells != "" {
 		form.Fields = append(form.Fields, tells)
+	}
+	if spell.ID == srd521.WishSpell {
+		form.Fields = append(form.Fields, wishField(choice, now))
 	}
 	if spell.Room {
 		form.Fields = slices.Insert(form.Fields, 0, room)
@@ -594,6 +602,12 @@ func (b *sceneBuilder) story(s SceneSubject) (*SceneForm, error) {
 				return nil, err
 			}
 			r.Clone = &cloneRuling{Of: of}
+		}
+		if spell.ID == srd521.WishSpell {
+			var err error
+			if r.Wish, err = wishAnswers(choice, v); err != nil {
+				return nil, err
+			}
 		}
 		return r, nil
 	})
@@ -771,7 +785,7 @@ func (p *StoryPlan) rules(choice string, slot int, metamagic *CohortMetamagic) s
 		out += " It lasts until dispelled."
 	}
 	if p.Ruling != nil && p.Ruling.Possible {
-		out += " You said: “" + p.Ruling.What + "”."
+		out += " You said: “" + p.Ruling.What + "”." + p.wishNote()
 	}
 	return out + p.Load.rules() + p.journey() + p.Astral.rules() + p.dreamRules() + p.wardRules() + p.wallRules() + p.barrierRules() + p.cloneRules(choice) + p.servantRules(choice)
 }

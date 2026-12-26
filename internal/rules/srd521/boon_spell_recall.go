@@ -43,7 +43,7 @@ func SpellRecallApplies(sheet *CharacterSheet, slot int) bool {
 // when the die shows its level. Any other cast is left as it was. The caller
 // saves the build in the same transaction as the cast.
 func RecallSpellSlot(b *Build, sheet *CharacterSheet, r *CohortCastReceipt, dice Dice) error {
-	if r == nil || !isInitiateCaster(b) || !SpellRecallApplies(sheet, r.SlotLevel) || r.SlotsAfter != r.SlotsBefore-1 {
+	if r == nil || r.Wish || !isInitiateCaster(b) || !SpellRecallApplies(sheet, r.SlotLevel) || r.SlotsAfter != r.SlotsBefore-1 {
 		return nil
 	}
 	_, total, err := RollCohortDice(1, SpellRecallDie, dice)

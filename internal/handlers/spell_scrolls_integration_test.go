@@ -173,7 +173,14 @@ func (s sceneTable) resources() string {
 // caster, who doesn't have the spell, must stay readable with what it saved.
 func (s sceneTable) tryScroll(p *game.ActionPreview, scroll uuid.UUID) {
 	s.t.Helper()
-	s.exec(`CREATE OR REPLACE FUNCTION undo_cast() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'undone: % left. %', (SELECT quantity FROM items WHERE id='` + scroll.String() + `'), NEW.llm_response USING DETAIL=(SELECT to_jsonb(c) FROM player_characters c WHERE c.id='` + s.actor.String() + `')::text; END; $$`)
+	s.try(p, `(SELECT quantity FROM items WHERE id='`+scroll.String()+`')`)
+}
+
+// try confirms a casting on its first target, then rolls it back, and returns what it
+// said. left is SQL for how many of what pays for it are left, which must be none.
+func (s sceneTable) try(p *game.ActionPreview, left string) string {
+	s.t.Helper()
+	s.exec(`CREATE OR REPLACE FUNCTION undo_cast() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'undone: % left. %', ` + left + `, NEW.llm_response USING DETAIL=(SELECT to_jsonb(c) FROM player_characters c WHERE c.id='` + s.actor.String() + `')::text; END; $$`)
 	s.exec(`CREATE OR REPLACE TRIGGER undo_cast BEFORE INSERT ON session_logs FOR EACH ROW EXECUTE FUNCTION undo_cast()`)
 	defer s.exec(`DROP TRIGGER undo_cast ON session_logs`)
 	request := s.request(p, uuid.Nil)
@@ -191,7 +198,7 @@ func (s sceneTable) tryScroll(p *game.ActionPreview, scroll uuid.UUID) {
 	var undone *pgconn.PgError
 	if !errors.As(err, &undone) || !strings.Contains(undone.Message, "undone: 0 left") || strings.Contains(undone.Message, "consumed") {
 		s.t.Errorf("%s: %v", p.Intent.EntryID, err)
-		return
+		return ""
 	}
 	var saved struct {
 		Stats                 json.RawMessage
@@ -202,6 +209,7 @@ func (s sceneTable) tryScroll(p *game.ActionPreview, scroll uuid.UUID) {
 	if _, err := srd521.Project(saved.Stats, saved.Level, saved.HP, saved.MaxHP, saved.Experience); err != nil {
 		s.t.Errorf("%s leaves an unreadable character: %v", p.Intent.EntryID, err)
 	}
+	return undone.Message
 }
 
 // A scroll above the caster's own spell level needs a check with their

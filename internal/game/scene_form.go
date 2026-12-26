@@ -536,7 +536,7 @@ func (b *sceneBuilder) form(s SceneSubject, feet int) (*SceneForm, error) {
 		}
 		return b.marking()
 	}
-	if spell.ID == srd521.DisintegrateSpell || srd521.ResizesObject(s.Choice) {
+	if _, asks := srd521.AskedSpellByID(spell.ID, s.Choice); asks && spell.ID == srd521.WishSpell || spell.ID == srd521.DisintegrateSpell || srd521.ResizesObject(s.Choice) {
 		return b.story(s)
 	}
 	if spell.ID == srd521.SecretChestSpell {

@@ -45,10 +45,14 @@ func confirmLight(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 	var receipt *srd521.LightReceipt
 	var err error
 	if prepared.Scroll != nil {
-		// A cantrip's scroll needs no check, so the reading always casts it.
-		read, readErr := readCastScroll(ctx, tx, campaign, pc, sheet, encounter, prepared.Scroll, dice)
+		srd521.BindWizardCasting(&envelope.Build, sheet)
+		read, readErr := readItemCasting(ctx, tx, campaign, pc, &envelope.Build, sheet, encounter, prepared.Scroll, dice)
 		if readErr != nil {
 			return nil, readErr
+		}
+		// A cantrip's scroll needs no check. A scroll of Wish does.
+		if read != nil && !read.Cast {
+			return &srd521.LightReceipt{RulesVersion: "srd-5.2.1", Kind: srd521.SpellCast, Item: object.Name, Time: prepared.Clock, Scroll: read, Reason: srd521.FailedScrollCast(&envelope.Build, sheet, srd521.LightSpell, read, prepared.Clock).Reason, SourceIDs: read.SourceIDs}, nil
 		}
 		// A character with no spells of its own saves its cast entitlement, which
 		// holds the Light.

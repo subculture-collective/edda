@@ -35,10 +35,8 @@ func TestItemSpellOffersThePrintedOptions(t *testing.T) {
 			t.Errorf("%s needs a choice and offers none", spell.ID)
 		}
 	}
-	for _, id := range []string{"wish", "no-such-spell"} {
-		if _, ok := ItemSpell(id, 1); ok {
-			t.Errorf("an item casts %s", id)
-		}
+	if _, ok := ItemSpell("no-such-spell", 1); ok {
+		t.Error("an item casts an unknown spell")
 	}
 }
 

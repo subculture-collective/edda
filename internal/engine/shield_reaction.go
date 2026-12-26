@@ -90,13 +90,13 @@ func confirmShield(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 	undoProne(encounter, hit.Attack)
 	encounter.Reaction.Pending = nil
 	outcome := fmt.Sprintf("Armor Class %d to %d until the start of your next turn", shield.ArmorClassBefore, shield.ArmorClassAfter)
-	text := fmt.Sprintf("Shield (%s, Reaction):%s %s.", with, scrollChecked(r.Scroll), outcome)
+	text := fmt.Sprintf("Shield (%s, Reaction):%s %s.", with, reactionNote(r), outcome)
 	if shield.OutcomeBefore != shield.OutcomeAfter {
 		text += " The attack misses."
 	} else {
 		text += " The attack still hits."
 	}
-	r.Reason = fmt.Sprintf("Shield (Reaction; one %s).%s", with, scrollChecked(r.Scroll))
+	r.Reason = fmt.Sprintf("Shield (Reaction; one %s).%s", with, reactionNote(r))
 	r.Results = append(r.Results, srd521.CohortResult{TargetID: pc.ID.String(), Target: pc.Name, Outcome: outcome})
 	return r, text, &npcResume{attack: hit.Attack, index: hit.Index}, nil
 }

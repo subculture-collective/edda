@@ -170,7 +170,7 @@ func prepareRaising(ctx context.Context, database statedb.DBTX, campaign domain.
 		kind := srd521.UndeadKind(plan.Choice)
 		count = srd521.CreateUndeadCount(kind, slot)
 		switch {
-		case !srd521.Night(now):
+		case !srd521.Night(now) && !plan.Spell.Wished:
 			return "Create Undead can be cast only at night, from 18:00 to 06:00.", nil
 		case count == 0:
 			return fmt.Sprintf("A %s takes a level %d slot.", titled(kind), map[bool]int{true: 9, false: 8}[kind == srd521.FoeMummy]), nil

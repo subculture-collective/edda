@@ -472,6 +472,9 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 		sheet.HP = derived(term("Current hit points", hp, "character/hit-points"))
 	}
 	applyAbilityReductions(sheet, weakened)
+	if err := applyWishStress(sheet, stats); err != nil {
+		return nil, err
+	}
 	sheet.buildConstitution, sheet.itemHitPoints = sheet.Abilities["constitution"].Score, itemHP
 	applyStudied(sheet, studied)
 	derivedResistances := sheet.Resistances

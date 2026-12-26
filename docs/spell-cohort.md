@@ -515,19 +515,7 @@ fixture casts them. Source: SRD 5.2.1 PDF pp. 112-175, adapted.
 | Create Food and Water (#933) | Magic action, 30 feet, level 3. Needs the GM's `srd521_placement` ruling (visible, unoccupied, at most 30 feet). The receipt states 45 pounds of food, 30 gallons of water, spoilage after 24 hours and no sale value. Edda tracks neither food nor water, so nothing is saved. |
 | Purify Food and Drink (#914) | Magic action or Ritual, 10 feet. Reads the GM's `srd521_provisions` ruling: a Sphere of exactly 5 feet within 10 feet and one to twenty entries (`kind`, `taint`, `magical`). Poison and rot leave nonmagical entries and the ruling is rewritten clean; magical entries and creatures are untouched. |
 
-**Not taken: Wish (#583).** Geas (#945) is listed with the later items below.
-Wish duplicating
-a spell needs the duplicated spell's own resolver run with its casting
-requirements waived, which the shared cast path (slot, components, ritual and
-concentration all keyed on the one spell entry) cannot do without a rewrite.
-
-**Wish stress (#591), rules only.** `wish_stress.go` holds the printed numbers
-for the stress of any Wish use that does not duplicate a spell: 2d4 days of
-Strength 3, a 33 percent chance of losing Wish for good (a d100, 33 or less),
-1d10 Necrotic per level of each spell cast until a Long Rest, and 2 days off the
-time left for each day of light rest. It takes injectable dice and a cast
-identity and changes nothing. **No player action calls it**: Edda resolves no
-Wish use yet, so nothing causes the stress.
+Geas (#945) is listed with the later items below, and [Wish](#wish) has a section of its own.
 
 **Warding Bond (#931).** The bond already ended at 0 Hit Points and on a
 dismissal or recast. It also ends for good, in the same transaction as the next
@@ -2395,6 +2383,54 @@ Limits:
 Tests: `astral_projection_test.go` in `internal/rules/srd521` and
 `astral_projection_integration_test.go`.
 
+### Wish
+
+Wish duplicates another spell or does something greater, which puts its caster under stress
+([for players](srd-5.2.1-story-turns.md#a-wish)). Source: SRD 5.2.1 PDF p. 175. Items:
+#583–#586, #590 and #591. Code: `wish.go` in `internal/rules/srd521`, `internal/game` and
+`internal/engine`, and `wish_stress.go` in `internal/rules/srd521`.
+
+| Use | What it does | Asks the storyteller |
+|---|---|---|
+| Duplicate a spell | casts any spell of level 8 or lower without its components, casting time or other requirements | what the spell itself asks |
+| `object` | makes one nonmagical object worth up to 25,000 GP | whether it can be, what appears, and its name on the equipment list if the caster can carry it |
+| `health` | the caster and up to 20 creatures in sight regain all Hit Points, and everything that Greater Restoration ends on them is over | |
+| `resistance-<type>` | up to 10 creatures in sight have Resistance to one damage type for good | |
+| `reality` | anything else that the player words | whether it can be, how it turns out, and what happens |
+| `rest-day` | not a casting: a day of rest that takes 2 days off the lowered Strength | |
+
+- **A duplicate is cast like a spell from an item.** The action names the spell in `entry_id`
+  and the Wish in `item_id`: `game.WishSource` for the caster's own, or the ID of the Spell
+  Scroll of Wish. It costs an action and the level 9 slot or the scroll, uses the caster's
+  save DC and attack bonus, and counts as a level 9 spell where that matters. The spell
+  itself is cast at its own level.
+- **Which spells.** `WishDuplicates` leaves out the spells that Edda casts only as an answer
+  to something: Reaction spells, the ones cast right after a hit, and True Strike.
+  `GET /character/wish-spells` lists the rest with their options.
+- **A wish that asks** works like the other story spells. The player learns how a `reality`
+  wish turns out only from the cast.
+- **An object** with the name of equipment gets that record, and a spell component keeps its
+  worth. Everything else is an ordinary story object. A magic item is refused.
+- **The stress** follows every use but a duplicate. `srd521_wish_stress` on the caster holds
+  it:
+  - Strength is at most 3 for 2d4 days.
+  - A d100 of 33 or less takes Wish away for good.
+  - Until the next Long Rest each spell of level 1 or higher deals its caster 1d10 Necrotic
+    damage per level, which nothing reduces. A duplicate counts as level 9.
+
+Limits:
+
+- Spell Immunity, Sudden Learning and Roll Redo aren't played yet (#587–#589).
+- A duplicate can't be cast at a higher level than its own or changed with Metamagic.
+- A spell that Edda plays only outside fights can't be wished for in one.
+- A duplicated Instant Summons still needs the sapphire, because the spell stays in it.
+- In a fight `health` and `resistance` reach only the caster and their allies.
+- `health` doesn't free a creature that the caster's own spell charmed outside a fight.
+- A wish that fails still causes the stress.
+
+Tests: `wish_test.go` and `wish_stress_test.go` in `internal/rules/srd521`,
+`wish_integration_test.go` and `frontend/tests/WishSpells.test.tsx`.
+
 ### Polymorph
 
 Polymorph turns a creature into a Beast until the caster's Concentration ends, for up to an
@@ -2966,7 +3002,9 @@ Tests: `dispel_spells_integration_test.go`.
 
 The web action panel offers a spell option, slot level and targets. The TUI
 uses `/spell <spell>[:<option>] [slot=<level>]`, then the same with target
-numbers, then `/confirm-spell` or `/cancel-spell`.
+numbers, then `/confirm-spell` or `/cancel-spell`. For a [Wish](#wish) the panel also asks
+which spell it duplicates; the TUI takes `/spell wish:<spell>[:<option>]`, or
+`/spell scroll:<item ID>:<spell>[:<option>]` for a scroll of it.
 
 Tests: `spell_cohort_test.go`, `life_spells_test.go`, `area_spells_test.go`,
 `area_spells_wave2_test.go`, `combat/spell_effects_test.go`,

@@ -42,7 +42,7 @@ type spellConfirmedMsg struct {
 	err    error
 }
 
-const spellUsage = "Use /spell <spell>[:<option>] [slot=<level>] to list targets, then add their numbers. A scroll is /spell scroll:<item ID>[:<option>], with no slot, and a charged wand /spell item:<item ID>:<spell>[:<option>] [slot=<level>]. Careful Spell: append +careful-spell and use protect=1,2 to choose listed recipients. With active Sorcery Incarnate, append +careful-spell+heightened-spell to burning-hands and add heighten=N. Prefix one option with free- to request Arcane Apotheosis on your own turn. Heightened Hold: append +heightened-spell and use heighten=1. An Evoker may add sculpt=1,2 to protect listed creatures, and overchannel; then /confirm-spell or /cancel-spell."
+const spellUsage = "Use /spell <spell>[:<option>] [slot=<level>] to list targets, then add their numbers. A scroll is /spell scroll:<item ID>[:<option>], with no slot, and a charged wand /spell item:<item ID>:<spell>[:<option>] [slot=<level>]. A Wish duplicates a spell with /spell wish:<spell>[:<option>], or from its scroll with /spell scroll:<item ID>:<spell>[:<option>]. Careful Spell: append +careful-spell and use protect=1,2 to choose listed recipients. With active Sorcery Incarnate, append +careful-spell+heightened-spell to burning-hands and add heighten=N. Prefix one option with free- to request Arcane Apotheosis on your own turn. Heightened Hold: append +heightened-spell and use heighten=1. An Evoker may add sculpt=1,2 to protect listed creatures, and overchannel; then /confirm-spell or /cancel-spell."
 
 // updateSpell handles the spell cohort commands and their results. It reports
 // whether the message belonged to them.

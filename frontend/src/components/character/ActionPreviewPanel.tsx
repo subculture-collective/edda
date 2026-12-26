@@ -23,7 +23,7 @@ import { KnockOutChoice, knockOutOption } from './KnockOutChoice';
 import { CraftAssistantFields, CraftDayField } from './CraftFields';
 import { craftOptionLabel, isCraftWork, projectProgress } from '../../lib/crafting';
 import type { TurnResponse } from '../../api/types';
-import { getCampaignCharacterInventory, previewCharacterAction } from '../../api/characters';
+import { getCampaignCharacterInventory, getWishSpells, previewCharacterAction } from '../../api/characters';
 import type { ActionPreview, CharacterSheetProjection, Encounter, ItemResponse } from '../../api/types';
 import { equipmentChange, isHandItem, weaponSlug } from './handItems';
 
@@ -161,6 +161,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
   const [slotLevel, setSlotLevel] = useState('1');
   const [lightColor, setLightColor] = useState('white');
   const [spellChoice, setSpellChoice] = useState('');
+  const [wished, setWished] = useState('');
   const [coinEntry, setCoinEntry] = useState(emptyCoinEntry);
   const [quantity, setQuantity] = useState('1');
   const [load, setLoad] = useState(() => currentLoad(sheet.transports, initialSelection.split(':')[1] ?? ''));
@@ -299,6 +300,11 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
   // Detect Magic's Magic Initiate free use has no slot level to choose.
   // A spell cast from an item names both: "fireball@<item ID>". The item sets its level; a charged one can have several.
   const itemSpells = (inventory.data ?? []).filter(item => item.quantity > 0).flatMap(item => (item.spells ?? []).map(spell => ({ ...spell, id: `${spell.id}@${item.id}`, label: `${spell.label} from ${item.name}`, level: spell.slot_levels[0] ?? 0, slot_levels: spell.slot_levels.length > 1 ? spell.slot_levels : [] })));
+  // A Wish, the character's own or a scroll's, duplicates another spell or has a use of its own.
+  const wish = /^spell-cast:wish(?:@(.+))?$/.exec(selection);
+  const wishes = useQuery({ queryKey: ['campaign', campaignId, 'wish-spells', actorId, wish?.[1] ?? ''], queryFn: () => getWishSpells(campaignId, actorId, wish?.[1]), enabled: !!wish });
+  const wishSpells = (wish && wishes.data ? wishes.data.spells : []).map(spell => ({ ...spell, id: `${spell.id}@${wishes.data?.item_id}`, slot_levels: [] }));
+  const duplicate = wishSpells.find(spell => spell.id === wished)?.id;
   const costName = (resource: string) => {
     const [, charges, id] = /^item(-charge)?:(.+)$/.exec(resource) ?? [];
     return id ? `${inventory.data?.find(item => item.id === id)?.name ?? 'item'}${charges ? ' charges' : ''}` : resource;
@@ -307,7 +313,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
   const copyable = (inventory.data ?? []).filter(item => item.quantity > 0 && item.spellbook_copy);
   // A caster of a raising spell or of Animate Objects, or a character whose creatures obey it, commands them.
   const raisesUndead = (id: string) => !!spellEntry(id) || sheet.capabilities.some(c => c.id === `undead:${id}`);
-  const spellEntry = (id?: string) => sheet.spellcasting?.spells.find(spell => spell.id === id) ?? itemSpells.find(spell => spell.id === id);
+  const spellEntry = (id?: string) => sheet.spellcasting?.spells.find(spell => spell.id === id) ?? itemSpells.find(spell => spell.id === id) ?? wishSpells.find(spell => spell.id === id);
   // A spell with options names the chosen one in its entry; a required choice
   // defaults to the first. A slotless option spends no slot.
   const chosenOption = (id?: string) => {
@@ -332,7 +338,8 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
     const changed = !!restSpells?.length && [...restSpells].sort().join() !== [...prepared].sort().join();
     return `${base}${changed ? `+prepare=${restSpells.join(',')}` : ''}${cantripDrop && cantripAdd ? `+cantrip=${cantripDrop}>${cantripAdd}` : ''}${masteryDrop && masteryAdd ? `+mastery=${masteryDrop}>${masteryAdd}` : ''}${formDrop && formAdd ? `+form=${formDrop}>${formAdd}` : ''}${land ? `+land=${land}` : ''}`;
   };
-  const previewRequest = (value: string) => {
+  const previewRequest = (chosen: string) => {
+    const value = duplicate && chosen === selection ? `spell-cast:${duplicate}` : chosen;
     const [kind, name] = value.split(':');
     const spared = knockOut && mayKnockOut(value.split('@')[0], chosenOption(name)?.id) ? knockOutOption : '';
     if (kind === 'advance-level' && casterGroups.length && casterChoices) {
@@ -419,7 +426,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
   const recipients = result && picked.revision === result.expected_revision ? picked.ids : [];
   const economy = sheet.economy;
   const transports = sheet.transports;
-  const [selectedKind, selectedEntry = ''] = selection.split(':');
+  const [selectedKind, selectedEntry = ''] = (duplicate ? `spell-cast:${duplicate}` : selection).split(':');
   const crafting = sheet.crafting;
   const takesAssistants = selectedKind === 'craft-start' && !!crafting?.options.find(option => option.product === selection.slice('craft-start:'.length))?.assistants;
   const craftDayInvalid = isCraftWork(selectedKind) && craftDay !== null && !craftDayPattern.test(craftDay);
@@ -443,7 +450,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
     <h3 className="font-heading text-gold">Preview a character action</h3>
     <p className="text-sm text-pewter">Inspect an action without rolling dice or changing resources, time or history.</p>
     <label className="block text-sm">Character action
-      <select ref={selectRef} value={selection} disabled={preview.isPending || !!pending} onChange={event => { setChosenReaction(/^combat-(react:|deflect(:redirect)?$|cutting-words:|improve-fate:|familiar-ward$|hellish-rebuke:|hunters-defense$|stones-endurance$|storms-thunder$|shield:|counterspell:|decline-reaction$)/.test(event.target.value) ? trigger : undefined); setSelection(event.target.value); setStyle('keep'); setBurst(false); setKnockOut(false); setCasterPicks({}); setLesson(skilledLesson); setInitiatePicks({}); setAdditional(''); setSpellChoice(''); setProvidedPreview(undefined); setTarget(''); setCoinEntry(emptyCoinEntry()); setQuantity('1'); setHelpers([]); setRestSpells(null); setCantripDrop(''); setCantripAdd(''); setMemorizeOld(''); setMemorizeNew(''); setResilience(''); setCraftDay(null); setLoad(currentLoad(transports, event.target.value.split(':')[1] ?? '')); preview.reset(); confirmation.reset(); setCompleted(null); }} className="mt-2 block min-h-11 w-full max-w-full bg-midnight p-2 text-champagne">
+      <select ref={selectRef} value={selection} disabled={preview.isPending || !!pending} onChange={event => { setChosenReaction(/^combat-(react:|deflect(:redirect)?$|cutting-words:|improve-fate:|familiar-ward$|hellish-rebuke:|hunters-defense$|stones-endurance$|storms-thunder$|shield:|counterspell:|decline-reaction$)/.test(event.target.value) ? trigger : undefined); setSelection(event.target.value); setStyle('keep'); setBurst(false); setKnockOut(false); setCasterPicks({}); setLesson(skilledLesson); setInitiatePicks({}); setAdditional(''); setSpellChoice(''); setWished(''); setProvidedPreview(undefined); setTarget(''); setCoinEntry(emptyCoinEntry()); setQuantity('1'); setHelpers([]); setRestSpells(null); setCantripDrop(''); setCantripAdd(''); setMemorizeOld(''); setMemorizeNew(''); setResilience(''); setCraftDay(null); setLoad(currentLoad(transports, event.target.value.split(':')[1] ?? '')); preview.reset(); confirmation.reset(); setCompleted(null); }} className="mt-2 block min-h-11 w-full max-w-full bg-midnight p-2 text-champagne">
         <option value="">Choose an action</option>{providedPreview?.intent.kind === 'combat-start' && <option value={startSelection(providedPreview)}>Start the fight from the story</option>}
         {!!sheet.creation_choices?.length && <optgroup label={sheet.creation_choices.some(c => c.kind === 'rest-long') ? 'Feats and Human rest choices' : sheet.creation_choices.every(c => c.kind === 'select-feat') ? 'Feats (each grant taken once)' : sheet.creation_choices[0].kind === 'warlock-choice' ? 'Warlock invocations and spells' : 'Creation choices (taken once)'}>{sheet.creation_choices.map(choice => <option key={`${choice.kind}:${choice.entry_id}`} value={`${choice.kind}:${choice.entry_id}`}>{choice.label}</option>)}</optgroup>}
         {!!sheet.species_actions?.length && <optgroup label="Species traits">{sheet.species_actions.map(action => <option key={action.entry_id} value={`${action.kind}:${action.entry_id}`}>{action.label}</option>)}</optgroup>}
@@ -568,9 +575,11 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
     </fieldset>}
     {hasCapability('pact-of-the-chain') && /^(ability-check:|skill:|saving-throw:|save-damage-resolve$)/.test(selection) && <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={burst} disabled={!!pending || preview.isPending} onChange={event => { setBurst(event.target.checked); setProvidedPreview(undefined); preview.reset(); }} />Add Burst of Ingenuity (your Sphinx of Wonder, +2 to this roll)</label>}
     {selection === 'spell-cast:light' && <label className="block text-sm">Light color<select value={lightColor} disabled={!!pending || preview.isPending} onChange={event => { setLightColor(event.target.value); setProvidedPreview(undefined); setTarget(''); preview.reset(); }} className="block min-h-11 w-full bg-midnight p-2">{lightColors.map(color => <option key={color} value={color}>{color}</option>)}</select></label>}
+    {wishSpells.length > 0 && <label className="block text-sm">Spell to duplicate<select value={duplicate ?? ''} disabled={!!pending || preview.isPending} onChange={event => { setWished(event.target.value); setSpellChoice(''); setKnockOut(false); setProvidedPreview(undefined); setTarget(''); preview.reset(); }} className="block min-h-11 w-full bg-midnight p-2"><option value="">None: wish for something else</option>{wishSpells.map(spell => <option key={spell.id} value={spell.id}>{spell.label}</option>)}</select></label>}
+    {wish && wishes.isError && <p role="alert" className="text-ruby">Could not load the spells that Wish duplicates.</p>}
     {selectedKind === 'spell-cast' && !!spellEntry(selectedEntry)?.choices?.length && <label className="block text-sm">Spell option<select value={chosenOption(selectedEntry)?.id ?? ''} disabled={!!pending || preview.isPending} onChange={event => { setSpellChoice(event.target.value); setProvidedPreview(undefined); setTarget(''); preview.reset(); }} className="block min-h-11 w-full bg-midnight p-2">{!spellEntry(selectedEntry)?.choice_required && <option value="">Cast normally</option>}{spellEntry(selectedEntry)?.choices?.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}</select></label>}
-    {selection.startsWith('spell-cast:') && selection !== 'spell-cast:light' && slotLevels(selection.slice('spell-cast:'.length)).length > 0 && <label className="block text-sm">{selectedEntry.includes('@') ? 'Spell level' : 'Spell slot level'}<select value={slotFor(selection.slice('spell-cast:'.length))} disabled={!!pending || preview.isPending} onChange={event => { setSlotLevel(event.target.value); setTarget(''); preview.reset(); }} className="block min-h-11 w-full bg-midnight p-2">{slotLevels(selectedEntry).map((level, i) => <option key={level} value={level}>Level {level} ({!selectedEntry.includes('@') ? 'one slot' : i ? `${i} more charge${i > 1 ? 's' : ''}` : 'fewest charges'})</option>)}</select></label>}
-    {mayKnockOut(selection.split('@')[0], chosenOption(selectedEntry)?.id) && <KnockOutChoice checked={knockOut} disabled={!!pending || preview.isPending} onChange={checked => { setKnockOut(checked); setProvidedPreview(undefined); setTarget(''); preview.reset(); }} />}
+    {selectedKind === 'spell-cast' && selection !== 'spell-cast:light' && slotLevels(selectedEntry).length > 0 && <label className="block text-sm">{selectedEntry.includes('@') ? 'Spell level' : 'Spell slot level'}<select value={slotFor(selectedEntry)} disabled={!!pending || preview.isPending} onChange={event => { setSlotLevel(event.target.value); setTarget(''); preview.reset(); }} className="block min-h-11 w-full bg-midnight p-2">{slotLevels(selectedEntry).map((level, i) => <option key={level} value={level}>Level {level} ({!selectedEntry.includes('@') ? 'one slot' : i ? `${i} more charge${i > 1 ? 's' : ''}` : 'fewest charges'})</option>)}</select></label>}
+    {mayKnockOut((duplicate ? `spell-cast:${duplicate}` : selection).split('@')[0], chosenOption(selectedEntry)?.id) && <KnockOutChoice checked={knockOut} disabled={!!pending || preview.isPending} onChange={checked => { setKnockOut(checked); setProvidedPreview(undefined); setTarget(''); preview.reset(); }} />}
     {transports && isLoadAction(selectedKind) && <LoadFields kind={selectedKind as 'animal-load' | 'vehicle-hitch'} carrierId={selectedEntry} transports={transports} selection={load} disabled={!!pending || preview.isPending} onChange={next => changeCoinInput(() => setLoad(next))} />}
     {takesAssistants && !!crafting?.assistants?.length && <CraftAssistantFields assistants={crafting.assistants} selected={helpers} disabled={!!pending || preview.isPending} onChange={next => changeCoinInput(() => setHelpers(next))} />}
     {isCraftWork(selectedKind) && <CraftDayField day={craftDay ?? String(crafting?.day ?? '')} disabled={!!pending || preview.isPending} onChange={next => changeCoinInput(() => setCraftDay(next))} />}

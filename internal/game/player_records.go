@@ -316,6 +316,14 @@ func applySavedEffects(ctx context.Context, database statedb.DBTX, pc statedb.Pl
 	if err := projectGlibnessChoices(ctx, database, campaignID, pc.Stats, now, sheet); err != nil {
 		return err
 	}
+	stress, err := srd521.DecodeWishStress(pc.Stats)
+	if err != nil {
+		return err
+	}
+	if stress != nil {
+		srd521.AddWishRest(sheet, stress)
+		sheet.Capabilities = append(sheet.Capabilities, srd521.Capability{ID: "wish-stress", Label: stress.Text(now), SourceID: srd521.SourceID(srd521.WishSpell)})
+	}
 	srd521.DropEmptyFollowUps(sheet)
 	if err := ProjectScryingOrb(ctx, database, campaignID, actor, sheet, now); err != nil {
 		return err

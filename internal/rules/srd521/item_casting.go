@@ -47,6 +47,10 @@ type ItemCasting struct {
 	// Contingent marks the spell that a Contingency held: its caster cast it
 	// earlier, and it takes effect now, even on a caster with 0 Hit Points.
 	Contingent bool
+	// Wish marks a spell that a Wish duplicates (wish.go). PaidSlot is the caster's own
+	// spell slot that pays for it, or 0 when an item does.
+	Wish     bool
+	PaidSlot int
 }
 
 // ScrollCasting is a Spell Scroll's casting: the printed table's values, or its
@@ -56,9 +60,14 @@ func ScrollCasting(req ScrollRequest) *ItemCasting {
 }
 
 // Supplied is the spell with only the components the item's casting still needs.
-// A scroll waives the Material ones; a spell from any other item needs none.
+// A scroll waives the Material ones; a spell from any other item needs none. A Wish
+// takes its own action and spoken word, whatever it duplicates.
 func (c *ItemCasting) Supplied(spell CohortSpell) CohortSpell {
 	spell.MaterialText, spell.Costly = "", false
+	if c.Wish {
+		spell.Casting, spell.Somatic, spell.NoVerbal, spell.Wished = CastingAction, false, false, true
+		return spell
+	}
 	if !c.Scroll {
 		spell.Somatic, spell.NoVerbal = false, true
 	}
@@ -85,7 +94,7 @@ func BindItemCasting(b *Build, sheet *CharacterSheet, entry string, item *ItemCa
 			item = liveItemCasting(b, spell.ID)
 		}
 	}
-	if item != nil && !item.Scroll && !item.Later {
+	if item != nil && !item.Scroll && !item.Later && !item.Wish {
 		// Of several spellcasting abilities the user chooses one for the item: the
 		// one with the highest modifier.
 		for _, g := range spellGrants(b, CasterClassLevel(sheet)) {
@@ -383,6 +392,10 @@ func FailedScrollCast(b *Build, sheet *CharacterSheet, entry string, scroll *Scr
 // costLine tells the receipt how the item paid for the casting.
 func (c *ItemCasting) costLine() string {
 	switch {
+	case c.Wish && c.PaidSlot > 0:
+		return fmt.Sprintf("; a Wish duplicates it, one level %d slot, no component of its own", c.PaidSlot)
+	case c.Wish:
+		return "; a Wish duplicates it, no component of its own"
 	case c.Contingent:
 		return fmt.Sprintf("; your Contingency held it, cast with a level %d slot", c.Level)
 	case IsItemPower(c.Spell):

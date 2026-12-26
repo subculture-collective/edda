@@ -257,9 +257,9 @@ func (e *emanationRun) confirmCounterspell(ctx context.Context, pc domain.Player
 	if spell.Countered {
 		outcome = "the spell dissipates with no effect"
 	}
-	r.Reason = fmt.Sprintf("Counterspell (Reaction; one %s).%s", with, scrollChecked(r.Scroll))
+	r.Reason = fmt.Sprintf("Counterspell (Reaction; one %s).%s", with, reactionNote(r))
 	r.Results = append(r.Results, srd521.CohortResult{TargetID: spell.CasterID, Target: spell.Caster, Outcome: outcome})
-	text := fmt.Sprintf("Counterspell (%s, Reaction):%s", with, scrollChecked(r.Scroll)) + spell.Note()
+	text := fmt.Sprintf("Counterspell (%s, Reaction):%s", with, reactionNote(r)) + spell.Note()
 	return r, text, &npcResume{cast: true}, nil
 }
 
@@ -287,9 +287,9 @@ func (e *emanationRun) confirmSpellShield(ctx context.Context, pc domain.PlayerC
 		return r, r.Reason + " Your Reaction is spent." + spell.Note(), &npcResume{cast: true}, nil
 	}
 	outcome := fmt.Sprintf("no damage from Magic Missile and +%d Armor Class until the start of your next turn", srd521.ShieldArmorBonus)
-	r.Reason = fmt.Sprintf("Shield (Reaction; one %s).%s", with, scrollChecked(r.Scroll))
+	r.Reason = fmt.Sprintf("Shield (Reaction; one %s).%s", with, reactionNote(r))
 	r.Results = append(r.Results, srd521.CohortResult{TargetID: pc.ID.String(), Target: pc.Name, Outcome: outcome})
-	return r, fmt.Sprintf("Shield (%s, Reaction):%s %s.", with, scrollChecked(r.Scroll), outcome) + spell.Note(), &npcResume{cast: true}, nil
+	return r, fmt.Sprintf("Shield (%s, Reaction):%s %s.", with, reactionNote(r), outcome) + spell.Note(), &npcResume{cast: true}, nil
 }
 
 // declineFoeSpell lets the pending foe spell take effect and resumes the

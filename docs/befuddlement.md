@@ -37,9 +37,9 @@ spells or take the Magic action.
   creature, such as a Geas.
 - **Heal** on the creature, along with the Hit Points it restores. Outside fights only,
   because in a fight Heal reaches only its caster.
+- **Instant Health** from a [Wish](spell-cohort.md#wish).
 
-Not played: Wish, which Edda doesn't have yet. Befuddlement leaves no ongoing spell, so
-Dispel Magic doesn't end it.
+Befuddlement leaves no ongoing spell, so Dispel Magic doesn't end it.
 
 Tests: `internal/rules/srd521/befuddlement_test.go` and
 `internal/handlers/befuddlement_integration_test.go`.

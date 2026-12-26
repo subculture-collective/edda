@@ -37,7 +37,7 @@ func TestSpellCohortProjection(t *testing.T) {
 		"no level 4":    {cohortStats(5, "[4,3,2,1,0,0,0,0,0]"), 5, 38, 38, 6500},
 		"short on XP":   {cohortStats(5, "[4,3,2,0,0,0,0,0,0]"), 5, 38, 38, 6499},
 		"not entitled":  {[]byte(strings.Replace(string(cohortStats(5, "[4,3,2,0,0,0,0,0,0]")), `"isolated_entitlement":true`, `"isolated_entitlement":false`, 1)), 5, 38, 38, 6500},
-		"unknown spell": {[]byte(strings.Replace(string(cohortStats(5, "[4,3,2,0,0,0,0,0,0]")), `"aid"`, `"wish"`, 1)), 5, 38, 38, 6500},
+		"unknown spell": {[]byte(strings.Replace(string(cohortStats(5, "[4,3,2,0,0,0,0,0,0]")), `"aid"`, `"no-such-spell"`, 1)), 5, 38, 38, 6500},
 	} {
 		if _, err := Project(bad.stats, bad.level, bad.hp, bad.max, bad.xp); err == nil {
 			t.Errorf("%s accepted", name)

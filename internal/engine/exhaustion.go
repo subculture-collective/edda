@@ -139,7 +139,7 @@ func recoverExhaustionOnRest(ctx context.Context, tx pgx.Tx, campaignID, actorID
 }
 
 // recoverRaiseDeadPenaltyOnRest ends a Prayer of Healing lockout and the strain of a
-// Resurrection, and takes one point from a revived character's Raise Dead penalty when
+// Resurrection and of a Wish, and takes one point from a revived character's Raise Dead penalty when
 // its own Long Rest completes, and removes it at 0. A Short Rest, a stopped rest and
 // another creature's rest change nothing.
 func recoverRaiseDeadPenaltyOnRest(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, effect *srd521.EffectReceipt) (*srd521.RaiseDeadChange, error) {
@@ -159,6 +159,9 @@ func recoverRaiseDeadPenaltyOnRest(ctx context.Context, tx pgx.Tx, campaignID, a
 	}
 	var stats []byte
 	if err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, actorID, campaignID).Scan(&stats); err != nil {
+		return nil, err
+	}
+	if err := recoverWishStress(ctx, tx, campaignID, actorID, stats); err != nil {
 		return nil, err
 	}
 	penalty, err := srd521.DecodeRaiseDeadPenalty(stats)
