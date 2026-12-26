@@ -375,10 +375,6 @@ func (e *Engine) RulingScene(ctx context.Context, campaign, owner, actor uuid.UU
 	}
 	actor = pc.ID
 	scene := &game.RulingScene{Actor: actor, Name: pc.Name, Location: pc.CurrentLocationID}
-	scene.DimensionDoor, err = game.ReadDoorScene(ctx, e.baseDB, c, pc)
-	if err != nil {
-		return nil, err
-	}
 	encounter, err := game.ReadEncounter(ctx, e.baseDB, campaign)
 	if err != nil {
 		return nil, err

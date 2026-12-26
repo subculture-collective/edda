@@ -305,20 +305,6 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 		if g.scene.SunburstOverlapRevision != "" {
 			text += fmt.Sprintf("Current known Darkness slot %d. /gm sunburst-overlap FEET declares actual center separation. ", g.scene.SunburstDarknessSlot)
 		}
-		if d := g.scene.DimensionDoor; d != nil {
-			if d.Revision != "" {
-				text += "Dimension Door: /gm dimension-door DESTINATION seen|visualized|mapped EAST,NORTH,UP free|resolve:none|resolve:partial:IDS|resolve:full:IDS [COMPANION START-E,N,U ARRIVAL END-E,N,U ARRIVAL-RULING], then /confirm-gm. "
-				for i, x := range d.Destinations {
-					text += fmt.Sprintf("Door point %d: %s. ", i+1, x.Name)
-				}
-				for i, x := range d.Companions {
-					text += fmt.Sprintf("Door companion %d: %s. ", i+1, x.Name)
-				}
-			}
-			for i, x := range d.Incoming {
-				text += fmt.Sprintf("Offer %d from %s to %s. Accepted: %t. /gm dimension-consent %d accept|decline then /confirm-gm. ", i+1, x.Label, x.Arrival, x.Willing, i+1)
-			}
-		}
 		if g.scene.IceRevision != "" {
 			text += fmt.Sprintf("Ice occupancy tracked: %t, currently on ice: %t. ", g.scene.IceTracked, g.scene.IceOccupied)
 		}
@@ -1259,55 +1245,6 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 			if text, ok := betweenRuling(&d, s.BetweenCreatures, fields[2:]); ok && d.Validate() == nil {
 				summary = text
 				g.pending = func() tea.Msg { return gmSavedMsg{service.DeclareCreatureBetween(ctx, campaign, owner, d)} }
-			}
-		case fields[1] == "dimension-door" && (len(fields) == 6 || len(fields) == 11) && s.Location != nil && s.DimensionDoor != nil && s.DimensionDoor.Revision != "":
-			svc, ok := service.(interface {
-				DeclareDimensionDoor(context.Context, uuid.UUID, uuid.UUID, srd521.DimensionDoorRuling) (uuid.UUID, error)
-			})
-			if !ok {
-				break
-			}
-			d := s.DimensionDoor
-			dest, ok := doorNumber(fields[2], len(d.Destinations))
-			offset := doorVector(fields[4])
-			free, fill, good := doorArrival(fields[5])
-			if !ok || offset == nil || !good {
-				break
-			}
-			offer := srd521.DimensionDoorRuling{Actor: s.Actor, Origin: *s.Location, Arrival: d.Destinations[dest].ID, Revision: d.Revision, Mode: fields[3], Offset: offset, Free: free, Fill: fill}
-			if len(fields) == 11 {
-				member, ok := doorNumber(fields[6], len(d.Companions))
-				there, valid := doorNumber(fields[8], len(d.Destinations))
-				free, fill, good := doorArrival(fields[10])
-				if !ok || !valid || !good {
-					break
-				}
-				offer.Companion = &srd521.DimensionDoorCompanion{Actor: d.Companions[member].ID, Arrival: d.Destinations[there].ID, FromCaster: doorVector(fields[7]), FromArrival: doorVector(fields[9]), Free: free, Fill: fill}
-			}
-			if !offer.Valid() {
-				break
-			}
-			summary = fmt.Sprintf("Record independently surveyed point %s at %v (east, north, up feet). A proposed companion must accept independently before casting.", d.Destinations[dest].Name, *offset)
-			g.pending = func() tea.Msg {
-				_, err := svc.DeclareDimensionDoor(ctx, campaign, owner, offer)
-				return gmSavedMsg{err}
-			}
-		case fields[1] == "dimension-consent" && len(fields) == 4 && s.DimensionDoor != nil:
-			svc, ok := service.(interface {
-				ConsentDimensionDoor(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID, bool) error
-			})
-			if !ok {
-				break
-			}
-			index, ok := doorNumber(fields[2], len(s.DimensionDoor.Incoming))
-			if !ok || fields[3] != "accept" && fields[3] != "decline" {
-				break
-			}
-			x := s.DimensionDoor.Incoming[index]
-			willing := fields[3] == "accept"
-			summary = fmt.Sprintf("As %s, %s %s's exact offer to arrive at %s.", s.Name, fields[3], x.Label, x.Arrival)
-			g.pending = func() tea.Msg {
-				return gmSavedMsg{svc.ConsentDimensionDoor(ctx, campaign, owner, s.Actor, x.Caster, x.ID, willing)}
 			}
 		case fields[1] == "ice" && len(fields) == 4 && s.Location != nil && s.IceRevision != "":
 			movement, ok := service.(interface {

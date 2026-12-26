@@ -103,10 +103,9 @@ func stagedSpells() map[string]spellStage {
 			f.must(f.featureEngine().SetMajorImageRuling(f.t.Context(), f.campaign, testUserID, f.actor, f.stageImage("")))
 		}},
 		srd521.DimensionDoorSpell: {"dimension-door", 4, func(f *featureTable) {
-			_, pc, err := game.ReadActionSnapshot(f.t.Context(), testPool, f.campaign, f.actor, testUserID, false)
-			f.must(err)
-			_, err = f.featureEngine().DeclareDimensionDoor(f.t.Context(), f.campaign, testUserID, srd521.DimensionDoorRuling{Actor: f.actor, Origin: f.location(), Arrival: f.place("Mapped point", "room"), Revision: game.DoorPose(pc), Mode: "mapped", Offset: &srd521.DoorVector{0, 0, -200}, Free: &yes})
-			f.must(err)
+			mill := f.place("The mill", "building")
+			s := sceneTable{ruledTable: ruledTable{f}}
+			f.must(s.answer(s.form(game.SceneSubject{Spell: srd521.DimensionDoorSpell, SlotLevel: 4}), game.SceneAnswers{"to": {mill.String()}, "what": {"The loft"}, "possible": {"yes"}, "blocked": {"no"}}))
 		}},
 		srd521.SeemingSpell: {"seeming", 5, func(f *featureTable) {
 			d := disguise

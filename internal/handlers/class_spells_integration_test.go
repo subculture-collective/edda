@@ -249,7 +249,7 @@ func TestIntegrationSpellsConfirmForNewlyAllowedClasses(t *testing.T) {
 			return r.After != nil && p.Available
 		}},
 		{srd521.DimensionDoorSpell, "warlock", 7, "", 4, ruled(srd521.DimensionDoorSpell), false, nil, func(f table, _ srd521.CohortCastReceipt) bool {
-			return f.number(`SELECT count(*) FROM player_characters p JOIN locations l ON l.id=p.current_location_id WHERE p.id=$1 AND l.name='Mapped point'`, f.actor) == 1
+			return f.number(`SELECT count(*) FROM player_characters p JOIN locations l ON l.id=p.current_location_id WHERE p.id=$1 AND l.name='The mill'`, f.actor) == 1
 		}},
 		{srd521.SeemingSpell, "bard", 9, "", 5, ruled(srd521.SeemingSpell), false, nil, nil},
 		{srd521.TeleportCircleSpell, "warlock", 9, "", 5, costly(srd521.TeleportCircleSpell, srd521.TeleportCircleInk, 50), false, nil, nil},

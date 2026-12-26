@@ -20,9 +20,10 @@ const (
 	// RecallKey holds the sanctuary a character prepared for Word of Recall.
 	RecallKey = "srd521_recall_sanctuary"
 
-	travelKey     = "srd521_travel_ruling"
+	TravelKey     = "srd521_travel_ruling"
 	travelProfile = "travel-spell-v1"
 	strideKey     = "srd521_tree_stride"
+	doorKey       = "srd521_dimension_door"
 
 	// travelOther is the option for a destination that isn't in the list.
 	travelOther = "other"
@@ -66,6 +67,8 @@ type TripPlan struct {
 	Stay []string
 	// Fight says the caster leaves a fight.
 	Fight bool
+	// Here says that the trip ends in the place where it starts.
+	Here bool
 	// Attune is the forked rod this casting attunes to the plane it goes to.
 	Attune uuid.UUID
 	// Steps is how many feet of movement the way takes in a fight.
@@ -150,6 +153,8 @@ type travelRuling struct {
 	// takes to go through one in a fight.
 	Wide  int `json:"wide,omitempty"`
 	Steps int `json:"steps,omitempty"`
+	// Blocked says that a spot where somebody would arrive is taken.
+	Blocked bool `json:"blocked,omitempty"`
 	// Creature is the one a Gate brings, when the story has it on record, and Block and
 	// Version its stat block when it is new. It comes out Far feet from the caster.
 	Creature uuid.UUID `json:"creature_id,omitzero"`
@@ -164,7 +169,7 @@ func (b *sceneBuilder) readTravelRuling(stats []byte, spell srd521.StorySpell, c
 	var stored map[string]json.RawMessage
 	var r travelRuling
 	if json.Unmarshal(stats, &stored) != nil ||
-		!exactFieldsWith(stored[travelKey], []string{"profile", "location_id", "fight_id", "spell", "choice", "who", "near", "to_id", "what", "thing", "possible", "why", "familiar", "place", "sees", "plane", "similar"}, "wide", "steps", "creature_id", "stat_block", "version", "distance_feet") || json.Unmarshal(stored[travelKey], &r) != nil {
+		!exactFieldsWith(stored[TravelKey], []string{"profile", "location_id", "fight_id", "spell", "choice", "who", "near", "to_id", "what", "thing", "possible", "why", "familiar", "place", "sees", "plane", "similar"}, "wide", "steps", "blocked", "creature_id", "stat_block", "version", "distance_feet") || json.Unmarshal(stored[TravelKey], &r) != nil {
 		return nil
 	}
 	if r.Profile != travelProfile || r.Location != *b.pc.CurrentLocationID || r.Fight != b.fightID() || r.Spell != spell.ID || r.Choice != choice || trip.Company > 0 && len(r.Who) > trip.Company || (trip.Thing() != "") != (r.Thing != "") {
@@ -176,7 +181,7 @@ func (b *sceneBuilder) readTravelRuling(stats []byte, spell srd521.StorySpell, c
 	if !r.Possible || !trip.Chosen {
 		return &r
 	}
-	if _, ok := srd521.FamiliarityByID(r.Familiar); trip.Familiar && !ok || r.To == uuid.Nil && (r.What == "" || !trip.Object && (r.Place == "" || r.Sees == "") || trip.Planes && r.Plane == "") {
+	if _, ok := srd521.FamiliarityByID(r.Familiar); trip.Familiar && !ok || trip.Exact && r.What == "" || r.To == uuid.Nil && (r.What == "" || !trip.Object && (r.Place == "" || r.Sees == "") || trip.Planes && r.Plane == "") {
 		return nil
 	}
 	return &r
@@ -345,6 +350,15 @@ func (b *sceneBuilder) trip(s SceneSubject) (*SceneForm, error) {
 	if r := read(b.pc.Stats); r != nil {
 		now, settled = *r, true
 	}
+	// A Dimension Door inside a fight also needs the distances from where it ends.
+	measured := func(stats []byte) bool {
+		r := read(stats)
+		if r == nil || !trip.Exact || !b.fighting() || !r.Possible || r.To != here.ID {
+			return r != nil
+		}
+		end, _ := readLanding(stats, b.pc.CurrentLocationID, doorKey, srd521.DimensionDoorRange)
+		return end.FeetFrom(b.enc) != nil
+	}
 	form := &SceneForm{Title: "Where " + spell.Label + " goes", Help: storyEffect(spell, choice, spell.Level, "your character")}
 	text := func(id, label, value string, most int) SceneField {
 		f := SceneField{ID: id, Label: label, Kind: SceneText, Max: most}
@@ -392,6 +406,9 @@ func (b *sceneBuilder) trip(s SceneSubject) (*SceneForm, error) {
 		for _, o := range places {
 			names[uuid.MustParse(o.ID)] = o.Label
 		}
+		if trip.Exact {
+			places = append([]SceneOption{{ID: here.ID.String(), Label: "Another spot in this place"}}, places...)
+		}
 		to := SceneField{ID: "to", Label: "Where to", Kind: SceneOne, Options: append(places, SceneOption{ID: travelOther, Label: "Another place"})}
 		if settled && now.To != uuid.Nil {
 			to.Value = []string{now.To.String()}
@@ -399,7 +416,9 @@ func (b *sceneBuilder) trip(s SceneSubject) (*SceneForm, error) {
 			to.Value = []string{travelOther}
 		}
 		what := text("what", "The place, in your own words", now.What, storyTextMax)
-		what.When = other
+		if what.When = other; trip.Exact {
+			what.Label, what.When = "The exact spot, in your own words: one you see, one you can picture, or a distance and a direction", nil
+		}
 		mine = append(mine, to, what)
 		form.Help += " Your character is at " + here.Name + ", on the " + here.Plane + "."
 		if trip.Planes {
@@ -424,7 +443,7 @@ func (b *sceneBuilder) trip(s SceneSubject) (*SceneForm, error) {
 			who.Label += fmt.Sprintf(", at most %d", trip.Company)
 		}
 		near := SceneField{ID: "near", Within: "who", Label: "Who of them is willing and close enough to come along", Kind: SceneMany, Value: ids(now.Near)}
-		if trip.Plane != "" {
+		if trip.Plane != "" || trip.Exact {
 			near.Label = fmt.Sprintf("Who of them is willing and within %d feet", trip.Feet)
 		} else if trip.Feet > 0 {
 			near.Label = fmt.Sprintf("Who of them is willing, in sight and within %d feet", trip.Feet)
@@ -452,6 +471,23 @@ func (b *sceneBuilder) trip(s SceneSubject) (*SceneForm, error) {
 		why := text("why", "What stands in the way", now.Why, storyTextMax)
 		why.When = &SceneWhen{Field: "possible", Option: no}
 		tellers = append(tellers, possible, why)
+	}
+	if trip.Exact {
+		// The player reads this form, so it doesn't say what the storyteller answered.
+		tellers = append(tellers, SceneField{ID: "blocked", When: &SceneWhen{Field: "possible", Option: yes}, Kind: SceneOne, Options: yesNo(),
+			Label: "Is a creature in that spot, or do objects fill it completely? For somebody who comes along, look at the space beside it too. The player isn't told"})
+		if b.fighting() {
+			for _, f := range b.landing(doorKey, srd521.DimensionDoorRange, "", "").Fields {
+				f.When, f.Optional = &SceneWhen{Field: "to", Option: here.ID.String()}, true
+				if slices.ContainsFunc(company, func(t Traveller) bool { return f.ID == landingFrom+t.ID.String() }) {
+					f.Label += ". Leave it out if they come along, or if the trip can't be made"
+				} else if f.Kind == SceneNumber {
+					f.Label += ". Leave it out only if the trip can't be made"
+				}
+				tellers = append(tellers, f)
+			}
+			form.Help += " Distances are in steps of 5 feet."
+		}
 	}
 	if trip.Familiar {
 		f := SceneField{ID: "familiar", When: &SceneWhen{Field: "possible", Option: yes}, Label: "How well the character knows it", Kind: SceneOne}
@@ -515,6 +551,9 @@ func (b *sceneBuilder) trip(s SceneSubject) (*SceneForm, error) {
 	}
 	form.Fields = slices.Concat(mine, tellers)
 	form.own = func(v SceneAnswers) error {
+		if trip.Company == 1 && len(v["who"]) > 1 {
+			return errors.New("Only one other can come along.")
+		}
 		if trip.Company > 0 && len(v["who"]) > trip.Company {
 			return fmt.Errorf("At most %d others can come along.", trip.Company)
 		}
@@ -523,7 +562,7 @@ func (b *sceneBuilder) trip(s SceneSubject) (*SceneForm, error) {
 		}
 		return nil
 	}
-	b.settle(form, travelKey, "", func(stats []byte) bool { return read(stats) == nil }, func(v SceneAnswers) (any, error) {
+	b.settle(form, TravelKey, "", func(stats []byte) bool { return read(stats) == nil }, func(v SceneAnswers) (any, error) {
 		if err := form.own(v); err != nil {
 			return nil, err
 		}
@@ -536,7 +575,7 @@ func (b *sceneBuilder) trip(s SceneSubject) (*SceneForm, error) {
 		if !r.Possible {
 			return r, nil
 		}
-		r.Place, r.Sees, r.Similar = v.one("place"), v.one("sees"), v.one("similar")
+		r.Place, r.Sees, r.Similar, r.Blocked = v.one("place"), v.one("sees"), v.one("similar"), v.one("blocked") == yes
 		if plane := v.one("plane"); plane != "" {
 			r.Plane = srd521.PlaneName(plane)
 		}
@@ -574,9 +613,22 @@ func (b *sceneBuilder) trip(s SceneSubject) (*SceneForm, error) {
 		if err != nil {
 			return nil, err
 		}
-		r := ruling.Facts[travelKey].(travelRuling)
+		r := ruling.Facts[TravelKey].(travelRuling)
+		if trip.Exact && b.fighting() && r.Possible && r.To == here.ID {
+			var beside []uuid.UUID
+			for _, t := range company {
+				if r.takes(t) {
+					beside = append(beside, t.ID)
+				}
+			}
+			if ruling.Facts[doorKey], err = b.landingFacts(v, beside); err != nil {
+				return nil, err
+			}
+		}
 		to := "“" + r.What + "”"
-		if name := names[r.To]; name != "" {
+		if name := names[r.To]; name != "" && trip.Exact {
+			to += ", at " + name
+		} else if name != "" {
 			to = name
 		}
 		with := []string{}
@@ -616,8 +668,13 @@ func (b *sceneBuilder) trip(s SceneSubject) (*SceneForm, error) {
 		}
 		return ruling, nil
 	}
-	form.Needed = !settled || !now.Possible
+	form.Needed = !measured(b.pc.Stats) || !now.Possible
 	return form, nil
+}
+
+// takes reports that a creature the player named goes along.
+func (r *travelRuling) takes(t Traveller) bool {
+	return slices.Contains(r.Who, t.ID) && (t.Ready || slices.Contains(r.Near, t.ID))
 }
 
 // arrival asks the storyteller where on its plane a trip that always goes to the same one
@@ -874,12 +931,14 @@ func prepareTrip(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 		return "The storyteller says that can't be done: " + sentence(r.Why), nil
 	}
 	p.Steps = r.Steps
+	if trip.Exact && r.To == here.ID {
+		p.Here, p.Fight = true, false
+	}
 	for _, t := range company {
 		switch {
-		case !slices.Contains(r.Who, t.ID):
-		case t.Ready || slices.Contains(r.Near, t.ID):
+		case r.takes(t):
 			p.Who = append(p.Who, t)
-		default:
+		case slices.Contains(r.Who, t.ID):
 			p.Stay = append(p.Stay, t.Name)
 		}
 	}
@@ -897,6 +956,11 @@ func prepareTrip(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 		}
 		if p.To == nil || !trip.Reaches(here.Plane, p.To.Plane) {
 			return "Say again where " + spell.Label + " goes: that place is out of its reach now.", nil
+		}
+	}
+	if p.Here && b.fighting() {
+		if plan.Story.Landing, _ = readLanding(pc.Stats, pc.CurrentLocationID, doorKey, srd521.DimensionDoorRange); plan.Story.Landing.FeetFrom(b.enc) == nil {
+			return "The storyteller has to say how far that spot is from each creature in the fight.", nil
 		}
 	}
 	if trip.Named {
@@ -1002,6 +1066,11 @@ func (p *TripPlan) rules() string {
 	}
 	if p.Named != nil {
 		out += " It opens beside “" + p.Ruling.What + "”."
+	} else if p.Trip.Exact && p.Ruling != nil && p.Ruling.What != "" {
+		if out += " It goes to “" + p.Ruling.What + "”"; !p.Here {
+			out += ", at " + p.toName()
+		}
+		out += "."
 	} else if to := p.toName(); to != "" {
 		out += " It goes to " + to + "."
 	}

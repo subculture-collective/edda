@@ -114,11 +114,11 @@ func SpentScene(spell, choice string) string {
 		return heldRulingKey
 	}
 	if spell == srd521.TeleportCircleSpell && srd521.StoryUse(choice) {
-		return travelKey
+		return TravelKey
 	}
 	if story, ok := srd521.StorySpellByID(spell); ok {
 		if _, travels := story.Trip(storyChoice(choice), 0); travels {
-			return travelKey
+			return TravelKey
 		}
 		switch {
 		case spell == srd521.EtherealnessSpell && choice == srd521.StoryEnd:
@@ -281,6 +281,9 @@ func feetField(id, label string, least, most, value int) SceneField {
 
 const teleportFeet = 30
 
+// landingFrom starts the question how far the space is from a creature.
+const landingFrom = "from:"
+
 // anywhereFeet leaves no creature out for its distance.
 const anywhereFeet = 1 << 20
 
@@ -311,8 +314,6 @@ func (b *sceneBuilder) landing(key string, most int, help, text string) *SceneFo
 	}
 	form := &SceneForm{Title: "Where the teleport ends", Help: help,
 		Fields: []SceneField{feetField(fieldDistance, "Distance to the space, in feet", 5, most, distance)}}
-	var others []uuid.UUID
-	names := map[uuid.UUID]string{}
 	if b.fighting() {
 		for _, a := range b.enc.Actors {
 			if a.Player || a.HP <= 0 {
@@ -326,8 +327,7 @@ func (b *sceneBuilder) landing(key string, most int, help, text string) *SceneFo
 					value = *now.Foe
 				}
 			}
-			others, names[a.ID] = append(others, a.ID), a.Name
-			f := feetField("from:"+a.ID.String(), "Distance from the space to "+a.Name+", in feet", 0, 1000, value)
+			f := feetField(landingFrom+a.ID.String(), "Distance from the space to "+a.Name+", in feet", 0, 1000, value)
 			form.Fields = append(form.Fields, f)
 		}
 		if between := b.wallsBefore(key); len(between) > 0 {
@@ -342,34 +342,46 @@ func (b *sceneBuilder) landing(key string, most int, help, text string) *SceneFo
 		t, ok := readLanding(stats, b.pc.CurrentLocationID, key, most)
 		return !ok || b.fighting() && t.FeetFrom(b.enc) == nil
 	}
-	return b.settle(form, key, text, open, func(v SceneAnswers) (any, error) {
-		feet := v.number(fieldDistance)
-		hidden, seen, occupied := false, true, false
-		f := teleportFacts{Profile: teleportProfile, Location: *b.pc.CurrentLocationID, Hidden: &hidden, Distance: &feet, Seen: &seen, Occupied: &occupied}
-		if feet%5 != 0 {
-			return nil, errors.New("Give the distance in steps of 5 feet.")
+	return b.settle(form, key, text, open, func(v SceneAnswers) (any, error) { return b.landingFacts(v, nil) })
+}
+
+// landingFacts reads the answers of a landing form. In a fight, those beside the caster
+// arrive with them.
+func (b *sceneBuilder) landingFacts(v SceneAnswers, beside []uuid.UUID) (any, error) {
+	feet := v.number(fieldDistance)
+	hidden, seen, occupied := false, true, false
+	f := teleportFacts{Profile: teleportProfile, Location: *b.pc.CurrentLocationID, Hidden: &hidden, Distance: &feet, Seen: &seen, Occupied: &occupied}
+	if feet%5 != 0 {
+		return nil, errors.New("Give the distance in steps of 5 feet.")
+	}
+	if !b.fighting() {
+		return f, nil
+	}
+	f.Pose, f.Crosses, f.From = ScenePose(b.pc.CurrentLocationID, b.enc), v.ids("crosses"), map[uuid.UUID]int{}
+	focus := b.enc.FocusFoe()
+	for _, a := range b.enc.Actors {
+		if a.Player || a.HP <= 0 {
+			continue
 		}
-		if b.fighting() {
-			f.Pose, f.Crosses = ScenePose(b.pc.CurrentLocationID, b.enc), v.ids("crosses")
-		}
-		for _, id := range others {
-			d := v.number("from:" + id.String())
+		d := touchFeet
+		if !slices.Contains(beside, a.ID) {
+			if feet == 0 || len(v[landingFrom+a.ID.String()]) == 0 {
+				return nil, errors.New("Say how far away the spot is, and how far it is from everybody in the fight who stays.")
+			}
+			d = v.number(landingFrom + a.ID.String())
 			if d%5 != 0 {
 				return nil, errors.New("Give each distance in steps of 5 feet.")
 			}
-			if from := b.enc.DistanceTo(id); from >= 0 && (d > from+feet || d < max(from-feet, feet-from)) {
-				return nil, fmt.Errorf("%s stands %d feet from you, so it can't be %d feet from a space %d feet away.", names[id], from, d, feet)
-			}
-			if f.From == nil {
-				f.From = map[uuid.UUID]int{}
-			}
-			f.From[id] = d
-			if focus := b.enc.FocusFoe(); focus != nil && focus.ID == id {
-				f.Foe = &d
+			if from := b.enc.DistanceTo(a.ID); from >= 0 && (d > from+feet || d < max(from-feet, feet-from)) {
+				return nil, fmt.Errorf("%s stands %d feet from you, so it can't be %d feet from a space %d feet away.", a.Name, from, d, feet)
 			}
 		}
-		return f, nil
-	})
+		f.From[a.ID] = d
+		if focus != nil && focus.ID == a.ID {
+			f.Foe = &d
+		}
+	}
+	return f, nil
 }
 
 // healingPoint asks who is near the point Mass Cure Wounds heals around.

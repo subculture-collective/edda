@@ -945,7 +945,6 @@ type CohortCastReceipt struct {
 	MisleadBehavior      *MisleadBehavior          `json:"mislead_behavior,omitempty"`
 	MisleadPerception    *MisleadPerception        `json:"mislead_perception,omitempty"`
 	SilentImage          *MajorImageCastReceipt    `json:"silent_image,omitempty"`
-	DimensionDoor        *DimensionDoorReceipt     `json:"dimension_door,omitempty"`
 	DisguiseSelf         *MajorImageCastReceipt    `json:"disguise_self,omitempty"`
 	Seeming              *SeemingCastReceipt       `json:"seeming,omitempty"`
 	HallucinatoryTerrain *HallucinatoryMark        `json:"hallucinatory_terrain,omitempty"`

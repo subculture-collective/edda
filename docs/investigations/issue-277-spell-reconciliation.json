@@ -3455,16 +3455,16 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/dimension_door.go:DimensionDoorSpell",
-     "internal/game/dimension_door.go:prepareDimensionDoor",
-     "internal/rules/srd521/dimension_door.go:RollDoorCollision"
+     "internal/rules/srd521/travel_spells.go:DimensionDoorSpell",
+     "internal/game/travel_spells.go:prepareTrip",
+     "internal/rules/srd521/travel_spells.go:RollCollision"
     ],
     "tests": [
-     "internal/rules/srd521/dimension_door_test.go:TestDimensionDoorExactSurvey"
+     "internal/rules/srd521/travel_spells_test.go:TestTripsOfTheTravelSpells"
     ],
     "integration": [
-     "internal/handlers/dimension_door_integration_test.go:TestIntegrationDimensionDoorMappedCompanion",
-     "internal/handlers/dimension_door_collision_integration_test.go:TestIntegrationDimensionDoorCollisionProof"
+     "internal/handlers/dimension_door_integration_test.go:TestIntegrationDimensionDoor",
+     "internal/handlers/dimension_door_integration_test.go:TestIntegrationDimensionDoorInAFight"
     ]
    },
    "status": "supported",

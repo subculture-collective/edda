@@ -94,8 +94,10 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	delete(stats, srd521.GlibnessWindowKey)
 	delete(stats, srd521.InstantSummonsRulingKey)
 	delete(stats, srd521.SummonsWhereKey)
-	delete(stats, srd521.DimensionDoorOfferKey)
-	delete(stats, srd521.DimensionDoorConsentKey)
+	// The storyteller's answer can say that the destination is false or taken.
+	delete(stats, game.TravelKey)
+	delete(stats, "srd521_dimension_door_offer")
+	delete(stats, "srd521_dimension_door_consent")
 	delete(stats, srd521.TerrainDiscoveryRulingKey)
 	delete(stats, srd521.TerrainDiscernedKey)
 	delete(stats, game.GazeRulingKey)

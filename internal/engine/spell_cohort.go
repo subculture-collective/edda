@@ -681,10 +681,6 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if err := confirmMinorIllusion(ctx, tx, campaignID, pc, plan, request, sheet, r); err != nil {
 			return nil, err
 		}
-	case spell.ID == srd521.DimensionDoorSpell:
-		if err := confirmDimensionDoor(ctx, tx, campaignID, pc, plan, request, r, dice); err != nil {
-			return nil, err
-		}
 	case spell.ID == srd521.ArcaneHandSpell:
 		if err := confirmArcaneHand(ctx, tx, campaignID, pc, sheet, plan, first, encounter, request, r, dice); err != nil {
 			return nil, err

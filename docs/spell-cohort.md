@@ -1736,7 +1736,7 @@ Tests: `told_spells_test.go` in `internal/rules/srd521`, `notices_test.go` in
 
 ### Travel spells
 
-Eight story spells also move the caster
+Nine story spells also move the caster
 ([for players](srd-5.2.1-story-turns.md#spells-that-take-you-to-another-place)).
 Their contracts and dice are in `internal/rules/srd521/travel_spells.go`, their
 questions in `internal/game/travel_spells.go` and the journey in
@@ -1745,6 +1745,7 @@ questions in `internal/game/travel_spells.go` and the journey in
 | Spell | Options | Asks the player | Asks the storyteller |
 |---|---|---|---|
 | Teleport | take up to 8 others within 10 feet; send an object | where to; who comes along, or what is sent | who of them is willing and near; whether the character knows the place and how well; a new place |
+| Dimension Door | | the exact spot, elsewhere in the same place or in another; who comes along, one at most | whether the spot is within 500 feet and exact enough; who is willing and within 5 feet; whether a spot is taken; a new place; in a fight, the distances afterwards |
 | Plane Shift | | where to, on another plane; who, up to 8 | the same, and whether the forked rod fits the plane |
 | Transport via Plants | cast; step through (1 minute) | the two plants and where the second stands; who steps through | whether both plants will do; a new place; who else follows |
 | Word of Recall | prepare a sanctuary; return to it | who comes along, up to 5 within 5 feet | who else is willing and near |
@@ -1779,6 +1780,16 @@ questions in `internal/game/travel_spells.go` and the journey in
   destination. The preview shows the chances. When the storyteller knows a destination
   to be false, only the storyteller's side of the answer says so: the preview then shows
   the row for a place viewed once.
+- **Dimension Door** always asks for the exact spot in the player's words. When a creature
+  is in that spot, or objects fill it, or the same goes for the spot of a companion, the
+  storyteller says so with the form. Neither the form, the history nor the preview tells
+  the player. The cast then spends the slot, deals each traveller 4d6 Force damage of
+  their own, and everybody stays.
+- **Dimension Door in a fight** stays in the fight when it ends in the same place. The
+  storyteller then also gives the distance to the spot, the distances from it to
+  everybody who stays, and the walls in between (`stats.srd521_dimension_door`). They
+  count until somebody moves. A companion arrives 5 feet from the caster. A spot in
+  another place takes the caster out of the fight.
 - **The sanctuary** is `stats.srd521_recall_sanctuary`. Preparing another replaces it.
 - **A creature named with Gate** that the story has at a place on another plane comes from
   there: an NPC or one of the owner's other characters. For one that is new, the
@@ -1809,6 +1820,8 @@ Limits:
 - A Gate can't be opened from the Ethereal Plane.
 - A circle drawn after an answer in the story form records no day towards a permanent
   circle.
+- Outside a fight, a Dimension Door within the same place leaves the recorded distances
+  of the company as they were, as Misty Step does.
 
 ### Etherealness, Blink and Time Stop
 
