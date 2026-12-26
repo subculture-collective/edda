@@ -29,7 +29,7 @@ type SceneSubject struct {
 	Choice    string `json:"choice,omitempty"`
 	SlotLevel int    `json:"slot_level,omitempty"`
 	// Item is the item the spell is cast from, when that changes the size of the
-	// spell's area.
+	// spell's area, or the sapphire that Instant Summons crushes.
 	Item uuid.UUID `json:"item_id,omitzero"`
 }
 
@@ -145,7 +145,16 @@ func (a SceneAnswers) ids(field string) []uuid.UUID {
 type SceneRuling struct {
 	Facts     map[string]any
 	Creatures []SceneCreatureFacts
-	Text      string
+	// Places are the places the facts name. The character knows of them from now on.
+	Places []ScenePlace
+	Text   string
+}
+
+// ScenePlace is a place that an answer names. Sees says what is there, for one that is
+// new to the story.
+type ScenePlace struct {
+	TripPlace
+	Sees string
 }
 
 // SceneCreatureFacts are facts to store on one creature, or with Party on another
@@ -466,7 +475,7 @@ func (b *sceneBuilder) finished(s SceneSubject) (*SceneForm, error) {
 	if err != nil {
 		return nil, err
 	}
-	if feet == 0 {
+	if feet == 0 && s.Choice != srd521.SummonsCrush {
 		s.Item = uuid.Nil
 	}
 	form, err := b.form(s, feet)
@@ -521,8 +530,23 @@ func (b *sceneBuilder) form(s SceneSubject, feet int) (*SceneForm, error) {
 	if spell.ID == srd521.MistyStepSpell {
 		return b.teleport(), nil
 	}
+	if spell.ID == srd521.InstantSummonsSpell {
+		if s.Choice == srd521.SummonsCrush {
+			return b.whoHas(s.Item)
+		}
+		return b.marking()
+	}
 	if spell.ID == srd521.DisintegrateSpell || srd521.ResizesObject(s.Choice) {
 		return b.story(s)
+	}
+	if spell.ID == srd521.SecretChestSpell {
+		return b.chest(s.Choice)
+	}
+	if spell.ID == srd521.TeleportCircleSpell {
+		if srd521.StoryUse(s.Choice) {
+			return b.trip(s)
+		}
+		return b.circle(s.Choice)
 	}
 	if srd521.IsStorySpell(spell.ID) {
 		if form, err := b.trip(s); form != nil || err != nil {
@@ -619,6 +643,12 @@ func SceneFormSubject(intent ActionIntent) SceneSubject {
 		return SceneSubject{Spell: SceneSanctuary}
 	case combat.EncounterSanctuaryMove:
 		return SceneSubject{Spell: SceneSanctuary, Choice: sceneMove}
+	case srd521.ItemUse:
+		if gem, crushes := strings.CutSuffix(intent.EntryID, InstantSummonsCrushSuffix); crushes {
+			if id, err := uuid.Parse(gem); err == nil {
+				return SceneSubject{Spell: srd521.InstantSummonsSpell, Choice: srd521.SummonsCrush, Item: id}
+			}
+		}
 	case srd521.SpellCast:
 		if spell, choice, ok := srd521.ParseCohortEntry(intent.EntryID); ok {
 			if srd521.FreeCast(choice) {

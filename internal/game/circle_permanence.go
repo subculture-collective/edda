@@ -48,6 +48,16 @@ func ReadCircleFloor(ctx context.Context, db statedb.DBTX, campaign, id uuid.UUI
 	return &f, nil
 }
 
+// circleStands reads the registered floor of a known circle, and reports whether the
+// circle is still what the character learned. One without a floor is.
+func circleStands(ctx context.Context, db statedb.DBTX, campaign uuid.UUID, c srd521.CircleSigil, lock bool) (*srd521.CircleFloor, bool, error) {
+	if c.WorldID == uuid.Nil {
+		return nil, true, nil
+	}
+	f, err := ReadCircleFloor(ctx, db, campaign, c.WorldID, lock)
+	return f, f != nil && f.Provenance != "" && f.Sigil == c.Sequence && f.Scene == c.Location && f.Plane == c.Plane, err
+}
+
 func ReadCircleProgress(ctx context.Context, db statedb.DBTX, campaign, floor, caster uuid.UUID) (CircleProgress, error) {
 	var p CircleProgress
 	err := db.QueryRow(ctx, "SELECT cast_id, completed_day, streak FROM srd521_circle_paid_days WHERE campaign_id=$1 AND floor_id=$2 AND caster_id=$3 ORDER BY completed_day DESC LIMIT 1", campaign, floor, caster).Scan(&p.LastCast, &p.Day, &p.Streak)
@@ -108,14 +118,10 @@ func CircleAuthoringDestinations(ctx context.Context, db statedb.DBTX, campaign 
 		return out, nil
 	}
 	for _, known := range state.Known {
-		if known.WorldID != uuid.Nil {
-			f, err := ReadCircleFloor(ctx, db, campaign, known.WorldID, false)
-			if err != nil {
-				return nil, err
-			}
-			if f == nil || f.Provenance == "" || f.Sigil != known.Sequence || f.Scene != known.Location || f.Plane != known.Plane {
-				continue
-			}
+		if _, stands, err := circleStands(ctx, db, campaign, known, false); err != nil {
+			return nil, err
+		} else if !stands {
+			continue
 		}
 		label, _, err := CircleLocation(ctx, db, campaign, known.Location, false)
 		if err != nil {

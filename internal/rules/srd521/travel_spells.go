@@ -8,7 +8,7 @@ import (
 )
 
 // Travel spells carry the caster, and whoever comes along, to another place
-// (SRD 5.2.1 pp. 153, 168-170 and 175; adapted, see Attribution). They are story
+// (SRD 5.2.1 pp. 135, 153, 168-170 and 175; adapted, see Attribution). They are story
 // spells: the player says where to, and the storyteller says how well the
 // character knows it.
 const (
@@ -17,6 +17,7 @@ const (
 	TransportPlantsSpell = "transport-via-plants"
 	WordOfRecallSpell    = "word-of-recall"
 	TreeStrideSpell      = "tree-stride"
+	GateSpell            = "gate"
 
 	ForkedRodID    = "forked-metal-rod"
 	ForkedRodMinGP = 250
@@ -34,6 +35,17 @@ const (
 	TreeStrideMovement = 10
 	// PlantStepMovement is what stepping into a linked plant costs.
 	PlantStepMovement = 5
+
+	GateDiamondMinGP = 5000
+	// GateFeet is how far away a Gate can open, and GateMinFeet and GateMaxFeet are how
+	// wide it is.
+	GateFeet    = 60
+	GateMinFeet = 5
+	GateMaxFeet = 20
+
+	// CircleOpenSeconds is how long a Teleportation Circle stays open: until the end of
+	// its caster's next turn.
+	CircleOpenSeconds = 6
 )
 
 // Ways to cast a travel spell, and the later uses of one.
@@ -42,10 +54,16 @@ const (
 	TeleportObject    = "send-object"
 	RecallPrepare     = "prepare-sanctuary"
 	RecallReturn      = "return-to-sanctuary"
-	// StoryStep steps through a plant Transport via Plants linked.
+	// StoryStep goes through what a spell opened: a linked plant, a Gate or a
+	// Teleportation Circle. StorySend has others go through while the caster stays.
 	StoryStep = "step-through"
+	StorySend = "send-through"
 	// StoryStride goes from one tree to another with Tree Stride.
 	StoryStride = "tree-stride"
+	// GateOpen opens a Gate to a place, and GateName one beside a creature the caster
+	// names.
+	GateOpen = "open-portal"
+	GateName = "name-creature"
 )
 
 var travelSpells = []StorySpell{
@@ -60,6 +78,32 @@ var travelSpells = []StorySpell{
 	{CohortSpell: CohortSpell{ID: TreeStrideSpell, Label: "Tree Stride", Level: 5, Casting: CastingAction, Concentration: 60, Somatic: true},
 		Asks: "Where you want to come out", Check: "Is a living tree at least your size within 5 feet of you, and does another living tree of the same kind and at least your size stand there, within 500 feet?",
 		Effect: "Once on each of their turns the caster can enter a living tree at least their size and come out of another of the same kind within 500 feet. That takes 10 feet of movement. The caster knows where all the trees of that kind within 500 feet are."},
+	{CohortSpell: CohortSpell{ID: GateSpell, Label: "Gate", Level: 9, Casting: CastingAction, Concentration: 60, RangeFeet: GateFeet, Somatic: true, MaterialText: "a diamond worth 5,000+ GP", Costly: true},
+		Effect: "A round portal, 5 to 20 feet across, links an unoccupied space the caster sees within 60 feet with one precise place on another plane. The caster chooses its size and which way it faces, and the other place is visible through it. The portal has a front and a back on both planes. Whoever goes through the front on either side is at once on the other plane, in the nearest unoccupied space.",
+		Tells:  "Through the portal"},
+}
+
+// gateNamed is what a Gate that opens beside a named creature does besides.
+const gateNamed = " It opens beside the creature the caster names, if that is on another plane, and brings it at once to the nearest unoccupied space on the caster's side. The caster has no power over the creature. It does as it likes: it can leave, attack the caster or help."
+
+// openCircle is a Teleportation Circle that has been drawn, as the way through it.
+func openCircle() (StorySpell, bool) {
+	spell, ok := CohortSpellByID(TeleportCircleSpell)
+	return StorySpell{CohortSpell: spell, Seconds: CircleOpenSeconds, Here: true,
+		Effect: "A portal is open in the circle until the end of the caster's next turn. Any creature that enters it is at once within 5 feet of the permanent circle it leads to, or in the nearest unoccupied space."}, ok
+}
+
+// travelUses are the later uses of a way that a spell opened.
+func travelUses(id string) (step, send string) {
+	switch id {
+	case TransportPlantsSpell:
+		return "Step through the plant (5 feet of movement)", "Others go through the plant, and you stay (no action)"
+	case GateSpell:
+		return "Go through the front of the portal (movement)", "Others go through the portal, and you stay (no action)"
+	case TeleportCircleSpell:
+		return "Step into the circle (5 feet of movement)", "Others go into the circle, and you stay (no action)"
+	}
+	return "", ""
 }
 
 // Trip is one way a spell takes its caster to another place.
@@ -78,6 +122,14 @@ type Trip struct {
 	// Planes goes to another plane. Any other chosen destination is on the
 	// caster's own plane.
 	Planes bool
+	// Rod goes only to the plane that a forked metal rod is attuned to.
+	Rod bool
+	// Portal is a Gate: it has a width and a front, and shows what is behind it.
+	Portal bool
+	// Named names a creature on another plane, not a place, and brings it here.
+	Named bool
+	// Others sends the company through and leaves the caster where they are.
+	Others bool
 	// Stay leaves everyone where they are: on the Border Ethereal of the place, or
 	// as a cloud.
 	Stay bool
@@ -98,14 +150,27 @@ func (s StorySpell) Trip(choice string, slot int) (Trip, bool) {
 		}
 	case PlaneShiftSpell:
 		if !StoryUse(choice) {
-			return Trip{Company: 8, Feet: 5, Chosen: true, Planes: true}, true
+			return Trip{Company: 8, Feet: 5, Chosen: true, Planes: true, Rod: true}, true
 		}
-	case TransportPlantsSpell:
-		if choice == StoryStep {
+	case TransportPlantsSpell, TeleportCircleSpell:
+		switch {
+		case choice == StoryStep:
 			return Trip{}, true
-		}
-		if !StoryUse(choice) {
+		case choice == StorySend:
+			return Trip{Others: true}, true
+		case !StoryUse(choice) && s.ID == TransportPlantsSpell:
 			return Trip{Link: true, Feet: 10, Chosen: true}, true
+		}
+	case GateSpell:
+		switch choice {
+		case StoryStep:
+			return Trip{Planes: true, Portal: true}, true
+		case StorySend:
+			return Trip{Planes: true, Portal: true, Others: true}, true
+		case GateOpen:
+			return Trip{Link: true, Feet: GateFeet, Chosen: true, Planes: true, Portal: true}, true
+		case GateName:
+			return Trip{Link: true, Feet: GateFeet, Chosen: true, Planes: true, Portal: true, Named: true}, true
 		}
 	case WordOfRecallSpell:
 		if choice == RecallReturn {
@@ -128,6 +193,8 @@ func (t Trip) Thing() string {
 	switch {
 	case t.Object:
 		return "The object you send"
+	case t.Link && t.Portal:
+		return "Where the portal stands, within 60 feet, and which way its front faces"
 	case t.Link:
 		return "The plant here, and the plant it leads to"
 	}
@@ -140,9 +207,13 @@ func (t Trip) Asks() string {
 	switch {
 	case t.Object:
 		return "Does the character know that place, and is it on the plane they are on? Is the object Large or smaller, in sight within 10 feet, and not held or carried by an unwilling creature?"
+	case t.Named:
+		return "Is that the creature's own name, not a pseudonym, a title or a nickname, and is the creature on another plane? Can the character see the space for the portal, within 60 feet and unoccupied? Say no if a god or another ruler of a plane keeps such portals from opening where the creature is."
+	case t.Link && t.Portal:
+		return "Is that one precise place on another plane? Can the character see the space for the portal, within 60 feet and unoccupied? Say no if a god or another ruler of a plane is there, or rules there, and keeps such portals from opening."
 	case t.Link:
 		return "Is the first plant Large or larger, within 10 feet and not a creature, and has the character seen or touched the other one, on this plane?"
-	case t.Planes:
+	case t.Rod:
 		return "Does the character name a place on another plane, and is a forked metal rod they have attuned to that plane?"
 	case t.Chosen:
 		return "Does the character know that place, and is it on the plane they are on?"
@@ -260,7 +331,7 @@ func PlaneName(plane string) string {
 	if len(words) > 1 && strings.EqualFold(words[0], "the") {
 		words = words[1:]
 	}
-	if len(words) == 0 {
+	if len(words) == 0 || len(words) == 1 && strings.EqualFold(words[0], "material") {
 		return MaterialPlane
 	}
 	return strings.Join(words, " ")

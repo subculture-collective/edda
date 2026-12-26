@@ -60,6 +60,15 @@ func (p Pounds) Add(q Pounds) Pounds {
 	return reducePounds(p.Numerator*q.Denominator+q.Numerator*p.Denominator, p.Denominator*q.Denominator)
 }
 
+// Less takes a part's weight away, and is never below nothing.
+func (p Pounds) Less(q Pounds) Pounds {
+	p, q = p.normal(), q.normal()
+	if q.GreaterThan(p) {
+		return WholePounds(0)
+	}
+	return reducePounds(p.Numerator*q.Denominator-q.Numerator*p.Denominator, p.Denominator*q.Denominator)
+}
+
 // Times is the weight of n units.
 func (p Pounds) Times(n int64) Pounds {
 	p = p.normal()

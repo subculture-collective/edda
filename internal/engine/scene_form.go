@@ -66,6 +66,11 @@ func (e *Engine) declareScene(ctx context.Context, campaign, owner uuid.UUID, r 
 	if err != nil {
 		return RulingRefusal{Reason: err.Error()}
 	}
+	for _, place := range ruling.Places {
+		if err := game.KeepPlace(ctx, tx, campaign, place); err != nil {
+			return err
+		}
+	}
 	for key, value := range ruling.Facts {
 		raw, err := json.Marshal(value)
 		if err != nil {

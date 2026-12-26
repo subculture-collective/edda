@@ -19,7 +19,7 @@ func TestIntegrationInstantSummonsMark(t *testing.T) {
 	en := f.featureEngine()
 	normal := castIntent(srd521.InstantSummonsSpell, 6)
 	ritual := castIntent("instant-summons:ritual", 0)
-	f.refused(normal, "continuous touch")
+	f.refused(normal, "isn't linked to an object yet")
 	item := func(name, id string, quantity, gp int) uuid.UUID {
 		props := map[string]any{"srd521_id": id}
 		if gp > 0 {
@@ -54,10 +54,10 @@ func TestIntegrationInstantSummonsMark(t *testing.T) {
 	}
 	r.Sapphires[1].Continuous = &no
 	f.must(en.SetInstantSummonsRuling(ctx, f.campaign, testUserID, f.actor, r))
-	f.refused(normal, "unused separate sapphire")
+	f.refused(normal, "unused sapphire worth 1,000+ GP that you touch")
 	r.Sapphires[1].Continuous = &yes
 	f.must(en.SetInstantSummonsRuling(ctx, f.campaign, testUserID, f.actor, r))
-	f.refused(ritual, "continuous touch")
+	f.refused(ritual, "unused sapphire worth 1,000+ GP that you touch")
 	bad := r
 	bad.Sapphires = append(bad.Sapphires, touch(chain, &long, &yes))
 	if err := en.SetInstantSummonsRuling(ctx, f.campaign, testUserID, f.actor, bad); err == nil {
@@ -100,7 +100,7 @@ func TestIntegrationInstantSummonsMark(t *testing.T) {
 	if game.PlayerItemProperties(objectRaw)[srd521.InstantSummonsObjectKey] != nil || game.PlayerItemProperties(gemRaw)[srd521.InstantSummonsGemKey] != nil {
 		t.Fatal("invisible inscription leaked")
 	}
-	f.refused(ritual, "unused separate sapphire")
+	f.refused(ritual, "Choose which object of yours to mark")
 	r.Sapphires = append(r.Sapphires, touch(second, &long, &yes))
 	f.must(en.SetInstantSummonsRuling(ctx, f.campaign, testUserID, f.actor, r))
 	req = f.request(f.previewIntent(ritual), chain)
@@ -111,12 +111,12 @@ func TestIntegrationInstantSummonsMark(t *testing.T) {
 	if secondMark.InstantSummons == nil || secondMark.InstantSummons.Sapphire != second || secondMark.TimeAfter-secondMark.TimeBefore != 660 || secondMark.SlotsBefore != secondMark.SlotsAfter {
 		t.Fatalf("ritual %+v", secondMark)
 	}
-	f.refused(ritual, "unused separate sapphire")
+	f.refused(ritual, "isn't linked to an object yet")
 	// The mark is permanent, not a short-lived timer; actual Identify notices
 	// the ongoing spell without revealing the other linked item.
 	at := secondMark.TimeAfter + 86400*10
 	f.exec("UPDATE campaign_time SET day=$2,hour=$3,minute=$4,second=$5 WHERE campaign_id=$1", f.campaign, at/86400+1, (at/3600)%24, (at/60)%60, at%60)
-	f.refused(ritual, "unused separate sapphire")
+	f.refused(ritual, "isn't linked to an object yet")
 	f.must(en.SetIdentifyRuling(ctx, f.campaign, testUserID, f.actor, srd521.IdentifyRuling{Profile: srd521.IdentifyTouchProfile, Location: f.location().String(), Items: []srd521.IdentifyTouch{touch(chain, &long, &yes)}}))
 	identified := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(f.previewIntent(castIntent("identify:ritual", 0)), chain)))
 	if identified.Identified == nil || !slices.Contains(identified.Identified.Ongoing, "Instant Summons") {

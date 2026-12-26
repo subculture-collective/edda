@@ -16,6 +16,14 @@ const InstantSummonsMinGP = 1000
 const InstantSummonsMaxPounds = 10
 const InstantSummonsMaxInches = 72
 
+// SummonsCrush is the later use of Instant Summons: speaking the object's name and
+// crushing its sapphire.
+const SummonsCrush = "crush-summons"
+
+// SummonsWhereKey holds the ruling on who has a marked object that is not in any
+// character's inventory.
+const SummonsWhereKey = "srd521_instant_summons_where"
+
 type SummonsObjectTouch struct {
 	Touch         IdentifyTouch `json:"touch"`
 	LongestInches *int          `json:"longest_inches"`
@@ -87,8 +95,11 @@ func DecodeSummonsMarks(raw []byte) ([]InstantSummonsMark, error) {
 	return marks, nil
 }
 
+// HeldSummonsReceipt is what crushing a sapphire did: the object came back to the
+// caster's hand, or another creature has it, and the caster learns who and where.
 type HeldSummonsReceipt struct {
 	Object   string `json:"object"`
-	Carrier  string `json:"carrier"`
-	Location string `json:"location"`
+	Returned bool   `json:"returned,omitempty"`
+	Carrier  string `json:"carrier,omitempty"`
+	Location string `json:"location,omitempty"`
 }

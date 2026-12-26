@@ -660,9 +660,13 @@ func TestIntegrationSpellScrollsUseGMRulings(t *testing.T) {
 			for _, c := range listed() {
 				q := f.previewIntent(castIntent(id+":"+c.ID, 0))
 				later = append(later, fmt.Sprintf("%s %v %s", c.ID, q.Available, q.Reason))
+				if c.ID == srd521.StoryStep && !q.Available {
+					t.Errorf("the reader can't go through their own circle: %s", q.Reason)
+				}
 			}
 			spell, _ := srd521.CohortSpellByID(id)
-			if srd521.HasLaterUses(spell) != (len(later) > 0) {
+			// The open way of a circle is a story use, which the live spell lists.
+			if (srd521.HasLaterUses(spell) || id == srd521.TeleportCircleSpell) != (len(later) > 0) {
 				t.Errorf("later uses: %q", later)
 			}
 			t.Logf("%s later: %q", id, later)

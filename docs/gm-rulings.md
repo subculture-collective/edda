@@ -882,7 +882,7 @@ owner's private travel record shows actual minutes and weighted charge.
 
 A qualified Bard or Warlock Mystic Arcanum grants one hour of Glibness to its own caster. Immediately after the caster's actual confirmed Charisma check, choose `/spell glibness:glibness-replace` or `/spell glibness:glibness-keep`; replacement changes only the kept rolled number to 15, retaining its original dice and all modifiers, and takes no action or slot. No decision is forced. The truth-magic effect remains unqualified.
 
-Instant Summons marks: `PUT /character/instant-summons` is the owner-only source for continuous touch of separate, individually recorded sapphires and exact longest dimensions of the caster's known source-weighed objects. A valid spell (one minute or eleven as a Ritual) binds a unique unused 1,000+ GP sapphire to an object no heavier than 10 pounds or longer than 6 feet; both rows retain private source mark IDs and the gem remains physical, though it cannot mark again. The mark has no scheduled expiry. Recall remains unavailable. The carried-object branch is described below.
+Instant Summons marks: the preview of the spell asks which object the caster marks and how long it is; the storyteller answers the length from the scene form. `PUT /character/instant-summons` remains as the owner-only source for continuous touch of separate, individually recorded sapphires and exact longest dimensions of the caster's known source-weighed objects. A valid spell (one minute or eleven as a Ritual) binds a unique unused 1,000+ GP sapphire to an object no heavier than 10 pounds or longer than 6 feet; both rows retain private source mark IDs and the gem remains physical, though it cannot mark again. The mark has no scheduled expiry. Each casting uses up its ruling. Crushing the sapphire is described below.
 
 ### Burning creature hazard (SRD 5.2.1 pp.12, 178)
 
@@ -1294,22 +1294,43 @@ dousing. It has no ability scores, so Oil uses the pinned automatic
 failed-save rule; the source adds exactly 5 Fire only on actual damage
 before the saved coating expires. Generic world data does not expose raw
 object HP or coating receipts.
-### Instant Summons: another character carrying the marked object
+### Instant Summons: crushing the marked sapphire
 
-The owner can confirm an accepted physical handoff of the caster's existing
-marked singleton with `POST /rulings/summons-handoff`: supply
-`from_actor_id`, `to_actor_id`, `object_id`, the actors' common saved
-`location_id`, and `accepted: true`. Both actors must be active, co-located,
-and out of an encounter. The object must be a carried, unequipped singleton
-with the caster's mark; it cannot be loaded cargo. This records the actual
-item transfer, not a player request to transfer arbitrary equipment.
+**Marked sapphires** in the web app, or `/crush-summons SAPPHIRE-ID` in the
+terminal, speaks the object's name and crushes its sapphire. It takes the Magic
+action and a free hand, and it can't be done in the area of Silence or in a form
+without hands. It works during a fight. The sapphire is used up either way.
 
-The caster can then use **Marked sapphires** or `/crush-summons SAPPHIRE-ID`
-and confirm. This Magic action speaks the object's name, consumes the gem,
-and privately reports the actual other character and current saved location
-without moving the item. The spell mark ends and unrelated inscriptions stay.
-This bounded branch does not infer NPC inventory, cargo, unknown carriers,
-unheld stashes, in-encounter disclosure, or the separate recall effect.
+**The object comes back** to the caster's hand unless another creature holds or
+carries it. A weapon is then in hand, ready for use. Edda finds the object by
+itself:
+
+- in the caster's own things or in a pack of theirs;
+- in a cart, wagon, ship or other vehicle that belongs to the caster;
+- on a dead character.
+
+**It stays where it is** when another living character has it, or when an animal
+of the caster carries it as cargo. The caster learns who has it and where that
+creature is. Only the caster sees this; the campaign history says just that a
+sapphire was crushed. The preview is the same in both cases, so it gives nothing
+away.
+
+**An object that left the caster's things in the story** (dropped, stolen, sold)
+is on nobody's sheet, so Edda asks the storyteller whether another creature holds
+or carries it, who, and where. The answer isn't shown to the player. It holds for
+one hour of game time and only while the caster stays in the same location; after
+that the storyteller is asked again. The storyteller can take a marked object or a
+marked sapphire away like any other item, and the mark stays on it.
+
+The owner can also record a physical handoff of the marked object to another
+character with `POST /rulings/summons-handoff`: supply `from_actor_id`,
+`to_actor_id`, `object_id`, the actors' common saved `location_id`, and
+`accepted: true`. Both must be active, in the same place and out of an encounter,
+and the object must be unequipped and not in cargo.
+
+**Limits.** A sapphire that is packed as cargo can't be crushed. Edda doesn't
+check whether an NPC's own equipment includes the object; the storyteller says so.
+
 ### Known level Oil square
 
 The `/rulings/oil-square` owner route (TUI `/gm oil-square FEET current|step [creature IDs]`) binds the adjudicated five-foot level square to its current location, encounter revision, and actual known membership. The declaration never consumes or ignites Oil. Initial membership is current, later declarations identify the same square; a next-step ruling may change only the walking actor's membership, never invent NPC movement. Changing current observed burning membership settles on an actual end-turn action. The server binds each ruling to its own private receipt, rejects forged/stale/replayed writes, and exposes known names only.
@@ -1422,6 +1443,11 @@ or Dispel ruling, not its latest movement receipt.
 
 ### Teleportation Circle in the trusted TUI
 
+The spell works without these commands: its scene form asks the storyteller for the known
+circles, the place to draw one and the sigils that a character studies
+([spell notes](spell-cohort.md#travel-spells)). Use the commands for a measured floor on
+record, which a circle needs to become permanent.
+
 Use this with an already-qualified caster outside an active encounter. Run
 `/gm`, then `/gm circle`. This lists the current scene's registered floors
 and the selected caster's known destination addresses separately. Copy the
@@ -1445,8 +1471,8 @@ The list does not reveal unlearned sigil sequences.
    `/confirm-spell` to cast or `/cancel-spell` to leave the spell unspent.
    The confirmed cast takes one uninterrupted minute, spends the slot and
    consumes rare inks worth at least 50 GP. The ruling itself spends none
-   of those. The portal lasts one round; entering it is not supported by
-   this workflow.
+   of those. The portal lasts one round. Step into it from the sheet, or send
+   others.
 3. **Make the floor permanent.** Repeat placement and the paid cast on
    that same floor with the same caster. Progress counts at most once per
    campaign day, by the time the cast completes. The 365th consecutive

@@ -133,6 +133,7 @@ var spellComponentNeeds = map[string][]componentNeed{
 	AwakenSpell:             {{AgateID, AwakenAgateMinGP, 1}},
 	FindThePathSpell:        {{DivinationToolsID, FindPathToolsMinGP, 1}},
 	PlaneShiftSpell:         {{ForkedRodID, ForkedRodMinGP, 1}},
+	GateSpell:               {{RevivifyDiamondID, GateDiamondMinGP, 1}},
 	ProjectImageSpell:       {{SelfStatuetteID, ProjectImageStatuette, 1}},
 	ContingencySpell:        {{SelfStatuetteID, ContingencyStatuette, 1}},
 	ImprisonmentSpell:       {{StatuetteID, StatuetteMinGP, 1}},

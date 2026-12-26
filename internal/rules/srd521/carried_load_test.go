@@ -89,6 +89,21 @@ func TestBardingDerivation(t *testing.T) {
 	}
 }
 
+func TestPoundsLess(t *testing.T) {
+	half := Pounds{1, 2}
+	for _, c := range []struct{ all, part, want Pounds }{
+		{WholePounds(10), WholePounds(4), WholePounds(6)},
+		{WholePounds(3), half, Pounds{5, 2}},
+		{half, half, WholePounds(0)},
+		{WholePounds(1), WholePounds(2), WholePounds(0)},
+		{WholePounds(2), Pounds{}, WholePounds(2)},
+	} {
+		if got := c.all.Less(c.part); got != c.want {
+			t.Errorf("%v less %v: %v", c.all, c.part, got)
+		}
+	}
+}
+
 func TestCargoWeight(t *testing.T) {
 	known := []struct {
 		record CargoRecord

@@ -70,18 +70,14 @@ func (e *Encounter) StandDown() {
 }
 
 // SpendPassage pays the player's movement for a way that magic opened: a linked
-// plant, or with stride one tree and another.
-func (e *Encounter) SpendPassage(actor uuid.UUID, stride bool) error {
+// plant or a portal, or with stride one tree and another.
+func (e *Encounter) SpendPassage(actor uuid.UUID, feet int, stride bool) error {
 	a := e.Active()
 	if a.ID != actor || a.IsIncapacitated() {
 		return errors.New("command refused: you do that on your turn, while you are not Incapacitated")
 	}
-	feet := srd521.PlantStepMovement
-	if stride {
-		if e.Budget.StrideUsed {
-			return errors.New("command refused: Tree Stride takes you from one tree to another once on each of your turns")
-		}
-		feet = srd521.TreeStrideMovement
+	if stride && e.Budget.StrideUsed {
+		return errors.New("command refused: Tree Stride takes you from one tree to another once on each of your turns")
 	}
 	left, err := e.MovementLeft()
 	if err != nil {

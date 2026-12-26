@@ -241,8 +241,11 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			return nil, true
 		}
 		a.turnBusy = false
+		if m.err == nil && m.p != nil {
+			defer a.sceneAsked(m.p)
+		}
 		if m.err != nil || m.p == nil || !m.p.Available {
-			if m.p != nil && (strings.HasSuffix(m.p.Intent.EntryID, game.DrinkGreaterPotionSuffix) || m.p.Intent.Kind == srd521.AmmoStoreAction || m.p.Intent.Kind == srd521.AmmoRecoverAction || strings.HasSuffix(m.p.Intent.EntryID, game.TinderboxFireSuffix) || m.p.Intent.Kind == srd521.ItemUse && uuid.Validate(m.p.Intent.EntryID) == nil || strings.HasSuffix(m.p.Intent.EntryID, srd521.OilSquarePour) || strings.HasSuffix(m.p.Intent.EntryID, srd521.OilSquareIgnite) || srd521.IsEquipment(m.p.Intent.Kind) || srd521.IsItemActivation(m.p.Intent.Kind) && m.p.Intent.Kind != srd521.ItemUse || m.p.Intent.Kind == srd521.AdvanceLevel || m.p.Intent.Kind == combat.EncounterEndTurn || m.p.Intent.Kind == srd521.HeroicWarrior || strings.HasSuffix(m.p.Intent.EntryID, ":consult") || strings.Contains(m.p.Intent.EntryID, ":write-") || strings.HasSuffix(m.p.Intent.EntryID, ":eat") || strings.HasSuffix(m.p.Intent.EntryID, ":give") || strings.Contains(m.p.Intent.EntryID, ":lamp-")) {
+			if m.p != nil && (strings.HasSuffix(m.p.Intent.EntryID, game.InstantSummonsCrushSuffix) || strings.HasSuffix(m.p.Intent.EntryID, game.DrinkGreaterPotionSuffix) || m.p.Intent.Kind == srd521.AmmoStoreAction || m.p.Intent.Kind == srd521.AmmoRecoverAction || strings.HasSuffix(m.p.Intent.EntryID, game.TinderboxFireSuffix) || m.p.Intent.Kind == srd521.ItemUse && uuid.Validate(m.p.Intent.EntryID) == nil || strings.HasSuffix(m.p.Intent.EntryID, srd521.OilSquarePour) || strings.HasSuffix(m.p.Intent.EntryID, srd521.OilSquareIgnite) || srd521.IsEquipment(m.p.Intent.Kind) || srd521.IsItemActivation(m.p.Intent.Kind) && m.p.Intent.Kind != srd521.ItemUse || m.p.Intent.Kind == srd521.AdvanceLevel || m.p.Intent.Kind == combat.EncounterEndTurn || m.p.Intent.Kind == srd521.HeroicWarrior || strings.HasSuffix(m.p.Intent.EntryID, ":consult") || strings.Contains(m.p.Intent.EntryID, ":write-") || strings.HasSuffix(m.p.Intent.EntryID, ":eat") || strings.HasSuffix(m.p.Intent.EntryID, ":give") || strings.Contains(m.p.Intent.EntryID, ":lamp-")) {
 				a.systemSay(m.p.Reason)
 			} else {
 				a.systemSay("Action unavailable. Refresh and preview again.")

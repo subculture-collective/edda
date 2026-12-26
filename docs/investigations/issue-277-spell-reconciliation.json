@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "supported": 307,
-   "unavailable": 5,
-   "partial": 27
+   "supported": 311,
+   "unavailable": 4,
+   "partial": 24
   },
   "mechanic_keys": {
-   "unavailable": 30,
-   "supported": 993,
-   "partial": 97
+   "unavailable": 27,
+   "supported": 1007,
+   "partial": 86
   }
  },
  "deduplication": {
@@ -5245,17 +5245,32 @@
     "components.material",
     "concentration.source-duration"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1343,
-     "tracker": 2151
-    },
-    {
-     "issue": 1344,
-     "tracker": 2151
-    }
-   ],
+   "resolver": "spell-cohort",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/travel_spells.go:GateSpell",
+     "internal/rules/srd521/travel_spells.go:StorySpell.Trip",
+     "internal/game/travel_spells.go:prepareTrip",
+     "internal/game/travel_spells.go:sceneBuilder.nameCreature",
+     "internal/game/travel_spells.go:sceneBuilder.brings",
+     "internal/engine/travel_spells.go:traveller.through",
+     "internal/engine/travel_spells.go:traveller.bring",
+     "internal/combat/depart.go:Encounter.SpendPassage"
+    ],
+    "tests": [
+     "internal/rules/srd521/story_spells_test.go:TestStorySpellContractsMatchTheSource",
+     "internal/rules/srd521/travel_spells_test.go:TestTripsOfTheTravelSpells",
+     "internal/rules/srd521/travel_spells_test.go:TestPlanes",
+     "internal/combat/depart_test.go:TestDepartEndsTheFightAndTheHold",
+     "internal/combat/depart_test.go:TestSpendPassage"
+    ],
+    "integration": [
+     "internal/handlers/portal_integration_test.go:TestIntegrationGateLinksTwoPlanes",
+     "internal/handlers/portal_integration_test.go:TestIntegrationGateLeavesAFight",
+     "internal/handlers/portal_integration_test.go:TestIntegrationGateBringsANamedCreature"
+    ]
+   },
+   "status": "supported",
    "source_page": 135
   },
   {
@@ -6593,27 +6608,26 @@
     "code": [
      "internal/rules/srd521/instant_summons.go:InstantSummonsSpell",
      "internal/game/instant_summons.go:prepareInstantSummons",
-     "internal/game/instant_summons_held.go:prepareHeldSummons"
+     "internal/game/instant_summons_held.go:prepareHeldSummons",
+     "internal/engine/instant_summons_held.go:recallObject"
     ],
     "tests": [
-     "internal/rules/srd521/instant_summons_test.go:TestInstantSummonsMarkExactBoundaries"
+     "internal/rules/srd521/instant_summons_test.go:TestInstantSummonsMarkExactBoundaries",
+     "internal/game/instant_summons_test.go:TestArrangementWithoutAnItem",
+     "internal/game/instant_summons_test.go:TestSummonsWhereHolds"
     ],
     "integration": [
      "internal/handlers/instant_summons_integration_test.go:TestIntegrationInstantSummonsMark",
-     "internal/handlers/instant_summons_held_integration_test.go:TestIntegrationInstantSummonsHeldCarrierPrivateAndAtomic"
+     "internal/handlers/instant_summons_held_integration_test.go:TestIntegrationInstantSummonsHeldCarrierPrivateAndAtomic",
+     "internal/handlers/instant_summons_story_integration_test.go:TestIntegrationInstantSummonsMarksInTheStory",
+     "internal/handlers/instant_summons_story_integration_test.go:TestIntegrationInstantSummonsRecall",
+     "internal/handlers/instant_summons_story_integration_test.go:TestIntegrationInstantSummonsFromCargo",
+     "internal/handlers/instant_summons_story_integration_test.go:TestIntegrationInstantSummonsInAFight",
+     "internal/handlers/instant_summons_story_integration_test.go:TestIntegrationInstantSummonsAskedOfTheStoryteller",
+     "internal/handlers/secret_chest_integration_test.go:TestIntegrationInstantSummonsOutOfASecretChest"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Recalling the marked object to the caster's hand is not played: the sapphire only reports who carries it and where.",
-    "The carried-object sapphire action works only outside encounters."
-   ],
-   "owners": [
-    {
-     "issue": 1894,
-     "tracker": 2153
-    }
-   ],
+   "status": "supported",
    "source_page": 143
   },
   {
@@ -9369,27 +9383,29 @@
     "code": [
      "internal/rules/srd521/story_spells.go:StorySpellByID",
      "internal/game/story_spells.go:prepareStory",
-     "internal/engine/story_spells.go:confirmStory"
+     "internal/engine/story_spells.go:confirmStory",
+     "internal/game/secret_chest.go:prepareChest",
+     "internal/game/secret_chest.go:StowInChest",
+     "internal/game/secret_chest.go:OpenChest",
+     "internal/game/secret_chest.go:TakeFromChest",
+     "internal/engine/story_spells.go:moveChest"
     ],
     "tests": [
      "internal/rules/srd521/story_spells_test.go:TestStorySpellContractsMatchTheSource",
-     "internal/rules/srd521/story_spells_test.go:TestSecretChestEndsAfterSixtyDays"
+     "internal/rules/srd521/story_spells_test.go:TestSecretChestEndsAfterSixtyDays",
+     "internal/game/secret_chest_test.go:TestChestLoadSaysWhatItHolds",
+     "internal/game/secret_chest_test.go:TestChestTakesAgainWhatIsStillThere",
+     "internal/game/secret_chest_test.go:TestReadChestRuling"
     ],
     "integration": [
      "internal/handlers/story_spells_integration_test.go:TestIntegrationStorySpells",
-     "internal/handlers/story_spells_integration_test.go:TestIntegrationSecretChest"
+     "internal/handlers/story_spells_integration_test.go:TestIntegrationSecretChest",
+     "internal/handlers/secret_chest_integration_test.go:TestIntegrationSecretChestHoldsItems",
+     "internal/handlers/secret_chest_integration_test.go:TestIntegrationSecretChestEndsAtHand",
+     "internal/handlers/secret_chest_integration_test.go:TestIntegrationInstantSummonsOutOfASecretChest"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "What is in the chest stays in the inventory while the chest is away."
-   ],
-   "owners": [
-    {
-     "issue": 1959,
-     "tracker": 2153
-    }
-   ],
+   "status": "supported",
    "source_page": 160
   },
   {
@@ -10751,26 +10767,27 @@
     "code": [
      "internal/rules/srd521/teleportation_circle.go:TeleportCircleSpell",
      "internal/game/teleportation_circle.go:prepareCircleTeleport",
-     "internal/game/teleportation_circle.go:ReadCircleState"
+     "internal/game/teleportation_circle.go:ReadCircleState",
+     "internal/game/circle_scene.go:sceneBuilder.learnCircles",
+     "internal/game/circle_scene.go:sceneBuilder.drawCircle",
+     "internal/game/circle_scene.go:sceneBuilder.studyCircle",
+     "internal/rules/srd521/travel_spells.go:openCircle",
+     "internal/engine/travel_spells.go:traveller.through"
     ],
     "tests": [
-     "internal/rules/srd521/teleportation_circle_test.go:TestTeleportCircleSource"
+     "internal/rules/srd521/teleportation_circle_test.go:TestTeleportCircleSource",
+     "internal/rules/srd521/travel_spells_test.go:TestTripsOfTheTravelSpells",
+     "internal/rules/srd521/travel_spells_test.go:TestPlanes"
     ],
     "integration": [
      "internal/handlers/teleportation_circle_integration_test.go:TestIntegrationTeleportCircleSigils",
-     "internal/handlers/circle_permanence_integration_test.go:TestIntegrationTeleportCirclePermanence1423"
+     "internal/handlers/circle_permanence_integration_test.go:TestIntegrationTeleportCirclePermanence1423",
+     "internal/handlers/circle_story_integration_test.go:TestIntegrationTeleportationCircleInTheStory",
+     "internal/handlers/circle_story_integration_test.go:TestIntegrationTeleportationCircleNeedsTimeAndItsPlane",
+     "internal/handlers/circle_story_integration_test.go:TestIntegrationTeleportationCircleAskedOfTheStoryteller"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Edda cannot move anyone through the circle yet."
-   ],
-   "owners": [
-    {
-     "issue": 1422,
-     "tracker": 2151
-    }
-   ],
+   "status": "supported",
    "source_page": 168
   },
   {
@@ -12593,14 +12610,12 @@
     945,
     946,
     1614,
-    1894,
     1898,
     1899,
     1900,
     1901,
     1902,
-    1931,
-    1422
+    1931
    ]
   },
   "cast.plant-growth-casting-time-choice": {
@@ -12657,7 +12672,6 @@
     1037,
     1038,
     1614,
-    1894,
     1931,
     1080
    ]
@@ -13339,13 +13353,10 @@
     1580,
     1583,
     944,
-    1343,
-    1344,
     1880,
     1605,
     1606,
     1614,
-    1894,
     1898,
     1899,
     1900,
@@ -13360,7 +13371,6 @@
     1947,
     1948,
     1949,
-    1959,
     1400,
     1437,
     1438,
@@ -13369,7 +13379,6 @@
     1441,
     1442,
     1443,
-    1422,
     1429,
     1430
    ]
@@ -13408,7 +13417,7 @@
    "owners": []
   },
   "components.priced-material": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "arcane-sword",
     "augury",
@@ -13420,10 +13429,7 @@
     "forcecage",
     "gate"
    ],
-   "owners": [
-    1343,
-    1344
-   ]
+   "owners": []
   },
   "components.priced-vessel": {
    "status": "supported",
@@ -13433,13 +13439,11 @@
    "owners": []
   },
   "components.two-priced-objects": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "secret-chest"
    ],
-   "owners": [
-    1959
-   ]
+   "owners": []
   },
   "concentration.source-duration": {
    "status": "partial",
@@ -13586,8 +13590,6 @@
     949,
     944,
     1594,
-    1343,
-    1344,
     1369,
     1370,
     1371,
@@ -15973,22 +15975,18 @@
    "owners": []
   },
   "duration.secret-chest-cumulative-decay": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "secret-chest"
    ],
-   "owners": [
-    1959
-   ]
+   "owners": []
   },
   "duration.secret-chest-recast-replica-end": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "secret-chest"
    ],
-   "owners": [
-    1959
-   ]
+   "owners": []
   },
   "duration.sequester-condition-or-damage": {
    "status": "supported",
@@ -17022,13 +17020,11 @@
    "owners": []
   },
   "knowledge.teleportation-circle-sigils": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "teleportation-circle"
    ],
-   "owners": [
-    1422
-   ]
+   "owners": []
   },
   "knowledge.word-of-recall-sanctuary": {
    "status": "supported",
@@ -17310,13 +17306,11 @@
    ]
   },
   "mark.instant-summons": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "instant-summons"
    ],
-   "owners": [
-    1894
-   ]
+   "owners": []
   },
   "memory.modify-memory": {
    "status": "supported",
@@ -17792,14 +17786,11 @@
    "owners": []
   },
   "portal.gate-planar": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "gate"
    ],
-   "owners": [
-    1343,
-    1344
-   ]
+   "owners": []
   },
   "possession.magic-jar": {
    "status": "unavailable",
@@ -18129,14 +18120,11 @@
    "owners": []
   },
   "restriction.gate-planar-ruler-prevention": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "gate"
    ],
-   "owners": [
-    1343,
-    1344
-   ]
+   "owners": []
   },
   "restriction.night-only": {
    "status": "supported",
@@ -19753,14 +19741,11 @@
    "owners": []
   },
   "summon.gate-named-creature": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "gate"
    ],
-   "owners": [
-    1343,
-    1344
-   ]
+   "owners": []
   },
   "summon.giant-insect": {
    "status": "supported",
@@ -19777,13 +19762,11 @@
    "owners": []
   },
   "summon.instant-summons-object": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "instant-summons"
    ],
-   "owners": [
-    1894
-   ]
+   "owners": []
   },
   "summon.mage-hand": {
    "status": "supported",
@@ -20135,13 +20118,11 @@
    "owners": []
   },
   "teleport.teleportation-circle": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "teleportation-circle"
    ],
-   "owners": [
-    1422
-   ]
+   "owners": []
   },
   "teleport.transport-via-plants": {
    "status": "supported",
@@ -20461,31 +20442,25 @@
    "owners": []
   },
   "transport.secret-chest-ethereal": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "secret-chest"
    ],
-   "owners": [
-    1959
-   ]
+   "owners": []
   },
   "transport.secret-chest-recall": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "secret-chest"
    ],
-   "owners": [
-    1959
-   ]
+   "owners": []
   },
   "transport.secret-chest-return": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "secret-chest"
    ],
-   "owners": [
-    1959
-   ]
+   "owners": []
   },
   "trap.forcecage-creatures-inside-or-pushed-out": {
    "status": "supported",

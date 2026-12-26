@@ -9,6 +9,7 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/db"
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
 )
 
@@ -234,4 +235,36 @@ func TestTUIStorytellerAnswersTheScene(t *testing.T) {
 	f.form.Fields = f.form.Fields[:2]
 	u.send("/gm scene web slot=2")
 	shows("The questions are yours alone: /gm answer NUMBER=ANSWER; NUMBER=ANSWER.")
+}
+
+func (f *sceneTUIFixture) PreviewPack(context.Context, uuid.UUID, uuid.UUID) (*game.ActionPreview, error) {
+	return nil, engine.ErrActionRefresh
+}
+
+func (f *sceneTUIFixture) PreviewHeldSummons(_ context.Context, _, gem uuid.UUID) (*game.ActionPreview, error) {
+	return &game.ActionPreview{Reason: "The Iron Chain isn't among your things.", SceneForm: f.form, Intent: game.ActionIntent{Kind: srd521.ItemUse, EntryID: gem.String() + game.InstantSummonsCrushSuffix}}, nil
+}
+
+// A crushed sapphire asks who has the object, and the terminal says how to answer.
+func TestTUIAsksWhoHasAMarkedObject(t *testing.T) {
+	gem := uuid.New()
+	f := &sceneTUIFixture{rulingMock: rulingMock{owner: uuid.New(), actor: uuid.New(), from: uuid.New(), to: uuid.New()}, form: &game.SceneForm{
+		SceneSubject: game.SceneSubject{Spell: srd521.InstantSummonsSpell, Choice: srd521.SummonsCrush, Item: gem}, Title: "Who has the Iron Chain", Needed: true,
+		Fields: []game.SceneField{{ID: "held", Label: "Does another creature hold it?", Kind: game.SceneOne, Options: []game.SceneOption{{ID: "yes", Label: "Yes"}, {ID: "no", Label: "No"}}}},
+	}}
+	u := newExplorationTUI(t, &f.explorationMock)
+	u.a.engine = f
+	u.a.campaign.CreatedBy = db.ToPgUUID(f.owner)
+	u.a.campaign.Status, u.a.campaign.RulesVersion = "active", "srd-5.2.1"
+	u.a.enableRulings(f.owner)
+	u.send("/crush-summons " + gem.String())
+	seen := strings.Join(strings.Fields(strings.ReplaceAll(u.a.narrativeView().View(), "│", " ")), " ")
+	for _, want := range []string{"The Iron Chain isn't among your things.", "you can answer what this needs to know about the scene: /gm scene."} {
+		if !strings.Contains(seen, want) {
+			t.Fatalf("missing %q:\n%s", want, seen)
+		}
+	}
+	if g := u.a.records.gm; g.asked != f.form.SceneSubject || u.a.records.pack != nil {
+		t.Fatalf("%+v", g.asked)
+	}
 }

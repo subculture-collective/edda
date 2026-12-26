@@ -34,8 +34,8 @@ func TestIntegrationInstantSummonsHeldCarrierPrivateAndAtomic(t *testing.T) {
 		t.Fatal("missing original mark")
 	}
 	intent := game.ActionIntent{Kind: srd521.ItemUse, EntryID: gem.String() + game.InstantSummonsCrushSuffix}
-	if p := f.previewIntent(intent); p.Available {
-		t.Fatal("caster-held object incorrectly disclosed")
+	if p := f.previewIntent(intent); !p.Available {
+		t.Fatalf("an object in the caster's own pack: %+v", p)
 	}
 	var carrier, location, newLocation uuid.UUID
 	f.must(testPool.QueryRow(tctx, `INSERT INTO locations(campaign_id,name,location_type) VALUES($1,'PRIVATE OLD ROOM','room') RETURNING id`, f.campaign).Scan(&location))

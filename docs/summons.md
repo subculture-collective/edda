@@ -255,6 +255,14 @@ attacks that an ally of its stat block can make, which leaves out ranged attacks
 Tests: `service_spells_test.go` and `conjured_spirits_test.go` in `internal/rules/srd521`,
 `service_spells_integration_test.go` and `planar_ally_integration_test.go`.
 
+### A creature named with Gate (#1344)
+
+[Gate](spell-cohort.md#travel-spells) can bring a creature that the caster names. It isn't
+a summoned creature: it obeys nobody, stays when the spell ends and has no
+`srd521_summon` property. A new one becomes an NPC with the stat block that the
+storyteller chose, and stands in the scene like any other. When it turns on the party, the
+story [brings a fight](srd-5.2.1-story-turns.md#fights-the-story-brings).
+
 ## Small creatures (#1648-#1673, #1675-#1677)
 
 `internal/rules/srd521/small_creatures.go` pins 28 stat blocks: the 24

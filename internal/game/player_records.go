@@ -308,7 +308,7 @@ func applySavedEffects(ctx context.Context, database statedb.DBTX, pc statedb.Pl
 		srd521.AddItemFollowUps(sheet, cast.Build, now)
 		srd521.AddGlobeUses(sheet, cast.Build, actor.ID.String(), now)
 	}
-	if err := projectCircleKnowledge(ctx, database, campaignID, actor, sheet, now); err != nil {
+	if err := projectCircleKnowledge(ctx, database, campaignID, actor, sheet); err != nil {
 		return err
 	}
 	projectContactChoices(pc.Stats, now, sheet)

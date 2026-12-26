@@ -74,6 +74,12 @@ func SpentScene(spell, choice string) string {
 		if choice == srd521.HeatObject || choice == srd521.CohortRepeat {
 			return heatRulingKey
 		}
+	case srd521.InstantSummonsSpell:
+		return srd521.InstantSummonsRulingKey
+	case srd521.SecretChestSpell:
+		if choice != srd521.StoryRecall {
+			return ChestRulingKey
+		}
 	}
 	if srd521.MovesArea(choice) || choice == srd521.ThrowGlobe {
 		return areaMoveKey
@@ -83,6 +89,9 @@ func SpentScene(spell, choice string) string {
 	}
 	if srd521.HeldAsks(spell, choice) && !srd521.StoryUse(choice) {
 		return heldRulingKey
+	}
+	if spell == srd521.TeleportCircleSpell && srd521.StoryUse(choice) {
+		return travelKey
 	}
 	if story, ok := srd521.StorySpellByID(spell); ok {
 		if _, travels := story.Trip(storyChoice(choice), 0); travels {
