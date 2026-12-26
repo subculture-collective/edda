@@ -29,12 +29,16 @@ type ScryingRuling struct {
 }
 
 func (r ScryingRuling) Modifier() (int, bool) {
-	know, ok := map[string]int{"secondhand": 5, "firsthand": 0, "extensive": -5}[r.Knowledge]
-	if !ok {
-		return 0, false
-	}
-	connection, ok := map[string]int{"none": 0, "likeness": -2, "possession": -4, "body-part": -10}[r.Connection]
-	return know + connection, ok && ((r.Connection == "none") == (r.ConnectionItem == uuid.Nil))
+	modifier, ok := ScryingModifier(r.Knowledge, r.Connection)
+	return modifier, ok && ((r.Connection == "none") == (r.ConnectionItem == uuid.Nil))
+}
+
+// ScryingModifier is what the target adds to its save against Scrying for how well the
+// caster knows it, and for what the caster has of it.
+func ScryingModifier(knowledge, connection string) (int, bool) {
+	know, known := map[string]int{"secondhand": 5, "firsthand": 0, "extensive": -5}[knowledge]
+	has, tied := map[string]int{"none": 0, "likeness": -2, "possession": -4, "body-part": -10}[connection]
+	return know + has, known && tied
 }
 func (r ScryingRuling) Validate(location uuid.UUID) error {
 	_, ok := r.Modifier()

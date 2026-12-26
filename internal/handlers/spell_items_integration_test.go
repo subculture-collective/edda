@@ -44,6 +44,10 @@ func TestIntegrationSpellItems(t *testing.T) {
 	alone := func(entry string) spellStage {
 		return spellStage{entry: entry, rule: func(*featureTable) {}}
 	}
+	minds := spellStage{entry: srd521.DetectThoughtsSpell, rule: func(f *featureTable) {
+		s := sceneTable{ruledTable: ruledTable{f}}
+		f.must(s.answer(s.form(game.SceneSubject{Spell: srd521.DetectThoughtsSpell, SlotLevel: 2}), game.SceneAnswers{"tells": {"Two minds upstairs."}}))
+	}}
 	lock := spellStage{entry: "knock", rule: func(f *featureTable) { knockObject(f.t, f, []string{"locked"}, false) }}
 	for name, tc := range map[string]struct {
 		item  string
@@ -59,8 +63,8 @@ func TestIntegrationSpellItems(t *testing.T) {
 		"Crystal Ball of Mind Reading": {srd521.CrystalBallOfMindsID, srd521.ScryingSpell, staged[srd521.ScryingSpell], -1, "", ""},
 		"Hat of Disguise":              {srd521.HatOfDisguiseID, srd521.DisguiseSelfSpell, staged[srd521.DisguiseSelfSpell], -1, "", "ends if you take off the hat"},
 		"Helm of Comprehending":        {srd521.HelmOfLanguagesID, srd521.ComprehendLanguagesSpell, alone("comprehend-languages"), -1, "", ""},
-		"Helm of Telepathy":            {srd521.HelmOfTelepathyID, srd521.DetectThoughtsSpell, alone("detect-thoughts"), -1, "again until the next dawn", ""},
-		"Medallion of Thoughts":        {srd521.MedallionOfThoughtsID, srd521.DetectThoughtsSpell, alone("detect-thoughts"), 4, "", "spends 1 charge and has 4 left"},
+		"Helm of Telepathy":            {srd521.HelmOfTelepathyID, srd521.DetectThoughtsSpell, minds, -1, "again until the next dawn", ""},
+		"Medallion of Thoughts":        {srd521.MedallionOfThoughtsID, srd521.DetectThoughtsSpell, minds, 4, "", "spends 1 charge and has 4 left"},
 		"Ring of Animal Influence":     {srd521.RingOfAnimalsID, srd521.SpeakWithAnimalsSpell, alone("speak-with-animals"), 2, "", "spends 1 charge"},
 		"Ring of Water Walking":        {srd521.RingOfWaterWalkingID, srd521.WaterWalkSpell, alone("water-walk"), -1, "", ""},
 	} {

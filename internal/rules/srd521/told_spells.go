@@ -33,6 +33,8 @@ const (
 type toldUse struct {
 	ID, Label   string
 	Asks, Check string
+	// Tells is what the storyteller answers, when it isn't what the spell's casting tells.
+	Tells string
 	// Quiet says that the use asks the storyteller nothing.
 	Quiet bool
 }
@@ -41,11 +43,16 @@ type toldUse struct {
 type toldSpell struct {
 	StorySpell
 	Uses []toldUse
+	// Casts are the choices of a casting that ask something other than the spell itself.
+	Casts map[string]toldUse
 }
 
 const (
 	studiedDisguise = " It doesn't hold up to touch. A creature that takes a Study action can find out with an Intelligence (Investigation) check against the caster's spell save DC."
 	studiedImage    = " Anything passes through it, so touching it shows what it is. A creature that takes a Study action can find out with an Intelligence (Investigation) check against the caster's spell save DC."
+	readsMind       = "The creature whose mind you read"
+	canReadMind     = "Is it within 30 feet, and does the caster see it, or did they sense it there with this spell?"
+	mindTells       = "What is most on its mind right now, or nothing if it knows no language and isn't telepathic"
 	sameLimbs       = "at most 1 foot taller or shorter, and with the same arrangement of limbs"
 )
 
@@ -109,6 +116,41 @@ var toldSpells = map[string]toldSpell{
 		Effect: "The caster learns the most important lore about a famous person, place or object."}},
 	ProgrammedIllusionSpell: {StorySpell: StorySpell{Dispelled: true, Illusion: true, Asks: "What the illusion shows and does, where, and what sets it off", Check: "Is it within 120 feet, does it fit in a 30-foot Cube, and does it take at most 5 minutes? What sets it off has to be something to see or hear within 30 feet of it.",
 		Effect: "Nobody can see the illusion until what the caster named happens. Then it plays what the caster described, for up to 5 minutes, with sound. After that it can't be set off for 10 minutes." + studiedImage + " Whoever finds out sees through it, and its sounds are hollow to them."}},
+	ContactOtherPlaneSpell: {StorySpell: StorySpell{Asks: "Whom you contact on another plane, and up to five questions",
+		Tells:  "One word for each question, such as yes, no, maybe, never, irrelevant or unclear, or a short phrase where one word would mislead",
+		Effect: "The caster's mind reaches a demigod, the spirit of a long-dead sage or somebody else on another plane who knows a lot, and gets answers to up to five questions. That takes a DC 15 Intelligence saving throw. On a failed save the caster gets no answer, takes 6d6 Psychic damage and has the Incapacitated condition until they finish a Long Rest or Greater Restoration ends it."},
+		Casts: map[string]toldUse{ContactPatronChoice: {Asks: "Up to five questions for your patron"}}},
+	ScryingSpell: {StorySpell: StorySpell{Asks: "The creature you want to see", Check: "Is that creature on the caster's plane, with nothing that hides it from Divination spells?",
+		Tells:  "What the caster sees and hears around that creature",
+		Fails:  "No sensor appears, and the caster sees nothing",
+		Effect: "An Invisible sensor that nothing can touch appears within 10 feet of the creature and moves with it. The caster sees and hears through it as if they were there. A creature that can see it sees a glowing orb as large as a fist. The creature makes a Wisdom saving throw first, which depends on how well the caster knows it and what they have of it. If it succeeds, there is no sensor, and the caster can't use this spell on it again for 24 hours."},
+		Uses:  []toldUse{{ID: ScryingObserve, Label: "Look and listen again (no action)"}},
+		Casts: map[string]toldUse{ScryingLocationChoice: {Asks: "The place you want to see", Check: "Has the caster seen that place, and is it on their plane, with nothing that keeps Divination spells out?", Tells: "What the caster sees and hears there"}}},
+	MisleadSpell: {StorySpell: StorySpell{Illusion: true, Effect: "The caster has the Invisible condition until right after they make an attack roll, deal damage or cast a spell. A double of the caster appears where they stand. Nothing can touch or harm it, and it lasts as long as the spell."},
+		Uses: []toldUse{
+			{ID: MisleadMove, Label: "Move your double up to twice your Speed and have it act (Magic action)", Asks: "Where your double goes, and what it does and says", Check: "Is the way there at most twice as long as the caster's Speed?"},
+			{ID: MisleadSense, Label: "See and hear through your double (no action)", Tells: "What the caster sees and hears where the double is"}}},
+	MagicAuraSpell: {StorySpell: StorySpell{Seconds: MagicAuraSeconds, Asks: "The object you touch", Check: "Is it within the caster's reach, and is nobody wearing or carrying it?",
+		Effect: "Spells and other magic that detect magical auras are deceived about an object. Cast on the same one every day for 30 days, the illusion lasts until dispelled."}},
+	DetectThoughtsSpell: {StorySpell: StorySpell{Tells: "How many creatures with thoughts are within 30 feet: they know a language or are telepathic. 1 foot of stone, dirt or wood, 1 inch of metal or a thin sheet of lead hides them. Don't say what they think",
+		Effect: "The caster senses whether creatures with thoughts are within 30 feet. A creature has some if it knows a language or is telepathic. 1 foot of stone, dirt or wood, 1 inch of metal or a thin sheet of lead stops the spell."},
+		Uses: []toldUse{
+			{ID: CohortSense, Label: "Sense the thoughts around you again (Magic action)"},
+			{ID: CohortReadThoughtsAgain, Label: "Read a mind (Magic action)", Asks: readsMind, Check: canReadMind, Tells: mindTells},
+			{ID: CohortProbeThoughts, Label: "Probe deeper into the mind you just read (Magic action)", Tells: "Its reasoning, its emotions, and something that looms large in its mind, such as a worry, a love or a hate"}},
+		Casts: map[string]toldUse{CohortReadThoughts: {Asks: readsMind, Check: canReadMind, Tells: mindTells}}},
+	DetectMagicID: {StorySpell: StorySpell{Effect: "The caster senses the magical effects within 30 feet, as often as they want, without an action. With a Magic action they see the faint aura around a creature or an object that they can see there and that bears magic, and learn the school of magic of an effect that a spell made. 1 foot of stone, dirt or wood, 1 inch of metal or a thin sheet of lead stops the spell."},
+		Uses: []toldUse{
+			{ID: CohortSense, Label: "Sense the magic around you (no action)", Tells: "Which magic is within 30 feet, without its school, or that there is none"},
+			{ID: CohortStudyAura, Label: "See the aura of one creature or object (Magic action)", Asks: "The creature or the object that you look at", Check: "Can the caster see it, and is it within 30 feet?", Tells: "What its aura shows: the school of magic if a spell made it, or that it bears no magic"}}},
+	DetectEvilGoodSpell: {StorySpell: StorySpell{Tells: "Which Aberrations, Celestials, Elementals, Fey, Fiends and Undead are within 30 feet and where, and whether Hallow is active there, or that there is nothing of the kind",
+		Effect: "The caster senses where Aberrations, Celestials, Elementals, Fey, Fiends and Undead are within 30 feet, and whether Hallow is active there. 1 foot of stone, dirt or wood, 1 inch of metal or a thin sheet of lead stops the spell."},
+		Uses: []toldUse{{ID: CohortSense, Label: "Sense again (no action)"}}},
+	DetectPoisonSpell: {StorySpell: StorySpell{Tells: "Which poisons, poisonous or venomous creatures and magical contagions are within 30 feet, of which kind and where, or that there is nothing of the kind",
+		Effect: "The caster senses where poisons, poisonous or venomous creatures and magical contagions are within 30 feet, and of which kind each is. 1 foot of stone, dirt or wood, 1 inch of metal or a thin sheet of lead stops the spell."},
+		Uses: []toldUse{{ID: CohortSense, Label: "Sense again (no action)"}}},
+	FindTrapsSpell: {StorySpell: StorySpell{Tells: "Whether there is a trap within 120 feet in the caster's line of sight, and what kind of danger each one is, but not where it is",
+		Effect: "The caster senses whether there is a trap within 120 feet in their line of sight, and what kind of danger it is, but not where it is. A trap is something made to harm, such as a pit, an Alarm or a Glyph of Warding. A weak floor or a hidden sinkhole isn't one."}},
 	SeemingSpell: {StorySpell: StorySpell{Seconds: 8 * storyHour, Illusion: true, Asks: "What each of them looks like, with their clothes and gear", Check: "Is every new look " + sameLimbs + " as the creature that has it? It can look heavier or lighter.",
 		Effect: "The creatures that the caster chose within 30 feet look different, with everything they wear and carry." + studiedDisguise}},
 }
@@ -117,9 +159,9 @@ var toldSpells = map[string]toldSpell{
 func IsToldSpell(id string) bool { _, ok := toldSpells[id]; return ok }
 
 // CastChoice is what a casting with choice does. A free casting and a Ritual do the same
-// as one with a slot.
+// as one with a slot, but Contact Patron reaches only the patron.
 func CastChoice(choice string) string {
-	if FreeCast(choice) || choice == CohortRitual {
+	if FreeCast(choice) && choice != ContactPatronChoice || choice == CohortRitual {
 		return ""
 	}
 	return strings.TrimPrefix(choice, CohortRitualPrefix)
@@ -146,11 +188,14 @@ func ToldSpell(id, choice string) (StorySpell, bool) {
 		return spell, ok
 	}
 	if choice = CastChoice(choice); choice == "" {
-		return spell, !spell.ChoiceRequired()
+		return spell, !spell.ChoiceRequired() && id != MagicAuraSpell
 	}
 	if id == CommuneNatureSpell {
 		_, ok := NatureChoice(choice)
 		return spell, ok
+	}
+	if choice == ContactPatronChoice {
+		return spell, id == ContactOtherPlaneSpell
 	}
 	return spell, slices.ContainsFunc(spell.Choices(), func(c SpellChoice) bool { return c.ID == choice && !c.Slotless })
 }
@@ -174,7 +219,27 @@ func (s StorySpell) toldAsks(choice string) bool {
 	if use := toldUseOf(s.ID, choice); use != nil {
 		return !use.Quiet
 	}
-	return s.Asks != "" && !StoryUse(choice) && choice != MageHandManifest
+	return (s.toldLabel(choice) != "" || s.TellsFor(choice) != "") && !StoryUse(choice) && choice != MageHandManifest
+}
+
+// SensesAround reports a casting or later use that tells what is around its caster.
+func SensesAround(id, choice string) bool {
+	return slices.Contains([]string{DetectMagicID, DetectThoughtsSpell, DetectEvilGoodSpell, DetectPoisonSpell, FindTrapsSpell}, id) && (choice == CohortSense || CastChoice(choice) == "")
+}
+
+// TellsFor is what the storyteller answers about a casting with choice or a later use, or
+// "".
+func (s StorySpell) TellsFor(choice string) string {
+	if !s.Told {
+		return s.Tells
+	}
+	if use := toldUseOf(s.ID, choice); use != nil {
+		return cmp.Or(use.Tells, s.Tells)
+	}
+	if cast, ok := toldSpells[s.ID].Casts[CastChoice(choice)]; ok {
+		return cmp.Or(cast.Tells, s.Tells)
+	}
+	return s.Tells
 }
 
 // Says is what a casting or later use is about when the player has nothing to add to
@@ -208,10 +273,13 @@ var natureFacts = map[string]string{
 	"water":       "bodies of water",
 }
 
-// Looks reports a later use that only asks the storyteller what there is to notice now.
+// Looks reports a casting or later use that only asks the storyteller what there is to
+// notice now.
 func (s StorySpell) Looks(choice string) bool {
-	use := toldUseOf(s.ID, choice)
-	return use != nil && use.Asks == "" && !use.Quiet
+	if use := toldUseOf(s.ID, choice); use != nil {
+		return use.Asks == "" && !use.Quiet
+	}
+	return s.Told && !StoryUse(choice) && s.toldLabel(choice) == "" && s.TellsFor(choice) != ""
 }
 
 // toldLabel is the question a told spell puts to the player for choice, and toldCheck the
@@ -219,6 +287,12 @@ func (s StorySpell) Looks(choice string) bool {
 func (s StorySpell) toldLabel(choice string) string {
 	if use := toldUseOf(s.ID, choice); use != nil {
 		return use.Asks
+	}
+	if cast, ok := toldSpells[s.ID].Casts[CastChoice(choice)]; ok {
+		return cast.Asks
+	}
+	if _, ok := MagicMaskChoice(choice); ok && s.ID == MagicAuraSpell {
+		return "The creature you touch, or yourself"
 	}
 	if s.ID == MinorIllusionSpell {
 		if CastChoice(choice) == MinorIllusionSound {
@@ -236,7 +310,13 @@ func (s StorySpell) toldCheck(choice string) string {
 		}
 		return use.Check
 	}
+	if cast, ok := toldSpells[s.ID].Casts[CastChoice(choice)]; ok {
+		return cast.Check
+	}
+	kind, masks := MagicMaskChoice(choice)
 	switch {
+	case s.ID == MagicAuraSpell && masks:
+		return "Is it willing and within the caster's reach, and is it something other than " + creatureKind(kind) + "?"
 	case s.ID == MinorIllusionSpell && CastChoice(choice) == MinorIllusionSound:
 		return "Does it come from a point within 30 feet, and is it no louder than a scream?"
 	case s.ID == MinorIllusionSpell:
@@ -249,7 +329,20 @@ func (s StorySpell) toldCheck(choice string) string {
 
 // toldEffect is what a told spell does with choice.
 func (s StorySpell) toldEffect(choice string) string {
+	if s.ID == MagicAuraSpell {
+		if out := auraEffect(choice); out != "" {
+			return out + " Cast on the same target every day for 30 days, the illusion lasts until dispelled."
+		}
+	}
 	switch CastChoice(choice) {
+	case ContactPatronChoice:
+		return "The caster's mind reaches their patron on another plane, which answers up to five questions. The saving throw succeeds by itself."
+	case ScryingLocationChoice:
+		if s.ID == ScryingSpell {
+			return "An Invisible sensor that nothing can touch appears at a place that the caster has seen, and stays there. The caster sees and hears through it as if they were there. A creature that can see it sees a glowing orb as large as a fist."
+		}
+	case CohortReadThoughts:
+		return "The caster learns what is most on a creature's mind right now. They learn nothing if it knows no language and isn't telepathic. On their next turn they can probe deeper."
 	case "form":
 		if s.ID == DancingLightsSpell {
 			return "Four lights join into one glowing shape of Medium size that looks vaguely like a person. It sheds Dim Light in a 10-foot radius. It goes out when it is more than 120 feet from the caster."
@@ -264,6 +357,32 @@ func (s StorySpell) toldEffect(choice string) string {
 		return strings.Replace(s.Effect, "sees or hears", "hears", 1)
 	}
 	return s.Effect
+}
+
+// auraEffect is what Arcanist's Magic Aura does with choice.
+func auraEffect(choice string) string {
+	if kind, ok := MagicMaskChoice(choice); ok {
+		return "Spells and other magical effects treat the creature as " + creatureKind(kind) + "."
+	}
+	seems, ok := strings.CutPrefix(choice, "appear-")
+	switch {
+	case !ok || !ValidFalseAura(choice):
+		return ""
+	case slices.Contains(auraSchools, seems):
+		seems = "to have an aura of the school of " + titleWord(seems)
+	}
+	return "To spells and magical effects that detect magical auras, such as Detect Magic, the object seems " + seems + "."
+}
+
+// creatureKind names a creature type with its article.
+func creatureKind(kind string) string {
+	switch kind {
+	case "fey", "undead":
+		return titleWord(kind)
+	case "aberration", "elemental", "ooze":
+		return "an " + titleWord(kind)
+	}
+	return "a " + titleWord(kind)
 }
 
 // Permanent reports a casting at slot that lasts until something dispels it, though the

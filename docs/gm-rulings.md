@@ -651,6 +651,8 @@ select the numbered target and confirm.
 
 ### Contact Other Plane (ordinary isolated Wizard/Warlock source)
 
+Without this ruling [the storyteller answers](spell-cohort.md#older-spells-the-storyteller-plays).
+
 The campaign owner can authorize the other-planar entity and its true
 answers at `PUT /campaigns/{campaign-id}/character/contact-plane`:
 `{"actor_id":"<owned caster UUID>","ruling":{"profile":"contact-plane-v1","entity_id":"<entity UUID>","entity_kind":"long-dead-sage","other_plane":true,"questions":[{"id":"<question UUID>","question":"Is the gate open?","answer":"Yes"}]}}`.
@@ -963,6 +965,8 @@ clear|heavy-rain|heavy-snow whole-scene, then /confirm-gm or /cancel-gm.
 
 ### Detect Thoughts: private surface reading
 
+Without this ruling [the storyteller answers](spell-cohort.md#older-spells-the-storyteller-plays).
+
 The GM may authorize one current thought for an entitled caster in the current
 scene with `PUT /campaigns/{id}/character/surface-thought`:
 
@@ -1040,6 +1044,8 @@ and does not add another player character to a running encounter. Its
 separate stand-with-Reaction mode remains single-target.
 
 ### Arcanist’s Magic Aura: touch and duration
+
+Without this ruling [the storyteller answers](spell-cohort.md#older-spells-the-storyteller-plays).
 
 For an entitled Wizard, the GM may declare actual touch of one known target
 with `PUT /campaigns/{id}/character/magic-aura-touch`:

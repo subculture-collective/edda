@@ -690,8 +690,9 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 	if s.Cohort.Choice == srd521.MeldExpelled {
 		return nil
 	}
-	// Sensing again what a Locate spell points to costs nothing, on the caster's turn.
-	if s.Cohort.Choice == srd521.CohortSense && s.Cohort.Story != nil {
+	// Sensing again costs nothing, on the caster's turn. Detect Thoughts takes a Magic
+	// action for it.
+	if s.Cohort.Choice == srd521.CohortSense && s.Cohort.Story != nil && s.Cohort.Spell.ID != srd521.DetectThoughtsSpell {
 		if encounter.Active().ID != actor || encounter.Active().IsIncapacitated() {
 			return errors.New("command refused: you use your senses on your turn, while you are not Incapacitated")
 		}
@@ -1101,6 +1102,22 @@ var compassDirections = []string{"north", "northeast", "east", "southeast", "sou
 
 // creatureTypes are the types Detect Evil and Good senses.
 var creatureTypes = []string{"aberration", "celestial", "elemental", "fey", "fiend", "undead"}
+
+// readCopper finds the Copper Piece that Detect Thoughts needs and doesn't use up.
+func (p *CohortPlan) readCopper(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, lock bool) (string, error) {
+	if p.Item != nil {
+		return "", nil
+	}
+	holding, reason, err := ReadCoinHolding(ctx, database, campaign, actor, lock)
+	if err != nil {
+		return "", err
+	}
+	p.Holding = holding
+	if value, err := holdingValue(holding); reason != "" || err != nil || value < 1 {
+		return "Detect Thoughts needs a Copper Piece in your recorded coins; it is not used up.", nil
+	}
+	return "", nil
+}
 
 // holdingValue is the recorded coins' worth in Copper Pieces; nil is nothing.
 func holdingValue(h *CoinHolding) (int64, error) {
@@ -2156,10 +2173,13 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 		} else {
 			blocked = srd521.WardingBondDismissal(casting.SpellCohort.Bond, pc.ID.String(), conditions.IsIncapacitated(), now)
 		}
-	case choice == srd521.CohortSense:
+	case choice == srd521.CohortSense || choice == srd521.CohortStudyAura:
 		plan.Targets = []CohortTarget{self}
 		if c := casting.Concentration; c == nil || c.Spell != spell.ID || c.StartedAt > now || c.ExpiresAt <= now {
 			blocked = spell.Label + " concentration is required."
+		} else if spell.ID == srd521.DetectMagicID {
+			// toldPlays takes over a casting that the storyteller answers.
+			blocked = "Study with Detect Magic to see the auras that the GM recorded here."
 		}
 	case spell.ID == srd521.HeroismSpell:
 		plan.Targets = []CohortTarget{self}
@@ -2261,7 +2281,9 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 			break
 		}
 		if target == nil {
-			blocked = "No authorized touch for a willing creature or an unattended object."
+			if blocked = "No authorized touch for a willing creature or an unattended object."; choice == "" {
+				blocked = "Choose what the creature or the object that you touch should seem to be."
+			}
 			break
 		}
 		if plan.MagicAura.Mode == "false-aura" {
@@ -2316,16 +2338,7 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 				break
 			}
 		}
-		// The copper piece is not consumed.
-		if item != nil {
-			break
-		}
-		var reason string
-		if plan.Holding, reason, err = ReadCoinHolding(ctx, database, campaign.ID, pc.ID, lock); err == nil {
-			if value, valueErr := holdingValue(plan.Holding); reason != "" || valueErr != nil || value < 1 {
-				blocked = "Detect Thoughts needs a Copper Piece in your recorded coins; it is not used up."
-			}
-		}
+		blocked, err = plan.readCopper(ctx, database, campaign.ID, pc.ID, lock)
 	case srd521.DispelEvilUse(choice):
 		if c := casting.Concentration; c == nil || c.Spell != spell.ID || c.StartedAt > now || c.ExpiresAt <= now {
 			plan.Targets, blocked = []CohortTarget{self}, "Dispel Evil and Good concentration is required."
@@ -2705,7 +2718,13 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 			}
 		}
 	}
-	if err == nil && toldPlays(plan, pc, now, blocked) {
+	var magicRevision string
+	if err == nil && spell.ID == srd521.DetectMagicID {
+		result.Magic, magicRevision, err = readDetectMagicSubjects(ctx, database, campaign, pc, lock)
+	} else if err == nil && srd521.SensesAround(spell.ID, choice) && spell.ID != srd521.FindTrapsSpell {
+		plan.Findings, err = readSenseFindings(ctx, database, campaign, pc, spell.ID, lock)
+	}
+	if err == nil && toldPlays(plan, pc, now, blocked, len(plan.Findings)+len(plan.Traps)+len(srd521.SensedDetectMagic(result.Magic)) > 0) {
 		*plan = bare
 		blocked, err = prepareStory(ctx, database, campaign, pc, plan, self, intent.SlotLevel, now, lock)
 	}
@@ -2768,11 +2787,6 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 		blocked = metamagicBlocked(metamagic, plan, sheet, careful, heightened)
 	}
 
-	if spell.ID == srd521.DetectEvilGoodSpell || spell.ID == srd521.DetectPoisonSpell || spell.ID == srd521.DetectThoughtsSpell && choice != srd521.CohortReadThoughts && choice != srd521.CohortReadThoughtsAgain && choice != srd521.CohortProbeThoughts {
-		if plan.Findings, err = readSenseFindings(ctx, database, campaign, pc, spell.ID, lock); err != nil {
-			return nil, err
-		}
-	}
 	if spell.ID == srd521.LocateObjectSpell && choice == srd521.CohortSense && plan.Story == nil {
 		if plan.Objects, err = readLocatedObjects(ctx, database, campaign, pc, lock); err != nil {
 			return nil, err
@@ -2787,12 +2801,6 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 		}
 		if c := casting.Concentration; casting.SpellCohort.Locate == nil || !casting.SpellCohort.Locate.Creature || c == nil || c.Spell != spell.ID || c.StartedAt > now || c.ExpiresAt <= now {
 			blocked = "Locate Creature concentration is required."
-		}
-	}
-	var magicRevision string
-	if spell.ID == srd521.DetectMagicID {
-		if result.Magic, magicRevision, err = readDetectMagicSubjects(ctx, database, campaign, pc, lock); err != nil {
-			return nil, err
 		}
 	}
 	// One with Shadows needs the ruled light at the Warlock's own space.
@@ -3446,7 +3454,7 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 			preview.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}
 		case srd521.CohortFamiliarDismiss, srd521.CohortFamiliarDismissForever, srd521.CohortFamiliarReappear:
 			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
-		case srd521.CohortReadThoughtsAgain, srd521.CohortProbeThoughts:
+		case srd521.CohortReadThoughtsAgain, srd521.CohortProbeThoughts, srd521.CohortStudyAura:
 			preview.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
 		case srd521.CohortSense:
 			// Detect Thoughts senses again with a Magic action; the others are free.

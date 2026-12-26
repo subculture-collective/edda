@@ -28,7 +28,9 @@ const (
 	// StoryRoomsKey holds what the caster said of each room Demiplane made.
 	StoryRoomsKey = "srd521_story_rooms"
 
-	storyRulingKey     = "srd521_story_ruling"
+	// StoryRulingKey holds the storyteller's answer about a casting. It can be a secret
+	// until the spell is cast.
+	StoryRulingKey     = "srd521_story_ruling"
 	storyRulingProfile = "story-spell-v1"
 	// storyTextMax is the longest text a story spell's form takes.
 	storyTextMax = 200
@@ -383,7 +385,7 @@ type storyRuling struct {
 	// Wish is what a wish's own question settled.
 	Wish *wishRuling `json:"wish,omitempty"`
 	// Told is what a told spell settles besides.
-	Told *toldRuling `json:"told,omitempty"`
+	Told *ToldRuling `json:"told,omitempty"`
 }
 
 // storyChoice is the choice a ruling is about: a free casting is a casting.
@@ -443,11 +445,11 @@ func readStoryRuling(stats []byte, location *uuid.UUID, spell srd521.StorySpell,
 	if spell.Told {
 		fields = append(fields, "told")
 	}
-	if location == nil || json.Unmarshal(stats, &stored) != nil || !exactFields(stored[storyRulingKey], fields...) || json.Unmarshal(stored[storyRulingKey], &r) != nil {
+	if location == nil || json.Unmarshal(stats, &stored) != nil || !exactFields(stored[StoryRulingKey], fields...) || json.Unmarshal(stored[StoryRulingKey], &r) != nil {
 		return nil
 	}
 	if r.Profile != storyRulingProfile || r.Location != *location || r.Spell != spell.ID || r.Choice != rulingChoice(spell, choice) || r.Slot != storySlot(spell, slot) ||
-		r.What == "" || r.Room < 0 || r.Room > len(storyRooms(stats)) || r.Possible && (spell.Tells != "") != (r.Tells != "") || spell.Ward && !r.Ward.valid(spell, r.Choice, max(spell.Level, slot)) ||
+		r.What == "" && (!spell.Told || !spell.Looks(r.Choice)) || r.Room < 0 || r.Room > len(storyRooms(stats)) || r.Possible && (spell.TellsFor(r.Choice) != "") != (r.Tells != "") || spell.Ward && !r.Ward.valid(spell, r.Choice, max(spell.Level, slot)) ||
 		spell.Shape && (r.Shape == nil || len(r.Shape.Ones) == 0) || spell.Serves && r.Servant == nil || spell.ID == srd521.WishSpell && !r.Wish.valid(r.Choice, r.Possible) ||
 		spell.Told && !r.Told.valid(spell, r.Choice, r.Possible) {
 		return nil
@@ -596,7 +598,7 @@ func (b *sceneBuilder) story(s SceneSubject) (*SceneForm, error) {
 		}
 		form.Fields = slices.Insert(form.Fields, 0, clone)
 	}
-	b.settle(form, storyRulingKey, "", func(stats []byte) bool { return read(stats) == nil }, func(v SceneAnswers) (any, error) {
+	b.settle(form, StoryRulingKey, "", func(stats []byte) bool { return read(stats) == nil }, func(v SceneAnswers) (any, error) {
 		earlier, _ := strconv.Atoi(v.one("room"))
 		r := storyRuling{Profile: storyRulingProfile, Location: *b.pc.CurrentLocationID, Spell: spell.ID, Choice: choice, Slot: slot, Room: earlier,
 			What: v.one("what"), Possible: v.one("possible") == yes, Why: v.one("why"), Tells: v.one("tells")}
@@ -1044,6 +1046,14 @@ func prepareStoryMaterials(ctx context.Context, database statedb.DBTX, campaign 
 		need.id, need.label, need.gp = srd521.ClairvoyanceEyeID, "a glass eye", srd521.ClairvoyanceFocusGP
 	case spell.ID == srd521.IllusoryScriptSpell:
 		return plan.readInk(ctx, database, campaign.ID, pc.ID, lock)
+	case spell.ID == srd521.DetectThoughtsSpell:
+		return plan.readCopper(ctx, database, campaign.ID, pc.ID, lock)
+	case spell.ID == srd521.ScryingSpell:
+		gear, err := readGear(ctx, database, campaign.ID, pc.ID, lock)
+		if plan.Material = plan.scryingFocus(gear); err != nil || plan.Material != nil {
+			return "", err
+		}
+		return noScryingFocus, nil
 	case !ok:
 		return "", nil
 	}
@@ -1159,7 +1169,8 @@ func storyMagicLines(ctx context.Context, database statedb.DBTX, campaign, actor
 }
 
 // storyFollows are the story spells that stay with the caster.
-var storyFollows = []string{srd521.AntilifeShellSpell, srd521.AntimagicFieldSpell, srd521.WindWalkSpell, srd521.FloatingDiskSpell, srd521.UnseenServantSpell, srd521.PhantomSteedSpell, srd521.SecretChestSpell, srd521.CreationSpell, srd521.AwakenSpell, srd521.FindThePathSpell, srd521.ControlWeatherSpell, srd521.TreeStrideSpell, srd521.BlinkSpell, srd521.EtherealnessSpell, srd521.DreamSpell, srd521.ProjectImageSpell, srd521.TelekinesisSpell, srd521.ContingencySpell, srd521.ShapechangeSpell, srd521.AnimalShapesSpell, srd521.TruePolymorphSpell, srd521.MagicJarSpell, srd521.AstralProjectionSpell, srd521.DisguiseSelfSpell, srd521.SeemingSpell, srd521.DancingLightsSpell, srd521.MageHandSpell, srd521.LocateObjectSpell, srd521.LocateCreatureSpell}
+var storyFollows = []string{srd521.AntilifeShellSpell, srd521.AntimagicFieldSpell, srd521.WindWalkSpell, srd521.FloatingDiskSpell, srd521.UnseenServantSpell, srd521.PhantomSteedSpell, srd521.SecretChestSpell, srd521.CreationSpell, srd521.AwakenSpell, srd521.FindThePathSpell, srd521.ControlWeatherSpell, srd521.TreeStrideSpell, srd521.BlinkSpell, srd521.EtherealnessSpell, srd521.DreamSpell, srd521.ProjectImageSpell, srd521.TelekinesisSpell, srd521.ContingencySpell, srd521.ShapechangeSpell, srd521.AnimalShapesSpell, srd521.TruePolymorphSpell, srd521.MagicJarSpell, srd521.AstralProjectionSpell, srd521.DisguiseSelfSpell, srd521.SeemingSpell, srd521.DancingLightsSpell, srd521.MageHandSpell, srd521.LocateObjectSpell, srd521.LocateCreatureSpell,
+	srd521.ScryingSpell, srd521.MagicAuraSpell, srd521.DetectMagicID, srd521.DetectThoughtsSpell, srd521.DetectEvilGoodSpell, srd521.DetectPoisonSpell}
 
 // projectStoryMagic lists a character's live story spells on the sheet, with
 // what they can still do.
@@ -1265,7 +1276,7 @@ func AddStoryMagic(ctx context.Context, database statedb.DBTX, campaign, actor u
 // ForgetStoryRuling drops the answer about a casting once it has been used, so that the
 // next one is asked about anew.
 func ForgetStoryRuling(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID) error {
-	_, err := database.Exec(ctx, `UPDATE player_characters SET stats=stats-$3::text,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, actor, campaign, storyRulingKey)
+	_, err := database.Exec(ctx, `UPDATE player_characters SET stats=stats-$3::text,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, actor, campaign, StoryRulingKey)
 	return err
 }
 

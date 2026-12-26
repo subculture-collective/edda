@@ -197,7 +197,7 @@ func (b *sceneBuilder) bargain(spell srd521.StorySpell) (*SceneForm, error) {
 // settleBargain finishes a form of Planar Ally. read turns the answers into the ruling and
 // the sentence that the history keeps.
 func (b *sceneBuilder) settleBargain(form *SceneForm, spell srd521.StorySpell, choice string, read func(SceneAnswers) (*servantRuling, string, error), now *storyRuling) (*SceneForm, error) {
-	b.settle(form, storyRulingKey, "", func(stats []byte) bool {
+	b.settle(form, StoryRulingKey, "", func(stats []byte) bool {
 		return readStoryRuling(stats, b.pc.CurrentLocationID, spell, choice, spell.Level) == nil
 	}, func(v SceneAnswers) (any, error) {
 		servant, _, err := read(v)

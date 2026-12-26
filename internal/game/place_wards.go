@@ -97,7 +97,19 @@ func (m StoryMagic) Waits(now int) bool {
 // permanent reports a renewed ward that lasts until something dispels it, and a
 // Wall of Stone that stands for good.
 func (m StoryMagic) permanent() bool {
-	return m.Contract().Permanent(m.Slot) || m.Wall != nil && m.Wall.Stays || m.Ward != nil && m.Until == 0 && srd521.WardDays{Spell: m.Spell, Days: m.Ward.Days}.Permanent()
+	return m.Contract().Permanent(m.Slot) || m.Wall != nil && m.Wall.Stays || m.Until == 0 && m.renewed().Permanent()
+}
+
+// renewed counts the days in a row on which its caster has renewed the spell.
+func (m StoryMagic) renewed() srd521.WardDays {
+	days := srd521.WardDays{Spell: m.Spell}
+	switch {
+	case m.Ward != nil:
+		days.Days = m.Ward.Days
+	case m.Told != nil:
+		days.Days = m.Told.Days
+	}
+	return days
 }
 
 // HoldsUntil is the campaign second at which a hold that strike takes now ends, or
@@ -390,19 +402,29 @@ func (b *sceneBuilder) wardFields(spell srd521.StorySpell, choice string, slot i
 	if !spell.Renews {
 		return fields, nil
 	}
-	area := SceneField{ID: "area", Player: true, Label: "Which area you ward", Kind: SceneOne, Value: []string{wardNewArea}, Options: []SceneOption{{ID: wardNewArea, Label: "A new area"}}}
+	area := uuid.Nil
+	if now != nil {
+		area = now.Ward.Area
+	}
+	return append(fields, b.renews(spell.ID, "area", "Which area you ward", area)...), nil
+}
+
+// renews asks whether the spell renews an earlier casting: on the same area, or on the
+// same target. now is the answer so far. There is no question without an earlier casting.
+func (b *sceneBuilder) renews(spell, on, label string, now uuid.UUID) []SceneField {
+	f := SceneField{ID: "area", Player: true, Label: label, Kind: SceneOne, Value: []string{wardNewArea}, Options: []SceneOption{{ID: wardNewArea, Label: "A new " + on}}}
 	for _, d := range WardDaysOn(b.pc.Stats, b.now) {
-		if d.Spell == spell.ID && d.Location == *b.pc.CurrentLocationID {
-			area.Options = append(area.Options, SceneOption{ID: d.Area.String(), Label: "The same area as before", Detail: fmt.Sprintf("%d of %d days in a row: %s", d.Days, d.Needs(), d.What)})
+		if d.Spell == spell && (d.Location == *b.pc.CurrentLocationID || spell == srd521.MagicAuraSpell) {
+			f.Options = append(f.Options, SceneOption{ID: d.Area.String(), Label: "The same " + on + " as before", Detail: fmt.Sprintf("%d of %d days in a row: %s", d.Days, d.Needs(), d.What)})
 		}
 	}
-	if len(area.Options) == 1 {
-		return fields, nil
+	if len(f.Options) == 1 {
+		return nil
 	}
-	if now != nil && now.Ward.Area != uuid.Nil {
-		area.Value = []string{now.Ward.Area.String()}
+	if now != uuid.Nil {
+		f.Value = []string{now.String()}
 	}
-	return append(fields, area), nil
+	return []SceneField{f}
 }
 
 // storable are the caster's prepared spells that a glyph of slot can hold, each at
@@ -808,25 +830,11 @@ func SetWard(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, pc 
 	if !plan.Spell.Renews {
 		return plan.Live, nil
 	}
-	days := WardDaysOn(pc.Stats, now)
-	area := srd521.WardDays{Area: cast.Cast, Spell: cast.Spell, Location: cast.Location}
-	if i := slices.IndexFunc(days, func(d srd521.WardDays) bool { return d.Area == ruling.Area && d.Spell == cast.Spell }); i >= 0 {
-		area = days[i]
-		days = slices.Delete(days, i, i+1)
-	}
-	area = area.Renewed(now)
-	area.What = cast.What
-	raw, err := json.Marshal(append(days, area))
+	area, err := RenewStory(ctx, database, campaign, pc, ruling.Area, cast, now)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := database.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,ARRAY[$3],$4::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, pc.ID, campaign, WardDaysKey, raw); err != nil {
-		return nil, fmt.Errorf("count the days of the ward: %w", err)
-	}
 	cast.Ward.Area, cast.Ward.Days = area.Area, area.Days
-	if area.Permanent() {
-		cast.Until = 0
-	}
 	live := []StoryMagic{}
 	for _, m := range plan.Live {
 		if m.Ward == nil || m.Spell != cast.Spell || m.Ward.Area != area.Area {
@@ -838,6 +846,31 @@ func SetWard(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, pc 
 		}
 	}
 	return live, nil
+}
+
+// RenewStory counts the days in a row on which a character has cast a spell on the same
+// area or target. again is the earlier one that this casting is on, or none. On the last
+// day the casting lasts until dispelled.
+func RenewStory(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, pc domain.PlayerCharacter, again uuid.UUID, cast *StoryMagic, now int) (srd521.WardDays, error) {
+	days := WardDaysOn(pc.Stats, now)
+	area := srd521.WardDays{Area: cast.Cast, Spell: cast.Spell, Location: cast.Location}
+	if i := slices.IndexFunc(days, func(d srd521.WardDays) bool { return d.Area == again && d.Spell == cast.Spell }); i >= 0 {
+		area = days[i]
+		days = slices.Delete(days, i, i+1)
+	}
+	area = area.Renewed(now)
+	area.What = cast.What
+	raw, err := json.Marshal(append(days, area))
+	if err != nil {
+		return area, err
+	}
+	if _, err := database.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,ARRAY[$3],$4::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, pc.ID, campaign, WardDaysKey, raw); err != nil {
+		return area, fmt.Errorf("count the days of the ward: %w", err)
+	}
+	if area.Permanent() {
+		cast.Until = 0
+	}
+	return area, nil
 }
 
 // CastNotes say what a casting of the ward decided, after its rules text.

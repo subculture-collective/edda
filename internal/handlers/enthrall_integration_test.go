@@ -11,6 +11,7 @@ import (
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 	"github.com/google/uuid"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -65,7 +66,7 @@ func TestIntegrationEnthrallPerception(t *testing.T) {
 	cast := castIntent(srd521.EnthrallSpell, 2)
 	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,casting,focus}','false')WHERE id=$1`, f.actor)
 	p := f.previewIntent(cast)
-	if !p.Available || len(p.Targets) != 2 {
+	if !p.Available || len(p.Targets) != 3 || !slices.ContainsFunc(p.Targets, func(x game.ActionTarget) bool { return x.ID == f.target }) {
 		t.Fatalf("preview %+v", p)
 	}
 	req := f.request(p, uuid.Nil)

@@ -312,7 +312,7 @@ func (b *sceneBuilder) service(s SceneSubject) (*SceneForm, error) {
 	if spell.ID == srd521.SimulacrumSpell && choice != srd521.StoryRepair {
 		form.Fields = slices.Insert(form.Fields, 3, friends)
 	}
-	b.settle(form, storyRulingKey, "", func(stats []byte) bool {
+	b.settle(form, StoryRulingKey, "", func(stats []byte) bool {
 		return readStoryRuling(stats, b.pc.CurrentLocationID, spell, choice, s.SlotLevel) == nil
 	}, func(v SceneAnswers) (any, error) {
 		id, err := uuid.Parse(v.one("of"))

@@ -32,7 +32,7 @@ SLOW = {
     "TestIntegrationStorySpells": 61,
     "TestIntegrationWishDuplicatesSpells": 53,
     "TestIntegrationClericSpellScrolls": 51,
-    "TestIntegrationToldSpells": 49,
+    "TestIntegrationToldSpells": 70,
 }
 OTHERS = 7300  # Seconds all other cases take together.
 STATUS = re.compile(r"ok\s+" + re.escape(PACKAGE) + r"\s+\d+(?:\.\d+)?s")

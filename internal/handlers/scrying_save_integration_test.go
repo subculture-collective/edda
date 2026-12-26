@@ -27,7 +27,7 @@ func TestIntegrationScryingCreatureSave(t *testing.T) {
 	intent := castIntent(srd521.ScryingSpell, 5)
 	f.openFoe()
 	f.spellRuled(f.target)
-	f.refused(intent, "GM-authorized known subject")
+	f.refused(intent, "1,000 GP or more")
 	var remote uuid.UUID
 	f.must(testPool.QueryRow(ctx, "INSERT INTO locations(campaign_id,name,location_type) VALUES($1,'PRIVATE REMOTE SCENE','room') RETURNING id", f.campaign).Scan(&remote))
 	f.exec("UPDATE npcs SET location_id=$2 WHERE id=$1", f.target, remote)
@@ -62,7 +62,7 @@ func TestIntegrationScryingCreatureSave(t *testing.T) {
 	if rec := call(owner, "PUT", "/character/scrying", string(raw)); rec.Code != 204 {
 		t.Fatalf("owner ruling %d %s", rec.Code, rec.Body)
 	}
-	f.refused(intent, "focus worth 1,000+ GP")
+	f.refused(intent, "1,000 GP or more")
 	item := func(name, id string, q, gp int) uuid.UUID {
 		props := map[string]any{"srd521_id": id, "value_gp": gp}
 		var key uuid.UUID
@@ -71,13 +71,13 @@ func TestIntegrationScryingCreatureSave(t *testing.T) {
 	}
 	item("cheap mirror", "mirror", 1, 999)
 	item("stack of foci", "crystal-ball", 2, 1000)
-	f.refused(intent, "focus worth 1,000+ GP")
+	f.refused(intent, "1,000 GP or more")
 	focus := item("retained crystal ball", "crystal-ball", 1, 1000)
 	hair := item("known physical lock of hair", "scrying-body-part", 1, 0)
 	bad := r
 	bad.SamePlane = &no
 	f.must(en.SetScryingRuling(ctx, f.campaign, testUserID, f.actor, bad))
-	f.refused(intent, "same-plane facts")
+	f.refused(intent, "ask the storyteller")
 	bad = r
 	bad.TargetLocation = f.location()
 	if en.SetScryingRuling(ctx, f.campaign, testUserID, f.actor, bad) == nil {
@@ -123,7 +123,7 @@ func TestIntegrationScryingCreatureSave(t *testing.T) {
 	if len(attempts) != 1 || attempts[0].Modifier != 5 || attempts[0].Save.Die != 10 || attempts[0].Save.Total != 16 || !attempts[0].Save.Success {
 		t.Fatalf("private save %+v", attempts)
 	}
-	f.refused(intent, "24 hours")
+	f.refused(intent, "ask the storyteller")
 	// Cooldown is the particular caster/target pair: another actual known
 	// creature with its own authorized same-plane facts is not blocked.
 	var other uuid.UUID
@@ -139,12 +139,12 @@ func TestIntegrationScryingCreatureSave(t *testing.T) {
 		t.Fatal("unrelated target acquired cooldown", p.Reason)
 	}
 	f.must(en.SetScryingRuling(ctx, f.campaign, testUserID, f.actor, r))
-	f.refused(intent, "24 hours")
+	f.refused(intent, "ask the storyteller")
 	setClock := func(at int) {
 		f.exec("UPDATE campaign_time SET day=$2,hour=$3,minute=$4,second=$5 WHERE campaign_id=$1", f.campaign, at/86400+1, (at/3600)%24, (at/60)%60, at%60)
 	}
 	setClock(got.TimeAfter + 86399)
-	f.refused(intent, "24 hours")
+	f.refused(intent, "ask the storyteller")
 	setClock(got.TimeAfter + 86400)
 	r.Knowledge = "extensive"
 	r.Connection = "body-part"

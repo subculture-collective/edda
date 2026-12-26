@@ -31,9 +31,11 @@ original concentration deadline of up to one hour.
   plus the spellcasting modifier. The attack also uses that modifier.
   Claws slash, fangs and horns pierce, and hooves bludgeon. Grapples and
   shoves gain no damage die.
-- `appearance` uses a new cosmetic ruling each time, including
-  `change-appearance`. The campaign owner sends `actor_id` and a `ruling`
-  to `PUT /campaigns/{id}/character/alter-self` under the API prefix.
+- `appearance` asks what the caster looks and sounds like each time, including
+  `change-appearance`. The storyteller says whether size and basic shape stay
+  the same, and is told of the new look while it lasts. The campaign owner can
+  also send `actor_id` and a `ruling` to
+  `PUT /campaigns/{id}/character/alter-self` under the API prefix.
   Supply a `description` of up to 300 characters and confirm both `same_size`
   and `same_basic_shape`. The description can change perceived height, weight,
   voice, features or species. It grants no statistics or ancestry abilities.

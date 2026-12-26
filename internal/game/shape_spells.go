@@ -267,7 +267,7 @@ func (b *sceneBuilder) shapes(s SceneSubject) (*SceneForm, error) {
 		_, _, err := read(v)
 		return err
 	}
-	b.settle(form, storyRulingKey, "", func(stats []byte) bool {
+	b.settle(form, StoryRulingKey, "", func(stats []byte) bool {
 		return readStoryRuling(stats, b.pc.CurrentLocationID, spell, choice, 0) == nil
 	}, func(v SceneAnswers) (any, error) {
 		shape, what, err := read(v)

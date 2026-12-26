@@ -30,7 +30,7 @@ func TestIntegrationContactOtherPlane(t *testing.T) {
 	en := f.featureEngine()
 	normal := castIntent("contact-other-plane", 5)
 	ritual := castIntent("contact-other-plane:ritual", 0)
-	f.refused(normal, "GM-authorized")
+	f.refused(normal, "ask the storyteller")
 	yes, no := true, false
 	ruling := srd521.ContactRuling{Profile: srd521.ContactRulingProfile, EntityID: uuid.New(), EntityKind: "long-dead-sage", OtherPlane: &yes, Questions: []srd521.ContactQuestionRuling{}}
 	for i := 0; i < 6; i++ {
@@ -268,7 +268,7 @@ func TestIntegrationContactOtherPlaneOrdinaryWarlock(t *testing.T) {
 	q := srd521.ContactQuestionRuling{ID: uuid.New(), Question: "Is it open?", Answer: "Yes"}
 	r := srd521.ContactRuling{Profile: srd521.ContactRulingProfile, EntityID: uuid.New(), EntityKind: "knowledgeable-entity", OtherPlane: &yes, Questions: []srd521.ContactQuestionRuling{q}}
 	f.must(en.SetContactRuling(ctx, f.campaign, testUserID, f.actor, r))
-	f.refused(castIntent("contact-other-plane:patron", 5), "not your own patron")
+	f.refused(castIntent("contact-other-plane:patron", 5), "ask the storyteller")
 	cast := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(f.previewIntent(castIntent("contact-other-plane", 5)), f.actor), 20))
 	if cast.Contact == nil || cast.Contact.Window == nil || cast.SlotsBefore != cast.SlotsAfter+1 || f.ledger().PactSlotsSpent != 1 {
 		t.Fatalf("ordinary Pact slot %+v", cast)
@@ -325,7 +325,7 @@ func TestIntegrationContactPatron(t *testing.T) {
 	r := srd521.ContactRuling{Profile: srd521.ContactRulingProfile, EntityID: other, EntityKind: "knowledgeable-entity", OtherPlane: &yes, PatronID: &own, Questions: []srd521.ContactQuestionRuling{q}}
 	cast := castIntent("contact-other-plane:patron", 0)
 	f.must(en.SetContactRuling(ctx, f.campaign, testUserID, f.actor, r))
-	f.refused(cast, "not your own patron")
+	f.refused(cast, "ask the storyteller")
 	r.EntityID = own
 	f.must(en.SetContactRuling(ctx, f.campaign, testUserID, f.actor, r))
 	p := f.previewIntent(cast)

@@ -363,12 +363,14 @@ func TestIntegrationRangerFindTraps(t *testing.T) {
 	trap := func(name string, distance int, sight bool, kind, danger string) {
 		e.exec(`INSERT INTO npcs(campaign_id,name,hp,alive,location_id,properties) VALUES($1,$2,1,true,$3,$4)`, e.campaign, name, e.location, e.encode(map[string]any{"srd521_trap": map[string]any{"profile": "trap-v1", "actor_ids": []uuid.UUID{e.mira}, "location_id": e.location, "distance_feet": distance, "line_of_sight": sight, "kind": kind, "danger": danger}}))
 	}
-	// Nothing ruled: a safe, honest answer.
-	none := e.cast("find-traps", 2, e.mira)
-	if !strings.Contains(none.Results[0].Outcome, "does not establish that none is present") {
-		t.Fatalf("no traps: %+v", none)
+	// Nothing ruled: the storyteller says what is there.
+	unknown := func() {
+		t.Helper()
+		if p := e.prepare(e.spell("find-traps", 2)); p.Available || !strings.Contains(p.Reason, "Ask the storyteller") {
+			t.Fatalf("nothing ruled: %+v", p)
+		}
 	}
-	e.refill()
+	unknown()
 	trap("North door plate", 80, true, "created", "poison darts")
 	trap("Floor over the sinkhole", 60, true, "natural", "a collapsing floor")
 	trap("Wall glyph behind the pillar", 40, false, "created", "a blast of fire")
@@ -388,9 +390,7 @@ func TestIntegrationRangerFindTraps(t *testing.T) {
 	// A malformed ruling is not read.
 	e.exec(`UPDATE npcs SET properties=jsonb_set(properties,'{srd521_trap,extra}','true') WHERE name='North door plate'`)
 	e.refill()
-	if again := e.cast("find-traps", 2, e.mira); strings.Contains(e.encode(again), "poison") {
-		t.Fatalf("an inexact ruling was read: %+v", again)
-	}
+	unknown()
 }
 
 func TestIntegrationRangerPoisonSpray(t *testing.T) {

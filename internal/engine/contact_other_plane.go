@@ -119,11 +119,7 @@ func confirmContactOtherPlane(ctx context.Context, tx pgx.Tx, campaign uuid.UUID
 		}
 		return nil
 	}
-	diceRolled, total, err := srd521.RollContactDamage(dice)
-	if err != nil {
-		return err
-	}
-	damage, err := damagePlayer(ctx, tx, campaign, pc.ID, srd521.DamagePart{Type: "psychic", Amount: total}, false, srd521.ContactOtherPlaneSource, nil, dice)
+	diceRolled, total, damage, applied, err := contactShatters(ctx, tx, campaign, pc.ID, request.ActionID, dice)
 	if err != nil {
 		return err
 	}
@@ -135,16 +131,61 @@ func confirmContactOtherPlane(ctx context.Context, tx pgx.Tx, campaign uuid.UUID
 	contact.HPAfter = &damage.HP
 	r.Dice = diceRolled
 	r.Total = total
-	applied, err := ApplyConditionInstance(ctx, tx, campaign, pc.ID, nil, srd521.ConditionInstance{ID: "contact-other-plane:" + request.ActionID.String(), Condition: srd521.ConditionIncapacitated, Source: srd521.ContactOtherPlaneSource}, dice)
-	if err != nil {
-		return err
-	}
 	contact.Incapacitated = applied
 	if err := guarded(ctx, tx, `UPDATE player_characters SET stats=stats-$3,updated_at=clock_timestamp() WHERE campaign_id=$1 AND id=$2`, campaign, pc.ID, srd521.ContactWindowKey); err != nil {
 		return err
 	}
 	r.Results = append(r.Results, srd521.CohortResult{Target: pc.Name, Outcome: fmt.Sprintf("Intelligence save %d fails. Six d6 total %d Psychic damage; %d taken. Incapacitated until your completed Long Rest or Greater Restoration.", roll.Total, total, damage.Taken), HPBefore: &damage.HPBefore, HPAfter: &damage.HP})
 	return nil
+}
+
+// contactShatters is what a failed save against Contact Other Plane does to its caster:
+// Psychic damage and the Incapacitated condition. It returns the dice, their total, the
+// damage and what the condition did.
+func contactShatters(ctx context.Context, tx pgx.Tx, campaign, actor, action uuid.UUID, dice srd521.Dice) ([]int, int, *playerDamage, *srd521.ConditionInstanceReceipt, error) {
+	rolled, total, err := srd521.RollContactDamage(dice)
+	if err != nil {
+		return nil, 0, nil, nil, err
+	}
+	damage, err := damagePlayer(ctx, tx, campaign, actor, srd521.DamagePart{Type: "psychic", Amount: total}, false, srd521.ContactOtherPlaneSource, nil, dice)
+	if err != nil {
+		return nil, 0, nil, nil, err
+	}
+	applied, err := ApplyConditionInstance(ctx, tx, campaign, actor, nil, srd521.ConditionInstance{ID: "contact-other-plane:" + action.String(), Condition: srd521.ConditionIncapacitated, Source: srd521.ContactOtherPlaneSource}, dice)
+	return rolled, total, damage, applied, err
+}
+
+// reachesPlane rolls the saving throw of a character who casts Contact Other Plane, for a
+// casting that the storyteller answers. It reports whether the mind holds.
+func reachesPlane(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, encounter *combat.Encounter, action uuid.UUID, r *srd521.CohortCastReceipt, dice srd521.Dice) (bool, error) {
+	// The save comes at the end of the casting time. What ends before then doesn't help.
+	if err := saveSpellClock(ctx, tx, campaign, r.TimeAfter); err != nil {
+		return false, err
+	}
+	saver, err := saverFor(ctx, tx, campaign, pc.ID, pc.CurrentLocationID, pc.ID, "intelligence", "", srd521.ContactDC, encounter)
+	if err != nil {
+		return false, err
+	}
+	save, err := saver.Save.Roll(dice)
+	if err != nil {
+		return false, err
+	}
+	said := fmt.Sprintf("on an Intelligence saving throw (%d against DC %d)%s", save.Total, srd521.ContactDC, saver.from())
+	if save.Success {
+		r.Results = append(r.Results, srd521.CohortResult{Target: pc.Name, Outcome: "succeeds " + said})
+		return true, nil
+	}
+	rolled, total, damage, incapacitated, err := contactShatters(ctx, tx, campaign, pc.ID, action, dice)
+	if err != nil {
+		return false, err
+	}
+	said = fmt.Sprintf("fails %s, gets no answer and takes %d Psychic damage", said, damage.Taken)
+	if incapacitated != nil && incapacitated.Applied {
+		said += ". You are Incapacitated until you finish a Long Rest or Greater Restoration ends it"
+	}
+	r.Dice, r.Total = rolled, total
+	r.Results = append(r.Results, srd521.CohortResult{Target: pc.Name, Outcome: said, HPBefore: &damage.HPBefore, HPAfter: &damage.HP})
+	return false, nil
 }
 
 // Only a real completed-rest or Greater Restoration resolution calls this

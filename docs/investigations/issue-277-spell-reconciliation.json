@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "supported": 329,
+   "supported": 330,
    "unavailable": 0,
-   "partial": 10
+   "partial": 9
   },
   "mechanic_keys": {
    "unavailable": 0,
-   "supported": 1086,
-   "partial": 34
+   "supported": 1087,
+   "partial": 33
   }
  },
  "deduplication": {
@@ -689,7 +689,9 @@
     "code": [
      "internal/rules/srd521/alter_self.go:AlterSelfSpell",
      "internal/rules/srd521/alter_self.go:ResolveAlterSelfUnarmed",
-     "internal/game/alter_self.go:prepareAlterSelf"
+     "internal/game/alter_self.go:prepareAlterSelf",
+     "internal/game/alter_self.go:sceneBuilder.changedLook",
+     "internal/game/alter_self.go:alterSelfLine"
     ],
     "tests": [
      "internal/rules/srd521/alter_self_test.go:TestAlterSelfChoicesAndFormChanges",
@@ -697,7 +699,8 @@
     ],
     "integration": [
      "internal/handlers/alter_self_integration_test.go:TestIntegrationAlterSelfCastAndChangeForm",
-     "internal/handlers/alter_self_combat_integration_test.go:TestIntegrationAlterSelfEncounter"
+     "internal/handlers/alter_self_combat_integration_test.go:TestIntegrationAlterSelfEncounter",
+     "internal/handlers/story_looks_integration_test.go:TestIntegrationAlterSelfAsksForTheLook"
     ]
    },
    "status": "supported",
@@ -1220,16 +1223,30 @@
     "code": [
      "internal/rules/srd521/magic_aura.go:MagicAuraSpell",
      "internal/rules/srd521/magic_aura.go:RenewMagicAura",
-     "internal/rules/srd521/magic_aura.go:ApplyFalseAura"
+     "internal/rules/srd521/magic_aura.go:ApplyFalseAura",
+     "internal/rules/srd521/told_spells.go:ToldSpell",
+     "internal/rules/srd521/told_spells.go:ToldUse",
+     "internal/game/told_spells.go:toldPlays",
+     "internal/game/told_spells.go:prepareTold",
+     "internal/game/told_spells.go:sceneBuilder.told",
+     "internal/engine/told_spells.go:confirmTold",
+     "internal/engine/told_spells.go:useTold",
+     "internal/game/place_wards.go:WardDaysOn",
+     "internal/game/place_wards.go:sceneBuilder.renews"
     ],
     "tests": [
      "internal/rules/srd521/magic_aura_test.go:TestMagicAuraCadence",
      "internal/rules/srd521/magic_aura_test.go:TestFalseAuraChangesOnlyApparentFacts",
-     "internal/rules/srd521/magic_aura_mask_test.go:TestMagicAuraMaskTypeLifetime"
+     "internal/rules/srd521/magic_aura_mask_test.go:TestMagicAuraMaskTypeLifetime",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellsMatchTheSource",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellSpans",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellChoices",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellQuestions"
     ],
     "integration": [
      "internal/handlers/magic_aura_integration_test.go:TestIntegrationMagicAuraAdmissionAndPermanence",
-     "internal/handlers/magic_aura_mask_integration_test.go:TestIntegrationMagicAuraCreatureMask"
+     "internal/handlers/magic_aura_mask_integration_test.go:TestIntegrationMagicAuraCreatureMask",
+     "internal/handlers/told_divinations_integration_test.go:TestIntegrationToldMagicAura"
     ]
    },
    "status": "supported",
@@ -2724,14 +2741,28 @@
    "evidence": {
     "code": [
      "internal/rules/srd521/contact_other_plane.go:ContactOtherPlaneSpell",
-     "internal/game/contact_other_plane.go:prepareContact"
+     "internal/game/contact_other_plane.go:prepareContact",
+     "internal/rules/srd521/told_spells.go:ToldSpell",
+     "internal/rules/srd521/told_spells.go:ToldUse",
+     "internal/game/told_spells.go:toldPlays",
+     "internal/game/told_spells.go:prepareTold",
+     "internal/game/told_spells.go:sceneBuilder.told",
+     "internal/engine/told_spells.go:confirmTold",
+     "internal/engine/told_spells.go:useTold",
+     "internal/engine/contact_other_plane.go:contactShatters",
+     "internal/engine/contact_other_plane.go:reachesPlane"
     ],
     "tests": [
-     "internal/rules/srd521/contact_other_plane_test.go:TestContactOtherPlaneExactState"
+     "internal/rules/srd521/contact_other_plane_test.go:TestContactOtherPlaneExactState",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellsMatchTheSource",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellSpans",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellChoices",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellQuestions"
     ],
     "integration": [
      "internal/handlers/contact_other_plane_integration_test.go:TestIntegrationContactOtherPlane",
-     "internal/handlers/contact_other_plane_integration_test.go:TestIntegrationContactOtherPlaneOrdinaryWarlock"
+     "internal/handlers/contact_other_plane_integration_test.go:TestIntegrationContactOtherPlaneOrdinaryWarlock",
+     "internal/handlers/told_divinations_integration_test.go:TestIntegrationToldContactOtherPlane"
     ]
    },
    "status": "supported",
@@ -3338,15 +3369,28 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/spell_cohort.go:DetectEvilGoodSpell"
+     "internal/rules/srd521/spell_cohort.go:DetectEvilGoodSpell",
+     "internal/rules/srd521/told_spells.go:ToldSpell",
+     "internal/rules/srd521/told_spells.go:ToldUse",
+     "internal/game/told_spells.go:toldPlays",
+     "internal/game/told_spells.go:prepareTold",
+     "internal/game/told_spells.go:sceneBuilder.told",
+     "internal/engine/told_spells.go:confirmTold",
+     "internal/engine/told_spells.go:useTold",
+     "internal/rules/srd521/told_spells.go:SensesAround"
     ],
     "tests": [
      "internal/rules/srd521/bard_casting_test.go:TestMagicalDiscoveries",
-     "internal/rules/srd521/cast_adapters_test.go:TestLongCastTiming"
+     "internal/rules/srd521/cast_adapters_test.go:TestLongCastTiming",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellsMatchTheSource",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellSpans",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellChoices",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellQuestions"
     ],
     "integration": [
      "internal/handlers/spell_cohort_integration_test.go:TestIntegrationSpellCohort",
-     "internal/handlers/cleric_casting_integration_test.go:TestIntegrationClericChoicesSaveOnceAndFollowTheRest"
+     "internal/handlers/cleric_casting_integration_test.go:TestIntegrationClericChoicesSaveOnceAndFollowTheRest",
+     "internal/handlers/told_spells_integration_test.go:TestIntegrationToldSpells"
     ]
    },
    "status": "supported",
@@ -3367,15 +3411,28 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/detect_magic.go:DetectMagicID"
+     "internal/rules/srd521/detect_magic.go:DetectMagicID",
+     "internal/rules/srd521/told_spells.go:ToldSpell",
+     "internal/rules/srd521/told_spells.go:ToldUse",
+     "internal/game/told_spells.go:toldPlays",
+     "internal/game/told_spells.go:prepareTold",
+     "internal/game/told_spells.go:sceneBuilder.told",
+     "internal/engine/told_spells.go:confirmTold",
+     "internal/engine/told_spells.go:useTold",
+     "internal/rules/srd521/told_spells.go:SensesAround"
     ],
     "tests": [
      "internal/rules/srd521/detect_magic_test.go:TestDetectMagicCastSpendsFeatUseAndReplacesConcentration",
-     "internal/rules/srd521/detect_magic_test.go:TestDetectMagicProjectsOnlyTheFreeUse"
+     "internal/rules/srd521/detect_magic_test.go:TestDetectMagicProjectsOnlyTheFreeUse",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellsMatchTheSource",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellSpans",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellChoices",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellQuestions"
     ],
     "integration": [
      "internal/handlers/detect_magic_integration_test.go:TestIntegrationDetectMagicMagicInitiate",
-     "internal/handlers/warlock_integration_test.go:TestIntegrationPactMagicSlotRollsBackRacesAndReplays"
+     "internal/handlers/warlock_integration_test.go:TestIntegrationPactMagicSlotRollsBackRacesAndReplays",
+     "internal/handlers/told_spells_integration_test.go:TestIntegrationToldSpells"
     ]
    },
    "status": "supported",
@@ -3396,15 +3453,28 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/spell_cohort.go:DetectPoisonSpell"
+     "internal/rules/srd521/spell_cohort.go:DetectPoisonSpell",
+     "internal/rules/srd521/told_spells.go:ToldSpell",
+     "internal/rules/srd521/told_spells.go:ToldUse",
+     "internal/game/told_spells.go:toldPlays",
+     "internal/game/told_spells.go:prepareTold",
+     "internal/game/told_spells.go:sceneBuilder.told",
+     "internal/engine/told_spells.go:confirmTold",
+     "internal/engine/told_spells.go:useTold",
+     "internal/rules/srd521/told_spells.go:SensesAround"
     ],
     "tests": [
      "internal/rules/srd521/cleric_casting_test.go:TestClericChoicesFollowTheCountsAndTheRest",
-     "internal/rules/srd521/cleric_casting_test.go:TestHolySymbolSubstitutesOnlyForUnpricedMaterials"
+     "internal/rules/srd521/cleric_casting_test.go:TestHolySymbolSubstitutesOnlyForUnpricedMaterials",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellsMatchTheSource",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellSpans",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellChoices",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellQuestions"
     ],
     "integration": [
      "internal/handlers/spell_cohort_integration_test.go:TestIntegrationSpellCohort",
-     "internal/handlers/paladin_wave2_integration_test.go:TestIntegrationPaladinCastsThroughTheCohortPath"
+     "internal/handlers/paladin_wave2_integration_test.go:TestIntegrationPaladinCastsThroughTheCohortPath",
+     "internal/handlers/told_spells_integration_test.go:TestIntegrationToldSpells"
     ]
    },
    "status": "supported",
@@ -3427,16 +3497,31 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/spell_coverage5.go:DetectThoughtsSpell"
+     "internal/rules/srd521/spell_coverage5.go:DetectThoughtsSpell",
+     "internal/rules/srd521/told_spells.go:ToldSpell",
+     "internal/rules/srd521/told_spells.go:ToldUse",
+     "internal/game/told_spells.go:toldPlays",
+     "internal/game/told_spells.go:prepareTold",
+     "internal/game/told_spells.go:sceneBuilder.told",
+     "internal/engine/told_spells.go:confirmTold",
+     "internal/engine/told_spells.go:useTold",
+     "internal/game/told_spells.go:ReadNow",
+     "internal/game/told_spells.go:StoryMagic.probes",
+     "internal/engine/told_spells.go:probesMind"
     ],
     "tests": [
      "internal/rules/srd521/spell_coverage5_test.go:TestDetectThoughtsOffersSenseAndSurfaceThoughts",
-     "internal/rules/srd521/spell_coverage5_test.go:TestThoughtsBarriers"
+     "internal/rules/srd521/spell_coverage5_test.go:TestThoughtsBarriers",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellsMatchTheSource",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellSpans",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellChoices",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellQuestions"
     ],
     "integration": [
      "internal/handlers/sorcerer_spells_wave2_integration_test.go:TestIntegrationDetectThoughtsSensesPresenceOnly",
      "internal/handlers/surface_thoughts_integration_test.go:TestIntegrationDetectSurfaceThoughts",
-     "internal/handlers/thought_probe_integration_test.go:TestIntegrationDetectThoughtsProbe"
+     "internal/handlers/thought_probe_integration_test.go:TestIntegrationDetectThoughtsProbe",
+     "internal/handlers/told_divinations_integration_test.go:TestIntegrationToldDetectThoughts"
     ]
    },
    "status": "supported",
@@ -4273,23 +4358,16 @@
     "code": [
      "internal/rules/srd521/warlock_spells.go:EnthrallSpell",
      "internal/rules/srd521/enthrall.go:ApplyEnthrall",
-     "internal/game/enthrall.go:prepareEnthrall"
+     "internal/game/enthrall.go:prepareEnthrall",
+     "internal/game/enthrall.go:enthralledLine"
     ],
     "tests": [],
     "integration": [
-     "internal/handlers/enthrall_integration_test.go:TestIntegrationEnthrallPerception"
+     "internal/handlers/enthrall_integration_test.go:TestIntegrationEnthrallPerception",
+     "internal/handlers/story_looks_integration_test.go:TestIntegrationEnthrallInTheStory"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Only known owned characters and actual encounter foes can be chosen; the Perception of unknown noncombat creatures is not played."
-   ],
-   "owners": [
-    {
-     "issue": 1594,
-     "tracker": 2154
-    }
-   ],
+   "status": "supported",
    "source_page": 128
   },
   {
@@ -4644,11 +4722,25 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/ranger_spells.go:FindTrapsSpell"
+     "internal/rules/srd521/ranger_spells.go:FindTrapsSpell",
+     "internal/rules/srd521/told_spells.go:ToldSpell",
+     "internal/rules/srd521/told_spells.go:ToldUse",
+     "internal/game/told_spells.go:toldPlays",
+     "internal/game/told_spells.go:prepareTold",
+     "internal/game/told_spells.go:sceneBuilder.told",
+     "internal/engine/told_spells.go:confirmTold",
+     "internal/engine/told_spells.go:useTold",
+     "internal/rules/srd521/told_spells.go:SensesAround"
     ],
-    "tests": [],
+    "tests": [
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellsMatchTheSource",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellSpans",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellChoices",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellQuestions"
+    ],
     "integration": [
-     "internal/handlers/ranger_spells_integration_test.go:TestIntegrationRangerFindTraps"
+     "internal/handlers/ranger_spells_integration_test.go:TestIntegrationRangerFindTraps",
+     "internal/handlers/told_spells_integration_test.go:TestIntegrationToldSpells"
     ]
    },
    "status": "supported",
@@ -7890,13 +7982,26 @@
     "code": [
      "internal/rules/srd521/mislead.go:MisleadSpell",
      "internal/game/mislead.go:prepareMislead",
-     "internal/game/mislead.go:prepareMisleadOperation"
+     "internal/game/mislead.go:prepareMisleadOperation",
+     "internal/rules/srd521/told_spells.go:ToldSpell",
+     "internal/rules/srd521/told_spells.go:ToldUse",
+     "internal/game/told_spells.go:toldPlays",
+     "internal/game/told_spells.go:prepareTold",
+     "internal/game/told_spells.go:sceneBuilder.told",
+     "internal/engine/told_spells.go:confirmTold",
+     "internal/engine/told_spells.go:useTold"
     ],
-    "tests": [],
+    "tests": [
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellsMatchTheSource",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellSpans",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellChoices",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellQuestions"
+    ],
     "integration": [
      "internal/handlers/mislead_integration_test.go:TestIntegrationMisleadDoubleSurvivesSpell",
      "internal/handlers/mislead_integration_test.go:TestIntegrationMisleadNonDamagingAttackReveals",
-     "internal/handlers/mislead_integration_test.go:TestIntegrationMislead67ControlAndSense"
+     "internal/handlers/mislead_integration_test.go:TestIntegrationMislead67ControlAndSense",
+     "internal/handlers/told_divinations_integration_test.go:TestIntegrationToldMislead"
     ]
    },
    "status": "supported",
@@ -9467,17 +9572,31 @@
     "code": [
      "internal/rules/srd521/scrying_save.go:ScryingSpell",
      "internal/rules/srd521/scrying_save.go:ScryingBlocked",
-     "internal/game/scrying_save.go:prepareScrying"
+     "internal/game/scrying_save.go:prepareScrying",
+     "internal/rules/srd521/told_spells.go:ToldSpell",
+     "internal/rules/srd521/told_spells.go:ToldUse",
+     "internal/game/told_spells.go:toldPlays",
+     "internal/game/told_spells.go:prepareTold",
+     "internal/game/told_spells.go:sceneBuilder.told",
+     "internal/engine/told_spells.go:confirmTold",
+     "internal/engine/told_spells.go:useTold",
+     "internal/game/told_spells.go:readResisted",
+     "internal/game/told_spells.go:ResistScrying"
     ],
     "tests": [
      "internal/rules/srd521/scrying_save_test.go:TestScryingSourceModifiers",
      "internal/rules/srd521/scrying_save_test.go:TestScryingSensorFailedSaveBinding",
-     "internal/rules/srd521/scrying_save_test.go:TestScryingFixedLocationSource"
+     "internal/rules/srd521/scrying_save_test.go:TestScryingFixedLocationSource",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellsMatchTheSource",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellSpans",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellChoices",
+     "internal/rules/srd521/told_spells_test.go:TestToldSpellQuestions"
     ],
     "integration": [
      "internal/handlers/scrying_save_integration_test.go:TestIntegrationScryingCreatureSave",
      "internal/handlers/scrying_sensor_integration_test.go:TestIntegrationScryingMobileSensor",
-     "internal/handlers/scrying_location_integration_test.go:TestIntegrationScryingPreviouslySeenFixedLocation"
+     "internal/handlers/scrying_location_integration_test.go:TestIntegrationScryingPreviouslySeenFixedLocation",
+     "internal/handlers/told_divinations_integration_test.go:TestIntegrationToldScrying"
     ]
    },
    "status": "supported",
@@ -13859,7 +13978,6 @@
    ],
    "owners": [
     949,
-    1594,
     1080
    ]
   },
@@ -18700,13 +18818,11 @@
    "owners": []
   },
   "save.enthrall-wisdom-perception-penalty": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "enthrall"
    ],
-   "owners": [
-    1594
-   ]
+   "owners": []
   },
   "save.eyebite-wisdom": {
    "status": "supported",

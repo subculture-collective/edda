@@ -2042,6 +2042,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			if err := saveCaster(ctx, tx, campaignID, pc.ID, &envelope.Build, pc.HP); err != nil {
 				return nil, err
 			}
+			// Without a ruling by hand the storyteller says what the caster senses.
+			if !effect.Presence && pc.CurrentLocationID != nil {
+				if err := game.AddStoryMagic(ctx, tx, campaignID, pc.ID, prepared.Clock, game.StoryMagic{Cast: request.ActionID, Spell: srd521.DetectMagicID, Slot: 1, Location: *pc.CurrentLocationID, At: prepared.Clock, Told: &game.ToldRecord{}}); err != nil {
+					return nil, err
+				}
+			}
 		}
 		receipt, tool, label = effect, "srd_detect_magic", "Detect Magic"
 		narrative = effect.Reason
@@ -3434,12 +3440,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	// A selected image's identity belongs only to its authorized action receipt.
 	privateDispelDepiction := prepared.Cohort != nil && prepared.Cohort.Spell.ID == srd521.DispelMagicLow &&
 		len(cohortTargets) == 1 && cohortTargets[0].DispelDepiction != nil
-	if prepared.Cohort != nil && !told && (privateScene || privateDispelDepiction || prepared.Cohort.Spell.ID == srd521.MagicAuraSpell || prepared.Cohort.Spell.ID == srd521.EnthrallSpell || prepared.Cohort.Spell.ID == srd521.TeleportCircleSpell && !srd521.StoryUse(prepared.Cohort.Choice) || prepared.Cohort.Spell.ID == srd521.CommuneNatureSpell || prepared.Cohort.Spell.ID == srd521.HallucinatoryTerrainSpell || prepared.Cohort.Spell.ID == srd521.ClairvoyanceSpell || prepared.Cohort.Spell.ID == srd521.MisleadSpell || prepared.Cohort.Spell.ID == srd521.ProgrammedIllusionSpell || prepared.Cohort.Spell.ID == srd521.IllusoryScriptSpell || prepared.Cohort.Spell.ID == srd521.LegendLoreSpell || prepared.Cohort.Spell.ID == srd521.IdentifySpell || prepared.Cohort.Spell.ID == srd521.ContactOtherPlaneSpell || prepared.Cohort.Spell.ID == srd521.SpeakDeadSpell || prepared.Cohort.Spell.ID == srd521.InstantSummonsSpell || prepared.Cohort.Spell.ID == srd521.MagicMouthSpell || prepared.Cohort.Spell.ID == srd521.ScryingSpell || (prepared.Cohort.SurfaceThought != nil || prepared.Cohort.Message != nil || prepared.Cohort.Sending != nil)) {
+	if prepared.Cohort != nil && !told && (privateScene || privateDispelDepiction || prepared.Cohort.Spell.ID == srd521.MagicAuraSpell || prepared.Cohort.Spell.ID == srd521.TeleportCircleSpell && !srd521.StoryUse(prepared.Cohort.Choice) || prepared.Cohort.Spell.ID == srd521.CommuneNatureSpell || prepared.Cohort.Spell.ID == srd521.HallucinatoryTerrainSpell || prepared.Cohort.Spell.ID == srd521.ClairvoyanceSpell || prepared.Cohort.Spell.ID == srd521.MisleadSpell || prepared.Cohort.Spell.ID == srd521.ProgrammedIllusionSpell || prepared.Cohort.Spell.ID == srd521.IllusoryScriptSpell || prepared.Cohort.Spell.ID == srd521.LegendLoreSpell || prepared.Cohort.Spell.ID == srd521.IdentifySpell || prepared.Cohort.Spell.ID == srd521.ContactOtherPlaneSpell || prepared.Cohort.Spell.ID == srd521.SpeakDeadSpell || prepared.Cohort.Spell.ID == srd521.InstantSummonsSpell || prepared.Cohort.Spell.ID == srd521.MagicMouthSpell || prepared.Cohort.Spell.ID == srd521.ScryingSpell || (prepared.Cohort.SurfaceThought != nil || prepared.Cohort.Message != nil || prepared.Cohort.Sending != nil)) {
 		historyNarrative = prepared.Cohort.Spell.Label + " confirmed. Its findings are available only in the private action receipt."
 		var state json.RawMessage
 		// The encounter is reloaded from session history. Keep its normal
 		// authoritative budget, not the private spell receipt.
-		if (privateScene || privateDispelDepiction || prepared.Cohort.Spell.ID == srd521.EnthrallSpell || prepared.Cohort.Spell.ID == srd521.MisleadSpell || prepared.Cohort.Scrying != nil && prepared.Cohort.Scrying.Sensor != nil || prepared.Cohort.Clairvoyance != nil || prepared.Cohort.SurfaceThought != nil || prepared.Cohort.Message != nil || prepared.Cohort.Sending != nil || prepared.Cohort.Choice == srd521.MagicMouthTrigger) && encounter != nil && len(privateSnapshot) == 0 {
+		if (privateScene || privateDispelDepiction || prepared.Cohort.Spell.ID == srd521.MisleadSpell || prepared.Cohort.Scrying != nil && prepared.Cohort.Scrying.Sensor != nil || prepared.Cohort.Clairvoyance != nil || prepared.Cohort.SurfaceThought != nil || prepared.Cohort.Message != nil || prepared.Cohort.Sending != nil || prepared.Cohort.Choice == srd521.MagicMouthTrigger) && encounter != nil && len(privateSnapshot) == 0 {
 			state, err = json.Marshal(map[string]any{"encounter": encounter})
 			if err != nil {
 				return nil, err

@@ -45,7 +45,9 @@ const (
 	// a mode of its own: "ritual-audible" for Alarm.
 	CohortRitualPrefix = "ritual-"
 	CohortSense        = "sense"
-	CohortEnd          = "end"
+	// CohortStudyAura looks at one aura that Detect Magic shows.
+	CohortStudyAura = "study-aura"
+	CohortEnd       = "end"
 	// RestoreHPMaximum is Greater Restoration ending one reduction to a Hit
 	// Point maximum.
 	RestoreHPMaximum = "hit-point-maximum"
@@ -250,6 +252,8 @@ func (s CohortSpell) Choices() []SpellChoice {
 	case MagicAuraSpell:
 		out = append(out, FalseAuraChoices()...)
 		out = append(out, MagicMaskChoices()...)
+	case DetectMagicID:
+		out = append(out, SpellChoice{CohortSense, "Sense the magic around you (no action)", true}, SpellChoice{CohortStudyAura, "See the aura of one creature or object (Magic action)", true})
 	case DetectEvilGoodSpell, DetectPoisonSpell:
 		out = append(out, SpellChoice{CohortSense, "Sense again (no action)", true})
 	case LocateCreatureSpell:
@@ -412,7 +416,7 @@ func FollowUp(choice string) bool {
 	_, alterSelfChange := AlterSelfChange(choice)
 	_, eyebiteRetarget := EyebiteRetargetChoice(choice)
 	_, elementals := ElementalStrike(choice)
-	return elementals || choice == TeleportCircleStudy || choice == GeasDisobeyed || alterSelfChange || MovesArea(choice) || choice == NextTurn || GlobeUse(choice) || choice == DancingLightsMove || choice == MageHandControl || choice == HallucinatoryWitness || choice == ScryingObserve || ClairvoyanceFollowUp(choice) || choice == ArcaneEyeMove || eyebiteRetarget || choice == ProgrammedIllusionTrigger || choice == ProgrammedIllusionStatus || choice == ScriptDismiss || choice == MagicMouthTrigger || MisleadFollowUp(choice) || choice == SilentImageMove || choice == MajorImageMove || GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == CohortProbeThoughts || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortSteedBonus || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || DispelEvilUse(choice) || ConjuredChoice(choice) || DominateOrder(choice) || Compels(choice) || MeldChoice(choice) || choice == MessengerJourney || PlantTerrainChoice(choice) || BeadChoice(choice) || HandLater(choice) || choice == WishRestDay || StoryUse(choice)
+	return elementals || choice == TeleportCircleStudy || choice == GeasDisobeyed || alterSelfChange || MovesArea(choice) || choice == NextTurn || GlobeUse(choice) || choice == DancingLightsMove || choice == MageHandControl || choice == HallucinatoryWitness || choice == ScryingObserve || ClairvoyanceFollowUp(choice) || choice == ArcaneEyeMove || eyebiteRetarget || choice == ProgrammedIllusionTrigger || choice == ProgrammedIllusionStatus || choice == ScriptDismiss || choice == MagicMouthTrigger || MisleadFollowUp(choice) || choice == SilentImageMove || choice == MajorImageMove || GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortStudyAura || choice == CohortReadThoughtsAgain || choice == CohortProbeThoughts || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortSteedBonus || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || DispelEvilUse(choice) || ConjuredChoice(choice) || DominateOrder(choice) || Compels(choice) || MeldChoice(choice) || choice == MessengerJourney || PlantTerrainChoice(choice) || BeadChoice(choice) || HandLater(choice) || choice == WishRestDay || StoryUse(choice)
 }
 
 // SpellCohortFixture stores the isolated caster's entitlement, its entitled
@@ -1054,7 +1058,7 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 		if slot != 0 {
 			return nil, fmt.Errorf("no slot is spent")
 		}
-		if (choice == ScryingObserve || ClairvoyanceFollowUp(choice) || choice == ArcaneEyeMove || choice == CohortSense || choice == CohortReadThoughtsAgain || choice == CohortProbeThoughts || DispelEvilUse(choice)) && (c.Concentration == nil || c.Concentration.Spell != spell.ID || c.Concentration.ExpiresAt <= now) {
+		if (choice == ScryingObserve || ClairvoyanceFollowUp(choice) || choice == ArcaneEyeMove || choice == CohortSense || choice == CohortStudyAura || choice == CohortReadThoughtsAgain || choice == CohortProbeThoughts || DispelEvilUse(choice)) && (c.Concentration == nil || c.Concentration.Spell != spell.ID || c.Concentration.ExpiresAt <= now) {
 			return nil, fmt.Errorf("%s concentration required", spell.Label)
 		}
 		if spell.ID == EyebiteSpell && !f.Eyebite.Live(c.Concentration, now) {

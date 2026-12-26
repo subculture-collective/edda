@@ -242,6 +242,31 @@ func TestIntegrationDetectMagicMagicInitiate(t *testing.T) {
 	if s := read(); s.Concentration != nil || featUses(s) != 0 {
 		t.Fatal("end concentration changed the feat use")
 	}
+	// Where nobody recorded any magic, the storyteller is told that the spell is up.
+	_, err = testPool.Exec(ctx, `UPDATE npcs SET properties='{}' WHERE campaign_id=$1`, c.ID)
+	must(err)
+	_, err = testPool.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,casting,choices,magic_initiate_uses}','1') WHERE id=$1`, pc.ID)
+	must(err)
+	tells := func() string {
+		t.Helper()
+		now, err := game.ReadSpellClock(ctx, testPool, campaign)
+		must(err)
+		lines, err := game.SceneEffects(ctx, testPool, campaign, actor, now)
+		must(err)
+		return strings.Join(lines, "\n")
+	}
+	if said := tells(); strings.Contains(said, "Detect Magic") {
+		t.Fatalf("before the casting: %s", said)
+	}
+	confirm(prepare(srd521.SpellCast, srd521.DetectMagicID, 0))
+	if said := tells(); !strings.Contains(said, "Detect Magic") {
+		t.Fatalf("the storyteller reads %q", said)
+	}
+	confirm(prepare(srd521.EndConcentration, "", 0))
+	if said := tells(); strings.Contains(said, "Detect Magic") {
+		t.Fatalf("after it ended: %s", said)
+	}
+
 	// Without the recorded feat choice, the free use is unavailable.
 	_, err = testPool.Exec(ctx, `UPDATE player_characters SET stats=stats #- '{srd521,casting,choices}' WHERE id=$1`, pc.ID)
 	must(err)

@@ -1,5 +1,9 @@
 # Mislead on an isolated casting fixture
 
+In a campaign the storyteller plays the double instead, as for
+[the other illusions](../spell-cohort.md#older-spells-the-storyteller-plays). This page is
+about a double whose exact place the owner records.
+
 Only the authenticated campaign owner who also owns the active caster can stage
 control for that caster's live Mislead. Use the normal authenticated
 `PUT /api/v1/campaigns/{campaign_id}/character/mislead-operation` service route.

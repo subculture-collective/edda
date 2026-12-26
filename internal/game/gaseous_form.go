@@ -186,22 +186,27 @@ func SceneEffects(ctx context.Context, database statedb.DBTX, campaign, actor uu
 	if others != "" {
 		out = append(out, others)
 	}
-	var build, stress []byte
-	if err := database.QueryRow(ctx, `SELECT COALESCE(stats->'srd521','null'::jsonb),jsonb_strip_nulls(jsonb_build_object($3::text,stats->$3::text)) FROM player_characters WHERE id=$1 AND campaign_id=$2`, actor, campaign, srd521.WishStressKey).Scan(&build, &stress); err != nil {
+	var stats []byte
+	if err := database.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2`, actor, campaign).Scan(&stats); err != nil {
 		return nil, err
 	}
-	if line := wishStressLine(stress, now); line != "" {
-		out = append(out, line)
+	for _, line := range []string{wishStressLine(stats, now), alterSelfLine(stats, actor, now)} {
+		if line != "" {
+			out = append(out, line)
+		}
 	}
 	immune, err := immunityLines(ctx, database, campaign, actor, now)
 	if err != nil {
 		return nil, err
 	}
 	out = append(out, immune...)
-	var b *srd521.Build
-	if err := json.Unmarshal(build, &b); err != nil {
+	var stored struct {
+		Build *srd521.Build `json:"srd521"`
+	}
+	if err := json.Unmarshal(stats, &stored); err != nil {
 		return nil, err
 	}
+	b := stored.Build
 	if shape := srd521.ActiveWildShape(b, now); shape != nil {
 		if form, _, err := srd521.WildShapeRecord(shape.Form); err == nil {
 			out = append(out, "is in the shape of a "+strings.ToLower(form.Name)+" (Wild Shape): it keeps its mind and can still speak")
@@ -216,9 +221,11 @@ func SceneEffects(ctx context.Context, database statedb.DBTX, campaign, actor uu
 			if err != nil {
 				return nil, err
 			}
-			if tracked != "" {
-				out = append(out, tracked)
+			enthralled, err := enthralledLine(ctx, database, campaign, b.Casting.Concentration, now)
+			if err != nil {
+				return nil, err
 			}
+			out = append(out, slices.DeleteFunc([]string{tracked, enthralled}, func(line string) bool { return line == "" })...)
 		}
 	}
 	winds, err := windWalkLines(ctx, database, campaign, actor, now)

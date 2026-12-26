@@ -244,7 +244,7 @@ func (b *sceneBuilder) truePolymorph(s SceneSubject) (*SceneForm, error) {
 
 // settleShape finishes a form of True Polymorph.
 func (b *sceneBuilder) settleShape(form *SceneForm, spell srd521.StorySpell, choice string, now *storyRuling, read func(SceneAnswers) (*shapeRuling, string, string, error)) *SceneForm {
-	b.settle(form, storyRulingKey, "", func(stats []byte) bool {
+	b.settle(form, StoryRulingKey, "", func(stats []byte) bool {
 		r := readStoryRuling(stats, b.pc.CurrentLocationID, spell, choice, 0)
 		return r == nil || !r.thingStands(b.pc.CurrentLocationID, b.enc)
 	}, func(v SceneAnswers) (any, error) {

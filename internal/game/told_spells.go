@@ -24,13 +24,15 @@ import (
 const (
 	noticeRulingKey     = "srd521_notice_ruling"
 	noticeRulingProfile = "illusion-notice-v1"
+	// ScryingResistedKey lists the creatures that resisted a character's Scrying.
+	ScryingResistedKey = "srd521_scrying_resisted"
 	// messengerMilesMost is the longest way that a form takes for an Animal Messenger.
 	messengerMilesMost = 10000
 	seemingFeet        = 30
 )
 
-// toldRuling is what the answer about a told spell settles besides.
-type toldRuling struct {
+// ToldRuling is what the answer about a told spell settles besides.
+type ToldRuling struct {
 	// Message is what an Animal Messenger, a Magic Mouth or a Sending says, and Elsewhere
 	// says that a Sending goes to another plane.
 	Message   string `json:"message,omitempty"`
@@ -44,6 +46,13 @@ type toldRuling struct {
 	// Encounter is the fight that Foes is about: what each enemy makes of the illusion.
 	Encounter uuid.UUID   `json:"encounter_id,omitzero"`
 	Foes      []foeNotice `json:"foes,omitempty"`
+	// Save is what the creature that a spell is about adds to its saving throw. Resists says
+	// that it tries to break a probe of its mind off, and Arcana what it adds to that check.
+	Save    int  `json:"save,omitempty"`
+	Resists bool `json:"resists,omitempty"`
+	Arcana  int  `json:"arcana,omitempty"`
+	// Area is the target that a Magic Aura was on before, or none.
+	Area uuid.UUID `json:"area_id,omitzero"`
 }
 
 // foeNotice is what one enemy makes of an illusion.
@@ -75,6 +84,34 @@ type ToldRecord struct {
 	Known []ToldOne `json:"known,omitempty"`
 	// Hat is the Hat of Disguise that a disguise comes from.
 	Hat uuid.UUID `json:"hat_id,omitzero"`
+	// Area is the target of a Magic Aura, and Days on how many days in a row it was cast
+	// on it.
+	Area uuid.UUID `json:"area_id,omitzero"`
+	Days int       `json:"days,omitempty"`
+	// Read is when the caster read the mind that Detect Thoughts is on, and Probed says
+	// that they went deeper, which its creature knows.
+	Read   *ToldRead `json:"read,omitempty"`
+	Probed bool      `json:"probed,omitempty"`
+}
+
+// ToldRead is the round of a fight on which a mind was read, or nothing outside one.
+type ToldRead struct {
+	Encounter uuid.UUID `json:"encounter_id,omitzero"`
+	Round     int       `json:"round,omitempty"`
+}
+
+// ReadNow is a mind read at this moment.
+func ReadNow(enc *combat.Encounter) *ToldRead {
+	if fightID(enc) == uuid.Nil {
+		return &ToldRead{}
+	}
+	return &ToldRead{Encounter: enc.ID, Round: enc.Round}
+}
+
+// probes reports a mind that the caster can probe deeper now: in a fight, one that they
+// read on their last turn.
+func (m StoryMagic) probes(enc *combat.Encounter) bool {
+	return m.Told != nil && m.Told.Read != nil && (fightID(enc) == uuid.Nil || m.Told.Read.Encounter == enc.ID && m.Told.Read.Round == enc.Round-1)
 }
 
 func namesOfTold(ones []ToldOne) string {
@@ -107,8 +144,11 @@ func (m StoryMagic) toldNotes(now int) []string {
 	case srd521.ClairvoyanceHearing:
 		out = append(out, "you hear through it")
 	}
-	if m.permanent() {
+	switch {
+	case m.permanent():
 		out = append(out, "until dispelled")
+	case m.Told.Days > 1:
+		out = append(out, fmt.Sprintf("day %d of %d in a row", m.Told.Days, m.renewed().Needs()))
 	}
 	if who := namesOfTold(m.Told.Who); who != "" {
 		out = append(out, who)
@@ -152,7 +192,10 @@ func (m StoryMagic) toldLine(now int) string {
 			out += " The " + m.Told.Beast + " has arrived and has given the message."
 		}
 	}
-	if m.Contract().Illusion && m.DC > 0 {
+	if m.Told.Probed {
+		out += " That creature knows that somebody is in its mind."
+	}
+	if m.Contract().Illusion && m.DC > 0 && m.Spell != srd521.MisleadSpell {
 		out += fmt.Sprintf(" The spell save DC is %d.", m.DC)
 	}
 	if known := namesOfTold(m.Told.Known); known != "" {
@@ -176,7 +219,7 @@ func fightID(enc *combat.Encounter) uuid.UUID {
 }
 
 // valid checks the answer about a told spell against the spell.
-func (t *toldRuling) valid(spell srd521.StorySpell, choice string, possible bool) bool {
+func (t *ToldRuling) valid(spell srd521.StorySpell, choice string, possible bool) bool {
 	if t == nil || slices.ContainsFunc(t.Foes, func(n foeNotice) bool { return !n.valid() }) {
 		return false
 	}
@@ -195,7 +238,7 @@ func (t *toldRuling) valid(spell srd521.StorySpell, choice string, possible bool
 }
 
 // stands reports an answer that still holds in the fight that is on, if there is one.
-func (t *toldRuling) stands(spell srd521.StorySpell, choice string, enc *combat.Encounter) bool {
+func (t *ToldRuling) stands(spell srd521.StorySpell, choice string, enc *combat.Encounter) bool {
 	return !noticeable(spell, choice) || t.Encounter == fightID(enc)
 }
 
@@ -234,6 +277,8 @@ func (b *sceneBuilder) noticeFields(spell srd521.StorySpell, choice string, earl
 		}
 		heeded := !moves && every(func(m StoryMagic) bool { return b.enc.Noticed(m.Cast, foe.ID) })
 		_, examines := FoeCheckModifier(b.enc, foe.ID, "investigation", "int")
+		// No check shows a double of the caster for what it is, only a touch.
+		examines = examines && spell.ID != srd521.MisleadSpell
 		out = append(out, noticeField(foe, spell, choice, heeded, examines))
 	}
 	return out
@@ -287,6 +332,9 @@ func (b *sceneBuilder) told(s SceneSubject) (*SceneForm, error) {
 	}
 	later := srd521.ToldUse(spell.ID, choice)
 	live := slices.DeleteFunc(StoryMagicOn(b.pc.Stats, b.pc.CurrentLocationID, b.now), func(m StoryMagic) bool { return m.Spell != spell.ID || m.Told == nil })
+	if choice == srd521.CohortProbeThoughts {
+		live = slices.DeleteFunc(live, func(m StoryMagic) bool { return !m.probes(b.enc) })
+	}
 	if later && len(live) == 0 {
 		return nil, nil
 	}
@@ -304,7 +352,7 @@ func (b *sceneBuilder) told(s SceneSubject) (*SceneForm, error) {
 		return r
 	}
 	now := read(b.pc.Stats)
-	form := &SceneForm{Title: "What you do with " + spell.Label, Help: storyEffect(spell, choice, slot, "your character"), told: true}
+	form := &SceneForm{Title: "What you do with " + spell.Label, Help: storyEffect(spell, choice, slot, "your character") + b.toldHelp(spell.ID, choice, live), told: true}
 	if later {
 		form.Title = "Your " + spell.Label
 	}
@@ -332,6 +380,13 @@ func (b *sceneBuilder) told(s SceneSubject) (*SceneForm, error) {
 			what.Value = b.saidOf(spell.ID)
 		}
 		add(what)
+	}
+	if spell.ID == srd521.MagicAuraSpell {
+		area := uuid.Nil
+		if now != nil {
+			area = now.Told.Area
+		}
+		form.Fields = append(form.Fields, b.renews(spell.ID, "target", "Which target that is", area)...)
 	}
 	if spell.Message && !later {
 		message := SceneField{ID: "message", Player: true, Label: fmt.Sprintf("The message, up to %d words", srd521.MessageWords), Kind: SceneText, Max: storyTextMax}
@@ -369,8 +424,23 @@ func (b *sceneBuilder) told(s SceneSubject) (*SceneForm, error) {
 		f.about, f.When = about, whenPossible
 		add(f)
 	}
+	modifier := func(id, label string) SceneField {
+		return SceneField{ID: id, Label: label, Kind: SceneNumber, Min: -5, Max: 20}
+	}
 	switch {
+	case choice == srd521.CohortProbeThoughts:
+		ask(modifier("save", "What that creature adds to a Wisdom saving throw"))
+		ask(SceneField{ID: "resists", Label: "If it fails, does it use an action to try to throw your character out of its mind?", Kind: SceneOne, Options: yesNo()})
+		resists := modifier("arcana", "What it adds to an Intelligence (Arcana) check")
+		resists.When = &SceneWhen{Field: "resists", Option: yes}
+		form.Fields = append(form.Fields, resists)
 	case later:
+	case spell.ID == srd521.ScryingSpell && choice == "":
+		ask(SceneField{ID: "known", Label: "How well your character knows that creature", Kind: SceneOne, Options: []SceneOption{
+			{ID: "secondhand", Label: "Has only heard of it"}, {ID: "firsthand", Label: "Has met it"}, {ID: "extensive", Label: "Knows it well"}}})
+		ask(SceneField{ID: "tie", Label: "What your character has of it", Kind: SceneOne, Options: []SceneOption{
+			{ID: "none", Label: "Nothing"}, {ID: "likeness", Label: "A picture or another likeness"}, {ID: "possession", Label: "Something that it owned, or a garment of it"}, {ID: "body-part", Label: "A part of its body, a lock of hair, a piece of nail or the like"}}})
+		ask(modifier("save", "What it adds to a Wisdom saving throw by itself"))
 	case spell.ID == srd521.SeemingSpell:
 		unwilling := SceneField{ID: "unwilling", Within: "who", Label: "Which of them don't want it", Kind: SceneMany, Options: form.Fields[0].Options, Optional: true}
 		ask(unwilling)
@@ -388,8 +458,8 @@ func (b *sceneBuilder) told(s SceneSubject) (*SceneForm, error) {
 		ask(beast)
 		ask(SceneField{ID: "miles", Label: "How many miles its way is", Kind: SceneNumber, Max: messengerMilesMost})
 	}
-	if spell.Tells != "" {
-		ask(SceneField{ID: "tells", Label: spell.Tells, Kind: SceneText, Max: wardTextMax})
+	if tells := spell.TellsFor(choice); tells != "" {
+		ask(SceneField{ID: "tells", Label: tells, Kind: SceneText, Max: wardTextMax})
 	}
 	if noticeable(spell, choice) {
 		earlier := []StoryMagic{}
@@ -401,12 +471,12 @@ func (b *sceneBuilder) told(s SceneSubject) (*SceneForm, error) {
 		}
 	}
 	said := func(v SceneAnswers) string {
-		if spell.Looks(choice) {
-			return live[len(live)-1].What
+		if later && spell.Looks(choice) {
+			return cmp.Or(live[len(live)-1].What, spell.Label)
 		}
 		return cmp.Or(spell.Says(choice), v.one("what"))
 	}
-	b.settle(form, storyRulingKey, "", func(stats []byte) bool { return read(stats) == nil }, func(v SceneAnswers) (any, error) {
+	b.settle(form, StoryRulingKey, "", func(stats []byte) bool { return read(stats) == nil }, func(v SceneAnswers) (any, error) {
 		if form.own != nil {
 			if err := form.own(v); err != nil {
 				return nil, err
@@ -418,7 +488,14 @@ func (b *sceneBuilder) told(s SceneSubject) (*SceneForm, error) {
 		miles, _ := strconv.Atoi(v.one("miles"))
 		r := storyRuling{Profile: storyRulingProfile, Location: *b.pc.CurrentLocationID, Spell: spell.ID, Choice: choice, Slot: storySlot(spell, s.SlotLevel),
 			What: said(v), Possible: check == "" || v.one("possible") == yes, Why: v.one("why"), Tells: v.one("tells"),
-			Told: &toldRuling{Message: v.one("message"), Elsewhere: v.one("elsewhere") == yes, Beast: v.one("beast"), Miles: miles, Who: v.ids("who"), Unwilling: v.ids("unwilling")}}
+			Told: &ToldRuling{Message: v.one("message"), Elsewhere: v.one("elsewhere") == yes, Beast: v.one("beast"), Miles: miles, Who: v.ids("who"), Unwilling: v.ids("unwilling"),
+				Save: v.number("save"), Resists: v.one("resists") == yes, Arcana: v.number("arcana")}}
+		if modifier, ok := srd521.ScryingModifier(v.one("known"), v.one("tie")); ok {
+			r.Told.Save += modifier
+		}
+		if area, err := uuid.Parse(v.one("area")); err == nil {
+			r.Told.Area = area
+		}
 		if noticeable(spell, choice) {
 			r.Told.Encounter, r.Told.Foes = fightID(b.enc), noticeAnswers(form.Fields, v)
 		}
@@ -431,6 +508,8 @@ func (b *sceneBuilder) told(s SceneSubject) (*SceneForm, error) {
 			return nil, err
 		}
 		switch {
+		case spell.Looks(choice):
+			ruling.Text = "The GM ruled on what your " + spell.Label + " shows."
 		case spell.Fails != "" || check == "":
 			// The player finds out by casting it.
 			ruling.Text = "The GM ruled on your " + spell.Label + ": “" + said(v) + "”."
@@ -445,6 +524,74 @@ func (b *sceneBuilder) told(s SceneSubject) (*SceneForm, error) {
 	return form, nil
 }
 
+// toldHelp is what the form of a told spell says besides what the spell does. live are the
+// castings that a later use is about.
+func (b *sceneBuilder) toldHelp(spell, choice string, live []StoryMagic) string {
+	switch {
+	case spell == srd521.ScryingSpell && choice == "":
+		out := " Say how your character knows the creature, and what they have of it."
+		if names := resistedNames(b.pc.Stats, b.now); names != "" {
+			out += " Within the last 24 hours these resisted the spell: " + names + "."
+		}
+		return out
+	case choice == srd521.MisleadMove:
+		if feet, ok := b.walks(); ok {
+			return fmt.Sprintf(" Twice your character's Speed is %d feet.", 2*feet)
+		}
+	case choice == srd521.CohortProbeThoughts:
+		return " Your character probes the mind of “" + live[len(live)-1].What + "”. That creature makes a Wisdom saving throw. If it succeeds, the spell ends. It knows either way that somebody is in its mind."
+	}
+	return ""
+}
+
+// walks is the player's Speed.
+func (b *sceneBuilder) walks() (int, bool) {
+	if b.fighting() {
+		if active := b.enc.Active(); active.ID == b.pc.ID {
+			feet, err := b.enc.CurrentWalkingSpeed()
+			return feet, err == nil
+		}
+	}
+	sheet, err := srd521.Project(b.pc.Stats, b.pc.Level, b.pc.HP, b.pc.MaxHP, b.pc.Experience)
+	if err != nil || sheet.Speed == nil {
+		return 0, false
+	}
+	return sheet.WalkingSpeed(), true
+}
+
+// resisted is a creature that resisted a character's Scrying, as the player named it, and
+// the second until which the spell can't be used on it.
+type resisted struct {
+	What  string `json:"what"`
+	Until int    `json:"until"`
+}
+
+func readResisted(stats []byte, now int) []resisted {
+	var stored struct {
+		Resisted []resisted `json:"srd521_scrying_resisted"`
+	}
+	_ = json.Unmarshal(stats, &stored)
+	return slices.DeleteFunc(stored.Resisted, func(r resisted) bool { return r.Until <= now })
+}
+
+func resistedNames(stats []byte, now int) string {
+	var out []string
+	for _, r := range readResisted(stats, now) {
+		out = append(out, "“"+r.What+"”")
+	}
+	return joinNames(out)
+}
+
+// ResistScrying records that a creature resisted a character's Scrying at now.
+func ResistScrying(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, pc domain.PlayerCharacter, what string, now int) error {
+	raw, err := json.Marshal(append(readResisted(pc.Stats, now), resisted{What: what, Until: now + srd521.ScryingCooldownSeconds}))
+	if err != nil {
+		return err
+	}
+	_, err = database.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,ARRAY[$3],$4::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, pc.ID, campaign, ScryingResistedKey, raw)
+	return err
+}
+
 // needsSight are the told spells that work on something their caster has to see.
 var needsSight = []string{srd521.KnockSpell, srd521.AnimalMessengerSpell, srd521.MagicMouthSpell, srd521.SeemingSpell}
 
@@ -455,20 +602,27 @@ type ToldPlan struct {
 	Unwilling []uuid.UUID
 	// Notices are what enemies make of an illusion.
 	Notices []combat.Notice
+	// Over says, once it is confirmed, that the spell came to nothing or has ended, so its
+	// caster no longer concentrates on it.
+	Over bool
 }
 
 // SaysNo reports a casting that fails because of the storyteller's answer.
 func (p *StoryPlan) SaysNo() bool { return p.Ruling != nil && !p.Ruling.Possible }
 
 // toldPlays reports a casting or later use of an older spell that the storyteller plays,
-// because no ruling by hand made it ready. blocked is what that ruling still lacks.
-func toldPlays(plan *CohortPlan, pc domain.PlayerCharacter, now int, blocked string) bool {
+// because no ruling by hand made it ready. blocked is what that ruling still lacks, and
+// sensed says that it names something for a caster who senses what is around them.
+func toldPlays(plan *CohortPlan, pc domain.PlayerCharacter, now int, blocked string, sensed bool) bool {
 	spell, choice := plan.Spell.ID, plan.Choice
 	if _, ok := srd521.ToldSpell(spell, choice); !ok || plan.Story != nil || srd521.StoryUse(choice) {
 		return false
 	}
 	if srd521.ToldUse(spell, choice) {
 		return slices.ContainsFunc(StoryMagicOn(pc.Stats, pc.CurrentLocationID, now), func(m StoryMagic) bool { return m.Spell == spell && m.Told != nil })
+	}
+	if srd521.SensesAround(spell, choice) && !sensed {
+		return true
 	}
 	nearest := strings.HasPrefix(choice, "nearest-")
 	return blocked != "" || len(plan.Targets) == 0 || nearest && len(plan.Objects) == 0
@@ -497,6 +651,15 @@ func prepareTold(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 		if len(plan.Targets) == 0 {
 			return "No " + spell.Label + " of yours is there for that.", nil
 		}
+		if choice == srd521.CohortProbeThoughts {
+			enc, err := ReadEncounter(ctx, database, campaign.ID)
+			if err != nil {
+				return "", err
+			}
+			if !slices.ContainsFunc(story.Live, func(m StoryMagic) bool { return m.Spell == spell.ID && m.probes(enc) }) {
+				return "Read a mind first. In a fight you can probe deeper on your next turn after that.", nil
+			}
+		}
 	} else {
 		plan.Targets = []CohortTarget{self}
 		if conditions.Has(srd521.ConditionBlinded) && slices.Contains(needsSight, spell.ID) {
@@ -519,6 +682,13 @@ func prepareTold(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 	}
 	if story.Ruling = readStoryRuling(pc.Stats, pc.CurrentLocationID, spell, plan.Choice, slot); story.Ruling != nil && !story.Ruling.Told.stands(spell, choice, enc) {
 		story.Ruling = nil
+	}
+	if r := story.Ruling; r != nil && spell.ID == srd521.ScryingSpell && choice == "" {
+		for _, one := range readResisted(pc.Stats, now) {
+			if strings.EqualFold(one.What, r.What) {
+				return "“" + one.What + "” resisted your Scrying. You can't use the spell on it for " + srd521.TimeLeft(one.Until-now) + " more.", nil
+			}
+		}
 	}
 	switch {
 	case story.Ruling == nil && spell.Looks(choice):
@@ -615,7 +785,7 @@ func (p *StoryPlan) toldRules(choice string, slot int, metamagic *CohortMetamagi
 }
 
 // way says how long an Animal Messenger is on its way.
-func (t *toldRuling) way(lasts int) string {
+func (t *ToldRuling) way(lasts int) string {
 	beast := srd521.TinyBeastNamed(t.Beast)
 	if beast == nil {
 		return ""

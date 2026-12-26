@@ -194,8 +194,11 @@ func ForbiddanceDamage(damageType string) DamageDice { return groundStrike(damag
 // wardDaysFor is on how many days in a row a ward has to be cast before it lasts until
 // dispelled.
 func wardDaysFor(id string) int {
-	if id == ForbiddanceSpell {
+	switch id {
+	case ForbiddanceSpell:
 		return ForbiddanceDays
+	case MagicAuraSpell:
+		return MagicAuraDays
 	}
 	return WardPermanentDays
 }
