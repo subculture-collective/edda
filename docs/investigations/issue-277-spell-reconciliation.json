@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "supported": 319,
+   "supported": 320,
    "unavailable": 0,
-   "partial": 20
+   "partial": 19
   },
   "mechanic_keys": {
    "unavailable": 0,
-   "supported": 1048,
-   "partial": 72
+   "supported": 1053,
+   "partial": 67
   }
  },
  "deduplication": {
@@ -11915,7 +11915,85 @@
      "internal/engine/wish_immunity.go:spellShut",
      "internal/engine/wish_immunity.go:shutOut",
      "internal/combat/spell_immunity.go:Encounter.Shuts",
-     "internal/combat/spell_immunity.go:Encounter.SettleShut"
+     "internal/combat/spell_immunity.go:Encounter.SettleShut",
+     "internal/rules/srd521/wish_learning.go:FeatSwap.Is",
+     "internal/rules/srd521/wish_learning.go:SelectedFeat.title",
+     "internal/rules/srd521/wish_learning.go:heldStyles",
+     "internal/rules/srd521/wish_learning.go:hasStyle",
+     "internal/rules/srd521/wish_learning.go:wishedAway",
+     "internal/rules/srd521/wish_learning.go:wishedStyleReason",
+     "internal/rules/srd521/wish_learning.go:wishedGrants",
+     "internal/rules/srd521/wish_learning.go:extraGrant",
+     "internal/rules/srd521/wish_learning.go:versatileFeat",
+     "internal/rules/srd521/wish_learning.go:newLearner",
+     "internal/rules/srd521/wish_learning.go:learner.grant",
+     "internal/rules/srd521/wish_learning.go:learner.held",
+     "internal/rules/srd521/wish_learning.go:learner.without",
+     "internal/rules/srd521/wish_learning.go:HeldFeats",
+     "internal/rules/srd521/wish_learning.go:LearnableFeats",
+     "internal/rules/srd521/wish_learning.go:LearnFeat",
+     "internal/rules/srd521/wish_learning.go:limitSpent",
+     "internal/rules/srd521/wish_learning.go:playerSentence",
+     "internal/rules/srd521/wish_learning.go:learnedText",
+     "internal/rules/srd521/wish_redo.go:ParseDicePool",
+     "internal/rules/srd521/wish_redo.go:DicePool.String",
+     "internal/rules/srd521/wish_redo.go:DicePool.Range",
+     "internal/rules/srd521/wish_redo.go:DicePool.D20",
+     "internal/rules/srd521/wish_redo.go:DicePool.Doubled",
+     "internal/rules/srd521/wish_redo.go:DicePool.Roll",
+     "internal/rules/srd521/wish_redo.go:DicePool.Again",
+     "internal/rules/srd521/wish_redo.go:Hits",
+     "internal/rules/srd521/wish_redo.go:Reroll.Text",
+     "internal/rules/srd521/wish_redo.go:CriticalDice",
+     "internal/rules/srd521/wish_redo.go:RedoneRoll.Changes",
+     "internal/rules/srd521/wish_redo.go:RedoneRoll.Check",
+     "internal/rules/srd521/wish_redo.go:RedoneRoll.Redo",
+     "internal/game/wish_learning.go:readWishFeat",
+     "internal/game/wish_learning.go:LearnFeat",
+     "internal/game/wish_learning.go:prepareLearning",
+     "internal/game/wish_learning.go:sceneBuilder.wishFeat",
+     "internal/game/wish_learning.go:chosenFeat",
+     "internal/game/wish_learning.go:saidFeat",
+     "internal/game/wish_learning.go:learningRules",
+     "internal/game/wish_redo.go:WishRedo.Label",
+     "internal/game/wish_redo.go:redoLabel",
+     "internal/game/wish_redo.go:readWishRedo",
+     "internal/game/wish_redo.go:rollsToRedo",
+     "internal/game/wish_redo.go:prepareRedo",
+     "internal/game/wish_redo.go:sceneBuilder.wishRedo",
+     "internal/game/wish_redo.go:redoCost",
+     "internal/game/wish_redo.go:redoRules",
+     "internal/game/wish_redo.go:redoRuling.stands",
+     "internal/game/wish_redo.go:redoRuling.Redo",
+     "internal/game/wish_redo.go:sceneBuilder.redoFields",
+     "internal/game/wish_redo.go:sceneBuilder.redoAnswers",
+     "internal/game/wish_redo.go:redoRuling.check",
+     "internal/game/wish_redo.go:prepareRedoTold",
+     "internal/game/wish_redo.go:redoRuling.note",
+     "internal/engine/wish_learning.go:wishLearning",
+     "internal/engine/wish_redo.go:wishRedo",
+     "internal/engine/wish_redo.go:undoRoll",
+     "internal/engine/wish_redo.go:soften",
+     "internal/engine/wish_redo.go:easeHPMaximum",
+     "internal/engine/wish_redo.go:giveBack",
+     "internal/engine/wish_redo.go:wishRedoTold",
+     "internal/engine/wish_redo.go:takeBack",
+     "internal/combat/recent_rolls.go:Encounter.turnsBegun",
+     "internal/combat/recent_rolls.go:Encounter.NoteRoll",
+     "internal/combat/recent_rolls.go:Encounter.lastRound",
+     "internal/combat/recent_rolls.go:Encounter.RollsToRedo",
+     "internal/combat/recent_rolls.go:Encounter.RollToRedo",
+     "internal/combat/recent_rolls.go:Encounter.ForgetRoll",
+     "internal/combat/recent_rolls.go:Encounter.ChangeRoll",
+     "internal/combat/recent_rolls.go:Encounter.DropInstances",
+     "internal/engine/recent_rolls.go:watchRoll",
+     "internal/engine/recent_rolls.go:watchHit",
+     "internal/engine/recent_rolls.go:rollWatch.note",
+     "internal/engine/recent_rolls.go:rollWatch.noteHit",
+     "internal/engine/recent_rolls.go:rottingCurse",
+     "internal/engine/recent_rolls.go:rollWatch.noteSave",
+     "internal/engine/recent_rolls.go:armorAgainst",
+     "internal/engine/recent_rolls.go:armorNow"
     ],
     "tests": [
      "internal/rules/srd521/wish_test.go:TestWishDuplicatesEverySpellOfLevelEightOrLower",
@@ -11933,7 +12011,20 @@
      "internal/rules/srd521/wish_immunity_test.go:TestWishedImmunity",
      "internal/rules/srd521/wish_immunity_test.go:TestDecodeSpellImmunities",
      "internal/rules/srd521/wish_immunity_test.go:TestSpellImmunitySuppressesConditions",
-     "internal/combat/spell_immunity_test.go:TestSpellImmunityStopsWhatASpellDid"
+     "internal/combat/spell_immunity_test.go:TestSpellImmunityStopsWhatASpellDid",
+     "internal/rules/srd521/wish_learning_test.go:TestSuddenLearningSwapsEveryFeat",
+     "internal/rules/srd521/wish_learning_test.go:TestSuddenLearningTakesTheOldFeatAway",
+     "internal/rules/srd521/wish_learning_test.go:TestSuddenLearningAndFightingStyles",
+     "internal/rules/srd521/wish_learning_test.go:TestSuddenLearningRules",
+     "internal/rules/srd521/wish_learning_test.go:TestLevelsAfterSuddenLearning",
+     "internal/rules/srd521/wish_redo_test.go:TestParseDicePool",
+     "internal/rules/srd521/wish_redo_test.go:TestAgain",
+     "internal/rules/srd521/wish_redo_test.go:TestHits",
+     "internal/rules/srd521/wish_redo_test.go:TestCriticalDice",
+     "internal/rules/srd521/wish_redo_test.go:TestRedoneRollCheck",
+     "internal/rules/srd521/wish_redo_test.go:TestRedo",
+     "internal/combat/recent_rolls_test.go:TestRecentRollsLastARound",
+     "internal/combat/recent_rolls_test.go:TestRollsToRedoStillWeigh"
     ],
     "integration": [
      "internal/handlers/wish_integration_test.go:TestIntegrationWishDuplicatesSpells",
@@ -11963,24 +12054,20 @@
      "internal/handlers/wish_immunity_integration_test.go:TestIntegrationSpellImmunityStopsAHold",
      "internal/handlers/wish_immunity_integration_test.go:TestIntegrationSpellImmunitySpendsDarts",
      "internal/handlers/wish_immunity_integration_test.go:TestIntegrationSpellImmunityAgainstWhatComesLater",
-     "internal/handlers/wish_immunity_integration_test.go:TestIntegrationSpellImmunityAgainstFoes"
+     "internal/handlers/wish_immunity_integration_test.go:TestIntegrationSpellImmunityAgainstFoes",
+     "internal/handlers/wish_learning_integration_test.go:TestIntegrationWishLearnsAFeat",
+     "internal/handlers/wish_learning_integration_test.go:TestIntegrationWishLearnsAFeatInAFight",
+     "internal/handlers/wish_learning_integration_test.go:TestIntegrationFighterLearnsWithTheRing",
+     "internal/handlers/wish_redo_integration_test.go:TestIntegrationWishUndoesAHit",
+     "internal/handlers/wish_redo_integration_test.go:TestIntegrationWishSoftensACriticalHit",
+     "internal/handlers/wish_redo_integration_test.go:TestIntegrationWishUndoesAFailedSave",
+     "internal/handlers/wish_redo_integration_test.go:TestIntegrationWishRestoresADrainedMaximum",
+     "internal/handlers/wish_redo_integration_test.go:TestIntegrationWishSavesAnAlly",
+     "internal/handlers/wish_redo_integration_test.go:TestIntegrationWishRedoesATold",
+     "internal/handlers/wish_redo_integration_test.go:TestIntegrationStorytellerAnswersARedo"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "Sudden Learning (replacing a feat) and Roll Redo are not played.",
-    "A duplicate is cast at the level of its own spell, never higher."
-   ],
-   "owners": [
-    {
-     "issue": 588,
-     "tracker": 2159
-    },
-    {
-     "issue": 589,
-     "tracker": 2159
-    }
-   ],
+   "status": "supported",
    "source_page": 175
   },
   {
@@ -15655,14 +15742,11 @@
    "owners": []
   },
   "damage.wish-stress": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "wish"
    ],
-   "owners": [
-    588,
-    589
-   ]
+   "owners": []
   },
   "death.cord-cut": {
    "status": "supported",
@@ -17767,14 +17851,11 @@
    "owners": []
   },
   "penalty.wish-stress": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "wish"
    ],
-   "owners": [
-    588,
-    589
-   ]
+   "owners": []
   },
   "perception.illusory-script-truesight": {
    "status": "supported",
@@ -18332,14 +18413,11 @@
    "owners": []
   },
   "ruling.wish-gm": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "wish"
    ],
-   "owners": [
-    588,
-    589
-   ]
+   "owners": []
   },
   "save-penalty.contagion-chosen-ability": {
    "status": "supported",
@@ -20593,24 +20671,18 @@
    "owners": []
   },
   "utility.wish-alternative-effect": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "wish"
    ],
-   "owners": [
-    588,
-    589
-   ]
+   "owners": []
   },
   "utility.wish-duplicate-spell": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "wish"
    ],
-   "owners": [
-    588,
-    589
-   ]
+   "owners": []
   },
   "variant.magic-circle-reverse": {
    "status": "supported",

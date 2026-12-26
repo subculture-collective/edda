@@ -366,6 +366,7 @@ func (e *Encounter) Public() *Encounter {
 	copy.PrivateMocked = nil
 	copy.Violet = nil
 	copy.Mount = nil
+	copy.Rolls = nil
 	copy.Actors = append([]EncounterActor(nil), e.Actors...)
 	for i := range copy.Actors {
 		copy.Actors[i].Conditions = copy.Actors[i].Conditions.Clone()
@@ -596,6 +597,8 @@ type Encounter struct {
 	// put into the fight's order.
 	TimeStop *TimeStop `json:"time_stop,omitempty"`
 	Extra    int       `json:"extra_turns,omitempty"`
+	// Rolls are the last round's rolls against the player's side (recent_rolls.go).
+	Rolls []RecentRoll `json:"rolls,omitempty"`
 	// Overgrown names who stands in plants Plant Growth thickened.
 	Overgrown []uuid.UUID `json:"overgrown,omitempty"`
 	// Sanctuary is the Druid's live Nature's Sanctuary, or nil.

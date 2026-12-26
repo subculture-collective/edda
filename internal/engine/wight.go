@@ -51,6 +51,7 @@ func (r *emanationRun) lifeDrain(ctx context.Context, e *combat.Encounter, wight
 	for _, from := range saver.Notes {
 		note += " Advantage from " + from + "."
 	}
+	watch := watchRoll(e, player.ID)
 	if !save.Success {
 		damage, err := damagePlayerDrain(ctx, r.tx, r.campaignID, player.ID, srd521.DamagePart{Type: "necrotic", Amount: receipt.Rolled}, source, e, r.dice)
 		if err != nil {
@@ -84,5 +85,5 @@ func (r *emanationRun) lifeDrain(ctx context.Context, e *combat.Encounter, wight
 	}
 	r.lifeDrains = append(r.lifeDrains, receipt)
 	r.areaNotes = append(r.areaNotes, note)
-	return nil
+	return watch.noteSave(ctx, r.tx, r.campaignID, e, wight.ID, "Life Drain", "constitution", save)
 }

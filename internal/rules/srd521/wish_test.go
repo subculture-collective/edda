@@ -107,7 +107,7 @@ func TestWishUses(t *testing.T) {
 			}
 		}
 		asked, asks := AskedSpellByID(WishSpell, o.ID)
-		if want := o.ID == WishObject || o.ID == WishReality; asks != want || asks && (asked.Asks == "" || asked.Check == "" || asked.Tells == "" || asked.Effect == "") {
+		if want := o.ID == WishObject || o.ID == WishReality || o.ID == WishRedoOther; asks != want || asks && (asked.Asks == "" || asked.Check == "" || asked.Tells == "" || asked.Effect == "") {
 			t.Errorf("%s asks %v: %+v", o.ID, asks, asked)
 		}
 	}

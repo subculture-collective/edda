@@ -195,6 +195,7 @@ func npcSequence(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter
 			wardResistance(targetFacts.Summon, attack)
 		}
 		if attack.Outcome != "miss" {
+			watch := watchHit(encounter, target, attack)
 			var hp int
 			if (targetFacts.Summon == nil || targetFacts.Summon.Roster() != nil) && targetFacts.Foe != nil && len(attack.FoeExtra) > 0 {
 				hp, err = settleNPCMixedHit(ctx, tx, campaignID, target, encounter, attack)
@@ -255,6 +256,9 @@ func npcSequence(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter
 			attacks = append(attacks, follow...)
 			// A roster foe's attack was chosen as a melee one.
 			if err := holyAuraRebuke(ctx, tx, campaignID, encounter, dice, a, t, attack, npcMelee(facts, id)); err != nil {
+				return nil, err
+			}
+			if err := watch.noteHit(ctx, tx, campaignID, encounter, attacker, attack, ac); err != nil {
 				return nil, err
 			}
 		} else {

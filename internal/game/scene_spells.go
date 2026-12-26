@@ -90,10 +90,13 @@ func SpentScene(spell, choice string) string {
 	if spell == srd521.WishSpell && choice == srd521.WishLearning {
 		return wishFeatKey
 	}
+	if spell == srd521.WishSpell && choice == srd521.WishRedo {
+		return wishRedoKey
+	}
 	if srd521.MovesArea(choice) || choice == srd521.ThrowGlobe {
 		return areaMoveKey
 	}
-	if spell == srd521.DisintegrateSpell && choice == srd521.DisintegrateObject || srd521.ResizesObject(choice) || spell == srd521.WishSpell && (choice == srd521.WishObject || choice == srd521.WishReality) {
+	if spell == srd521.DisintegrateSpell && choice == srd521.DisintegrateObject || srd521.ResizesObject(choice) || spell == srd521.WishSpell && slices.Contains([]string{srd521.WishObject, srd521.WishRedoOther, srd521.WishReality}, choice) {
 		return storyRulingKey
 	}
 	if srd521.HeldAsks(spell, choice) && !srd521.StoryUse(choice) {

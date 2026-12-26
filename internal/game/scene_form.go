@@ -542,6 +542,9 @@ func (b *sceneBuilder) form(s SceneSubject, feet int) (*SceneForm, error) {
 	if spell.ID == srd521.WishSpell && s.Choice == srd521.WishLearning {
 		return b.wishFeat()
 	}
+	if spell.ID == srd521.WishSpell && s.Choice == srd521.WishRedo {
+		return b.wishRedo()
+	}
 	if _, asks := srd521.AskedSpellByID(spell.ID, s.Choice); asks && spell.ID == srd521.WishSpell || spell.ID == srd521.DisintegrateSpell || srd521.ResizesObject(s.Choice) {
 		return b.story(s)
 	}

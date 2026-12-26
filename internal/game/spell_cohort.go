@@ -225,6 +225,8 @@ type CohortPlan struct {
 	Immunity *srd521.WishedImmunity
 	// Learning is the swap of feats that a Wish for Sudden Learning makes.
 	Learning *WishLearning
+	// Redo is the roll that a Wish for Roll Redo makes again.
+	Redo *WishRedo
 	// Form describes the Beast a Polymorph gives, and the creatures it can't turn.
 	Form []string
 	Area *CohortArea
@@ -2993,6 +2995,9 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 	if plan.Learning != nil {
 		revision = append(revision, plan.Learning)
 	}
+	if plan.Redo != nil {
+		revision = append(revision, plan.Redo)
+	}
 	if plan.Storm || plan.Turn > 0 {
 		revision = append(revision, plan.Storm, plan.Turn)
 	}
@@ -3171,7 +3176,7 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 	case plan.Story != nil:
 		rules = plan.Story.rules(choice, intent.SlotLevel, metamagic)
 	case spell.ID == srd521.WishSpell:
-		rules = wishRules(plan)
+		rules = wishRules(plan, pc.ID)
 	}
 	preview.Options = []string{spell.Label + ": " + rules}
 	if spell.ID == srd521.WishSpell && !srd521.FollowUp(choice) {

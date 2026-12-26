@@ -132,6 +132,7 @@ func foeRider(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *c
 	if err != nil {
 		return ErrActionRefresh
 	}
+	watch := watchRoll(encounter, target.ID)
 	instance := srd521.ConditionInstance{ID: "foe-" + rider.Condition + ":" + uuid.NewString(), Condition: rider.Condition, Source: m.ID}
 	applied, err := ApplyConditionInstance(ctx, tx, campaignID, target.ID, encounter, instance, dice)
 	if err != nil {
@@ -145,7 +146,7 @@ func foeRider(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *c
 	// Until the end of the target's next turn: a hit during its own turn (an
 	// Opportunity Attack) leaves that turn's end alone.
 	encounter.AddTimed(combat.TimedCondition{HolderID: target.ID, InstanceID: instance.ID, Source: instance.Source, EndsOn: target.ID, SkipApplied: true})
-	return nil
+	return watch.noteSave(ctx, tx, campaignID, encounter, attacker, attack.Weapon, rider.Ability, roll)
 }
 
 // npcType is the creature type of a non-player creature's stat block, or "".

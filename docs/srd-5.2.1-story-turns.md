@@ -664,6 +664,11 @@ It can also do something greater. Leave **Spell to duplicate** empty and choose 
   list, such as a dragon's breath: the storyteller then plays the immunity.
 - **Sudden Learning.** Trade one of your feats for another one that you are eligible for. You
   lose all that the old feat gave you.
+- **Roll Redo.** One roll of the last round is made again, and the better result for you counts.
+  In a fight, pick a foe's hit on you or an ally, or a saving throw that one of you failed: if it
+  turns out otherwise, the damage and everything else it did is undone. An ally who died of it
+  never died. For any other roll choose the second Roll Redo, say which roll you mean and whether
+  you want it higher or lower, and **ask the storyteller**.
 - **Something else.** Put your wish into words and **ask the storyteller**. The greater it is,
   the likelier it goes wrong. You learn how it turned out only when you have cast it.
 

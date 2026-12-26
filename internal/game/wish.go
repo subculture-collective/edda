@@ -153,7 +153,15 @@ func prepareWish(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 		return wishLost, nil
 	}
 	if _, asks := srd521.AskedSpellByID(srd521.WishSpell, plan.Choice); asks {
-		return prepareStory(ctx, database, campaign, pc, plan, self, srd521.WishLevel, now, lock)
+		blocked, err := prepareStory(ctx, database, campaign, pc, plan, self, srd521.WishLevel, now, lock)
+		if plan.Choice != srd521.WishRedoOther || blocked != "" || err != nil {
+			return blocked, err
+		}
+		encounter, err := activeEncounter(ctx, database, campaign.ID)
+		if err != nil {
+			return "", err
+		}
+		return prepareRedoTold(ctx, database, campaign, pc, plan, encounter, now, lock)
 	}
 	blocked := ""
 	if plan.Choice == srd521.WishImmunity {
@@ -166,6 +174,10 @@ func prepareWish(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 	encounter, err := activeEncounter(ctx, database, campaign.ID)
 	if err != nil {
 		return "", err
+	}
+	if plan.Choice == srd521.WishRedo {
+		plan.Targets = []CohortTarget{self}
+		return prepareRedo(ctx, database, pc, plan, encounter)
 	}
 	if encounter != nil {
 		plan.Targets = slices.DeleteFunc(fightSide(encounter, self, math.MaxInt), func(t CohortTarget) bool {
@@ -215,7 +227,7 @@ func WishReaches(caster uuid.UUID, choice string, targets []CohortTarget) bool {
 }
 
 // wishRules say what a use of Wish does that asks the storyteller nothing.
-func wishRules(plan *CohortPlan) string {
+func wishRules(plan *CohortPlan, caster uuid.UUID) string {
 	choice := plan.Choice
 	damageType, resists := srd521.WishedResistance(choice)
 	switch {
@@ -223,6 +235,8 @@ func wishRules(plan *CohortPlan) string {
 		return immunityRules(plan.Immunity)
 	case choice == srd521.WishLearning:
 		return learningRules(plan.Learning)
+	case choice == srd521.WishRedo:
+		return redoRules(plan, caster)
 	case choice == srd521.WishRestDay:
 		return "A day of rest and nothing more than light activity. It takes 2 days off the time that your Strength stays lowered."
 	case choice == srd521.WishHealth:
@@ -240,10 +254,15 @@ type wishRuling struct {
 	Item string `json:"item"`
 	// Outcome is what comes of a wish for something else (srd521.WishOutcomes).
 	Outcome string `json:"outcome"`
+	// Redo is the roll that is made again.
+	Redo *redoRuling `json:"redo,omitempty"`
 }
 
 func (r *wishRuling) valid(choice string, possible bool) bool {
-	return r != nil && (choice != srd521.WishReality || !possible || wishOutcome(r.Outcome) != "")
+	if r == nil || choice == srd521.WishRedoOther && r.Redo == nil {
+		return false
+	}
+	return !possible || (choice != srd521.WishReality || wishOutcome(r.Outcome) != "") && (choice != srd521.WishRedoOther || r.Redo.check() == nil)
 }
 
 // wishOutcome is an outcome of a wish as the storyteller reads it, or "".
@@ -256,8 +275,16 @@ func wishOutcome(id string) string {
 	return ""
 }
 
-// wishField is the question that a wish asks the storyteller besides: what an object is in
-// the inventory, or what comes of the wish. The latter stays the storyteller's secret.
+// wishFields are the questions that a wish asks besides: what an object is in the
+// inventory, which roll is made again, or what comes of the wish. The latter stays the
+// storyteller's secret.
+func (b *sceneBuilder) wishFields(choice string, now *storyRuling) ([]SceneField, error) {
+	if choice == srd521.WishRedoOther {
+		return b.redoFields(now)
+	}
+	return []SceneField{wishField(choice, now)}, nil
+}
+
 func wishField(choice string, now *storyRuling) SceneField {
 	possible := &SceneWhen{Field: "possible", Option: yes}
 	if choice == srd521.WishReality {
@@ -276,8 +303,13 @@ func wishField(choice string, now *storyRuling) SceneField {
 }
 
 // wishAnswers is what a wish's own question settled.
-func wishAnswers(choice string, v SceneAnswers) (*wishRuling, error) {
+func (b *sceneBuilder) wishAnswers(choice string, v SceneAnswers) (*wishRuling, error) {
 	r := &wishRuling{Item: v.one("item"), Outcome: v.one("outcome")}
+	if choice == srd521.WishRedoOther {
+		var err error
+		r.Redo, err = b.redoAnswers(v)
+		return r, err
+	}
 	if choice == srd521.WishObject && r.Item != "" {
 		if _, err := NewWishedObject(r.Item, ""); err != nil {
 			return nil, err
@@ -325,8 +357,11 @@ func NewWishedObject(name, description string) (*WishedObject, error) {
 
 // wishNote is what the preview of a wish says besides the player's words.
 func (p *StoryPlan) wishNote() string {
-	if p.Ruling == nil || !p.Ruling.Possible || p.Ruling.Wish == nil || p.Ruling.Wish.Item == "" {
+	if p.Ruling == nil || !p.Ruling.Possible || p.Ruling.Wish == nil {
 		return ""
+	}
+	if p.Ruling.Wish.Item == "" {
+		return p.Ruling.Wish.Redo.note()
 	}
 	return " Your inventory then holds: " + p.Ruling.Wish.Item + "."
 }

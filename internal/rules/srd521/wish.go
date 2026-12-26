@@ -49,6 +49,8 @@ func wishChoices(id string) []SpellChoice {
 	}
 	return append(out, SpellChoice{ID: WishImmunity, Label: "Spell Immunity: up to 10 creatures you see are immune to one spell or other magical effect for 8 hours"},
 		SpellChoice{ID: WishLearning, Label: "Sudden Learning: replace one of your feats with another one that you are eligible for"},
+		SpellChoice{ID: WishRedo, Label: "Roll Redo: a foe's hit on your side, or a saving throw that your side failed, in the last round of this fight is rolled again"},
+		SpellChoice{ID: WishRedoOther, Label: "Roll Redo: any other roll of the last round is made again, and the storyteller says what it was"},
 		SpellChoice{ID: WishReality, Label: "Reshape Reality: wish for something else, and the storyteller decides what comes of it"})
 }
 
@@ -67,6 +69,11 @@ func wishAsks(choice string) (StorySpell, bool) {
 			Check:  "Is it one object that isn't a magic item, worth 25,000 GP or less and no longer than 300 feet in any dimension, and does the caster see free ground for it?",
 			Tells:  "Where it stands and what it looks like",
 			Effect: "One nonmagical object worth up to 25,000 GP and no longer than 300 feet in any dimension appears on the ground, in a space nobody is in that the caster sees."}, ok
+	case WishRedoOther:
+		return StorySpell{CohortSpell: spell, Asks: "Which roll is made again",
+			Check:  "Was it one die roll, or one roll of several dice, that was made within the last round, the caster's last turn included?",
+			Tells:  "What is different if the roll turns out the way the caster wants",
+			Effect: "One roll that was made within the last round, the caster's last turn included, is made again, a d20 with Advantage or Disadvantage. The better of the two rolls for the caster counts, and what followed from the roll changes with it."}, ok
 	case WishReality:
 		return StorySpell{CohortSpell: spell, Asks: "Your wish, word for word",
 			Check:  "Is it something that none of the other uses of Wish does?",

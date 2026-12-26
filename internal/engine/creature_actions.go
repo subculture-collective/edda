@@ -109,6 +109,10 @@ func (r *emanationRun) foeSting(ctx context.Context, e *combat.Encounter, foe, p
 		r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s stings. Constitution saving throw %d against DC %d%s succeeds.", foe.Name, save.Total, save.DC, saver.from()))
 		return nil
 	}
+	watch := watchRoll(e, player.ID)
+	remember := func() error {
+		return watch.noteSave(ctx, r.tx, r.campaignID, e, foe.ID, "Sting", "constitution", save)
+	}
 	amount, dice, err := srd521.StingDamage(*e.Foe, r.dice)
 	if err != nil {
 		return ErrActionRefresh
@@ -129,7 +133,7 @@ func (r *emanationRun) foeSting(ctx context.Context, e *combat.Encounter, foe, p
 	receipt.Outcome = "damage"
 	if damage.ZeroHP != nil && damage.ZeroHP.After.Dead {
 		r.areaNotes = append(r.areaNotes, note)
-		return nil
+		return remember()
 	}
 	poison, sleep := srd521.StingInstances(uuid.NewString(), now+srd521.StingPoisonSeconds)
 	applied, err := ApplyConditionInstance(ctx, r.tx, r.campaignID, player.ID, e, poison, r.dice)
@@ -140,7 +144,7 @@ func (r *emanationRun) foeSting(ctx context.Context, e *combat.Encounter, foe, p
 	if !applied.Applied {
 		receipt.Outcome = "immune-to-condition"
 		r.areaNotes = append(r.areaNotes, note+" You are immune to Poisoned.")
-		return nil
+		return remember()
 	}
 	receipt.Outcome = "poisoned"
 	note += " You are Poisoned for 1 hour."
@@ -160,7 +164,7 @@ func (r *emanationRun) foeSting(ctx context.Context, e *combat.Encounter, foe, p
 		}
 	}
 	r.areaNotes = append(r.areaNotes, note)
-	return nil
+	return remember()
 }
 
 // foeScare is the Quasit's Scare, once until it completes a Long Rest. The
@@ -196,6 +200,7 @@ func (r *emanationRun) foeScare(ctx context.Context, e *combat.Encounter, foe, p
 		r.areaNotes = append(r.areaNotes, note+" succeeds.")
 		return nil
 	}
+	watch := watchRoll(e, player.ID)
 	cast := "scare:" + uuid.NewString()
 	instance := srd521.ConditionInstance{ID: cast, Condition: srd521.ConditionFrightened, Source: srd521.QuasitScareSource, Creator: foe.ID.String()}
 	applied, err := ApplyConditionInstance(ctx, r.tx, r.campaignID, player.ID, e, instance, r.dice)
@@ -210,7 +215,7 @@ func (r *emanationRun) foeScare(ctx context.Context, e *combat.Encounter, foe, p
 	e.StartAffliction(combat.Affliction{CastID: cast, Spell: "Scare", CasterID: foe.ID, TargetID: player.ID, InstanceID: instance.ID, Source: instance.Source, Ability: "wisdom", DC: srd521.ScareDC}, srd521.EncounterRoundsPerMinute)
 	receipt.Outcome = "frightened"
 	r.areaNotes = append(r.areaNotes, note+" fails: you are Frightened. You repeat the save at the end of each of your turns, and it ends after 1 minute.")
-	return nil
+	return watch.noteSave(ctx, r.tx, r.campaignID, e, foe.ID, "Scare", "wisdom", save)
 }
 
 // foeHeartSight is the Sprite's Heart Sight, once an encounter. What the
