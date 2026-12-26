@@ -287,7 +287,7 @@ Intelligence, whether or not they have spells of their own.
   the sheet while it lasts, such as another Vampiric Touch attack or a hurled
   Produce Flame.
 - **GM rulings.** A spell that needs the GM to describe the scene or a creature,
-  such as Detect Thoughts, Major Image or Scrying, needs the same ruling from a
+  such as Detect Thoughts, Major Image or Scrying, needs the same answer for a
   scroll. Get the ruling while holding the scroll.
 - **Reaction spells.** Shield, Counterspell and Hellish Rebuke answer what waits
   in an encounter, so the reaction opens for a character who carries a scroll of

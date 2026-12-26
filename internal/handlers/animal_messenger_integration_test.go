@@ -39,11 +39,11 @@ func TestIntegrationAnimalMessengerAdmission(t *testing.T) {
 	words := strings.TrimSpace(strings.Repeat("word ", 25))
 	t.Run("negatives", func(t *testing.T) {
 		e, _, town := messengerEnv(t, "Messenger refused", "tiny", 0)
-		e.unavailable(messengerSpell, 2, "ruled message")
+		e.unavailable(messengerSpell, 2, "sk the storyteller")
 		e.errand(town, false, 25, words)
-		e.unavailable(messengerSpell, 2, "ruled message")
+		e.unavailable(messengerSpell, 2, "sk the storyteller")
 		e.errand(town, true, 25, words+" more")
-		e.unavailable(messengerSpell, 2, "ruled message")
+		e.unavailable(messengerSpell, 2, "sk the storyteller")
 		small, _, other := messengerEnv(t, "Messenger Small", "small", 0)
 		small.errand(other, true, 25, words)
 		if p := small.prepare(small.spell(messengerSpell, 2)); p.Available {

@@ -27,7 +27,7 @@ func TestIntegrationClairvoyanceFixedSensor(t *testing.T) {
 	eng := f.featureEngine()
 	seeing := castIntent("clairvoyance:seeing", 3)
 	hearing := castIntent("clairvoyance:hearing", 3)
-	f.refused(seeing, "GM has not ruled")
+	f.refused(seeing, "needs a glass eye")
 	var remote, known, door uuid.UUID
 	f.must(testPool.QueryRow(ctx, `INSERT INTO locations(campaign_id,name,location_type) VALUES($1,'PRIVATE VAULT','room') RETURNING id`, f.campaign).Scan(&remote))
 	f.must(testPool.QueryRow(ctx, `INSERT INTO locations(campaign_id,name,location_type,player_known,player_visited) VALUES($1,'Known distant grove','room',true,true) RETURNING id`, f.campaign).Scan(&known))
@@ -70,7 +70,7 @@ func TestIntegrationClairvoyanceFixedSensor(t *testing.T) {
 	if rec := call(owner, "PUT", "/character/clairvoyance", body); rec.Code != 204 {
 		t.Fatalf("owner ruling %d %s", rec.Code, rec.Body)
 	}
-	f.refused(seeing, "100+ GP")
+	f.refused(seeing, "at 100 GP or more")
 	item := func(id string, q, gp int) uuid.UUID {
 		var key uuid.UUID
 		f.must(testPool.QueryRow(ctx, `INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,quantity,properties) VALUES($1,$2,$3,'misc','common',$4,jsonb_build_object('srd521_id',$3::text,'value_gp',$5::int)) RETURNING id`, f.campaign, f.actor, id, q, gp).Scan(&key))
@@ -79,7 +79,7 @@ func TestIntegrationClairvoyanceFixedSensor(t *testing.T) {
 	item("glass-eye", 1, 99)
 	item("glass-eye", 2, 100)
 	horn := item("jeweled-horn", 1, 100)
-	f.refused(seeing, "matching owned")
+	f.refused(seeing, "sk the storyteller")
 	eye := item("glass-eye", 1, 100)
 	if p := f.previewIntent(castIntent("clairvoyance:move", 3)); p.Available {
 		t.Fatal("moving sensor offered")

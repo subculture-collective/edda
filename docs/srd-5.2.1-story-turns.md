@@ -262,6 +262,41 @@ the story ends one early, such as a blow that destroys the servant, the storytel
 `end_magic`, and the story shows that. Your hut ends when you go to another
 location. The rules are in [the spell notes](spell-cohort.md#story-spells).
 
+## Illusions, errands and far sight
+
+These spells work the same way: Animal Messenger, Arcane Eye, Clairvoyance, Commune with
+Nature, Dancing Lights, Disguise Self, Hallucinatory Terrain, Illusory Script, Knock,
+Legend Lore, Locate Creature, Locate Object, Mage Hand, Magic Mouth, Major Image, Mending,
+Message, Minor Illusion, Programmed Illusion, Seeming, Sending and Silent Image.
+
+1. Choose the spell and write what it asks: what the image shows, whom you whisper to,
+   which door you open. Messages have a line of their own, up to 25 words.
+2. Choose **Ask the storyteller** (TUI: `/gm ask`). What it finds out for you, such as an
+   answer to your Sending or what your Arcane Eye sees, you read once you cast the spell.
+3. Cast it. Dancing Lights and an empty Mage Hand ask nothing.
+
+- **Later uses** are on the sheet while the spell lasts: move the image, send the eye on,
+  sense again, switch between seeing and hearing.
+- **Legend Lore** works only for something famous. You find that out by casting it.
+- **An Animal Messenger** may refuse. The sheet says how long its way takes, and tells you
+  if the spell ends before that; a higher slot lasts longer.
+- **Seeming** asks who looks different. Somebody who doesn't want it makes a Charisma
+  saving throw.
+
+In a fight the storyteller also says what each enemy makes of an illusion:
+
+- it fights on;
+- it takes the illusion for real and spends its next turn on it;
+- it doubts it and spends its next turn examining it, with an Intelligence (Investigation)
+  check against your spell save DC;
+- it goes at the image or touches it, which costs its next turn and shows it what the image
+  is.
+
+Move the image to give your enemies something new to believe, or choose **Ask what your
+enemies make of it** on a later turn; that takes no action. An enemy that has seen through
+the illusion stays wise to it. The rules are in
+[the spell notes](spell-cohort.md#older-spells-the-storyteller-plays).
+
 ## Spells that take you to another place
 
 Teleport, Plane Shift, Transport via Plants, Word of Recall, Tree Stride and Gate work

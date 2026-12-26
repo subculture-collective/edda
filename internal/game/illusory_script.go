@@ -224,35 +224,16 @@ func prepareScript(ctx context.Context, db statedb.DBTX, campaign domain.Campaig
 			p.Targets = append(p.Targets, ScriptTarget{ID: g.ID, Name: g.Name, Raw: g.Properties})
 			continue
 		}
-		var fields map[string]json.RawMessage
-		if json.Unmarshal(g.Properties, &fields) != nil {
-			continue
-		}
-		if id.Identity != srd521.EquipmentIdentityForSlug("ink") || fields[InkUsageKey] != nil {
-			continue
-		}
-		// A new ordinary source ink bottle costs 10 GP. An explicit higher
-		// authoritative priced record is also accepted, never a cheaper one.
-		value := 10
-		if raw, ok := fields["value_gp"]; ok && (json.Unmarshal(raw, &value) != nil || value < 10) {
-			continue
-		}
-		if p.Ink == nil || value < p.Ink.ValueGP {
-			p.Ink = &CohortMaterial{ID: g.ID, Quantity: 1, ValueGP: value}
-		}
 	}
 	if len(p.Targets) != 1 {
 		return reason, nil
 	}
-	if plan.Item != nil {
-		p.Ink = &CohortMaterial{Waived: true}
+	if reason := plan.pickInk(slices.DeleteFunc(gear, func(g gearRecord) bool { return g.ID == d.Material })); reason != "" {
+		return reason, nil
 	}
-	if p.Ink == nil {
-		return "Illusory Script consumes a new owned bottle of ink worth 10+ GP.", nil
-	}
+	p.Ink = plan.Material
 	t := p.Targets[0]
 	plan.Targets = []CohortTarget{{ID: t.ID, Kind: "item", Name: t.Name, Raw: t.Raw}}
-	plan.Material = p.Ink
 	plan.Script = p
 	return "", nil
 }
@@ -383,4 +364,42 @@ func scriptMarkSourceLevel(ctx context.Context, db statedb.DBTX, campaign uuid.U
 
 func currentScriptMeasurement(access srd521.ScriptReadAccess, actor domain.PlayerCharacter, t *ScriptTarget) bool {
 	return access.Reader == actor.ID && !access.ReaderUpdated.IsZero() && !access.HolderUpdated.IsZero() && !access.ItemUpdated.IsZero() && actor.UpdatedAt.Equal(access.ReaderUpdated) && t.HolderUpdated.Equal(access.HolderUpdated) && t.ItemUpdated.Equal(access.ItemUpdated)
+}
+
+// readInk finds the ink that Illusory Script uses up.
+func (p *CohortPlan) readInk(ctx context.Context, db statedb.DBTX, campaign, actor uuid.UUID, lock bool) (string, error) {
+	gear, err := readGear(ctx, db, campaign, actor, lock)
+	if err != nil {
+		return "", err
+	}
+	return p.pickInk(gear), nil
+}
+
+// pickInk takes the cheapest new bottle of ink that is worth 10 GP or more. It returns
+// what is missing, or "". An item that casts the spell needs none.
+func (p *CohortPlan) pickInk(gear []gearRecord) string {
+	if p.Item != nil {
+		p.Material = &CohortMaterial{Waived: true}
+		return ""
+	}
+	p.Material = nil
+	for _, g := range gear {
+		id := readItemIdentity(g.Properties)
+		var fields map[string]json.RawMessage
+		if g.Quantity != 1 || id.Unreadable || id.CoinRecord || id.Barding != "" || id.Identity != srd521.EquipmentIdentityForSlug("ink") || json.Unmarshal(g.Properties, &fields) != nil || fields[InkUsageKey] != nil {
+			continue
+		}
+		// A new bottle costs 10 GP, unless its record names a higher price.
+		value := 10
+		if raw, ok := fields["value_gp"]; ok && (json.Unmarshal(raw, &value) != nil || value < 10) {
+			continue
+		}
+		if p.Material == nil || value < p.Material.ValueGP {
+			p.Material = &CohortMaterial{ID: g.ID, Quantity: 1, ValueGP: value}
+		}
+	}
+	if p.Material == nil {
+		return "Illusory Script consumes a new owned bottle of ink worth 10+ GP."
+	}
+	return ""
 }

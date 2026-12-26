@@ -31,6 +31,9 @@ outputs on their own class fixtures. Test files are in `internal/handlers/`.
 
 ## Placing the lights and the hand
 
+This is about ruling on the two spells by hand. Without such a ruling
+[the storyteller plays them](spell-cohort.md#older-spells-the-storyteller-plays).
+
 On an entitled Wizard or Sorcerer fixture, the campaign owner records one
 placement with `PUT /api/v1/campaigns/{id}/character/cantrip-ruling`. Send either
 `dancing_lights` or `mage_hand` with the current `actor_id` and `location_id`.

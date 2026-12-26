@@ -20,6 +20,9 @@ import (
 // plays the rest.
 func confirmStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, build *srd521.Build, plan *game.CohortPlan, first game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
 	story := plan.Story
+	if story != nil && story.Spell.Told && !srd521.StoryUse(plan.Choice) && pc.CurrentLocationID != nil {
+		return confirmTold(ctx, tx, campaign, pc, plan, first, encounter, request, r, dc, dice)
+	}
 	if story == nil || pc.CurrentLocationID == nil || story.Spell.StoryAsks(plan.Choice) && story.Load == nil && (story.Ruling == nil || !story.Ruling.Possible) {
 		return ErrActionRefresh
 	}
@@ -259,7 +262,7 @@ func storySaid(m game.StoryMagic) string {
 		out += "It leads to " + m.To.Name + ". "
 	}
 	if m.Tells != "" {
-		out += m.Contract().Tells + ": “" + m.Tells + "”. "
+		out += m.TellsLabel() + ": “" + m.Tells + "”. "
 	}
 	return out
 }
@@ -402,6 +405,12 @@ func useStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.Play
 		}
 	case srd521.StoryWake, srd521.StoryGather:
 		return useClone(ctx, tx, campaign, pc, plan.Choice, live, i, encounter, r)
+	case srd521.FoesNotice:
+		if plan.Story.Told == nil || !activeEncounter(encounter) {
+			return ErrActionRefresh
+		}
+		foesNotice(encounter, plan.Story.Told.Notices, *m)
+		outcome = "your enemies act on it on their next turns, as the storyteller said" + about
 	case srd521.StoryHound, srd521.StoryImage:
 		outcome = directs(plan, target, encounter)
 	case srd521.StoryOrder, srd521.StoryRepair, srd521.StoryBargain:

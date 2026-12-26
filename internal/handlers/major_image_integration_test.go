@@ -109,7 +109,7 @@ func TestIntegrationMajorImageInitialSensorySource(t *testing.T) {
 	}
 	blindState := encodeJSON(t, srd521.Conditions{Instances: []srd521.ConditionInstance{{ID: "blind", Condition: srd521.ConditionBlinded, Source: srd521.BlindnessDeafnessSource}}})
 	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_conditions}',$2::jsonb) WHERE id=$1`, f.actor, blindState)
-	f.refused(initial, "point you can actually see")
+	f.refused(initial, "sk the storyteller")
 	f.exec(`UPDATE player_characters SET stats=stats-'srd521_conditions' WHERE id=$1`, f.actor)
 	before := campaignSnapshot(t, f.campaign)
 	p := f.previewIntent(initial)

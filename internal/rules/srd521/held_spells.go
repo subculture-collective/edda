@@ -182,8 +182,8 @@ func PerceivesCreature(spell string) bool {
 }
 
 // LastingSpellByID returns a story spell, a held one, Resilient Sphere, Arcane Hand, an
-// open Teleportation Circle or Enlarge/Reduce on an object: the spells a character keeps
-// a record of while they last.
+// open Teleportation Circle, Enlarge/Reduce on an object or a told spell: the spells a
+// character keeps a record of while they last.
 func LastingSpellByID(id string) (StorySpell, bool) {
 	if id == ResilientSphereSpell {
 		return sphereWall()
@@ -201,6 +201,9 @@ func LastingSpellByID(id string) (StorySpell, bool) {
 		return resizeStory()
 	}
 	if s, ok := StorySpellByID(id); ok {
+		return s, true
+	}
+	if s, ok := told(id); ok {
 		return s, true
 	}
 	return HeldSpellByID(id)

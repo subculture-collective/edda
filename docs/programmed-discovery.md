@@ -1,5 +1,9 @@
 # Programmed Illusion discovery (SRD 5.2.1 p. 156)
 
+> This page is about ruling on the spell by hand. Without such a ruling the storyteller
+> plays it, in a fight too: see
+> [Older spells the storyteller plays](spell-cohort.md#older-spells-the-storyteller-plays).
+
 Only an actual committed Wizard Programmed Illusion source and its latest
 confirmed active playback can be inspected. The new cast commits the
 original spell save DC and receipt fingerprint; each actual trigger

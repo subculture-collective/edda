@@ -221,18 +221,7 @@ func prepareUtility(ctx context.Context, database statedb.DBTX, campaign domain.
 		if reason, err := owned(srd521.IncenseID, srd521.LegendLoreIncenseGP, "incense"); reason != "" || err != nil {
 			return reason, err
 		}
-		if plan.Item != nil {
-			return "", nil
-		}
-		strips, err := readIvoryStrips(ctx, database, campaign.ID, pc.ID, lock)
-		if err != nil {
-			return "", err
-		}
-		if len(strips) != srd521.IvoryStripCount {
-			return "Legend Lore needs four ivory strips, each worth 50 GP or more.", nil
-		}
-		plan.IvoryStrips = strips
-		return "", nil
+		return plan.readIvory(ctx, database, campaign.ID, pc.ID, lock)
 	case srd521.PrestidigitationSpell:
 		return srd521.PrestidigitationRoom(casting.SpellCohort.Prestidigitation, choice, now), nil
 	case srd521.CreateFoodAndWaterSpell:

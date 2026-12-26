@@ -84,11 +84,12 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	// paying its costs. A failed Somatic cast leaves those earlier effects live.
 	priorArea := envelope.Build.Casting.SpellCohort.Area
 	priorLocate := envelope.Build.Casting.SpellCohort.Locate
-	var liveImage *srd521.MajorImageMark
-	if plan.MajorImageMove != nil {
-		liveImage = &plan.MajorImageMove.Before
+	// An image that a slot of level 4 or higher made permanent needs no Concentration.
+	image := plan.MajorImageMove != nil && plan.MajorImageMove.Before.Permanent() && plan.MajorImageMove.Before.Live(nil, prepared.Clock)
+	if plan.Story != nil && plan.Choice == srd521.MajorImageMove {
+		image = slices.ContainsFunc(plan.Story.Live, func(m game.StoryMagic) bool { return m.Cast == plan.Targets[0].ID && m.Contract().Permanent(m.Slot) })
 	}
-	r, err := srd521.BeginCohortCastWithImage(&envelope.Build, sheet, request.Intent.EntryID, request.Intent.SlotLevel, request.ActionID.String(), prepared.Clock, liveImage)
+	r, err := srd521.BeginCohortCastWithImage(&envelope.Build, sheet, request.Intent.EntryID, request.Intent.SlotLevel, request.ActionID.String(), prepared.Clock, image)
 	if supplied {
 		envelope.Build.Casting.Focus = false
 	}
@@ -410,17 +411,14 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			case spell.ID == srd521.PolymorphSpell:
 				casting.Concentration.RecipientIDs = []string{first.ID.String()}
 			}
-		case srd521.LocateCreatureSpell:
-			if kind, nearest := strings.CutPrefix(plan.Choice, "nearest-"); nearest {
-				fixture.Locate = &srd521.LocateSearch{Kind: kind, Creature: true}
-			} else {
-				fixture.Locate = &srd521.LocateSearch{ObjectID: first.ID.String(), Creature: true}
+		case srd521.LocateCreatureSpell, srd521.LocateObjectSpell:
+			if plan.Story != nil {
+				fixture.Locate = nil
+				break
 			}
-		case srd521.LocateObjectSpell:
+			fixture.Locate = &srd521.LocateSearch{ObjectID: first.ID.String(), Creature: spell.ID == srd521.LocateCreatureSpell}
 			if kind, nearest := strings.CutPrefix(plan.Choice, "nearest-"); nearest {
-				fixture.Locate = &srd521.LocateSearch{Kind: kind}
-			} else {
-				fixture.Locate = &srd521.LocateSearch{ObjectID: first.ID.String()}
+				fixture.Locate.ObjectID, fixture.Locate.Kind = "", kind
 			}
 		}
 	}
@@ -478,6 +476,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 
 	case slow != nil && slow.Failed:
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Casting", Outcome: fmt.Sprintf("Slow: your gestures are too slow (d100 %d, %d or less fails); the spell fails and nothing is refunded", slow.Percent, srd521.SlowSomaticFailurePercent)})
+	case plan.Story != nil && plan.Story.Spell.Told:
+		if err := confirmStory(ctx, tx, campaignID, pc, &envelope.Build, plan, first, encounter, request, r, srd521.SpellSaveDC(sheet), dice); err != nil {
+			return nil, err
+		}
 	case spell.ID == srd521.DaylightSpell:
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Daylight", Outcome: plan.Daylight.Outcome()})
 		if plan.Daylight.Darkness != "" {

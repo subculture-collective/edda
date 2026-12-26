@@ -695,6 +695,13 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 	if s.Cohort.Choice == srd521.MeldExpelled {
 		return nil
 	}
+	// Sensing again what a Locate spell points to costs nothing, on the caster's turn.
+	if s.Cohort.Choice == srd521.CohortSense && s.Cohort.Story != nil {
+		if encounter.Active().ID != actor || encounter.Active().IsIncapacitated() {
+			return errors.New("command refused: you use your senses on your turn, while you are not Incapacitated")
+		}
+		return nil
+	}
 	// A strong wind disperses a cloud on its own; the caster spends nothing.
 	if s.Cohort.Choice == srd521.CohortDisperse || srd521.ConjuredChoice(s.Cohort.Choice) || s.Cohort.Choice == srd521.BeadTouch || s.Cohort.Choice == srd521.MessageReadReply || s.Cohort.Choice == srd521.MessageDismiss {
 		return nil
@@ -1405,7 +1412,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 			p.Options = append(p.Options, "You leave the fight. What you threw and haven't picked up stays behind.")
 		}
 	}
-	if srd521.StoryUse(plan.Choice) {
+	if srd521.StoryUse(plan.Choice) || plan.Story != nil && srd521.ToldUse(plan.Spell.ID, plan.Choice) {
 		leaves()
 		return
 	}
@@ -1422,7 +1429,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 	if plan.Spell.ID == srd521.WardingBondSpell && plan.Choice == srd521.CohortEnd {
 		return // Only dismissal of the caster's live bond, not a new cast.
 	}
-	if !slices.Contains(cohortEncounterSpells, plan.Spell.ID) && plan.Choice != srd521.CohortDisperse && plan.SurfaceThought == nil && plan.Choice != srd521.CohortOtherworldlyLeap && !srd521.ConjuredChoice(plan.Choice) {
+	if !slices.Contains(cohortEncounterSpells, plan.Spell.ID) && (plan.Story == nil || !plan.Story.Spell.Told) && plan.Choice != srd521.CohortDisperse && plan.SurfaceThought == nil && plan.Choice != srd521.CohortOtherworldlyLeap && !srd521.ConjuredChoice(plan.Choice) {
 		p.Available, p.Reason = false, cohortUnavailableEncounter
 		return
 	}
@@ -1434,6 +1441,8 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 		// The caster is the only target, and the storyteller plays the rest.
 		if said := etherealFightLine(plan); said != "" {
 			p.Options = append(p.Options, said)
+		} else if noticeable(plan.Story.Spell, plan.Choice) {
+			p.Options = append(p.Options, "The storyteller says what each enemy makes of it. They act on that on their next turns.")
 		} else if !srd521.GivesShape(plan.Spell.ID) {
 			p.Options = append(p.Options, "The fight's own rules don't use what this spell makes. The storyteller takes it up in the story.")
 		}
@@ -1793,7 +1802,7 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 		return &StoredAction{Preview: preview}, nil
 	}
 
-	if !ok || intent.Ability != "" || intent.Skill != "" || (choice == "" && spell.ChoiceRequired() && spell.ID != srd521.CommuneNatureSpell && spell.ID != srd521.LegendLoreSpell) {
+	if !ok || intent.Ability != "" || intent.Skill != "" || (choice == "" && spell.ChoiceRequired() && spell.ID != srd521.CommuneNatureSpell) {
 		return result, nil
 	}
 	// Magic Initiate's free cast has one level, so the player need not name it.
@@ -1891,12 +1900,10 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 			return result, nil
 		}
 	}
-	if spell.ID == srd521.LegendLoreSpell && choice == "" {
+	if r := readLoreRuling(pc.Stats, pc.CurrentLocationID); r != nil && spell.ID == srd521.LegendLoreSpell && choice == "" {
 		preview.Reason = "Choose a subject named or described in your private GM ruling."
-		if r := readLoreRuling(pc.Stats, pc.CurrentLocationID); r != nil {
-			for _, c := range r.Choices() {
-				preview.Reason += " " + castCommand(intent, item, spell, c.ID) + " — " + c.Label + "."
-			}
+		for _, c := range r.Choices() {
+			preview.Reason += " " + castCommand(intent, item, spell, c.ID) + " — " + c.Label + "."
 		}
 		return result, nil
 	}
@@ -2026,6 +2033,7 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 	touch := cohortNeeds{rangeFeet: rangeFeet, willing: true}
 	// blocked names a missing prerequisite other than a target.
 	blocked := ""
+	bare := *plan
 	switch {
 	case srd521.StoryUse(choice):
 		blocked, err = prepareStory(ctx, database, campaign, pc, plan, self, intent.SlotLevel, now, lock)
@@ -2715,6 +2723,10 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 			}
 		}
 	}
+	if err == nil && toldPlays(plan, pc, now, blocked) {
+		*plan = bare
+		blocked, err = prepareStory(ctx, database, campaign, pc, plan, self, intent.SlotLevel, now, lock)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -2779,7 +2791,7 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 			return nil, err
 		}
 	}
-	if spell.ID == srd521.LocateObjectSpell && choice == srd521.CohortSense {
+	if spell.ID == srd521.LocateObjectSpell && choice == srd521.CohortSense && plan.Story == nil {
 		if plan.Objects, err = readLocatedObjects(ctx, database, campaign, pc, lock); err != nil {
 			return nil, err
 		}
@@ -2787,7 +2799,7 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 			blocked = "Locate Object concentration is required."
 		}
 	}
-	if spell.ID == srd521.LocateCreatureSpell && choice == srd521.CohortSense {
+	if spell.ID == srd521.LocateCreatureSpell && choice == srd521.CohortSense && plan.Story == nil {
 		if plan.Objects, err = readLocatedCreatures(ctx, database, campaign, pc, lock); err != nil {
 			return nil, err
 		}

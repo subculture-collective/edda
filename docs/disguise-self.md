@@ -1,5 +1,9 @@
 # Disguise Self (SRD 5.2.1 p. 124)
 
+> This page is about ruling on the spell by hand. Without such a ruling the storyteller
+> plays it, in a fight too: see
+> [Older spells the storyteller plays](spell-cohort.md#older-spells-the-storyteller-plays).
+
 Any class that has Disguise Self casts it on itself with an Action, verbal
 and somatic components, and level 1 or higher slot; one hour, no concentration
 or additional material requirement. The current campaign owner witnesses

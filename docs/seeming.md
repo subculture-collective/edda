@@ -1,5 +1,9 @@
 # Seeming (SRD 5.2.1 p. 160)
 
+> This page is about ruling on the spell by hand. Without such a ruling the storyteller
+> plays it, in a fight too: see
+> [Older spells the storyteller plays](spell-cohort.md#older-spells-the-storyteller-plays).
+
 Any class that has Seeming casts it with a level 5 or higher slot, an Action
 and verbal/somatic components, no material or concentration. The eight-hour
 appearance has no slot scaling. GM-witnessed actual bodies and per-recipient

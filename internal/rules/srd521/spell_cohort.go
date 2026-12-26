@@ -251,19 +251,19 @@ func (s CohortSpell) Choices() []SpellChoice {
 		out = append(out, FalseAuraChoices()...)
 		out = append(out, MagicMaskChoices()...)
 	case DetectEvilGoodSpell, DetectPoisonSpell:
-		out = append(out, SpellChoice{CohortSense, "Sense again while concentrating (no cost)", true})
+		out = append(out, SpellChoice{CohortSense, "Sense again (no action)", true})
 	case LocateCreatureSpell:
 		out = append(out, SpellChoice{ID: "specific", Label: "A specific creature familiar to you"})
 		for _, kind := range LocateCreatureKinds {
 			out = append(out, SpellChoice{ID: "nearest-" + kind, Label: "The nearest creature of type " + kind})
 		}
-		out = append(out, SpellChoice{CohortSense, "Sense again while concentrating (no cost)", true})
+		out = append(out, SpellChoice{CohortSense, "Sense again (no action)", true})
 	case LocateObjectSpell:
 		out = append(out, SpellChoice{ID: "specific", Label: "A specific object you have seen within 30 feet"})
 		for _, kind := range LocateObjectKinds {
 			out = append(out, SpellChoice{ID: "nearest-" + kind, Label: "The nearest " + kind})
 		}
-		out = append(out, SpellChoice{CohortSense, "Sense again while concentrating (no cost)", true})
+		out = append(out, SpellChoice{CohortSense, "Sense again (no action)", true})
 	case DispelEvilAndGoodSpell:
 		out = append(out,
 			SpellChoice{CohortBreak, "Break Enchantment: no Celestial, Elemental, Fey, Fiend or Undead possesses a creature you touch any longer, or has it Charmed or Frightened (Magic action; ends the spell)", true},
@@ -313,14 +313,14 @@ func (s CohortSpell) Choices() []SpellChoice {
 	case AlterSelfSpell:
 		out = append(out, AlterSelfSpellChoices()...)
 	case ArcaneEyeSpell:
-		out = append(out, SpellChoice{ID: ArcaneEyeMove, Label: "Move the live Arcane Eye (Bonus Action)", Slotless: true}, SpellChoice{ID: ArcaneEyePerceive, Label: "Perceive through the live Arcane Eye", Slotless: true})
+		out = append(out, SpellChoice{ID: ArcaneEyeMove, Label: "Move your eye up to 30 feet (Bonus Action)", Slotless: true}, SpellChoice{ID: ArcaneEyePerceive, Label: "Perceive through the live Arcane Eye", Slotless: true})
 	}
 	return out
 }
 
 // ChoiceRequired reports a spell that cannot be cast without a choice.
 func (s CohortSpell) ChoiceRequired() bool {
-	return s.ID == LegendLoreSpell || s.ID == CommuneNatureSpell || s.ID == LocateObjectSpell || s.ID == LocateCreatureSpell || s.ID == GuidanceSpell || s.ID == ResistanceSpell || s.ID == GreaterRestoration || s.ID == LesserRestoration || s.ID == EnhanceAbilitySpell || s.ID == AlarmSpell || s.ID == SummonDragonSpell || s.ID == AlterSelfSpell || wave2ChoiceRequired(s.ID) || arcaneWave3ChoiceRequired(s.ID) || s.ID == ChromaticOrbSpell || s.ID == BlindnessDeafnessSpell || s.ID == SorcerousBurstSpell || s.ID == CommandSpell || s.ID == FindFamiliarSpell || s.ID == FindSteedSpell || paladinWave3ChoiceRequired(s.ID) || s.ID == HexSpell || s.ID == FireShieldSpell || s.ID == BestowCurseSpell || s.ID == EnlargeReduceSpell || s.ID == DragonsBreathSpell || s.ID == EyebiteSpell || s.ID == SuggestionSpell || s.ID == MassSuggestionSpell || s.ID == ModifyMemorySpell || s.ID == ImprisonmentSpell || s.ID == ConjureElementalSpell || s.ID == GiantInsectSpell || saveChoiceRequired(s.ID) || storyChoiceRequired(s.ID) || s.ID == ArcaneHandSpell || s.ID == PolymorphSpell || s.ID == WishSpell
+	return s.ID == CommuneNatureSpell || s.ID == LocateObjectSpell || s.ID == LocateCreatureSpell || s.ID == GuidanceSpell || s.ID == ResistanceSpell || s.ID == GreaterRestoration || s.ID == LesserRestoration || s.ID == EnhanceAbilitySpell || s.ID == AlarmSpell || s.ID == SummonDragonSpell || s.ID == AlterSelfSpell || wave2ChoiceRequired(s.ID) || arcaneWave3ChoiceRequired(s.ID) || s.ID == ChromaticOrbSpell || s.ID == BlindnessDeafnessSpell || s.ID == SorcerousBurstSpell || s.ID == CommandSpell || s.ID == FindFamiliarSpell || s.ID == FindSteedSpell || paladinWave3ChoiceRequired(s.ID) || s.ID == HexSpell || s.ID == FireShieldSpell || s.ID == BestowCurseSpell || s.ID == EnlargeReduceSpell || s.ID == DragonsBreathSpell || s.ID == EyebiteSpell || s.ID == SuggestionSpell || s.ID == MassSuggestionSpell || s.ID == ModifyMemorySpell || s.ID == ImprisonmentSpell || s.ID == ConjureElementalSpell || s.ID == GiantInsectSpell || saveChoiceRequired(s.ID) || storyChoiceRequired(s.ID) || s.ID == ArcaneHandSpell || s.ID == PolymorphSpell || s.ID == WishSpell
 }
 
 // ParseCohortEntry splits a spell entry and accepts only a listed choice.
@@ -1013,12 +1013,12 @@ type CohortResult struct {
 // minutes; it and a one-minute casting are confirmed uninterrupted, and a
 // longer casting takes the caster's concentration.
 func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, actionID string, now int) (*CohortCastReceipt, error) {
-	return BeginCohortCastWithImage(b, sheet, entry, slot, actionID, now, nil)
+	return BeginCohortCastWithImage(b, sheet, entry, slot, actionID, now, false)
 }
 
-// BeginCohortCastWithImage accepts only an already verified source snapshot for a
-// permanent Major Image movement. The engine retains transaction/geometry ownership.
-func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slot int, actionID string, now int, image *MajorImageMark) (*CohortCastReceipt, error) {
+// BeginCohortCastWithImage is BeginCohortCast for a caster with a Major Image that needs
+// no Concentration, when permanent says that the caller found it live.
+func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slot int, actionID string, now int, permanent bool) (*CohortCastReceipt, error) {
 	spell, choice, ok := ParseCohortEntry(entry)
 	if !ok || b == nil || b.Casting == nil || b.Casting.SpellCohort == nil || (!isCohortBuild(b) && !isClassCaster(b) && !isInitiateCaster(b)) || !IsSpellCohortFixture(sheet) || sheet.HP.Value <= 0 && !contingent(b, spell.ID, choice) || actionID == "" || now < 0 {
 		return nil, fmt.Errorf("spell cohort cast unavailable")
@@ -1060,7 +1060,7 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 		if spell.ID == EyebiteSpell && !f.Eyebite.Live(c.Concentration, now) {
 			return nil, fmt.Errorf("live Eyebite concentration required")
 		}
-		permanentMove := spell.ID == MajorImageSpell && choice == MajorImageMove && image != nil && image.Permanent() && image.Live(nil, now)
+		permanentMove := spell.ID == MajorImageSpell && choice == MajorImageMove && permanent
 		if (choice == SilentImageMove || choice == MajorImageMove) && !permanentMove && (choice != DepictionMoveChoice(spell.ID) || c.Concentration == nil || c.Concentration.Spell != spell.ID || c.Concentration.StartedAt > now || c.Concentration.ExpiresAt <= now) {
 			return nil, fmt.Errorf("live Major Image concentration required")
 		}

@@ -122,8 +122,7 @@ form's options and checks its answers like an owner's. It asks up to three times
 and then returns 502, and nothing is saved. When the scene changed in the
 meantime it returns 409.
 
-Still without a form: the Beast that carries an Animal Messenger, and where
-Prismatic Spray's violet ray sends a creature.
+Still without a form: where Prismatic Spray's violet ray sends a creature.
 
 ### Who is with you
 

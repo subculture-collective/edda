@@ -27,7 +27,7 @@ func TestIntegrationIllusoryScriptWriteAndRead(t *testing.T) {
 	en := f.featureEngine()
 	cast := castIntent(srd521.IllusoryScriptSpell, 1)
 	ritual := castIntent("illusory-script:ritual", 0)
-	f.refused(cast, "GM-attested writing declaration")
+	f.refused(cast, "ink worth 10+ GP")
 	reader := func(name string) uuid.UUID {
 		var id uuid.UUID
 		f.must(testPool.QueryRow(ctx, `INSERT INTO player_characters(campaign_id,user_id,name,stats,hp,max_hp,experience,level,status,abilities,current_location_id)SELECT campaign_id,user_id,$2,stats,hp,max_hp,experience,level,status,abilities,current_location_id FROM player_characters WHERE id=$1 RETURNING id`, f.actor, name).Scan(&id))
@@ -104,9 +104,9 @@ func TestIntegrationIllusoryScriptWriteAndRead(t *testing.T) {
 	bad = d
 	bad.TouchSeconds = 59
 	f.must(en.SetScriptRuling(ctx, f.campaign, testUserID, f.actor, bad))
-	f.refused(cast, "continuous touch")
+	f.refused(cast, "sk the storyteller")
 	f.must(en.SetScriptRuling(ctx, f.campaign, testUserID, f.actor, d))
-	f.refused(ritual, "continuous touch")
+	f.refused(ritual, "sk the storyteller")
 	f.exec("UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,casting,verbal}','false') WHERE id=$1", f.actor)
 	p := f.previewIntent(cast)
 	if !p.Available || len(p.Targets) != 1 || p.Targets[0].ID != parchment {
@@ -181,7 +181,7 @@ func TestIntegrationIllusoryScriptWriteAndRead(t *testing.T) {
 	if !strings.Contains(view(outsider), d.Alternate) || !strings.Contains(view(designated), d.Original) {
 		t.Fatal("later arbitrary designation changed actual mark")
 	}
-	f.refused(ritual, "continuous touch")
+	f.refused(ritual, "ink worth 10+ GP")
 	f.must(en.SetScriptRuling(ctx, f.campaign, testUserID, f.actor, d))
 	// Moving the actual reader breaks its physical authorization, without disclosing new location.
 	var remote uuid.UUID

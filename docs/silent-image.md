@@ -1,5 +1,9 @@
 # Silent Image (SRD 5.2.1, p. 162)
 
+> This page is about ruling on the spell by hand. Without such a ruling the storyteller
+> plays it, in a fight too: see
+> [Older spells the storyteller plays](spell-cohort.md#older-spells-the-storyteller-plays).
+
 Any class that has Silent Image can cast a visual object, creature or visible
 phenomenon no larger than a 15-foot cube at a GM-authorized point within
 60 feet, using the actual slot (level 1 or higher, same effect), Action,

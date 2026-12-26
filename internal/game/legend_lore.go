@@ -70,3 +70,19 @@ func readIvoryStrips(ctx context.Context, database statedb.DBTX, campaign, actor
 	}
 	return out, rows.Err()
 }
+
+// readIvory finds the ivory strips that Legend Lore needs. An item that casts it needs none.
+func (p *CohortPlan) readIvory(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, lock bool) (string, error) {
+	if p.Item != nil {
+		return "", nil
+	}
+	strips, err := readIvoryStrips(ctx, database, campaign, actor, lock)
+	if err != nil {
+		return "", err
+	}
+	if len(strips) != srd521.IvoryStripCount {
+		return "Legend Lore needs four ivory strips, each worth 50 GP or more.", nil
+	}
+	p.IvoryStrips = strips
+	return "", nil
+}

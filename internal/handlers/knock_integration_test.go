@@ -28,7 +28,7 @@ func TestIntegrationKnock(t *testing.T) {
 	f := newCoverage7Table(t, srd521.KnockSpell)
 	locked := knockObject(t, f, []string{"locked", "barred"}, false)
 	f.exec(`UPDATE npcs SET properties=jsonb_set(properties,'{srd521_object,line_of_sight}','false') WHERE id=$1`, f.target)
-	if p := f.cast("knock", 2); p.Available || len(p.Targets) > 0 {
+	if p := f.cast("knock", 2); p.Available || !strings.Contains(p.Reason, "sk the storyteller") {
 		t.Fatal("offered an unseen lock")
 	}
 	f.exec(`UPDATE npcs SET properties=jsonb_set(properties,'{srd521_object,line_of_sight}','true') WHERE id=$1`, f.target)
@@ -58,7 +58,7 @@ func TestIntegrationKnock(t *testing.T) {
 		t.Fatalf("remaining mundane lock was not offered: %+v", p)
 	}
 	f.roll(f.request(p, f.target))
-	if p = f.cast("knock", 3); p.Available || len(p.Targets) > 0 {
+	if p = f.cast("knock", 3); p.Available || !strings.Contains(p.Reason, "sk the storyteller") {
 		t.Fatal("suppressed Arcane Lock remained available")
 	}
 	f.exec(`UPDATE campaign_time SET minute=minute+10 WHERE campaign_id=$1`, f.campaign)

@@ -97,7 +97,7 @@ func (m StoryMagic) Waits(now int) bool {
 // permanent reports a renewed ward that lasts until something dispels it, and a
 // Wall of Stone that stands for good.
 func (m StoryMagic) permanent() bool {
-	return m.Wall != nil && m.Wall.Stays || m.Ward != nil && m.Until == 0 && srd521.WardDays{Spell: m.Spell, Days: m.Ward.Days}.Permanent()
+	return m.Contract().Permanent(m.Slot) || m.Wall != nil && m.Wall.Stays || m.Ward != nil && m.Until == 0 && srd521.WardDays{Spell: m.Spell, Days: m.Ward.Days}.Permanent()
 }
 
 // HoldsUntil is the campaign second at which a hold that strike takes now ends, or
