@@ -9,7 +9,7 @@ import tempfile
 import textwrap
 import unittest
 
-from select_pg_handler_shard import PACKAGE, compiled_universe, partition
+from select_pg_handler_shard import PACKAGE, SLOW, compiled_universe, partition
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -50,6 +50,18 @@ class PartitionTests(unittest.TestCase):
     def test_a_new_case_moves_no_other(self):
         before, after = partition(CASES, 4), partition(CASES | {"TestIntegrationNew"}, 4)
         self.assertEqual([a - {"TestIntegrationNew"} for a in after], before)
+
+    def test_slow_cases_are_dealt_out_and_still_exist(self):
+        source = "".join(p.read_text() for p in (ROOT / "internal" / "handlers").glob("*_integration_test.go"))
+        for name in SLOW:
+            self.assertIn(f"func {name}(", source)
+        shards = partition(CASES | set(SLOW), 16)
+        self.assertEqual(set().union(*shards), CASES | set(SLOW))
+        self.assertEqual(sum(map(len, shards)), len(CASES) + len(SLOW))
+        slow = [len(shard & set(SLOW)) for shard in shards]
+        self.assertLessEqual(max(slow) - min(slow), 1)
+        # The shard with the slowest case gets fewer of the others.
+        self.assertLess(len(shards[0]), len(shards[-1]))
 
     def test_an_empty_shard_fails(self):
         with self.assertRaises(ValueError):
