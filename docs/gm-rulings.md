@@ -87,8 +87,9 @@ stone that holds a caster, and a Nature's Sanctuary.
   effects are under **GM rulings**.
 - **Terminal.** `/gm scene` asks what the last previewed spell needs.
   `/gm scene SPELL[:OPTION] [slot=LEVEL]` asks for one by name, as `/spell`
-  writes it, `/gm scene company` asks who is with the caster and
-  `/gm scene bodies` whose remains lie within reach, and `/gm` lists the lasting effects with their commands. Answer by
+  writes it, `/gm scene company` asks who is with the character,
+  `/gm scene bodies` whose remains lie within reach and `/gm scene divine-sense` what
+  a Paladin's Divine Sense finds, and `/gm` lists the lasting effects with their commands. Answer by
   number, such as `/gm answer 1=1,2; 2=15`, then `/confirm-gm`. `none` chooses
   nobody or leaves a question blank. A question you leave out keeps its present
   answer.

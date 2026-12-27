@@ -31,7 +31,6 @@ func TestIntegrationSecondWind(t *testing.T) {
 	f := newFighterTable(t, 4)
 	f.exec(`UPDATE player_characters SET hp=20 WHERE id=$1`, f.actor)
 	second := game.ActionIntent{Kind: combat.EncounterSecondWind}
-	f.refused(second, "No supported encounter")
 	f.act(combat.EncounterStart, "", f.target, 18, 1)
 
 	// Preview rolls and writes nothing, and names the cost and the healing.

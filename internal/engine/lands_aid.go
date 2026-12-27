@@ -84,7 +84,7 @@ func resolveLandsAid(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc do
 	}
 	pcHP := pc.HP
 	if healing {
-		line, hp, err := landsAidHeal(ctx, tx, campaignID, pc, sheet, encounter, heal, healTotal, receipt)
+		line, hp, err := landsAidHeal(ctx, tx, campaignID, pc, sheet, prepared, encounter, heal, healTotal, receipt, dice)
 		if err != nil {
 			return nil, "", err
 		}
@@ -101,7 +101,7 @@ func resolveLandsAid(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc do
 // landsAidHeal restores the one creature's Hit Points and returns the line for
 // the narrative and the Druid's Hit Points. The creature is the Druid itself,
 // or one the preview offered in reach (an ally or a foe).
-func landsAidHeal(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, encounter *combat.Encounter, id uuid.UUID, total int, receipt *srd521.LandsAidReceipt) (string, int, error) {
+func landsAidHeal(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, prepared *game.StoredAction, encounter *combat.Encounter, id uuid.UUID, total int, receipt *srd521.LandsAidReceipt, dice srd521.Dice) (string, int, error) {
 	result := srd521.ChannelResult{TargetID: id.String(), Healing: total}
 	pcHP := pc.HP
 	if id == pc.ID {
@@ -114,23 +114,16 @@ func landsAidHeal(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 		result.Outcome = regainsNow(encounter, id, total)
 	} else {
 		a := encounterActor(encounter, id)
-		if a == nil || a.Player || a.HP <= 0 {
+		if a == nil {
 			return "", 0, ErrActionRefresh
 		}
 		if _, reason := game.ChannelReach(encounter, id, srd521.LandsAidFeet, false); reason != "" {
 			return "", 0, ErrActionRefresh
 		}
 		result.Target = a.Name
-		result.Outcome = regainsNow(encounter, id, total)
-		if hp := min(a.MaxHP, a.HP+total); !encounter.HealingBlocked(id) && hp != a.HP {
-			tag, err := tx.Exec(ctx, `UPDATE npcs SET hp=$1,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 AND alive`, hp, id, db.ToPgUUID(campaignID))
-			if err == nil && tag.RowsAffected() != 1 {
-				err = ErrActionRefresh
-			}
-			if err != nil {
-				return "", 0, err
-			}
-			encounter.SetHP(id, hp)
+		var err error
+		if result.Outcome, err = mendAlly(ctx, tx, campaignID, prepared, encounter, id, total, dice); err != nil {
+			return "", 0, err
 		}
 	}
 	receipt.Results = append(receipt.Results, result)

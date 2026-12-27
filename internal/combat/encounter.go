@@ -734,6 +734,8 @@ type Encounter struct {
 	minorElementalsGround *srd521.Concentration
 	// onStep observes approach steps and is never saved.
 	onStep func() error
+	// gathered marks a Gathering, which is no fight (gathering.go).
+	gathered bool
 	// travelled is the movement of committed steps that the area rules have not
 	// followed yet. It is never saved.
 	travelled []Travel
@@ -1688,7 +1690,7 @@ func (e *Encounter) SetHP(id uuid.UUID, hp int) {
 	if hp <= 0 && e.Mount != nil && e.Mount.Horse == id {
 		e.unseat(id)
 	}
-	if e.Defeated() {
+	if e.Defeated() && !e.gathered {
 		e.Status = "completed"
 	}
 	e.EndGrapples()

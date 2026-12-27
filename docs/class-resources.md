@@ -79,7 +79,8 @@ On the player's encounter turn, `combat-second-wind` spends the Bonus Action and
 one use and heals 1d10 plus the Fighter level, up to maximum HP. It needs at
 least 1 HP and is refused while Incapacitated, with no use left, outside the
 player's turn or after the Bonus Action is spent. The healing, the spent use and
-the encounter actor's HP save together. It offers no Heroic Inspiration reroll:
+the encounter actor's HP save together. It works [outside a
+fight](class-actions.md#outside-a-fight) too, without Tactical Shift. It offers no Heroic Inspiration reroll:
 that window covers only ability checks and saving throws.
 
 ## Tactical Shift (#742)

@@ -113,10 +113,11 @@ restores none. Metamagic spends points on a cast (below); Font of
 Magic conversions are the Flexible Casting actions below.
 
 **Innate Sorcery (#1187).** Two uses at every level. On the player's encounter
-turn, `combat-innate-sorcery` spends the Bonus Action and one use and saves an
-end second 60 seconds after the campaign clock. It is refused outside an
-encounter, off the turn, with the Bonus Action spent, with no use left, while
-already active, and for any other class. It needs no concentration and starts
+turn, or [outside a fight](class-actions.md#outside-a-fight),
+`combat-innate-sorcery` spends the Bonus Action and one use and saves an
+end second 60 seconds after the campaign clock. It is refused off the turn, with
+the Bonus Action spent, with no use left, while already active, and for any other
+class. It needs no concentration and starts
 none. The sheet lists an active Innate Sorcery. A Long Rest restores both uses;
 a Short Rest restores none. While it is active (see
 [Sorcerer spells and Metamagic](#sorcerer-spells-and-metamagic-1180-1181-1186-1188-1191)) the spell
@@ -185,7 +186,8 @@ none of these grants) are refused. It stores nothing.
   damage roll of that type, after Transmuted Spell, as Empowered Evocation does.
 - **Dragon Wings (#1205, #1206).** One use, restored by a Long Rest or 3 Sorcery
   Points. The Character tab's action list and the encounter action
-  `combat-dragon-wings` run it on the player's encounter turn:
+  `combat-dragon-wings` run it on the player's encounter turn or [outside a
+  fight](class-actions.md#outside-a-fight):
   - the empty entry manifests the wings (Bonus Action and the use): a 60-foot Fly
     Speed for an hour from the campaign clock. In the encounter the player's Speed
     becomes 60 feet and the turn's remaining movement grows by the difference. An

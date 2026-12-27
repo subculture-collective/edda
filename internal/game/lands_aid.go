@@ -43,7 +43,7 @@ func prepareLandsAid(pc domain.PlayerCharacter, intent ActionIntent, encounter *
 	p.Modifier = nil
 	p.Targets = []ActionTarget{}
 	for _, a := range encounter.Actors {
-		if !a.Player && a.HP > 0 {
+		if !a.Player && (a.HP > 0 || encounter.CanHeal(a)) {
 			p.Targets = append(p.Targets, channelOffer(encounter, a.ID, encounterActorName(encounter, a.ID), srd521.LandsAidFeet, false))
 		}
 	}
@@ -63,9 +63,20 @@ func prepareLandsAid(pc domain.PlayerCharacter, intent ActionIntent, encounter *
 		{Kind: intent.Kind, Label: "Heal nobody"},
 		{Kind: intent.Kind, EntryID: srd521.LandsAidHealPrefix + pc.ID.String(), Label: "Heal yourself"},
 	}
+	if encounter.Gathered() {
+		p.Choices[0].Label = "Choose whom to heal"
+	}
 	for _, t := range p.Targets {
 		if t.UnavailableReason == "" {
 			p.Choices = append(p.Choices, srd521.CreationChoice{Kind: intent.Kind, EntryID: srd521.LandsAidHealPrefix + t.ID.String(), Label: "Heal " + t.Label})
+		}
+	}
+	if encounter.Gathered() {
+		// Outside a fight nobody is there to hurt.
+		p.Targets, p.MaxTargets = []ActionTarget{}, 0
+		if !healing {
+			unavailable("Outside a fight Land's Aid only heals. Choose whom.")
+			return
 		}
 	}
 	if p.MaxTargets == 0 && !healing {

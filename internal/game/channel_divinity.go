@@ -86,9 +86,8 @@ func channelSightFeet(entry string) (feet int, sight bool) {
 	return srd521.PreserveFeet, false
 }
 
-// prepareChannelDivinity previews one Channel Divinity effect of the isolated
-// Cleric or Paladin: a Magic action, or a Bonus Action for Divine Sense, and
-// one use of the class's pool. It rolls and writes nothing. Each creature the
+// prepareChannelDivinity previews one Channel Divinity effect of a Cleric or
+// Paladin that takes a Magic action and one use of the class's pool. It rolls and writes nothing. Each creature the
 // effect may choose is offered with its own reason when it is out of reach; a
 // creature's Hit Points are never listed.
 func prepareChannelDivinity(pc domain.PlayerCharacter, intent ActionIntent, encounter *combat.Encounter, p *ActionPreview) {
@@ -108,27 +107,17 @@ func prepareChannelDivinity(pc domain.PlayerCharacter, intent ActionIntent, enco
 		unavailable("Channel Divinity needs your active encounter turn.")
 		return
 	}
-	bonus := srd521.ChannelBonusAction(entry)
-	switch {
-	case bonus && !encounter.Budget.BonusAction:
-		unavailable("Your Bonus Action is already spent this turn.")
-		return
-	case !bonus && !encounter.Budget.Action:
+	if !encounter.Budget.Action {
 		unavailable("Your action is already spent this turn.")
 		return
 	}
 	uses, maximum := resourceOf(sheet, srd521.FeatureChannelDivinity)
-	cost := "magic-action"
-	timing := "Magic action"
-	if bonus {
-		cost, timing = "bonus-action", "Bonus Action"
-	}
 	p.Modifier = nil
 	p.Targets = []ActionTarget{}
-	p.Costs = []ActionCost{{ResourceID: cost, Amount: 1}, {ResourceID: srd521.FeatureChannelDivinity, Amount: 1}}
+	p.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}, {ResourceID: srd521.FeatureChannelDivinity, Amount: 1}}
 	p.CostStatus = "fixture-only"
 	p.SourceIDs = []string{"srd-5.2.1:character/feature/" + srd521.ChannelEntryClass(entry) + "/channel-divinity"}
-	pool := fmt.Sprintf("Spend your %s and 1 of %d Channel Divinity uses (%d of %d remain).", timing, uses, uses-1, maximum)
+	pool := fmt.Sprintf("Spend your Magic action and 1 of %d Channel Divinity uses (%d of %d remain).", uses, uses-1, maximum)
 	level := srd521.PaladinLevel(sheet)
 	if srd521.ChannelEntryClass(entry) == "cleric" {
 		level = srd521.ClericLevel(sheet)
@@ -141,9 +130,6 @@ func prepareChannelDivinity(pc domain.PlayerCharacter, intent ActionIntent, enco
 	}
 	choosable := func() bool { return offeredTargets(p) > 0 }
 	switch base {
-	case srd521.ChannelDivineSense:
-		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:character/feature/paladin/divine-sense")
-		p.Options = []string{pool + " Learn the location and type of each Celestial, Fiend and Undead within 60 feet that is not behind Total Cover.", srd521.DivineSenseNote}
 	case srd521.ChannelAbjureFoes:
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:character/feature/paladin/abjure-foes")
 		for _, a := range encounter.Foes() {
@@ -168,7 +154,7 @@ func prepareChannelDivinity(pc domain.PlayerCharacter, intent ActionIntent, enco
 		dice, wisdom := srd521.DivineSparkDice(level), sheet.Abilities["wisdom"].Modifier.Value
 		if mode == srd521.SparkHeal {
 			for _, a := range encounter.Actors {
-				if a.Ally && a.HP > 0 {
+				if encounter.CanHeal(a) {
 					offer(a.ID)
 				}
 			}
@@ -224,7 +210,7 @@ func prepareChannelPreserve(pc domain.PlayerCharacter, sheet *srd521.CharacterSh
 	held := map[uuid.UUID]points{}
 	for _, a := range encounter.Actors {
 		self := a.Player && a.ID == pc.ID
-		if !self && !(a.Ally && a.HP > 0) {
+		if !self && !encounter.CanHeal(a) {
 			continue
 		}
 		hp, maxHP := a.HP, a.MaxHP

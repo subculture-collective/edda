@@ -34,9 +34,11 @@ fixture also offers the Paladin the Oath of Devotion at level 3
 
 ## One action
 
-Every effect is the intent `combat-channel-divinity` with an `entry_id`. It
-needs the player's own encounter turn. A Magic action is spent, except for
-Divine Sense, which takes a Bonus Action. The preview rolls and writes nothing:
+Every effect is the intent `combat-channel-divinity` with an `entry_id`. In a
+fight it needs the player's own turn. A Magic action is spent, except for Divine
+Sense, which takes a Bonus Action, and Sacred Weapon. Divine Spark's healing,
+Preserve Life, Divine Sense and ending a Sacred Weapon also work [outside a
+fight](class-actions.md#outside-a-fight). The preview rolls and writes nothing:
 it lists each creature the effect may choose, with its distance or the reason it
 is out of reach, and the costs (the action and one `channel-divinity`). A
 confirmation spends the use and plays the effect in one transaction under the
@@ -53,7 +55,15 @@ shared, not what it regained.
 | `turn-undead` | Cleric 2 | Magic action | any creature within 30 feet |
 | `preserve-life:<creature>=<points>,...` | Life Domain Cleric 3 | Magic action | the Cleric and allies within 30 feet that are Bloodied |
 | `divine-sense` | Paladin 3 | Bonus Action | none |
+| `divine-sense:look` | Paladin 3, while Divine Sense lasts | none, and no use | none |
+| `sacred-weapon:<weapon>` | Oath of Devotion Paladin 3 | part of the Attack action | none |
+| `sacred-weapon:end` | the same, while a weapon is imbued | none, and no use | none |
 | `abjure-foes` | Paladin 9 | Magic action | up to Charisma modifier (at least 1) visible foes within 60 feet |
+
+**The Holy Symbol.** Divine Spark, Turn Undead and Preserve Life present a Holy
+Symbol that the character carries, in any of its forms; without one they are
+refused. Abjure Foes takes a Holy Symbol or a weapon in the Paladin's hand
+(`srd521.PresentsSymbol`).
 
 **Divine Spark (#562, #563).** It rolls 1d8, plus one more d8 at Cleric levels
 7, 13 and 18, and adds the Wisdom modifier (never below 0). Healing restores that
@@ -90,14 +100,29 @@ Undead, takes none. It costs no extra action or use.
 **Preserve Life (#580).** The pool is 5 Hit Points per Cleric level. The entry names
 each creature once with a whole number of points; the total may not pass the pool,
 no share may exceed half the creature's maximum Hit Points, and a creature is
-eligible only while at half its maximum or fewer (Bloodied). The creature's
+eligible only while at half its maximum or fewer (Bloodied), which 0 is. Outside a
+fight that includes a dying character, who wakes. The creature's
 Hit Points stay private: the preview lists who is Bloodied and the receipt the
 shares. A creature the Chill Touch keeps from healing gets none.
 
-**Divine Sense (#865).** It reports each Celestial, Fiend and Undead ruled within
-60 feet and not behind Total Cover, with its type and distance, as of the moment
-of use. The type comes from the creature's pinned stat block, a summoned
-creature's own block, or the type a Find Familiar form replaced Beast with.
+**Divine Sense (#865).** It lasts 10 minutes (`features.divine_sense_until`) and
+ends early when the Paladin is Incapacitated or dies. The Paladin learns where each
+Celestial, Fiend and Undead within 60 feet is and which of the three it is, walls or
+no walls, and which places and objects there are consecrated or desecrated, as with
+Hallow.
+
+- In a fight Edda knows the creatures: each one ruled within 60 feet, with its
+  type and distance. The type comes from the creature's pinned stat block, a
+  summoned creature's own block, or the type a Find Familiar form replaced Beast
+  with, and Nystul's Magic Aura can disguise it.
+- The storyteller answers the rest ("What your Divine Sense finds",
+  `/gm scene divine-sense`): the consecrated and desecrated places and objects and,
+  outside a fight, the creatures. Outside a fight the answer has to come first. In
+  a fight it may come later.
+- An answer serves one look and stays private until then
+  (`game.DivineSenseKey`). While the sense lasts, `divine-sense:look` looks again at
+  no cost, with a new answer.
+- The storyteller reads that the sense is open, and tells of whatever comes near.
 
 **Abjure Foes (#871).** Each chosen foe makes a Wisdom saving throw against the
 Paladin's spell save DC (8 plus Proficiency Bonus plus Charisma). A failure gives
@@ -142,24 +167,24 @@ nimbus that has ended or been dismissed get nothing. The receipt lists
 `Holy Ward: Advantage on saves forced by a Fiend or Undead`. See the [foe
 roster](foe-roster.md#holy-ward).
 
+**The light (#883).** The aura is Bright Light, and that light is sunlight: a foe in
+it counts as standing in sunlight, from the roll for Initiative on. It counts as the
+Paladin's own light for what it can see, and the storyteller reads it. It goes out
+while the Paladin is Incapacitated.
+
+A Holy Nimbus can also be started, ended or restored [outside a
+fight](class-actions.md#outside-a-fight).
+
 ## Limits
 
-- The Holy Symbol or weapon an effect presents is not tracked on these
-  fixtures, so Abjure Foes, Divine Spark and Turn Undead assume the fixture holds
-  one.
 - A turned Undead that is the player's own ally (the only Undead an encounter can
   hold today) is not made to move; the player directs it. A creature's movement
   is played only on a hostile turn.
-- Divine Sense is a snapshot: it does not follow creatures that arrive later or
-  end when the Paladin is Incapacitated. Edda records no consecrated or
-  desecrated place, so none is reported.
 - The encounter has no creature types beyond stat blocks: a foe without a pinned
-  stat block has an unknown type and is never sensed, and a creature whose
+  stat block has an unknown type and is not sensed in a fight, and a creature whose
   distance or sight is not ruled is never offered.
-- Holy Nimbus' Bright Light (sunlight) and its Advantage on saves against
-  Fiends and Undead (#882) are not played. Smite of Protection
-  and the Devotion spells (#877, #880) are recorded only; Sacred Weapon is
-  [played](#sacred-weapon-878).
+- The light of a Holy Nimbus and of a Sacred Weapon has no direction and passes
+  through walls, as every carried light does.
 - Disciple of Life, Blessed Healer, Supreme Healing, Divine Intervention and
   Potent Spellcasting are in [Cleric features](cleric-features.md).
 - The web and the terminal offer the options in their list of [class
@@ -184,12 +209,14 @@ start, 10 minutes). While it is live:
 - a hit deals the weapon's normal damage type, or Radiant when the attack entry
   carries `+sacred-radiant`, chosen for each attack. The option is refused when
   the weapon is not imbued;
+- the weapon sheds Bright Light for 20 feet and Dim Light for 20 more while it is
+  in the Paladin's hand. It counts as the Paladin's carried light, and the
+  storyteller reads it;
 - using Sacred Weapon again, on any weapon, ends the earlier imbuement, so only
-  one weapon is imbued; so do unequipping the weapon, dropping it through a
-  condition or Wild Shape, and the 10 minutes.
+  one weapon is imbued; so do dropping the weapon through a condition or Wild
+  Shape, and the 10 minutes. Putting it away does not: the Paladin still carries it;
+- `sacred-weapon:end` ends it with no action, in a fight or outside one.
 
-**Limits.** The weapon's Bright Light (20 feet) and Dim Light (20 feet more) are
-stated in the previews and the receipt; the encounter's light model does not
-change. Ending it by choice with no action is not played. It runs in an encounter
-on the Paladin's turn only. The [class actions](class-actions.md) list one entry
+**Limit.** Imbuing a weapon is part of the Attack action, so it works only in a
+fight, on the Paladin's turn. The [class actions](class-actions.md) list one entry
 for each Melee weapon in the Paladin's hands.

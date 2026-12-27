@@ -43,9 +43,13 @@ func prepareDragonWings(pc domain.PlayerCharacter, intent ActionIntent, encounte
 			return
 		}
 		p.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}, {ResourceID: srd521.FeatureDragonWings, Amount: 1}}
+		speed := ""
+		if !encounter.Gathered() {
+			speed = fmt.Sprintf("Your Speed this encounter becomes %d feet, with the extra movement added to this turn. ", srd521.DragonWingsFlySpeed)
+		}
 		p.Options = []string{
 			fmt.Sprintf("Dragon Wings: with a Bonus Action, spend the use and manifest wings that give a %d-foot Fly Speed for 1 hour, until campaign second %d, or until you dismiss them with no action.", srd521.DragonWingsFlySpeed, now+srd521.DragonWingsSeconds),
-			fmt.Sprintf("Your Speed this encounter becomes %d feet, with the extra movement added to this turn. A Long Rest or %d Sorcery Points (no action) restores the use.", srd521.DragonWingsFlySpeed, srd521.DragonWingsRestoreCost),
+			speed + fmt.Sprintf("A Long Rest or %d Sorcery Points (no action) restores the use.", srd521.DragonWingsRestoreCost),
 		}
 	case srd521.DragonWingsDismissEntry:
 		if _, active := srd521.DragonWingsActiveUntil(envelope.Build, now); !active || srd521.DragonWingsFlyAt(envelope.Build, sheet, now) == 0 {

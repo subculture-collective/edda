@@ -57,6 +57,10 @@ func prepareSecondWind(pc domain.PlayerCharacter, intent ActionIntent, encounter
 	if reason := sheet.NoHealing(); reason != "" {
 		p.Options[0] = fmt.Sprintf("Spend your Bonus Action and 1 of %d Second Wind uses (%d of %d remain) for the Tactical Shift alone. %s", current, current, maximum, reason)
 	}
+	if encounter.Gathered() && shift > 0 {
+		unavailable("Tactical Shift moves you only in a fight.")
+		return
+	}
 	if shift > 0 {
 		turn := *encounter
 		turn.Actors = append([]combat.EncounterActor(nil), encounter.Actors...)
@@ -66,7 +70,7 @@ func prepareSecondWind(pc domain.PlayerCharacter, intent ActionIntent, encounter
 		}
 		p.Options = append(p.Options, fmt.Sprintf("Tactical Shift: move %d feet %s your foe (the distance becomes %d feet) without provoking Opportunity Attacks. It spends none of your movement.", shift, direction, *turn.Space.DistanceFeet))
 		p.SourceIDs = append(p.SourceIDs, srd521.TacticalShiftSource)
-	} else if srd521.HasFeature(sheet, srd521.FeatureTacticalShift) {
+	} else if srd521.HasFeature(sheet, srd521.FeatureTacticalShift) && !encounter.Gathered() {
 		p.Options = append(p.Options, "Tactical Shift is declined: you don't move. Choose a Tactical Shift entry to move up to half your Speed with this Second Wind.")
 	}
 }

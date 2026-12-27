@@ -247,8 +247,8 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, ErrActionRefresh
 		}
 	} else if request.Intent.Kind == combat.EncounterLayOnHands {
-		// Lay On Hands touches the Paladin itself or a living ally.
-		if request.TargetID != uuid.Nil && request.TargetID != pc.ID && (prepared.Encounter == nil || !slices.ContainsFunc(prepared.Encounter.Actors, func(a combat.EncounterActor) bool { return a.Ally && a.ID == request.TargetID && a.HP > 0 })) {
+		// Lay On Hands touches the Paladin itself or an ally.
+		if request.TargetID != uuid.Nil && request.TargetID != pc.ID && (prepared.Scene() == nil || !slices.ContainsFunc(prepared.Scene().Actors, func(a combat.EncounterActor) bool { return a.ID == request.TargetID && prepared.Scene().CanHeal(a) })) {
 			return nil, ErrActionRefresh
 		}
 	} else if request.Intent.Kind == combat.EncounterEndPalm {
@@ -505,6 +505,10 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, err
 		}
+		nimbus, err := game.NimbusFeet(ctx, tx, campaignID, pc.ID, nil, prepared.Clock)
+		if err != nil {
+			return nil, err
+		}
 		foes := []combat.FoeStart{}
 		for _, t := range append([]game.MartialTarget{*target}, prepared.Targets...) {
 			if len(foes) > 0 && (t.ID == target.ID || t.Group == "" || t.Group != target.Group) {
@@ -517,7 +521,7 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			if err := charmByGeas(ctx, tx, campaignID, t, &foe.Actor, prepared.Clock); err != nil {
 				return nil, err
 			}
-			foe.Actor.Sunlit = slices.Contains(sunlit, t.ID)
+			foe.Actor.Sunlit = slices.Contains(sunlit, t.ID) || nimbus > 0 && t.Space.DistanceFeet != nil && *t.Space.DistanceFeet <= nimbus
 			foes = append(foes, foe)
 		}
 		// So does every legal ally of the group, after the foes, and every
@@ -1061,21 +1065,24 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		resume = &npcResume{over: true}
 		receipt, tool, label, narrative = rolled, "srd_countercharm", "Countercharm", told+soundsOff(encounter)
 	} else if request.Intent.Kind == combat.EncounterWholeness {
-		healed, err := resolveWholeness(ctx, tx, campaignID, pc, sheet, encounter, dice)
+		healed, err := resolveWholeness(ctx, tx, campaignID, pc, sheet, prepared.Scene(), dice)
 		if err != nil {
 			return nil, err
 		}
 		receipt, tool, label = healed, "srd_encounter", "Wholeness of Body"
 		narrative = fmt.Sprintf("Wholeness of Body with a Bonus Action: d%d rolled %d %+d (Wisdom), regaining %d HP (%d to %d). %d uses remain until a Long Rest.", healed.Sides, healed.Die, healed.Wisdom, healed.Healing, healed.HPBefore, healed.HPAfter, healed.UsesAfter)
 	} else if request.Intent.Kind == combat.EncounterLayOnHands {
-		laid, err := resolveLayOnHands(ctx, tx, campaignID, pc, sheet, encounter, request.Intent.EntryID, request.TargetID)
+		laid, err := resolveLayOnHands(ctx, tx, campaignID, pc, sheet, prepared, prepared.Scene(), request.Intent.EntryID, request.TargetID, dice)
 		if err != nil {
 			return nil, err
 		}
 		receipt, tool, label = laid, "srd_encounter", "Lay On Hands"
 		narrative = fmt.Sprintf("Lay On Hands with a Bonus Action: you spend %d pool points (%d to %d left) and regain %d HP (%d to %d).", laid.Spent, laid.PoolBefore, laid.PoolAfter, laid.Healing, laid.HPBefore, laid.HPAfter)
 		if laid.TargetID != pc.ID.String() {
-			narrative = fmt.Sprintf("Lay On Hands with a Bonus Action on %s: you spend %d pool points (%d to %d left) and it regains %d HP.", laid.Target, laid.Spent, laid.PoolBefore, laid.PoolAfter, laid.Healing)
+			narrative = fmt.Sprintf("Lay On Hands with a Bonus Action on %s: you spend %d pool points (%d to %d left).", laid.Target, laid.Spent, laid.PoolBefore, laid.PoolAfter)
+			if laid.Outcome != "" {
+				narrative = fmt.Sprintf("%s %s %s.", narrative, laid.Target, strings.TrimSuffix(laid.Outcome, "."))
+			}
 		}
 		if laid.RemovedPoison {
 			narrative += fmt.Sprintf(" The Poisoned condition is removed for %d of those points, which heal nothing.", srd521.PoisonedRemovalCost)
@@ -1084,7 +1091,7 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			narrative += fmt.Sprintf(" Restoring Touch ends %d condition instance(s) for %d points each, which heal nothing.", n, srd521.RestoringTouchCost)
 		}
 	} else if request.Intent.Kind == combat.EncounterChannelDivinity {
-		channel, narration, err := resolveChannelDivinity(ctx, tx, campaignID, pc, sheet, prepared, encounter, request, dice)
+		channel, narration, err := resolveChannelDivinity(ctx, tx, campaignID, pc, sheet, prepared, prepared.Scene(), request, dice)
 		if err != nil {
 			return nil, err
 		}
@@ -1096,7 +1103,7 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label, narrative = sleight, "srd_encounter", prepared.Sleight.Task.Label, narration
 	} else if request.Intent.Kind == combat.EncounterLandsAid {
-		aid, narration, err := resolveLandsAid(ctx, tx, campaignID, pc, sheet, prepared, encounter, request, dice)
+		aid, narration, err := resolveLandsAid(ctx, tx, campaignID, pc, sheet, prepared, prepared.Scene(), request, dice)
 		if err != nil {
 			return nil, err
 		}
@@ -1114,7 +1121,7 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label, narrative = presence, "srd_encounter", "Intimidating Presence", narration
 	} else if request.Intent.Kind == combat.EncounterHolyNimbus {
-		nimbus, narration, err := resolveHolyNimbus(ctx, tx, campaignID, pc, sheet, encounter, request.Intent.EntryID, prepared.Clock)
+		nimbus, narration, err := resolveHolyNimbus(ctx, tx, campaignID, pc, sheet, prepared.Scene(), request.Intent.EntryID, prepared.Clock)
 		if err != nil {
 			return nil, err
 		}
@@ -1149,7 +1156,7 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			narrative = fmt.Sprintf("You end the vibrations in %s. It takes no action and does no damage.", ended.Target)
 		}
 	} else if request.Intent.Kind == combat.EncounterInnateSorcery {
-		innate, err := resolveInnateSorcery(ctx, tx, campaignID, pc, sheet, encounter, prepared.Clock)
+		innate, err := resolveInnateSorcery(ctx, tx, campaignID, pc, sheet, prepared.Scene(), prepared.Clock)
 		if err != nil {
 			return nil, err
 		}
@@ -1237,7 +1244,7 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label, narrative = flight, "srd_encounter", "Draconic Flight", narration
 	} else if request.Intent.Kind == combat.EncounterDragonWings {
-		wings, err := resolveDragonWings(ctx, tx, campaignID, pc, sheet, encounter, request.Intent.EntryID, prepared.Clock)
+		wings, err := resolveDragonWings(ctx, tx, campaignID, pc, sheet, prepared.Scene(), request.Intent.EntryID, prepared.Clock)
 		if err != nil {
 			return nil, err
 		}
@@ -1248,7 +1255,10 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		case srd521.DragonWingsRestoreEntry:
 			narrative = fmt.Sprintf("You spend %d Sorcery Points with no action to restore your Dragon Wings use.", wings.PointsSpent)
 		default:
-			narrative = fmt.Sprintf("Dragon Wings with a Bonus Action: a %d-foot Fly Speed for 1 hour, until campaign second %d. Your Speed this encounter is %d feet.", wings.FlySpeedFeet, wings.EndsAt, wings.FlySpeedFeet)
+			narrative = fmt.Sprintf("Dragon Wings with a Bonus Action: a %d-foot Fly Speed for 1 hour, until campaign second %d.", wings.FlySpeedFeet, wings.EndsAt)
+			if !prepared.Scene().Gathered() {
+				narrative += fmt.Sprintf(" Your Speed this encounter is %d feet.", wings.FlySpeedFeet)
+			}
 		}
 	} else if game.IsFormAttack(request.Intent) {
 		reaction := request.Intent.Kind == combat.EncounterReact
@@ -1295,7 +1305,7 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			narrative = fmt.Sprintf("Rage extended with a Bonus Action until the end of your next turn (round %d); no Rage use spent.", rage.LastsUntil)
 		}
 	} else if request.Intent.Kind == combat.EncounterSecondWind {
-		wind, err := resolveSecondWind(ctx, tx, campaignID, pc, sheet, encounter, request.Intent.EntryID, dice)
+		wind, err := resolveSecondWind(ctx, tx, campaignID, pc, sheet, prepared.Scene(), request.Intent.EntryID, dice)
 		if err != nil {
 			return nil, err
 		}
@@ -1804,7 +1814,7 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, ErrActionRefresh
 		}
 		equipment := prepared.Equipment
-		tag, err := tx.Exec(ctx, `UPDATE items SET equipped=$1,properties=CASE WHEN $1 THEN properties ELSE properties-'`+srd521.SacredWeaponKey+`' END,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 AND player_character_id=$4 AND equipped=$5 AND quantity=1`, equipment.EquippedAfter, equipment.ItemID, campaignID, pc.ID, equipment.EquippedBefore)
+		tag, err := tx.Exec(ctx, `UPDATE items SET equipped=$1,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 AND player_character_id=$4 AND equipped=$5 AND quantity=1`, equipment.EquippedAfter, equipment.ItemID, campaignID, pc.ID, equipment.EquippedBefore)
 		if err != nil {
 			return nil, err
 		}

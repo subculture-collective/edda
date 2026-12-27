@@ -25,7 +25,6 @@ func TestIntegrationLayOnHandsHealsAndRemovesPoisonedInAnEncounter(t *testing.T)
 	f := newResourceTable(t, "paladin", 2, 10)
 	f.exec(`UPDATE player_characters SET hp=12 WHERE id=$1`, f.actor)
 	f.conditions(poisonedBySickness)
-	f.refused(f.layOnHands("heal-3"), "No supported encounter is active")
 	f.openFoe()
 	f.act(combat.EncounterStart, "", f.target, 18, 1)
 

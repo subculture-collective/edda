@@ -132,9 +132,15 @@ func MarkSpellInvisible(ctx context.Context, database statedb.DBTX, campaign uui
 	}
 	var sunlit []uuid.UUID
 	if player := slices.IndexFunc(encounter.Actors, func(a combat.EncounterActor) bool { return a.Player }); player >= 0 {
-		if sunlit, err = Sunlit(ctx, database, campaign, encounter.Actors[player].ID, now); err != nil {
+		self := encounter.Actors[player]
+		if sunlit, err = Sunlit(ctx, database, campaign, self.ID, now); err != nil {
 			return err
 		}
+		feet, err := NimbusFeet(ctx, database, campaign, self.ID, &self.Conditions, now)
+		if err != nil {
+			return err
+		}
+		sunlit = append(sunlit, inNimbus(encounter, self.ID, feet)...)
 	}
 	for i, a := range encounter.Actors {
 		encounter.Actors[i].Resized, encounter.Actors[i].Sunlit = resized[a.ID], slices.Contains(sunlit, a.ID)

@@ -310,18 +310,37 @@ func ReadCarriedIllumination(ctx context.Context, db statedb.DBTX, campaign uuid
 			source.Bright, source.Dim = 0, 5
 		}
 		lamp := &LightEmitter{EffectID: fmt.Sprintf("lamp:%s:%d", item.ID, *item.Fuel.LitAt), ItemID: item.ID.String(), Item: source.Label, BrightFeet: source.Bright, DimFeet: source.Dim, Lamp: true, CarriedSources: []string{item.Identity}}
-		if emitter == nil {
-			emitter = lamp
-			continue
-		}
-		outer := max(emitter.BrightFeet+emitter.DimFeet, lamp.BrightFeet+lamp.DimFeet)
-		emitter.BrightFeet = max(emitter.BrightFeet, lamp.BrightFeet)
-		emitter.DimFeet = outer - emitter.BrightFeet
-		emitter.EffectID += "+" + lamp.EffectID
-		emitter.ItemID += "+" + lamp.ItemID
-		emitter.Item += " and " + source.Label
-		emitter.CarriedSources = append(emitter.CarriedSources, item.Identity)
-		emitter.Lamp = true
+		emitter = emitter.with(lamp)
+	}
+	weapon, err := ReadImbuedWeapon(ctx, db, campaign, pc.ID, now)
+	if err != nil {
+		return nil, err
+	}
+	if weapon != nil && weapon.Held {
+		emitter = emitter.with(&LightEmitter{EffectID: "sacred-weapon:" + weapon.Effect.CastID, ItemID: weapon.ID.String(), Item: weapon.Name, BrightFeet: srd521.SacredBrightFeet, DimFeet: srd521.SacredDimFeet, Lamp: true, CarriedSources: []string{"srd-5.2.1:character/feature/paladin/oath-of-devotion/sacred-weapon"}})
+	}
+	nimbus, err := NimbusFeet(ctx, db, campaign, pc.ID, nil, now)
+	if err != nil {
+		return nil, err
+	}
+	if nimbus > 0 {
+		emitter = emitter.with(&LightEmitter{EffectID: "holy-nimbus", ItemID: pc.ID.String(), Item: "Holy Nimbus", BrightFeet: nimbus, CarriedSources: []string{"srd-5.2.1:character/feature/paladin/oath-of-devotion/holy-nimbus"}})
 	}
 	return emitter, nil
+}
+
+// with adds another carried source at the same place: each distance has the brighter light.
+func (e *LightEmitter) with(o *LightEmitter) *LightEmitter {
+	if e == nil {
+		return o
+	}
+	outer := max(e.BrightFeet+e.DimFeet, o.BrightFeet+o.DimFeet)
+	e.BrightFeet = max(e.BrightFeet, o.BrightFeet)
+	e.DimFeet = outer - e.BrightFeet
+	e.EffectID += "+" + o.EffectID
+	e.ItemID += "+" + o.ItemID
+	e.Item += " and " + o.Item
+	e.CarriedSources = append(e.CarriedSources, o.CarriedSources...)
+	e.Lamp, e.Spell = e.Lamp || o.Lamp, e.Spell || o.Spell
+	return e
 }

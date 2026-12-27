@@ -742,6 +742,10 @@ func SpendKind(intent ActionIntent) string {
 	if intent.Kind == combat.EncounterPresence && intent.EntryID != "" {
 		return combat.EncounterPresenceFree
 	}
+	// Looking again with Divine Sense and ending a Sacred Weapon take nothing.
+	if intent.Kind == combat.EncounterChannelDivinity && srd521.ChannelFree(intent.EntryID) {
+		return combat.EncounterFree
+	}
 	// Sacred Weapon is part of taking the Attack action: no action of its own.
 	if intent.Kind == combat.EncounterChannelDivinity && srd521.ChannelEntryBase(intent.EntryID) == srd521.ChannelSacredWeapon {
 		return combat.EncounterSacredFree

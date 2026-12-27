@@ -178,14 +178,15 @@ func prepareSightPerception(ctx context.Context, database statedb.DBTX, campaign
 		darkvision = ", seen with Darkvision"
 	}
 	if lit {
+		by := ", lit by your "
 		if emitter.Lamp {
-			darkvision += fmt.Sprintf(", lit by your carried %s", emitter.Item)
-			sight.SourceIDs = append(sight.SourceIDs, emitter.CarriedSources...)
-			if !strings.HasPrefix(emitter.EffectID, "lamp:") {
-				sight.SourceIDs = append(sight.SourceIDs, "srd-5.2.1:content/spells/light")
-			}
-		} else {
-			darkvision += fmt.Sprintf(", lit by your Light on %s", emitter.Item)
+			by += "carried "
+		} else if emitter.Spell {
+			by += "Light on "
+		}
+		darkvision += by + emitter.Item
+		sight.SourceIDs = append(sight.SourceIDs, emitter.CarriedSources...)
+		if emitter.Spell {
 			sight.SourceIDs = append(sight.SourceIDs, "srd-5.2.1:content/spells/light")
 		}
 	}

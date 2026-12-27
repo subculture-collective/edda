@@ -378,6 +378,7 @@ func applySavedEffects(ctx context.Context, database statedb.DBTX, pc statedb.Pl
 		srd521.ShowWildShapeTime(sheet, envelope.Build, now)
 		srd521.ApplyDraconicFlight(envelope.Build, sheet, now)
 		srd521.ProjectHolyNimbus(sheet, envelope.Build, now)
+		srd521.ProjectDivineSense(sheet, envelope.Build, now)
 	}
 	weather, err := ReadScenePrecipitation(ctx, database, campaignID, actor.CurrentLocationID)
 	if err != nil {
@@ -408,7 +409,7 @@ func applySavedEffects(ctx context.Context, database statedb.DBTX, pc statedb.Pl
 	if err := projectFailedSave(ctx, database, campaignID, actor.ID, pc.Stats, sheet, now); err != nil {
 		return fmt.Errorf("read failed save: %w", err)
 	}
-	if err := ApplyClassActions(ctx, database, campaignID, actor, sheet); err != nil {
+	if err := ApplyClassActions(ctx, database, campaignID, actor, sheet, now); err != nil {
 		return fmt.Errorf("read class actions: %w", err)
 	}
 	if err := ApplyExploration(ctx, database, domain.Campaign{ID: campaignID}, actor, sheet); err != nil {

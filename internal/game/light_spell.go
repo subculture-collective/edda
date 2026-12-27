@@ -95,6 +95,8 @@ type LightEmitter struct {
 	Item           string   `json:"item"`
 	BrightFeet     int      `json:"bright_feet"`
 	DimFeet        int      `json:"dim_feet"`
+	// Spell says that the Light spell is one of the sources.
+	Spell bool `json:"-"`
 }
 
 func readLightEffect(stats []byte) *srd521.LightEffect {
@@ -143,7 +145,7 @@ func ReadLightEmitter(ctx context.Context, database statedb.DBTX, campaignID uui
 	if err != nil || !ok {
 		return nil, err
 	}
-	return &LightEmitter{EffectID: light.ID, ItemID: light.ItemID, Item: name, BrightFeet: light.BrightFeet, DimFeet: light.DimFeet}, nil
+	return &LightEmitter{EffectID: light.ID, ItemID: light.ItemID, Item: name, BrightFeet: light.BrightFeet, DimFeet: light.DimFeet, Spell: true}, nil
 }
 
 // illuminate raises the light at a target's space by the observer's carried

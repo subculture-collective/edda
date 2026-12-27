@@ -150,23 +150,28 @@ The pool is 5 points per Paladin level and a Long Rest refills all of it. The
 action is a Bonus Action touch. Spending `N` points heals up to `N` Hit Points;
 removing the Poisoned condition costs 5 more points and those 5 heal nothing.
 The server refuses a pool that cannot pay the whole cost, healing past the
-target's maximum, a removal on a creature that is not Poisoned, a target below 1
-Hit Point and a target beyond 5 feet.
+target's maximum, a removal on a creature that is not Poisoned and a target beyond 5
+feet.
 
 In the web client the intent is `combat-lay-on-hands` with the entry `heal-N`,
 `heal-max`, `poison`, or a heal entry joined with `+poison`. `heal-max` heals what
-is missing, up to the points left after any removal. It needs the Paladin's own
-turn, its Bonus Action and 1 Hit Point; the preview is inert and states the cost.
+is missing, up to the points left after any removal. It needs 1 Hit Point and, in a
+fight, the Paladin's own turn and its Bonus Action; the preview is inert and states
+the cost. Its `choices` lead on to the other amounts and to each condition of a
+creature within reach that the touch can end, so a client needs no list of its own.
 The pool, Hit Points, ended Poisoned instances and the spent Bonus Action save
 together, and a replayed confirmation returns the saved receipt.
 
 **On an ally.** The request's `target_id` names the touched creature: the
-Paladin (or none) or a living ally ruled within 5 feet. The preview lists each
+Paladin (or none) or an ally within 5 feet. In a fight the ally has to be
+alive, which an ally at 0 Hit Points there is not. Outside one it may be dying, and
+wakes. The preview lists each
 with its own availability, and the web asks which one. An ally's Hit Points
 are private: on an ally the entry must name its points (`heal-N`, not
 `heal-max`), a refusal never says how many it is missing, and the receipt and
-narrative give the healing, not its Hit Points. A foe and a creature outside
-the encounter are refused. The action is not available outside an encounter.
+narrative give the healing, not its Hit Points. A foe is refused. [Outside a
+fight](class-actions.md#outside-a-fight) the hands reach the companions that the
+storyteller says are close enough to touch.
 Restoring Touch (#874, below) shares this pool.
 
 ## Extra Attack (#868)
@@ -240,11 +245,11 @@ creature leaves the aura or the aura goes inactive. In play:
 - `engine.ApplyConditionInstance` refuses a new Frightened instance on a Paladin
   with `courage` that is not Incapacitated.
 
-**Limits.** The two-actor encounter has no ally, so only the Paladin's own aura is
-read in play; `CourageImmune` takes any source list. A Paladin outside an
-encounter has no `courage` flag, so a new Frightened instance is not refused
-there, although its checks still ignore it. Edda records no Frightened source
-that the aura could suppress for an NPC.
+Outside a fight the Paladin's own immunity comes from its sheet, so a new Frightened
+instance is refused there too.
+
+**Limit.** The Paladin's companions have the immunity only in a fight, where Edda
+knows their distance.
 
 ## Restoring Touch (#874)
 
@@ -272,10 +277,8 @@ for Lesser Restoration, and Blinded and Deafened keep their own trusted endings
 (#963, #964; see [source-bound
 conditions](source-bound-conditions.md#ending-conditions-through-a-trusted-effect)).
 
-**Limit.** The web panel does not list the Paladin's instances, so its Lay On
-Hands options still name only healing and Poisoned; the entries above are for a
-client that knows the instance IDs. The encounter has no creature but the
-Paladin to touch.
+The web and the terminal offer each instance by its condition and its creature
+("Also end Frightened (5 points): Bram") among the preview's `choices`.
 
 ## Multiclass entry (#854)
 

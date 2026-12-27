@@ -36,6 +36,12 @@ func channel(entry string) game.ActionIntent {
 	return game.ActionIntent{Kind: combat.EncounterChannelDivinity, EntryID: entry}
 }
 
+// holySymbol gives the character a Holy Symbol, which Channel Divinity presents.
+func (f *featureTable) holySymbol() uuid.UUID {
+	f.t.Helper()
+	return f.item("Holy Symbol", `{"srd521_id":"holy-symbol"}`, false)
+}
+
 // channelTable is a level cleric (Wisdom 12, so +1; Charisma charisma) beside a
 // Wolf foe 5 feet away and an ally Skeleton with 5 Hit Points 20 feet away,
 // in an active encounter. Initiative: player 18, skeleton 10, Wolf 1.
@@ -44,6 +50,9 @@ func channelTable(t *testing.T, class string, level, charisma int, subclass stri
 	f := newResourceTable(t, class, level, charisma)
 	if subclass != "" {
 		f.spend(map[string]any{"subclass": subclass})
+	}
+	if class == "cleric" || class == "paladin" {
+		f.holySymbol()
 	}
 	f.wolfFoe()
 	f.spellRuled(f.target)
@@ -172,6 +181,36 @@ func TestIntegrationDivineSparkRefusesWhatIsOutOfReach(t *testing.T) {
 	fighter.refused(channel("turn-undead"), "needs a Cleric")
 }
 
+// What presents a Holy Symbol needs one that the character carries. Abjure Foes takes a
+// weapon in the hand instead.
+func TestIntegrationChannelDivinityPresentsASymbol(t *testing.T) {
+	f, skeleton := channelTable(t, "cleric", 9, 10, "life-domain")
+	entries := []string{"divine-spark:heal", "divine-spark:radiant", "turn-undead", "preserve-life:" + skeleton.String() + "=1"}
+	for _, entry := range entries {
+		if p := f.offered(channel(entry)); !p.Available {
+			t.Fatalf("%s: %s", entry, p.Reason)
+		}
+	}
+	f.exec(`DELETE FROM items WHERE player_character_id=$1`, f.actor)
+	for _, entry := range entries {
+		f.refused(channel(entry), "needs a Holy Symbol")
+	}
+
+	paladin, _ := channelTable(t, "paladin", 9, 16, "")
+	abjure := channel("abjure-foes")
+	paladin.exec(`DELETE FROM items WHERE player_character_id=$1`, paladin.actor)
+	paladin.refused(abjure, "a weapon in your hand")
+	paladin.equip("longsword", "Longsword")
+	if p := paladin.offered(abjure); !p.Available {
+		t.Fatalf("with a weapon: %s", p.Reason)
+	}
+	// Divine Sense presents nothing.
+	paladin.exec(`DELETE FROM items WHERE player_character_id=$1`, paladin.actor)
+	if p := paladin.offered(channel("divine-sense")); !p.Available {
+		t.Fatalf("Divine Sense: %s", p.Reason)
+	}
+}
+
 func TestIntegrationTurnUndeadFrightensAndIncapacitatesUndeadThatFailTheSave(t *testing.T) {
 	// Level 7, Wisdom +1, PB +3: DC 12. The Skeleton's Wisdom save is -1.
 	f, skeleton := channelTable(t, "cleric", 7, 10, "")
@@ -295,7 +334,7 @@ func TestIntegrationDivineSenseLocatesCelestialsFiendsAndUndead(t *testing.T) {
 	f.rollsBack(request, nil, actionStages[1:]...)
 	request, result := f.races(request)
 	sense := receiptAs[srd521.ChannelReceipt](t, result)
-	if sense.Effect != srd521.ChannelDivineSense || len(sense.Results) != 1 || sense.Results[0].TargetID != skeleton.String() || sense.Results[0].Type != "undead" || sense.Results[0].DistanceFeet == nil || *sense.Results[0].DistanceFeet != 20 || !strings.Contains(sense.Note, "no consecrated or desecrated place") {
+	if sense.Effect != srd521.ChannelDivineSense || len(sense.Results) != 1 || sense.Results[0].TargetID != skeleton.String() || sense.Results[0].Type != "undead" || sense.Results[0].DistanceFeet == nil || *sense.Results[0].DistanceFeet != 20 || !strings.Contains(sense.Note, "Bone guard (undead, 20 feet)") || !strings.Contains(sense.Note, "the storyteller hasn't said") {
 		t.Fatalf("receipt: %+v", sense)
 	}
 	if f.channelSpent() != 1 || f.encounter().Budget.BonusAction || !f.encounter().Budget.Action {
@@ -303,9 +342,21 @@ func TestIntegrationDivineSenseLocatesCelestialsFiendsAndUndead(t *testing.T) {
 	}
 	f.replays(request, result)
 	f.refused(channel("divine-sense"), "Bonus Action is already spent")
+	// While it lasts another look costs nothing, and the storyteller can say meanwhile what
+	// is consecrated or desecrated here.
+	s := sceneTable{ruledTable: ruledTable{f}, names: map[string]uuid.UUID{}}
+	form := s.form(game.SceneSubject{Spell: game.SceneDivineSense})
+	if form.Needed || slices.ContainsFunc(form.Fields, func(field game.SceneField) bool { return field.ID == "beings" }) {
+		t.Fatalf("the form asks for what the fight knows: %+v", form)
+	}
+	s.must(s.answer(form, game.SceneAnswers{"hallowed": {"The altar is desecrated."}}))
+	again := receiptAs[srd521.ChannelReceipt](t, f.act(combat.EncounterChannelDivinity, srd521.DivineSenseLook, uuid.Nil))
+	if len(again.Results) != 1 || again.UsesAfter != again.UsesBefore || f.channelSpent() != 1 || !strings.HasSuffix(again.Note, "Consecrated or desecrated: The altar is desecrated.") {
+		t.Fatalf("second look: %+v", again)
+	}
 	f.nextTurn()
 
-	// Beyond 60 feet or behind Total Cover, a creature is not sensed.
+	// Beyond 60 feet a creature is not sensed.
 	f.trusted(func(_ pgx.Tx, e *combat.Encounter) error {
 		for i := range e.Actors {
 			if e.Actors[i].ID == skeleton {
@@ -446,7 +497,6 @@ func TestIntegrationHolyNimbusBurnsEnemiesThatStartTheirTurnInTheAura(t *testing
 	f.spend(map[string]any{"subclass": srd521.OathOfDevotion})
 	f.wolfFoe()
 	wolf := func() int { return f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) }
-	f.refused(holyNimbus(""), "No supported encounter is active")
 	f.act(combat.EncounterStart, "", f.target, 18, 1)
 	f.refused(holyNimbus("dismiss"), "no Holy Nimbus to end")
 	f.refused(holyNimbus("restore"), "use is not spent")

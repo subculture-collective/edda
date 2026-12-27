@@ -93,7 +93,6 @@ func TestIntegrationMonkFocusRestsAndWholeness(t *testing.T) {
 		t.Fatalf("sheet: %+v %+v", sheet.FocusSaveDC, sheet.Resources)
 	}
 	wholeness := game.ActionIntent{Kind: combat.EncounterWholeness}
-	f.refused(wholeness, "No supported encounter is active")
 
 	// A Short Rest restores Focus but not Wholeness of Body.
 	rest := f.previewIntent(game.ActionIntent{Kind: srd521.ShortRest})
@@ -341,7 +340,7 @@ func TestIntegrationIntimidatingPresence(t *testing.T) {
 	}
 	presence := game.ActionIntent{Kind: combat.EncounterPresence}
 	restore := game.ActionIntent{Kind: combat.EncounterPresence, EntryID: srd521.PresenceRestoreEntry}
-	f.refused(presence, "No supported encounter")
+	f.refused(presence, "works only in a fight")
 	f.act(combat.EncounterStart, "", f.target, 18, 2, 1)
 
 	// The preview offers the Wolf with no reason, rolls nothing and writes
