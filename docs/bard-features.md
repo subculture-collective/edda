@@ -109,7 +109,7 @@ All four are Bard-list spells with a Verbal component only.
 
 ## Related features
 
-[Countercharm](countercharm.md) uses a Reaction after a recorded failed
+[Countercharm](countercharm.md) uses a Reaction after the Bard fails a
 save against an effect that applies Charmed or Frightened. It spends no
 Bardic Inspiration. [Bard skill choices](bard-skills.md) cover Expertise
 and the College of Lore proficiencies. The [feat fixture](feat-selection.md)

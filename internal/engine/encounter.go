@@ -80,6 +80,9 @@ type npcResume struct {
 	// window may still open on it, against Armor Class ac.
 	fated bool
 	ac    int
+	// over says that the last thing the foe does this turn is settled: an effect that
+	// waited for Countercharm.
+	over bool
 	// ward is a hit on the invested familiar that waited for the player;
 	// resist says the Reaction gave it Resistance.
 	ward   *combat.FamiliarWardTrigger
@@ -104,6 +107,10 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			return attacks, effects, err
 		}
 		return attacks, effects, emanation.endTurn(ctx, encounter)
+	}
+	// An effect that waited for Countercharm was the last thing the foe did.
+	if resume != nil && resume.over {
+		return receipts, effects, emanation.leavesOrEnds(ctx, encounter)
 	}
 	// A settled spell leaves the rest of the turn to run as usual.
 	cast := resume != nil && (resume.cast || resume.index == spellSettled)
@@ -346,8 +353,8 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	// Dreadful Glare if it can, rather than move.
 	if freed || encounter.Budget.Dazed && resume == nil && encounter.Space.Melee() != nil {
 		if !freed && encounter.MummyGlareTarget() != uuid.Nil {
-			if err := emanation.mummyGlare(ctx, encounter, false); err != nil {
-				return nil, nil, err
+			if err := emanation.mummyGlare(ctx, encounter, false); err != nil || encounter.Reaction.Pending != nil {
+				return receipts, effects, err
 			}
 			return receipts, effects, emanation.endTurn(ctx, encounter)
 		}
@@ -419,6 +426,9 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			return receipts, effects, nil
 		}
 		if acted {
+			if encounter.Reaction.Pending != nil {
+				return receipts, effects, nil
+			}
 			return receipts, effects, emanation.endTurn(ctx, encounter)
 		}
 	}
@@ -442,8 +452,8 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		} else if foeAttack == "" {
 			// Beyond its Fists' reach, a Mummy's Action is the Glare alone.
 			if mummy {
-				if err := emanation.mummyGlare(ctx, encounter, false); err != nil {
-					return nil, nil, err
+				if err := emanation.mummyGlare(ctx, encounter, false); err != nil || encounter.Reaction.Pending != nil {
+					return receipts, effects, err
 				}
 			}
 			return receipts, effects, waits()
@@ -664,20 +674,26 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	// The Mummy's Multiattack also uses Dreadful Glare, after both Fists. One
 	// attack alone, which Slow and Confusion leave it, isn't a Multiattack.
 	if mummy && len(attacks) > 1 && encounter.Status == "active" && !encounter.Budget.Reshaped {
-		if err := emanation.mummyGlare(ctx, encounter, true); err != nil {
-			return nil, nil, err
-		}
-	}
-	if encounter.Status == "active" && encounter.NPCTactic == "withdraw" && !encounter.Budget.Dazed && !npc.Effects().SpeedZero && encounter.Space.Cover == "none" && *encounter.Space.DistanceFeet == 5 {
-		// A voluntary step from five to ten feet is this fixture's one supported
-		// opportunity trigger. Suspend BEFORE movement, after the NPC's attack.
-		offered, err := offerOpportunity(ctx, tx, campaignID, encounter, emanation, false)
-		if err != nil || offered {
+		if err := emanation.mummyGlare(ctx, encounter, true); err != nil || encounter.Reaction.Pending != nil {
 			return receipts, effects, err
 		}
-		return receipts, effects, emanation.finishWithdrawal(ctx, encounter)
 	}
-	return receipts, effects, emanation.endTurn(ctx, encounter)
+	return receipts, effects, emanation.leavesOrEnds(ctx, encounter)
+}
+
+// leavesOrEnds is the end of a foe's turn, once it has acted: one that withdraws steps
+// back first.
+func (r *emanationRun) leavesOrEnds(ctx context.Context, encounter *combat.Encounter) error {
+	if encounter.Status == "active" && encounter.NPCTactic == "withdraw" && !encounter.Budget.Dazed && !encounter.Active().Effects().SpeedZero && encounter.Space.Cover == "none" && *encounter.Space.DistanceFeet == 5 {
+		// A voluntary step from five to ten feet is this fixture's one supported
+		// opportunity trigger. Suspend BEFORE movement, after the NPC's attack.
+		offered, err := offerOpportunity(ctx, r.tx, r.campaignID, encounter, r, false)
+		if err != nil || offered {
+			return err
+		}
+		return r.finishWithdrawal(ctx, encounter)
+	}
+	return r.endTurn(ctx, encounter)
 }
 
 // npcTurnNarrative describes each NPC attack, then the Concentration saves it

@@ -36,9 +36,7 @@ is the Bard or within 30 feet, refuses another condition, a save that succeeded
 and a second reroll, spends no Bardic Inspiration and states no DC. The caller
 applies the outcome.
 
-No effect in Edda asks a creature to save against Charmed or Frightened and
-offers the Bard a trigger, so the Reaction is on the sheet as a capability that is
-not playable. Only unit tests cover it.
+[Countercharm](countercharm.md) says which effects wait for it in a fight.
 
 ## Archdruid aging (#664)
 

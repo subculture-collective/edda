@@ -150,7 +150,7 @@ func (e *Encounter) Refit(sheet EncounterActor) {
 		return
 	}
 	a.Shape = sheet.Shape
-	a.AttacksPerAction, a.Elusive, a.Courage, a.Devotion = sheet.AttacksPerAction, sheet.Elusive, sheet.Courage, sheet.Devotion
+	a.AttacksPerAction, a.Elusive, a.Courage, a.Devotion, a.Aura = sheet.AttacksPerAction, sheet.Elusive, sheet.Courage, sheet.Devotion, sheet.Aura
 	a.PoisonImmune, a.Grappler, a.LargeForm, a.Size = sheet.PoisonImmune, sheet.Grappler, sheet.LargeForm, sheet.Size
 	e.changeSpeed(a.ID, func(a *EncounterActor) { a.Speed, a.WalkBeforeFlight = sheet.Speed, sheet.WalkBeforeFlight })
 	if a.Shape != nil {

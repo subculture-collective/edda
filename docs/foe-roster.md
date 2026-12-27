@@ -126,7 +126,8 @@ choice in a private table, writes no `srd521_target`, and uses no `tactic`.
   until the end of its next turn. The save is rolled after the damage and is
   not rolled when the hit left the target at 0 Hit Points. You save with your
   Aura of Protection, Bless and Bane, and Holy Ward. A creature saves with its
-  stat block; one without a stat block is not paralyzed, and the turn says the
+  stat block, and an ally with the Paladin's
+  [Aura of Protection](paladin-features.md#aura-of-protection-870) when it is in it; one without a stat block is not paralyzed, and the turn says the
   condition needs a ruling. Neither Claw forces the save on an Undead. The
   Ghoul's also spares an elf; Edda's only species is Human, so no character is
   spared. Poison Immunity does not stop the condition.
@@ -244,10 +245,7 @@ the Cultist's Hold Person, gets none. The receipt names Holy Ward.
 - The Priest Acolyte's Mace, Light, Thaumaturgy, Bless and Sanctuary, and the
   Lemure's Hellish Restoration, are retained and never run.
 - Divine Aid and Hold Person are tracked per encounter, not per day.
-- The Cultist's Hold Person is played against the player only. A Claw makes a
-  creature save with its stat block alone: Edda knows no distance between an
-  ally and the Paladin beyond a within-5-feet ruling, so Aura of Protection and
-  Aura of Courage add nothing to it (#870, #872).
+- The Cultist's Hold Person is played against the player only.
 - The other spells in the stat blocks' Spellcasting are not cast. The preview of a
   foe's fight says which of its actions Edda does not play.
 - Stone's Endurance is offered when an attack hits, not against the darts. The source

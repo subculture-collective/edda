@@ -217,6 +217,9 @@ type EncounterActor struct {
 	// more, from its sheet at the encounter start: while it is not Incapacitated
 	// its Charmed instances have no effect and none can be applied (#879).
 	Devotion bool `json:"devotion,omitempty"`
+	// Aura is the player's Aura of Protection, from its sheet at the encounter
+	// start. The auras above cover the allies that it covers.
+	Aura *Aura `json:"aura,omitempty"`
 	// PoisonImmune says the player is a Circle of the Land Druid of level 10
 	// or more with Nature's Ward, from its sheet at the encounter start: the
 	// Poisoned condition can't be applied to it.

@@ -1,8 +1,6 @@
 package srd521
 
 import (
-	"bytes"
-	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -16,11 +14,8 @@ import (
 // nothing here is read from client input.
 
 const (
-	// CountercharmAction confirms a server-declared Countercharm trigger.
-	CountercharmAction = "countercharm"
-	// CountercharmKey holds the bounded test-fixture trigger in the Bard's
-	// server-owned stats. No client endpoint writes this record.
-	CountercharmKey     = "srd521_countercharm"
+	// CountercharmAction answers a failed save that waits for the Bard.
+	CountercharmAction  = "countercharm"
 	FeatureCountercharm = "countercharm"
 	countercharmSource  = prefix + "bard/countercharm"
 	countercharmLevel   = 7
@@ -28,44 +23,9 @@ const (
 	CountercharmRangeFeet = 30
 )
 
-// PendingCountercharm is a server-declared failed saving throw against one
-// effect that would apply Charmed or Frightened. Encounter and TargetID bind
-// it to existing public encounter state; Modifier and DC never leave the
-// trusted action path before the save receipt is confirmed.
-type PendingCountercharm struct {
-	ID          string `json:"id"`
-	EncounterID string `json:"encounter_id"`
-	TargetID    string `json:"target_id"`
-	Condition   string `json:"condition"`
-	Ability     string `json:"ability"`
-	Modifier    int    `json:"modifier"`
-	DC          int    `json:"dc"`
-	Die         int    `json:"die"`
-	Source      string `json:"source"`
-	Creator     string `json:"creator"`
-}
-
-func (p PendingCountercharm) valid() bool {
-	return p.ID != "" && p.EncounterID != "" && p.TargetID != "" &&
-		(p.Condition == ConditionCharmed || p.Condition == ConditionFrightened) &&
-		slices.Contains(abilityNames, p.Ability) && p.Modifier >= -20 && p.Modifier <= 30 &&
-		p.Die >= 1 && p.Die <= 20 && p.DC >= 1 && p.DC <= 30 && p.Die+p.Modifier < p.DC &&
-		strings.HasPrefix(p.Source, trustedSourcePrefix) && p.Creator != ""
-}
-
-// DecodePendingCountercharm strictly reads a bounded trusted trigger.
-func DecodePendingCountercharm(stats []byte) (*PendingCountercharm, error) {
-	var envelope map[string]json.RawMessage
-	if len(stats) == 0 || json.Unmarshal(stats, &envelope) != nil || len(envelope[CountercharmKey]) == 0 || string(envelope[CountercharmKey]) == "null" {
-		return nil, nil
-	}
-	decoder := json.NewDecoder(bytes.NewReader(envelope[CountercharmKey]))
-	decoder.DisallowUnknownFields()
-	var pending PendingCountercharm
-	if decoder.Decode(&pending) != nil || !pending.valid() {
-		return nil, fmt.Errorf("unsupported Countercharm trigger")
-	}
-	return &pending, nil
+// CanCountercharm reports a character with the feature.
+func CanCountercharm(sheet *CharacterSheet) bool {
+	return sheet != nil && slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool { return c.ID == FeatureCountercharm && c.Playable })
 }
 
 // CountercharmTrigger is one failed save a trusted effect resolver offers.
@@ -85,6 +45,9 @@ type CountercharmTrigger struct {
 	// Lucky says the creature is a Halfling character whose Luck this save has
 	// not used yet.
 	Lucky bool
+	// Hindered says that something gives the save Disadvantage, which cancels the
+	// Advantage: one new d20 is rolled.
+	Hindered bool
 }
 
 // CountercharmReceipt is the player-safe record. It does not state the DC.
@@ -92,7 +55,8 @@ type CountercharmReceipt struct {
 	RulesVersion string `json:"rules_version"`
 	Creature     string `json:"creature"`
 	Condition    string `json:"condition"`
-	// Dice are the two fresh d20s; Die is the higher, which counts.
+	// Dice are the two fresh d20s, or one when Disadvantage cancels the Advantage;
+	// Die is the higher, which counts.
 	Dice []int `json:"dice"`
 	Die  int   `json:"die"`
 	// Luck records the 1 a Halfling's Luck rerolled; Dice hold the new face.
@@ -107,13 +71,9 @@ type CountercharmReceipt struct {
 // ResolveCountercharm rolls the replacement save with Advantage. The caller
 // applies Success to the effect that asked for the save.
 func ResolveCountercharm(sheet *CharacterSheet, t CountercharmTrigger, dice Dice) (*CountercharmReceipt, error) {
-	// Countercharm is a Bard class feature, not a property of the legacy
-	// isolated Bard fixture. The trusted caller has already projected the
-	// character, so the playable capability is the entitlement boundary.
-	has := sheet != nil && slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool { return c.ID == FeatureCountercharm && c.Playable })
 	condition := strings.ToLower(t.Condition)
 	switch {
-	case !has:
+	case !CanCountercharm(sheet):
 		return nil, fmt.Errorf("Countercharm needs a Bard of level 7")
 	case !t.Failed:
 		return nil, fmt.Errorf("Countercharm answers a failed saving throw")
@@ -129,7 +89,11 @@ func ResolveCountercharm(sheet *CharacterSheet, t CountercharmTrigger, dice Dice
 		return nil, fmt.Errorf("dice required")
 	}
 	r := &CountercharmReceipt{RulesVersion: "srd-5.2.1", Creature: t.Creature, Condition: condition, SourceIDs: []string{countercharmSource, prefix + "d20-tests/advantage-disadvantage", prefix + "rules-glossary/" + condition}}
-	faces, luck, err := rollD20s(2, roller{lucky: t.Lucky, creature: t.Creature}, dice)
+	count := 2
+	if t.Hindered {
+		count = 1
+	}
+	faces, luck, err := rollD20s(count, roller{lucky: t.Lucky, creature: t.Creature}, dice)
 	if err != nil {
 		return nil, err
 	}

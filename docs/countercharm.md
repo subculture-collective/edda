@@ -6,26 +6,56 @@ Charmed or Frightened. The creature rerolls with Advantage and keeps the
 higher of two new d20s. The Bard keeps all Bardic Inspiration uses. These
 rules are adapted from SRD 5.2.1 PDF p. 33. See [attribution](srd-5.2.1-conformance.md).
 
-In Edda's isolated fixture, the server records the failed save in
-`srd521_countercharm` on the Bard. The record identifies the active encounter,
-the target, the original die and modifier, the DC, the effect and its creator.
-The web action and terminal command request the pending save without naming
-any of those facts. They cannot create a trigger.
+## In a fight
 
-Select Countercharm in the character action menu or enter `/countercharm`.
-Review the creature and effect, then confirm or cancel. The terminal uses
-`/confirm-saving-throw` and `/cancel-saving-throw`. Only confirmation rolls
-the dice. The public receipt shows the creature, condition, both new dice,
-the kept die, the total and the outcome. It omits the private trigger and DC.
+When a creature's effect asks the Bard for such a save and the save fails, the
+effect waits before it takes hold, and the creature's turn waits with it. The
+narrative says what waits. The Bard answers or declines; nothing else can be done
+first.
 
-Edda rechecks the active Bard, the Reaction, the original failure, target
-membership and distance before rolling. The Bard is at distance zero from
-themselves. For another creature Edda uses the saved encounter distance.
-Missing distance or an undisclosed target makes the reaction unavailable.
-The feature has no sight or hearing requirement.
+- **Answer.** The Reaction is spent and the save is rolled again, with the same
+  modifier and DC. The new result counts, whatever it is: a success does what a
+  success against that effect does, and a failure applies the condition.
+- **Decline.** Nothing is spent and no die is rolled. The first save stands.
 
-A failed reroll sends the original effect to the shared condition rules,
-including any immunity. The game saves the resulting encounter, spends the
-Reaction and consumes the trigger in the same transaction. Reconnecting
-returns the saved receipt. This fixture handles a declared failure on the
-Bard's active turn. It provides no general trigger for unrelated saves.
+Then the creature's turn goes on where it stopped.
+
+Two effects wait for it: the Mummy's [Dreadful Glare](mummy-glare.md) and the
+Quasit's Scare. The GM's own Quasit uses Scare only when its ruling gives it that
+tactic, so in a story it is the Mummy that brings Countercharm up.
+
+It is not offered when:
+
+- the Bard's Reaction is spent, or the Bard is Incapacitated;
+- the Bard is a cloud of mist, or a cloud under Wind Walk;
+- the Bard is immune to the condition, so there is nothing to prevent;
+- the save failed by itself, without a roll.
+
+If something gives the save Disadvantage, it cancels Countercharm's Advantage and one
+new d20 is rolled.
+
+## Controls
+
+- **Web.** The combat view shows the failed save with the buttons Preview
+  Countercharm and Preview decline. The character action menu lists both too.
+- **Terminal.** `/fight countercharm` or `/fight decline`, then `/confirm-fight` or
+  `/cancel-fight`.
+
+The receipt shows the condition, both new dice, the kept die, the total and the
+outcome.
+
+## Not covered
+
+- Only the Bard's own saves wait. No foe asks an ally for such a save yet.
+- Heart Sight and the Sprite's bow don't wait. Heart Sight charms nobody, and the
+  bow charms without a save.
+- Spells that foes cast charm or frighten nobody yet.
+
+## Code and tests
+
+`srd521.ResolveCountercharm` holds the rule. `internal/engine/countercharm.go` holds
+an effect back and settles it, `combat.CharmTrigger` is what waits, and
+`internal/game/countercharm.go` writes the preview. Tests:
+`internal/rules/srd521/countercharm_test.go`,
+`internal/handlers/countercharm_integration_test.go` and
+`frontend/tests/browser/countercharm.spec.ts`.

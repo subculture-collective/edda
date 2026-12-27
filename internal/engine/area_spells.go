@@ -39,7 +39,8 @@ type areaSaver struct {
 	Character bool
 	Save      srd521.AreaSave
 	Defense   *game.SpellDefense
-	// Notes name what gave the save Advantage: Magic Resistance or Holy Ward.
+	// Notes name what gave the save Advantage, such as Magic Resistance, or say what
+	// else changed it.
 	Notes []string
 	// sheet and ability are the character's sheet and the save's ability.
 	sheet   *srd521.CharacterSheet
@@ -136,6 +137,10 @@ func saverForFacts(ctx context.Context, tx pgx.Tx, campaignID, caster, id uuid.U
 			s.Save.Modifier = *facts.Defense.Intelligence
 		default:
 			return nil, ErrActionRefresh
+		}
+		if aura := encounter.AuraOn(id); aura != nil {
+			s.Save.Modifier += aura.Bonus
+			s.Notes = append(s.Notes, fmt.Sprintf("Aura of Protection adds %d", aura.Bonus))
 		}
 		if actor != nil {
 			// A pending Staggering Blow gives this save Disadvantage and is

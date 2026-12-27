@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
@@ -215,6 +216,15 @@ func riderNote(attack *srd521.AttackReceipt, target string) string {
 	return saveRiderNote(attack.SaveRider, target)
 }
 
+// saveNote words one of a saver's notes as a sentence: a name is what gave the save
+// Advantage, and any other note says what it did.
+func saveNote(note string) string {
+	if strings.Contains(note, " gives ") || strings.Contains(note, " adds ") {
+		return " " + note + "."
+	}
+	return " Advantage from " + note + "."
+}
+
 // saveRiderNote words one rider on target.
 func saveRiderNote(r *srd521.FoeSaveRider, target string) string {
 	if r == nil {
@@ -235,7 +245,7 @@ func saveRiderNote(r *srd521.FoeSaveRider, target string) string {
 	}
 	note := fmt.Sprintf(" %s %s a %s saving throw (d20 %d = %d against DC %d).", target, word, r.Ability, r.Roll.Die, r.Roll.Total, r.DC)
 	for _, from := range r.AdvantageFrom {
-		note += " Advantage from " + from + "."
+		note += saveNote(from)
 	}
 	if r.Outcome == "failure" {
 		note += fmt.Sprintf(" %s has the %s condition until the end of its next turn.", target, r.Condition)

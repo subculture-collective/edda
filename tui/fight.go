@@ -16,7 +16,7 @@ import (
 
 const fightUsage = "Use /fight to list creatures, or /fight TARGET-ID [WEAPON-ID] to roll Initiative.\n" +
 	"On your turn: /fight approach, retreat, move, dash, dodge, disengage, hide or end-turn. When a charm or a suggestion holds everyone left, or they are objects: /fight stop.\n" +
-	"When a creature gives you a reaction: /fight react [WEAPON-ID], shield SLOT, counterspell SLOT, rebuke [SLOT], deflect, uncanny-dodge, cutting-words attack|damage, hunters-defense, stones-endurance or storms-thunder; /fight decline turns it down. To cast from a Spell Scroll, give scroll:ITEM-ID in place of SLOT.\n" +
+	"When a creature gives you a reaction: /fight react [WEAPON-ID], shield SLOT, counterspell SLOT, rebuke [SLOT], deflect, uncanny-dodge, cutting-words attack|damage, countercharm, hunters-defense, stones-endurance or storms-thunder; /fight decline turns it down. To cast from a Spell Scroll, give scroll:ITEM-ID in place of SLOT.\n" +
 	"Dragonborn: /fight breath cone|line, or wings [dismiss]. Orc: /fight rush. Goliath: /fight boon [TARGET-ID] after a hit, jaunt, or large-form [end].\n" +
 	"Undead you raised: /fight animate-dead attack|dodge or create-undead attack|dodge commands them with a Bonus Action, and finger-of-death attack|dodge orders Zombies with no action. Objects you animated: /fight animate-objects attack|dodge. A giant insect: /fight giant-insect attack|dodge, and a Draconic Spirit: /fight summon-dragon attack|dodge, both with no action. An object that True Polymorph made a creature: /fight true-polymorph attack|dodge, with no action. Your servants: /fight planar-ally attack|dodge, planar-binding attack|dodge and simulacrum attack|dodge, also with no action.\n" +
 	"In Gaseous Form, in a fight or not: /fight mist end. In the shape that Animal Shapes gave you: /fight shape end.\n" +
@@ -34,6 +34,7 @@ var fightMoves = map[string]game.ActionIntent{
 	"uncanny-dodge":        {Kind: combat.EncounterUncannyDodge},
 	"cutting-words attack": {Kind: combat.EncounterCuttingWords, EntryID: "attack"},
 	"cutting-words damage": {Kind: combat.EncounterCuttingWords, EntryID: "damage"},
+	"countercharm":         {Kind: srd521.CountercharmAction},
 	"hunters-defense":      {Kind: combat.EncounterHuntersDefense},
 	// An Infernal Tiefling casts Hellish Rebuke once without a slot.
 	"rebuke":           {Kind: combat.EncounterHellishRebuke, EntryID: srd521.CohortSpecies, SlotLevel: 1},

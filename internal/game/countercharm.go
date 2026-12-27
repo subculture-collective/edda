@@ -1,93 +1,44 @@
 package game
 
 import (
-	"context"
-	"crypto/sha256"
-	"encoding/json"
 	"fmt"
-	"slices"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
-	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
-	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
-	"github.com/google/uuid"
 )
 
-// prepareCountercharm exposes only a bounded, server-declared failed-save
-// trigger. The declaration is intentionally fixture-only: arbitrary clients
-// cannot name an effect, target, DC, modifier or distance.
-func prepareCountercharm(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent) (*StoredAction, error) {
-	p, err := PrepareCharacterAction(ctx, campaign, pc, ActionIntent{ActorID: intent.ActorID, Kind: srd521.AbilityCheck, Ability: "charisma"})
-	if err != nil {
-		return nil, err
+// applyCountercharm previews the Bard's decision on an effect that waits for it: roll the
+// failed save again with Advantage, or let the effect have its way. Nothing is rolled or
+// spent by the preview.
+func applyCountercharm(result *StoredAction, encounter *combat.Encounter, intent ActionIntent) {
+	p := result.Preview
+	p.Available, p.Modifier = false, nil
+	p.Targets, p.Costs = []ActionTarget{}, []ActionCost{}
+	p.CostStatus = "encounter"
+	foe, trigger := encounter.Striker(), encounter.Reaction.Pending.Charm
+	switch {
+	case intent.Kind != srd521.CountercharmAction && intent.Kind != combat.EncounterDecline:
+		p.Reason = "Choose or decline the pending reaction before continuing."
+		return
+	case intent.EntryID != "" || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || foe == nil:
+		p.Reason = "This reaction trigger is unavailable."
+		return
 	}
-	result := &StoredAction{Preview: p}
-	p.Intent, p.Available, p.Modifier, p.Targets = intent, false, nil, []ActionTarget{}
-	p.Reason = "No Countercharm trigger waits for your Reaction."
-	if pc.UserID == uuid.Nil || pc.UserID != campaign.CreatedBy || intent.EntryID != "" || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
-		return result, nil
-	}
-	pending, err := srd521.DecodePendingCountercharm(pc.Stats)
-	if err != nil || pending == nil {
-		if err != nil {
-			p.Reason = err.Error()
+	p.SourceIDs = []string{"srd-5.2.1:content/bard/countercharm", "srd-5.2.1:content/combat/reactions", "srd-5.2.1:content/d20-tests/advantage-disadvantage", "srd-5.2.1:content/rules-glossary/" + trigger.Condition}
+	waiting := fmt.Sprintf("You failed the saving throw against %s's %s (total %d), which gives you the %s condition.", foe.Name, trigger.Effect, trigger.Save.Total, titled(trigger.Condition))
+	if intent.Kind == combat.EncounterDecline {
+		p.Options = []string{waiting + " Declining spends nothing: the effect takes hold, and the creature's turn resumes."}
+	} else {
+		if !encounter.Reaction.Available {
+			p.Reason = "Your Reaction is spent."
+			return
 		}
-		return result, nil
-	}
-	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-	if err != nil || !slices.ContainsFunc(sheet.Capabilities, func(c srd521.Capability) bool { return c.ID == srd521.FeatureCountercharm && c.Playable }) {
-		return result, nil
-	}
-	encounter, err := ReadEncounter(ctx, database, campaign.ID)
-	if err != nil {
-		return nil, err
-	}
-	trigger, _, ok := CountercharmSave(encounter, pc.ID, pending)
-	if !ok {
-		return result, nil
-	}
-	encoded, err := json.Marshal([]any{p.ExpectedRevision, pending, encounter})
-	if err != nil {
-		return nil, err
-	}
-	p.ExpectedRevision = fmt.Sprintf("countercharm-v1:%x", sha256.Sum256(encoded))
-	p.Options = []string{fmt.Sprintf("%s failed a %s saving throw against an effect that applies %s. Spend your Reaction to reroll it with Advantage (two fresh d20s; keep the higher).", trigger.Creature, pending.Ability, pending.Condition)}
-	p.SourceIDs = []string{"srd-5.2.1:content/bard/countercharm", "srd-5.2.1:content/d20-tests/advantage-disadvantage", "srd-5.2.1:content/rules-glossary/" + pending.Condition}
-	p.Costs, p.CostStatus, p.Available, p.Reason = []ActionCost{{ResourceID: "reaction", Amount: 1}}, "once", true, ""
-	result.Encounter = encounter
-	return result, nil
-}
-
-// CountercharmSave binds a failed save to the current encounter. Preparation
-// and confirmation use the same actor, range and Reaction checks. The source
-// and its creator stay private even when the replacement save fails.
-func CountercharmSave(encounter *combat.Encounter, bard uuid.UUID, pending *srd521.PendingCountercharm) (srd521.CountercharmTrigger, uuid.UUID, bool) {
-	var trigger srd521.CountercharmTrigger
-	if pending == nil || encounter == nil || encounter.Status != "active" || encounter.ID.String() != pending.EncounterID || encounter.Reaction == nil || !encounter.Reaction.Available || encounter.Reaction.Pending != nil || encounter.Active().ID != bard || encounter.Active().IsIncapacitated() {
-		return trigger, uuid.Nil, false
-	}
-	creator, err := uuid.Parse(pending.Creator)
-	if err != nil || creator == uuid.Nil {
-		return trigger, uuid.Nil, false
-	}
-	id, err := uuid.Parse(pending.TargetID)
-	if err != nil || id == uuid.Nil {
-		return trigger, uuid.Nil, false
-	}
-	i := slices.IndexFunc(encounter.Actors, func(a combat.EncounterActor) bool { return a.ID == id })
-	if i < 0 {
-		return trigger, uuid.Nil, false
-	}
-	target := encounter.Actors[i]
-	distance := 0
-	if id != bard {
-		distance = encounter.DistanceTo(id)
-		if target.Hidden != nil || distance < 0 || distance > srd521.CountercharmRangeFeet {
-			return trigger, uuid.Nil, false
+		p.Costs = []ActionCost{{ResourceID: "reaction", Amount: 1}}
+		how := "with Advantage: two new d20s, and the higher one counts."
+		if trigger.Hindered {
+			how = "on one new d20: Countercharm's Advantage and your Disadvantage cancel out."
 		}
+		p.Options = []string{waiting + " Spend your Reaction to roll that save again " + how}
 	}
-	trigger = srd521.CountercharmTrigger{Creature: target.Name, DistanceFeet: distance, Condition: pending.Condition,
-		Failed: pending.Die+pending.Modifier < pending.DC, Modifier: pending.Modifier, DC: pending.DC, ReactionAvailable: true}
-	return trigger, id, true
+	p.Available, p.Reason = true, ""
 }

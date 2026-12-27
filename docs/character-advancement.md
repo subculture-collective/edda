@@ -252,7 +252,7 @@ Use the [Bard spell choices](bard-features.md) to replace at most one
 cantrip, one prepared spell and one previously selected discovery per level.
 [Feats](feat-selection.md#feats-on-a-class-record) are chosen on the sheet after
 the level. [Countercharm](countercharm.md)
-requires its own saved failed save.
+comes up in a fight, when the Bard fails a save that it answers.
 
 Entering Bard as a later class requires one new skill, one instrument and
 the Bard level 1 spell selections. The character gains Light armor training

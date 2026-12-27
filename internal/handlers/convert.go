@@ -595,7 +595,7 @@ func engineResolutionEventsToAPI(applied []engine.AppliedToolCall) []api.Resolut
 			var result struct {
 				Receipt *srd521.CountercharmReceipt `json:"receipt"`
 			}
-			if json.Unmarshal(call.Result, &result) == nil && result.Receipt != nil && result.Receipt.RulesVersion == "srd-5.2.1" && len(result.Receipt.Dice) == 2 {
+			if json.Unmarshal(call.Result, &result) == nil && result.Receipt != nil && result.Receipt.RulesVersion == "srd-5.2.1" && len(result.Receipt.Dice) >= 1 {
 				outcome := "failure"
 				if result.Receipt.Success {
 					outcome = "success"

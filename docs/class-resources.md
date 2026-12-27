@@ -248,7 +248,7 @@ Sorcerer](wizard-and-sorcerer.md).
   trusted condition adapter. Casting, Beast Spells, Elemental Fury, Wild
   Companion and the Circle of the Land are in [Druid
   features](druid-features.md).
-- Countercharm's trigger and Peerless Skill. A Bard's, Cleric's and Druid's casting are in [Bard features](bard-features.md), [Cleric features](cleric-features.md) and [Druid features](druid-features.md).
+- Peerless Skill. [Countercharm](countercharm.md) has its own page. A Bard's, Cleric's and Druid's casting are in [Bard features](bard-features.md), [Cleric features](cleric-features.md) and [Druid features](druid-features.md).
 - Divine Strike (#570), skipped: it needs a Cleric weapon attack, and no fixture
   can make one.
 - Tactical Mind (#738), the other Fighter features, and Heroic Inspiration for

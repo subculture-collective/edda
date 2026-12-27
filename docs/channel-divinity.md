@@ -114,7 +114,8 @@ immune to the Charmed condition, as Aura of Courage is to Frightened. A Charmed
 instance it already holds has no effect while the aura is active and is not
 deleted, so it applies again from its own source when the aura goes inactive
 (`srd521.DevotionImmune`, `SuppressCharmed`, the encounter actor's `devotion`).
-A new Charmed instance is refused. A Paladin of level 6, with no oath or with
+A new Charmed instance is refused. Both cover the Paladin's allies in the aura as well
+([Aura of Protection](paladin-features.md#aura-of-protection-870)). A Paladin of level 6, with no oath or with
 another oath gets nothing.
 
 ## Holy Nimbus (#881, #882, #883)

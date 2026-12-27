@@ -189,6 +189,36 @@ func ApplyConditionInstance(ctx context.Context, tx pgx.Tx, campaignID, creature
 	if err != nil {
 		return nil, err
 	}
+	immunities, err := conditionImmunities(ctx, tx, campaignID, creatureID, encounter, instance, actor, player, before)
+	if err != nil {
+		return nil, err
+	}
+	receipt, events, err := srd521.ResolveInstanceApply(before, instance, immunities)
+	if err != nil || !receipt.Applied {
+		return receipt, err
+	}
+	// Concentration is tracked for characters only.
+	if player && len(events) > 0 {
+		if receipt.Concentration, err = ApplyConcentrationEvents(ctx, tx, campaignID, creatureID, hp, events, dice); err != nil {
+			return nil, err
+		}
+	}
+	if player && receipt.After.IsIncapacitated() && !before.IsIncapacitated() {
+		if _, err := endDraconicFlight(ctx, tx, campaignID, creatureID); err != nil {
+			return nil, err
+		}
+	}
+	if actor != nil {
+		actor.Conditions = receipt.After
+		encounter.EndGrapples()
+		return receipt, nil
+	}
+	return receipt, saveConditions(ctx, tx, campaignID, creatureID, receipt.After)
+}
+
+// conditionImmunities lists what makes a creature immune to the condition of an instance
+// now, as conditionHolder read the creature.
+func conditionImmunities(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.UUID, encounter *combat.Encounter, instance srd521.ConditionInstance, actor *combat.EncounterActor, player bool, before srd521.Conditions) ([]string, error) {
 	var immunities []string
 	if !player {
 		facts, _ := encounter.FactsOf(creatureID)
@@ -245,6 +275,10 @@ func ApplyConditionInstance(ctx context.Context, tx pgx.Tx, campaignID, creature
 	if player && instance.Condition == srd521.ConditionCharmed && actor != nil && actor.Devotion && !before.IsIncapacitated() {
 		immunities = append(immunities, srd521.ConditionCharmed)
 	}
+	// Both auras cover the Paladin's allies too.
+	if encounter.AuraWards(creatureID, instance.Condition) {
+		immunities = append(immunities, instance.Condition)
+	}
 	// Nature's Ward: a Circle of the Land Druid of level 10 or more is immune
 	// to Poisoned.
 	if player && instance.Condition == srd521.ConditionPoisoned && actor != nil && actor.PoisonImmune {
@@ -282,27 +316,7 @@ func ApplyConditionInstance(ctx context.Context, tx pgx.Tx, campaignID, creature
 			immunities = append(immunities, instance.Condition)
 		}
 	}
-	receipt, events, err := srd521.ResolveInstanceApply(before, instance, immunities)
-	if err != nil || !receipt.Applied {
-		return receipt, err
-	}
-	// Concentration is tracked for characters only.
-	if player && len(events) > 0 {
-		if receipt.Concentration, err = ApplyConcentrationEvents(ctx, tx, campaignID, creatureID, hp, events, dice); err != nil {
-			return nil, err
-		}
-	}
-	if player && receipt.After.IsIncapacitated() && !before.IsIncapacitated() {
-		if _, err := endDraconicFlight(ctx, tx, campaignID, creatureID); err != nil {
-			return nil, err
-		}
-	}
-	if actor != nil {
-		actor.Conditions = receipt.After
-		encounter.EndGrapples()
-		return receipt, nil
-	}
-	return receipt, saveConditions(ctx, tx, campaignID, creatureID, receipt.After)
+	return immunities, nil
 }
 
 // ExpireConditionInstance is the trusted adapter through which the source that

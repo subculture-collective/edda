@@ -100,6 +100,9 @@ player's attacks and gives no XP. Without a foe there is no fight to join.
   [with the character](gm-rulings.md#what-a-spell-asks-about-the-scene) or from the spell
   that summoned it. The note names only creatures the character has met. A Short Rest does
   nothing for them.
+- A Paladin's [Aura of Protection](paladin-features.md#aura-of-protection-870) adds to the
+  saves of allies within it, and Aura of Courage and Aura of Devotion keep them from being
+  Frightened and Charmed.
 - Spirit Guardians leaves allies unaffected.
 - Sneak Attack (#1104) uses the ally route: a hit without Disadvantage on a
   foe that a living ally, not Incapacitated, is within 5 feet of.
@@ -179,7 +182,4 @@ foes correctly:
 
 ## Next
 
-1. **Aura of Protection and Aura of Courage on allies** (#870, #872). A roster
-   foe's save rider is played against the player only ([foe roster](foe-roster.md)),
-   so nothing makes an ally save or become Frightened yet.
-2. Cover between NPCs, from a trusted ruling.
+1. Cover between NPCs, from a trusted ruling.
