@@ -778,9 +778,9 @@ reviews that declaration. No ruling can assert a Speed, immunity or flight.
 Use the separate owner **Special movement travel** control or
 `/travel special:fast|special:normal|special:slow` with the destination number.
 
-The qualified source is a paid, active Riding Horse Wild Shape on every
-enrolled traveller. The pinned form's 60-foot walking Speed comes from the
-actual Druid transformation, not a mounted ride, Dash, one movement
+The qualified source is a paid, active Wild Shape on every enrolled traveller, in a
+form that walks more than 30 feet and doesn't fly, such as the Riding Horse with
+its 60 feet. The Speed comes from the actual Druid transformation, not a mounted ride, Dash, one movement
 action or temporary assumed boost. Its source revision and the
 half-Druid-level duration must remain valid through the whole declared leg.
 Current Speed includes the actual Exhaustion reduction. Every enrolled

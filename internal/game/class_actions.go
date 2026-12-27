@@ -238,11 +238,6 @@ func ClassActions(sheet *srd521.CharacterSheet, held []HeldWeapon) []srd521.Clas
 	if active("wild-shape-active") {
 		add(combat.EncounterWildShape, srd521.WildShapeEndEntry, "Leave Wild Shape (Bonus Action)")
 	}
-	for _, c := range sheet.Capabilities {
-		if attack, ok := strings.CutPrefix(c.ID, "wild-shape-attack:"); ok {
-			add(combat.EncounterWildShape, "attack:"+attack, "Wild Shape attack: "+c.Label+" (Attack action)")
-		}
-	}
 	if has(srd521.FeatureWildResurgence) {
 		for _, level := range slots(true) {
 			slot(srd521.WildResurgenceUse, level, fmt.Sprintf("Wild Resurgence: expend a level %d slot, regain a Wild Shape use (none left; no action)", level))

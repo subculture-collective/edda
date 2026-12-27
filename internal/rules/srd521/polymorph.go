@@ -101,7 +101,12 @@ func (p *Polymorphed) SpellID() string { return cmp.Or(p.Spell, PolymorphSpell) 
 func (p *Polymorphed) Label() string { return shapeLabel(p.SpellID()) }
 
 // Source is that spell's source.
-func (p *Polymorphed) Source() string { return prefix + "spells/" + p.SpellID() }
+func (p *Polymorphed) Source() string {
+	if p.WildShaped() {
+		return wildShapeSource
+	}
+	return prefix + "spells/" + p.SpellID()
+}
 
 // Breaks reports a shape that ends once its Temporary Hit Points are gone.
 func (p *Polymorphed) Breaks() bool { return p.SpellID() == PolymorphSpell }
@@ -118,6 +123,8 @@ func shapeLabel(spell string) string {
 		return "Animal Shapes"
 	case TruePolymorphSpell:
 		return "True Polymorph"
+	case FeatureWildShape:
+		return "Wild Shape"
 	}
 	return "Polymorph"
 }
@@ -165,12 +172,23 @@ func (p *Polymorphed) Block(own Monster) (*FoeStatBlock, error) {
 	return &FoeStatBlock{Slug: f.Slug, Version: f.Revision, Kept: kept}, nil
 }
 
-// PolymorphShape is the creature a character has been turned into, or nil.
+// PolymorphShape is the creature a spell has turned a character into, or nil.
 func PolymorphShape(b *Build) *CreatureForm {
-	if b == nil || b.Polymorph == nil {
+	if b == nil {
 		return nil
 	}
-	f, err := b.Polymorph.Shape()
+	return b.Polymorph.creature()
+}
+
+// ShapeForm is the creature whose shape a character has at campaign second now, through a
+// spell or Wild Shape, or nil.
+func ShapeForm(b *Build, now int) *CreatureForm { return WornShape(b, now).creature() }
+
+func (p *Polymorphed) creature() *CreatureForm {
+	if p == nil {
+		return nil
+	}
+	f, err := p.Shape()
 	if err != nil {
 		return nil
 	}
@@ -181,7 +199,7 @@ func PolymorphShape(b *Build) *CreatureForm {
 // now, through Wild Shape or a spell such as Polymorph: its species' traits wait, and
 // it can't change what it wears.
 func Shifted(b *Build, now int) bool {
-	return b != nil && b.Polymorph != nil || ActiveWildShape(b, now) != nil
+	return WornShape(b, now) != nil
 }
 
 // GearAway reports a character whose gear has merged into its shape at campaign second
@@ -215,9 +233,6 @@ func applyPolymorph(sheet *CharacterSheet, stats []byte) error {
 	setAsideArmor(sheet)
 	setAsideSpecies(sheet)
 	sheet.Resistances = slices.DeleteFunc(sheet.Resistances, ResistanceSource.classFeature)
-	for _, t := range m.Resistances {
-		sheet.Resistances = append(sheet.Resistances, ResistanceSource{ID: "polymorph:" + t, DamageType: t, Name: m.Name + " Resistance", Origin: m.ID, Ends: "never"})
-	}
 	if p.Spell == ShapechangeSpell || p.Spell == AnimalShapesSpell {
 		var mind [3]int
 		for i, name := range mentalAbilities {
@@ -230,18 +245,9 @@ func applyPolymorph(sheet *CharacterSheet, stats []byte) error {
 	} else {
 		applyShapeStatistics(sheet, m, source)
 	}
-	sheet.Defenses["armor-class"] = derived(term(m.Name+" Armor Class", m.AC, source))
 	sheet.Defenses["initiative"] = derived(term(m.Name+" Initiative", m.Initiative.Modifier, source))
-	speed := derived(term(m.Name+" Speed", m.Speeds["walk"], source))
-	sheet.Speed = &speed
-	sheet.ClimbSpeed, sheet.SwimSpeed, sheet.FlySpeed = m.Speeds["climb"], m.Speeds["swim"], m.Speeds["fly"]
-	sheet.Size, sheet.species = m.Sizes[0], nil
-	sheet.Senses = nil
-	for _, name := range []string{"darkvision", BlindsightSense, TremorsenseSense, TruesightSense} {
-		if feet := m.Senses.Special[name]; feet > 0 {
-			sheet.Senses = append(sheet.Senses, SheetSense{ID: name, Label: strings.ToUpper(name[:1]) + name[1:], Feet: feet, Source: m.ID})
-		}
-	}
+	sheet.species, sheet.Senses = nil, nil
+	applyBody(sheet, m, source, "")
 	// No class feature, feat or trait of its own is left to use, except the
 	// Spellcasting feature under Shapechange.
 	own := sheet.Capabilities
@@ -254,21 +260,10 @@ func applyPolymorph(sheet *CharacterSheet, stats []byte) error {
 		}
 	}
 	keepSpells(sheet, p.Shapechanged())
-	for _, a := range f.Actions() {
-		sheet.Capabilities = append(sheet.Capabilities, Capability{FormAttackPrefix + a.ID, m.Name + ": " + a.Name, m.ID, true})
-	}
-	if f.NimbleEscape() {
-		sheet.Capabilities = append(sheet.Capabilities, Capability{FormAttackPrefix + FormNimbleEscape, m.Name + ": Nimble Escape", m.ID, true})
-	}
 	if p.Spell == AnimalShapesSpell {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{OwnShape, "Return to your own shape (Bonus Action)", p.Source(), true})
 	}
-	for _, t := range m.Traits {
-		sheet.Capabilities = append(sheet.Capabilities, Capability{"beast-form:" + strings.TrimPrefix(t.Key, "trait/"), t.Text, m.ID, false})
-	}
-	if left := f.unplayedShape(); len(left) > 0 {
-		sheet.Capabilities = append(sheet.Capabilities, Capability{"beast-form:retained", "Edda does not play this form's " + strings.Join(left, ", ") + ".", m.ID, false})
-	}
+	sheet.Capabilities = append(sheet.Capabilities, f.capabilities()...)
 	if p.Shapechanged() {
 		if err := applyWornItems(sheet, stats, true); err != nil {
 			return err
@@ -276,6 +271,42 @@ func applyPolymorph(sheet *CharacterSheet, stats []byte) error {
 		applyArmorPenalties(sheet, stats)
 	}
 	return nil
+}
+
+// applyBody gives the sheet a shape's Armor Class, Speeds, size, senses and Resistances.
+// note ends the names of the values that it replaces.
+func applyBody(sheet *CharacterSheet, m Monster, source, note string) {
+	sheet.Defenses["armor-class"] = derived(term(m.Name+" Armor Class"+note, m.AC, source))
+	speed := derived(term(m.Name+" Speed"+note, m.Speeds["walk"], source))
+	sheet.Speed = &speed
+	sheet.ClimbSpeed, sheet.SwimSpeed, sheet.FlySpeed = m.Speeds["climb"], m.Speeds["swim"], m.Speeds["fly"]
+	sheet.Size = m.Sizes[0]
+	for _, name := range []string{"darkvision", BlindsightSense, TremorsenseSense, TruesightSense} {
+		if feet := m.Senses.Special[name]; feet > 0 {
+			sheet.Senses = append(sheet.Senses, SheetSense{ID: name, Label: strings.ToUpper(name[:1]) + name[1:], Feet: feet, Source: m.ID})
+		}
+	}
+	for _, t := range m.Resistances {
+		sheet.Resistances = append(sheet.Resistances, ResistanceSource{ID: "polymorph:" + t, DamageType: t, Name: m.Name + " Resistance", Origin: m.ID, Ends: "never"})
+	}
+}
+
+// capabilities are what a character can do in this shape and what the shape has besides.
+func (f CreatureForm) capabilities() []Capability {
+	m, out := f.Monster, []Capability{}
+	for _, a := range f.Actions() {
+		out = append(out, Capability{FormAttackPrefix + a.ID, m.Name + ": " + a.Name, m.ID, true})
+	}
+	if f.NimbleEscape() {
+		out = append(out, Capability{FormAttackPrefix + FormNimbleEscape, m.Name + ": Nimble Escape", m.ID, true})
+	}
+	for _, t := range m.Traits {
+		out = append(out, Capability{"beast-form:" + strings.TrimPrefix(t.Key, "trait/"), t.Text, m.ID, false})
+	}
+	if left := f.unplayedShape(); len(left) > 0 {
+		out = append(out, Capability{"beast-form:retained", "Edda does not play this form's " + strings.Join(left, ", ") + ".", m.ID, false})
+	}
+	return out
 }
 
 // applyShapeStatistics replaces the sheet's abilities, saves, skills, Proficiency Bonus
@@ -410,11 +441,26 @@ func (r ResistanceSource) classFeature() bool {
 // the entries of the intent that takes one.
 const FormAttackPrefix = "form-attack:"
 
+// FormPrimalPrefix begins the option for a Druid's Primal Strike in a form attack's entry.
+// The damage type follows it.
+const FormPrimalPrefix = "primal-"
+
 // ParseFormAttack reads a form action's entry: the action's ID, optionally with
-// "+knock-out".
-func ParseFormAttack(entry string) (action string, knockOut, ok bool) {
-	action, option, found := strings.Cut(entry, "+")
-	return action, found, action != "" && (!found || option == KnockOutOption)
+// "+primal-<type>" for Primal Strike's damage type and with "+knock-out".
+func ParseFormAttack(entry string) (action, primal string, knockOut, ok bool) {
+	parts := strings.Split(entry, "+")
+	for _, option := range parts[1:] {
+		if option == KnockOutOption && !knockOut {
+			knockOut = true
+			continue
+		}
+		kind, found := strings.CutPrefix(option, FormPrimalPrefix)
+		if !found || primal != "" || !slices.Contains(PrimalStrikeTypes, kind) {
+			return "", "", false, false
+		}
+		primal = kind
+	}
+	return parts[0], primal, knockOut, parts[0] != ""
 }
 
 // polymorphChoices are the shapes a cast can give, the strongest first. The

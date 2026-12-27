@@ -8,7 +8,8 @@ import (
 	"github.com/google/uuid"
 )
 
-// Shape is the Beast that a live Polymorph made of an actor (srd521/polymorph.go).
+// Shape is the Beast that a live Polymorph made of an actor (srd521/polymorph.go), or
+// that a Druid is through Wild Shape.
 // A creature's facts are then the Beast's, and Own is what comes back with its own
 // shape. The player's come from its sheet, so nothing of its own is kept here.
 type Shape struct {
@@ -18,6 +19,8 @@ type Shape struct {
 	// Object says that True Polymorph made an object of the creature. It takes no part in
 	// the fight (Away) and has no Form.
 	Object bool `json:"object,omitempty"`
+	// Wild says that it is a Druid's own Wild Shape form, which keeps its class features.
+	Wild bool `json:"wild,omitempty"`
 }
 
 // IsObject reports a creature that is an object for now.
@@ -153,7 +156,7 @@ func (e *Encounter) Refit(sheet EncounterActor) {
 	a.AttacksPerAction, a.Elusive, a.Courage, a.Devotion, a.Aura = sheet.AttacksPerAction, sheet.Elusive, sheet.Courage, sheet.Devotion, sheet.Aura
 	a.PoisonImmune, a.Grappler, a.LargeForm, a.Size = sheet.PoisonImmune, sheet.Grappler, sheet.LargeForm, sheet.Size
 	e.changeSpeed(a.ID, func(a *EncounterActor) { a.Speed, a.WalkBeforeFlight = sheet.Speed, sheet.WalkBeforeFlight })
-	if a.Shape != nil {
+	if a.Shape != nil && !a.Shape.Wild {
 		e.EndRage("you became another creature")
 	}
 	if e.Active().ID == a.ID {

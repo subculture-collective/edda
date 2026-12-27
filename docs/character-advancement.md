@@ -410,14 +410,13 @@ spell/goodberry`.
 | `fury/potent-spellcasting` or `fury/primal-strike` | level 7 |
 | `cantrip/id` | whenever the Cantrips column increases (levels 4 and 10) |
 | `spell/id` | whenever the Prepared Spells column increases |
-| `form/id` | whenever the Druid may still learn a Wild Shape form Edda runs |
+| `form/id` | whenever the Druid may still learn a Wild Shape form |
 | `replace-cantrip/old/new` | optional, one per level |
 
 A complete row means the level's cantrips and prepared spells, the Circle of
 the Land from level 3 and Elemental Fury from level 7. Only spells the [spell
-cohort](spell-cohort.md) casts are offered. Edda runs three Wild Shape forms
-(wolf, riding horse and brown bear from level 8), so a Druid knows fewer than
-the table allows. The Circle's land is chosen on a Long Rest. Level 9 has no
+cohort](spell-cohort.md) casts are offered. The forms are every SRD Beast that the
+level's Challenge Rating allows, those that fly from level 8. The Circle's land is chosen on a Long Rest. Level 9 has no
 castable spell in the cohort, so it gives a slot and no new spell to prepare
 with it. The feats of levels 4, 8, 12, 16 and 19 are
 [chosen on the sheet](feat-selection.md#feats-on-a-class-record).

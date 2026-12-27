@@ -301,13 +301,13 @@ func TestIntegrationKnockOutOnOtherMeleeHits(t *testing.T) {
 		f.act(combat.EncounterStart, "", f.target, 18, 1)
 		f.act(combat.EncounterWildShape, "wolf", uuid.Nil)
 		f.setFoeHP(f.target, 3)
-		bite := game.ActionIntent{Kind: combat.EncounterWildShape, EntryID: "attack:bite+knock-out"}
+		bite := game.ActionIntent{Kind: combat.EncounterWildShape, EntryID: "form-attack:bite+knock-out"}
 		if p := f.previewIntent(bite); !p.Available || !strings.Contains(strings.Join(p.Options, " "), "Knock out:") || !slices.Contains(p.SourceIDs, srd521.KnockOutSource) {
 			t.Fatalf("preview: %+v", p)
 		}
-		f.refused(game.ActionIntent{Kind: combat.EncounterWildShape, EntryID: "attack:bite+knock-out+knock-out"}, "form's actions")
+		f.refused(game.ActionIntent{Kind: combat.EncounterWildShape, EntryID: "form-attack:bite+knock-out+knock-out"}, "form's actions")
 		result := f.act(bite.Kind, bite.EntryID, f.target, 15, 4)
-		if r := receiptAs[srd521.WildShapeAttackReceipt](t, result); len(r.Attacks) != 1 || r.Attacks[0].KnockOut == nil || !strings.Contains(result.Narrative, "Unconscious instead of dying") || f.encounter().Status != "completed" {
+		if r := receiptAs[srd521.FormActionReceipt](t, result); len(r.Attacks) != 1 || r.Attacks[0].KnockOut == nil || !strings.Contains(result.Narrative, "Unconscious instead of dying") || f.encounter().Status != "completed" {
 			t.Fatalf("bite: %+v %s", r, result.Narrative)
 		}
 		f.asleep(f.target, srd521.KnockOutResting)
@@ -321,8 +321,8 @@ func TestIntegrationKnockOutOnOtherMeleeHits(t *testing.T) {
 		f.act(combat.EncounterWildShape, "brown-bear", uuid.Nil)
 		f.setFoeHP(f.target, 3)
 		// The bite knocks the creature out, so the claw is not made.
-		result := f.act(combat.EncounterWildShape, "attack:multiattack+knock-out", f.target, 15, 4)
-		if r := receiptAs[srd521.WildShapeAttackReceipt](t, result); len(r.Attacks) != 1 || r.Attacks[0].KnockOut == nil || !strings.Contains(result.Narrative, "remaining attacks are not made") {
+		result := f.act(combat.EncounterWildShape, "form-attack:multiattack+knock-out", f.target, 15, 4)
+		if r := receiptAs[srd521.FormActionReceipt](t, result); len(r.Attacks) != 1 || r.Attacks[0].KnockOut == nil || !strings.Contains(result.Narrative, "rest of its attacks are not made") {
 			t.Fatalf("multiattack: %+v %s", r, result.Narrative)
 		}
 		f.asleep(f.target, srd521.KnockOutResting)

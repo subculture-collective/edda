@@ -33,8 +33,8 @@ func reactionSpellReady(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid
 	if err := tx.QueryRow(ctx, `SELECT stats,level,hp,max_hp,experience FROM player_characters WHERE id=$1 AND campaign_id=$2`, actorID, campaignID).Scan(&pc.Stats, &pc.Level, &pc.HP, &pc.MaxHP, &pc.Experience); err != nil {
 		return false, err
 	}
-	if shape := game.CharacterShape(pc.Stats); pc.HP <= 0 || shape != nil && !shape.Shapechanged() {
-		return false, nil // a Beast can't cast
+	if pc.HP <= 0 {
+		return false, nil
 	}
 	if srd521.Quelled(pc.Stats) {
 		return false, nil // nor can anybody inside an Antimagic Field
@@ -43,8 +43,11 @@ func reactionSpellReady(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid
 	if err != nil {
 		return false, err
 	}
+	if !game.CastsInShape(pc.Stats, pc.Level, spell, now) {
+		return false, nil // a Beast can't cast
+	}
 	if mist, err := game.GaseousFormOn(ctx, tx, campaignID, actorID, now); err != nil || mist != nil {
-		return false, err // a cloud of mist can't cast
+		return false, err // nor can a cloud of mist
 	}
 	if srd521.WindWalkOn(pc.Stats, now).IsCloud(now) {
 		return false, nil // nor can a wisp of cloud

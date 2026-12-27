@@ -37,8 +37,7 @@ before species were open has no such record and is a Human.
   Resistances, save Advantages or active traits, because the Beast's statistics
   replace them. They return when the form ends. The added Hit Points and the
   species spells are not taken away, and an Elf's Long Rest still takes 4 hours,
-  because the Druid can leave the form before it rests. Edda still lets the Druid
-  see with the species' Darkvision, not with the Beast's.
+  because the Druid can leave the form before it rests.
 
 ## Species spells
 

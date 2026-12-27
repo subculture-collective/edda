@@ -68,6 +68,23 @@ func CharacterShape(stats []byte) *srd521.Polymorphed {
 	return stored.Build.Shape
 }
 
+// WornShape is the shape a character has at campaign second now that isn't its own: the
+// one a spell gave it, or a Druid's Wild Shape form.
+func WornShape(stats []byte, now int) *srd521.Polymorphed {
+	var stored struct {
+		Build *srd521.Build `json:"srd521"`
+	}
+	_ = json.Unmarshal(stats, &stored)
+	return srd521.WornShape(stored.Build, now)
+}
+
+// CastsInShape reports a character who can cast spell at campaign second now in whatever
+// shape it has: its own, Shapechange's, or a Wild Shape form with Beast Spells.
+func CastsInShape(stats []byte, level int, spell string, now int) bool {
+	shape := WornShape(stats, now)
+	return shape == nil || shape.Shapechanged() || shape.WildShaped() && srd521.BeastSpellsReason(level, spell) == ""
+}
+
 // Shifted is a creature in the shape that Polymorph or another shape spell gives it.
 type Shifted struct {
 	ID   uuid.UUID
@@ -232,8 +249,8 @@ func polymorphTargets(ctx context.Context, db statedb.DBTX, c domain.Campaign, p
 // InBeastShape reports a character whom Polymorph has turned into a Beast.
 func InBeastShape(stats []byte) bool { return CharacterShape(stats) != nil }
 
-// isFormAttack reports an intent that takes an action of the Beast's shape a
-// Polymorph gave the character: on its turn, or as an Opportunity Attack.
+// isFormAttack reports an intent that takes an action of the shape a character has,
+// through a spell or Wild Shape: on its turn, or as an Opportunity Attack.
 func isFormAttack(intent ActionIntent) bool {
 	return (intent.Kind == combat.EncounterWildShape || intent.Kind == combat.EncounterReact) && strings.HasPrefix(intent.EntryID, srd521.FormAttackPrefix)
 }
@@ -305,41 +322,43 @@ func shapeReason(pc domain.PlayerCharacter, intent ActionIntent) string {
 	return ""
 }
 
-// formAttacks are the attacks one action of the character's Beast shape makes.
-func formAttacks(stats []byte, entry string) (srd521.CreatureForm, srd521.FormAction, bool, error) {
-	form, err := CharacterShape(stats).Shape()
-	if err != nil {
-		return form, srd521.FormAction{}, false, fmt.Errorf("You are not in a Beast's shape.")
-	}
-	id, knockOut, ok := srd521.ParseFormAttack(strings.TrimPrefix(entry, srd521.FormAttackPrefix))
-	if !ok {
-		return form, srd521.FormAction{}, false, fmt.Errorf("Choose one of your form's actions.")
-	}
-	action, err := form.Action(id)
-	return form, action, knockOut, err
+// FormStrike is an action of the shape a character has, and what its player chose for it.
+type FormStrike struct {
+	Shape *srd521.Polymorphed
+	Form  srd521.CreatureForm
+	// Action has the attacks it makes, in order.
+	Action srd521.FormAction
+	// Primal is the damage type of a Druid's Primal Strike, or "".
+	Primal   string
+	KnockOut bool
 }
 
-// formReaction is the one attack a form's Opportunity Attack makes.
-func formReaction(stats []byte, entry string) (srd521.CreatureForm, srd521.FormAction, bool, error) {
-	form, err := CharacterShape(stats).Shape()
+// FormAttack reads what a form attack's intent makes at campaign second now: an action of
+// the form on its turn, or the one melee attack of its Opportunity Attack.
+func FormAttack(stats []byte, now int, intent ActionIntent) (*FormStrike, error) {
+	shape := WornShape(stats, now)
+	form, err := shape.Shape()
 	if err != nil {
-		return form, srd521.FormAction{}, false, fmt.Errorf("You are not in a Beast's shape.")
+		return nil, fmt.Errorf("You are not in a Beast's shape.")
 	}
-	id, knockOut, ok := srd521.ParseFormAttack(strings.TrimPrefix(entry, srd521.FormAttackPrefix))
-	part, err := form.Part(id)
-	if !ok || err != nil || part.Attack == nil {
-		return form, srd521.FormAction{}, false, fmt.Errorf("Choose one of your form's melee attacks.")
-	}
-	return form, srd521.FormAction{ID: id, Name: part.Name, Attacks: []string{id}}, knockOut, nil
-}
-
-// FormAttack reads what a form attack's intent makes: the form, the action with its
-// attacks in order, and whether it means to knock out.
-func FormAttack(stats []byte, intent ActionIntent) (srd521.CreatureForm, srd521.FormAction, bool, error) {
+	id, primal, knockOut, ok := srd521.ParseFormAttack(strings.TrimPrefix(intent.EntryID, srd521.FormAttackPrefix))
+	s := &FormStrike{Shape: shape, Form: form, Primal: primal, KnockOut: knockOut}
 	if intent.Kind == combat.EncounterReact {
-		return formReaction(stats, intent.EntryID)
+		part, err := form.Part(id)
+		if !ok || err != nil || part.Attack == nil {
+			return nil, fmt.Errorf("Choose one of your form's melee attacks.")
+		}
+		if primal != "" {
+			return nil, fmt.Errorf("Primal Strike adds to a hit on your own turn, not to a Reaction.")
+		}
+		s.Action = srd521.FormAction{ID: id, Name: part.Name, Attacks: []string{id}}
+		return s, nil
 	}
-	return formAttacks(stats, intent.EntryID)
+	if !ok {
+		return nil, fmt.Errorf("Choose one of your form's actions.")
+	}
+	s.Action, err = form.Action(id)
+	return s, err
 }
 
 // IsFormAttack is isFormAttack for the engine.
@@ -347,23 +366,23 @@ func IsFormAttack(intent ActionIntent) bool { return isFormAttack(intent) }
 
 // NimbleEscape reports a Disengage or Hide that a Beast's shape takes as a Bonus
 // Action.
-func NimbleEscape(stats []byte, intent ActionIntent) bool {
-	form, err := CharacterShape(stats).Shape()
+func NimbleEscape(stats []byte, now int, intent ActionIntent) bool {
+	form, err := WornShape(stats, now).Shape()
 	return err == nil && form.NimbleEscape() && intent.EntryID == combat.CunningActionEntry && (intent.Kind == combat.EncounterDisengage || intent.Kind == combat.EncounterHide)
 }
 
 // CunningName is the feature that lets the character Disengage or Hide with a Bonus
 // Action: a Beast's Nimble Escape or the Rogue's Cunning Action.
-func CunningName(stats []byte, intent ActionIntent) string {
-	if NimbleEscape(stats, intent) {
+func CunningName(stats []byte, now int, intent ActionIntent) string {
+	if NimbleEscape(stats, now, intent) {
 		return "Nimble Escape"
 	}
 	return "Cunning Action"
 }
 
-// prepareFormAttack previews an action of the Beast's shape a Polymorph gave the
-// player, on its turn. Each part has the stat block's own attack bonus and damage.
-func prepareFormAttack(pc domain.PlayerCharacter, intent ActionIntent, encounter *combat.Encounter, p *ActionPreview) {
+// prepareFormAttack previews an action of the shape the player has, on its turn. Each part
+// has the stat block's own attack bonus and damage.
+func prepareFormAttack(pc domain.PlayerCharacter, intent ActionIntent, encounter *combat.Encounter, now int, p *ActionPreview) {
 	unavailable := func(reason string) { p.Available, p.Reason = false, reason }
 	if intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
 		unavailable("Choose one of your form's actions.")
@@ -373,13 +392,14 @@ func prepareFormAttack(pc domain.PlayerCharacter, intent ActionIntent, encounter
 		unavailable("A Beast's attack needs your active encounter turn.")
 		return
 	}
-	form, action, knockOut, err := FormAttack(pc.Stats, intent)
+	strike, err := FormAttack(pc.Stats, now, intent)
 	if err != nil {
 		unavailable(err.Error())
 		return
 	}
+	form, action := strike.Form, strike.Action
 	p.Modifier, p.CostStatus = nil, "encounter"
-	p.SourceIDs = []string{CharacterShape(pc.Stats).Source(), form.Monster.ID}
+	p.SourceIDs = []string{strike.Shape.Source(), form.Monster.ID}
 	p.Options = nil
 	if len(action.Attacks) > 1 {
 		p.Options = append(p.Options, fmt.Sprintf("Multiattack: %d attacks. One that doesn't reach the creature is not made.", len(action.Attacks)))
@@ -389,7 +409,24 @@ func prepareFormAttack(pc domain.PlayerCharacter, intent ActionIntent, encounter
 			p.Options = append(p.Options, form.FormAttackText(id))
 		}
 	}
-	if knockOut {
+	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+	if err != nil {
+		unavailable("Action previews are unavailable for this character build.")
+		return
+	}
+	if weary, ok := srd521.ExhaustionTerm(sheet.Exhaustion); ok {
+		p.Options = append(p.Options, fmt.Sprintf("%s: %d from each attack roll.", weary.Label, weary.Value))
+		p.SourceIDs = append(p.SourceIDs, weary.SourceID)
+	}
+	if strike.Primal != "" {
+		if !strike.Shape.WildShaped() || !srd521.HasFeature(sheet, srd521.FeaturePrimalStrike) {
+			unavailable("Primal Strike needs a Druid of level 7 or higher that chose it for Elemental Fury, in a Wild Shape form.")
+			return
+		}
+		p.Options = append(p.Options, fmt.Sprintf("Primal Strike: once on your turn, the first hit of this action deals an extra %dd8 %s damage, doubled on a Critical Hit.", srd521.PrimalStrikeDice(pc.Level), strike.Primal))
+		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/druid/elemental-fury")
+	}
+	if strike.KnockOut {
 		p.Options = append(p.Options, srd521.KnockOutPreview())
 		p.SourceIDs = append(p.SourceIDs, srd521.KnockOutSources()...)
 	}
@@ -412,8 +449,8 @@ func formReach(form srd521.CreatureForm, action srd521.FormAction) int {
 // FormOpportunity is the melee attack a character in a Beast's shape answers a
 // creature's departure with, or "": the first one of the form's with a reach of 5
 // feet, because the creature's step takes it from 5 feet to 10.
-func FormOpportunity(stats []byte) string {
-	form, err := CharacterShape(stats).Shape()
+func FormOpportunity(stats []byte, now int) string {
+	form, err := WornShape(stats, now).Shape()
 	if err != nil {
 		return ""
 	}

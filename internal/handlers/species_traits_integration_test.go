@@ -81,9 +81,9 @@ func TestIntegrationTieflingRebukesWithoutASlot(t *testing.T) {
 // wolfForm puts a Druid in a Wolf's form for the campaign's first day.
 func (e *circleEnv) wolfForm() {
 	e.t.Helper()
-	_, revision, err := srd521.WildShapeRecord("wolf")
+	beast, err := srd521.BeastFormRecord("wolf")
 	e.must(err)
-	e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features}',stats#>'{srd521,features}' || jsonb_build_object('known_forms',jsonb_build_array('wolf'),'wild_shape',jsonb_build_object('form','wolf','revision',$2::text,'started_at',0,'until',86400,'equipment','merge'))) WHERE id=$1`, e.mira, revision)
+	e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features}',stats#>'{srd521,features}' || jsonb_build_object('known_forms',jsonb_build_array('wolf'),'wild_shape',jsonb_build_object('form','wolf','revision',$2::text,'started_at',0,'until',86400,'equipment','merge'))) WHERE id=$1`, e.mira, beast.Revision)
 }
 
 // #2099: a Resistance the species or the class gives halves the damage its

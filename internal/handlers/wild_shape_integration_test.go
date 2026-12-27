@@ -35,14 +35,13 @@ func TestIntegrationWildShapeFormAttackAndEnd(t *testing.T) {
 	temp := func() int {
 		return f.number(`SELECT COALESCE((stats#>>'{srd521_temp_hp,amount}')::int,0) FROM player_characters WHERE id=$1`, f.actor)
 	}
-	f.refused(shape("wolf"), "No supported encounter")
 	f.act(combat.EncounterStart, "", f.target, 18, 1)
 
 	// Unknown, unqualified and worn choices are refused; the preview writes nothing.
 	f.refused(shape("giant-eagle"), "known Beast forms")
 	f.refused(shape("wolf:wear"), "GM's ruling")
 	f.refused(shape(srd521.WildShapeEndEntry), "not in a Wild Shape form")
-	f.refused(shape("attack:bite"), "not in a Wild Shape form")
+	f.refused(shape("form-attack:bite"), "You are not in a Beast's shape.")
 	snapshot := campaignSnapshot(t, f.campaign)
 	p := f.previewIntent(shape("wolf"))
 	options := strings.Join(p.Options, " ")
@@ -63,7 +62,7 @@ func TestIntegrationWildShapeFormAttackAndEnd(t *testing.T) {
 		t.Fatalf("saved: %+v temp %d %+v speed %d", ledger, temp(), e.Budget, e.Active().Speed)
 	}
 	sheet := f.sheet()
-	if sheet.Defenses["armor-class"].Value != 12 || f.resources(sheet)[srd521.FeatureWildShape] != "1/2" || !slices.ContainsFunc(sheet.Capabilities, func(c srd521.Capability) bool { return c.ID == "wild-shape-attack:bite" }) {
+	if sheet.Defenses["armor-class"].Value != 12 || f.resources(sheet)[srd521.FeatureWildShape] != "1/2" || !slices.ContainsFunc(sheet.Capabilities, func(c srd521.Capability) bool { return c.ID == "form-attack:bite" }) {
 		t.Fatalf("sheet: %+v %+v", sheet.Defenses, sheet.Capabilities)
 	}
 	// The Wolf's physical scores and printed Perception replace the Druid's; its own mental scores stay.
@@ -79,14 +78,14 @@ func TestIntegrationWildShapeFormAttackAndEnd(t *testing.T) {
 	f.refused(game.ActionIntent{Kind: combat.EncounterUnarmed, EntryID: srd521.UnarmedDamage}, "form's actions")
 	f.refused(shape("wolf"), "Bonus Action")
 	hp := f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target)
-	a := f.previewIntent(shape("attack:bite"))
-	if !a.Available || len(a.Costs) != 1 || a.Costs[0].ResourceID != "attack-action" || !strings.Contains(strings.Join(a.Options, " "), "Bite: +4 to hit") {
+	a := f.previewIntent(shape("form-attack:bite"))
+	if !a.Available || len(a.Costs) != 1 || a.Costs[0].ResourceID != "attack-action" || !strings.Contains(strings.Join(a.Options, " "), "Bite. Melee Attack Roll: +4") {
 		t.Fatalf("attack preview: %+v", a)
 	}
 	attackRequest := f.request(a, f.target)
 	f.rollsBack(attackRequest, []int{15, 4}, actionStages[1:]...)
 	attackRequest, attacked := f.races(attackRequest, 15, 4)
-	bite := receiptAs[srd521.WildShapeAttackReceipt](t, attacked)
+	bite := receiptAs[srd521.FormActionReceipt](t, attacked)
 	if len(bite.Attacks) != 1 || bite.Attacks[0].Outcome != "hit" || bite.Attacks[0].Damage != 6 || f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) != hp-6 {
 		t.Fatalf("bite: %+v", bite)
 	}
@@ -94,7 +93,7 @@ func TestIntegrationWildShapeFormAttackAndEnd(t *testing.T) {
 		t.Fatalf("after the bite: %+v", f.encounter())
 	}
 	f.replays(attackRequest, attacked)
-	f.refused(shape("attack:bite"), "")
+	f.refused(shape("form-attack:bite"), "")
 
 	// Leaving takes the next turn's Bonus Action; Hit Points and the use stay.
 	f.act(combat.EncounterEndTurn, "", uuid.Nil, 1)

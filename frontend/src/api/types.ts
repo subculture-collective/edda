@@ -278,6 +278,8 @@ export interface CharacterSheetProjection {
   species_actions?: { kind: string; entry_id: string; label: string }[];
   // Actions the character's class features give; a preview says whether one can be taken now.
   class_actions?: ClassAction[];
+  // The Beasts a Druid may learn in place of a known Wild Shape form on a Long Rest.
+  wild_shape_options?: { id: string; label: string }[];
   // Cantrips a High Elf may take in place of its own on a Long Rest.
   lineage_cantrips?: { id: string; name: string }[];
   paladin_replacement?: { from: { id: string; label: string }[]; to: { id: string; label: string }[] };
@@ -1260,7 +1262,7 @@ export interface Encounter {
  status: 'active' | 'completed';
  round: number;
  turn: number;
- actors: { id: string; name: string; player: boolean; ally?: boolean; hp?: number; max_hp?: number; initiative: number; initiative_die: number; initiative_roll?: InitiativeRoll; prone?: boolean; incapacitated?: boolean; unconscious?: boolean; /** Inside the player's Antimagic Field, which suppresses the instances marked so too. */ quelled?: boolean; instances?: { id: string; condition: string; quelled?: boolean }[]; rage?: { id: string; start_round: number; round: number }; reckless?: boolean; savage?: SavageWindow; roll?: RollWindow; height_feet?: number; depth_feet?: number; wrested?: { label: string; feet: number }; shape?: { form: string } }[];
+ actors: { id: string; name: string; player: boolean; ally?: boolean; hp?: number; max_hp?: number; initiative: number; initiative_die: number; initiative_roll?: InitiativeRoll; prone?: boolean; incapacitated?: boolean; unconscious?: boolean; /** Inside the player's Antimagic Field, which suppresses the instances marked so too. */ quelled?: boolean; instances?: { id: string; condition: string; quelled?: boolean }[]; rage?: { id: string; start_round: number; round: number }; reckless?: boolean; savage?: SavageWindow; roll?: RollWindow; height_feet?: number; depth_feet?: number; wrested?: { label: string; feet: number }; shape?: { form: string; wild?: boolean } }[];
  budget: { attacks?: number; surge_action?: boolean; surge_used?: boolean; spell_slot_spent?: boolean; action: boolean; bonus_action: boolean; movement: number; moved?: number; returned?: boolean };
 }
 

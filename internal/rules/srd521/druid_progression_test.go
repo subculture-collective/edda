@@ -133,7 +133,7 @@ func TestDruidProgressionRows(t *testing.T) {
 		t.Fatal("advanced past level 20")
 	}
 	circle := f.build.Features
-	if circle.Subclass != CircleOfTheLand || circle.ElementalFury == "" || !slices.Contains(circle.KnownForms, "brown-bear") {
+	if circle.Subclass != CircleOfTheLand || circle.ElementalFury == "" || len(circle.KnownForms) != 8 {
 		t.Fatalf("choices %+v", circle)
 	}
 }

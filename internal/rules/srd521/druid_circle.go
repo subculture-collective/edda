@@ -123,9 +123,6 @@ func ReplaceKnownForm(b *Build, level int, drop, add string) error {
 	if reason := wildShapeEligible(add, level); reason != "" {
 		return fmt.Errorf("%s", reason)
 	}
-	if _, _, err := WildShapeRecord(add); err != nil {
-		return err
-	}
 	f.KnownForms[i] = add
 	if f.WildShape != nil && f.WildShape.Form == drop {
 		f.WildShape = nil

@@ -131,18 +131,12 @@ func ReadPartyMembers(ctx context.Context, db statedb.DBTX, campaign domain.Camp
 		normal := sheet.WalkingSpeed()
 		var special *SpecialMovement
 		if form := srd521.ActiveWildShape(&envelope.Build, now); form != nil {
-			// Sustained, qualified transformation, not a combat step. The
-			// pinned Horse form is actual 60-foot walking Speed for hours.
-			m, rev, err := srd521.WildShapeRecord(form.Form)
+			// Sustained transformation, not a combat step: the form's actual
+			// walking Speed for hours.
 			hours, _ := srd521.WildShapeTerms(sheet)
-			if err != nil || form.Form != srd521.RidingHorseForm || form.Revision != rev || m.Speeds["walk"] != 60 || hours < 1 || form.Until-form.StartedAt != hours*3600 {
+			if hours < 1 || form.Until-form.StartedAt != hours*3600 || normal <= 30 || sheet.FlySpeed != 0 {
 				return nil, reason, nil
 			}
-			srd521.ApplyWildShape(&envelope.Build, sheet, now)
-			if sheet.Speed == nil || sheet.WalkingSpeed() != 60 || sheet.FlySpeed != 0 {
-				return nil, reason, nil
-			}
-			normal = 60
 			special = &SpecialMovement{Form: form.Form, Revision: form.Revision, EndsAt: form.Until}
 			// A separate actual Freedom of Movement casting can provide the
 			// terrain exception, only for the interval its effect covers.

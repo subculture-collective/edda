@@ -418,15 +418,20 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 		}
 	}
 
+	ids := func(choices []srd521.SpellChoice) string {
+		out := make([]string, len(choices))
+		for i, c := range choices {
+			out[i] = c.ID
+		}
+		return strings.Join(out, ", ")
+	}
+	if len(sheet.WildShapeOptions) > 0 {
+		lines = section(lines, "Replace one known Beast form (/rest long form=OLD>NEW)")
+		add("NEW: %s", ids(sheet.WildShapeOptions))
+	}
+
 	if r := sheet.PaladinReplacement; r != nil {
 		lines = section(lines, "Replace one prepared spell (/choose swap-paladin-spell/OLD/NEW)")
-		ids := func(choices []srd521.SpellChoice) string {
-			out := make([]string, len(choices))
-			for i, c := range choices {
-				out[i] = c.ID
-			}
-			return strings.Join(out, ", ")
-		}
 		add("OLD: %s", ids(r.From))
 		add("NEW: %s", ids(r.To))
 	}

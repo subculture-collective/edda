@@ -66,13 +66,10 @@ func completeDruidRow(b *Build, level int) bool {
 // many of them it learns now.
 func openDruidForms(f *FeatureFixture, level int) ([]string, int) {
 	var open []string
-	for form := range wildShapeForms {
-		if wildShapeEligible(form, level) == "" && !slices.Contains(f.KnownForms, form) {
-			open = append(open, form)
-		}
+	for _, form := range openWildShapeForms(f.KnownForms, level) {
+		open = append(open, form.Slug)
 	}
-	slices.Sort(open)
-	limit, _, _, _ := WildShapeLimits(level)
+	limit, _, _ := WildShapeLimits(level)
 	return open, max(0, min(limit-len(f.KnownForms), len(open)))
 }
 

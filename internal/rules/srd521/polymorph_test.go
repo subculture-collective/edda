@@ -89,7 +89,7 @@ func TestPolymorphedCharacterIsShifted(t *testing.T) {
 	if !Shifted(b, 0) || PolymorphShape(b) == nil || PolymorphShape(b).Slug != "giant-ape" || CharacterSize(stats) != "huge" {
 		t.Errorf("shape %+v", PolymorphShape(b))
 	}
-	b.Features = &FeatureFixture{WildShape: &WildShapeState{StartedAt: 0, Until: 10}}
+	b.Features = &FeatureFixture{WildShape: &WildShapeState{Form: "wolf", Revision: beastRevision(t, "wolf"), StartedAt: 0, Until: 10}}
 	if ActiveWildShape(b, 5) != nil {
 		t.Error("a Wild Shape shows under Polymorph")
 	}
@@ -156,7 +156,7 @@ func TestParseFormAttack(t *testing.T) {
 		entry, action string
 		knock, ok     bool
 	}{{"bite", "bite", false, true}, {"multiattack+knock-out", "multiattack", true, true}, {"", "", false, false}, {"bite+other", "bite", true, false}} {
-		action, knock, ok := ParseFormAttack(x.entry)
+		action, _, knock, ok := ParseFormAttack(x.entry)
 		if ok != x.ok || ok && (action != x.action || knock != x.knock) {
 			t.Errorf("%q: %q %v %v", x.entry, action, knock, ok)
 		}

@@ -352,11 +352,13 @@ type SqueezeReceipt struct {
 }
 
 // WithArticle is the Beast's name in a sentence: "a Wolf", "an Owl".
-func (f CreatureForm) WithArticle() string {
-	if strings.ContainsAny(f.Monster.Name[:1], "AEIOU") {
-		return "an " + f.Monster.Name
+func (f CreatureForm) WithArticle() string { return withArticle(f.Monster.Name) }
+
+func withArticle(name string) string {
+	if strings.ContainsAny(name[:1], "AEIOU") {
+		return "an " + name
 	}
-	return "a " + f.Monster.Name
+	return "a " + name
 }
 
 // Describe is the form in a few lines, for whoever chooses it: its numbers, and what

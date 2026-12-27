@@ -35,10 +35,6 @@ func defendingSheet(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUI
 	if err != nil {
 		return nil, err
 	}
-	// A Wild Shape form's Armor Class replaces the Druid's.
-	if err := applyWildShape(ctx, tx, campaignID, actorID, now, sheet); err != nil {
-		return nil, err
-	}
 	return sheet, game.ApplyFaithAC(ctx, tx, campaignID, actorID, now, sheet)
 }
 
@@ -1131,7 +1127,11 @@ func openOpportunity(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encou
 		if err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2`, player.ID, campaignID).Scan(&stats); err != nil {
 			return false, err
 		}
-		form = game.FormOpportunity(stats)
+		now, err := damageClock(ctx, tx, campaignID, encounter)
+		if err != nil {
+			return false, err
+		}
+		form = game.FormOpportunity(stats, now)
 	} else {
 		var err error
 		if weapon, err = game.OpportunityWeapon(ctx, tx, campaignID, player.ID); err != nil {
@@ -1205,7 +1205,7 @@ func offerDamaged(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounte
 		return false, nil
 	}
 	// A creature in another shape has none of these Reactions, nor has a wisp of cloud.
-	if player.Shape != nil || player.Wards.Cloud != "" {
+	if player.Shape != nil && !player.Shape.Wild || player.Wards.Cloud != "" {
 		return false, nil
 	}
 	pc := domain.PlayerCharacter{ID: player.ID, CampaignID: campaignID}
@@ -1220,8 +1220,9 @@ func offerDamaged(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounte
 		return false, nil
 	}
 	trigger := &combat.DamagedTrigger{Attack: attack, Index: next, Taken: taken}
-	rebuke := game.RebukeReady(pc.Stats, sheet, encounter.ReactionCastReason(true) == "")
-	if !rebuke {
+	// A Wild Shape form casts no Hellish Rebuke, not even from a scroll that merged into it.
+	rebuke := player.Shape == nil && game.RebukeReady(pc.Stats, sheet, encounter.ReactionCastReason(true) == "")
+	if !rebuke && player.Shape == nil {
 		if rebuke, err = game.HoldsScroll(ctx, tx, pc, srd521.HellishRebukeSpell); err != nil {
 			return false, err
 		}

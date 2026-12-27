@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
-	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
@@ -45,7 +44,7 @@ func mistGate(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, pc
 
 // mistRefuses is why a cloud of mist can't take intent, or "".
 func mistRefuses(actor uuid.UUID, intent ActionIntent) string {
-	if intent.ItemID != uuid.Nil || srd521.IsEquipment(intent.Kind) || isWildShapeAttack(intent) || isFormAttack(intent) || IsLightIntent(intent) && intent.Kind != srd521.DismissLight {
+	if intent.ItemID != uuid.Nil || srd521.IsEquipment(intent.Kind) || isFormAttack(intent) || IsLightIntent(intent) && intent.Kind != srd521.DismissLight {
 		return srd521.GaseousFormReason
 	}
 	switch intent.Kind {
@@ -214,9 +213,9 @@ func SceneEffects(ctx context.Context, database statedb.DBTX, campaign, actor uu
 		return nil, err
 	}
 	b := stored.Build
-	if shape := srd521.ActiveWildShape(b, now); shape != nil {
-		if form, _, err := srd521.WildShapeRecord(shape.Form); err == nil {
-			out = append(out, "is in the shape of a "+strings.ToLower(form.Name)+" (Wild Shape): it keeps its mind and can still speak")
+	if shape := srd521.WornShape(b, now); shape.WildShaped() {
+		if form, err := shape.Shape(); err == nil {
+			out = append(out, wildShapeLine(form, shape.Until-now))
 		}
 	}
 	if b != nil {

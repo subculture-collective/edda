@@ -201,9 +201,9 @@ func TestIntegrationMoonbeamEndsShapes(t *testing.T) {
 	}
 
 	// The druid is in the beam as a wolf, and is itself again at the end of its turn.
-	_, revision, err := srd521.WildShapeRecord("wolf")
+	beast, err := srd521.BeastFormRecord("wolf")
 	s.must(err)
-	s.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,wild_shape}',$2::jsonb) WHERE id=$1`, s.actor, s.encode(map[string]any{"form": "wolf", "revision": revision, "started_at": 0, "until": 1000000, "equipment": srd521.EquipmentMerge}))
+	s.spend(map[string]any{"known_forms": []string{"wolf"}, "wild_shape": map[string]any{"form": "wolf", "revision": beast.Revision, "started_at": 0, "until": 1000000, "equipment": srd521.EquipmentMerge}})
 	// It has saved on the turn of the cast, so its next turn's end counts. It keeps its
 	// Concentration, and Bram attacks once and misses.
 	if told := s.passesTurn(); strings.Contains(told, "takes the form") || strings.Contains(told, "New Druid fails") || form() != "its own" {

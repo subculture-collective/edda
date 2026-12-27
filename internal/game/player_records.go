@@ -360,13 +360,6 @@ func applySavedEffects(ctx context.Context, database statedb.DBTX, pc statedb.Pl
 	if err := projectFamiliar(ctx, database, campaignID, actor, sheet); err != nil {
 		return err
 	}
-	// A Wild Shape form's Armor Class is the base Shield of Faith adds to.
-	var shaped struct {
-		Build *srd521.Build `json:"srd521"`
-	}
-	if json.Unmarshal(pc.Stats, &shaped) == nil {
-		srd521.ApplyWildShape(shaped.Build, sheet, now)
-	}
 	if err := ApplyFaithAC(ctx, database, campaignID, actor.ID, now, sheet); err != nil {
 		return fmt.Errorf("apply Shield of Faith: %w", err)
 	}
@@ -381,6 +374,7 @@ func applySavedEffects(ctx context.Context, database statedb.DBTX, pc statedb.Pl
 	if json.Unmarshal(pc.Stats, &envelope) == nil {
 		srd521.ApplyInnateSorcery(envelope.Build, sheet, now)
 		srd521.ApplyDragonWings(envelope.Build, sheet, now)
+		srd521.ShowWildShapeTime(sheet, envelope.Build, now)
 		srd521.ApplyDraconicFlight(envelope.Build, sheet, now)
 		srd521.ProjectHolyNimbus(sheet, envelope.Build, now)
 	}

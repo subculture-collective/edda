@@ -153,15 +153,13 @@ func TestArmorInWildShape(t *testing.T) {
 		t.Fatal(err)
 	}
 	sheet := f.sheet()
-	ApplyWildShape(&f.build, sheet, 200)
 	if sheet.Speed.Value != 40 || len(sheet.ArmorPenalties) != 0 || len(sheet.Hindered("dexterity", "stealth")) != 0 {
 		t.Errorf("wolf: Speed %+v, %q", sheet.Speed, sheet.ArmorPenalties)
 	}
-	for now, inForm := range map[int]bool{200: true, 100 + 2*3600: false} {
-		sheet := f.sheet()
-		SetAsideArmorInForm(f.stats(nil), sheet, now)
-		if (len(sheet.Hindered("strength", "")) == 0) != inForm {
-			t.Errorf("at %d: %q", now, sheet.ArmorPenalties)
-		}
+	if _, err := LeaveWildShape(&f.build, 200); err != nil {
+		t.Fatal(err)
+	}
+	if sheet := f.sheet(); len(sheet.Hindered("strength", "")) == 0 {
+		t.Errorf("own shape: %q", sheet.ArmorPenalties)
 	}
 }

@@ -101,52 +101,59 @@ before confirmation.
 
 ## Wild Shape forms (#644, #645, #649, #646, #647, #648 and #635)
 
-`features.known_forms` lists the Druid's known Beast forms. Only stat blocks
-Edda already runs qualify: `wolf` and `riding-horse` (Challenge Rating 1/4)
-and `brown-bear` (Challenge Rating 1, so from level 8). A level 2 Druid knows
-up to four forms of Challenge Rating 1/4 or lower, a level 4 Druid six of 1/2
-and a level 8 Druid eight of 1, Fly Speed allowed. A Druid with no saved form
-keeps the capacity-only row; one with a form gets a playable Wild Shape row.
+`features.known_forms` lists the Druid's known Beast forms. Every Beast of the SRD whose
+Challenge Rating the level allows is eligible: up to four forms of 1/4 or lower at level 2,
+six of 1/2 at level 4 and eight of 1 at level 8. Forms with a Fly Speed wait for level 8.
+`wild_shape_options` on the sheet lists the Beasts the Druid could learn next, with their
+Challenge Ratings. A Druid with no saved form keeps the capacity-only row; one with a form
+gets a playable Wild Shape row.
 
-In an encounter the `combat-wild-shape` intent takes these entries:
+The `combat-wild-shape` intent takes these entries. Outside a fight there is no Bonus Action
+to spend, so taking a form costs only the use, and leaving one costs nothing.
 
-| Entry | Cost | Effect |
+| Entry | Cost in a fight | Effect |
 | --- | --- | --- |
 | `<form>` | Bonus Action, one use | Take the form; equipment merges and has no effect |
 | `<form>:fall` | Bonus Action, one use | Take the form; every equipped item is unequipped and stays the Druid's |
 | `end` | Bonus Action | Leave the form; no healing, no refund |
-| `attack:<action>` | Attack action | The form's action against a target: Wolf `bite`, Brown Bear `multiattack` (Bite then Claw), Riding Horse `hooves` |
+| `form-attack:<action>` | Attack action | The form's action against a target, such as `form-attack:bite`. `+primal-<type>` adds [Primal Strike](druid-features.md#elemental-fury-656-657-658-659) and `+knock-out` spares the creature |
 
-Taking a form grants Temporary Hit Points equal to the Druid level through the
-shared keep-or-replace rule, and lasts half the Druid level in hours
-(`features.wild_shape.until`, campaign seconds). Taking another form replaces
-the current one. The form's Armor Class and Speeds replace the Druid's on the
-sheet, against foe attacks and in the encounter; Hit Points stay. Attacks use
-the stat block's printed bonus and damage, and the size-gated Prone rider
-applies to a declared size. `wear` is refused because the GM's practicality
-ruling is not recorded. While shaped, spellcasting, weapon attacks and the
-Druid's own Unarmed Strike are refused. A trusted Incapacitated condition
-change (including dropping to 0 Hit Points) ends the form, and the condition
-receipt names it in `wild_shape_ended`.
+The form's actions are the ones [Polymorph](spell-cohort.md) uses, with the same rules for
+Multiattack, Prone, Grappled, charges, Pack Tactics and Opportunity Attacks, and the same
+[limits](foe-roster.md#every-other-stat-block). The attack rolls use the stat block's printed
+bonus, lowered by the Druid's Exhaustion.
 
-### The form's ability scores, saves and skills (#646)
+Taking a form grants Temporary Hit Points equal to the Druid level through the shared
+keep-or-replace rule, and lasts half the Druid level in hours (`features.wild_shape.until`,
+campaign seconds). Taking another form, or the same one again, replaces the current one.
+`wear` is refused because the GM's practicality ruling is not recorded. While shaped,
+spellcasting, weapon attacks and the Druid's own Unarmed Strike are refused. A trusted
+Incapacitated condition change (including dropping to 0 Hit Points) ends the form, and the
+condition receipt names it in `wild_shape_ended`. `SettlePolymorphs` removes a form whose
+time is up; an action after which it is over says so.
 
-In a form the Beast's Strength, Dexterity and Constitution scores replace the
-Druid's; its Intelligence, Wisdom and Charisma scores stay. The sheet shows the
-Beast's scores, and the Dexterity change moves Initiative. The Druid keeps its
-saving throw and skill proficiencies at its own Proficiency Bonus on the
-Beast's modifiers, and gains the Beast's printed proficiencies (the Wolf's
-Perception and Stealth, the Brown Bear's Perception). Where the Beast's printed
-modifier is higher than the Druid's own, the Beast's is used; the two are never
-added. Hit Points, Hit Dice, class features, languages and feats are not
-replaced. The Beast's senses (the Wolf's Darkvision) are not added to the sheet.
+### The form's statistics (#646)
+
+`srd521.Project` puts the form on the sheet, so everything that reads the sheet sees the
+Beast: ability checks, saving throws, Initiative, and the size, Speeds and Armor Class in a
+fight. The storyteller reads which Beast the Druid is, how it moves and how long the form
+lasts.
+
+The Beast's Strength, Dexterity and Constitution scores replace the Druid's; its
+Intelligence, Wisdom and Charisma scores stay. The Dexterity change moves Initiative. The
+Druid keeps its saving throw and skill proficiencies at its own Proficiency Bonus on the
+Beast's modifiers, and gains the Beast's printed proficiencies (the Wolf's Perception and
+Stealth, the Brown Bear's Perception). Where the Beast's printed modifier is higher than the
+Druid's own, the Beast's is used; the two are never added. The Beast's senses and
+Resistances are the Druid's while the form lasts. Hit Points, Hit Dice, class features,
+languages and feats are not replaced.
 
 ### Replacing a known form (#644)
 
 A completed Long Rest entry may add `+form=old>new` (after `+mastery=` and
 before `+land=`): `+form=wolf>brown-bear`. The Druid must know `old`, must not
-know `new`, and `new` must be a qualified form its level allows (Brown Bear
-needs level 8). One form is replaced per rest. A refused choice refuses the
+know `new`, and `new` must be a Beast its level allows (Brown Bear needs
+level 8). One form is replaced per rest. A refused choice refuses the
 whole rest. A replaced form that is in force ends. A rest stopped early carries
 no choice.
 
@@ -243,9 +250,8 @@ Sorcerer](wizard-and-sorcerer.md).
 - Spending a held Bardic Inspiration die, which belongs to the recipient's own
   roll. Giving it, Font of Inspiration, Superior Inspiration and Cutting Words
   are in [Bardic Inspiration](bardic-inspiration.md).
-- Wild Shape: Pack Tactics, which needs a declared ally next to the target;
-  the Beast's senses; Incapacitated from condition instances that bypass the
-  trusted condition adapter. Casting, Beast Spells, Elemental Fury, Wild
+- Wild Shape: Incapacitated from condition instances that bypass the trusted
+  condition adapter, and gear that the form wears. Casting, Beast Spells, Elemental Fury, Wild
   Companion and the Circle of the Land are in [Druid
   features](druid-features.md).
 - Peerless Skill. [Countercharm](countercharm.md) has its own page. A Bard's, Cleric's and Druid's casting are in [Bard features](bard-features.md), [Cleric features](cleric-features.md) and [Druid features](druid-features.md).

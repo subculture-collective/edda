@@ -217,27 +217,26 @@ func EndLargeForm(b *Build, now int) (*LargeFormReceipt, error) {
 }
 
 // ApplyLargeForm adds a running Large Form to the sheet: its Speed, and outside
-// a Wild Shape form its size and Strength checks, which it reports.
-func ApplyLargeForm(stats []byte, sheet *CharacterSheet, now int) bool {
+// a Wild Shape form its size and Strength checks.
+func ApplyLargeForm(stats []byte, sheet *CharacterSheet, now int) {
 	var saved struct {
 		Build *Build `json:"srd521"`
 	}
 	if json.Unmarshal(stats, &saved) != nil || !HasSpeciesTrait(sheet, TraitLargeForm) {
-		return false
+		return
 	}
 	end, running := LargeFormUntil(saved.Build, now)
 	if !running {
-		return false
+		return
 	}
 	if sheet.Speed != nil && sheet.Speed.Value > 0 {
 		speed := derived(append(slices.Clone(sheet.Speed.Derivation), Term{Label: "Large Form", Value: LargeFormSpeedFeet, SourceID: sheet.species.source()})...)
 		sheet.changeSpeed(sheet.Speed.Value, speed)
 	}
 	if Shifted(saved.Build, now) {
-		return false
+		return
 	}
 	sheet.Capabilities = append(sheet.Capabilities, Capability{LargeFormActive, fmt.Sprintf("Large Form: you are Large, with Advantage on Strength checks and %d feet more Speed, for %d more seconds", LargeFormSpeedFeet, end-now), sheet.species.source(), false})
-	return true
 }
 
 // InLargeForm reports a sheet that lists a running Large Form.
@@ -262,6 +261,9 @@ func LargeFormChecks(stats []byte, now int) (bool, int) {
 func CurrentSize(stats []byte, now int) string {
 	if large, _ := LargeFormChecks(stats, now); large {
 		return "large"
+	}
+	if f := ShapeForm(readBuild(stats), now); f != nil {
+		return f.Monster.Sizes[0]
 	}
 	return CharacterSize(stats)
 }

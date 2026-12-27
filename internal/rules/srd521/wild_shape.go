@@ -3,27 +3,22 @@ package srd521
 import (
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 )
 
-// Wild Shape (SRD 5.2.1 PDF pp. 42-43; adapted, see Attribution) on the
-// isolated Druid fixture. The Druid's saved known forms come only from the
-// Beast stat blocks Edda already runs: the Wolf and Brown Bear encounter
-// profiles (beasts.go) and the Riding Horse form (consumed_forms.go). Any
-// other Beast stays unavailable until its actions are qualified.
+// Wild Shape (SRD 5.2.1 PDF pp. 42-43; adapted, see Attribution). The Druid's
+// known forms are Beasts of the form library that Polymorph uses too
+// (beast_forms.go), within the limits of the Druid's level.
 //
 // As a Bonus Action the Druid spends one use, takes a known form for half its
 // Druid level in hours and gains Temporary Hit Points equal to its Druid
-// level. The form's Armor Class, Speed and attacks replace the Druid's; Hit
-// Points, Hit Point Dice, mental scores and class features stay. Using Wild
+// level. The Beast's statistics, senses, traits and attacks replace the Druid's;
+// Hit Points, Hit Point Dice, mental scores and class features stay. Using Wild
 // Shape again replaces the form. A Bonus Action, the duration's end or the
 // Incapacitated condition ends it, with no healing and no refund.
 const (
 	// WildShapeEndEntry leaves the form early with a Bonus Action.
 	WildShapeEndEntry = "end"
-	// WildShapeAttackPrefix names an attack entry: "attack:<action id>".
-	WildShapeAttackPrefix = "attack:"
 	// EquipmentMerge and EquipmentFall are where the Druid's equipment goes as
 	// it takes a form. Merged equipment has no effect while shaped; fallen
 	// equipment is unequipped in the Druid's space and stays the Druid's.
@@ -32,81 +27,50 @@ const (
 	equipmentWear  = "wear"
 )
 
-// wildShapeForm is one Beast form Edda can run: its pinned profile and the
-// Challenge Rating, as a fraction, that the known-form limits compare.
-type wildShapeForm struct {
-	beast    string // beastFixtures profile, or "" for a consumed form
-	num, den int
-	fly      bool
-}
-
-var wildShapeForms = map[string]wildShapeForm{
-	"wolf":          {beast: "wolf-v1", num: 1, den: 4},
-	RidingHorseForm: {num: 1, den: 4},
-	"brown-bear":    {beast: "brown-bear-v1", num: 1, den: 1},
-}
-
 // WildShapeLimits is the Beast Shapes table: how many forms a Druid of level
-// knows, the highest Challenge Rating as a fraction, and whether a form may
-// have a Fly Speed.
-func WildShapeLimits(level int) (forms, num, den int, fly bool) {
+// knows, the highest Challenge Rating, and whether a form may have a Fly Speed.
+func WildShapeLimits(level int) (forms int, rating string, fly bool) {
 	switch {
 	case level >= 8:
-		return 8, 1, 1, true
+		return 8, "1", true
 	case level >= 4:
-		return 6, 1, 2, false
+		return 6, "1/2", false
 	case level >= 2:
-		return 4, 1, 4, false
+		return 4, "1/4", false
 	}
-	return 0, 0, 1, false
-}
-
-// WildShapeRecord returns a form's pinned stat block and content revision.
-func WildShapeRecord(form string) (Monster, string, error) {
-	f, ok := wildShapeForms[form]
-	if !ok {
-		return Monster{}, "", fmt.Errorf("unsupported Wild Shape form %q", form)
-	}
-	var (
-		m        Monster
-		revision string
-		err      error
-	)
-	if f.beast != "" {
-		m, revision, err = BeastRecord(f.beast)
-	} else {
-		m, revision, err = FormRecord(form)
-	}
-	if err != nil {
-		return Monster{}, "", err
-	}
-	if m.Type != "beast" || m.CR != crText(f.num, f.den) || (m.Speeds["fly"] > 0) != f.fly {
-		return Monster{}, "", fmt.Errorf("%s is not a Beast form Edda knows", m.Name)
-	}
-	return m, revision, nil
-}
-
-func crText(num, den int) string {
-	if den == 1 {
-		return strconv.Itoa(num)
-	}
-	return fmt.Sprintf("%d/%d", num, den)
+	return 0, "0", false
 }
 
 // wildShapeEligible names why a Druid of level can't know form, or "".
 func wildShapeEligible(form string, level int) string {
-	f, ok := wildShapeForms[form]
-	if !ok {
-		return fmt.Sprintf("%q is not a Beast form Edda can run", form)
+	f, err := BeastFormRecord(form)
+	if err != nil {
+		return err.Error()
 	}
-	_, num, den, fly := WildShapeLimits(level)
-	if f.num*den > num*f.den {
-		return fmt.Sprintf("a Druid of level %d knows forms of Challenge Rating %s or lower", level, crText(num, den))
+	_, limit, fly := WildShapeLimits(level)
+	rating, _ := challengeEighths(f.Monster.CR)
+	if most, _ := challengeEighths(limit); rating > most {
+		return fmt.Sprintf("a Druid of level %d knows forms of Challenge Rating %s or lower", level, limit)
 	}
-	if f.fly && !fly {
+	if f.Monster.Speeds["fly"] > 0 && !fly {
 		return "forms with a Fly Speed need Druid level 8"
 	}
 	return ""
+}
+
+// openWildShapeForms are the forms a Druid of level may know besides the known ones,
+// by name.
+func openWildShapeForms(known []string, level int) []CreatureForm {
+	_, rating, _ := WildShapeLimits(level)
+	forms, err := BeastFormsUpTo(rating)
+	if err != nil {
+		return nil
+	}
+	forms = slices.DeleteFunc(forms, func(f CreatureForm) bool {
+		return slices.Contains(known, f.Slug) || wildShapeEligible(f.Slug, level) != ""
+	})
+	slices.SortFunc(forms, func(a, b CreatureForm) int { return strings.Compare(a.Monster.Name, b.Monster.Name) })
+	return forms
 }
 
 // WildShapeState is the Druid's current form, saved on its fixture. It is in
@@ -126,7 +90,7 @@ func validateWildShape(class string, level int, f *FeatureFixture) error {
 		return nil
 	}
 	invalid := fmt.Errorf("invalid Wild Shape forms")
-	limit, _, _, _ := WildShapeLimits(level)
+	limit, _, _ := WildShapeLimits(level)
 	if class != "druid" || len(f.KnownForms) > limit {
 		return invalid
 	}
@@ -142,18 +106,19 @@ func validateWildShape(class string, level int, f *FeatureFixture) error {
 }
 
 // projectWildShape makes Wild Shape playable once the Druid knows a form, and
-// lists the forms. A Druid with no saved form keeps the capacity-only row.
-func projectWildShape(sheet *CharacterSheet, f *FeatureFixture) {
+// lists its forms and those it can learn instead. A Druid with no saved form keeps
+// the capacity-only row.
+func projectWildShape(sheet *CharacterSheet, f *FeatureFixture, level int) {
 	if len(f.KnownForms) == 0 {
 		return
 	}
 	names := []string{}
 	for _, form := range f.KnownForms {
-		m, _, err := WildShapeRecord(form)
+		beast, err := BeastFormRecord(form)
 		if err != nil {
 			return
 		}
-		names = append(names, m.Name)
+		names = append(names, beast.Monster.Name)
 	}
 	for i, c := range sheet.Capabilities {
 		if c.ID == FeatureWildShape {
@@ -164,40 +129,40 @@ func projectWildShape(sheet *CharacterSheet, f *FeatureFixture) {
 	for i, form := range f.KnownForms {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{"wild-shape-form:" + form, "Wild Shape form: " + names[i], wildShapeSource, true})
 	}
+	for _, form := range openWildShapeForms(f.KnownForms, level) {
+		sheet.WildShapeOptions = append(sheet.WildShapeOptions, SpellChoice{ID: form.Slug, Label: fmt.Sprintf("%s (CR %s)", form.Monster.Name, form.Monster.CR)})
+	}
 }
 
 // ActiveWildShape is the Druid's form in force at now, or nil. A Polymorph covers
-// it for as long as it lasts.
+// it for as long as it lasts, and a form whose stat block has changed since is over.
 func ActiveWildShape(b *Build, now int) *WildShapeState {
 	if b == nil || b.Polymorph != nil || b.Features == nil || b.Features.WildShape == nil || now < b.Features.WildShape.StartedAt || now >= b.Features.WildShape.Until {
 		return nil
 	}
-	return b.Features.WildShape
+	s := b.Features.WildShape
+	if f, err := BeastFormRecord(s.Form); err != nil || f.Revision != s.Revision {
+		return nil
+	}
+	return s
 }
 
-// ParseWildShapeAttackEntry reads an attack entry, "attack:<action id>",
-// optionally followed by "+primal-<type>" for Primal Strike's damage type and
-// by "+knock-out", which KnockOutEntry reads.
-func ParseWildShapeAttackEntry(entry string) (actionID, primal string, ok bool) {
-	rest, found := strings.CutPrefix(entry, WildShapeAttackPrefix)
-	if !found {
-		return "", "", false
+// WornShape is the shape that isn't the character's own at campaign second now: the one
+// that a spell gives it, or its Wild Shape form. It is nil for its own.
+func WornShape(b *Build, now int) *Polymorphed {
+	if b != nil && b.Polymorph != nil {
+		return b.Polymorph
 	}
-	parts := strings.Split(rest, "+")
-	knockOut := false
-	for _, option := range parts[1:] {
-		if option == KnockOutOption && !knockOut {
-			knockOut = true
-			continue
-		}
-		kind, found := strings.CutPrefix(option, "primal-")
-		if !found || primal != "" || !slices.Contains(PrimalStrikeTypes, kind) {
-			return "", "", false
-		}
-		primal = kind
+	s := ActiveWildShape(b, now)
+	if s == nil {
+		return nil
 	}
-	return parts[0], primal, parts[0] != ""
+	return &Polymorphed{Spell: FeatureWildShape, Cast: fmt.Sprintf("%s:%d", FeatureWildShape, s.StartedAt), Form: s.Form, Revision: s.Revision, Until: s.Until}
 }
+
+// WildShaped reports a shape that is a Druid's own form: its mind, its class features and
+// its speech stay.
+func (p *Polymorphed) WildShaped() bool { return p != nil && p.Spell == FeatureWildShape }
 
 // ParseWildShapeEntry reads a form entry: "<form>" merges the equipment,
 // "<form>:fall" lets it fall and "<form>:wear" asks to wear it.
@@ -206,7 +171,7 @@ func ParseWildShapeEntry(entry string) (form, equipment string, ok bool) {
 	if !found {
 		equipment = EquipmentMerge
 	}
-	if _, known := wildShapeForms[form]; !known || (equipment != EquipmentMerge && equipment != EquipmentFall && equipment != equipmentWear) || (found && equipment == EquipmentMerge) {
+	if _, err := BeastFormRecord(form); err != nil || (equipment != EquipmentMerge && equipment != EquipmentFall && equipment != equipmentWear) || (found && equipment == EquipmentMerge) {
 		return "", "", false
 	}
 	return form, equipment, true
@@ -228,12 +193,6 @@ func WildShapeReason(b *Build, sheet *CharacterSheet, entry string, now int) str
 		return "Whether a form can wear a piece of equipment is the GM's ruling, which Edda does not record; let the equipment merge or fall."
 	case left < 1:
 		return "No Wild Shape use remains."
-	}
-	if s := ActiveWildShape(b, now); s != nil && s.Form == form {
-		return "You are already in that form."
-	}
-	if _, _, err := WildShapeRecord(form); err != nil {
-		return err.Error()
 	}
 	return ""
 }
@@ -269,6 +228,9 @@ type WildShapeReceipt struct {
 	SourceIDs []string `json:"source_ids"`
 }
 
+// Is names the form with its article: "a Wolf", "an Elk".
+func (r *WildShapeReceipt) Is() string { return withArticle(r.FormName) }
+
 // AssumeWildShape spends one use and takes the form entry names at now, for
 // half the Druid level in hours. The Druid gains Temporary Hit Points equal
 // to its Druid level; pools never add together, so a Druid that has some
@@ -278,10 +240,11 @@ func AssumeWildShape(b *Build, sheet *CharacterSheet, pool *TempHP, entry string
 		return nil, nil, nil, fmt.Errorf("Wild Shape unavailable: %s", reason)
 	}
 	form, equipment, _ := ParseWildShapeEntry(entry)
-	m, revision, err := WildShapeRecord(form)
+	beast, err := BeastFormRecord(form)
 	if err != nil {
 		return nil, nil, nil, err
 	}
+	m, revision := beast.Monster, beast.Revision
 	hours, level := WildShapeTerms(sheet)
 	after, offer, grant, err := GrantTempHP(pool, level, wildShapeSource, now)
 	if err != nil {
@@ -310,122 +273,50 @@ func LeaveWildShape(b *Build, now int) (*WildShapeReceipt, error) {
 		return nil, fmt.Errorf("You are not in a Wild Shape form.")
 	}
 	name := s.Form
-	if m, _, err := WildShapeRecord(s.Form); err == nil {
-		name = m.Name
+	if f, err := BeastFormRecord(s.Form); err == nil {
+		name = f.Monster.Name
 	}
 	b.Features.WildShape = nil
 	return &WildShapeReceipt{RulesVersion: "srd-5.2.1", Kind: FeatureWildShape, Mode: "end", Form: s.Form, FormName: name, Equipment: s.Equipment, SourceIDs: []string{wildShapeSource}}, nil
 }
 
-// ApplyWildShape projects the form in force at now onto the sheet: the
-// form's Armor Class, Speeds, Strength, Dexterity and Constitution replace the
-// Druid's, its proficiencies are added (wild_shape_stats.go), and its attacks
-// are listed. Hit Points, mental scores and class features stay; the traits of
-// the Druid's species wait until the form ends.
-func ApplyWildShape(b *Build, sheet *CharacterSheet, now int) {
-	s := ActiveWildShape(b, now)
-	if s == nil || !HasFeature(sheet, FeatureWildShape) {
+// wildShapeActive is the capability that names the form in force.
+const wildShapeActive = "wild-shape-active"
+
+// applyWildShape projects the saved form onto the sheet: the Beast's Armor Class,
+// Speeds, size, senses, Resistances, Strength, Dexterity and Constitution replace the
+// Druid's, its proficiencies are added (wild_shape_stats.go), and its actions and traits
+// are listed. Hit Points, mental scores and class features stay; the traits of the
+// Druid's species wait until the form ends. A form whose time is over is no longer saved
+// (db.SettlePolymorphs).
+func applyWildShape(sheet *CharacterSheet, b *Build) {
+	if b == nil || b.Features == nil || b.Features.WildShape == nil || !HasFeature(sheet, FeatureWildShape) {
 		return
 	}
-	m, revision, err := WildShapeRecord(s.Form)
-	if err != nil || revision != s.Revision {
+	f := ShapeForm(b, b.Features.WildShape.StartedAt)
+	if f == nil || b.Polymorph != nil {
 		return
 	}
+	m := f.Monster
 	setAsideWornItems(sheet)
 	setAsideArmor(sheet)
 	source := strings.TrimPrefix(m.ID, prefix)
-	sheet.Defenses["armor-class"] = derived(term(m.Name+" Armor Class (Wild Shape)", m.AC, source))
-	speed := derived(term(m.Name+" Speed (Wild Shape)", m.Speeds["walk"], source))
-	sheet.Speed = &speed
-	sheet.ClimbSpeed, sheet.SwimSpeed, sheet.FlySpeed = m.Speeds["climb"], m.Speeds["swim"], m.Speeds["fly"]
 	applyBeastStatistics(sheet, m, source, "Wild Shape")
 	setAsideSpecies(sheet)
+	applyBody(sheet, m, source, " (Wild Shape)")
 	castNote := "you can't cast spells"
 	if DruidLevel(sheet) >= BeastSpellsLevel {
 		castNote = "Beast Spells let you cast spells without a costly or consumed Material component"
 	}
-	sheet.Capabilities = append(sheet.Capabilities, Capability{"wild-shape-active", fmt.Sprintf("Wild Shape: %s until campaign second %d (%d seconds left); %s", m.Name, s.Until, s.Until-now, castNote), wildShapeSource, false})
-	for _, a := range wildShapeActions(m) {
-		sheet.Capabilities = append(sheet.Capabilities, Capability{"wild-shape-attack:" + a.ID, m.Name + ": " + a.Name, m.ID, true})
-	}
+	sheet.Capabilities = append(sheet.Capabilities, Capability{wildShapeActive, fmt.Sprintf("Wild Shape: you are %s; %s", f.WithArticle(), castNote), wildShapeSource, false})
+	sheet.Capabilities = append(sheet.Capabilities, f.capabilities()...)
 }
 
-// wildShapeActions are the form's actions a Druid can take: the configured
-// action of a beast profile, or a consumed form's one attack.
-func wildShapeActions(m Monster) []MonsterAction {
-	for _, f := range beastFixtures {
-		if f.id == m.ID {
-			return []MonsterAction{beastAction(m, f.action)}
-		}
+// ShowWildShapeTime adds how long the form in force at now still lasts to the sheet.
+func ShowWildShapeTime(sheet *CharacterSheet, b *Build, now int) {
+	s := ActiveWildShape(b, now)
+	i := slices.IndexFunc(sheet.Capabilities, func(c Capability) bool { return c.ID == wildShapeActive })
+	if s != nil && i >= 0 {
+		sheet.Capabilities[i].Label += "; " + TimeLeft(s.Until-now) + " left"
 	}
-	return m.Actions[:1]
-}
-
-// WildShapeAttacks returns the form's action named actionID and the ordered
-// attacks it makes. A stale revision or another action is refused.
-func WildShapeAttacks(s *WildShapeState, actionID string) (MonsterAction, []MonsterAction, error) {
-	if s == nil {
-		return MonsterAction{}, nil, fmt.Errorf("You are not in a Wild Shape form.")
-	}
-	m, revision, err := WildShapeRecord(s.Form)
-	if err != nil {
-		return MonsterAction{}, nil, err
-	}
-	if revision != s.Revision {
-		return MonsterAction{}, nil, fmt.Errorf("The %s record changed since you took the form.", m.Name)
-	}
-	for _, a := range wildShapeActions(m) {
-		if a.ID != actionID {
-			continue
-		}
-		if f := wildShapeForms[s.Form]; f.beast != "" {
-			attacks := []MonsterAction{}
-			for _, id := range beastFixtures[f.beast].attacks {
-				attacks = append(attacks, beastAction(m, id))
-			}
-			return a, attacks, nil
-		}
-		return a, []MonsterAction{a}, nil
-	}
-	return MonsterAction{}, nil, fmt.Errorf("%s has no %q action.", m.Name, actionID)
-}
-
-// ResolveWildShapeAttack rolls one attack of the form's action against an
-// actual target with the stat block's printed bonus and damage. A Wolf bite
-// or a Brown Bear hit on a target within the size gate applies Prone. Pack
-// Tactics is not applied: Edda declares no ally of the Druid next to the
-// target.
-func ResolveWildShapeAttack(s *WildShapeState, actionID, attackID, targetSize string, armorClass int, facts IncomingAttack, targetProne bool, dice Dice) (*AttackReceipt, error) {
-	if _, attacks, err := WildShapeAttacks(s, actionID); err != nil || !slices.ContainsFunc(attacks, func(a MonsterAction) bool { return a.ID == attackID }) {
-		return nil, fmt.Errorf("unsupported Wild Shape attack")
-	}
-	var (
-		r   *AttackReceipt
-		err error
-	)
-	if f := wildShapeForms[s.Form]; f.beast != "" {
-		p := BeastProfile{Version: s.Revision, ActionID: actionID, TargetSize: targetSize}
-		r, err = ResolveBeastAttack(p, BeastAttack{ActionID: attackID, ArmorClass: armorClass, Advantage: facts.Advantage, Disadvantage: facts.Disadvantage, TargetProne: targetProne, CriticalOnHit: facts.CriticalOnHit, AttackerBless: facts.AttackerBless, Sundering: facts.Sundering}, dice)
-	} else {
-		r, err = ResolveFormAttack(FormProfile{Form: s.Form, Version: s.Revision, ActionID: attackID}, armorClass, facts, dice)
-	}
-	if err != nil {
-		return nil, err
-	}
-	r.SourceIDs = append(r.SourceIDs, wildShapeSource)
-	return r, nil
-}
-
-// WildShapeAttackReceipt is the public account of a form's action: each
-// attack it made against the target, in order.
-type WildShapeAttackReceipt struct {
-	RulesVersion string           `json:"rules_version"`
-	Kind         string           `json:"kind"`
-	Form         string           `json:"form"`
-	Action       string           `json:"action"`
-	TargetID     string           `json:"target_id"`
-	Target       string           `json:"target"`
-	Attacks      []*AttackReceipt `json:"attacks"`
-	Effect       string           `json:"effect"`
-	SourceIDs    []string         `json:"source_ids"`
 }

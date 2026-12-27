@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
@@ -13,17 +12,12 @@ import (
 	"github.com/google/uuid"
 )
 
-// isWildShapeAttack reports an intent that attacks with a Wild Shape form.
-func isWildShapeAttack(intent ActionIntent) bool {
-	return intent.Kind == combat.EncounterWildShape && strings.HasPrefix(intent.EntryID, srd521.WildShapeAttackPrefix)
-}
-
-// prepareWildShape previews a Druid's Wild Shape on the player's
-// encounter turn: take or replace a known form, leave it (each a Bonus
-// Action), or attack with the form's action. It rolls nothing.
+// prepareWildShape previews a Druid's Wild Shape: take or replace a known form, or leave
+// it, each with a Bonus Action on its turn in a fight and at any time outside one. It
+// rolls nothing. The form's attacks are prepareFormAttack's.
 func prepareWildShape(pc domain.PlayerCharacter, intent ActionIntent, encounter *combat.Encounter, result *StoredAction, p *ActionPreview) {
 	if isFormAttack(intent) {
-		prepareFormAttack(pc, intent, encounter, p)
+		prepareFormAttack(pc, intent, encounter, result.Clock, p)
 		return
 	}
 	unavailable := func(reason string) { p.Available, p.Reason = false, reason }
@@ -35,8 +29,9 @@ func prepareWildShape(pc domain.PlayerCharacter, intent ActionIntent, encounter 
 		unavailable("Wild Shape needs a Druid of level 2 or more with a known form.")
 		return
 	}
-	if encounter == nil || encounter.Status != "active" || !encounter.Active().Player {
-		unavailable("Wild Shape requires your active encounter turn.")
+	fighting := encounter != nil && encounter.Status == "active"
+	if fighting && !encounter.Active().Player {
+		unavailable("You use Wild Shape on your own turn.")
 		return
 	}
 	now := result.Clock
@@ -44,51 +39,14 @@ func prepareWildShape(pc domain.PlayerCharacter, intent ActionIntent, encounter 
 	p.Modifier = nil
 	p.CostStatus = "fixture-only"
 	p.SourceIDs = []string{source}
-	if isWildShapeAttack(intent) {
-		actionID, primal, ok := srd521.ParseWildShapeAttackEntry(intent.EntryID)
-		if !ok {
-			unavailable("Choose one of your form's actions.")
-			return
-		}
-		action, attacks, err := srd521.WildShapeAttacks(srd521.ActiveWildShape(envelope.Build, now), actionID)
-		if err != nil {
-			unavailable(err.Error())
-			return
-		}
-		form := srd521.ActiveWildShape(envelope.Build, now).Form
-		m, _, _ := srd521.WildShapeRecord(form)
-		p.Options = []string{fmt.Sprintf("Wild Shape: your %s makes its %s action with the stat block's own attack bonus and damage.", m.Name, action.Name)}
-		for _, a := range attacks {
-			w := a.Attack
-			p.Options = append(p.Options, fmt.Sprintf("%s: %+d to hit, reach %d feet; a hit deals %dd%d %+d %s damage.", a.Name, w.Bonus, w.Reach, w.Damage.Dice, w.Damage.Sides, w.Damage.Modifier, w.DamageType))
-		}
-		if form != srd521.RidingHorseForm {
-			p.Options = append(p.Options, "A hit on a creature within the stat block's size limit gives it the Prone condition. Pack Tactics is not applied: no ally of yours is declared next to the target.")
-		}
-		p.SourceIDs = append(p.SourceIDs, m.ID)
-		if primal != "" {
-			if !srd521.HasFeature(sheet, srd521.FeaturePrimalStrike) {
-				unavailable("Primal Strike needs a Druid of level 7 or higher that chose it for Elemental Fury.")
-				return
-			}
-			p.Options = append(p.Options, fmt.Sprintf("Primal Strike: once on your turn, the first hit of this action deals an extra %dd8 %s damage, doubled on a Critical Hit.", srd521.PrimalStrikeDice(pc.Level), primal))
-			p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/druid/elemental-fury")
-		}
-		if srd521.KnockOutEntry(intent.EntryID) {
-			p.Options = append(p.Options, srd521.KnockOutPreview())
-			p.SourceIDs = append(p.SourceIDs, srd521.KnockOutSources()...)
-		}
-		if p.Options, p.SourceIDs, err = withAttackConditions(encounter, p.Options, p.SourceIDs); err != nil {
-			unavailable(err.Error())
-			return
-		}
-		p.Costs = []ActionCost{{ResourceID: "attack-action", Amount: 1}}
-		return
-	}
 	p.Targets = []ActionTarget{}
-	if !encounter.Budget.BonusAction {
-		unavailable("Your Bonus Action is already spent this turn.")
-		return
+	p.Costs = []ActionCost{}
+	if fighting {
+		if !encounter.Budget.BonusAction {
+			unavailable("Your Bonus Action is already spent this turn.")
+			return
+		}
+		p.Costs = append(p.Costs, ActionCost{ResourceID: "bonus-action", Amount: 1})
 	}
 	if intent.EntryID == srd521.WildShapeEndEntry {
 		s := srd521.ActiveWildShape(envelope.Build, now)
@@ -96,11 +54,10 @@ func prepareWildShape(pc domain.PlayerCharacter, intent ActionIntent, encounter 
 			unavailable("You are not in a Wild Shape form.")
 			return
 		}
-		p.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}
-		p.Options = []string{"Leave your Wild Shape form with a Bonus Action. Your Hit Points stay as they are, no use comes back, and your own Armor Class and Speed return."}
+		p.Options = []string{"Leave your Wild Shape form. Your Hit Points stay as they are, no use comes back, and your own statistics return."}
 		return
 	}
-	if encounter.HeldTrue(pc.ID) {
+	if fighting && encounter.HeldTrue(pc.ID) {
 		unavailable(srd521.MoonbeamHolds)
 		return
 	}
@@ -109,14 +66,18 @@ func prepareWildShape(pc domain.PlayerCharacter, intent ActionIntent, encounter 
 		return
 	}
 	form, equipment, _ := srd521.ParseWildShapeEntry(intent.EntryID)
-	m, _, _ := srd521.WildShapeRecord(form)
-	hours, level := srd521.WildShapeTerms(sheet)
-	p.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}, {ResourceID: srd521.FeatureWildShape, Amount: 1}}
-	p.SourceIDs = append(p.SourceIDs, m.ID, srd521.TempHPSource)
-	p.Options = []string{
-		fmt.Sprintf("Wild Shape: with a Bonus Action, spend one use and become a %s for %d hours, until campaign second %d, or until you leave the form, use Wild Shape again, have the Incapacitated condition or die.", m.Name, hours, now+hours*3600),
-		fmt.Sprintf("You gain %d Temporary Hit Points (your Druid level); pools never add together. Your Armor Class becomes %d and your Speed %d feet; your Hit Points, mental scores and class features stay. %s", level, m.AC, m.Speeds["walk"], srd521.WildShapeCastingNote(level)),
+	beast, err := srd521.BeastFormRecord(form)
+	if err != nil {
+		unavailable(err.Error())
+		return
 	}
+	hours, level := srd521.WildShapeTerms(sheet)
+	p.Costs = append(p.Costs, ActionCost{ResourceID: srd521.FeatureWildShape, Amount: 1})
+	p.SourceIDs = append(p.SourceIDs, beast.Monster.ID, srd521.TempHPSource)
+	p.Options = append([]string{
+		fmt.Sprintf("Wild Shape: spend one use and become %s for %s, or until you leave the form, use Wild Shape again, have the Incapacitated condition or die.", beast.WithArticle(), srd521.TimeLeft(hours*3600)),
+		fmt.Sprintf("You gain %d Temporary Hit Points (your Druid level); pools never add together. You have the form's statistics, senses and attacks, and keep your Hit Points, your Intelligence, Wisdom and Charisma, your class features and your feats. %s", level, srd521.WildShapeCastingNote(level)),
+	}, beast.Describe()...)
 	if equipment == srd521.EquipmentFall {
 		p.Options = append(p.Options, "Your equipped items fall in your space: they are unequipped and stay yours.")
 	} else {
@@ -125,6 +86,18 @@ func prepareWildShape(pc domain.PlayerCharacter, intent ActionIntent, encounter 
 	if s := srd521.ActiveWildShape(envelope.Build, now); s != nil {
 		p.Options = append(p.Options, "Your current form ends and the new one replaces it.")
 	}
+}
+
+// wildShapeLine tells the storyteller what a Druid in form is and can do, with left seconds
+// of it to go.
+func wildShapeLine(form srd521.CreatureForm, left int) string {
+	speeds := []string{fmt.Sprintf("walks %d feet a turn", form.Monster.Speeds["walk"])}
+	for _, s := range [][2]string{{"burrow", "burrows"}, {"climb", "climbs"}, {"fly", "flies"}, {"swim", "swims"}} {
+		if feet := form.Monster.Speeds[s[0]]; feet > 0 {
+			speeds = append(speeds, fmt.Sprintf("%s %d", s[1], feet))
+		}
+	}
+	return fmt.Sprintf("is in the shape of %s (Wild Shape, %s left): a %s Beast that %s. It keeps its mind and can still speak, handles things only as that Beast could, and its gear is out of use", form.WithArticle(), srd521.TimeLeft(left), form.Monster.Sizes[0], joinNames(speeds))
 }
 
 // wildShapeGate names why a Druid in a Wild Shape form can't take intent, or

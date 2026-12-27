@@ -665,6 +665,7 @@ it('lets a Circle of the Land Druid replace a known form and choose a land as a 
   const druid = {
     ...sheet, scope: 'druid-8-features-isolated-fixture',
     capabilities: [{ id: 'circle-of-the-land', label: 'Circle of the Land', source_id: 's', playable: false }, { id: 'wild-shape-form:wolf', label: 'Wild Shape form: Wolf', source_id: 's', playable: true }, { id: 'wild-shape-form:riding-horse', label: 'Wild Shape form: Riding Horse', source_id: 's', playable: true }],
+    wild_shape_options: [{ id: 'brown-bear', label: 'Brown Bear (CR 1)' }, { id: 'owl', label: 'Owl (CR 0)' }],
     resources: [{ id: 'hit-dice', label: 'Hit Dice (d8)', current: 8, maximum: 8, source_id: 's' }],
   } as unknown as CharacterSheetProjection;
   vi.mocked(previewCharacterAction).mockResolvedValue({ ...ready, intent: { actor_id: 'hero', kind: 'rest-long', entry_id: '' } });
@@ -672,7 +673,7 @@ it('lets a Circle of the Land Druid replace a known form and choose a land as a 
   await userEvent.selectOptions(screen.getByLabelText('Character action'), 'rest-long');
   await userEvent.selectOptions(screen.getByLabelText('Replace one known Wild Shape form'), 'wolf');
   const withForm = screen.getByLabelText('With the form');
-  expect(Array.from((withForm as HTMLSelectElement).options, option => option.value)).toEqual(['', 'brown-bear']);
+  expect(Array.from((withForm as HTMLSelectElement).options, option => option.text)).toEqual(['Choose a form', 'Brown Bear (CR 1)', 'Owl (CR 0)']);
   await userEvent.selectOptions(withForm, 'brown-bear');
   await userEvent.selectOptions(screen.getByLabelText('Current land'), 'polar');
   await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));

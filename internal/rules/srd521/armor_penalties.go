@@ -136,14 +136,6 @@ func (s *CharacterSheet) CastReason() string {
 	return "You can't cast spells while you wear " + s.armor.name + ": you have no training with it."
 }
 
-// SetAsideArmorInForm ends the penalties on a sheet projected without its Wild
-// Shape form while a form that merged with the armor is in force at now.
-func SetAsideArmorInForm(stats []byte, sheet *CharacterSheet, now int) {
-	if sheet != nil && sheet.armor.name != "" && GearAway(readBuild(stats), now) {
-		setAsideArmor(sheet)
-	}
-}
-
 // HinderAttack adds Hindered's Disadvantage to an attack roll with ability and returns
 // the rules it added, if any. A reason already there is not added again.
 func (s *CharacterSheet) HinderAttack(facts *IncomingAttack, ability string) (sources []string) {

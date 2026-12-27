@@ -23,7 +23,7 @@ const fightUsage = "Use /fight to list creatures, or /fight TARGET-ID [WEAPON-ID
 	"Your familiar: /fight familiar ORDER tells it what to do on its next turn, such as dodge. With Investment of the Chain Master, /fight familiar attack [necrotic|radiant] takes a Bonus Action and /fight familiar ward your reaction. With Pact of the Chain, /fight familiar strike [necrotic|radiant] [TARGET-ID] gives it one of your attacks.\n" +
 	"In Gaseous Form, in a fight or not: /fight mist end. In the shape that Animal Shapes gave you: /fight shape end.\n" +
 	"Under Wind Walk, to become a cloud or take your own shape again: /fight cloud turn, or outside a fight with everybody it holds: /fight cloud turn all.\n" +
-	"In a Beast's shape: /fight form ACTION [TARGET-ID] with an action of the shape, such as multiattack or bite; add +knock-out to spare the creature. /fight nimble disengage or nimble hide takes a big cat's Bonus Action, and a Rogue's. For an opportunity attack: /fight react form-attack:ACTION.\n" +
+	"In a Beast's shape: /fight form ACTION [TARGET-ID] with an action of the shape, such as multiattack or bite; add +knock-out to spare the creature, or +primal-cold, -fire, -lightning or -thunder for a Druid's Primal Strike. /fight nimble disengage or nimble hide takes a big cat's Bonus Action, and a Rogue's. For an opportunity attack: /fight react form-attack:ACTION.\n" +
 	"Then /confirm-fight or /cancel-fight."
 
 // fightMoves are the steps /fight previews that name nothing else.

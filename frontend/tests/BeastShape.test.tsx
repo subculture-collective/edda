@@ -49,6 +49,25 @@ it('offers the actions of the Beast that the character is', async () => {
   ]);
 });
 
+it('adds Primal Strike to the attack of a form, and to nothing that makes no attack', async () => {
+  const asked = serve();
+  const druid = { ...sheet, capabilities: [...sheet.capabilities, can('primal-strike', 'Primal Strike')] } as CharacterSheetProjection;
+  show(<ActionPreviewPanel campaignId="c" actorId="a" sheet={druid} />);
+  const action = screen.getByLabelText('Character action');
+  await userEvent.selectOptions(action, 'Lion: Rend (action)');
+  await userEvent.selectOptions(screen.getByLabelText('Class feature on this attack'), 'Primal Strike (Fire, first hit of your turn)');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(await screen.findByText('Asked.')).toBeInTheDocument();
+  await userEvent.selectOptions(action, 'Nimble Escape: Hide (Bonus Action)');
+  expect(screen.queryByLabelText('Class feature on this attack')).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  await screen.findByText('Asked.');
+  expect(asked).toEqual([
+    { actor_id: 'a', kind: 'combat-wild-shape', entry_id: 'form-attack:rend+primal-fire' },
+    { actor_id: 'a', kind: 'combat-hide', entry_id: 'cunning-action' },
+  ]);
+});
+
 it('strikes at a departing foe with the attack of the shape', async () => {
   const asked = serve();
   show(<><EncounterSummary encounter={fight} /><ReactionChoice campaignId="c" actorId="a" sheet={sheet} encounter={fight} /></>);

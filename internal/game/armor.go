@@ -1,23 +1,19 @@
 package game
 
 import (
-	"context"
 	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
-	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 )
 
-// armoredSheet projects pc with the penalties of its worn armor at the campaign
-// second now, or returns nil. A Wild Shape form sets them aside.
-func armoredSheet(pc domain.PlayerCharacter, now int) *srd521.CharacterSheet {
+// armoredSheet projects pc with the penalties of its worn armor, or returns nil.
+func armoredSheet(pc domain.PlayerCharacter) *srd521.CharacterSheet {
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 	if err != nil {
 		return nil
 	}
-	srd521.SetAsideArmorInForm(pc.Stats, sheet, now)
 	return sheet
 }
 
@@ -40,21 +36,17 @@ func (s *StoredAction) casts(intent ActionIntent) bool {
 
 // armorCastGate refuses a cast in armor the caster isn't trained in
 // (SRD 5.2.1 p. 92), and one while a Resurrection strains it.
-func armorCastGate(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, result *StoredAction) (string, error) {
+func armorCastGate(pc domain.PlayerCharacter, intent ActionIntent, result *StoredAction) string {
 	if !result.casts(intent) {
-		return "", nil
+		return ""
 	}
-	now, err := ReadSpellClock(ctx, database, campaign.ID)
-	if err != nil {
-		return "", err
-	}
-	return armoredSheet(pc, now).CastReason(), nil
+	return armoredSheet(pc).CastReason()
 }
 
 // armorCheckNote adds to a preview the Disadvantage the worn armor, or the strain of a
 // Resurrection, gives the check, saving throw or Initiative the action rolls, and the Advantage a worn
 // item gives it. In a fight it names the Disadvantage of Heat Metal too. An attack roll's preview names it with the roll's other circumstances.
-func armorCheckNote(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, encounter *combat.Encounter, result *StoredAction) error {
+func armorCheckNote(pc domain.PlayerCharacter, intent ActionIntent, encounter *combat.Encounter, result *StoredAction) {
 	ability, skill, roll := intent.Ability, intent.Skill, "this roll"
 	switch intent.Kind {
 	case srd521.AbilityCheck, srd521.SavingThrow, srd521.FallResolve, combat.EncounterEscape:
@@ -68,18 +60,14 @@ func armorCheckNote(ctx context.Context, database statedb.DBTX, campaign domain.
 		}
 	default:
 		if result.Item == nil || result.Item.Tool == nil {
-			return nil
+			return
 		}
 		ability = result.Item.Tool.Check.Ability
 	}
 	if ability == "" {
 		ability, _ = srd521.AbilityForSkill(skill)
 	}
-	now, err := ReadSpellClock(ctx, database, campaign.ID)
-	if err != nil {
-		return err
-	}
-	sheet := armoredSheet(pc, now)
+	sheet := armoredSheet(pc)
 	if reasons := sheet.Hindered(ability, skill); len(reasons) > 0 {
 		result.Preview.Options = append(result.Preview.Options, "Disadvantage on "+roll+" ("+strings.Join(reasons, "; ")+"): roll two d20s and keep the lower.")
 		result.Preview.SourceIDs = append(result.Preview.SourceIDs, sheet.HinderedBy(ability, skill)...)
@@ -99,7 +87,6 @@ func armorCheckNote(ctx context.Context, database statedb.DBTX, campaign domain.
 			break
 		}
 	}
-	return nil
 }
 
 // itemRolls are the rolls of an action a worn item can give Advantage on.

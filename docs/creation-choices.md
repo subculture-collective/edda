@@ -65,8 +65,8 @@ shows a banner until the starting equipment is chosen. In the TUI: `/choices`,
 `/choose <name>`, then `/confirm-choice` or `/cancel-choice`; it names `/choices`
 when a campaign opens with starting equipment still to choose.
 
-The Wild Shape equipment options that #635 also lists (wear, merge or fall) need
-Wild Shape, which Edda doesn't have. They are not implemented.
+The Wild Shape equipment options that #635 also lists (merge or fall) are chosen when
+the Druid [takes a form](class-resources.md#wild-shape-forms-644-645-649-646-647-648-and-635).
 
 ## Barbarian skill provenance (#430)
 

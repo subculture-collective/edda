@@ -19,7 +19,7 @@ import { preparedActionKey } from '../../lib/preparedAction';
 import { CoinFields } from './CoinFields';
 import { formAttackName, formAttacks, hasNimbleEscape, isFormAttack } from './beastShape';
 import { LoadFields } from './LoadFields';
-import { brutalStrikes, strikeChoices } from '../../lib/strikeChoices';
+import { brutalStrikes, primalStrikes, strikeChoices } from '../../lib/strikeChoices';
 import { currentLoad, isLoadAction, vesselStatus } from '../../lib/transports';
 import { KnockOutChoice, knockOutOption } from './KnockOutChoice';
 import { StrikeChoice } from './StrikeChoice';
@@ -129,7 +129,7 @@ const weaponChoices = (capabilities: { id: string; playable: boolean }[], weapon
 // attack and the spells that attack in melee. A Flame Blade attacks only when
 // it strikes again, and an Arcane Hand only as a Clenched Fist. The server
 // refuses a ranged attack.
-const mayKnockOut = (selection: string, spellOption?: string) => /^(martial-attack:|combat-react:|combat-wild-shape:(form-)?attack:|combat-unarmed-strike:(damage|martial-arts)|spell-cast:(arcane-sword|chill-touch|shocking-grasp|vampiric-touch)$)/.test(selection) || (selection === 'spell-cast:flame-blade' && spellOption === 'repeat') || (selection === 'spell-cast:arcane-hand' && /^(hand-again-)?clenched-fist$/.test(spellOption ?? ''));
+const mayKnockOut = (selection: string, spellOption?: string) => /^(martial-attack:|combat-react:|combat-wild-shape:form-attack:|combat-unarmed-strike:(damage|martial-arts)|spell-cast:(arcane-sword|chill-touch|shocking-grasp|vampiric-touch)$)/.test(selection) || (selection === 'spell-cast:flame-blade' && spellOption === 'repeat') || (selection === 'spell-cast:arcane-hand' && /^(hand-again-)?clenched-fist$/.test(spellOption ?? ''));
 const selfRestorationChoices = ['charmed', 'frightened', 'poisoned'];
 // The one-time starting equipment and subclass choices a sheet still offers.
 const creationChoiceLabels: Record<string, string> = { 'choose-origin': 'Confirm origin choice', 'starting-equipment': 'Confirm starting equipment', 'choose-subclass': 'Confirm subclass', 'choose-blessed-strikes': 'Confirm Blessed Strikes', 'choose-elemental-fury': 'Confirm Elemental Fury', 'select-feat': 'Confirm feat', 'warlock-choice': 'Confirm Warlock choice', 'paladin-style-choice': 'Confirm Paladin Fighting Style', 'ranger-style-choice': 'Confirm Ranger Fighting Style', 'paladin-spell-choice': 'Confirm Paladin spells', 'ranger-choice': 'Confirm Ranger choice', 'species-action': 'Confirm species trait' };
@@ -312,7 +312,8 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
   const weapons = inventory.data?.filter(item => item.item_type === 'weapon' && isHandItem(item)) ?? [];
   const equippedWeapons = weapons.filter(item => item.equipped);
   const canShillelagh = !!sheet.spellcasting?.spells.some(spell => spell.id === 'shillelagh');
-  const strikes = strikeChoices(sheet.capabilities);
+  // The class features that an attack can carry. A Beast form's attack takes only Primal Strike.
+  const strikesFor = (value: string) => value.startsWith('martial-attack:') ? strikeChoices(sheet.capabilities) : value.startsWith('combat-wild-shape:form-attack:') ? primalStrikes(sheet.capabilities) : [];
   const attackOptions = (item: ItemResponse) => weaponChoices(sheet.capabilities, weaponSlug(item.properties), canShillelagh, item.magic_item?.id, !!item.properties.srd521_sacred_weapon).map(([suffix, label]) => <option key={item.id + suffix} value={`martial-attack:${item.id}${suffix}`}>{item.name}{label}</option>);
   // The slot levels that have a slot left, for a Reaction spell.
   const rebukeSlots = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(slot => (sheet.resources.find(r => r.id === `spell-slot-${slot}`)?.current ?? 0) > 0);
@@ -345,7 +346,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
   // Built each render and passed to mutate at click time: a mutationFn closure is
   // refreshed only after commit, so a click right after typing could send the
   // previous coins, day or load.
-  const knownForms = sheet.capabilities.filter(c => c.id.startsWith('wild-shape-form:')).map(c => c.id.slice('wild-shape-form:'.length));
+  const knownForms = sheet.capabilities.filter(c => c.id.startsWith('wild-shape-form:')).map(c => ({ id: c.id.slice('wild-shape-form:'.length), label: c.label.split(': ').at(-1)! }));
   const circleLand = sheet.capabilities.some(c => c.id === 'circle-of-the-land');
   const druidRest = knownForms.length > 0 || circleLand;
   const resilienceRest = sheet.capabilities.some(c => c.id === 'fiendish-resilience');
@@ -360,7 +361,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
   const previewRequest = (chosen: string) => {
     const value = duplicate && chosen === selection ? `spell-cast:${duplicate}` : chosen;
     const [kind, name] = value.split(':');
-    const spared = (kind === 'martial-attack' ? strike : '') + (knockOut && mayKnockOut(value.split('@')[0], chosenOption(name)?.id) ? knockOutOption : '');
+    const spared = (strikesFor(value).some(([id]) => id === strike) ? strike : '') + (knockOut && mayKnockOut(value.split('@')[0], chosenOption(name)?.id) ? knockOutOption : '');
     const classAction = sheet.class_actions?.find(action => classActionValue(action) === value);
     if (classAction) {
       const { entry_id, slot_level } = classAction;
@@ -416,9 +417,9 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
     // A Reaction spell names only its slot, its scroll ("scroll@<item ID>") or its species' free cast; the server holds what it answers.
     if (value === 'combat-hellish-rebuke:species') return previewCharacterAction(campaignId, { actor_id: actorId, kind, entry_id: name, slot_level: 1 });
     if (kind === 'combat-hellish-rebuke' || kind === 'combat-shield' || kind === 'combat-counterspell') return previewCharacterAction(campaignId, { actor_id: actorId, kind, ...(name.startsWith('scroll@') ? { item_id: name.slice('scroll@'.length) } : { slot_level: Number(name) }) });
-    // A Wild Shape entry names a form, its equipment choice, "end" or "attack:<action>".
     if (kind === 'combat-mount') return previewCharacterAction(campaignId, { actor_id: actorId, kind, entry_id: name });
-    // A Beast's attack under Polymorph is "form-attack:<action>", on its turn or as a Reaction.
+    // A Wild Shape entry names a form, its equipment choice or "end". A Beast's attack is
+    // "form-attack:<action>", on its turn or as a Reaction.
     if (kind === 'combat-wild-shape' || value.startsWith('combat-react:form-attack:')) return previewCharacterAction(campaignId, { actor_id: actorId, kind, entry_id: value.slice(kind.length + 1) + spared });
     if (kind === 'combat-champion-critical-move') return previewCharacterAction(campaignId, { actor_id: actorId, kind, entry_id: value.slice(kind.length + 1) });
     // An escape names only its check; the server holds the grapple and its DC.
@@ -569,7 +570,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
       </select>
     </label>
     {selectedKind === 'rest-long' && !selectedEntry.startsWith('stopped-after') && sheet.spellbook && <RestSpellFields spellbook={sheet.spellbook} prepared={restSpells ?? sheet.spellbook.prepared} drop={cantripDrop} add={cantripAdd} masteryDrop={masteryDrop} masteryAdd={masteryAdd} disabled={!!pending || preview.isPending} onMastery={(from, to) => changeCoinInput(() => { setMasteryDrop(from); setMasteryAdd(to); })} onPrepared={ids => changeCoinInput(() => setRestSpells(ids))} onDrop={id => changeCoinInput(() => { setCantripDrop(id); setCantripAdd(''); })} onAdd={id => changeCoinInput(() => setCantripAdd(id))} />}
-    {selectedKind === 'rest-long' && !selectedEntry.startsWith('stopped-after') && druidRest && <DruidRestFields known={knownForms} circle={circleLand} drop={formDrop} add={formAdd} land={land} disabled={!!pending || preview.isPending} onForm={(from, to) => changeCoinInput(() => { setFormDrop(from); setFormAdd(to); })} onLand={value => changeCoinInput(() => setLand(value))} />}
+    {selectedKind === 'rest-long' && !selectedEntry.startsWith('stopped-after') && druidRest && <DruidRestFields known={knownForms} options={sheet.wild_shape_options ?? []} circle={circleLand} drop={formDrop} add={formAdd} land={land} disabled={!!pending || preview.isPending} onForm={(from, to) => changeCoinInput(() => { setFormDrop(from); setFormAdd(to); })} onLand={value => changeCoinInput(() => setLand(value))} />}
     {selectedKind === 'ranger-choice' && sheet.ranger_swap && <label className="block text-sm">New prepared spell<select value={swapNew} disabled={!!pending || preview.isPending} onChange={event => changeCoinInput(() => setSwapNew(event.target.value))} className="block min-h-11 w-full bg-midnight p-2"><option value="">Choose a spell</option>{sheet.ranger_swap.options.map(id => <option key={id} value={id}>{id.replaceAll('-', ' ')}</option>)}</select></label>}
     {selectedKind === 'rest-short' && sheet.spellbook && hasCapability('memorize-spell') && <MemorizeFields spellbook={sheet.spellbook} old={memorizeOld} replacement={memorizeNew} disabled={!!pending || preview.isPending} onOld={id => changeCoinInput(() => setMemorizeOld(id))} onNew={id => changeCoinInput(() => setMemorizeNew(id))} />}
     {(selectedKind === 'rest-short' || selectedKind === 'rest-long') && resilienceRest && <label className="block text-sm">Fiendish Resilience as this rest finishes (optional)<select value={resilience} disabled={!!pending || preview.isPending} onChange={event => changeCoinInput(() => setResilience(event.target.value))} className="block min-h-11 w-full bg-midnight p-2"><option value="">Keep my damage type</option>{resilienceTypes.map(type => <option key={type} value={type}>Resistance to {type}</option>)}</select></label>}
@@ -605,7 +606,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
     {wish && wishes.isError && <p role="alert" className="text-ruby">Could not load the spells that Wish duplicates.</p>}
     {selectedKind === 'spell-cast' && !!spellEntry(selectedEntry)?.choices?.length && <label className="block text-sm">Spell option<select value={chosenOption(selectedEntry)?.id ?? ''} disabled={!!pending || preview.isPending} onChange={event => { setSpellChoice(event.target.value); setProvidedPreview(undefined); setTarget(''); preview.reset(); }} className="block min-h-11 w-full bg-midnight p-2">{!spellEntry(selectedEntry)?.choice_required && <option value="">Cast normally</option>}{spellEntry(selectedEntry)?.choices?.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}</select></label>}
     {selectedKind === 'spell-cast' && selection !== 'spell-cast:light' && slotLevels(selectedEntry).length > 0 && <label className="block text-sm">{selectedEntry.includes('@') ? 'Spell level' : 'Spell slot level'}<select value={slotFor(selectedEntry)} disabled={!!pending || preview.isPending} onChange={event => { setSlotLevel(event.target.value); setTarget(''); preview.reset(); }} className="block min-h-11 w-full bg-midnight p-2">{slotLevels(selectedEntry).map((level, i) => <option key={level} value={level}>Level {level} ({!selectedEntry.includes('@') ? 'one slot' : i ? `${i} more charge${i > 1 ? 's' : ''}` : 'fewest charges'})</option>)}</select></label>}
-    {selectedKind === 'martial-attack' && strikes.length > 0 && <StrikeChoice choices={strikes} value={strike} disabled={!!pending || preview.isPending} onChange={value => { setStrike(value); setProvidedPreview(undefined); setTarget(''); preview.reset(); }} />}
+    {strikesFor(selection).length > 0 && <StrikeChoice choices={strikesFor(selection)} value={strike} disabled={!!pending || preview.isPending} onChange={value => { setStrike(value); setProvidedPreview(undefined); setTarget(''); preview.reset(); }} />}
     {mayKnockOut((duplicate ? `spell-cast:${duplicate}` : selection).split('@')[0], chosenOption(selectedEntry)?.id) && <KnockOutChoice checked={knockOut} disabled={!!pending || preview.isPending} onChange={checked => { setKnockOut(checked); setProvidedPreview(undefined); setTarget(''); preview.reset(); }} />}
     {transports && isLoadAction(selectedKind) && <LoadFields kind={selectedKind as 'animal-load' | 'vehicle-hitch'} carrierId={selectedEntry} transports={transports} selection={load} disabled={!!pending || preview.isPending} onChange={next => changeCoinInput(() => setLoad(next))} />}
     {takesAssistants && !!crafting?.assistants?.length && <CraftAssistantFields assistants={crafting.assistants} selected={helpers} disabled={!!pending || preview.isPending} onChange={next => changeCoinInput(() => setHelpers(next))} />}
@@ -701,18 +702,16 @@ function RestSpellFields({ spellbook, prepared, drop, add, masteryDrop, masteryA
 }
 
 // A Wizard's Memorize Spell: one prepared spell and one other spell of the book. The server checks both.
-const wildShapeForms: readonly (readonly [string, string])[] = [['wolf', 'Wolf'], ['riding-horse', 'Riding Horse'], ['brown-bear', 'Brown Bear']];
+type BeastForms = NonNullable<CharacterSheetProjection['wild_shape_options']>;
 const circleLands = ['arid', 'polar', 'temperate', 'tropical'];
 // Every damage type except Force (Fiendish Resilience).
 const resilienceTypes = ['acid', 'bludgeoning', 'cold', 'fire', 'lightning', 'necrotic', 'piercing', 'poison', 'psychic', 'radiant', 'slashing', 'thunder'];
 
-function DruidRestFields({ known, circle, drop, add, land, disabled, onForm, onLand }: { readonly known: readonly string[]; readonly circle: boolean; readonly drop: string; readonly add: string; readonly land: string; readonly disabled: boolean; readonly onForm: (from: string, to: string) => void; readonly onLand: (land: string) => void }) {
-  const name = (id: string) => wildShapeForms.find(([form]) => form === id)?.[1] ?? id;
-  const others = wildShapeForms.filter(([form]) => !known.includes(form));
+function DruidRestFields({ known, options, circle, drop, add, land, disabled, onForm, onLand }: { readonly known: BeastForms; readonly options: BeastForms; readonly circle: boolean; readonly drop: string; readonly add: string; readonly land: string; readonly disabled: boolean; readonly onForm: (from: string, to: string) => void; readonly onLand: (land: string) => void }) {
   return <fieldset className="space-y-1 text-sm">
     <legend>Druid choices as a Long Rest finishes (optional)</legend>
-    {known.length > 0 && <label className="block">Replace one known Wild Shape form<select value={drop} disabled={disabled} onChange={event => onForm(event.target.value, '')} className="block min-h-11 w-full border border-gold/40 bg-midnight px-2"><option value="">Keep my forms</option>{known.map(form => <option key={form} value={form}>{name(form)}</option>)}</select></label>}
-    {drop && <label className="block">With the form<select value={add} disabled={disabled} onChange={event => onForm(drop, event.target.value)} className="block min-h-11 w-full border border-gold/40 bg-midnight px-2"><option value="">Choose a form</option>{others.map(([form, label]) => <option key={form} value={form}>{label}</option>)}</select></label>}
+    {known.length > 0 && <label className="block">Replace one known Wild Shape form<select value={drop} disabled={disabled} onChange={event => onForm(event.target.value, '')} className="block min-h-11 w-full border border-gold/40 bg-midnight px-2"><option value="">Keep my forms</option>{known.map(form => <option key={form.id} value={form.id}>{form.label}</option>)}</select></label>}
+    {drop && <label className="block">With the form<select value={add} disabled={disabled} onChange={event => onForm(drop, event.target.value)} className="block min-h-11 w-full border border-gold/40 bg-midnight px-2"><option value="">Choose a form</option>{options.map(form => <option key={form.id} value={form.id}>{form.label}</option>)}</select></label>}
     {circle && <label className="block">Current land<select value={land} disabled={disabled} onChange={event => onLand(event.target.value)} className="block min-h-11 w-full border border-gold/40 bg-midnight px-2"><option value="">Keep my land</option>{circleLands.map(option => <option key={option} value={option}>{option}</option>)}</select></label>}
   </fieldset>;
 }
