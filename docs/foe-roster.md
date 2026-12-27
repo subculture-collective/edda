@@ -16,7 +16,7 @@ out.
 | `ghast` | Ghast (PDF p. 287) | Undead | Claw (a Constitution save for Paralyzed) while you are not Paralyzed, otherwise one Bite (Piercing and Necrotic); [Stench](ghast-stench.md); Necrotic Resistance, Poison Immunity |
 | `wight` | [Wight](wight.md) (PDF p. 341) | Undead | Two Necrotic Sword or Necrotic Bow attacks; Life Drain in place of one Sword attack; Sunlight Sensitivity |
 | `mummy` | [Mummy](mummy-glare.md) (PDF p. 309) | Undead | Two Rotting Fists and Dreadful Glare within 5 feet, otherwise Dreadful Glare alone |
-| `imp` | Imp (PDF p. 300) | Fiend | Sting (Piercing and Poison); Magic Resistance; Invisibility |
+| `imp` | Imp (PDF p. 300) | Fiend | Sting (Piercing and Poison); Magic Resistance; Invisibility and Shape-Shift |
 | `quasit` | Quasit (PDF p. 317) | Fiend | Rend; Magic Resistance; Invisibility, Scare and Shape-Shift |
 | `sprite` | Sprite (PDF p. 329) | Fey | Needle Sword within 5 feet, Enchanting Bow beyond; Invisibility and Heart Sight |
 | `pseudodragon` | Pseudodragon (PDF p. 316) | Dragon | Sting while you are not Poisoned, otherwise two Bites; Magic Resistance |
@@ -238,9 +238,9 @@ the Cultist's Hold Person, gets none. The receipt names Holy Ward.
 
 ## Not covered
 
-- The Imp's Shape-Shift, the Cultist's Light, Thaumaturgy,
-  Command and Spiritual Weapon, and the Ghoul's Multiattack as a separate
-  action are retained and never run. The Ghoul picks Claw or Bite itself.
+- The Cultist's Light, Thaumaturgy, Command and Spiritual Weapon, and the
+  Ghoul's Multiattack as a separate action are retained and never run. The Ghoul
+  picks Claw or Bite itself.
 - The Priest Acolyte's Mace, Light, Thaumaturgy, Bless and Sanctuary, and the
   Lemure's Hellish Restoration, are retained and never run.
 - Divine Aid and Hold Person are tracked per encounter, not per day.

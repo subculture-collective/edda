@@ -2,7 +2,6 @@ package srd521
 
 import (
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 )
@@ -170,38 +169,3 @@ func (c Creature) BubbleDash(underwater bool) (feet int, provokes bool, err erro
 // OctopusInkCloudRuns is false: the Octopus's Ink Cloud Reaction is retained
 // data, owned by its own item (#1717).
 const OctopusInkCloudRuns = false
-
-// ImpShape is the Imp after a Shape-Shift: its true statistics with the form's
-// Speed. Its Hit Points, attacks and everything but Speed stay the Imp's, and
-// any equipment it wears or carries isn't transformed.
-type ImpShape struct {
-	Form string
-	// Speeds are the form's Speeds; every other statistic is the Imp's.
-	Speeds map[string]int
-	// Equipment stays as it was.
-	EquipmentTransformed bool
-}
-
-// ImpForms are the Speeds the Imp's forms have (PDF p. 300).
-var impForms = map[string]map[string]int{
-	"rat":    {"walk": 20},
-	"raven":  {"walk": 20, "fly": 60},
-	"spider": {"walk": 20, "climb": 20},
-}
-
-// ShapeShift returns the Imp's shape for a form, "true" for its own. The Imp
-// keeps its Hit Points (the caller owns the current value) and its Sting; the
-// beast's own record, HP and attacks are never used.
-func (c Creature) ShapeShift(form string) (ImpShape, error) {
-	if c.Slug != "imp" {
-		return ImpShape{}, fmt.Errorf("%s can't Shape-Shift", c.Record.Name)
-	}
-	if form == "true" {
-		return ImpShape{Form: form, Speeds: maps.Clone(c.Record.Speeds)}, nil
-	}
-	speeds, ok := impForms[form]
-	if !ok {
-		return ImpShape{}, fmt.Errorf("the Imp resembles a rat, a raven or a spider")
-	}
-	return ImpShape{Form: form, Speeds: maps.Clone(speeds)}, nil
-}

@@ -28,7 +28,7 @@ func foeStartOptions(target MartialTarget, m srd521.Monster) []string {
 	if target.Foe.Size != "" {
 		name = target.Foe.Size + " " + name
 	}
-	speed, other, shifted := srd521.QuasitFormSpeed(target.Foe.Form)
+	speed, other, shifted := srd521.ShiftFormSpeed(target.Foe.Slug, target.Foe.Form)
 	if !shifted {
 		speed = m.Pace()
 	}
@@ -71,7 +71,7 @@ func foeTraitOptions(slug string) []string {
 	case srd521.FoeSprite:
 		return []string{"The Sprite's printed Fly Speed is 40 feet; this encounter does not run flight paths. An Enchanting Bow hit Charms its target until the start of the Sprite's next turn, without a saving throw.", "Instead of attacking it may cast Invisibility on itself or use Heart Sight (a DC 10 Charisma saving throw) on a creature it sees within 5 feet."}
 	case srd521.FoeImp:
-		return []string{"Magic Resistance: it has Advantage on saving throws against spells.", "Instead of attacking it may cast Invisibility on itself."}
+		return []string{"Magic Resistance: it has Advantage on saving throws against spells.", "Instead of attacking it may cast Invisibility on itself or Shape-Shift into a rat, raven or spider."}
 	case srd521.FoePseudodragon:
 		return []string{"Magic Resistance: it has Advantage on saving throws against spells.", "While you are not Poisoned it stings instead of biting: a DC 12 Constitution saving throw."}
 	case srd521.FoeCultistFanatic:

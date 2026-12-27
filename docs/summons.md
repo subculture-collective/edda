@@ -306,8 +306,8 @@ Weasel), the Imp, the Pseudodragon, the Venomous Snake and the Sphinx of
 Wonder. A table holds each block's printed
 values; the record loads only when it matches them and every mechanic key it
 requires is either run or listed as deferred. The Octopus's Ink Cloud runs
-nowhere. The Imp's Invisibility and the Pseudodragon's Sting run only for a
-[roster foe](familiar-creature-actions.md).
+nowhere. The Imp's Invisibility and Shape-Shift and the Pseudodragon's Sting run
+only for a [roster foe](familiar-creature-actions.md).
 
 - `ResolveCreatureAttack` rolls one attack at an actual Armor Class. It reads
   only facts the caller states: an ally ruled within 5 feet for Pack Tactics,
@@ -316,11 +316,10 @@ nowhere. The Imp's Invisibility and the Pseudodragon's Sting run only for a
   Wonder's Rend its separate Radiant damage.
 - `Creature` methods answer the traits: Damage (Resistance halves, rounded
   down; Immunity), `Perceives`, `JumpFeet`, `ProvokesOpportunityAttack`,
-  `BreathesAir`, `SqueezesThrough`, `LightAt`, `Mimic`, `BubbleDash` and the
-  Imp's `ShapeShift`.
-- Only the Find Familiar forms reach an encounter: as familiars they use the
-  record's initiative, Speed and damage defenses. The other attacks, traits
-  and the Imp and Pseudodragon have no encounter consumer yet.
+  `BreathesAir`, `SqueezesThrough`, `LightAt`, `Mimic` and `BubbleDash`.
+- As familiars, the Find Familiar forms use the record's initiative, Speed and
+  damage defenses in an encounter. Every block here can also fight as a
+  [foe](foe-roster.md) with the attacks it has.
 
 ## Find Familiar (#1711-#1716)
 
