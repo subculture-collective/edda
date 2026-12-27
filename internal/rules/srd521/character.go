@@ -289,9 +289,12 @@ type CharacterSheet struct {
 	// RangerSwap is the prepared spell replacement a Long Rest has opened.
 	RangerSwap *CasterLevelChoice `json:"ranger_swap,omitempty"`
 	// FighterMasteryOptions lists unselected kinds only at a mastery increase.
-	FighterMasteryOptions []string      `json:"fighter_mastery_options,omitempty"`
-	Progression           Progression   `json:"progression"`
-	Spellcasting          *Spellcasting `json:"spellcasting,omitempty"`
+	FighterMasteryOptions []string `json:"fighter_mastery_options,omitempty"`
+	// ClassOptions are the classes an earned level can be taken in. A sheet
+	// that is served carries them.
+	ClassOptions []ClassOption `json:"class_options,omitempty"`
+	Progression  Progression   `json:"progression"`
+	Spellcasting *Spellcasting `json:"spellcasting,omitempty"`
 	// Spellbook is a Wizard's saved spells, shown to its owner.
 	Spellbook *SheetSpellbook `json:"spellbook,omitempty"`
 	// CreationChoices are the options of a one-time choice still open.

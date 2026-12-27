@@ -52,24 +52,23 @@ func prepareLifecycle(ctx context.Context, campaign domain.Campaign, pc domain.P
 		return r, nil
 	}
 	if srd521.IsWeaponMasteryChoice(intent.Kind) {
-		choices, err := srd521.MasteryChoices(pc.Stats)
-		if err != nil {
+		if _, err := srd521.MasteryChoices(pc.Stats); err != nil {
 			p.Reason = "Saved Weapon Mastery choices are invalid."
 			return r, nil
 		}
-		if reason, options, ok := srd521.MasteryList(sheet, intent.Kind, choices); ok && intent.EntryID == "list" {
+		if reason, options, ok := srd521.ListMasteries(pc.Stats, sheet, intent.Kind); ok && intent.EntryID == "list" {
 			p.Reason, p.Options = reason, options
 			return r, nil
 		}
-		next, source, err := srd521.SelectMastery(sheet, choices, intent.Kind, intent.EntryID, false)
+		change, err := srd521.ChangeMastery(pc.Stats, sheet, intent.Kind, intent.EntryID, false)
 		if err != nil {
 			p.Reason = err.Error()
 			return r, nil
 		}
 		p.Available, p.Reason, p.Modifier = true, "", nil
-		p.SourceIDs = []string{source}
+		p.SourceIDs = []string{change.Source}
 		p.CostStatus = "fixture-only"
-		p.Options = []string{"Master " + strings.Join(next, " and ") + ". No rest or other action is spent."}
+		p.Options = []string{"Master " + strings.Join(change.After, " and ") + ". No rest or other action is spent."}
 		return r, nil
 	}
 	if intent.Kind == srd521.LongRest || intent.Kind == srd521.ShortRest {
@@ -79,12 +78,7 @@ func prepareLifecycle(ctx context.Context, campaign domain.Campaign, pc domain.P
 			return r, nil
 		}
 		if choice != "" {
-			current, err := srd521.MasteryChoices(pc.Stats)
-			if err != nil {
-				p.Reason = "Saved Weapon Mastery choices are invalid."
-				return r, nil
-			}
-			next, source, err := srd521.SelectMastery(sheet, current, "", choice, true)
+			change, err := srd521.ChangeMastery(pc.Stats, sheet, "", choice, true)
 			if err != nil {
 				p.Reason = err.Error()
 				return r, nil
@@ -92,8 +86,8 @@ func prepareLifecycle(ctx context.Context, campaign domain.Campaign, pc domain.P
 			intent.EntryID = base
 			defer func() {
 				if p.Available {
-					p.Options = append(p.Options, "After the Long Rest, your mastered weapon kinds are "+strings.Join(next, " and ")+".")
-					p.SourceIDs = append(p.SourceIDs, source)
+					p.Options = append(p.Options, "After the Long Rest, your mastered weapon kinds are "+strings.Join(change.After, " and ")+".")
+					p.SourceIDs = append(p.SourceIDs, change.Source)
 				}
 			}()
 		}

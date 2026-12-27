@@ -9,7 +9,7 @@ func potentWizard(sheet *CharacterSheet, id string) bool {
 		return sheet.Spellbook != nil && sheet.Spellcasting != nil && sheet.WizardLevel >= subclassLevel &&
 			slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool { return c.ID == id && c.SourceID == EvokerPotentAttackSource && c.Playable })
 	}
-	return fixtureClassLevel(sheet, "wizard") >= 3 && HasFeature(sheet, id)
+	return fixtureClassLevel(sheet.all(), "wizard") >= 3 && HasFeature(sheet, id)
 }
 
 const EvokerPotentAttack = "potent-cantrip-attack"

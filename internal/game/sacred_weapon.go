@@ -69,6 +69,7 @@ func prepareSacredWeapon(ctx context.Context, database statedb.DBTX, campaign do
 		unavailable("Channel Divinity needs a Cleric or Paladin.")
 		return nil
 	}
+	srd521.BindChannel(nil, sheet, intent.EntryID)
 	if reason := srd521.ChannelUnavailableReason(sheet, intent.EntryID); reason != "" {
 		unavailable(reason)
 		return nil
@@ -92,7 +93,7 @@ func prepareSacredWeapon(ctx context.Context, database statedb.DBTX, campaign do
 	uses, maximum := resourceOf(sheet, srd521.FeatureChannelDivinity)
 	p.Modifier = nil
 	p.Targets = []ActionTarget{}
-	p.Costs = []ActionCost{{ResourceID: srd521.FeatureChannelDivinity, Amount: 1}}
+	p.Costs = []ActionCost{{ResourceID: sheet.ResourceID(srd521.FeatureChannelDivinity), Amount: 1}}
 	p.CostStatus = "fixture-only"
 	p.SourceIDs = []string{"srd-5.2.1:character/feature/paladin/channel-divinity", "srd-5.2.1:character/feature/paladin/oath-of-devotion/sacred-weapon"}
 	p.Options = []string{fmt.Sprintf("Spend 1 of %d Channel Divinity uses (%d of %d remain) as part of your Attack action; no action of its own. For 10 minutes, or until you use this feature again, your %s adds +%d (your Charisma modifier, at least +1) to its attack rolls, each hit deals its normal damage type or Radiant (chosen for that hit with +%s), and %s. It ends early if you stop carrying it.", uses, uses-1, maximum, item.Name, srd521.SacredWeaponAttackBonus(sheet), srd521.SacredRadiantOption, srd521.SacredWeaponLightText())}

@@ -21,10 +21,15 @@ const (
 	innateSorceryCapability = "innate-sorcery-active"
 )
 
-// InnateSorceryActive reports a Sorcerer sheet that lists an active Innate
-// Sorcery.
+// InnateSorceryActive reports that active Innate Sorcery changes the sheet's
+// spells: a Sorcerer's, not those of its other classes.
 func InnateSorceryActive(sheet *CharacterSheet) bool {
-	return sheet != nil && sheet.Spellcasting != nil && sheet.Spellcasting.Ability == "charisma" && HasFeature(sheet, FeatureInnateSorcery) &&
+	return innateSorceryOn(sheet) && sheet.Spellcasting != nil && sheet.Spellcasting.Ability == "charisma" && fixtureClassLevel(sheet, "sorcerer") > 0
+}
+
+// innateSorceryOn reports a character whose Innate Sorcery is active.
+func innateSorceryOn(sheet *CharacterSheet) bool {
+	return sheet != nil && HasFeature(sheet, FeatureInnateSorcery) &&
 		slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool { return c.ID == innateSorceryCapability })
 }
 

@@ -1965,131 +1965,15 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
 			return nil, err
 		}
-		hp, err := srd521.BindAdvancementChoice(&envelope.Build, pc.Level, request.Intent.EntryID)
+		advancement, next, err := srd521.AdvanceIn(&envelope.Build, sheet, pc.Level, request.Intent.EntryID, dice)
 		if err != nil {
 			return nil, ErrActionRefresh
 		}
-		advancement, err := srd521.Advance(&envelope.Build, sheet, pc.Level, hp, dice)
-		if err != nil {
-			return nil, ErrActionRefresh
-		}
-		// Save only the fields owned by this transition. Unknown build and
-		// feature metadata must survive advancement.
-		patch := map[string]any{"advancement": envelope.Build.Advancement, "hit_dice": envelope.Build.HitDice}
-		if prior := envelope.Build.PriorAdvancements; len(prior) > 0 {
-			patch["prior_advancements"] = prior
-		}
-		if advancement.WizardChoices != "" && advancement.Entered == "" && advancement.Raised == "" {
-			b := &envelope.Build
-			patch["expertise"] = b.Expertise
-			if err := saveSpellbook(ctx, tx, campaignID, pc.ID, b.Features.Spellbook); err != nil {
-				return nil, err
-			}
-			if err := guarded(ctx, tx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,subclass}',to_jsonb($1::text)) WHERE id=$2 AND campaign_id=$3`, b.Features.Subclass, pc.ID, campaignID); err != nil {
-				return nil, err
-			}
-		}
-		if advancement.Entered == "" && advancement.Raised == "" && (advancement.BardChoices != "" || advancement.WarlockChoices != "" || advancement.ClericChoices != "" || advancement.SorcererChoices != "" || advancement.Class == "druid" && advancement.ClassChoices != "") {
-			b := &envelope.Build
-			f := b.Features
-			// Merge only the changed choices. Keep the existing concentration,
-			// spent ledger and unknown feature, casting and cohort metadata.
-			var changes map[string]any
-			switch advancement.Class {
-			case "cleric":
-				changes = map[string]any{
-					"subclass": f.Subclass, "blessed_strikes": f.BlessedStrikes,
-					"cleric_cantrip_replaced_at": f.ClericCantripReplacedAt,
-				}
-			case "sorcerer":
-				changes = map[string]any{
-					"subclass": f.Subclass, "draconic_hp": f.DraconicHP,
-					"metamagic": f.Metamagic, "elemental_affinity": f.ElementalAffinity,
-					"sorcerer_cantrip_replaced_at": f.SorcererCantripReplacedAt,
-					"sorcerer_spell_replaced_at":   f.SorcererSpellReplacedAt,
-				}
-			case "warlock":
-				// Empty values are written too: replacing Pact of the Blade
-				// or Gift of the Protectors clears its weapon or page.
-				changes = map[string]any{
-					"subclass": f.Subclass, "invocations": f.Invocations, "mystic_arcanum": f.MysticArcanum,
-					"pact_weapon": f.PactWeapon, "pact_magic": f.PactMagic, "book_names": f.BookNames,
-					"invocation_replaced_at": f.InvocationReplacedAt, "cantrip_replaced_at": f.CantripReplacedAt,
-					"spell_replaced_at": f.SpellReplacedAt, "arcanum_replaced_at": f.ArcanumReplacedAt,
-				}
-				// A replaced Magic Initiate lesson takes its feat with it.
-				if f.InvocationReplacedAt == advancement.LevelAfter {
-					changes["feats"] = append([]srd521.SelectedFeat{}, f.Feats...)
-				}
-			case "druid":
-				changes = map[string]any{"subclass": f.Subclass, "druid_cantrip_replaced_at": f.DruidCantripReplacedAt}
-				if f.ElementalFury != "" {
-					changes["elemental_fury"] = f.ElementalFury
-				}
-				if len(f.KnownForms) > 0 {
-					changes["known_forms"] = f.KnownForms
-				}
-			case "bard":
-				patch["expertise"] = b.Expertise
-				changes = map[string]any{
-					"subclass": f.Subclass, "lore_skills": f.LoreSkills, "discoveries": f.Discoveries,
-					"bard_cantrip_replaced_at": f.BardCantripReplacedAt, "bard_spell_replaced_at": f.BardSpellReplacedAt,
-					"bard_discovery_replaced_at": f.BardDiscoveryReplacedAt,
-				}
-			}
-			features, err := json.Marshal(changes)
-			if err != nil {
-				return nil, err
-			}
-			spells, err := json.Marshal(b.Casting.SpellCohort.Spells)
-			if err != nil {
-				return nil, err
-			}
-			if err := guarded(ctx, tx, `UPDATE player_characters SET stats=jsonb_set(
-				jsonb_set(stats,'{srd521,features}',(stats#>'{srd521,features}')||$1::jsonb),
-				'{srd521,casting,spell_cohort,spells}',$2::jsonb) WHERE id=$3 AND campaign_id=$4`, features, spells, pc.ID, campaignID); err != nil {
-				return nil, err
-			}
-		}
-		if advancement.Class == "ranger" && advancement.Entered == "" && advancement.Raised == "" && advancement.ClassChoices != "" {
-			if err := saveRangerAdvancement(ctx, tx, campaignID, pc.ID, &envelope.Build, patch); err != nil {
-				return nil, err
-			}
-		}
-		if f := envelope.Build.Features; f != nil && f.FighterChoices != nil {
-			choices, err := json.Marshal(f.FighterChoices)
-			if err != nil {
-				return nil, err
-			}
-			// Remove the staged decisions while preserving unrelated feature metadata.
-			if err := guarded(ctx, tx, `UPDATE player_characters SET stats=jsonb_set(
-				CASE WHEN $1::text='' THEN stats ELSE jsonb_set(stats,'{srd521,features,subclass}',to_jsonb($1::text)) END,
-				'{srd521,features,fighter_choices}',
-				((stats#>'{srd521,features,fighter_choices}') - 'champion' - 'replacement' - 'next_mastery') || $2::jsonb)
-				WHERE id=$3 AND campaign_id=$4`, f.Subclass, choices, pc.ID, campaignID); err != nil {
-				return nil, err
-			}
-		}
-		if f := envelope.Build.Features; advancement.Class == "barbarian" && advancement.ClassLevel > 0 && advancement.Entered == "" && advancement.Raised == "" {
-			patch["skills"] = envelope.Build.Skills
-			choices, err := json.Marshal(f.BarbarianChoices)
-			if err != nil {
-				return nil, err
-			}
-			// Remove the staged decision while preserving unrelated feature metadata.
-			if err := guarded(ctx, tx, `UPDATE player_characters SET stats=jsonb_set(
-				CASE WHEN $1::text='' THEN stats ELSE jsonb_set(stats,'{srd521,features,subclass}',to_jsonb($1::text)) END,
-				'{srd521,features,barbarian_choices}',
-				((stats#>'{srd521,features,barbarian_choices}') - 'berserker') || $2::jsonb)
-				WHERE id=$3 AND campaign_id=$4`, f.Subclass, choices, pc.ID, campaignID); err != nil {
-				return nil, err
-			}
-		}
-		build, err := json.Marshal(patch)
+		record, err := classRecord(pc.Stats, next)
 		if err != nil {
 			return nil, err
 		}
-		if _, err := tx.Exec(ctx, `UPDATE player_characters SET level=$1,max_hp=$2,stats=jsonb_set(stats,'{srd521}',(stats->'srd521') || $3::jsonb),updated_at=clock_timestamp() WHERE id=$4 AND campaign_id=$5`, advancement.LevelAfter, advancement.MaxHPAfter, build, pc.ID, campaignID); err != nil {
+		if err := guarded(ctx, tx, `UPDATE player_characters SET level=$1,max_hp=$2,stats=jsonb_set(stats,'{srd521}',$3::jsonb),updated_at=clock_timestamp() WHERE id=$4 AND campaign_id=$5`, advancement.LevelAfter, advancement.MaxHPAfter, record, pc.ID, campaignID); err != nil {
 			return nil, err
 		}
 		receipt, tool, label = advancement, "srd_advancement", advancement.Label()

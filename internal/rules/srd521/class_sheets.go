@@ -34,6 +34,14 @@ func levelIn(sheet *CharacterSheet, class string) int {
 	return hitDiceLevel(sheet)
 }
 
+// all is the character's own sheet, also from the sheet of one of its classes.
+func (s *CharacterSheet) all() *CharacterSheet {
+	if s != nil && s.whole != nil {
+		return s.whole
+	}
+	return s
+}
+
 // every is the classes of the whole character, also on the sheet of one of
 // them. It is empty for a character with one class.
 func (s *CharacterSheet) every() []SheetClass {
@@ -304,7 +312,11 @@ func (b *Build) mergeSheets(sheets []*CharacterSheet, level, hp, xp int) (*Chara
 		betterValues(out.Saves, sheet.Saves)
 		betterValues(out.Skills, sheet.Skills)
 		betterValues(out.Defenses, sheet.Defenses)
-		out.Capabilities = mergeCapabilities(out.Capabilities, sheet.Capabilities)
+		// Only the first class trains its character with Simple weapons.
+		given := slices.DeleteFunc(slices.Clone(sheet.Capabilities), func(c Capability) bool {
+			return c.ID == wizardTraining || c.ID == sorcererTraining
+		})
+		out.Capabilities = mergeCapabilities(out.Capabilities, given)
 		for _, c := range sheet.CreationChoices {
 			if !slices.Contains(out.CreationChoices, c) {
 				out.CreationChoices = append(slices.Clone(out.CreationChoices), c)

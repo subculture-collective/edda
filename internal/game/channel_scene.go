@@ -138,7 +138,7 @@ func prepareSacredWeaponEnd(ctx context.Context, database statedb.DBTX, campaign
 
 // radiantLines are the lights of a Paladin's own magic, for the storyteller.
 func radiantLines(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, b *srd521.Build, now int) ([]string, error) {
-	if b == nil || b.Class != "paladin" {
+	if !b.Is("paladin") {
 		return nil, nil
 	}
 	var out []string

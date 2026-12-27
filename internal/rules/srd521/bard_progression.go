@@ -58,7 +58,7 @@ func completeBardRow(b *Build, level int) bool {
 	if level >= bardMoreExpertiseLevel {
 		expertise += bardExpertisePerFeature
 	}
-	if len(b.Expertise) != expertise || (level < 3 && f.Subclass != "") ||
+	if !b.expertiseFits(len(b.Expertise), expertise) || (level < 3 && f.Subclass != "") ||
 		(level >= 3 && (f.Subclass != CollegeOfLore || len(f.LoreSkills) != LoreBonusSkills)) ||
 		(level >= MagicalDiscoveriesLevel && len(f.Discoveries) != MagicalDiscoveriesCount) {
 		return false
@@ -76,7 +76,10 @@ const bardTraining = "bard-first-class-training"
 
 func projectBardProgression(sheet *CharacterSheet, b *Build, level, xp int) {
 	if instruments := b.Features.BardInstruments; len(instruments) > 0 {
-		label := "Simple weapons, Light armor and Musical Instruments (" + strings.Join(instruments, ", ") + ")"
+		label := "Light armor and Musical Instruments (" + strings.Join(instruments, ", ") + ")"
+		if b.part == nil || !b.part.later {
+			label = "Simple weapons, " + label
+		}
 		sheet.Capabilities = append(sheet.Capabilities, Capability{bardTraining, label, prefix + "bard/core-traits", false})
 	}
 	if level >= jackOfAllTradesLevel {
@@ -112,8 +115,8 @@ func bardLevelChoices(b *Build, level int) []CasterLevelChoice {
 		slices.Sort(skills)
 		if level == subclassLevel {
 			groups = append(groups, CasterLevelChoice{CollegeOfLore, "College of Lore bonus skill", LoreBonusSkills, skills, nil})
-		} else {
-			groups = append(groups, CasterLevelChoice{"expertise", "Expertise", bardExpertisePerFeature, skills, nil})
+		} else if count := b.expertise(bardExpertisePerFeature, len(skills)); count > 0 {
+			groups = append(groups, CasterLevelChoice{"expertise", "Expertise", count, skills, nil})
 		}
 	}
 	always := bardAlwaysPrepared(b, level)

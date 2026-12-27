@@ -715,7 +715,11 @@ func hasClericPreparation(stats []byte) bool {
 	var wrapped struct {
 		SRD521 *srd521.Build `json:"srd521"`
 	}
-	return json.Unmarshal(stats, &wrapped) == nil && wrapped.SRD521 != nil && wrapped.SRD521.Class == "cleric" && wrapped.SRD521.Multiclass == nil && wrapped.SRD521.Casting != nil && wrapped.SRD521.Casting.SpellCohort != nil && wrapped.SRD521.Casting.SpellCohort.Profile == srd521.ClericCastProfile && wrapped.SRD521.Casting.SpellCohort.Entitled && slices.Contains(wrapped.SRD521.Casting.SpellCohort.Spells, "detect-magic")
+	if json.Unmarshal(stats, &wrapped) != nil || !wrapped.SRD521.Is("cleric") || wrapped.SRD521.Multiclass != nil {
+		return false
+	}
+	cleric, _ := wrapped.SRD521.Part("cleric", 0)
+	return cleric.Casting != nil && cleric.Casting.SpellCohort != nil && cleric.Casting.SpellCohort.Profile == srd521.ClericCastProfile && cleric.Casting.SpellCohort.Entitled && slices.Contains(cleric.Casting.SpellCohort.Spells, "detect-magic")
 }
 
 // Read the actual incorporated item from its ledger provenance, not its name

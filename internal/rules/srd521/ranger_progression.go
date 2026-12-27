@@ -44,7 +44,7 @@ func completeRangerRow(b *Build, level int) bool {
 	if level >= deftExplorerLevelMin && (b.Casting.SpellCohort.FightingStyle == "" || len(b.Expertise) == 0) {
 		return false
 	}
-	if level >= expertiseLevelMin && len(b.Expertise) != 3 {
+	if level >= expertiseLevelMin && !b.expertiseFits(len(b.Expertise), 3) {
 		return false
 	}
 	return len(rangerHeld(b.Casting.SpellCohort.Spells)) == RangerPreparedCount(level) && validateRangerCasting(b, level) == nil
@@ -77,7 +77,10 @@ func rangerLevelChoices(b *Build, level int) []CasterLevelChoice {
 	case DefensiveTacticsLevel:
 		add("tactics", defensiveTacticsLabel, 1, DefensiveTacticsOptions())
 	case expertiseLevelMin:
-		add("expertise", "Expertise", 2, slices.DeleteFunc(slices.Clone(b.Skills), b.expert))
+		skills := slices.DeleteFunc(slices.Clone(b.Skills), b.expert)
+		if count := b.expertise(2, len(skills)); count > 0 {
+			add("expertise", "Expertise", count, skills)
+		}
 	}
 	add("spell", "New prepared spell", RangerPreparedCount(level)-len(rangerHeld(b.Casting.SpellCohort.Spells)), rangerSpellOptions(b, level))
 	return groups

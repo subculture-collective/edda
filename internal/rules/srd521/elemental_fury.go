@@ -91,7 +91,7 @@ func isDruidCantrip(sheet *CharacterSheet, id string) bool {
 // damage of a Druid cantrip, or 0 when the sheet does not have it or the spell
 // is not a Druid cantrip.
 func PotentCantripBonus(sheet *CharacterSheet, spell CohortSpell) int {
-	if !HasFeature(sheet, FeaturePotentSpellcasting) || sheet.Spellcasting == nil || spell.Level != 0 || !isDruidCantrip(sheet, spell.ID) {
+	if !HasFeature(sheet, FeaturePotentSpellcasting) || DruidLevel(sheet) < 1 || sheet.Spellcasting == nil || spell.Level != 0 || !isDruidCantrip(sheet, spell.ID) {
 		return 0
 	}
 	return sheet.Spellcasting.Modifier.Value

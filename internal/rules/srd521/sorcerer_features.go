@@ -240,7 +240,7 @@ func applySorcerousRestoration(b *Build, sheet *CharacterSheet, points int, r *E
 func sorceryPointsLeft(sheet *CharacterSheet, b *Build) int {
 	for _, r := range sheet.Resources {
 		if r.ID == ResourceSorceryPoints {
-			return r.Maximum - b.Features.SorceryPointsSpent
+			return r.Maximum - b.sorcererRecord().Features.SorceryPointsSpent
 		}
 	}
 	return 0

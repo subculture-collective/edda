@@ -90,14 +90,21 @@ func ChooseBardExpertise(b *Build, level int, skills []string) error {
 	if err := bardFixture(b, level); err != nil {
 		return err
 	}
+	open := 0
+	for skill := range skillAbilities {
+		if bardProficient(b, skill) && !b.expert(skill) {
+			open++
+		}
+	}
+	count := b.expertise(bardExpertisePerFeature, open)
 	switch {
 	case len(b.Expertise) == 0 && level < bardExpertiseLevel:
 		return fmt.Errorf("Expertise needs Bard level %d", bardExpertiseLevel)
 	case len(b.Expertise) == bardExpertisePerFeature && level < bardMoreExpertiseLevel:
 		return fmt.Errorf("two more Expertise skills need Bard level %d", bardMoreExpertiseLevel)
-	case len(b.Expertise) >= 2*bardExpertisePerFeature || len(b.Expertise)%bardExpertisePerFeature != 0:
+	case len(b.Expertise) >= 2*bardExpertisePerFeature || b.part == nil && len(b.Expertise)%bardExpertisePerFeature != 0:
 		return fmt.Errorf("every Bard Expertise skill was already chosen")
-	case len(skills) != bardExpertisePerFeature || skills[0] == skills[1]:
+	case len(skills) != count || count > 1 && skills[0] == skills[1]:
 		return fmt.Errorf("choose two distinct skills for Expertise")
 	}
 	for _, skill := range skills {

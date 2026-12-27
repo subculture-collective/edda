@@ -19,7 +19,7 @@ import (
 // the cast's outcome ("" when the invocation doesn't apply). Positions exist
 // only in an encounter; elsewhere the push is only named.
 func repellingBlast(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, sheet *srd521.CharacterSheet, spell srd521.CohortSpell, creature uuid.UUID, outcome string, encounter *combat.Encounter) (string, error) {
-	if !srd521.HasFeature(sheet, srd521.FeatureRepelling+":"+spell.ID) || (outcome != "hit" && outcome != "critical-hit") {
+	if srd521.WarlockLevel(sheet) < 1 || !srd521.HasFeature(sheet, srd521.FeatureRepelling+":"+spell.ID) || (outcome != "hit" && outcome != "critical-hit") {
 		return "", nil
 	}
 	if !activeEncounter(encounter) || encounterActor(encounter, creature) == nil {

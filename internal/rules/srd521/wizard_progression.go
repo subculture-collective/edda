@@ -33,7 +33,7 @@ func completeWizardRow(b *Build, level int) bool {
 	f := b.Features
 	if !f.Entitled || f.Profile != FeatureFixtureProfile || validateArcaneCasting(b, level) != nil ||
 		validateWizardSpellbook(level, f.Subclass, f.Spellbook) != nil || validateScholar(level, b) != nil ||
-		(level < scholarLevelMin && len(b.Expertise) != 0) || (level >= scholarLevelMin && len(b.Expertise) != 1) ||
+		(level < scholarLevelMin && len(b.Expertise) != 0) || (level >= scholarLevelMin && !b.expertiseFits(len(b.Expertise), 1)) ||
 		(level < subclassLevel && f.Subclass != "") || (level >= subclassLevel && f.Subclass != Evoker) {
 		return false
 	}
@@ -105,7 +105,9 @@ func wizardLevelChoices(b *Build, level int) []CasterLevelChoice {
 				skills = append(skills, skill)
 			}
 		}
-		groups = append(groups, CasterLevelChoice{"scholar", "Scholar expertise", 1, skills, nil})
+		if count := b.expertise(1, len(skills)); count > 0 {
+			groups = append(groups, CasterLevelChoice{"scholar", "Scholar expertise", count, skills, nil})
+		}
 	}
 	if level == subclassLevel {
 		groups = append(groups, CasterLevelChoice{"subclass", "Subclass", 1, []string{Evoker}, nil})

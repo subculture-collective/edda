@@ -33,6 +33,41 @@ func BindClassCasting(b *Build, sheet *CharacterSheet, entry string) {
 	*b, *sheet = *part, *sheet.As(class)
 }
 
+// BindClass points a request's record and sheet at one class of a character
+// with several, for a feature that two classes have, each with its own uses.
+func BindClass(b *Build, sheet *CharacterSheet, class string) {
+	if sheet == nil || !sheet.hasClass(class) {
+		return
+	}
+	if b.Multi() {
+		if part, _ := b.Part(class, CharacterLevel(sheet)); part != nil {
+			whole := *b
+			part.part.whole = &whole
+			*b = *part
+		}
+	}
+	*sheet = *sheet.As(class)
+}
+
+// BindChannel is BindClass for the class whose Channel Divinity an entry uses.
+func BindChannel(b *Build, sheet *CharacterSheet, entry string) {
+	BindClass(b, sheet, ChannelEntryClass(entry))
+}
+
+// ResourceID is what the character's own sheet calls a resource of the class
+// that s shows.
+func (s *CharacterSheet) ResourceID(id string) string {
+	if s.whole == nil {
+		return id
+	}
+	for _, c := range s.whole.Classes {
+		if own := classResourceID(c.Class, id); fixtureClassLevel(s, c.Class) > 0 && slices.ContainsFunc(s.whole.Resources, func(r Resource) bool { return r.ID == own }) {
+			return own
+		}
+	}
+	return id
+}
+
 // Caster is the sheet of the class whose spell this is, for what a running spell
 // does later: its save DC and its caster's spellcasting ability. It is s itself
 // for a character with one class.
@@ -65,6 +100,16 @@ func (b *Build) Whole() (*Build, error) {
 		whole.Features = &record
 	}
 	return &whole, whole.Merge(b)
+}
+
+// sorcererRecord is the record that holds a Sorcerer's Metamagic, Sorcery Points
+// and Elemental Affinity: the whole character's while b casts another class's
+// spell, which they change too.
+func (b *Build) sorcererRecord() *Build {
+	if b != nil && b.part != nil && b.Class != "sorcerer" && b.part.whole.Is("sorcerer") {
+		return b.part.whole
+	}
+	return b
 }
 
 // castingClass is the class whose spell a cast is, for a character with

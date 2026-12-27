@@ -2,6 +2,7 @@ package srd521
 
 import (
 	"cmp"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -354,6 +355,85 @@ func GainClassLevel(b *Build, sheet *CharacterSheet, level int, entry string, di
 		return nil, nil, playerError(reason)
 	}
 	return receipt, next, nil
+}
+
+// AdvanceIn gives the character its next level: in the class that entry names,
+// or in its only class. It returns the changed record.
+func AdvanceIn(b *Build, sheet *CharacterSheet, level int, entry string, dice Dice) (*AdvancementReceipt, *Build, error) {
+	if class, _ := AdvancementClass(entry); class != "" || b.Multi() {
+		return GainClassLevel(b, sheet, level, entry, dice)
+	}
+	hp, err := BindAdvancementChoice(b, level, entry)
+	if err != nil {
+		return nil, nil, err
+	}
+	receipt, err := Advance(b, sheet, level, hp, dice)
+	return receipt, b, err
+}
+
+// ClassLevelText says what the level that entry names gives, before it is
+// taken, and the rules behind it.
+func ClassLevelText(b *Build, sheet *CharacterSheet, level int, entry string) (lines, sources []string, err error) {
+	class, choices := AdvancementClass(entry)
+	method, rest, _ := strings.Cut(choices, "+")
+	if method != "fixed" && method != "roll" {
+		return nil, nil, playerError("Choose fixed or rolled Hit Points.")
+	}
+	fixed := class + classEntrySeparator + "fixed"
+	if rest != "" {
+		fixed += "+" + rest
+	}
+	r, next, err := GainClassLevel(b, sheet, level, fixed, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	gained, err := next.gainedFeatures(sheet, class, level+1)
+	if err != nil {
+		return nil, nil, err
+	}
+	die := classTraitTable[class].hitDie
+	text := fmt.Sprintf("%s level %d. Character level %d to %d, Proficiency Bonus +%d to +%d. Gain one d%d Hit Die. Keep current HP, spent uses and spent slots.",
+		featureClassLabels[class], r.ClassLevel, r.LevelBefore, r.LevelAfter, ProficiencyBonus(r.LevelBefore), ProficiencyBonus(r.LevelAfter), die)
+	told := false
+	for _, more := range []string{r.WizardChoices, r.ClericChoices, r.SorcererChoices, r.BardChoices, r.WarlockChoices, r.ClassChoices, r.FighterChoices} {
+		if more != "" {
+			told = true
+			text += " " + more
+		}
+	}
+	// The choices of a class the character has already name its new features.
+	if len(gained) > 0 && (r.Entered != "" || !told) {
+		text += " New: " + strings.Join(gained, ", ") + "."
+	}
+	hp := fmt.Sprintf("Fixed HP: %d + Constitution (minimum 1) added to maximum HP.", die/2+1)
+	if method == "roll" {
+		hp = fmt.Sprintf("Rolled HP: d%d + Constitution (minimum 1); roll only on confirmation and save the result.", die)
+	}
+	return []string{text, hp}, r.SourceIDs, nil
+}
+
+// gainedFeatures names what the class has at this character level and before,
+// the sheet of the level below, doesn't.
+func (b *Build) gainedFeatures(before *CharacterSheet, class string, level int) ([]string, error) {
+	raw, err := json.Marshal(map[string]any{"srd521": b, "srd521_creation": map[string]string{"background": before.background}})
+	if err != nil {
+		return nil, err
+	}
+	hp, err := featHitPoints(b, level, b.Abilities["constitution"])
+	if err != nil {
+		return nil, err
+	}
+	after, err := Project(raw, level, hp, hp, before.Progression.CurrentXP)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, c := range after.As(class).Capabilities {
+		if !slices.ContainsFunc(before.Capabilities, func(h Capability) bool { return h.ID == c.ID }) {
+			out = append(out, c.Label)
+		}
+	}
+	return out, nil
 }
 
 // enter gives the first level in a new class.

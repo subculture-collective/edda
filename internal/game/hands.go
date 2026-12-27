@@ -187,7 +187,7 @@ func prepareHands(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	p.CostStatus, p.Costs = "fixture-only", []ActionCost{}
 	p.SourceIDs = r.Equipment.SourceIDs
 	p.Options = []string{r.Hands.describe()}
-	if note := focusUse(envelope.Build.Class, item); hold && note != "" {
+	if note := focusUse(&envelope.Build, item); hold && note != "" {
 		p.Options = append(p.Options, note)
 	}
 	if r.Hands.EndsShillelagh {
@@ -204,7 +204,13 @@ func (h *HandsPlan) describe() string {
 }
 
 // focusUse says what holding item does for a class's spells, or "".
-func focusUse(class string, item srd521.HandItem) string {
+func focusUse(b *srd521.Build, item srd521.HandItem) string {
+	class := b.Class
+	for _, s := range b.Classes {
+		if !srd521.CastsThrough(class, item.Focus) {
+			class = s.Class
+		}
+	}
 	if !srd521.CastsThrough(class, item.Focus) {
 		return ""
 	}
@@ -317,6 +323,18 @@ func castHands(ctx context.Context, database statedb.DBTX, campaignID uuid.UUID,
 	}
 	if srd521.GearAway(&envelope.Build, now) {
 		return "", nil
+	}
+	if envelope.Build.Multi() {
+		// Only the focus of the class that casts it makes the gestures.
+		sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+		if err != nil {
+			return "", err
+		}
+		entry := intent.EntryID
+		if spell, reacts := reactionSpells[intent.Kind]; reacts {
+			entry = spell
+		}
+		srd521.BindClassCasting(&envelope.Build, sheet, entry)
 	}
 	held, err := ReadHeldObjects(ctx, database, campaignID, pc.ID, false)
 	if err != nil {

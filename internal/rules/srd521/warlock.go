@@ -883,7 +883,7 @@ func projectWarlockCasting(sheet *CharacterSheet, b *Build, level int) error {
 // AgonizingBlastBonus is the Charisma modifier Agonizing Blast adds to a
 // damage roll of the cantrip it chose, or 0.
 func AgonizingBlastBonus(sheet *CharacterSheet, spell CohortSpell) int {
-	if spell.Level != 0 || sheet.Spellcasting == nil || !HasFeature(sheet, FeatureAgonizingBlast+":"+spell.ID) {
+	if spell.Level != 0 || sheet.Spellcasting == nil || WarlockLevel(sheet) < 1 || !HasFeature(sheet, FeatureAgonizingBlast+":"+spell.ID) {
 		return 0
 	}
 	return sheet.Abilities["charisma"].Modifier.Value
@@ -896,7 +896,7 @@ func DarkOnesBlessingTempHP(sheet *CharacterSheet) int {
 	if !HasFeature(sheet, FeatureDarkOnesBlessing) {
 		return 0
 	}
-	return max(1, sheet.Abilities["charisma"].Modifier.Value+WarlockLevel(sheet))
+	return max(1, sheet.Abilities["charisma"].Modifier.Value+WarlockLevel(sheet.all()))
 }
 
 // DarkOnesBlessingFeet is how near an enemy that someone else drops must be.

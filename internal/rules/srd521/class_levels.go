@@ -44,6 +44,21 @@ type classPart struct {
 	later bool
 }
 
+// expertise is how many Expertise skills a class that gives count can add when
+// open skills are left. Beside another class with Expertise they can run out.
+func (b *Build) expertise(count, open int) int {
+	if b.part != nil {
+		return min(count, open)
+	}
+	return count
+}
+
+// expertiseFits says whether held Expertise skills match what the class's level
+// gives.
+func (b *Build) expertiseFits(held, given int) bool {
+	return held == given || b.part != nil && held < given
+}
+
 // total is the character's level, given the level of the class b is.
 func (b *Build) total(level int) int {
 	if b.part != nil {

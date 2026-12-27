@@ -50,13 +50,16 @@ func channelSaver(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 // conditions it gave are saved together; the receipt never lists a creature's
 // Hit Points.
 func resolveChannelDivinity(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, prepared *game.StoredAction, encounter *combat.Encounter, request PreparedAction, dice srd521.Dice) (*srd521.ChannelReceipt, string, error) {
-	if !activeEncounter(encounter) || srd521.ChannelUnavailableReason(sheet, request.Intent.EntryID) != "" {
-		return nil, "", ErrActionRefresh
-	}
 	var envelope struct {
 		Build srd521.Build `json:"srd521"`
 	}
 	if err := json.Unmarshal(pc.Stats, &envelope); err != nil || envelope.Build.Features == nil {
+		return nil, "", ErrActionRefresh
+	}
+	own := *sheet
+	sheet = &own
+	srd521.BindChannel(&envelope.Build, sheet, request.Intent.EntryID)
+	if !activeEncounter(encounter) || srd521.ChannelUnavailableReason(sheet, request.Intent.EntryID) != "" {
 		return nil, "", ErrActionRefresh
 	}
 	entry := request.Intent.EntryID
@@ -104,7 +107,15 @@ func resolveChannelDivinity(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID
 	if err != nil {
 		return nil, "", err
 	}
-	changed, err := json.Marshal(map[string]any{"channel_divinity_spent": envelope.Build.Features.ChannelDivinitySpent, "divine_sense_until": envelope.Build.Features.DivineSenseUntil})
+	b, err := envelope.Build.Whole()
+	if err != nil {
+		return nil, "", err
+	}
+	fields := map[string]any{"channel_divinity_spent": b.Features.ChannelDivinitySpent, "divine_sense_until": b.Features.DivineSenseUntil}
+	if b.Features.OathChannelSpent > 0 {
+		fields["oath_channel_spent"] = b.Features.OathChannelSpent
+	}
+	changed, err := json.Marshal(fields)
 	if err != nil {
 		return nil, "", err
 	}

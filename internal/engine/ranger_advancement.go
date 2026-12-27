@@ -11,32 +11,6 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 )
 
-// saveRangerAdvancement merges a casting Ranger's level choices into its saved
-// sheet, keeping every other feature, casting and cohort field.
-func saveRangerAdvancement(ctx context.Context, tx pgx.Tx, campaignID, characterID uuid.UUID, b *srd521.Build, patch map[string]any) error {
-	changes := map[string]any{}
-	if f := b.Features; f.Subclass != "" {
-		changes["subclass"], changes["hunters_prey"] = f.Subclass, f.HuntersPrey
-		if f.DefensiveTactics != "" {
-			changes["defensive_tactics"] = f.DefensiveTactics
-		}
-	}
-	features, err := json.Marshal(changes)
-	if err != nil {
-		return err
-	}
-	spells, err := json.Marshal(b.Casting.SpellCohort.Spells)
-	if err != nil {
-		return err
-	}
-	if len(b.Expertise) > 0 {
-		patch["expertise"] = b.Expertise
-	}
-	return guarded(ctx, tx, `UPDATE player_characters SET stats=jsonb_set(
-		jsonb_set(stats,'{srd521,features}',(stats#>'{srd521,features}')||$1::jsonb),
-		'{srd521,casting,spell_cohort,spells}',$2::jsonb) WHERE id=$3 AND campaign_id=$4`, features, spells, characterID, campaignID)
-}
-
 // confirmRangerChoice saves a Ranger spell replacement the locked row still
 // allows.
 func confirmRangerChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, receipt *srd521.CreationChoiceReceipt) (*srd521.CreationChoiceReceipt, error) {

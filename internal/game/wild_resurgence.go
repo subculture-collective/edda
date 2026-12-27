@@ -38,7 +38,7 @@ func prepareWildResurgence(ctx context.Context, database statedb.DBTX, campaign 
 	var envelope struct {
 		Build *srd521.Build `json:"srd521"`
 	}
-	if err != nil || json.Unmarshal(pc.Stats, &envelope) != nil || pc.UserID == uuid.Nil || pc.UserID != campaign.CreatedBy || intent.Ability != "" || intent.Skill != "" || intent.EntryID != "" || envelope.Build == nil || envelope.Build.Class != "druid" || envelope.Build.Features == nil {
+	if err != nil || json.Unmarshal(pc.Stats, &envelope) != nil || pc.UserID == uuid.Nil || pc.UserID != campaign.CreatedBy || intent.Ability != "" || intent.Skill != "" || intent.EntryID != "" || envelope.Build == nil || !envelope.Build.Is("druid") || envelope.Build.Features == nil {
 		return result, nil
 	}
 	build := envelope.Build

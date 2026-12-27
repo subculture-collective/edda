@@ -257,7 +257,7 @@ func clericPotentCantrip(id string) bool {
 // damage of a Cleric cantrip, or 0 when the sheet does not have it or the
 // spell is not a Cleric cantrip.
 func ClericPotentBonus(sheet *CharacterSheet, spell CohortSpell) int {
-	if !HasFeature(sheet, FeatureClericPotent) || sheet.Spellcasting == nil || !clericPotentCantrip(spell.ID) {
+	if !HasFeature(sheet, FeatureClericPotent) || ClericLevel(sheet) < 1 || sheet.Spellcasting == nil || !clericPotentCantrip(spell.ID) {
 		return 0
 	}
 	return sheet.Spellcasting.Modifier.Value
@@ -281,7 +281,7 @@ func ImprovedPotentChoices(id string) []SpellChoice {
 // the Wisdom modifier, with no minimum. It is 0 when the sheet lacks the
 // feature, the spell is not a Cleric cantrip or the modifier is not positive.
 func ImprovedPotentTempHP(sheet *CharacterSheet, spell CohortSpell) int {
-	if !HasFeature(sheet, FeatureClericImprovedPotent) || sheet.Spellcasting == nil || !clericPotentCantrip(spell.ID) || spell.ID != SacredFlameSpell {
+	if !HasFeature(sheet, FeatureClericImprovedPotent) || ClericLevel(sheet) < 1 || sheet.Spellcasting == nil || !clericPotentCantrip(spell.ID) || spell.ID != SacredFlameSpell {
 		return 0
 	}
 	return max(0, ImprovedPotentMultiplier*sheet.Spellcasting.Modifier.Value)

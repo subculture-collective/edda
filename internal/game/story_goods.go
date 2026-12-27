@@ -405,7 +405,7 @@ func textNote(pc domain.PlayerCharacter, sealed bool) string {
 		Build srd521.Build `json:"srd521"`
 	}
 	switch {
-	case json.Unmarshal(pc.Stats, &envelope) != nil || envelope.Build.Class != "wizard":
+	case json.Unmarshal(pc.Stats, &envelope) != nil || !envelope.Build.Is("wizard"):
 		return "only a Wizard can copy the spells, and this character isn't one"
 	case sealed:
 		return "the character can read it only after casting Identify on it"

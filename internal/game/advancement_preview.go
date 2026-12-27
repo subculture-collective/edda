@@ -41,13 +41,26 @@ func prepareAdvancement(ctx context.Context, campaign domain.Campaign, pc domain
 	if json.Unmarshal(pc.Stats, &envelope) != nil {
 		return result, nil
 	}
+	lowered := "Your Constitution is lowered, and a new level's Hit Points read it. Restore the score before you advance."
+	if class, _ := srd521.AdvancementClass(intent.EntryID); class != "" {
+		options, sources, err := srd521.ClassLevelText(&envelope.Build, sheet, pc.Level, intent.EntryID)
+		switch {
+		case err != nil:
+			p.Reason = err.Error()
+		case srd521.ConstitutionReduced(pc.Stats):
+			p.Reason = lowered
+		default:
+			p.Available, p.Reason, p.Options, p.SourceIDs, p.CostStatus = true, "", options, sources, "fixture-only"
+		}
+		return result, nil
+	}
 	hp, err := srd521.BindAdvancementChoice(&envelope.Build, pc.Level, intent.EntryID)
 	if err != nil {
 		p.Reason = err.Error()
 		return result, nil
 	}
 	if srd521.ConstitutionReduced(pc.Stats) {
-		p.Reason = "Your Constitution is lowered, and a new level's Hit Points read it. Restore the score before you advance."
+		p.Reason = lowered
 		return result, nil
 	}
 	if reason := srd521.MulticlassEntryReason(&envelope.Build, sheet, pc.Level); reason != "" {
