@@ -1401,7 +1401,7 @@ func circleExcluded(plan *CohortPlan, encounter *combat.Encounter, pc domain.Pla
 		if _, strikes := srd521.StrikerOf(spell.ID); strikes {
 			return plan.Choice != srd521.CohortRepeat && *s.DistanceFeet > srd521.CohortRange(spell, 0)+weaponAttackFeet
 		}
-		return *s.DistanceFeet > srd521.CohortRange(spell, 0)
+		return *s.DistanceFeet > srd521.CohortRange(spell, 0) && plan.touchedBy(encounter, t.ID) == nil
 	case spell.ID == srd521.SleepSpell || spell.ID == srd521.SlowSpell:
 		return !other
 	case t.Kind == "area":

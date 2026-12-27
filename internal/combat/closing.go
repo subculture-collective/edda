@@ -132,6 +132,11 @@ func (e *Encounter) Quarry(ally uuid.UUID) (*EncounterActor, int) {
 	if a == nil || !a.Ally || a.Foe == nil || a.Foe.Space == nil || a.Foe.Horse != nil || e.Mount != nil && e.Mount.Horse == ally || e.KeepsAway(ally) {
 		return nil, 0
 	}
+	if foe := e.told(a); foe != nil {
+		if feet := e.way(a, *foe); feet >= 0 {
+			return foe, feet
+		}
+	}
 	guards := a.IsSteed() && e.player().IsIncapacitated()
 	var quarry *EncounterActor
 	least, beside := 0, false
@@ -234,35 +239,44 @@ func (e *Encounter) ComeWithin(within int, dash bool) Closing {
 	if left, err := e.MovementLeft(); dash && err == nil && left > 0 && left < feet/5*cost {
 		went.Dashed = e.Spend(a.ID, EncounterDash) == nil
 	}
-	a.Beside = uuid.Nil
-	for went.Feet < feet {
-		left, err := e.MovementLeft()
-		if err != nil || left < cost || !e.advance(a, foe.ID) {
-			break
-		}
-		e.Budget.Movement -= cost
-		e.Budget.Moved += 5
-		e.travel(a.ID, 5)
-		if went.Feet += 5; a.winked() {
-			break
-		}
-	}
-	if went.Feet > 0 {
-		e.leave(a.ID)
-	}
+	went.Feet = e.walks(a, feet, cost, func() bool { return e.advanceTo(a, e.GroundTo(foe.ID), e.HeightOf(foe.ID)) })
 	if went.Beside = went.Feet == feet; went.Beside && e.gap(a.ID, foe.ID) <= 5 {
 		a.Beside = foe.ID
 	}
 	return went
 }
 
-// advance moves an ally 5 feet along the line toward foe, or reports that a barrier stops
-// it.
-func (e *Encounter) advance(a *EncounterActor, foe uuid.UUID) bool {
-	from, to := e.GroundTo(a.ID), e.GroundTo(foe)
+// walks moves the active ally feet along the line, 5 feet at a time that cost this much, for
+// as long as its movement lasts and advance finds nothing in the way. It returns how far the
+// ally went.
+func (e *Encounter) walks(a *EncounterActor, feet, cost int, advance func() bool) int {
+	a.Beside = uuid.Nil
+	gone := 0
+	for gone < feet {
+		left, err := e.MovementLeft()
+		if err != nil || left < cost || !advance() {
+			break
+		}
+		e.Budget.Movement -= cost
+		e.Budget.Moved += 5
+		e.travel(a.ID, 5)
+		if gone += 5; a.winked() {
+			break
+		}
+	}
+	if gone > 0 {
+		e.leave(a.ID)
+	}
+	return gone
+}
+
+// advanceTo moves an ally 5 feet along the line toward the place to feet from the player, at
+// this height, or reports that a barrier stops it.
+func (e *Encounter) advanceTo(a *EncounterActor, to, height int) bool {
+	from := e.GroundTo(a.ID)
 	next := from
 	switch {
-	case e.gap(a.ID, foe) <= 5:
+	case max(from-to, to-from) <= 5:
 	case to < from:
 		next = max(0, from-5)
 	default:
@@ -276,7 +290,7 @@ func (e *Encounter) advance(a *EncounterActor, foe uuid.UUID) bool {
 	facts := *a.Foe
 	facts.Space = &space
 	a.Foe = &facts
-	if up := e.HeightOf(foe) - a.Height; up > 5 {
+	if up := height - a.Height; up > 5 {
 		e.setHeight(a.ID, a.Height+5)
 	} else if up < -5 {
 		e.setHeight(a.ID, a.Height-5)

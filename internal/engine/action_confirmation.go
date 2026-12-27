@@ -224,6 +224,15 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if !slices.ContainsFunc(preview.Targets, func(t game.ActionTarget) bool { return t.ID == request.TargetID }) {
 			return nil, ErrActionRefresh
 		}
+	} else if request.Intent.Kind == combat.EncounterHelp {
+		if !slices.ContainsFunc(preview.Targets, func(t game.ActionTarget) bool { return t.ID == request.TargetID }) {
+			return nil, ErrActionRefresh
+		}
+	} else if request.Intent.Kind == combat.EncounterOrderFamiliar && request.TargetID != uuid.Nil {
+		// An order to help may name the foe.
+		if !slices.ContainsFunc(preview.Targets, func(t game.ActionTarget) bool { return t.ID == request.TargetID }) {
+			return nil, ErrActionRefresh
+		}
 	} else if request.Intent.Kind == srd521.AllyAid {
 		// The target is the prepared ally who helps, never the player.
 		if prepared.HealingTarget(request.TargetID) == nil {
@@ -1041,6 +1050,23 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		tool, label = "srd_encounter", "Familiar's order"
 		narrative = fmt.Sprintf("You tell %s what to do: on its next turn it %s.", familiar.Name, what)
+		if srd521.FamiliarStands(command) {
+			encounter.OrderBeside(familiar.ID, command, request.TargetID)
+			foe, does := "a foe", "takes the Help action against %s"
+			if request.TargetID != uuid.Nil {
+				foe = actorName(encounter, request.TargetID)
+			}
+			if command == srd521.FamiliarStay {
+				does = "stays beside %s and takes the Dodge action"
+			}
+			narrative = fmt.Sprintf("You tell %s what to do: on its turns it "+does+", until you tell it something else.", familiar.Name, foe)
+		}
+	} else if request.Intent.Kind == combat.EncounterHelp {
+		if encounter == nil || encounter.Help(request.TargetID) != nil {
+			return nil, ErrActionRefresh
+		}
+		tool, label = "srd_encounter", "Help"
+		narrative = fmt.Sprintf("Help: you distract %s. The next attack roll against it by one of your allies has Advantage, until the start of your next turn.", actorName(encounter, request.TargetID))
 	} else if request.Intent.Kind == combat.EncounterFamiliarAttack {
 		// The attack of the Attack action was spent above.
 		attacks, told, err := familiarExchange(ctx, tx, campaignID, pc, sheet, encounter, request, dice)

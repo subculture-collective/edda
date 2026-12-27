@@ -519,7 +519,7 @@ func settleMixedHit(ctx context.Context, tx pgx.Tx, campaign, target uuid.UUID, 
 func resolveAllyTurn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, dice srd521.Dice, emanation *emanationRun) ([]*srd521.AttackReceipt, string, string, error) {
 	ally := encounter.Active()
 	receipts := []*srd521.AttackReceipt{}
-	way, note := "", ""
+	way, note, tended := "", "", ""
 	if !ally.IsIncapacitated() && !ally.CantTakeActions() {
 		if dug, err := emanation.digsOut(ctx, encounter); err != nil {
 			return nil, "", "", err
@@ -530,6 +530,13 @@ func resolveAllyTurn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encou
 			return nil, "", "", err
 		} else if threw {
 			return receipts, "", "", emanation.endTurn(ctx, encounter)
+		}
+		told, done, err := emanation.companionTends(ctx, encounter)
+		if err != nil {
+			return nil, "", "", err
+		}
+		if tended = told; done || !canStillAct(encounter, ally) {
+			return receipts, tended, "", emanation.endTurn(ctx, encounter)
 		}
 	}
 	switch {
@@ -602,19 +609,19 @@ func resolveAllyTurn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encou
 			return nil, "", "", err
 		}
 	}
-	// A familiar's command is one Attack action; a raised undead keeps its
-	// command until the task is done.
-	if ally.Foe != nil && ally.Foe.Summon != nil && ally.Foe.Summon.Familiar() && ally.Foe.Summon.Command != "" {
+	// A familiar's command is one action, except that it helps or stays beside a foe until it
+	// is told something else; a raised undead keeps its command until the task is done.
+	if ally.Foe != nil && ally.Foe.Summon != nil && ally.Foe.Summon.Familiar() && ally.Foe.Summon.Command != "" && !srd521.FamiliarStands(ally.Foe.Summon.Command) {
 		encounter.Command([]uuid.UUID{ally.ID}, "")
 	}
-	return receipts, way, note, emanation.endTurn(ctx, encounter)
+	return receipts, tended + way, note, emanation.endTurn(ctx, encounter)
 }
 
 // allyClosesIn has an ally with no foe beside it go to the nearest one. It returns that
 // foe when the ally can still attack it, what the ally did on the way, and otherwise why
 // it makes no attack.
 func allyClosesIn(ctx context.Context, encounter *combat.Encounter, ally *combat.EncounterActor, emanation *emanationRun) (*combat.EncounterActor, string, string, error) {
-	if ally.Has(srd521.ConditionProne) {
+	if ally.IsProne() {
 		_ = encounter.Spend(ally.ID, combat.EncounterStand)
 	}
 	// A familiar is told to attack, which leaves it no action to Dash with. One that is

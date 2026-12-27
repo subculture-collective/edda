@@ -55,8 +55,10 @@ func projectFamiliar(ctx context.Context, database statedb.DBTX, campaign uuid.U
 // familiarTurn is what a familiar does on its turns, before a fight starts.
 func familiarTurn(s srd521.Summon) string {
 	out := "on its turn it takes the Dodge action"
-	if len(s.FamiliarOrders()) > 0 {
-		out += ", or an action of its stat block that you tell it to take"
+	if len(s.BlockOrders()) > 0 {
+		out += ", or the action that you tell it to take: Help, or one of its stat block"
+	} else {
+		out += ", or the Help action when you tell it to"
 	}
 	if s.Investment != "" {
 		return out + ". It attacks when you command it to with a Bonus Action."
@@ -106,6 +108,23 @@ func prepareFamiliarOrder(p *ActionPreview, intent ActionIntent, encounter *comb
 	}
 	told := *familiar.Foe.Summon
 	told.Command = command
+	if srd521.FamiliarStands(command) {
+		for _, id := range encounter.Distractable(familiar.ID) {
+			p.Targets = append(p.Targets, foeTarget(encounter, id))
+		}
+		p.Available = true
+		if command == srd521.FamiliarStay {
+			p.SourceIDs = append(p.SourceIDs, srd521.FamiliarTouchSource)
+			p.Options = []string{fmt.Sprintf("%s %s on its turns, until you tell it something else. While it is beside a creature and within %d feet of you, it can deliver your touch spells to it with its Reaction. It always obeys: this takes no action of yours.", familiar.Name, told.Order().What, srd521.FamiliarTouchFeet)}
+			return
+		}
+		p.SourceIDs = append(p.SourceIDs, combat.HelpSource)
+		p.Options = []string{fmt.Sprintf("%s %s on its next turn, and on each turn after it until you tell it something else. The next attack roll against that foe by you or another ally has Advantage, until the start of %s's next turn. It always obeys: this takes no action of yours.", familiar.Name, told.Order().What, familiar.Name)}
+		if told.Flyby() {
+			p.Options = append(p.Options, "Flyby: it flies in, helps, and flies back toward you as far as its Speed allows.")
+		}
+		return
+	}
 	p.Options = []string{fmt.Sprintf("%s %s on its next turn. It always obeys: this takes no action of yours.", familiar.Name, told.Order().What)}
 	p.Available = true
 }

@@ -16,11 +16,11 @@ import (
 )
 
 const fightUsage = "Use /fight to list creatures, or /fight TARGET-ID [WEAPON-ID] to roll Initiative.\n" +
-	"On your turn: /fight approach [TARGET-ID], retreat [TARGET-ID], move, dash, dodge, disengage, hide or end-turn. To leave a grapple or a restraint: /fight escape athletics|acrobatics, or escape free with Freedom of Movement. What your class features do is under /feature. When a charm or a suggestion holds everyone left, or they are objects: /fight stop.\n" +
+	"On your turn: /fight approach [TARGET-ID], retreat [TARGET-ID], move, dash, dodge, disengage, hide or end-turn. /fight help [TARGET-ID] distracts an enemy within 5 feet, for an ally's next attack. To leave a grapple or a restraint: /fight escape athletics|acrobatics, or escape free with Freedom of Movement. What your class features do is under /feature. When a charm or a suggestion holds everyone left, or they are objects: /fight stop.\n" +
 	"When a creature gives you a reaction: /fight react [WEAPON-ID], shield SLOT, counterspell SLOT, rebuke [SLOT], deflect, uncanny-dodge, cutting-words attack|damage, improve-fate, countercharm, hunters-defense, stones-endurance or storms-thunder; /fight decline turns it down. To cast from a Spell Scroll, give scroll:ITEM-ID in place of SLOT.\n" +
 	"Dragonborn: /fight breath cone|line, or wings [dismiss]. Orc: /fight rush. Goliath: /fight boon [TARGET-ID] after a hit, jaunt, or large-form [end].\n" +
 	"Undead you raised: /fight animate-dead attack|dodge or create-undead attack|dodge commands them with a Bonus Action, and finger-of-death attack|dodge orders Zombies with no action. Objects you animated: /fight animate-objects attack|dodge. A giant insect: /fight giant-insect attack|dodge, and a Draconic Spirit: /fight summon-dragon attack|dodge, both with no action. An object that True Polymorph made a creature: /fight true-polymorph attack|dodge, with no action. Your servants: /fight planar-ally attack|dodge, planar-binding attack|dodge and simulacrum attack|dodge, also with no action.\n" +
-	"Your familiar: /fight familiar ORDER tells it what to do on its next turn, such as dodge. With Investment of the Chain Master, /fight familiar attack [necrotic|radiant] takes a Bonus Action and /fight familiar ward your reaction. With Pact of the Chain, /fight familiar strike [necrotic|radiant] [TARGET-ID] gives it one of your attacks.\n" +
+	"Your familiar: /fight familiar ORDER tells it what to do on its next turn, such as dodge; /fight familiar help [TARGET-ID] has it distract a foe on each turn, and /fight familiar stay [TARGET-ID] keeps it beside one, from where it delivers your touch spells. With Investment of the Chain Master, /fight familiar attack [necrotic|radiant] takes a Bonus Action and /fight familiar ward your reaction. With Pact of the Chain, /fight familiar strike [necrotic|radiant] [TARGET-ID] gives it one of your attacks.\n" +
 	"At a lock, a trap or a pocket: /fight pick-lock, disarm-trap or pick-pocket takes a Utilize action, and a Thief adds fast for a Bonus Action.\n" +
 	"In Gaseous Form, in a fight or not: /fight mist end. In the shape that Animal Shapes gave you: /fight shape end.\n" +
 	"Under Wind Walk, to become a cloud or take your own shape again: /fight cloud turn, or outside a fight with everybody it holds: /fight cloud turn all.\n" +
@@ -140,6 +140,9 @@ func fightIntent(words []string) (intent game.ActionIntent, target uuid.UUID, ok
 		return game.ActionIntent{Kind: guardiansMoves[words[0]]}, target, err == nil && target != uuid.Nil
 	case words[0] == "react":
 		return game.ActionIntent{Kind: combat.EncounterReact, EntryID: last}, uuid.Nil, last == "" || uuid.Validate(last) == nil || strings.HasPrefix(last, srd521.FormAttackPrefix)
+	case words[0] == "help":
+		target, err := uuid.Parse(last)
+		return game.ActionIntent{Kind: combat.EncounterHelp}, target, last == "" || err == nil && target != uuid.Nil
 	case words[0] == "boon":
 		target, err := uuid.Parse(last)
 		return game.ActionIntent{Kind: combat.EncounterGiantBoon}, target, err == nil
@@ -160,7 +163,13 @@ func familiarIntent(words []string) (intent game.ActionIntent, target uuid.UUID,
 	case "strike":
 		intent.Kind = combat.EncounterFamiliarAttack
 	default:
-		return game.ActionIntent{Kind: combat.EncounterOrderFamiliar, EntryID: words[0]}, uuid.Nil, len(words) == 1
+		// An order to help or to stay beside a foe may name it.
+		intent.Kind, intent.EntryID = combat.EncounterOrderFamiliar, words[0]
+		if srd521.FamiliarStands(words[0]) && len(words) == 2 {
+			target, err := uuid.Parse(words[1])
+			return intent, target, err == nil && target != uuid.Nil
+		}
+		return intent, uuid.Nil, len(words) == 1
 	}
 	intent.EntryID, words = srd521.SummonCommandAttack, words[1:]
 	if len(words) > 0 && (words[0] == "necrotic" || words[0] == "radiant") {
@@ -216,11 +225,11 @@ func (a *App) fightPrepared(m fightPreparedMsg) {
 	}
 	request := &packRequest{engine.PreparedAction{ActionID: uuid.New(), ExpectedRevision: m.p.ExpectedRevision, Intent: m.p.Intent}, m.campaign, "fight"}
 	label := ""
-	boon, form, strike := m.p.Intent.Kind == combat.EncounterGiantBoon, m.p.Intent.Kind == combat.EncounterWildShape, m.p.Intent.Kind == combat.EncounterFamiliarAttack
-	if (m.p.Intent.Kind == combat.EncounterReact || (boon || form || strike) && m.target == uuid.Nil) && len(m.p.Targets) == 1 {
+	boon, form, strike, help := m.p.Intent.Kind == combat.EncounterGiantBoon, m.p.Intent.Kind == combat.EncounterWildShape, m.p.Intent.Kind == combat.EncounterFamiliarAttack, m.p.Intent.Kind == combat.EncounterHelp
+	if (m.p.Intent.Kind == combat.EncounterReact || (boon || form || strike || help) && m.target == uuid.Nil) && len(m.p.Targets) == 1 {
 		request.TargetID, label = m.p.Targets[0].ID, m.p.Targets[0].Label+": "
 	}
-	if m.p.Intent.Kind == combat.EncounterStart || (boon || form || strike) && request.TargetID == uuid.Nil {
+	if m.p.Intent.Kind == combat.EncounterStart || (boon || form || strike || help) && request.TargetID == uuid.Nil {
 		var known []string
 		for _, target := range m.p.Targets {
 			if target.ID == m.target {
@@ -244,6 +253,9 @@ func (a *App) fightPrepared(m fightPreparedMsg) {
 		case strike && m.target == uuid.Nil:
 			a.systemSay("Creatures your familiar can attack: " + strings.Join(known, ", ") + ". Run /fight familiar strike TARGET-ID.")
 			return
+		case help && m.target == uuid.Nil:
+			a.systemSay("Enemies you can distract: " + strings.Join(known, ", ") + ". Run /fight help TARGET-ID.")
+			return
 		case m.target == uuid.Nil && len(known) == 0:
 			a.systemSay("No creature is ready to fight. The campaign owner can rule one with /gm foes.")
 			return
@@ -255,8 +267,9 @@ func (a *App) fightPrepared(m fightPreparedMsg) {
 			return
 		}
 	}
-	// A step among several foes may name the one it is measured from.
-	if kind := m.p.Intent.Kind; (kind == combat.EncounterApproach || kind == combat.EncounterRetreat) && len(m.p.Targets) > 0 {
+	// A step among several foes may name the one it is measured from, and an order to a
+	// familiar the one it helps against.
+	if kind := m.p.Intent.Kind; (kind == combat.EncounterApproach || kind == combat.EncounterRetreat || kind == combat.EncounterOrderFamiliar) && len(m.p.Targets) > 0 {
 		i := slices.IndexFunc(m.p.Targets, func(t game.ActionTarget) bool { return t.ID == m.target })
 		switch {
 		case i >= 0:

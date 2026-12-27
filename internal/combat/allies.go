@@ -141,7 +141,7 @@ func (e *Encounter) Command(ids []uuid.UUID, command string) {
 	for _, id := range ids {
 		if a := e.actor(id); a != nil && a.Ally && a.Foe != nil && a.Foe.Summon != nil {
 			bond := *a.Foe.Summon
-			bond.Command = command
+			bond.Command, bond.CommandFoe = command, ""
 			a.Foe.Summon = &bond
 		}
 	}

@@ -983,7 +983,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 		if kind == EncounterStepDashDisengage {
 			e.Budget.JumpDoubled = true
 		}
-	case EncounterCollectSelf, srd521.SpellCast, srd521.ItemUse, srd521.FirstAid, EncounterUtilize, EncounterDash, EncounterDodge, EncounterHide, EncounterEscape, EncounterDisengage:
+	case EncounterCollectSelf, srd521.SpellCast, srd521.ItemUse, srd521.FirstAid, EncounterUtilize, EncounterDash, EncounterDodge, EncounterHide, EncounterEscape, EncounterDisengage, EncounterHelp:
 		if kind == EncounterEscape && e.escapable() == nil {
 			return fmt.Errorf("You are not Grappled.")
 		}

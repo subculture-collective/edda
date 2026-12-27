@@ -194,12 +194,16 @@ func TestFamiliarBond(t *testing.T) {
 	}
 }
 
-// A familiar can't attack; it takes other actions as normal (#1712), which a Bat's stat
-// block has none of. It takes damage by its stat block.
+// A familiar can't attack; it takes other actions as normal (#1712), such as Help or
+// Dodge beside a foe. A Bat's stat block has none of its own. It takes damage by its stat block.
 func TestFamiliarActionsAndDefenses(t *testing.T) {
 	bat := newBat(t)
-	if orders := bat.FamiliarOrders(); len(orders) != 0 {
+	if orders := bat.FamiliarOrders(); len(orders) != 2 || orders[0].ID != FamiliarHelp || orders[1].ID != FamiliarStay {
 		t.Errorf("a Bat's orders: %+v", orders)
+	}
+	// Only the Owl flies out of a foe's reach unharmed.
+	if owl, _, err := NewFamiliar("owl", "wizard", "c"); err != nil || !owl.Flyby() || bat.Flyby() {
+		t.Errorf("Flyby: owl %v, bat %v, %v", owl.Flyby(), bat.Flyby(), err)
 	}
 	if _, err := ResolveSummonAttack(bat, 10, IncomingAttack{}, &zombieDice{values: []int{14}}); err == nil {
 		t.Error("a familiar attacked")

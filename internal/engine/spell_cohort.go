@@ -123,6 +123,10 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		r.SourceIDs = append(r.SourceIDs, srd521.FamiliarTouchSource)
 		r.Reason += " Your familiar spent its own Reaction to deliver the touch."
 	}
+	if touch := plan.DeliverTouch(encounter, targets[0]); touch != "" {
+		r.SourceIDs = append(r.SourceIDs, srd521.FamiliarTouchSource)
+		r.Reason += touch
+	}
 	if usedFocus {
 		r.SourceIDs = append(r.SourceIDs, plan.Focus.Source)
 	}

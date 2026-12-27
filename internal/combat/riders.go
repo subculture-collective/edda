@@ -10,7 +10,8 @@ import (
 
 // The Advantage rider is one rule for every effect that gives attack rolls
 // against a creature Advantage until a stated end: Guiding Bolt's glow, Faerie
-// Fire's outline, Shining Smite's light and a successful Stunning Strike save.
+// Fire's outline, Shining Smite's light and a successful Stunning Strike save. The Help
+// action's opening (TurnEffectHelped) is read in the same places.
 // The creature may be a foe, an ally or the player. Each effect is a turn
 // effect on its target (TurnEffectExposed, or Shining Smite's own kind), and
 // the three attack rolls Edda makes against a creature read it in one place:
@@ -100,6 +101,9 @@ func (e *Encounter) AdvantageAgainst(target, attacker uuid.UUID) ExposedBy {
 		case t.Kind == TurnEffectExposed && (!t.Sighted || e.CanSee(attacker, target)):
 			out.Labels = append(out.Labels, t.Choice)
 			out.Sources = append(out.Sources, riderSource(t.Spell))
+		case t.Kind == TurnEffectHelped && e.helps(t, attacker):
+			out.Labels = append(out.Labels, t.Choice)
+			out.Sources = append(out.Sources, HelpSource)
 		}
 	}
 	if a := e.actor(target); a != nil && a.StunAdvantageBy != uuid.Nil {
@@ -125,6 +129,9 @@ func (e *Encounter) SpendAdvantageAgainst(target, attacker uuid.UUID) {
 		return
 	}
 	for _, t := range slices.Clone(e.TurnEffects) {
+		if t.TargetID == target && t.Kind == TurnEffectHelped && !e.suppressed(t) && e.helps(t, attacker) {
+			e.EndTurnEffect(t.ID, t.TargetID)
+		}
 		if t.TargetID == target && t.Kind == TurnEffectExposed && t.Amount == 1 && !e.suppressed(t) && (!t.Sighted || e.CanSee(attacker, target)) {
 			e.EndTurnEffect(t.ID, t.TargetID)
 		}

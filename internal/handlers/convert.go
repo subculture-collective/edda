@@ -276,6 +276,7 @@ func npcToResponse(n statedb.Npc) api.NPCResponse {
 	// What a Sprite learned with Heart Sight is the Sprite's knowledge.
 	delete(properties, srd521.HeartSightKey)
 	delete(properties, srd521.InkKey)
+	delete(properties, srd521.DivineAidKey)
 	delete(properties, srd521.PalmKey)
 	delete(properties, srd521.TrainingKey)
 	delete(properties, srd521.CreatureLongRestKey)
@@ -462,6 +463,8 @@ func storyRewardEvent(call engine.AppliedToolCall) (api.ResolutionEvent, bool) {
 		Label      string          `json:"label"`
 		Name       string          `json:"name"`
 		Quantity   int             `json:"quantity"`
+		// Person is who carries an item for the character, or did.
+		Person string `json:"person"`
 		// Curse and Body tell a curse that ended, and a body that was destroyed before it
 		// rose, from a spell that ended.
 		Curse bool   `json:"curse"`
@@ -511,6 +514,11 @@ func storyRewardEvent(call engine.AppliedToolCall) (api.ResolutionEvent, bool) {
 		event.Label, event.Outcome, event.Details["reason"] = "Received", result.Name, result.Reason
 		if call.Tool == domain.TakeItemTool {
 			event.Label = "Gave up"
+			if result.Person != "" {
+				event.Label = "Handed to " + result.Person
+			}
+		} else if result.Person != "" {
+			event.Label = "Back from " + result.Person
 		}
 		if result.Quantity > 1 {
 			event.Outcome = fmt.Sprintf("%s × %d", result.Name, result.Quantity)

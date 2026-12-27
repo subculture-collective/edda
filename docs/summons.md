@@ -355,9 +355,9 @@ only for a [roster foe](familiar-creature-actions.md).
   dimension (the row has no location) and `familiar-reappear` (Magic action)
   brings it back; `familiar-dismiss-forever` removes the bond. Anything it
   wore or carried is not tracked: Edda keeps no inventory for an NPC.
-- **Touch delivery** (#1714) is the rule function `srd521.DeliverTouch`: a
-  Touch spell, a familiar within 100 feet and its own Reaction. No cast flow
-  calls it yet, so a Touch spell is still cast within 5 feet.
+- **Touch delivery** (#1714). In a fight the familiar delivers a touch spell to a creature
+  beside it with its Reaction: see
+  [Help in a fight](help-in-fights.md#a-familiars-help).
 
 ### Wild Companion (#650)
 
@@ -445,11 +445,13 @@ Code: `chain_forms.go` in `internal/rules/srd521`, `familiar.go` in
 
 **Orders.** A familiar can't attack, but it takes other actions and always obeys.
 `combat-order-familiar` tells it what to do on its next turn and costs nothing. Its
-turn takes the action once, then it Dodges again. The entry is one of these, or `dodge`
-to take an order back:
+turn takes the action once, then it Dodges again. `help` and `stay` last until you give another
+order, and may name the foe. The entry is one of these, or `dodge` to take an order back:
 
 | Entry | Familiar | On its turn |
 |---|---|---|
+| `help` | all | goes to a foe and takes the [Help action](help-in-fights.md#a-familiars-help) |
+| `stay` | all | goes beside a foe and Dodges there, ready to deliver a touch spell |
 | `sting` | Pseudodragon | goes to the nearest foe it can reach in one turn and stings it |
 | `scare` | Quasit | goes within 20 feet of the nearest foe it sees and uses Scare, once until its Long Rest |
 | `heart-sight` | Sprite | goes to the nearest foe it can reach, once in a fight, and tells you its alignment |
@@ -500,7 +502,7 @@ The sheet's `familiar` lists the name, the `orders` (`id` and `what`) and the `s
 the familiar at the character's scene. The web's action list offers them during a fight.
 In the terminal:
 
-- `/fight familiar ORDER` or `/fight familiar dodge`;
+- `/fight familiar ORDER` or `/fight familiar dodge`, and `/fight familiar help|stay [TARGET-ID]`;
 - `/fight familiar attack [necrotic|radiant]` and `/fight familiar ward`, with Investment
   of the Chain Master;
 - `/fight familiar strike [necrotic|radiant] [TARGET-ID]` for the exchange.
@@ -513,8 +515,8 @@ and `/fight animate-dead attack|dodge`, `/fight create-undead attack|dodge`,
 
 ## Not done
 
-- The player doesn't choose the target of an order or of a commanded attack. The familiar
-  takes the nearest foe.
+- The player chooses the foe only for `help` and `stay`. For any other order, and for a
+  commanded attack, the familiar takes the nearest.
 - An animated Skeleton makes no ranged attack: only a familiar shoots.
 - Heart Sight tells the alignment. The emotions are left to the story.
 

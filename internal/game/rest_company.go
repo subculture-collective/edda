@@ -140,7 +140,7 @@ func RestNote(company []RestingCreature) string {
 // spentUses names the daily uses that a creature's own properties say it has spent and
 // not yet recovered.
 func spentUses(stored map[string]json.RawMessage, now int) (out []string) {
-	for _, use := range []struct{ key, name string }{{srd521.ScareKey, srd521.FoeTacticScare}, {srd521.InkKey, srd521.InkCloud}} {
+	for _, use := range []struct{ key, name string }{{srd521.ScareKey, srd521.FoeTacticScare}, {srd521.InkKey, srd521.InkCloud}, {srd521.DivineAidKey, srd521.FoeHealingWord}} {
 		if srd521.CreatureUseSpent(stored[use.key], stored[srd521.CreatureLongRestKey], now) {
 			out = append(out, use.name)
 		}

@@ -56,6 +56,10 @@ func (e *Encounter) OrderReason(id uuid.UUID, order string) string {
 		return a.Name + " has no such action."
 	}
 	switch order {
+	case srd521.FamiliarHelp, srd521.FamiliarStay:
+		if len(e.Distractable(id)) == 0 {
+			return a.Name + " can't get to a foe."
+		}
 	case srd521.FoeSting:
 		if e.Faced(id) == nil && !e.CanReach(id) {
 			return a.Name + " can't get to a foe in one turn."

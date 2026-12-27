@@ -1028,6 +1028,26 @@ it('offers Draconic Spirit orders only with Summon Dragon and sends no target', 
   expect(Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options).map(option => option.value)).not.toContain('combat-command-undead:summon-dragon:attack');
 });
 
+it('helps an ally against a foe and names the foe that the familiar goes to', async () => {
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'combat-help' }, target_choice: 'required', targets: [{ id: 'foe', label: 'Practice foe' }], costs: [{ resource_id: 'action', amount: 1 }], cost_status: 'encounter' });
+  const familiar = { name: 'Quill', orders: [{ id: 'stay', what: 'stays beside a foe and takes the Dodge action' }] };
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="help" actorId="hero" sheet={{ ...sheet, familiar }} /></QueryClientProvider>);
+  await userEvent.selectOptions(screen.getByLabelText('Character action'), 'combat-help');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('help', { actor_id: 'hero', kind: 'combat-help' });
+  // Help needs a foe.
+  expect(await screen.findByRole('button', { name: 'Confirm action' })).toBeDisabled();
+  await userEvent.selectOptions(screen.getByLabelText('Enemy to distract'), 'foe');
+  expect(screen.getByRole('button', { name: 'Confirm action' })).toBeEnabled();
+
+  // The familiar picks a foe itself unless it is told of one.
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'combat-order-familiar', entry_id: 'stay' }, target_choice: 'optional', targets: [{ id: 'foe', label: 'Practice foe' }], cost_status: 'encounter' });
+  await userEvent.selectOptions(screen.getByLabelText('Character action'), 'combat-order-familiar:stay');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(await screen.findByLabelText('Foe it goes to (optional)')).toHaveValue('');
+  expect(screen.getByRole('button', { name: 'Confirm action' })).toBeEnabled();
+});
+
 it('tells the familiar what to do and lets it attack in the place of the character', async () => {
   const familiar = { name: 'Quill', orders: [{ id: 'sting', what: 'stings the nearest foe it can get to' }], strikes: ['attack'] };
   const values = () => Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options).map(option => option.value).filter(value => value.includes('familiar'));

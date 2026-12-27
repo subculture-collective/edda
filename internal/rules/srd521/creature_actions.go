@@ -264,7 +264,7 @@ const (
 // SpentDailyUses reports a creature with a record of a daily use it spent, which its next
 // Long Rest gives back.
 func SpentDailyUses(properties map[string]json.RawMessage) bool {
-	for _, key := range []string{ScareKey, BurstKey, InkKey} {
+	for _, key := range []string{ScareKey, BurstKey, InkKey, DivineAidKey} {
 		if len(properties[key]) > 0 {
 			return true
 		}

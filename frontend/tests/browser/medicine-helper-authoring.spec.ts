@@ -65,7 +65,7 @@ for (const width of [390, 1440]) {
       return r.fulfill({ json: { intent, rules_version: 'srd-5.2.1', expected_revision: previewToken(), available,
         targets: available ? [{ id: helper, label: 'Rowan (Wisdom (Medicine) +4; within 5 feet)', distance_feet: 5, reach_feet: 5 }] : [],
         ...(available ? { options: ['The chosen ally takes the Help action to stabilize you: a Wisdom (Medicine) check against DC 10.'] }
-          : { reason: 'No ally here is known to be willing and able to help you. An ally needs a trusted aid ruling within 5 feet of you.' }),
+          : { reason: 'No ally here is known to be willing and able to help you. A companion who fought at your side can, or an ally with a trusted aid ruling within 5 feet of you.' }),
         costs: [], cost_status: 'fixture-only', source_ids: [] } });
     });
     await page.route(root + '/action?*', r => {

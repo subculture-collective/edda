@@ -176,8 +176,8 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 				command, what, usage = "purchased-healers-kit", "helping ally", "/as ACTOR-UUID /purchased-healers-kit KIT-ID ALLY-ID"
 			case strings.HasSuffix(m.p.Intent.EntryID, game.HealersKitSuffix):
 				command, what, usage = "healers-kit", "helping ally", "/healers-kit KIT-ID ALLY-ID"
-			case m.p.Intent.EntryID == srd521.AllyAidMedicine:
-				command, what, usage = "ally-aid", "helping ally", "/ally-aid medicine ALLY-ID"
+			case m.p.Intent.EntryID == srd521.AllyAidMedicine, m.p.Intent.EntryID == srd521.AllyAidOwnPotion:
+				command, what, usage = "ally-aid", "helping ally", "/ally-aid "+m.p.Intent.EntryID+" ALLY-ID"
 			default:
 				command, what, usage = "ally-aid", "helping ally", "/ally-aid potion "+m.p.Intent.EntryID+" ALLY-ID"
 			}

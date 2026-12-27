@@ -215,6 +215,11 @@ you write. The server refuses it for what you wear, hold or are attuned to, what
 loaded on an animal, coins, and anything else the rules engine keeps track of. You
 part with those on the sheet first.
 
+A companion can carry things for your character. When you hand something to a person who
+stays with you, the storyteller names them in `take_item`'s `to`, and in `give_item`'s
+`from` when they hand it back. A companion with a Potion of Healing
+[uses it](help-in-fights.md#companions-and-the-wounded) when somebody needs it.
+
 Each gift and loss has a private receipt. The code is `internal/game/story_goods.go`.
 
 ### Spell components with a price

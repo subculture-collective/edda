@@ -1,6 +1,7 @@
 package srd521
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -38,6 +39,19 @@ func TestResolveAllyStabilize(t *testing.T) {
 	}
 	if _, err := ResolveAllyStabilize(DeathSaves{}, 12, 3, nil); err == nil {
 		t.Fatal("nil dice accepted")
+	}
+}
+
+// A helper trained in Medicine rolls twice and the receipt names the die that doesn't count.
+func TestStabilizeWithAdvantage(t *testing.T) {
+	faces := zeroFaces{4, 11}
+	r, err := ResolveAllyStabilize(DeathSaves{Failures: 1}, 12, -1, &faces, "Training")
+	if err != nil || r.Die != 11 || r.Lower != 4 || r.Total != 10 || r.Outcome != "stable" || !slices.Equal(r.AdvantageFrom, []string{"Training"}) || !strings.Contains(r.Reason, "(Advantage from Training; the other d20 was 4)") {
+		t.Fatalf("%+v %v", r, err)
+	}
+	faces = zeroFaces{4, 0}
+	if _, err := ResolveAllyStabilize(DeathSaves{}, 12, 0, &faces, "Training"); err == nil {
+		t.Fatal("an impossible second die was accepted")
 	}
 }
 

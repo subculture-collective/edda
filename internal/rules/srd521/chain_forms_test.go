@@ -15,7 +15,8 @@ func orderIDs(s Summon) []string {
 }
 
 // Each special form of Pact of the Chain fights with its own stat block and obeys orders to
-// take the actions printed there (#1535).
+// take the actions printed there (#1535). To help or to stay beside a
+// foe is any familiar's (#1712).
 func TestChainFormsAndTheirOrders(t *testing.T) {
 	for form, want := range map[string]struct {
 		hp     int
@@ -29,6 +30,7 @@ func TestChainFormsAndTheirOrders(t *testing.T) {
 		SphinxForm:        {24, nil},
 		VenomousSnakeForm: {5, nil},
 	} {
+		want.orders = append(want.orders, FamiliarHelp, FamiliarStay)
 		s, m, err := NewFamiliar(ChainCastPrefix+form, "warlock", "cast")
 		if err != nil || m.HP.Average != want.hp || !slices.Equal(orderIDs(s), want.orders) {
 			t.Errorf("%s: %d Hit Points, orders %v, %v", form, m.HP.Average, orderIDs(s), err)

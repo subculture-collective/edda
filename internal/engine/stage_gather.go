@@ -121,6 +121,9 @@ func (e *Engine) gatherSRDStory(ctx context.Context, tc *TurnContext, state *gam
 	if state.GoodsOnOffer, err = game.ReadGoodsOnOffer(ctx, e.baseDB, tc.CampaignID, state.Player); err != nil {
 		return err
 	}
+	if state.HeldItems, err = game.ReadHeldItems(ctx, e.baseDB, tc.CampaignID); err != nil {
+		return err
+	}
 	now, err := game.ReadSpellClock(ctx, e.baseDB, tc.CampaignID)
 	if err != nil {
 		return err

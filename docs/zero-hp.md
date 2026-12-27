@@ -142,6 +142,9 @@ action). Previews never roll or write. Replays return the saved result.
 
 ## Help from an ally
 
+In a fight, companions tend you on their own turns, and those who fought beside you can
+help right after it without a ruling: see [Help in a fight](help-in-fights.md).
+
 Outside an encounter a trusted ally NPC can help the Unconscious player with
 the `ally-aid` action (web action menu, "At 0 HP"). The player takes no
 action; the ally does. Sources: PDF p. 10 and p. 18 (the Help action can
@@ -161,11 +164,12 @@ stabilize a creature at 0 HP with a DC 10 Wisdom (Medicine) check), p. 99
   counts. Failure changes nothing. A 20 or a 1 on this check has no special
   effect. It is not offered to a Stable player.
 - **Potion** (`entry_id: <item id>`). The ally takes one of the player's own
-  Potions of Healing and gives it to the player. Edda tracks no NPC
-  inventory, so the Potion comes from the patient’s own carried stock.
+  Potions of Healing and gives it to the player.
   The helper needs separate authorization to administer it. The player regains 2d4 + 2 HP
   from 0. Unconscious ends through `ApplyConditionChange`, Prone remains, and
   the counts clear. One potion is used. A Stable player can also be healed.
+- **Its own potion** (`entry_id: "own-potion"`). A companion who fought beside the
+  player in the fight that ended gives a Potion of Healing that it carries.
 - **One round.** Each confirmation stands for one 6-second round and advances
   campaign time by 6 seconds. The ally acts first. If the player is still
   dying afterwards (failed Medicine), the round's Death Saving Throw is rolled
@@ -289,9 +293,8 @@ processes.
 
 ## Not supported
 
-- Help inside an encounter. The two-actor encounter has no ally that can act.
-- An ally casting Cure Wounds or Spare the Dying (#958). NPCs have no
-  spellcasting state, and Spare the Dying has no spell implementation.
+- An ally casting Cure Wounds or Spare the Dying. No stat block of a companion has them;
+  a Priest Acolyte casts [Healing Word](help-in-fights.md#companions-and-the-wounded).
 - The Unconscious player still cannot drink a potion or cast Cure Wounds.
   `ResolveHealingPotion` refuses 0 HP; `ResolveAdministeredPotion` accepts it
   for a potion given by another creature.

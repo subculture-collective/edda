@@ -27,7 +27,7 @@ func (m *fightMock) PreviewFight(_ context.Context, _ uuid.UUID, intent game.Act
 	if (kind == combat.EncounterApproach || kind == combat.EncounterRetreat) && m.foes {
 		return &game.ActionPreview{Available: true, ExpectedRevision: "fight", Intent: intent, Options: []string{"Move."}, Targets: []game.ActionTarget{{ID: m.target, Label: "Known rival"}, {ID: uuid.New(), Label: "Second rival"}}}, nil
 	}
-	if kind != combat.EncounterStart && kind != combat.EncounterReact && kind != combat.EncounterGiantBoon && kind != combat.EncounterWildShape && kind != combat.EncounterFamiliarAttack {
+	if kind != combat.EncounterStart && kind != combat.EncounterReact && kind != combat.EncounterGiantBoon && kind != combat.EncounterWildShape && kind != combat.EncounterFamiliarAttack && kind != combat.EncounterHelp && !srd521.FamiliarStands(intent.EntryID) {
 		return &game.ActionPreview{Available: true, ExpectedRevision: "fight", Intent: intent}, nil
 	}
 	targets := []game.ActionTarget{{ID: m.target, Label: "Known rival"}, {ID: uuid.New(), Label: "Ineligible rival", UnavailableReason: "No line of sight"}}
@@ -124,6 +124,10 @@ func TestTUIFight(t *testing.T) {
 		"/fight true-polymorph dodge":                          {Kind: combat.EncounterCommandUndead, EntryID: "true-polymorph:dodge"},
 		"/fight animate-objects attack":                        {Kind: combat.EncounterCommandUndead, EntryID: "animate-objects:attack"},
 		"/fight familiar sting":                                {Kind: combat.EncounterOrderFamiliar, EntryID: "sting"},
+		"/fight familiar help":                                 {Kind: combat.EncounterOrderFamiliar, EntryID: "help"},
+		"/fight familiar help " + m.target.String():            {Kind: combat.EncounterOrderFamiliar, EntryID: "help"},
+		"/fight familiar stay " + m.target.String():            {Kind: combat.EncounterOrderFamiliar, EntryID: "stay"},
+		"/fight help " + m.target.String():                     {Kind: combat.EncounterHelp},
 		"/fight familiar dodge":                                {Kind: combat.EncounterOrderFamiliar, EntryID: "dodge"},
 		"/fight familiar attack":                               {Kind: combat.EncounterCommandFamiliar, EntryID: "attack"},
 		"/fight familiar attack radiant":                       {Kind: combat.EncounterCommandFamiliar, EntryID: "attack-radiant"},
@@ -143,7 +147,7 @@ func TestTUIFight(t *testing.T) {
 		}
 		send("/cancel-fight")
 	}
-	for _, command := range []string{"/fight boon", "/fight boon " + uuid.NewString(), "/fight boon now", "/fight jaunt now", "/fight large-form now", "/fight shield", "/fight shield 10", "/fight shield scroll:", "/fight react scroll:" + weapon, "/fight breath", "/fight wings now", "/fight animate-dead", "/fight create-undead hide", "/fight form", "/fight form bite now", "/fight react bite", "/fight familiar", "/fight familiar sting now", "/fight familiar attack " + m.target.String(), "/fight familiar strike now", "/fight familiar strike " + uuid.NewString()} {
+	for _, command := range []string{"/fight boon", "/fight boon " + uuid.NewString(), "/fight boon now", "/fight jaunt now", "/fight large-form now", "/fight shield", "/fight shield 10", "/fight shield scroll:", "/fight react scroll:" + weapon, "/fight breath", "/fight wings now", "/fight animate-dead", "/fight create-undead hide", "/fight form", "/fight form bite now", "/fight react bite", "/fight familiar", "/fight familiar sting now", "/fight familiar help me", "/fight familiar sting " + m.target.String(), "/fight help " + uuid.NewString(), "/fight familiar attack " + m.target.String(), "/fight familiar strike now", "/fight familiar strike " + uuid.NewString()} {
 		if send(command); a.records.pack != nil {
 			t.Fatalf("%s was held", command)
 		}

@@ -1602,7 +1602,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 			return t.Kind != "item"
 		case srd521.CureWoundsSpell:
 			touching := encounter.Space != nil && encounter.Space.DistanceFeet != nil && *encounter.Space.DistanceFeet <= 5
-			return t.ID != pc.ID && (!other || !touching) && !healed(t.ID, false)
+			return t.ID != pc.ID && (!other || !touching) && !healed(t.ID, false) && plan.touchedBy(encounter, t.ID) == nil
 		case srd521.DispelMagicLow:
 			// Areas, lasting spells and carried objects are here with the caster. An ally that
 			// a spell only binds to its caster stays in the fight.
@@ -1618,7 +1618,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 			return t.ID != pc.ID && t.Holder != pc.ID
 		case srd521.RemoveCurseSpell:
 			s := encounter.SpaceOf(t.ID)
-			return t.ID != pc.ID && t.Holder != pc.ID && (!other || s == nil || s.Validate() != nil || s.Cover == "total" || *s.DistanceFeet > 5)
+			return t.ID != pc.ID && t.Holder != pc.ID && (!other || s == nil || s.Validate() != nil || s.Cover == "total" || *s.DistanceFeet > 5 && plan.touchedBy(encounter, t.ID) == nil)
 		}
 		// Sacred Flame needs a creature the caster can see.
 		return !other || encounter.Unseen(t.ID)
@@ -1626,6 +1626,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 	p.Targets = slices.DeleteFunc(p.Targets, func(t ActionTarget) bool {
 		return !slices.ContainsFunc(plan.Targets, func(o CohortTarget) bool { return o.ID == t.ID })
 	})
+	plan.deliverTouches(encounter, p)
 	if len(plan.Targets) == 0 {
 		p.Available, p.Reason = false, "No eligible known target in this encounter."
 	}
@@ -2048,6 +2049,14 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 	}
 	spell.RangeFeet += extended - rangeFeet
 	rangeFeet = extended
+	if srd521.FamiliarDelivers(spell) {
+		if encounter, readErr := ReadEncounter(ctx, database, campaign.ID); readErr != nil {
+			return nil, readErr
+		} else if encounter != nil && encounter.Status == "active" && slices.ContainsFunc(encounter.Actors, func(a combat.EncounterActor) bool { return encounter.TouchedBy(a.ID) != nil }) {
+			// applyCohortEncounter keeps the creatures that the caster or the familiar can touch.
+			rangeFeet = srd521.FamiliarTouchFeet + srd521.CohortRange(spell, level)
+		}
+	}
 	plan := &CohortPlan{EvokerPotentSave: srd521.EvokerPotentSaveEligible(sheet, spell), Spell: spell, Choice: choice, Level: level, MaxTargets: spell.MaxTargets, Metamagic: metamagic, Item: item}
 	if !casting.Focus && focusCanSupply(&envelope.Build, spell, choice) {
 		if plan.Focus, err = heldFocus(ctx, database, campaign.ID, pc, envelope.Build.Class, lock); err != nil {

@@ -549,6 +549,9 @@ func serializeState(state *game.GameState) string {
 			if npc.Description != "" {
 				line += fmt.Sprintf(": %s", npc.Description)
 			}
+			if held := state.HeldItems[npc.ID]; len(held) > 0 {
+				line += " (carries for the character: " + strings.Join(held, ", ") + ")"
+			}
 			sb.WriteString(line + "\n")
 		}
 		sb.WriteString("\n")

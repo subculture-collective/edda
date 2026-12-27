@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"git.subcult.tv/subculture-collective/edda/internal/db"
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
@@ -292,6 +293,9 @@ func (s *StoryService) GiveItem(ctx context.Context, campaign, actor uuid.UUID, 
 	if err != nil {
 		return nil, err
 	}
+	if gift.From != uuid.Nil {
+		return s.takeBack(ctx, campaign, pc, gift)
+	}
 	receipt := uuid.New()
 	name, itemType, rarity, description := gift.Name, string(domain.ItemTypeQuest), "common", &gift.Description
 	properties := map[string]any{StoryItemKey: true}
@@ -414,7 +418,7 @@ func textNote(pc domain.PlayerCharacter, sealed bool) string {
 func (s *StoryService) returnSpellbook(ctx context.Context, campaign uuid.UUID, pc domain.PlayerCharacter, gift tools.ItemGift) (map[string]any, error) {
 	var item uuid.UUID
 	var name string
-	err := s.db.QueryRow(ctx, `UPDATE items SET player_character_id=$1,updated_at=clock_timestamp() WHERE id=(
+	err := s.db.QueryRow(ctx, `UPDATE items SET player_character_id=$1,properties=properties-'`+ItemHolderKey+`',updated_at=clock_timestamp() WHERE id=(
  SELECT i.id FROM items i WHERE i.campaign_id=$2 AND i.player_character_id IS NULL AND i.quantity>0 AND i.properties->>'srd521_id'=$3 AND i.properties->>$4=$5
  ORDER BY (i.id::text=(SELECT p.stats#>>'{srd521,features,spellbook,item}' FROM player_characters p WHERE p.id=$1)) DESC NULLS LAST,i.updated_at DESC,i.id LIMIT 1)
  RETURNING id,name`, pc.ID, campaign, srd521.SpellbookID, srd521.WizardOwnerKey, pc.ID.String()).Scan(&item, &name)
@@ -504,7 +508,16 @@ type carriedItem struct {
 }
 
 func (s *StoryService) carriedItems(ctx context.Context, campaign, actor uuid.UUID) ([]carriedItem, error) {
-	rows, err := s.db.Query(ctx, `SELECT id,name,quantity,equipped,rarity,properties FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 ORDER BY created_at,id FOR UPDATE`, dbutil.ToPgtype(campaign), actor)
+	return s.itemsWhere(ctx, `campaign_id=$1 AND player_character_id=$2`, db.ToPgUUID(campaign), actor)
+}
+
+// heldItems are the things that a person carries for the character.
+func (s *StoryService) heldItems(ctx context.Context, campaign, holder uuid.UUID) ([]carriedItem, error) {
+	return s.itemsWhere(ctx, `campaign_id=$1 AND player_character_id IS NULL AND properties->>'`+ItemHolderKey+`'=$2`, db.ToPgUUID(campaign), holder.String())
+}
+
+func (s *StoryService) itemsWhere(ctx context.Context, owned string, args ...any) ([]carriedItem, error) {
+	rows, err := s.db.Query(ctx, `SELECT id,name,quantity,equipped,rarity,properties FROM items WHERE `+owned+` AND quantity>0 ORDER BY created_at,id FOR UPDATE`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("read the inventory: %w", err)
 	}
@@ -533,8 +546,15 @@ var (
 
 // TakeItem removes an item the character gave away, used up or dropped.
 func (s *StoryService) TakeItem(ctx context.Context, campaign, actor uuid.UUID, loss tools.ItemLoss) (map[string]any, error) {
-	if _, err := s.storyCharacter(ctx, campaign, actor); err != nil {
+	pc, err := s.storyCharacter(ctx, campaign, actor)
+	if err != nil {
 		return nil, err
+	}
+	holder := ""
+	if loss.To != uuid.Nil {
+		if holder, err = s.personHere(ctx, campaign, pc, loss.To, true); err != nil {
+			return nil, err
+		}
 	}
 	items, err := s.carriedItems(ctx, campaign, actor)
 	if err != nil {
@@ -563,29 +583,168 @@ func (s *StoryService) TakeItem(ctx context.Context, campaign, actor uuid.UUID, 
 	case free < loss.Quantity:
 		return nil, fmt.Errorf("the character has only %d of them", free)
 	}
-	left := loss.Quantity
-	taken := []map[string]any{}
-	for _, item := range items {
-		if kept[item.id] != "" || left == 0 {
-			continue
+	items = slices.DeleteFunc(items, func(i carriedItem) bool { return kept[i.id] != "" })
+	if holder != "" {
+		// What a merchant's receipt proves of a Potion of Healing belongs to its buyer: it
+		// becomes an ordinary one.
+		for i, item := range items {
+			bought, err := verifyPotionTrade(ctx, s.db, campaign, actor, item.id, item.properties)
+			if err != nil {
+				return nil, err
+			}
+			if bought {
+				items[i].properties = []byte(`{"srd521_id":"potion-of-healing"}`)
+			}
 		}
-		part := min(left, item.quantity)
-		// The last one keeps its record, unowned.
-		change, args := `player_character_id=NULL`, []any{item.id}
-		if part < item.quantity {
-			change, args = `quantity=quantity-$2`, append(args, part)
-		}
-		if _, err := s.db.Exec(ctx, `UPDATE items SET `+change+`,updated_at=clock_timestamp() WHERE id=$1`, args...); err != nil {
-			return nil, fmt.Errorf("take %s: %w", item.name, err)
-		}
-		taken = append(taken, map[string]any{"item_id": item.id, "quantity": part, "properties": json.RawMessage(item.properties)})
-		left -= part
 	}
-	name := items[0].name
-	if err := s.itemReceipt(ctx, campaign, actor, uuid.New(), StoryItemLossReceipt, map[string]any{"name": name, "quantity": loss.Quantity, "taken": taken, "reason": loss.Reason}); err != nil {
+	taken, err := s.moveItems(ctx, items, loss.Quantity, uuid.Nil, loss.To)
+	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"item_id": taken[0]["item_id"], "name": name, "quantity": loss.Quantity, "reason": loss.Reason}, nil
+	name := items[0].name
+	operands := map[string]any{"name": name, "quantity": loss.Quantity, "taken": taken, "reason": loss.Reason}
+	result := map[string]any{"item_id": taken[0]["item_id"], "name": name, "quantity": loss.Quantity, "reason": loss.Reason}
+	if holder != "" {
+		operands["holder"], result["person"] = loss.To, holder
+	}
+	if err := s.itemReceipt(ctx, campaign, actor, uuid.New(), StoryItemLossReceipt, operands); err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+// moveItems hands quantity of items to the character, or with a holder to a person who
+// carries them for it, or to nobody. The last of a record keeps it; a part leaves it lowered.
+func (s *StoryService) moveItems(ctx context.Context, items []carriedItem, quantity int, owner, holder uuid.UUID) ([]map[string]any, error) {
+	var to *uuid.UUID
+	if owner != uuid.Nil {
+		to = &owner
+	}
+	moved := []map[string]any{}
+	for _, item := range items {
+		part := min(quantity, item.quantity)
+		if part == 0 {
+			break
+		}
+		properties, err := withHolder(item.properties, holder)
+		if err != nil {
+			return nil, fmt.Errorf("read %s: %w", item.name, err)
+		}
+		id := item.id
+		if part == item.quantity {
+			_, err = s.db.Exec(ctx, `UPDATE items SET player_character_id=$2,properties=$3,updated_at=clock_timestamp() WHERE id=$1`, id, to, properties)
+		} else {
+			if _, err = s.db.Exec(ctx, `UPDATE items SET quantity=quantity-$2,updated_at=clock_timestamp() WHERE id=$1`, id, part); err == nil && (to != nil || holder != uuid.Nil) {
+				err = s.db.QueryRow(ctx, `INSERT INTO items(campaign_id,player_character_id,name,description,item_type,rarity,equipped,quantity,properties)
+ SELECT campaign_id,$2,name,description,item_type,rarity,false,$4,$3 FROM items WHERE id=$1 RETURNING id`, item.id, to, properties, part).Scan(&id)
+			}
+		}
+		if err != nil {
+			return nil, fmt.Errorf("hand over %s: %w", item.name, err)
+		}
+		moved = append(moved, map[string]any{"item_id": id, "quantity": part, "properties": json.RawMessage(item.properties)})
+		quantity -= part
+	}
+	return moved, nil
+}
+
+// withHolder writes who carries an item for the character, or removes it.
+func withHolder(properties []byte, holder uuid.UUID) ([]byte, error) {
+	keys := map[string]json.RawMessage{}
+	if len(properties) > 0 {
+		if err := json.Unmarshal(properties, &keys); err != nil {
+			return nil, err
+		}
+	}
+	delete(keys, ItemHolderKey)
+	if holder != uuid.Nil {
+		encoded, err := json.Marshal(holder)
+		if err != nil {
+			return nil, err
+		}
+		keys[ItemHolderKey] = encoded
+	}
+	return json.Marshal(keys)
+}
+
+// personHere names somebody at the character's location. With alive they have to live: only
+// the living take something to carry, but the dead can be searched.
+func (s *StoryService) personHere(ctx context.Context, campaign uuid.UUID, pc domain.PlayerCharacter, id uuid.UUID, alive bool) (string, error) {
+	var name string
+	err := s.db.QueryRow(ctx, `SELECT name FROM npcs WHERE id=$1 AND campaign_id=$2 AND location_id=$3 AND (alive OR NOT $4)`, id, db.ToPgUUID(campaign), pc.CurrentLocationID, alive).Scan(&name)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", errors.New("nobody at the character's location has that id; use one from NPCs Present")
+	}
+	return name, err
+}
+
+// takeBack returns something that a person carries for the character.
+func (s *StoryService) takeBack(ctx context.Context, campaign uuid.UUID, pc domain.PlayerCharacter, gift tools.ItemGift) (map[string]any, error) {
+	holder, err := s.personHere(ctx, campaign, pc, gift.From, false)
+	if err != nil {
+		return nil, err
+	}
+	all, err := s.heldItems(ctx, campaign, gift.From)
+	if err != nil {
+		return nil, err
+	}
+	names := heldNames(all)
+	items := itemsNamed(all, cmp.Or(gift.Equipment, gift.Name))
+	has := 0
+	for _, item := range items {
+		has += item.quantity
+	}
+	switch {
+	case len(names) == 0:
+		return nil, fmt.Errorf("%s carries nothing for the character", holder)
+	case has < gift.Quantity:
+		return nil, fmt.Errorf("%s carries only this for the character: %s", holder, strings.Join(names, ", "))
+	}
+	moved, err := s.moveItems(ctx, items, gift.Quantity, pc.ID, uuid.Nil)
+	if err != nil {
+		return nil, err
+	}
+	name := items[0].name
+	if err := s.itemReceipt(ctx, campaign, pc.ID, uuid.New(), StoryItemReceipt, map[string]any{"item_id": moved[0]["item_id"], "name": name, "quantity": gift.Quantity, "taken": moved, "returned": true, "holder": gift.From, "reason": gift.Reason}); err != nil {
+		return nil, err
+	}
+	return map[string]any{"item_id": moved[0]["item_id"], "name": name, "quantity": gift.Quantity, "person": holder, "reason": gift.Reason}, nil
+}
+
+// heldNames lists items with how many there are of each.
+func heldNames(items []carriedItem) []string {
+	var out []string
+	for _, item := range items {
+		if item.quantity > 1 {
+			out = append(out, fmt.Sprintf("%s (x%d)", item.name, item.quantity))
+		} else {
+			out = append(out, item.name)
+		}
+	}
+	return out
+}
+
+// ReadHeldItems lists by person what each carries for the character.
+func ReadHeldItems(ctx context.Context, database statedb.DBTX, campaign uuid.UUID) (map[uuid.UUID][]string, error) {
+	rows, err := database.Query(ctx, `SELECT properties->>'`+ItemHolderKey+`',name,quantity FROM items WHERE campaign_id=$1 AND player_character_id IS NULL AND quantity>0 AND properties ? '`+ItemHolderKey+`' ORDER BY created_at,id`, db.ToPgUUID(campaign))
+	if err != nil {
+		return nil, fmt.Errorf("read what companions carry: %w", err)
+	}
+	held := map[uuid.UUID][]carriedItem{}
+	var holder string
+	var item carriedItem
+	if _, err := pgx.ForEachRow(rows, []any{&holder, &item.name, &item.quantity}, func() error {
+		id, err := uuid.Parse(holder)
+		held[id] = append(held[id], item)
+		return err
+	}); err != nil {
+		return nil, fmt.Errorf("read what companions carry: %w", err)
+	}
+	out := make(map[uuid.UUID][]string, len(held))
+	for id, items := range held {
+		out[id] = heldNames(items)
+	}
+	return out, nil
 }
 
 // keptItems says of each item that can't leave the character now, why.

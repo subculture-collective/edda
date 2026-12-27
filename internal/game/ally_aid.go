@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"time"
 
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
@@ -31,7 +32,7 @@ func prepareAllyAid(ctx context.Context, database statedb.DBTX, campaign domain.
 	result, saves, _, ok, err := prepareZeroHPAction(ctx, database, campaign, pc, intent, choices, zeroHPReasons{
 		Choices:     "Ally aid takes only the kind of help: medicine, a Potion of Healing, or a Healer’s Kit.",
 		NotZero:     "An ally's aid at 0 HP is for a character at 0 HP.",
-		Encounter:   "The two-actor encounter has no ally who can act. End your turn.",
+		Encounter:   "In a fight your companions tend you on their own turns. End your turn.",
 		Unconscious: "This character has 0 HP without the Unconscious condition; that state needs a GM ruling.",
 	})
 	if err != nil || !ok {
@@ -46,7 +47,7 @@ func prepareAllyAid(ctx context.Context, database statedb.DBTX, campaign domain.
 	if purchasedKit {
 		kitID, kit = purchasedKitID, true
 	}
-	potion := !kit && intent.EntryID != srd521.AllyAidMedicine
+	potion, own := !kit && intent.EntryID != srd521.AllyAidMedicine, intent.EntryID == srd521.AllyAidOwnPotion
 	if !potion {
 		if saves.Stable {
 			p.Reason = "You are already Stable. A Potion of Healing can still bring you back."
@@ -67,7 +68,7 @@ func prepareAllyAid(ctx context.Context, database statedb.DBTX, campaign domain.
 			}
 			item = []any{result.HealersKit}
 		}
-	} else {
+	} else if !own {
 		itemID, err := uuid.Parse(intent.EntryID)
 		if err != nil {
 			p.Reason = "Choose medicine, one of your Potions of Healing, or an owned Healer’s Kit."
@@ -139,6 +140,8 @@ func prepareAllyAid(ctx context.Context, database statedb.DBTX, campaign domain.
 		}
 	} else if exactPurchase {
 		result.HealingTargets = purchased
+	} else if own {
+		// Only a companion of the last fight is known to carry anything.
 	} else if result.HealingTargets, err = readAllies(ctx, database, campaign, pc, AidPlayerProfile, lock); err != nil {
 		return nil, err
 	}
@@ -163,8 +166,30 @@ func prepareAllyAid(ctx context.Context, database statedb.DBTX, campaign domain.
 			result.HealingTargets = public
 		}
 	}
+	// Companions who fought at the character's side need no ruling.
+	fought, err := readFightHelpers(ctx, database, campaign, pc, lock)
+	if err != nil {
+		return nil, err
+	}
+	for _, helper := range fought {
+		if own {
+			if helper.Carries, err = PotionAtHand(ctx, database, campaign.ID, pc.ID, helper.ID, lock); err != nil {
+				return nil, err
+			}
+			if helper.Carries == nil {
+				continue
+			}
+		}
+		if !slices.ContainsFunc(result.HealingTargets, func(t HealingTarget) bool { return t.ID == helper.ID }) {
+			result.HealingTargets = append(result.HealingTargets, helper)
+		}
+	}
+	if own && len(result.HealingTargets) == 0 {
+		p.Reason = "No companion who fought at your side carries a Potion of Healing."
+		return result, nil
+	}
 	if len(result.HealingTargets) == 0 {
-		p.Reason = "No ally here is known to be willing and able to help you. An ally needs a trusted aid ruling within 5 feet of you."
+		p.Reason = "No ally here is known to be willing and able to help you. A companion who fought at your side can, or an ally with a trusted aid ruling within 5 feet of you."
 		return result, nil
 	}
 	if result.Clock, err = ReadSpellClock(ctx, database, campaign.ID); err != nil {
@@ -182,12 +207,22 @@ func prepareAllyAid(ctx context.Context, database statedb.DBTX, campaign domain.
 		round += fmt.Sprintf(" If you are still dying afterwards, your next turn starts with a Death Saving Throw (now %d successes, %d failures).", saves.Successes, saves.Failures)
 	}
 	for _, ally := range result.HealingTargets {
-		label := fmt.Sprintf("%s (Wisdom (Medicine) %+d; within 5 feet)", ally.Name, ally.Medicine)
+		where := "within 5 feet"
+		if ally.Fought {
+			where = "comes to you"
+		}
+		label := fmt.Sprintf("%s (Wisdom (Medicine) %+d; %s)", ally.Name, ally.Medicine, where)
+		if ally.Trained {
+			label = fmt.Sprintf("%s (Wisdom (Medicine) %+d with Advantage; %s)", ally.Name, ally.Medicine, where)
+		}
 		if potion {
-			label = ally.Name + " (administers the potion; within 5 feet)"
+			label = ally.Name + " (administers the potion; " + where + ")"
+			if own {
+				label = fmt.Sprintf("%s (gives you its own %s, %s HP; %s)", ally.Name, ally.Carries.Potion.Name, ally.Carries.Potion.Heals(), where)
+			}
 		}
 		if kit {
-			label = ally.Name + " (uses your Healer’s Kit; within 5 feet)"
+			label = ally.Name + " (uses your Healer’s Kit; " + where + ")"
 		}
 		p.Targets = append(p.Targets, ActionTarget{ID: ally.ID, Label: label, DistanceFeet: ally.Space.DistanceFeet, ReachFeet: 5})
 	}
@@ -195,6 +230,9 @@ func prepareAllyAid(ctx context.Context, database statedb.DBTX, campaign domain.
 		p.Options = []string{fmt.Sprintf("Authorize the chosen nearby ally to use your Healer’s Kit (one of %d uses) as a Utilize action. You become Stable at 0 HP and remain Unconscious; no Medicine check or Death Saving Throw is rolled. Campaign time advances one 6-second round.", result.HealersKit.Uses)}
 		p.Costs = []ActionCost{{ResourceID: "healers-kit-use:" + kitID.String(), Amount: 1}}
 		p.SourceIDs = []string{srd521.HealersKitSource, "srd-5.2.1:content/actions/utilize", "srd-5.2.1:content/rules-glossary/stable"}
+	} else if own {
+		p.Options = []string{"The chosen companion gives you a Potion of Healing that it carries, as a Bonus Action. Unconscious ends, Prone remains and the Death Saving Throw counts reset. " + round}
+		p.SourceIDs = []string{"srd-5.2.1:content/items/potion-of-healing", "srd-5.2.1:content/damage/healing", "srd-5.2.1:content/damage/falling-unconscious"}
 	} else if potion {
 		p.Options = []string{fmt.Sprintf("The chosen ally takes one of your Potions of Healing (quantity %d) and, as a Bonus Action, gives it to you: you regain %s HP, capped at %d. Unconscious ends, Prone remains and the Death Saving Throw counts reset. %s", result.Quantity, result.Potion.Heals(), pc.MaxHP, round)}
 		p.Costs = []ActionCost{{ResourceID: "item:" + intent.EntryID, Amount: 1}}
