@@ -11223,7 +11223,7 @@
   ],
   "evidence_hashes": {
     "internal/rules/srd521/creation.go": "11c8398bd6057a152ba72e5f68590c7333d00707b3638fc65fade9d9122306c7",
-    "internal/rules/srd521/character.go": "e25e9c63a44fab30ca399b1f91fc7d12b6b5d77f5bd3f22cbd3df33812f7065f",
+    "internal/rules/srd521/character.go": "0aee642fd285acdc77fef1274f89f35127d20078ff9bda575e2b5d431a3a850a",
     "internal/rules/srd521/advancement.go": "831332b6527e14a84df2482766dd715968c0360d21788f8fb45dc701e4fa73cc",
     "internal/rules/srd521/catalogue.go": "c916b598cc5aa4be8550330b5eaf8e1f09c23bb894ec1fa98f354efbb2eb10dd",
     "internal/game/ally_spell.go": "f33fd512b8c4fcb533078509aca4897b604bb514902055026848a80fb253693f",

@@ -488,6 +488,7 @@ func readWornItems(stats []byte) ([]wornItem, error) {
 	if err := json.Unmarshal(stats, &envelope); err != nil {
 		return nil, fmt.Errorf("invalid worn magic items")
 	}
+	worn, inForm := formWears(readBuild(stats))
 	var items []wornItem
 	for _, raw := range envelope.Worn {
 		var row struct {
@@ -497,7 +498,7 @@ func readWornItems(stats []byte) ([]wornItem, error) {
 			return nil, fmt.Errorf("invalid worn magic items")
 		}
 		m, ok := ReadMagicItem(raw)
-		if !ok {
+		if !ok || inForm && !slices.Contains(worn, row.ID) {
 			continue
 		}
 		if e, ok := m.passive(); ok {
@@ -523,6 +524,10 @@ type wearing struct {
 }
 
 func readWearing(stats []byte) wearing {
+	if _, inForm := formWears(readBuild(stats)); inForm {
+		// The armor and the Shield have merged into the form.
+		return wearing{}
+	}
 	var envelope struct {
 		Build struct {
 			wearing

@@ -330,6 +330,9 @@ func TestIntegrationNaturesWardImmunityAndLandResistance(t *testing.T) {
 	if r := apply(srd521.ConditionPoisoned, srd521.RayOfSicknessSource); r.Applied || f.encounter().Active().Conditions.Has(srd521.ConditionPoisoned) {
 		t.Fatalf("Poisoned applied: %+v", r)
 	}
+	if f.suffers(srd521.ConditionPoisoned, srd521.RayOfSicknessSource) {
+		t.Fatal("Poisoned outside a fight")
+	}
 	// Another condition still applies: the immunity is to Poisoned only.
 	if r := apply(srd521.ConditionBlinded, srd521.BlindnessDeafnessSource); !r.Applied {
 		t.Fatalf("Blinded refused: %+v", r)
@@ -350,6 +353,25 @@ func TestIntegrationNaturesWardImmunityAndLandResistance(t *testing.T) {
 	if got := low.sheet(); srd521.HasFeature(got, srd521.FeatureNaturesWard) || len(got.Resistances) != 0 {
 		t.Fatalf("level 9: %+v", got.Resistances)
 	}
+	if !low.suffers(srd521.ConditionPoisoned, srd521.RayOfSicknessSource) {
+		t.Fatal("level 9 is immune to Poisoned")
+	}
+}
+
+// suffers reports whether a condition would reach the character outside a fight. It
+// saves nothing.
+func (f *featureTable) suffers(condition, source string) bool {
+	f.t.Helper()
+	tx, err := testPool.Begin(f.t.Context())
+	f.must(err)
+	defer func() { _ = tx.Rollback(f.t.Context()) }()
+	instance := srd521.ConditionInstance{ID: "outside", Condition: condition, Source: source, Creator: "00000000-0000-4000-8000-000000000001"}
+	if condition == srd521.ConditionPoisoned {
+		instance.Creator = ""
+	}
+	receipt, err := engine.ApplyConditionInstance(f.t.Context(), tx, f.campaign, f.actor, nil, instance, f.faces)
+	f.must(err)
+	return receipt.Applied
 }
 
 // #671: Natural Recovery casts one prepared Circle spell with no slot, once

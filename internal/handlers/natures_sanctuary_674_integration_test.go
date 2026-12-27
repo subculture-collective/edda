@@ -82,3 +82,22 @@ func TestIntegrationNaturesSanctuary(t *testing.T) {
 		t.Fatalf("AC %d narrative %s", ac, ended.Narrative)
 	}
 }
+
+// A foe that attacks one of the Druid's allies in the Cube meets the same Half Cover, and
+// the ally has the Resistance of the Druid's Nature's Ward (#674).
+func TestIntegrationNaturesSanctuaryShieldsAnAlly(t *testing.T) {
+	s := travelTable(t, "druid")
+	s.spend(map[string]any{"subclass": srd521.CircleOfTheLand, "land": "arid"})
+	s.meets("Mara")
+	s.befriends(map[string]string{"Mara": "guard"})
+	s.against(60, map[string]string{"Bram": "red-dragon-wyrmling"})
+	s.sturdy("Bram", "Mara")
+	s.spend(map[string]any{"fate_spent": true})
+	// The guard's Armor Class is 16.
+	has(t, s.round(10), "Bram attacks Mara: Rend: hit (d20 10 + 6 = 16), 20 damage total (14 slashing + 6 fire rolled).")
+	raise := game.ActionIntent{Kind: combat.EncounterSanctuary}
+	s.must(s.answer(s.form(game.SceneFormSubject(raise)), game.SceneAnswers{"distance_feet": {"30"}, "inside": {"Mara"}}))
+	s.confirm(s.request(s.previewIntent(raise), uuid.Nil), 1)
+	has(t, s.round(11), "Bram attacks Mara: Rend: miss (d20 11 + 6 = 17)")
+	has(t, s.round(12), "Bram attacks Mara: Rend: hit (d20 12 + 6 = 18), 17 damage total (14 slashing + 6 fire rolled). Resistance to Fire damage (Nature's Sanctuary) halves 6 to 3")
+}

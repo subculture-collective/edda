@@ -444,6 +444,7 @@ func publishedGates(repo fs.FS) (map[int]publishedGate, error) {
 		{"docs/investigations/issue-330-sorcerer-scope.json", "330"},
 		{warlockScopePath, "331"},
 		{wizardScopePath, "332"},
+		{"docs/investigations/issue-324-druid-scope.json", ""},
 		{"docs/investigations/issue-328-ranger-scope.json", ""},
 		{"docs/investigations/issue-327-paladin-scope.json", ""},
 		{"docs/investigations/issue-329-rogue-scope.json", ""},

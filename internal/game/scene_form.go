@@ -508,6 +508,8 @@ func (b *sceneBuilder) form(s SceneSubject, feet int) (*SceneForm, error) {
 		return b.teleport(), nil
 	case SceneSanctuary:
 		return b.sanctuary(s.Choice), nil
+	case SceneFormWear:
+		return b.formWear(s.Choice), nil
 	case SceneCompany, SceneBodies:
 		form, err := b.company()
 		if s.Spell == SceneBodies {
@@ -669,6 +671,10 @@ func SceneFormSubject(intent ActionIntent) SceneSubject {
 		return SceneSubject{Spell: SceneSanctuary}
 	case combat.EncounterSanctuaryMove:
 		return SceneSubject{Spell: SceneSanctuary, Choice: sceneMove}
+	case combat.EncounterWildShape:
+		if form, equipment, _ := srd521.ParseWildShapeEntry(intent.EntryID); equipment == srd521.EquipmentWear {
+			return SceneSubject{Spell: SceneFormWear, Choice: form}
+		}
 	case srd521.ItemUse:
 		if gem, crushes := strings.CutSuffix(intent.EntryID, InstantSummonsCrushSuffix); crushes {
 			if id, err := uuid.Parse(gem); err == nil {

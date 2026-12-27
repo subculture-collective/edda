@@ -45,7 +45,7 @@ func TestClassActionsFollowTheCharacter(t *testing.T) {
 				sheet.Resources = append(sheet.Resources, srd521.Resource{ID: id, Current: n, Maximum: 9})
 			}
 			var got []string
-			for _, a := range ClassActions(sheet, tc.held) {
+			for _, a := range ClassActions(sheet, tc.held, false) {
 				line := strings.TrimPrefix(a.Kind, "combat-")
 				if a.EntryID != "" {
 					line += ":" + a.EntryID
@@ -63,7 +63,7 @@ func TestClassActionsFollowTheCharacter(t *testing.T) {
 
 	// A Paladin imbues each weapon it holds.
 	paladin := &srd521.CharacterSheet{Scope: "paladin-3-features-isolated-fixture", Capabilities: []srd521.Capability{{ID: srd521.FeatureChannelDivinity, Playable: true}}}
-	actions := ClassActions(paladin, []HeldWeapon{{blade, "Longsword"}})
+	actions := ClassActions(paladin, []HeldWeapon{{blade, "Longsword"}}, false)
 	if !slices.ContainsFunc(actions, func(a srd521.ClassAction) bool {
 		return a.EntryID == srd521.ChannelSacredWeapon+":"+blade.String() && strings.Contains(a.Label, "Longsword")
 	}) {
@@ -72,17 +72,17 @@ func TestClassActionsFollowTheCharacter(t *testing.T) {
 	// Magical Cunning says how much it regains.
 	for _, master := range []bool{false, true} {
 		warlock := &srd521.CharacterSheet{Scope: "warlock-20-features-isolated-fixture", Capabilities: []srd521.Capability{{ID: srd521.FeatureMagicalCunning, Playable: true}, {ID: srd521.FeatureEldritchMaster, Playable: master}}}
-		if got := ClassActions(warlock, nil); len(got) != 1 || strings.Contains(got[0].Label, "all your expended") != master {
+		if got := ClassActions(warlock, nil, false); len(got) != 1 || strings.Contains(got[0].Label, "all your expended") != master {
 			t.Errorf("Eldritch Master %v: %+v", master, got)
 		}
 	}
 	// Two of the Epic Boons have an action.
 	boons := &srd521.CharacterSheet{Scope: "fighter-19-feat-selection-isolated-fixture", Capabilities: []srd521.Capability{{ID: "feat-" + srd521.FeatBoonOfFate}, {ID: "feat-" + srd521.FeatBoonOfTheNightSpirit}, {ID: "feat-" + srd521.FeatBoonOfDimensionalTravel}}}
-	if got := ClassActions(boons, nil); len(got) != 2 || got[0].Kind != combat.EncounterNightSpirit || got[1].Kind != combat.EncounterBlinkSteps {
+	if got := ClassActions(boons, nil, false); len(got) != 2 || got[0].Kind != combat.EncounterNightSpirit || got[1].Kind != combat.EncounterBlinkSteps {
 		t.Errorf("Epic Boons: %+v", got)
 	}
 	// Another rules record has no class features to list.
-	if got := ClassActions(&srd521.CharacterSheet{Scope: "ordinary-level-1", Capabilities: []srd521.Capability{{ID: srd521.FeatureRage, Playable: true}}}, nil); got != nil {
+	if got := ClassActions(&srd521.CharacterSheet{Scope: "ordinary-level-1", Capabilities: []srd521.Capability{{ID: srd521.FeatureRage, Playable: true}}}, nil, false); got != nil {
 		t.Errorf("without class features: %+v", got)
 	}
 }

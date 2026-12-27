@@ -135,6 +135,26 @@ func dropHeldObjects(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UU
 	return err
 }
 
+// classImmune reports whether a character's own class feature keeps a condition
+// away: Aura of Courage, Aura of Devotion or Nature's Ward. A sheet that can't be read
+// gives nothing.
+func classImmune(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.UUID, condition string, before srd521.Conditions) bool {
+	if condition != srd521.ConditionFrightened && condition != srd521.ConditionCharmed && condition != srd521.ConditionPoisoned {
+		return false
+	}
+	sheet, err := playerSheet(ctx, tx, campaignID, creatureID)
+	if err != nil {
+		return false
+	}
+	switch condition {
+	case srd521.ConditionFrightened:
+		return srd521.SelfCourage(sheet, &before)
+	case srd521.ConditionCharmed:
+		return srd521.SelfDevotion(sheet, &before)
+	}
+	return srd521.HasFeature(sheet, srd521.FeatureNaturesWard)
+}
+
 // conditionHolder finds the creature a trusted condition source names: a
 // player character of this SRD campaign, locked for update, or the NPC of the
 // campaign's active encounter. While encounter is active a creature's
@@ -283,6 +303,10 @@ func conditionImmunities(ctx context.Context, tx pgx.Tx, campaignID, creatureID 
 	// to Poisoned.
 	if player && instance.Condition == srd521.ConditionPoisoned && actor != nil && actor.PoisonImmune {
 		immunities = append(immunities, srd521.ConditionPoisoned)
+	}
+	// Outside a fight no actor carries these three, so the sheet says so.
+	if player && actor == nil && classImmune(ctx, tx, campaignID, creatureID, instance.Condition, before) {
+		immunities = append(immunities, instance.Condition)
 	}
 	// Mindless Rage: a raging Berserker with it is immune to Charmed and
 	// Frightened. An instance already held was ended as the Rage began.

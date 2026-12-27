@@ -406,6 +406,9 @@ func TestIntegrationAuraOfDevotionSuppressesAndRefusesCharmed(t *testing.T) {
 	if r := apply(f, srd521.ConditionInstance{ID: "charm2", Condition: srd521.ConditionCharmed, Source: charm.Source, Creator: charm.Creator}); r.Applied {
 		t.Fatalf("a Paladin in its aura was Charmed: %+v", r)
 	}
+	if f.suffers(charm.Condition, charm.Source) || !f.suffers(srd521.ConditionFrightened, charm.Source) {
+		t.Fatal("Aura of Devotion outside a fight")
+	}
 	if r := apply(f, srd521.ConditionInstance{ID: "poison", Condition: srd521.ConditionPoisoned, Source: "srd-5.2.1:content/spells/ray-of-sickness"}); !r.Applied {
 		t.Fatalf("Poisoned refused: %+v", r)
 	}

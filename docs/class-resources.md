@@ -115,6 +115,7 @@ to spend, so taking a form costs only the use, and leaving one costs nothing.
 | --- | --- | --- |
 | `<form>` | Bonus Action, one use | Take the form; equipment merges and has no effect |
 | `<form>:fall` | Bonus Action, one use | Take the form; every equipped item is unequipped and stays the Druid's |
+| `<form>:wear` | Bonus Action, one use | Take the form and keep on the magic items [it can wear](#what-a-form-wears-647); the rest merges |
 | `end` | Bonus Action | Leave the form; no healing, no refund |
 | `form-attack:<action>` | Attack action | The form's action against a target, such as `form-attack:bite`. `+primal-<type>` adds [Primal Strike](druid-features.md#elemental-fury-656-657-658-659) and `+knock-out` spares the creature |
 
@@ -125,8 +126,7 @@ bonus, lowered by the Druid's Exhaustion.
 
 Taking a form grants Temporary Hit Points equal to the Druid level through the shared
 keep-or-replace rule, and lasts half the Druid level in hours (`features.wild_shape.until`,
-campaign seconds). Taking another form, or the same one again, replaces the current one.
-`wear` is refused because the GM's practicality ruling is not recorded. While shaped,
+campaign seconds). Taking another form, or the same one again, replaces the current one. While shaped,
 spellcasting, weapon attacks and the Druid's own Unarmed Strike are refused. A trusted
 Incapacitated condition change (including dropping to 0 Hit Points) ends the form, and the
 condition receipt names it in `wild_shape_ended`. `SettlePolymorphs` removes a form whose
@@ -147,6 +147,20 @@ Stealth, the Brown Bear's Perception). Where the Beast's printed modifier is hig
 Druid's own, the Beast's is used; the two are never added. The Beast's senses and
 Resistances are the Druid's while the form lasts. Hit Points, Hit Dice, class features,
 languages and feats are not replaced.
+
+### What a form wears (#647)
+
+The SRD lets the GM decide which equipment a Beast's shape and size can wear. The question is
+asked once for each form, when the Druid wears magic items such as rings, a cloak or boots. The
+storyteller or the owner answers it with the scene form `wild-shape-wear`, whose `choice` is the
+form (`/gm scene wild-shape-wear:cat` in the terminal). The answer is saved on the Druid as
+`stats.srd521_form_wear`, holds in every location, and is asked again after the Druid puts on
+another item.
+
+`<form>:wear` keeps on the items that fit. They have all their effects and can be used in the
+form, and `features.wild_shape.worn` lists them. Everything else merges. The entry is refused while the question is
+open and when nothing fits. In Edda no form wears armor or a Shield, or holds a weapon, staff,
+wand or rod, so those always merge.
 
 ### Replacing a known form (#644)
 
@@ -251,7 +265,7 @@ Sorcerer](wizard-and-sorcerer.md).
   roll. Giving it, Font of Inspiration, Superior Inspiration and Cutting Words
   are in [Bardic Inspiration](bardic-inspiration.md).
 - Wild Shape: Incapacitated from condition instances that bypass the trusted
-  condition adapter, and gear that the form wears. Casting, Beast Spells, Elemental Fury, Wild
+  condition adapter. Casting, Beast Spells, Elemental Fury, Wild
   Companion and the Circle of the Land are in [Druid
   features](druid-features.md).
 - Peerless Skill. [Countercharm](countercharm.md) has its own page. A Bard's, Cleric's and Druid's casting are in [Bard features](bard-features.md), [Cleric features](cleric-features.md) and [Druid features](druid-features.md).

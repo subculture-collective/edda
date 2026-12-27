@@ -2480,6 +2480,1511 @@
         "docs/summons.md",
         "docs/familiar-creature-actions.md"
       ]
+    },
+    "633": {
+      "title": "Apply Druid D8 or fixed-five through shared advancement",
+      "pr": 2495,
+      "outputs": [
+        "Each Druid level adds one d8 Hit Die and either a rolled d8 or 5, plus Constitution"
+      ],
+      "code": [
+        "internal/rules/srd521/advancement.go:Advance"
+      ],
+      "tests": [
+        "internal/rules/srd521/druid_progression_test.go:TestDruidProgressionRows"
+      ],
+      "integration": [
+        "internal/handlers/advancement_integration_test.go:TestIntegrationClassFixtureAdvancement",
+        "internal/handlers/druid_levels_702_integration_test.go:TestIntegrationDruidLevelThreeSavesItsRow"
+      ],
+      "clients": [
+        "frontend/tests/browser/druid-advancement.spec.ts"
+      ]
+    },
+    "634": {
+      "title": "Confirm first-class Druid traits and two skills",
+      "pr": 2497,
+      "outputs": [
+        "A level-one Druid gets Intelligence and Wisdom saves, two class skills, Simple weapons, Light armor and Shields"
+      ],
+      "code": [
+        "internal/rules/srd521/class_proficiencies.go:PreviewClassOrigin"
+      ],
+      "tests": [
+        "internal/rules/srd521/class_proficiencies_test.go:TestClassOriginTraitsAndProvenance",
+        "internal/rules/srd521/class_proficiencies_test.go:TestClassOriginRejectsInvalidChoices"
+      ],
+      "integration": [
+        "internal/handlers/class_creation_integration_test.go:TestIntegrationCreationMakesEveryClass"
+      ],
+      "clients": [
+        "frontend/tests/browser/druid-admission-701.spec.ts"
+      ]
+    },
+    "635": {
+      "title": "Confirm either Druid starting equipment package",
+      "pr": 2453,
+      "outputs": [
+        "Druid starting equipment is package A (Leather Armor, Shield, Sickle, Druidic Focus, packs and 9 GP) or package B (gold only), taken once"
+      ],
+      "code": [
+        "internal/rules/srd521/starting_equipment.go:StartingEquipmentFor"
+      ],
+      "tests": [
+        "internal/rules/srd521/class_creation_test.go:TestCreationMakesEveryClassWithEveryBackground"
+      ],
+      "integration": [
+        "internal/handlers/druid_admission_701_integration_test.go:TestIntegrationDruidLevelOneAdmission701",
+        "internal/handlers/druid_admission_701_integration_test.go:TestIntegrationDruidLevelOneAdmissionLowDex701"
+      ],
+      "clients": [
+        "frontend/tests/browser/druid-admission-701.spec.ts"
+      ]
+    },
+    "636": {
+      "title": "Validate Druid Wisdom and reduced later-class traits",
+      "pr": 2494,
+      "outputs": [
+        "Entering Druid grants one d8 level with Light armor and Shields, no new saves, and the level-one Druid choices, at the total level's XP"
+      ],
+      "code": [
+        "internal/rules/srd521/multiclass.go:projectMulticlassFixture"
+      ],
+      "tests": [
+        "internal/rules/srd521/multiclass_test.go:TestMulticlassEntry",
+        "internal/rules/srd521/multiclass_test.go:TestMulticlassEntryRejections"
+      ],
+      "integration": [
+        "internal/handlers/druid_entry_721_integration_test.go:TestIntegrationLaterClassDruidEntry",
+        "internal/handlers/advancement_integration_test.go:TestIntegrationMulticlassEntry"
+      ]
+    },
+    "637": {
+      "title": "Route Druid Wisdom and Druidic Focus casts through receipts",
+      "pr": 2329,
+      "outputs": [
+        "A Druid casts with Wisdom from full-caster slots; a Druidic Focus replaces only unpriced, unconsumed Material components"
+      ],
+      "code": [
+        "internal/rules/srd521/druid_casting.go:validateDruidCasting",
+        "internal/rules/srd521/druid_casting.go:projectDruidCasting"
+      ],
+      "tests": [
+        "internal/rules/srd521/druid_casting_test.go:TestDruidCastsWithWisdomFromItsOwnSlots",
+        "internal/rules/srd521/druid_casting_test.go:TestDruidicFocusSubstitutesOnlyForUnpricedMaterials"
+      ],
+      "integration": [
+        "internal/handlers/druid_casting_integration_test.go:TestIntegrationDruidCastsWithWisdomThroughTheCohortPath",
+        "internal/handlers/druid_casting_integration_test.go:TestIntegrationDruidCannotCastWithoutTheEntitlement"
+      ]
+    },
+    "638": {
+      "title": "Confirm Druid cantrips and prepared spell changes",
+      "pr": 2359,
+      "outputs": [
+        "A Druid has 2 cantrips (3 at level 4, 4 at 10), may replace one per Druid level, and replaces prepared spells after a Long Rest within 4 to 22 prepared"
+      ],
+      "code": [
+        "internal/rules/srd521/druid_prepare.go:ApplyDruidChoice",
+        "internal/rules/srd521/druid_prepare.go:ResolveDruidChoice"
+      ],
+      "tests": [
+        "internal/rules/srd521/druid_prepare_test.go:TestDruidChoicesFollowTheCountsAndTheRest",
+        "internal/rules/srd521/druid_prepare_test.go:TestDruidPreparationRecordsAreValidated"
+      ],
+      "integration": [
+        "internal/handlers/cleric_casting_integration_test.go:TestIntegrationDruidChoicesSaveOnceAndFollowTheRest"
+      ]
+    },
+    "639": {
+      "title": "Project Druid nine slot columns and completed-rest recovery",
+      "pr": 2365,
+      "outputs": [
+        "Druid slots follow the full-caster nine columns and all return on a Long Rest"
+      ],
+      "code": [
+        "internal/rules/srd521/class_resources.go:FullCasterSlots",
+        "internal/rules/srd521/class_resources.go:RecoverClassResources"
+      ],
+      "tests": [
+        "internal/rules/srd521/druid_progression_test.go:TestDruidProgressionRows"
+      ],
+      "integration": [
+        "internal/handlers/druid_casting_integration_test.go:TestIntegrationNaturalRecoverySlotsOnAShortRest"
+      ]
+    },
+    "640": {
+      "title": "Resolve Druidic language and concealed messages",
+      "pr": 2428,
+      "outputs": [
+        "A Druid knows Druidic, always prepares Speak with Animals and can leave a hidden message",
+        "Knowers read it automatically; others find its presence with a DC 15 Intelligence (Investigation) check without its text"
+      ],
+      "code": [
+        "internal/rules/srd521/druidic.go:DruidicKnowledge",
+        "internal/engine/druidic.go:Engine.ConfirmDruidic",
+        "internal/engine/druidic.go:Engine.PreviewDruidic"
+      ],
+      "tests": [
+        "internal/rules/srd521/druid_features_test.go:TestDruidicKnowledge"
+      ],
+      "integration": [
+        "internal/handlers/druidic_integration_test.go:TestIntegrationDruidicPrivateAuthoredInscription",
+        "internal/handlers/druid_casting_integration_test.go:TestIntegrationDruidicAlwaysPreparesSpeakWithAnimals"
+      ],
+      "clients": [
+        "frontend/tests/browser/druidic.spec.ts",
+        "tui/druidic_test.go"
+      ]
+    },
+    "641": {
+      "title": "Confirm Magician or Warden at Druid entry",
+      "pr": 2494,
+      "outputs": [
+        "At level one a Druid chooses Magician or Warden; Warden grants Martial weapons and Medium armor"
+      ],
+      "code": [
+        "internal/rules/srd521/druid_casting.go:projectPrimalOrder",
+        "internal/rules/srd521/class_proficiencies.go:PreviewClassOrigin"
+      ],
+      "tests": [
+        "internal/rules/srd521/class_proficiencies_test.go:TestClassOriginTraitsAndProvenance",
+        "internal/rules/srd521/druid_primal_order_test.go:TestMagicianExtraCantripAndIntelligenceCheckBonus"
+      ],
+      "integration": [
+        "internal/handlers/druid_admission_701_integration_test.go:TestIntegrationDruidLevelOneAdmission701",
+        "internal/handlers/druid_entry_721_integration_test.go:TestIntegrationLaterClassDruidEntry"
+      ],
+      "clients": [
+        "frontend/tests/browser/druid-admission-701.spec.ts"
+      ]
+    },
+    "642": {
+      "title": "Resolve Magician extra cantrip and Intelligence bonus",
+      "pr": 2365,
+      "outputs": [
+        "Magician adds one Druid cantrip and adds the Wisdom modifier (minimum +1) to Intelligence (Arcana) and (Nature) checks"
+      ],
+      "code": [
+        "internal/rules/srd521/druid_casting.go:druidExtraCantrips",
+        "internal/rules/srd521/druid_casting.go:projectPrimalOrder"
+      ],
+      "tests": [
+        "internal/rules/srd521/druid_primal_order_test.go:TestMagicianExtraCantripAndIntelligenceCheckBonus"
+      ],
+      "integration": [
+        "internal/handlers/druid_casting_integration_test.go:TestIntegrationMagicianExtraCantrip"
+      ]
+    },
+    "643": {
+      "title": "Track Wild Shape capacity and completed-rest recovery",
+      "pr": 2288,
+      "outputs": [
+        "Wild Shape has 2 uses from level 2, 3 from 6 and 4 from 17; a Short Rest returns one and a Long Rest all"
+      ],
+      "code": [
+        "internal/rules/srd521/class_resources.go:WildShapeUses",
+        "internal/rules/srd521/class_resources.go:RecoverClassResources"
+      ],
+      "tests": [
+        "internal/rules/srd521/class_resources_test.go:TestDruidWildShapeCapacity",
+        "internal/rules/srd521/class_resources_test.go:TestDruidRestRecovery"
+      ],
+      "integration": [
+        "internal/handlers/class_resources_integration_test.go:TestIntegrationDruidRestsRecoverWildShape"
+      ]
+    },
+    "644": {
+      "title": "Confirm source-linked known Beast forms and replacement",
+      "pr": 2584,
+      "outputs": [
+        "a Druid knows up to 4, 6 or 8 of the Beasts of the SRD within the Challenge Rating of its level; a Fly Speed waits for level 8",
+        "one known form may be replaced on a completed Long Rest"
+      ],
+      "code": [
+        "internal/rules/srd521/wild_shape.go:wildShapeEligible",
+        "internal/rules/srd521/druid_circle.go:ReplaceKnownForm"
+      ],
+      "tests": [
+        "internal/rules/srd521/wild_shape_test.go:TestWildShapeKnownFormsFollowTheBeastShapesTable",
+        "internal/rules/srd521/druid_circle_test.go:TestLongRestChoosesTheLandAndReplacesAKnownForm",
+        "internal/rules/srd521/wild_shape_test.go:TestWildShapeOffersEveryEligibleBeast"
+      ],
+      "integration": [
+        "internal/handlers/wild_shape_forms_integration_test.go:TestIntegrationWildShapeOutsideAFight"
+      ],
+      "clients": [
+        "frontend/tests/browser/druid-advancement.spec.ts",
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "645": {
+      "title": "Confirm Wild Shape Bonus Action and temporary HP",
+      "pr": 2584,
+      "outputs": [
+        "Taking a form costs a Bonus Action and one use and grants Temporary Hit Points equal to Druid level, lasting half the level in hours"
+      ],
+      "code": [
+        "internal/rules/srd521/wild_shape.go:AssumeWildShape",
+        "internal/engine/wild_shape.go:resolveWildShape"
+      ],
+      "tests": [
+        "internal/rules/srd521/wild_shape_test.go:TestWildShapeAssumeReplaceAndLeave"
+      ],
+      "integration": [
+        "internal/handlers/wild_shape_forms_integration_test.go:TestIntegrationWildShapeOutsideAFight"
+      ],
+      "clients": [
+        "frontend/tests/BeastShape.test.tsx"
+      ]
+    },
+    "646": {
+      "title": "Project retained Druid and replaced Beast statistics",
+      "pr": 2584,
+      "outputs": [
+        "in a form Strength, Dexterity and Constitution are the Beast's; proficiencies use the bonus of the Druid, or the printed modifier of the Beast when higher, never both",
+        "the size, Speeds, senses, Armor Class and Resistances of the Beast are on the sheet and in a fight; Hit Points, features and languages stay"
+      ],
+      "code": [
+        "internal/rules/srd521/wild_shape.go:applyWildShape",
+        "internal/rules/srd521/character.go:Project"
+      ],
+      "tests": [
+        "internal/rules/srd521/wild_shape_test.go:TestWildShapeStatisticsReplacePhysicalScoresAndKeepMentalOnes",
+        "internal/rules/srd521/wild_shape_test.go:TestWildShapeUsesTheHigherModifierNeverBoth",
+        "internal/rules/srd521/wild_shape_test.go:TestWildShapeGivesTheBodyOfTheBeast"
+      ],
+      "integration": [
+        "internal/handlers/wild_shape_integration_test.go:TestIntegrationWildShapeFormAttackAndEnd"
+      ]
+    },
+    "647": {
+      "title": "Confirm shape equipment and limb restrictions",
+      "pr": 2585,
+      "outputs": [
+        "equipment merges with no effect, or is unequipped and stays owned",
+        "the storyteller rules which magic items a form can wear; those keep all their effects, and armor, Shields and held items always merge",
+        "in a form weapon attacks and the Unarmed Strike are refused"
+      ],
+      "code": [
+        "internal/rules/srd521/wild_shape.go:AssumeWildShape",
+        "internal/engine/wild_shape.go:dropGear",
+        "internal/rules/srd521/form_wear.go:RuleFormWear",
+        "internal/rules/srd521/form_wear.go:FormWearables",
+        "internal/rules/srd521/form_wear.go:WornByForm",
+        "internal/game/wild_shape.go:sceneBuilder.formWear"
+      ],
+      "tests": [
+        "internal/rules/srd521/wild_shape_test.go:TestWildShapeAssumeReplaceAndLeave",
+        "internal/rules/srd521/wild_shape_test.go:TestWildShapeRefusals",
+        "internal/rules/srd521/form_wear_test.go:TestWildShapeWearsWhatFits"
+      ],
+      "integration": [
+        "internal/handlers/wild_shape_integration_test.go:TestIntegrationWildShapeEquipmentFallsAndIncapacitatedEndsTheForm",
+        "internal/handlers/wild_shape_integration_test.go:TestIntegrationWildShapeFormAttackAndEnd",
+        "internal/handlers/wild_shape_forms_integration_test.go:TestIntegrationWildShapeWearsWhatTheStorytellerAllows"
+      ]
+    },
+    "648": {
+      "title": "Enforce shaped casting prohibition without dropping prior spells",
+      "pr": 2585,
+      "outputs": [
+        "in a form a Druid below level 18 casts no spell",
+        "the Concentration of an earlier spell goes on"
+      ],
+      "code": [
+        "internal/rules/srd521/beast_spells.go:BeastSpellsReason",
+        "internal/game/wild_shape.go:wildShapeGate"
+      ],
+      "tests": [
+        "internal/rules/srd521/druid_casting_test.go:TestBeastSpellsCastInWildShapeExceptCostlyOrConsumedMaterials"
+      ],
+      "integration": [
+        "internal/handlers/druid_casting_integration_test.go:TestIntegrationBeastSpellsCastInWildShape",
+        "internal/handlers/wild_shape_forms_integration_test.go:TestIntegrationWildShapeConcentrationAndZeroHitPoints"
+      ]
+    },
+    "649": {
+      "title": "End Wild Shape on reuse early exit incapacity death or timeout",
+      "pr": 2585,
+      "outputs": [
+        "A new form replaces the old one; a Bonus Action, the Incapacitated condition (including 0 Hit Points) or the duration ends it with no refund or healing"
+      ],
+      "code": [
+        "internal/rules/srd521/wild_shape.go:LeaveWildShape",
+        "internal/rules/srd521/wild_shape.go:ActiveWildShape",
+        "internal/engine/wild_shape.go:endWildShapeOnIncapacitated"
+      ],
+      "tests": [
+        "internal/rules/srd521/wild_shape_test.go:TestWildShapeAssumeReplaceAndLeave"
+      ],
+      "integration": [
+        "internal/handlers/wild_shape_integration_test.go:TestIntegrationWildShapeFormAttackAndEnd",
+        "internal/handlers/wild_shape_integration_test.go:TestIntegrationWildShapeEquipmentFallsAndIncapacitatedEndsTheForm",
+        "internal/handlers/wild_shape_forms_integration_test.go:TestIntegrationWildShapeConcentrationAndZeroHitPoints"
+      ]
+    },
+    "650": {
+      "title": "Cast Wild Companion with either canonical resource",
+      "pr": 2495,
+      "outputs": [
+        "Wild Companion casts Find Familiar with no Material component for a spell slot or a Wild Shape use; the familiar is Fey and ends on a Long Rest"
+      ],
+      "code": [
+        "internal/rules/srd521/wild_companion.go:WildCompanionCast",
+        "internal/engine/familiar.go:endWildCompanionOnLongRest"
+      ],
+      "tests": [
+        "internal/rules/srd521/druid_features_test.go:TestWildCompanionForms"
+      ],
+      "integration": [
+        "internal/handlers/wild_companion_650_integration_test.go:TestIntegrationWildCompanion"
+      ]
+    },
+    "651": {
+      "title": "Confirm Circle of the Land at Druid three",
+      "pr": 2495,
+      "outputs": [
+        "At Druid level 3 the Circle of the Land can be chosen"
+      ],
+      "code": [
+        "internal/rules/srd521/druid_progression.go:bindDruidStep",
+        "internal/rules/srd521/druid_circle.go:projectCircleLand"
+      ],
+      "tests": [
+        "internal/rules/srd521/druid_progression_test.go:TestDruidProgressionRows",
+        "internal/rules/srd521/druid_progression_test.go:TestDruidProgressionRefusesAndReplaces"
+      ],
+      "integration": [
+        "internal/handlers/druid_levels_702_integration_test.go:TestIntegrationDruidLevelThreeSavesItsRow",
+        "internal/handlers/creation_choice_integration_test.go:TestIntegrationSubclassChoice"
+      ],
+      "clients": [
+        "frontend/tests/browser/druid-advancement.spec.ts"
+      ]
+    },
+    "652": {
+      "title": "Offer qualified Druid feats at four eight twelve sixteen",
+      "pr": 2585,
+      "outputs": [
+        "The Druid gets a feat grant at levels 4, 8, 12 and 16"
+      ],
+      "code": [
+        "internal/rules/srd521/feats.go:featGrants"
+      ],
+      "tests": [
+        "internal/rules/srd521/feats_test.go:TestDruidFeatOffersFollowItsClassLevels"
+      ],
+      "integration": [
+        "internal/handlers/class_levels_integration_test.go:TestIntegrationDruidReachesEachLevel"
+      ]
+    },
+    "653": {
+      "title": "Convert one slot to one Wild Shape use at zero",
+      "pr": 2328,
+      "outputs": [
+        "Once on each turn, a Druid of level 5 or higher with no Wild Shape use left can spend a spell slot to regain one use"
+      ],
+      "code": [
+        "internal/rules/srd521/wild_resurgence.go:WildResurgenceUseReason",
+        "internal/rules/srd521/wild_resurgence.go:UseWildResurgenceUse"
+      ],
+      "tests": [
+        "internal/rules/srd521/wild_resurgence_test.go:TestWildResurgenceSlotForUse"
+      ],
+      "integration": [
+        "internal/handlers/wild_resurgence_integration_test.go:TestIntegrationWildResurgenceSlotForUseOncePerTurn",
+        "internal/handlers/wild_resurgence_integration_test.go:TestIntegrationWildResurgenceRefusals"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "654": {
+      "title": "Convert one Wild Shape use to level-one slot",
+      "pr": 2328,
+      "outputs": [
+        "Once per Long Rest, one Wild Shape use can be spent for a level-one spell slot"
+      ],
+      "code": [
+        "internal/rules/srd521/wild_resurgence.go:WildResurgenceSlotReason",
+        "internal/rules/srd521/wild_resurgence.go:UseWildResurgenceSlot"
+      ],
+      "tests": [
+        "internal/rules/srd521/wild_resurgence_test.go:TestWildResurgenceUseForSlot"
+      ],
+      "integration": [
+        "internal/handlers/wild_resurgence_integration_test.go:TestIntegrationWildResurgenceUseForSlotOncePerLongRest",
+        "internal/handlers/wild_resurgence_integration_test.go:TestIntegrationWildResurgenceRefusals"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "655": {
+      "title": "Confirm exactly one Elemental Fury option",
+      "pr": 2286,
+      "outputs": [
+        "At level 7 the Druid keeps exactly one of Potent Spellcasting or Primal Strike"
+      ],
+      "code": [
+        "internal/rules/srd521/creation_choices.go:ResolveCreationChoice",
+        "internal/rules/srd521/elemental_fury.go:validateElementalFury"
+      ],
+      "tests": [
+        "internal/rules/srd521/power_choices_test.go:TestElementalFuryPersistsTheChosenOptionAndImprovesOnlyIt",
+        "internal/rules/srd521/elemental_fury_test.go:TestElementalFuryOptionNeedsALevelSevenDruid"
+      ],
+      "integration": [
+        "internal/handlers/creation_choice_integration_test.go:TestIntegrationBlessedStrikesAndElementalFuryChooseOnlyOne"
+      ]
+    },
+    "656": {
+      "title": "Add Wisdom to Druid cantrip damage only",
+      "pr": 2329,
+      "outputs": [
+        "Potent Spellcasting adds the Wisdom modifier to Druid cantrip damage only"
+      ],
+      "code": [
+        "internal/rules/srd521/elemental_fury.go:PotentCantripBonus"
+      ],
+      "tests": [
+        "internal/rules/srd521/elemental_fury_test.go:TestPotentSpellcastingAddsWisdomToDruidCantripDamageOnly"
+      ],
+      "integration": [
+        "internal/handlers/druid_casting_integration_test.go:TestIntegrationPotentSpellcastingAddsWisdomAndRange"
+      ]
+    },
+    "657": {
+      "title": "Confirm Primal Strike once on own-turn hit",
+      "pr": 2329,
+      "outputs": [
+        "Once on the Druid's turn a weapon or Beast form hit can add 1d8 Cold, Fire, Lightning or Thunder damage"
+      ],
+      "code": [
+        "internal/rules/srd521/elemental_fury.go:PrimalStrikeReason",
+        "internal/rules/srd521/elemental_fury.go:ApplyPrimalStrike"
+      ],
+      "tests": [
+        "internal/rules/srd521/elemental_fury_test.go:TestPrimalStrikeRollsOneOrTwoDiceOnAHit"
+      ],
+      "integration": [
+        "internal/handlers/druid_casting_integration_test.go:TestIntegrationPrimalStrikeOnAWeaponAndABeastHit"
+      ]
+    },
+    "658": {
+      "title": "Increase eligible chosen Potent cantrip range",
+      "pr": 2329,
+      "outputs": [
+        "From level 15, chosen Potent Spellcasting adds 300 feet to a Druid cantrip with a range of 10 feet or more"
+      ],
+      "code": [
+        "internal/rules/srd521/elemental_fury.go:PotentRange"
+      ],
+      "tests": [
+        "internal/rules/srd521/elemental_fury_test.go:TestImprovedPotentSpellcastingLengthensDruidCantripRange"
+      ],
+      "integration": [
+        "internal/handlers/druid_casting_integration_test.go:TestIntegrationPotentSpellcastingAddsWisdomAndRange"
+      ]
+    },
+    "659": {
+      "title": "Scale selected Primal Strike to two dice",
+      "pr": 2329,
+      "outputs": [
+        "From level 15 chosen Primal Strike deals 2d8 instead of 1d8"
+      ],
+      "code": [
+        "internal/rules/srd521/elemental_fury.go:PrimalStrikeDice"
+      ],
+      "tests": [
+        "internal/rules/srd521/elemental_fury_test.go:TestPrimalStrikeRollsOneOrTwoDiceOnAHit"
+      ],
+      "integration": [
+        "internal/handlers/druid_casting_integration_test.go:TestIntegrationPrimalStrikeOnAWeaponAndABeastHit"
+      ]
+    },
+    "660": {
+      "title": "Allow Beast Spells except costly or consumed materials",
+      "pr": 2329,
+      "outputs": [
+        "From level 18 a Druid casts in a form any entitled spell except one with a costly or consumed Material component"
+      ],
+      "code": [
+        "internal/rules/srd521/beast_spells.go:BeastSpellsReason"
+      ],
+      "tests": [
+        "internal/rules/srd521/druid_casting_test.go:TestBeastSpellsCastInWildShapeExceptCostlyOrConsumedMaterials"
+      ],
+      "integration": [
+        "internal/handlers/druid_casting_integration_test.go:TestIntegrationBeastSpellsCastInWildShape"
+      ]
+    },
+    "661": {
+      "title": "Offer Druid nineteen Epic Boon or other qualified feat",
+      "pr": 2585,
+      "outputs": [
+        "At level 19 the Druid gets an Epic Boon or another qualified feat"
+      ],
+      "code": [
+        "internal/rules/srd521/feats.go:featGrants"
+      ],
+      "tests": [
+        "internal/rules/srd521/feats_test.go:TestDruidFeatOffersFollowItsClassLevels"
+      ],
+      "integration": [
+        "internal/handlers/class_levels_integration_test.go:TestIntegrationDruidReachesEachLevel"
+      ]
+    },
+    "662": {
+      "title": "Recover one Wild Shape use on zero-use Initiative",
+      "pr": 2291,
+      "outputs": [
+        "A level 20 Druid starting an encounter with no Wild Shape use regains one"
+      ],
+      "code": [
+        "internal/rules/srd521/relentless_rage.go:ApplyArchdruid"
+      ],
+      "tests": [
+        "internal/rules/srd521/barbarian_wave4_test.go:TestArchdruidRegainsOneWildShapeUse"
+      ],
+      "integration": [
+        "internal/handlers/barbarian_fighter_wave4_integration_test.go:TestIntegrationArchdruidRegainsWildShapeOnInitiative"
+      ]
+    },
+    "663": {
+      "title": "Convert unexpended Wild Shape uses to one slot",
+      "pr": 2328,
+      "outputs": [
+        "Once per Long Rest a level 20 Druid converts unspent Wild Shape uses into one slot of twice as many levels, up to level 8"
+      ],
+      "code": [
+        "internal/rules/srd521/wild_resurgence.go:NatureMagicianReason",
+        "internal/rules/srd521/wild_resurgence.go:UseNatureMagician"
+      ],
+      "tests": [
+        "internal/rules/srd521/wild_resurgence_test.go:TestNatureMagicianConvertsUsesToOneSlot"
+      ],
+      "integration": [
+        "internal/handlers/wild_resurgence_integration_test.go:TestIntegrationNatureMagicianConvertsUsesToOneSlot"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "664": {
+      "title": "Project Archdruid ten-to-one bodily aging",
+      "pr": 2428,
+      "outputs": [
+        "A level 20 Druid's body ages one year for every ten that pass"
+      ],
+      "code": [
+        "internal/rules/srd521/archdruid_aging.go:AdvanceBodyAge",
+        "internal/engine/body_age.go:Engine.ConfirmBodyAge"
+      ],
+      "tests": [
+        "internal/rules/srd521/archdruid_aging_test.go:TestArchdruidBodyAgesOneYearPerTenElapsed",
+        "internal/rules/srd521/archdruid_aging_test.go:TestOnlyDruidLevelTwentyAgesSlowly"
+      ],
+      "integration": [
+        "internal/handlers/body_age_integration_test.go:TestIntegrationArchdruidBodyAge"
+      ],
+      "clients": [
+        "frontend/tests/browser/body-age.spec.ts"
+      ]
+    },
+    "665": {
+      "title": "Select current land on completed Long Rest",
+      "pr": 2328,
+      "outputs": [
+        "A Circle of the Land Druid chooses arid, polar, temperate or tropical as a completed Long Rest finishes, and only that land's spells apply"
+      ],
+      "code": [
+        "internal/rules/srd521/druid_circle.go:SelectLand",
+        "internal/rules/srd521/druid_circle.go:projectCircleLand"
+      ],
+      "tests": [
+        "internal/rules/srd521/druid_circle_test.go:TestLongRestChoosesTheLandAndReplacesAKnownForm",
+        "internal/rules/srd521/druid_circle_test.go:TestLongRestDruidChoicesAreRefusedWhole",
+        "internal/rules/srd521/druid_circle_test.go:TestCircleLandProjectsOnlyTheChosenLandsSpells"
+      ],
+      "integration": [
+        "internal/handlers/wild_resurgence_integration_test.go:TestIntegrationLongRestReplacesAFormAndChoosesALand"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "666": {
+      "title": "Apply exact arid Circle spell table",
+      "pr": 2329,
+      "outputs": [
+        "The arid Circle spells are exactly the printed table, cumulative by Druid level and always prepared outside the prepared count"
+      ],
+      "code": [
+        "internal/rules/srd521/druid_circle.go:CircleLandSpells",
+        "internal/rules/srd521/druid_casting.go:druidAlwaysPrepared"
+      ],
+      "tests": [
+        "internal/rules/srd521/druid_circle_test.go:TestCircleLandTablesAreExactAndCumulativeWithinTheLand",
+        "internal/rules/srd521/druid_casting_test.go:TestCircleLandSpellsCastOutsideThePreparedCount"
+      ],
+      "integration": [
+        "internal/handlers/druid_casting_integration_test.go:TestIntegrationCircleOfTheLandSpellsAreAlwaysPrepared"
+      ]
+    },
+    "667": {
+      "title": "Apply exact polar Circle spell table",
+      "pr": 2329,
+      "outputs": [
+        "The polar Circle spells are exactly the printed table, cumulative by Druid level and always prepared outside the prepared count"
+      ],
+      "code": [
+        "internal/rules/srd521/druid_circle.go:CircleLandSpells",
+        "internal/rules/srd521/druid_casting.go:druidAlwaysPrepared"
+      ],
+      "tests": [
+        "internal/rules/srd521/druid_circle_test.go:TestCircleLandTablesAreExactAndCumulativeWithinTheLand",
+        "internal/rules/srd521/druid_casting_test.go:TestCircleLandSpellsCastOutsideThePreparedCount"
+      ],
+      "integration": [
+        "internal/handlers/druid_casting_integration_test.go:TestIntegrationCircleOfTheLandSpellsAreAlwaysPrepared"
+      ]
+    },
+    "668": {
+      "title": "Apply exact temperate Circle spell table",
+      "pr": 2329,
+      "outputs": [
+        "The temperate Circle spells are exactly the printed table, cumulative by Druid level and always prepared outside the prepared count"
+      ],
+      "code": [
+        "internal/rules/srd521/druid_circle.go:CircleLandSpells",
+        "internal/rules/srd521/druid_casting.go:druidAlwaysPrepared"
+      ],
+      "tests": [
+        "internal/rules/srd521/druid_circle_test.go:TestCircleLandTablesAreExactAndCumulativeWithinTheLand",
+        "internal/rules/srd521/druid_casting_test.go:TestCircleLandSpellsCastOutsideThePreparedCount"
+      ],
+      "integration": [
+        "internal/handlers/druid_casting_integration_test.go:TestIntegrationCircleOfTheLandSpellsAreAlwaysPrepared"
+      ]
+    },
+    "669": {
+      "title": "Apply exact tropical Circle spell table",
+      "pr": 2329,
+      "outputs": [
+        "The tropical Circle spells are exactly the printed table, cumulative by Druid level and always prepared outside the prepared count"
+      ],
+      "code": [
+        "internal/rules/srd521/druid_circle.go:CircleLandSpells",
+        "internal/rules/srd521/druid_casting.go:druidAlwaysPrepared"
+      ],
+      "tests": [
+        "internal/rules/srd521/druid_circle_test.go:TestCircleLandTablesAreExactAndCumulativeWithinTheLand",
+        "internal/rules/srd521/druid_casting_test.go:TestCircleLandSpellsCastOutsideThePreparedCount"
+      ],
+      "integration": [
+        "internal/handlers/druid_casting_integration_test.go:TestIntegrationCircleOfTheLandSpellsAreAlwaysPrepared",
+        "internal/handlers/wild_resurgence_integration_test.go:TestIntegrationLongRestReplacesAFormAndChoosesALand"
+      ]
+    },
+    "670": {
+      "title": "Resolve Lands Aid chosen sphere damage and healing",
+      "pr": 2359,
+      "outputs": [
+        "Land's Aid spends a Wild Shape use as a Magic action: chosen creatures in the sphere save with Constitution against Necrotic damage, and one chosen creature is healed"
+      ],
+      "code": [
+        "internal/rules/srd521/lands_aid.go:LandsAidReason",
+        "internal/rules/srd521/lands_aid.go:LandsAidRolls",
+        "internal/engine/lands_aid.go:resolveLandsAid"
+      ],
+      "tests": [
+        "internal/rules/srd521/druid_features_test.go:TestLandsAidDiceAndDC"
+      ],
+      "integration": [
+        "internal/handlers/channel_divinity_integration_test.go:TestIntegrationLandsAid"
+      ]
+    },
+    "671": {
+      "title": "Cast one prepared Circle spell without slot",
+      "pr": 2329,
+      "outputs": [
+        "A level 6 Circle Druid casts one prepared Circle spell of level 1 or higher with no slot, once per Long Rest, at its own level"
+      ],
+      "code": [
+        "internal/rules/srd521/druid_circle.go:NaturalRecoveryCastReason"
+      ],
+      "tests": [
+        "internal/rules/srd521/druid_casting_test.go:TestNaturalRecoveryCastsOneCircleSpellWithoutASlot"
+      ],
+      "integration": [
+        "internal/handlers/druid_casting_integration_test.go:TestIntegrationNaturalRecoveryFreeCast"
+      ]
+    },
+    "672": {
+      "title": "Recover bounded expended slots on completed Short Rest",
+      "pr": 2365,
+      "outputs": [
+        "On a completed Short Rest, once per Long Rest, the Druid recovers expended slots totalling at most half its level rounded up, none of level 6 or higher"
+      ],
+      "code": [
+        "internal/rules/srd521/druid_natural_recovery.go:NaturalRecoveryRecoverReason",
+        "internal/rules/srd521/druid_natural_recovery.go:applyNaturalRecovery"
+      ],
+      "tests": [
+        "internal/rules/srd521/druid_natural_recovery_test.go:TestNaturalRecoveryBudgetAndEntries",
+        "internal/rules/srd521/druid_natural_recovery_test.go:TestNaturalRecoveryRecoversOnlyExpendedSlotsOnce"
+      ],
+      "integration": [
+        "internal/handlers/druid_casting_integration_test.go:TestIntegrationNaturalRecoverySlotsOnAShortRest"
+      ]
+    },
+    "673": {
+      "title": "Apply Natures Ward immunity and current-land resistance",
+      "pr": 2329,
+      "outputs": [
+        "A level 10 Circle Druid is immune to the Poisoned condition and resists the current land's damage type"
+      ],
+      "code": [
+        "internal/rules/srd521/druid_circle.go:projectNaturesWard",
+        "internal/rules/srd521/druid_circle.go:NaturesWardResistance",
+        "internal/engine/conditions.go:classImmune"
+      ],
+      "tests": [
+        "internal/rules/srd521/druid_casting_test.go:TestNaturesWardIsImmunityToPoisonedAndLandResistance"
+      ],
+      "integration": [
+        "internal/handlers/druid_casting_integration_test.go:TestIntegrationNaturesWardImmunityAndLandResistance"
+      ]
+    },
+    "674": {
+      "title": "Create bounded Natures Sanctuary ground cube",
+      "pr": 2585,
+      "outputs": [
+        "Nature's Sanctuary spends a Wild Shape use as a Magic action to raise a Cube on GM-ruled ground that gives the Druid's side inside it Half Cover and the land's Resistance for 1 minute"
+      ],
+      "code": [
+        "internal/rules/srd521/natures_sanctuary.go:NaturesSanctuaryReason",
+        "internal/engine/natures_sanctuary.go:resolveSanctuary"
+      ],
+      "tests": [
+        "internal/combat/natures_sanctuary_test.go:TestSanctuaryLastsOneMinuteAndHoldsOnlyTheDruidsSide"
+      ],
+      "integration": [
+        "internal/handlers/natures_sanctuary_674_integration_test.go:TestIntegrationNaturesSanctuary",
+        "internal/handlers/natures_sanctuary_674_integration_test.go:TestIntegrationNaturesSanctuaryShieldsAnAlly"
+      ],
+      "clients": [
+        "frontend/tests/browser/druid-advancement.spec.ts"
+      ]
+    },
+    "675": {
+      "title": "Move and expire Natures Sanctuary with current membership",
+      "pr": 2495,
+      "outputs": [
+        "A Bonus Action moves the Cube up to 60 feet to a new ruled point; membership follows positions, and it ends after 1 minute or when the Druid is Incapacitated or dies"
+      ],
+      "code": [
+        "internal/engine/natures_sanctuary.go:resolveSanctuary",
+        "internal/engine/natures_sanctuary.go:syncSanctuary",
+        "internal/combat/natures_sanctuary.go:Encounter.LiveSanctuary"
+      ],
+      "tests": [
+        "internal/combat/natures_sanctuary_test.go:TestSanctuaryLastsOneMinuteAndHoldsOnlyTheDruidsSide"
+      ],
+      "integration": [
+        "internal/handlers/natures_sanctuary_674_integration_test.go:TestIntegrationNaturesSanctuary"
+      ],
+      "clients": [
+        "frontend/tests/browser/druid-advancement.spec.ts"
+      ]
+    },
+    "979": {
+      "title": "Adapt Ranger own D10 fixed6 HP to shared transaction",
+      "pr": 2495,
+      "outputs": [
+        "A Ranger level after the first gains d10 or fixed 6 plus Constitution, at least 1, and one d10 Hit Die"
+      ],
+      "code": [
+        "internal/rules/srd521/advancement.go:Advance"
+      ],
+      "tests": [
+        "internal/rules/srd521/class_hp_adapters_test.go:TestClassHPAdapters"
+      ],
+      "integration": [
+        "internal/handlers/class_hp_adapters_integration_test.go:TestIntegrationClassHPAdapters",
+        "internal/handlers/ranger_progression_integration_test.go:TestIntegrationRangerTakesEachLevel"
+      ],
+      "clients": [
+        "frontend/tests/browser/ranger-advancement.spec.ts"
+      ]
+    },
+    "980": {
+      "title": "Confirm Ranger first-character core proficiencies",
+      "pr": 2497,
+      "outputs": [
+        "A first-character Ranger has Strength and Dexterity saves, simple and martial weapons, light and medium armor and shields, and no tool"
+      ],
+      "code": [
+        "internal/rules/srd521/class_proficiencies.go:PreviewClassOrigin"
+      ],
+      "tests": [
+        "internal/rules/srd521/ranger_test.go:TestRangerFirstCharacterCoreProficienciesAndThreeSkills"
+      ],
+      "integration": [
+        "internal/handlers/class_creation_integration_test.go:TestIntegrationCreationMakesEveryClass"
+      ]
+    },
+    "981": {
+      "title": "Select Ranger three first-character skills",
+      "pr": 2497,
+      "outputs": [
+        "A first-character Ranger chooses three distinct skills from the eight on its list; one already held is refused"
+      ],
+      "code": [
+        "internal/rules/srd521/class_proficiencies.go:PreviewClassOrigin"
+      ],
+      "tests": [
+        "internal/rules/srd521/ranger_test.go:TestRangerFirstCharacterCoreProficienciesAndThreeSkills"
+      ],
+      "integration": [
+        "internal/handlers/class_creation_integration_test.go:TestIntegrationCreationMakesEveryClass",
+        "internal/handlers/ranger_admission_integration_test.go:TestIntegrationRangerLevelOneAdmission"
+      ]
+    },
+    "982": {
+      "title": "Choose Ranger exact starting equipment",
+      "pr": 2497,
+      "outputs": [
+        "The player takes either Studded Leather, Scimitar, Shortsword, Longbow, 20 Arrows, Quiver, Druidic Focus, Explorer's Pack and 7 GP, or 150 GP, once"
+      ],
+      "code": [
+        "internal/rules/srd521/starting_equipment.go:StartingEquipmentFor"
+      ],
+      "tests": [
+        "internal/rules/srd521/creation_choices_test.go:TestCreationChoiceResolvesOnceAndGrantsAtOrBelowClassLevel"
+      ],
+      "integration": [
+        "internal/handlers/ranger_admission_integration_test.go:TestIntegrationRangerLevelOneAdmission",
+        "internal/handlers/class_creation_integration_test.go:TestIntegrationCreationMakesEveryClass"
+      ]
+    },
+    "983": {
+      "title": "Admit exact later-class Ranger entry",
+      "pr": 2415,
+      "outputs": [
+        "Entering Ranger needs Dexterity 13 and Wisdom 13 and every current class's primary 13",
+        "Entry grants d10, martial weapons, one Ranger skill, light and medium armor, shields and level 1 features, but no saves or equipment"
+      ],
+      "code": [
+        "internal/rules/srd521/multiclass.go:MulticlassEligible",
+        "internal/rules/srd521/advancement.go:Advance"
+      ],
+      "tests": [
+        "internal/rules/srd521/multiclass_test.go:TestMulticlassEntry",
+        "internal/rules/srd521/multiclass_test.go:TestMulticlassEntryRejections"
+      ],
+      "integration": [
+        "internal/handlers/class_hp_adapters_integration_test.go:TestIntegrationClassHPAdapters"
+      ]
+    },
+    "984": {
+      "title": "Prepare Ranger spells with Wisdom and Druidic Focus",
+      "pr": 2495,
+      "outputs": [
+        "Ranger spells use Wisdom and a Druidic Focus for unpriced materials; prepared counts run from 2 to 15 by class level",
+        "One prepared spell may be replaced after each completed Long Rest; Hunter's Mark is not counted"
+      ],
+      "code": [
+        "internal/rules/srd521/ranger_casting.go:validateRangerCasting",
+        "internal/rules/srd521/ranger_casting.go:ResolveRangerChoice"
+      ],
+      "tests": [
+        "internal/rules/srd521/ranger_casting_test.go:TestRangerPreparedSpells"
+      ],
+      "integration": [
+        "internal/handlers/ranger_spells_integration_test.go:TestIntegrationRangerCastsTheSharedSpells",
+        "internal/handlers/ranger_progression_integration_test.go:TestIntegrationRangerReplacesAPreparedSpellAfterALongRest"
+      ],
+      "clients": [
+        "frontend/tests/browser/ranger-advancement.spec.ts"
+      ]
+    },
+    "985": {
+      "title": "Cast Favored Enemy exact 5.2.1 Hunter's Mark",
+      "pr": 2495,
+      "outputs": [
+        "Favored Enemy casts Hunter's Mark with no slot 2 to 6 times by Ranger level; a Long Rest restores the uses"
+      ],
+      "code": [
+        "internal/rules/srd521/ranger_features.go:FavoredEnemyUses",
+        "internal/rules/srd521/ranger_features.go:FavoredEnemyReason",
+        "internal/rules/srd521/ranger_features.go:RecoverFavoredEnemy"
+      ],
+      "tests": [
+        "internal/rules/srd521/ranger_features_test.go:TestFavoredEnemyUsesFollowTheRangerTable",
+        "internal/rules/srd521/ranger_features_test.go:TestFavoredEnemyCastSpendsAUseAndNoSlot",
+        "internal/rules/srd521/ranger_features_test.go:TestFavoredEnemyRecoversOnALongRestOnly"
+      ],
+      "integration": [
+        "internal/handlers/ranger_hunter_features_integration_test.go:TestIntegrationFavoredEnemyCastsHuntersMarkWithoutASlot",
+        "internal/handlers/ranger_hunter_features_integration_test.go:TestIntegrationFavoredEnemyIsOnlyHuntersMarkOfARanger",
+        "internal/handlers/ranger_progression_integration_test.go:TestIntegrationRangerReplacesAPreparedSpellAfterALongRest"
+      ]
+    },
+    "986": {
+      "title": "Select and replace two Ranger mastery kinds",
+      "pr": 2424,
+      "outputs": [
+        "A Ranger picks exactly two proficient weapon kinds for mastery and may change one on a completed Long Rest"
+      ],
+      "code": [
+        "internal/rules/srd521/ranger_mastery.go:RangerMasterySelection"
+      ],
+      "tests": [
+        "internal/rules/srd521/ranger_mastery_test.go:TestRangerMasterySelectionIsOwnClassAndKnownWeapon"
+      ],
+      "integration": [
+        "internal/handlers/ranger_mastery_integration_test.go:TestIntegrationRangerMasteryOwnChoiceAndRest"
+      ],
+      "clients": [
+        "frontend/tests/browser/ranger-mastery.spec.ts",
+        "tui/exploration_test.go"
+      ]
+    },
+    "987": {
+      "title": "Apply Deft Explorer expertise and languages",
+      "pr": 2424,
+      "outputs": [
+        "At level 2 Deft Explorer doubles one proficient skill and adds two languages, once"
+      ],
+      "code": [
+        "internal/rules/srd521/ranger_deft_choice.go:ResolveRangerDeftChoice"
+      ],
+      "tests": [
+        "internal/rules/srd521/ranger_deft_choice_test.go:TestDeftExplorerAtomicChoiceOwnership"
+      ],
+      "integration": [
+        "internal/handlers/ranger_deft_choice_integration_test.go:TestIntegrationRangerDeftExplorerChoice"
+      ],
+      "clients": [
+        "frontend/tests/browser/deft-explorer.spec.ts",
+        "tui/ranger_deft_choice_test.go"
+      ]
+    },
+    "988": {
+      "title": "Choose Ranger Fighting Style or Druidic Warrior",
+      "pr": 2494,
+      "outputs": [
+        "From level 2 the Ranger takes Archery, Defense, Great Weapon Fighting, Two-Weapon Fighting or Druidic Warrior, once"
+      ],
+      "code": [
+        "internal/rules/srd521/ranger_style.go:ResolveRangerStyle"
+      ],
+      "tests": [
+        "internal/rules/srd521/ranger_style_test.go:TestRangerStyleAndDruidicWarriorCantrips"
+      ],
+      "integration": [
+        "internal/handlers/ranger_style_988_integration_test.go:TestIntegrationRangerFightingStyleAndDruidicWarrior"
+      ],
+      "clients": [
+        "frontend/tests/browser/style-cantrips-862-988.spec.ts"
+      ]
+    },
+    "989": {
+      "title": "Select Hunter and exact Ranger subclass timing",
+      "pr": 2495,
+      "outputs": [
+        "Hunter is chosen at Ranger level 3, and its features follow the Ranger's own level"
+      ],
+      "code": [
+        "internal/rules/srd521/ranger.go:HunterIdentity",
+        "internal/rules/srd521/hunter.go:projectHuntersPrey"
+      ],
+      "tests": [
+        "internal/rules/srd521/ranger_test.go:TestHunterIdentityNeedsTheChosenSubclassAndOwnRangerLevel",
+        "internal/rules/srd521/hunter_test.go:TestHunterSelectionIsRangerLevelThreeAndOwnLevel"
+      ],
+      "integration": [
+        "internal/handlers/hunter_integration_test.go:TestIntegrationHunterIsChosenAtRangerLevelThree",
+        "internal/handlers/ranger_progression_integration_test.go:TestIntegrationRangerLevelThreeSavesItsRow"
+      ],
+      "clients": [
+        "frontend/tests/browser/ranger-advancement.spec.ts"
+      ]
+    },
+    "990": {
+      "title": "Select Ranger qualified ASI at four class levels",
+      "pr": 2585,
+      "outputs": [
+        "At Ranger levels 4, 8, 12 and 16 an Ability Score Improvement or a qualified feat is taken through feat selection"
+      ],
+      "code": [
+        "internal/rules/srd521/ranger_progression.go:projectRangerProgression"
+      ],
+      "tests": [
+        "internal/rules/srd521/feats_test.go:TestClassFeatGrantsAndEpicBoons"
+      ],
+      "integration": [
+        "internal/handlers/class_levels_integration_test.go:TestIntegrationRangerReachesEachLevel"
+      ]
+    },
+    "991": {
+      "title": "Resolve Ranger two own-turn Attack attacks",
+      "pr": 2306,
+      "outputs": [
+        "From level 5 the Attack action gives two attacks on your turn and never stacks with another Extra Attack"
+      ],
+      "code": [
+        "internal/rules/srd521/ranger.go:RangerAttacks",
+        "internal/rules/srd521/monk.go:CharacterSheet.AttacksPerAction"
+      ],
+      "tests": [
+        "internal/rules/srd521/ranger_test.go:TestRangerExtraAttackIsTwoAttacksFromLevelFive"
+      ],
+      "integration": [
+        "internal/handlers/ranger_features_integration_test.go:TestIntegrationRangerAttackActionCounts"
+      ]
+    },
+    "992": {
+      "title": "Apply Roving nonheavy Speed climb and swim",
+      "pr": 2424,
+      "outputs": [
+        "From level 6 Speed is 10 feet higher without Heavy armor, and Climb and Swim Speeds equal it"
+      ],
+      "code": [
+        "internal/rules/srd521/ranger.go:rangerSpeed"
+      ],
+      "tests": [
+        "internal/rules/srd521/ranger_test.go:TestRovingAddsTenFeetAndEqualClimbAndSwimSpeeds"
+      ],
+      "integration": [
+        "internal/handlers/ranger_features_integration_test.go:TestIntegrationRangerRovingMovement",
+        "internal/handlers/movement_ruling_integration_test.go:TestIntegrationRuledMovement"
+      ]
+    },
+    "993": {
+      "title": "Select two Ranger Expertise skills",
+      "pr": 2495,
+      "outputs": [
+        "At level 9 Expertise doubles two more proficient skills that have no Expertise, chosen at level up"
+      ],
+      "code": [
+        "internal/rules/srd521/ranger.go:ChooseRangerExpertise",
+        "internal/rules/srd521/ranger.go:validateRangerExpertise"
+      ],
+      "tests": [
+        "internal/rules/srd521/ranger_test.go:TestRangerExpertiseCountsAndChoices",
+        "internal/rules/srd521/ranger_test.go:TestDeftExplorerAndExpertiseRejectInvalidSkills"
+      ],
+      "integration": [
+        "internal/handlers/ranger_progression_integration_test.go:TestIntegrationRangerTakesEachLevel"
+      ]
+    },
+    "994": {
+      "title": "Protect Hunter's Mark concentration against damage only",
+      "pr": 2375,
+      "outputs": [
+        "From level 13 damage cannot break the Ranger's Hunter's Mark Concentration; other endings still apply"
+      ],
+      "code": [
+        "internal/rules/srd521/ranger_features.go:RelentlessHunterProtects"
+      ],
+      "tests": [
+        "internal/rules/srd521/ranger_features_test.go:TestRelentlessHunterProtectsOnlyHuntersMarkFromDamage",
+        "internal/rules/srd521/ranger_features_test.go:TestRelentlessHunterSkipsTheSaveButNotIncapacitationOrZeroHP"
+      ],
+      "integration": [
+        "internal/handlers/ranger_hunter_features_integration_test.go:TestIntegrationRelentlessHunterProtectsHuntersMarkFromDamage"
+      ]
+    },
+    "995": {
+      "title": "Spend Nature's Veil uses for exact Invisible duration",
+      "pr": 2375,
+      "outputs": [
+        "Nature's Veil is a Bonus Action making the Ranger Invisible until the end of its next turn, Wisdom-modifier times (at least 1) per Long Rest"
+      ],
+      "code": [
+        "internal/rules/srd521/ranger_veil.go:UseNaturesVeil",
+        "internal/rules/srd521/ranger_veil.go:NaturesVeilReason"
+      ],
+      "tests": [
+        "internal/rules/srd521/ranger_features_test.go:TestNaturesVeilSpendsAUseForInvisibleUntilTheEndOfTheNextTurn",
+        "internal/combat/ranger_test.go:TestNaturesVeilLastsUntilTheEndOfTheNextTurn"
+      ],
+      "integration": [
+        "internal/handlers/ranger_hunter_features_integration_test.go:TestIntegrationNaturesVeilIsInvisibleUntilTheEndOfTheNextTurn",
+        "internal/handlers/ranger_hunter_features_integration_test.go:TestIntegrationNaturesVeilRefusesWhatItCannotDo"
+      ]
+    },
+    "996": {
+      "title": "Apply Precise Hunter marked-target attack advantage",
+      "pr": 2364,
+      "outputs": [
+        "From level 17 attacks against the creature under the Ranger's own current Hunter's Mark have Advantage"
+      ],
+      "code": [
+        "internal/rules/srd521/hunter.go:PreciseHunterApplies"
+      ],
+      "tests": [
+        "internal/rules/srd521/hunter_test.go:TestPreciseHunterNeedsTheOwnCurrentMark",
+        "internal/rules/srd521/hunter_test.go:TestPreciseHunterAndForeSlayerFollowOwnRangerLevel"
+      ],
+      "integration": [
+        "internal/handlers/hunter_integration_test.go:TestIntegrationPreciseHunterAndForeSlayer",
+        "internal/handlers/hunter_integration_test.go:TestIntegrationPreciseHunterNeedsTheOwnCurrentMark"
+      ]
+    },
+    "997": {
+      "title": "Resolve Feral Senses exact thirty-foot Blindsight",
+      "pr": 2375,
+      "outputs": [
+        "From level 18 the Ranger has 30 feet of Blindsight, which Total Cover blocks"
+      ],
+      "code": [
+        "internal/rules/srd521/ranger_features.go:BlindsightFeet",
+        "internal/rules/srd521/ranger_features.go:projectFeralSenses"
+      ],
+      "tests": [
+        "internal/rules/srd521/ranger_features_test.go:TestFeralSensesIsThirtyFeetOfBlindsightFromRangerLevelEighteen",
+        "internal/combat/ranger_test.go:TestBlindsightSeesWithinRangeWithoutSightUnlessTotalCover"
+      ],
+      "integration": [
+        "internal/handlers/ranger_hunter_features_integration_test.go:TestIntegrationFeralSensesSeesAnInvisibleFoeInRange"
+      ]
+    },
+    "998": {
+      "title": "Select qualified Ranger Epic Boon at class nineteen",
+      "pr": 2585,
+      "outputs": [
+        "At Ranger level 19 an Epic Boon or another qualified feat is taken through feat selection"
+      ],
+      "code": [
+        "internal/rules/srd521/ranger_progression.go:projectRangerProgression"
+      ],
+      "tests": [
+        "internal/rules/srd521/feats_test.go:TestClassFeatGrantsAndEpicBoons"
+      ],
+      "integration": [
+        "internal/handlers/class_levels_integration_test.go:TestIntegrationRangerReachesEachLevel"
+      ]
+    },
+    "999": {
+      "title": "Replace own Hunter's Mark damage die with D10",
+      "pr": 2364,
+      "outputs": [
+        "At level 20 the Ranger's Hunter's Mark die is a d10 instead of a d6"
+      ],
+      "code": [
+        "internal/rules/srd521/hunter.go:HuntersMarkDieOf"
+      ],
+      "tests": [
+        "internal/rules/srd521/hunter_test.go:TestForeSlayerReplacesOnlyTheMarkDie"
+      ],
+      "integration": [
+        "internal/handlers/hunter_integration_test.go:TestIntegrationPreciseHunterAndForeSlayer"
+      ]
+    },
+    "1000": {
+      "title": "Resolve Tireless Magic action temporary HP",
+      "pr": 2317,
+      "outputs": [
+        "Tireless is a Magic action granting 1d8 + Wisdom modifier (at least 1) Temporary Hit Points, Wisdom-modifier times per Long Rest"
+      ],
+      "code": [
+        "internal/rules/srd521/buff_state.go:UseTireless",
+        "internal/rules/srd521/buff_state.go:TirelessUses"
+      ],
+      "tests": [
+        "internal/rules/srd521/buff_state_test.go:TestTirelessGivesTemporaryHitPointsAndRecoversOnALongRest"
+      ],
+      "integration": [
+        "internal/handlers/buff_state_integration_test.go:TestIntegrationTirelessTemporaryHitPoints"
+      ]
+    },
+    "1001": {
+      "title": "Resolve Tireless Short Rest Exhaustion reduction",
+      "pr": 2424,
+      "outputs": [
+        "Completing a Short Rest removes one Exhaustion level from a level 10 Ranger"
+      ],
+      "code": [
+        "internal/engine/exhaustion.go:recoverExhaustionOnRest",
+        "internal/rules/srd521/exhaustion.go:RestExhaustionSource"
+      ],
+      "tests": [
+        "internal/rules/srd521/druid_features_test.go:TestRestExhaustionSource"
+      ],
+      "integration": [
+        "internal/handlers/buff_state_integration_test.go:TestIntegrationTirelessShortRestExhaustion"
+      ],
+      "clients": [
+        "frontend/tests/browser/tireless-rest.spec.ts"
+      ]
+    },
+    "1002": {
+      "title": "Apply Ranger class slot counts and combined multiclass slot table",
+      "pr": 2309,
+      "outputs": [
+        "Slots follow the Ranger table (2 at level 1, 4/3/3/3/2 at 20), return on a Long Rest, and add half the level rounded up to multiclass slots"
+      ],
+      "code": [
+        "internal/rules/srd521/ranger.go:RangerSlots",
+        "internal/rules/srd521/multiclass.go:MulticlassSpellSlots"
+      ],
+      "tests": [
+        "internal/rules/srd521/ranger_test.go:TestRangerSlotCountsFollowTheTableAndRecoverOnALongRest",
+        "internal/rules/srd521/ranger_test.go:TestMulticlassSlotsUseTheRangerHalfLevelAndTheCombinedTable"
+      ],
+      "integration": [
+        "internal/handlers/ranger_spells_integration_test.go:TestIntegrationRangerCastsTheSharedSpells"
+      ]
+    },
+    "1003": {
+      "title": "Validate exact Ranger source spell list membership",
+      "pr": 2495,
+      "outputs": [
+        "The Ranger list has 48 spells of levels 1 to 5, plus 11 Druid cantrips for a Druidic Warrior; other spells are refused"
+      ],
+      "code": [
+        "internal/rules/srd521/ranger_list.go:RangerSpellList",
+        "internal/rules/srd521/ranger_list.go:RangerSpellAccess"
+      ],
+      "tests": [
+        "internal/rules/srd521/ranger_test.go:TestRangerSpellListIsTheFortyEightPrintedEntries",
+        "internal/rules/srd521/ranger_test.go:TestDruidicWarriorCantripsAreTheElevenDruidCantrips"
+      ],
+      "integration": [
+        "internal/handlers/ranger_progression_integration_test.go:TestIntegrationRangerTakesEachLevel"
+      ]
+    },
+    "1004": {
+      "title": "Prepare and replace two Druidic Warrior Ranger cantrips",
+      "pr": 2494,
+      "outputs": [
+        "A Druidic Warrior knows two Druid cantrips cast with Wisdom and may replace one for each Ranger level"
+      ],
+      "code": [
+        "internal/rules/srd521/ranger_style.go:ResolveRangerStyle",
+        "internal/rules/srd521/ranger_style.go:validateRangerStyle"
+      ],
+      "tests": [
+        "internal/rules/srd521/ranger_style_test.go:TestRangerStyleAndDruidicWarriorCantrips"
+      ],
+      "integration": [
+        "internal/handlers/ranger_style_988_integration_test.go:TestIntegrationRangerFightingStyleAndDruidicWarrior"
+      ],
+      "clients": [
+        "frontend/tests/browser/style-cantrips-862-988.spec.ts"
+      ]
+    },
+    "1005": {
+      "title": "Validate chosen Hunter class-three identity",
+      "pr": 2364,
+      "outputs": [
+        "Hunter features need the chosen Hunter and Ranger level 3; total character level and other subclasses grant nothing"
+      ],
+      "code": [
+        "internal/rules/srd521/ranger.go:HunterIdentity"
+      ],
+      "tests": [
+        "internal/rules/srd521/ranger_test.go:TestHunterIdentityNeedsTheChosenSubclassAndOwnRangerLevel",
+        "internal/rules/srd521/hunter_test.go:TestCohortHunterNeedsTheChosenSubclassAtOwnRangerLevelThree"
+      ],
+      "integration": [
+        "internal/handlers/hunter_integration_test.go:TestIntegrationHunterIsChosenAtRangerLevelThree"
+      ]
+    },
+    "1006": {
+      "title": "Disclose Hunter's Lore exact own marked defenses",
+      "pr": 2364,
+      "outputs": [
+        "While the Ranger's own mark is live, Hunter's Lore shows the marked creature's Immunities, Resistances and Vulnerabilities and nothing else"
+      ],
+      "code": [
+        "internal/rules/srd521/hunter.go:HuntersLoreFor"
+      ],
+      "tests": [
+        "internal/rules/srd521/hunter_test.go:TestHuntersLoreDisclosesOnlyTheOwnMarkedCreaturesDefenses"
+      ],
+      "integration": [
+        "internal/handlers/hunter_integration_test.go:TestIntegrationHuntersLoreDisclosesTheMarkedCreaturesDefenses"
+      ]
+    },
+    "1007": {
+      "title": "Resolve Colossus Slayer once per turn extra weapon damage",
+      "pr": 2364,
+      "outputs": [
+        "Colossus Slayer adds 1d8 weapon damage against a creature missing Hit Points, once per turn"
+      ],
+      "code": [
+        "internal/rules/srd521/hunter.go:ColossusSlayerReason",
+        "internal/rules/srd521/hunter.go:ApplyColossusSlayer"
+      ],
+      "tests": [
+        "internal/rules/srd521/hunter_test.go:TestColossusSlayerNeedsAMissingHitPointAndOncePerTurn"
+      ],
+      "integration": [
+        "internal/handlers/hunter_integration_test.go:TestIntegrationColossusSlayer",
+        "internal/handlers/hunter_integration_test.go:TestIntegrationColossusSlayerNeedsAMissingHitPointAndTheChosenOption"
+      ]
+    },
+    "1008": {
+      "title": "Resolve Horde Breaker same-weapon distinct nearby target",
+      "pr": 2364,
+      "outputs": [
+        "Horde Breaker allows, once on each of your turns, a second attack with the same weapon on another creature within 5 feet of the first and in range"
+      ],
+      "code": [
+        "internal/rules/srd521/hunter.go:HordeBreakerReason"
+      ],
+      "tests": [
+        "internal/rules/srd521/hunter_test.go:TestHordeBreakerIsOncePerOwnTurnAgainstAnUnattackedCreature"
+      ],
+      "integration": [
+        "internal/handlers/hunter_integration_test.go:TestIntegrationHordeBreakerSecondAttack",
+        "internal/handlers/hunter_integration_test.go:TestIntegrationHordeBreakerRefusesWhatItCannotDo"
+      ]
+    },
+    "1009": {
+      "title": "Apply Escape the Horde Opportunity Attack disadvantage",
+      "pr": 2375,
+      "outputs": [
+        "Escape the Horde gives Opportunity Attacks against the Ranger Disadvantage"
+      ],
+      "code": [
+        "internal/rules/srd521/ranger_features.go:EscapeTheHordeApplies"
+      ],
+      "tests": [
+        "internal/rules/srd521/ranger_features_test.go:TestEscapeTheHordeAndMultiattackDefenseApplyOnlyToTheirOwnAttacks"
+      ],
+      "integration": [
+        "internal/handlers/ranger_hunter_features_integration_test.go:TestIntegrationEscapeTheHordeDisadvantagesOpportunityAttacksOnly"
+      ]
+    },
+    "1010": {
+      "title": "Apply Multiattack Defense same-creature remainder-turn disadvantage",
+      "pr": 2375,
+      "outputs": [
+        "Multiattack Defense gives a creature that hit the Ranger Disadvantage on its other attack rolls against it that turn"
+      ],
+      "code": [
+        "internal/rules/srd521/ranger_features.go:MultiattackDefenseApplies"
+      ],
+      "tests": [
+        "internal/rules/srd521/ranger_features_test.go:TestEscapeTheHordeAndMultiattackDefenseApplyOnlyToTheirOwnAttacks",
+        "internal/combat/ranger_test.go:TestHitYouLastsOneTurn"
+      ],
+      "integration": [
+        "internal/handlers/ranger_hunter_features_integration_test.go:TestIntegrationMultiattackDefenseFollowsTheCreatureThatHit"
+      ]
+    },
+    "1011": {
+      "title": "Resolve Superior Hunter's Prey current mark damage to nearby visible creature",
+      "pr": 2495,
+      "outputs": [
+        "Superior Hunter's Prey deals one Hunter's Mark die, once per turn, to a second visible foe within 30 feet of the marked one"
+      ],
+      "code": [
+        "internal/rules/srd521/hunter.go:SuperiorHuntersPreyReason",
+        "internal/rules/srd521/hunter.go:SplitSuperiorPrey"
+      ],
+      "tests": [
+        "internal/rules/srd521/superior_prey_test.go:TestSuperiorHuntersPreyNeedsLevelElevenTheMarkAndAnUnusedTurn"
+      ],
+      "integration": [
+        "internal/handlers/superior_prey_1011_integration_test.go:TestIntegrationSuperiorHuntersPrey",
+        "internal/handlers/superior_prey_1011_integration_test.go:TestIntegrationSuperiorHuntersPreyRefusesWhatItCannotDo",
+        "internal/handlers/ranger_progression_integration_test.go:TestIntegrationSuperiorHuntersPreyFollowsUnarmedStrikesAndSpells"
+      ],
+      "clients": [
+        "frontend/tests/browser/superior-prey-1011.spec.ts"
+      ]
+    },
+    "1012": {
+      "title": "Resolve Superior Hunter's Defense reaction resistance through turn end",
+      "pr": 2375,
+      "outputs": [
+        "Superior Hunter's Defense is a Reaction on taking damage that gives Resistance to that type, the trigger included, until the current turn ends"
+      ],
+      "code": [
+        "internal/rules/srd521/ranger_features.go:HuntersDefenseReason",
+        "internal/rules/srd521/ranger_features.go:ApplyHuntersDefense"
+      ],
+      "tests": [
+        "internal/rules/srd521/ranger_features_test.go:TestSuperiorHuntersDefenseFollowsTheHuntersOwnLevelFifteen",
+        "internal/rules/srd521/ranger_features_test.go:TestHuntersDefenseGivesBackWhatHalfTheHitLeaves"
+      ],
+      "integration": [
+        "internal/handlers/ranger_hunter_features_integration_test.go:TestIntegrationSuperiorHuntersDefenseGivesResistanceUntilTheEndOfTheTurn",
+        "internal/handlers/ranger_hunter_features_integration_test.go:TestIntegrationSuperiorHuntersDefenseRefusesWhatItCannotAnswer"
+      ]
+    },
+    "1013": {
+      "title": "Choose or rest-replace Hunter's Prey option",
+      "pr": 2495,
+      "outputs": [
+        "A Hunter holds Colossus Slayer or Horde Breaker and may swap to the other on a completed Short or Long Rest"
+      ],
+      "code": [
+        "internal/rules/srd521/hunter_choices.go:ApplyHunterChoice",
+        "internal/rules/srd521/hunter_choices.go:SplitHunterRest"
+      ],
+      "tests": [
+        "internal/rules/srd521/hunter_test.go:TestHunterChoiceAuthorityUsesOwnLevelAndSubclass"
+      ],
+      "integration": [
+        "internal/handlers/hunter_choices_integration_test.go:TestIntegrationHunterOwnedChoices",
+        "internal/handlers/ranger_progression_integration_test.go:TestIntegrationCastingRangerSwapsHunterOptionsOnARest"
+      ],
+      "clients": [
+        "frontend/tests/browser/hunter-choices.spec.ts",
+        "tui/exploration_test.go"
+      ]
+    },
+    "1014": {
+      "title": "Choose or rest-replace Defensive Tactics option",
+      "pr": 2495,
+      "outputs": [
+        "A Hunter of level 7 holds Escape the Horde or Multiattack Defense and may swap on a completed Short or Long Rest"
+      ],
+      "code": [
+        "internal/rules/srd521/hunter_choices.go:ApplyHunterChoice",
+        "internal/rules/srd521/ranger_features.go:validateDefensiveTactics"
+      ],
+      "tests": [
+        "internal/rules/srd521/ranger_features_test.go:TestDefensiveTacticsIsTheOneChosenOptionOfAHunterOfLevelSeven",
+        "internal/rules/srd521/hunter_test.go:TestHunterChoiceAuthorityUsesOwnLevelAndSubclass"
+      ],
+      "integration": [
+        "internal/handlers/hunter_choices_integration_test.go:TestIntegrationHunterOwnedChoices",
+        "internal/handlers/ranger_progression_integration_test.go:TestIntegrationCastingRangerSwapsHunterOptionsOnARest"
+      ],
+      "clients": [
+        "frontend/tests/browser/hunter-choices.spec.ts",
+        "tui/exploration_test.go"
+      ]
+    },
+    "721": {
+      "title": "Confirm later-class Druid first-level application",
+      "pr": 2494,
+      "outputs": [
+        "a character of another class with Wisdom 13 and its own first prerequisite takes Druid level 1 once its total level has the XP",
+        "Hit Points from a d8 or the fixed 5; Light armor and Shields, Druidic, a Primal Order and the spells of a level 1 Druid, without its saves, skills or equipment"
+      ],
+      "code": [
+        "internal/rules/srd521/druid_progression.go:druidLevelChoices",
+        "internal/rules/srd521/druid_progression.go:bindDruidStep",
+        "internal/rules/srd521/advancement.go:Advance"
+      ],
+      "tests": [
+        "internal/rules/srd521/multiclass_test.go:TestMulticlassEntry",
+        "internal/rules/srd521/class_levels_test.go:TestMulticlassEveryClassRaisesOneLevelAtATime"
+      ],
+      "integration": [
+        "internal/handlers/druid_entry_721_integration_test.go:TestIntegrationLaterClassDruidEntry"
+      ]
     }
   },
   "shared": [
@@ -2843,6 +4348,64 @@
       ],
       "documents": [
         "docs/foe-roster.md"
+      ]
+    },
+    {
+      "issues": [701, 702, 703, 704, 705, 706, 707, 708, 709, 710, 711, 712, 713, 714, 715, 716, 717, 718, 719, 720],
+      "title": "Apply Druid class levels 1 to 20",
+      "pr": 2585,
+      "outputs": [
+        "one adjacent Druid level at a time, once its XP is reached, with every choice the row owes",
+        "Hit Points from a d8 or the fixed 5, plus Constitution",
+        "cantrips, prepared spells, known forms, Wild Shape uses and slots of the saved row; spent resources stay spent",
+        "XP and Proficiency Bonus follow the total level of a multiclass character"
+      ],
+      "code": [
+        "internal/rules/srd521/druid_progression.go:projectDruidProgression",
+        "internal/rules/srd521/druid_progression.go:druidLevelChoices",
+        "internal/rules/srd521/advancement.go:Advance"
+      ],
+      "tests": [
+        "internal/rules/srd521/druid_progression_test.go:TestDruidProgressionRows",
+        "internal/rules/srd521/druid_progression_test.go:TestDruidProgressionRefusesAndReplaces",
+        "internal/rules/srd521/class_levels_test.go:TestMulticlassEveryClassRaisesOneLevelAtATime"
+      ],
+      "integration": [
+        "internal/handlers/druid_admission_701_integration_test.go:TestIntegrationDruidLevelOneAdmission701",
+        "internal/handlers/class_levels_integration_test.go:TestIntegrationDruidReachesEachLevel",
+        "internal/handlers/class_playthrough_integration_test.go:TestIntegrationClassPlaythroughs"
+      ],
+      "clients": [
+        "frontend/tests/AdvancementReceipt.test.tsx"
+      ]
+    },
+    {
+      "issues": [1558, 1559, 1560, 1561, 1562, 1563, 1564, 1565, 1566, 1567, 1568, 1569, 1570, 1571, 1572, 1573, 1574, 1575, 1576, 1577],
+      "title": "Apply Warlock class levels 1 to 20",
+      "pr": 2585,
+      "outputs": [
+        "one adjacent Warlock level at a time, once its XP is reached, with every choice the row owes",
+        "Hit Points from a d8 or the fixed 5, plus Constitution",
+        "cantrips, prepared spells, invocations, Pact Magic slots and Mystic Arcanum of the saved row; spent resources stay spent",
+        "XP and Proficiency Bonus follow the total level of a multiclass character"
+      ],
+      "code": [
+        "internal/rules/srd521/warlock_progression.go:projectWarlockProgression",
+        "internal/rules/srd521/warlock_progression.go:warlockLevelChoices",
+        "internal/rules/srd521/advancement.go:Advance"
+      ],
+      "tests": [
+        "internal/rules/srd521/warlock_progression_test.go:TestWarlockProgressionRows",
+        "internal/rules/srd521/warlock_progression_test.go:TestWarlockProgressionRefusesAndReplaces",
+        "internal/rules/srd521/class_levels_test.go:TestMulticlassEveryClassRaisesOneLevelAtATime"
+      ],
+      "integration": [
+        "internal/handlers/warlock_admission_1480_integration_test.go:TestIntegrationNativeWarlockLanding1480",
+        "internal/handlers/class_levels_integration_test.go:TestIntegrationWarlockReachesEachLevel",
+        "internal/handlers/class_playthrough_integration_test.go:TestIntegrationClassPlaythroughs"
+      ],
+      "clients": [
+        "frontend/tests/AdvancementReceipt.test.tsx"
       ]
     }
   ],
@@ -3933,6 +5496,30 @@
       "requires": [1459, 1460, 1461, 1462, 1463, 1464, 1465, 1466, 1467, 1468, 1469, 1470, 1471, 1476],
       "consumers": 142,
       "unblocks": "the gate #1477 and the Sorcerer casting of its 142 consumed spells"
+    },
+    {
+      "issue": 631,
+      "tracker": 2157,
+      "title": "Qualify Druid feature entry and level application terminals",
+      "inputs": [633, 634, 635, 636, 637, 638, 639, 640, 641, 642, 643, 644, 645, 646, 647, 648, 649, 650, 651, 652, 653, 654, 655, 656, 657, 658, 659, 660, 661, 662, 663, 664, 665, 666, 667, 668, 669, 670, 671, 672, 673, 674, 675, 701, 702, 703, 704, 705, 706, 707, 708, 709, 710, 711, 712, 713, 714, 715, 716, 717, 718, 719, 720, 721],
+      "consumers": 64,
+      "unblocks": "the gate #630"
+    },
+    {
+      "issue": 971,
+      "tracker": 2155,
+      "title": "Qualify finite Ranger class cohort",
+      "inputs": [979, 980, 981, 982, 983, 984, 985, 986, 987, 988, 989, 990, 991, 992, 993, 994, 995, 996, 997, 998, 999, 1000, 1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009, 1010, 1011, 1012, 1013, 1014],
+      "consumers": 36,
+      "unblocks": "the gate #970"
+    },
+    {
+      "issue": 1749,
+      "tracker": 2154,
+      "title": "Qualify Warlock levels cohort",
+      "inputs": [1558, 1559, 1560, 1561, 1562, 1563, 1564, 1565, 1566, 1567, 1568, 1569, 1570, 1571, 1572, 1573, 1574, 1575, 1576, 1577],
+      "consumers": 20,
+      "unblocks": "the gate #1758"
     }
   ],
   "skipped": [
@@ -3941,15 +5528,7 @@
       "tracker": 2157,
       "title": "Qualify exact Druid and Circle of the Land features and all twenty levels",
       "missing": [
-        "blockers not done: #183, #279, #280, #631, #632"
-      ]
-    },
-    {
-      "issue": 631,
-      "tracker": 2157,
-      "title": "Qualify Druid feature entry and level application terminals",
-      "missing": [
-        "evidence rows for its Druid features and levels"
+        "blockers not done: #183, #279, #280, #632"
       ]
     },
     {
@@ -3959,14 +5538,6 @@
       "missing": [
         "blocker not done: #181",
         "evidence rows for its feats and shared rules"
-      ]
-    },
-    {
-      "issue": 971,
-      "tracker": 2155,
-      "title": "Qualify finite Ranger class cohort",
-      "missing": [
-        "evidence rows for its Ranger features"
       ]
     },
     {

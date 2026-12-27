@@ -161,7 +161,9 @@ func EndedWornPowers(stats []byte, now int) []PotionEffect {
 	if err != nil {
 		return nil
 	}
-	merged := GearAway(readBuild(stats), now)
+	b := readBuild(stats)
+	_, wears := formWears(b)
+	merged := GearAway(b, now) && !wears
 	return slices.DeleteFunc(effects, func(e PotionEffect) bool {
 		return e.Item == "" || e.ExpiresAt <= now || !merged && e.WornStill(stats)
 	})
@@ -181,7 +183,7 @@ func WornPowerReason(sheet *CharacterSheet, stats []byte, item ItemRecord, now i
 		return "Attune to the " + item.Name + " first."
 	case !item.Worn:
 		return "Put on the " + item.Name + " first."
-	case GearAway(readBuild(stats), now):
+	case itemMerged(readBuild(stats), item.Instance, now):
 		return "The " + item.Name + " is merged into your form."
 	case live != nil && power.End != "":
 		return ""

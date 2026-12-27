@@ -173,7 +173,9 @@ func TestHalflingTraitsWaitOutWildShape(t *testing.T) {
 		t.Fatal(err)
 	}
 	sheet.Capabilities = append(sheet.Capabilities, Capability{ID: FeatureWildShape, Playable: true})
-	applyWildShape(sheet, &shaped.build)
+	if err := applyWildShape(sheet, shaped.stats(nil)); err != nil {
+		t.Fatal(err)
+	}
 	if name, _ := SpeciesSaveAdvantage(sheet, "wisdom", ConditionFrightened); HasLuck(sheet) || name != "" {
 		t.Fatal("species traits work in a Beast form")
 	}

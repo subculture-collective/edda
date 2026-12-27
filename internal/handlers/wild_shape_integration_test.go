@@ -39,7 +39,7 @@ func TestIntegrationWildShapeFormAttackAndEnd(t *testing.T) {
 
 	// Unknown, unqualified and worn choices are refused; the preview writes nothing.
 	f.refused(shape("giant-eagle"), "known Beast forms")
-	f.refused(shape("wolf:wear"), "GM's ruling")
+	f.refused(shape("wolf:wear"), "You wear no magic item")
 	f.refused(shape(srd521.WildShapeEndEntry), "not in a Wild Shape form")
 	f.refused(shape("form-attack:bite"), "You are not in a Beast's shape.")
 	snapshot := campaignSnapshot(t, f.campaign)
