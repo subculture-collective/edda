@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "supported": 338,
+   "supported": 339,
    "unavailable": 0,
-   "partial": 1
+   "partial": 0
   },
   "mechanic_keys": {
    "unavailable": 0,
-   "supported": 1116,
-   "partial": 4
+   "supported": 1120,
+   "partial": 0
   }
  },
  "deduplication": {
@@ -5620,35 +5620,51 @@
    "resolver": "spell-cohort",
    "evidence": {
     "code": [
-     "internal/rules/srd521/place_wards.go:storedStrike",
+     "internal/rules/srd521/stored_spells.go:GlyphStores",
+     "internal/rules/srd521/stored_spells.go:HeldSpell.GlyphHolds",
+     "internal/rules/srd521/stored_spells.go:storedStrike",
+     "internal/rules/srd521/stored_spells.go:GiftOnCaster",
+     "internal/rules/srd521/place_wards.go:StorySpell.Strike",
      "internal/rules/srd521/place_wards.go:SpendStoredSlot",
      "internal/game/place_wards.go:SetWard",
+     "internal/game/place_wards.go:prepareSpellGlyph",
+     "internal/game/contingency.go:prepareHeldComponents",
      "internal/engine/place_wards.go:wardSpring.affect",
      "internal/engine/place_wards.go:SpringWard",
+     "internal/engine/stored_spells.go:wardSpring.stores",
+     "internal/engine/stored_spells.go:wardSpring.gives",
+     "internal/engine/stored_spells.go:gripInFight",
+     "internal/engine/stored_spells.go:wardTurns",
      "internal/tools/spring_ward.go:SpringWardTool"
     ],
     "tests": [
      "internal/rules/srd521/place_wards_test.go:TestWardStrikes",
-     "internal/rules/srd521/place_wards_test.go:TestGlyphStoresSpells",
-     "internal/rules/srd521/place_wards_test.go:TestSpendStoredSlot"
+     "internal/rules/srd521/place_wards_test.go:TestSpendStoredSlot",
+     "internal/rules/srd521/stored_spells_test.go:TestGlyphStoresEverySpellItCan",
+     "internal/rules/srd521/stored_spells_test.go:TestGlyphStoresSpells",
+     "internal/rules/srd521/stored_spells_test.go:TestStoredRolls",
+     "internal/rules/srd521/stored_spells_test.go:TestStoredHoldsDeepen",
+     "internal/rules/srd521/stored_spells_test.go:TestGiftsOnCaster",
+     "internal/combat/place_wards_test.go:TestWardGrips"
     ],
     "integration": [
      "internal/handlers/place_wards_integration_test.go:TestIntegrationGlyphOfWardingExplodes",
      "internal/handlers/place_wards_integration_test.go:TestIntegrationSpellGlyph",
      "internal/handlers/place_wards_integration_test.go:TestIntegrationWardGoesOffInAFight",
-     "internal/handlers/place_wards_integration_test.go:TestIntegrationStorySpringsAWard"
+     "internal/handlers/place_wards_integration_test.go:TestIntegrationStorySpringsAWard",
+     "internal/handlers/stored_spells_integration_test.go:TestIntegrationGlyphStoresEverySpell",
+     "internal/handlers/stored_spells_integration_test.go:TestIntegrationStoredSpellsInAFight",
+     "internal/handlers/stored_spells_integration_test.go:TestIntegrationStoredSpellFollowsIntoAFight",
+     "internal/handlers/stored_spells_integration_test.go:TestIntegrationDamageBreaksStoredSpells",
+     "internal/handlers/stored_spells_integration_test.go:TestIntegrationStoredSpellIsAtomic",
+     "internal/handlers/stored_spells_integration_test.go:TestIntegrationStoredGifts",
+     "internal/handlers/stored_spells_integration_test.go:TestIntegrationStoredAreas",
+     "internal/handlers/stored_spells_integration_test.go:TestIntegrationStoredGiftsInAFight",
+     "internal/handlers/stored_spells_integration_test.go:TestIntegrationSpellGlyphAsks",
+     "internal/handlers/stored_spells_integration_test.go:TestIntegrationStoredDispelMagic"
     ]
    },
-   "status": "partial",
-   "gaps": [
-    "A spell glyph stores 32 spells that make creatures save or that change an area. It does not store spells with an attack roll, healing or beneficial spells, summoned creatures, or spells with a costly component."
-   ],
-   "owners": [
-    {
-     "issue": 1880,
-     "tracker": 2153
-    }
-   ],
+   "status": "supported",
    "source_page": 136
   },
   {
@@ -13502,7 +13518,7 @@
    "owners": []
   },
   "components.material": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "acid-arrow",
     "aid",
@@ -13694,9 +13710,7 @@
     "wind-walk",
     "wind-wall"
    ],
-   "owners": [
-    1880
-   ]
+   "owners": []
   },
   "components.priced-consumed-material": {
    "status": "supported",
@@ -15195,13 +15209,11 @@
    "owners": []
   },
   "damage.glyph-explosive-rune": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "glyph-of-warding"
    ],
-   "owners": [
-    1880
-   ]
+   "owners": []
   },
   "damage.guardian-of-faith-ward": {
    "status": "supported",
@@ -19184,7 +19196,7 @@
    "owners": []
   },
   "scaling.per-slot": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "acid-arrow",
     "blight",
@@ -19240,9 +19252,7 @@
     "wall-of-fire",
     "wall-of-thorns"
    ],
-   "owners": [
-    1880
-   ]
+   "owners": []
   },
   "scaling.per-slot-bolt": {
    "status": "supported",
@@ -19695,13 +19705,11 @@
    "owners": []
   },
   "storage.glyph-spell": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "glyph-of-warding"
    ],
-   "owners": [
-    1880
-   ]
+   "owners": []
   },
   "summon.animate-dead": {
    "status": "supported",

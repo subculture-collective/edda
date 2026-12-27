@@ -122,6 +122,9 @@ func (w *wardSpring) saves(c wardCreature) (bool, string, error) {
 		return false, "", err
 	}
 	saver.against(w.strike.Condition)
+	if err := w.favors(c, saver); err != nil {
+		return false, "", err
+	}
 	w.last = saver
 	saved, err := saver.Save.Resolve(w.dice)
 	if err != nil {

@@ -140,13 +140,13 @@ func TestIntegrationSpellGlyph(t *testing.T) {
 		}
 		return out
 	}
-	if got := options(4); !slices.Contains(got, "fireball:3") || !slices.Contains(got, "fireball:4") || !slices.Contains(got, "hold-person:2") || slices.ContainsFunc(got, func(id string) bool { return strings.HasPrefix(id, srd521.ShieldSpell) }) {
+	if got := options(4); !slices.Contains(got, "fireball::3") || !slices.Contains(got, "fireball::4") || !slices.Contains(got, "hold-person::2") || slices.ContainsFunc(got, func(id string) bool { return strings.HasPrefix(id, srd521.ShieldSpell) }) {
 		t.Fatalf("spells for a glyph: %v", got)
 	}
 	slots := func(level int) int {
 		return s.number(`SELECT COALESCE((stats#>>ARRAY['srd521','features','slots_spent',$2])::int,0) FROM player_characters WHERE id=$1`, s.actor, []string{"0", "1", "2", "3", "4", "5"}[level-1])
 	}
-	has(t, s.ward(spell, 3, game.SceneAnswers{"spell": {"hold-person:2"}}), "It holds Hold Person, cast with a level 2 slot.")
+	has(t, s.ward(spell, 3, game.SceneAnswers{"spell": {"hold-person::2"}}), "It holds Hold Person, cast with a level 2 slot.")
 	if slots(2) != 1 || slots(3) != 1 {
 		t.Fatalf("spent %d level 2 and %d level 3 slots", slots(2), slots(3))
 	}
@@ -158,7 +158,7 @@ func TestIntegrationSpellGlyph(t *testing.T) {
 	out, err := s.springs(tools.WardSpring{Spell: "Glyph of Warding", Creatures: guard}, 2)
 	s.must(err)
 	has(t, out, "Bram fails the Wisdom save", "it is Paralyzed for 1 minute.")
-	s.mustTell("Bram is Paralyzed by it for 1 minute more.")
+	s.mustTell("Bram is Paralyzed by it for 1 minute more")
 	if s.holding() != "glyph-of-warding Bram" {
 		t.Fatalf("held: %q", s.holding())
 	}
@@ -166,18 +166,18 @@ func TestIntegrationSpellGlyph(t *testing.T) {
 	if s.holding() != "" || len(s.storyMagic()) != 0 {
 		t.Fatalf("after a minute: %+v", s.storyMagic())
 	}
-	s.ward(spell, 3, game.SceneAnswers{"spell": {"hold-person:2"}})
+	s.ward(spell, 3, game.SceneAnswers{"spell": {"hold-person::2"}})
 	has(t, s.springsOn("Glyph of Warding", "", []string{"Bram"}), "Bram is no Humanoid, so Hold Person can't affect it.")
 
 	// A creature that a stored Disintegrate kills is dust.
-	s.ward(spell, 6, game.SceneAnswers{"spell": {"disintegrate:6"}})
+	s.ward(spell, 6, game.SceneAnswers{"spell": {"disintegrate::6"}})
 	s.exec(`UPDATE npcs SET hp=30 WHERE id=$1`, s.names["Bram"])
 	has(t, s.springsOn("Glyph of Warding", "", []string{"Bram"}, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2), "takes 50 Force damage. It dies. It turns to dust, with everything nonmagical that it wears and carries.")
 
 	// Both slots have the same level, and a cloud stays for its full duration.
 	s.refill()
 	before := slots(3)
-	has(t, s.ward(spell, 3, game.SceneAnswers{"spell": {"stinking-cloud:3"}}), "It holds Stinking Cloud, cast with a level 3 slot.")
+	has(t, s.ward(spell, 3, game.SceneAnswers{"spell": {"stinking-cloud::3"}}), "It holds Stinking Cloud, cast with a level 3 slot.")
 	if slots(3) != before+2 {
 		t.Fatalf("level 3 slots spent: %d, then %d", before, slots(3))
 	}

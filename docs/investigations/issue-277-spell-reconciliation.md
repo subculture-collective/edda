@@ -38,14 +38,12 @@ besides its saves, damage and conditions, and for where a
 
 | | Supported | Partial | Unavailable | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Spell records | 338 | 1 | 0 | 339 |
-| Mechanic keys | 1,116 | 4 | 0 | 1,120 |
+| Spell records | 339 | 0 | 0 | 339 |
+| Mechanic keys | 1,120 | 0 | 0 | 1,120 |
 
 Of the records that resolve, 338 go through the shared spell cohort
 (`CohortSpellByID`). The other one, Bless, casts through its own code for each
-class that lists it (`class-casting`). Generic keys such as
-`components.material` and `concentration.source-duration` are partial: some of
-the records that need them resolve and others do not.
+class that lists it (`class-casting`).
 
 ## Owners
 
@@ -53,8 +51,8 @@ Every partial or unavailable record has at least one owner, and every key
 inherits the owners of its records that are not supported. Existing open
 tracker items come first; their numbers are in the JSON.
 
-- One tracker item owns a record: #1880 of the Wizard tracker (#2153), for the spells
-  that Glyph of Warding doesn't store yet.
+- No tracker item owns a record any more. The last one was #1880 of the Wizard tracker
+  (#2153), Glyph of Warding.
 - Records that no tracker item owned went to the one-PR items F01 to F11 of tracker
   [#2349](https://github.com/subculture-collective/edda/issues/2349). All of them are
   done, so none owns a record any more.
@@ -69,7 +67,7 @@ tracker items come first; their numbers are in the JSON.
 
 ## Qualification gate
 
-`qualification_gate` in the JSON lists every owner as a blocker of #279: 414
+`qualification_gate` in the JSON lists every item that owned a record as a blocker of #279: 414
 tracker items. Read back on
 2026-12-02, #279 already has 100 native blocked-by relations, which is GitHub's
 limit, so no new native edge could be added. The JSON keeps the 100 native

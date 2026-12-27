@@ -96,7 +96,7 @@ func TestIntegrationFingerOfDeathZombieStays(t *testing.T) {
 // So does a creature that a Finger of Death in a Glyph of Warding kills.
 func TestIntegrationGlyphRaisesAZombie(t *testing.T) {
 	s := wardTable(t, srd521.GlyphSpell, fingerOfDeath)
-	s.ward(srd521.GlyphSpell+":"+srd521.StoredGlyph, 7, game.SceneAnswers{"spell": {fingerOfDeath + ":7"}})
+	s.ward(srd521.GlyphSpell+":"+srd521.StoredGlyph, 7, game.SceneAnswers{"spell": {fingerOfDeath + "::7"}})
 	s.exec(`UPDATE npcs SET hp=30 WHERE id=$1`, s.names["Bram"])
 	out, err := s.springs(tools.WardSpring{Spell: "Glyph of Warding", Creatures: []tools.WardedCreature{{NPCID: s.names["Bram"], StatBlock: "Guard"}}}, 1, 1, 1, 1, 1, 1, 1, 1)
 	s.must(err)

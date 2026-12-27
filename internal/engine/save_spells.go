@@ -59,7 +59,7 @@ func (r *emanationRun) exileBanished(ctx context.Context, encounter *combat.Enco
 func (r *emanationRun) mazeEscape(ctx context.Context, encounter *combat.Encounter) error {
 	foe := encounter.Active().ID
 	i := slices.IndexFunc(encounter.Afflictions, func(a combat.Affliction) bool {
-		return a.TargetID == foe && a.Spell == srd521.MazeSpell
+		return a.TargetID == foe && (a.Spell == srd521.MazeSpell || a.Source == srd521.SourceID(srd521.MazeSpell))
 	})
 	if i < 0 {
 		return nil

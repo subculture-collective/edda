@@ -170,8 +170,8 @@ func (p Potion) kept() bool {
 	return p.Seconds > 0 || p.HoursDie > 0
 }
 
-// PotionEffect is one live potion on the character that drank it, or the live
-// effect of an item it wears.
+// PotionEffect is one live potion on the character that drank it, the live effect of an
+// item it wears, or that of a spell from its own glyph (WardStrike.StoredEffect).
 type PotionEffect struct {
 	// ID is the action that drank it.
 	ID     string `json:"id"`
@@ -181,6 +181,8 @@ type PotionEffect struct {
 	Item   string `json:"item,omitempty"`
 	Spell  string `json:"spell,omitempty"`
 	Choice string `json:"choice,omitempty"`
+	// Slot is the slot of a spell from a glyph.
+	Slot int `json:"slot,omitempty"`
 	// StartedAt and ExpiresAt are campaign seconds.
 	StartedAt int `json:"started_at"`
 	ExpiresAt int `json:"expires_at"`
@@ -210,6 +212,9 @@ func (p Potion) Drink(actionID string, now int, dice Dice) (*PotionEffect, error
 	return e, nil
 }
 
+// Stored reports the effect of a spell that a glyph held, and not of a potion or an item.
+func (e PotionEffect) Stored() bool { return e.Potion == GlyphSpell }
+
 // potion is the catalogue's record of a live potion.
 func (e PotionEffect) potion() (Potion, bool) {
 	family, variant, _ := strings.Cut(e.Potion, "/")
@@ -225,6 +230,10 @@ func (e PotionEffect) resistance() string {
 
 func (e PotionEffect) valid() bool {
 	_, err := uuid.Parse(e.ID)
+	if e.Stored() {
+		held := HeldSpell{ID: e.Spell, Choice: e.Choice, Slot: e.Slot}
+		return err == nil && e.Item == "" && GiftOnCaster(e.Spell) == GiftLasts && held.GlyphHolds(9) && e.StartedAt >= 0 && e.ExpiresAt > e.StartedAt
+	}
 	if e.Item != "" {
 		power, ok := e.Power()
 		return ok && err == nil && e.Spell == power.Spell && e.Choice == "" && e.StartedAt >= 0 && e.ExpiresAt > e.StartedAt
@@ -259,9 +268,12 @@ func DecodePotionEffects(stats []byte) ([]PotionEffect, error) {
 }
 
 // AddPotionEffect adds a potion's effect to the live ones. The same potion drunk
-// again starts over: equal effects don't add up.
+// again starts over, and so does the same spell from another glyph: equal effects don't
+// add up.
 func AddPotionEffect(live []PotionEffect, e PotionEffect) []PotionEffect {
-	return append(slices.DeleteFunc(slices.Clone(live), func(o PotionEffect) bool { return o.Potion == e.Potion && o.Choice == e.Choice }), e)
+	return append(slices.DeleteFunc(slices.Clone(live), func(o PotionEffect) bool {
+		return o.Potion == e.Potion && (o.Choice == e.Choice && !e.Stored() || e.Stored() && o.Spell == e.Spell)
+	}), e)
 }
 
 // potionName is what players call the potion.
@@ -302,6 +314,10 @@ func applyPotions(sheet *CharacterSheet, stats []byte) error {
 			if e.WornStill(stats) {
 				sheet.Capabilities = append(sheet.Capabilities, Capability{ID: "worn-power:" + e.Potion, Label: power.Name + " in use: " + power.lasts(), SourceID: power.Source()})
 			}
+			continue
+		}
+		if e.Stored() {
+			sheet.Capabilities = append(sheet.Capabilities, Capability{ID: "stored:" + e.Spell, Label: e.Name(), SourceID: SourceID(e.Spell)})
 			continue
 		}
 		p, _ := e.potion()
@@ -365,8 +381,8 @@ func SharpenedKeys(properties []byte) (map[string]any, bool) {
 	return map[string]any{"srd521_item": itemIdentityPrefix + MagicWeaponFamily + "/variant/plus-3", "srd521_base": EquipmentIdentityForSlug(weapon.ID)}, true
 }
 
-// PotionSpell reports a concentration spell whose effect a potion can give.
+// PotionSpell reports a concentration spell whose effect a potion or a glyph can give.
 // Bless has its own reader.
 func PotionSpell(spell string) bool {
-	return FlightSpell(spell) || spell == InvisibilitySpell || spell == EnlargeReduceSpell
+	return FlightSpell(spell) || spell == InvisibilitySpell || spell == EnlargeReduceSpell || GiftOnCaster(spell) == GiftLasts
 }

@@ -17,11 +17,11 @@ import (
 
 // heldSpell is the spell that a glyph or a Contingency holds.
 func (w WardRecord) heldSpell() srd521.HeldSpell {
-	return srd521.HeldSpell{ID: w.Stored, Choice: w.StoredChoice, Slot: w.StoredSlot}
+	return srd521.HeldSpell{ID: w.Stored, Choice: w.StoredChoice, Slot: w.StoredSlot, Words: w.StoredWords, Modifier: w.StoredModifier}
 }
 
 func (w wardRuling) heldSpell() srd521.HeldSpell {
-	return srd521.HeldSpell{ID: w.Stored, Choice: w.StoredChoice, Slot: w.StoredSlot}
+	return srd521.HeldSpell{ID: w.Stored, Choice: w.StoredChoice, Slot: w.StoredSlot, Words: w.StoredWords}
 }
 
 // wardedAt reports a ward that is where its caster is now: a Contingency goes where
@@ -30,8 +30,8 @@ func (m StoryMagic) wardedAt(location *uuid.UUID) bool {
 	return m.Spell == srd521.ContingencySpell || location != nil && m.Location == *location
 }
 
-// heldMaterials are the priced components of the spells that Contingency can hold.
-// Each casting consumes them.
+// heldMaterials are the priced components that the spells which a Contingency or a glyph can
+// hold consume.
 var heldMaterials = map[string]struct {
 	id, label string
 	gp        int
@@ -39,6 +39,19 @@ var heldMaterials = map[string]struct {
 	srd521.ProtectionFromEvilAndGoodSpell: {srd521.HolyWaterID, "a flask of Holy Water", srd521.HolyWaterMinGP},
 	srd521.NondetectionSpell:              {srd521.RestorationDustID, "diamond dust", srd521.NondetectionDustMinGP},
 	srd521.StoneskinSpell:                 {srd521.RestorationDustID, "diamond dust", srd521.StoneskinDustMinGP},
+	srd521.GreaterRestoration:             {srd521.RestorationDustID, "diamond dust", srd521.RestorationDustMinGP},
+	srd521.TrueSeeingSpell:                {srd521.MushroomPowderID, "mushroom powder", srd521.MushroomPowderMinGP},
+	srd521.SequesterSpell:                 storyMaterials[srd521.SequesterSpell],
+	srd521.ForcecageSpell:                 storyMaterials[srd521.ForcecageSpell],
+	srd521.MagicCircleSpell:               storyMaterials[srd521.MagicCircleSpell],
+}
+
+// heldOwned is the priced component of such a spell that casting it doesn't use up.
+func heldOwned(id string) (srd521.OwnedComponent, bool) {
+	if id == srd521.HolyAuraSpell {
+		return srd521.OwnedComponent{ItemID: srd521.HolyAuraReliquary, MinGP: srd521.HolyAuraReliquaryGP, Text: "a reliquary"}, true
+	}
+	return srd521.OwnedComponentOf(id)
 }
 
 // holdField asks which spell a Contingency holds.
@@ -74,13 +87,42 @@ func prepareContingency(ctx context.Context, database statedb.DBTX, campaign dom
 	if srd521.CastSlotsLeft(sheet, held.Slot) < 1 {
 		return fmt.Sprintf("Holding %s takes a level %d slot besides Contingency's own.", spell.Label, held.Slot), nil
 	}
-	if need, priced := heldMaterials[held.ID]; priced {
-		var err error
-		if plan.Story.HeldMaterial, err = readCostlyItem(ctx, database, campaign.ID, pc.ID, need.id, need.gp, lock); err != nil {
+	return prepareHeldComponents(ctx, database, campaign, pc, plan, sheet, held, lock)
+}
+
+// prepareHeldComponents checks the components of a spell that the caster casts into a
+// Contingency or a glyph. It returns what is missing, or "".
+func prepareHeldComponents(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, plan *CohortPlan, sheet *srd521.CharacterSheet, held srd521.HeldSpell, lock bool) (string, error) {
+	spell, _ := srd521.CohortSpellByID(held.ID)
+	if need, priced := heldOwned(held.ID); priced {
+		owned, err := readCostlyItem(ctx, database, campaign.ID, pc.ID, need.ItemID, need.MinGP, lock)
+		if err != nil {
 			return "", err
 		}
+		if !owned.Worth(need.MinGP) {
+			return fmt.Sprintf("%s needs %s you own recorded at %d GP or more; the cast doesn't use it up.", spell.Label, need.Text, need.MinGP), nil
+		}
+		return "", nil
+	}
+	if need, priced := heldMaterials[held.ID]; priced {
+		owned, err := readCostlyItems(ctx, database, campaign.ID, pc.ID, need.id, need.gp, lock)
+		if err != nil {
+			return "", err
+		}
+		besides := ""
+		for _, m := range owned {
+			// The glyph itself has used one of the same stack by then.
+			if plan.Material != nil && m.ID == plan.Material.ID && !plan.Material.Waived {
+				m.Quantity--
+				besides = " besides what the glyph itself uses up"
+			}
+			if m.Quantity > 0 {
+				plan.Story.HeldMaterial = &m
+				break
+			}
+		}
 		if !plan.Story.HeldMaterial.Worth(need.gp) {
-			return fmt.Sprintf("%s needs %s you own recorded at %d GP or more.", spell.Label, need.label, need.gp), nil
+			return fmt.Sprintf("%s needs %s you own recorded at %d GP or more%s.", spell.Label, need.label, need.gp, besides), nil
 		}
 		return "", nil
 	}
@@ -107,8 +149,8 @@ func prepareContingency(ctx context.Context, database statedb.DBTX, campaign dom
 	return srd521.CohortBuildComponentsFor(build, spell, held.Choice), nil
 }
 
-// HeldCast is the spell that a Contingency holds, as it takes effect on its caster
-// now.
+// HeldCast is the spell that a Contingency or a glyph holds, as it takes effect on its
+// caster now.
 type HeldCast struct {
 	Name   string
 	Action *StoredAction
@@ -119,8 +161,8 @@ type HeldCast struct {
 	Blocked string
 }
 
-// PrepareHeld prepares the spell that the Contingency m holds. The caster paid for it
-// when they cast Contingency.
+// PrepareHeld prepares the spell that m, a Contingency or a glyph, holds. The caster paid
+// for it when they cast m.
 func PrepareHeld(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, m StoryMagic, lock bool) (*HeldCast, error) {
 	held := m.Ward.heldSpell()
 	out := &HeldCast{Name: held.Name()}
@@ -133,7 +175,7 @@ func PrepareHeld(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 		return out, nil
 	}
 	intent := ActionIntent{ActorID: pc.ID, Kind: srd521.SpellCast, EntryID: held.Entry(), SlotLevel: held.Slot}
-	if out.Action, err = prepareCohortCast(ctx, database, campaign, pc, intent, &ItemCast{Casting: held.Casting()}, lock); err != nil {
+	if out.Action, err = prepareCohortCast(ctx, database, campaign, pc, intent, &ItemCast{Casting: held.Casting(m.Spell)}, lock); err != nil {
 		return nil, err
 	}
 	if out.Action.Clock, err = ReadSpellClock(ctx, database, campaign.ID); err != nil {

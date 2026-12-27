@@ -117,10 +117,14 @@ func (e PotionEffect) Power() (WornPower, bool) {
 	return WornPowerOf(e.Potion)
 }
 
-// Name is the potion or the item that gives the effect.
+// Name is the potion, the item or the spell of a glyph that gives the effect.
 func (e PotionEffect) Name() string {
 	if power, ok := e.Power(); ok {
 		return power.Name
+	}
+	if e.Stored() {
+		held := HeldSpell{ID: e.Spell, Choice: e.Choice, Slot: e.Slot}
+		return held.Name() + " (Glyph of Warding)"
 	}
 	p, _ := e.potion()
 	return p.Name

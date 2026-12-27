@@ -148,6 +148,10 @@ func (r *emanationRun) syncLift(ctx context.Context, encounter *combat.Encounter
 	if i := slices.IndexFunc(magic, func(m game.StoryMagic) bool { return m.Contract().Lift }); i >= 0 {
 		live = &magic[i]
 	}
+	// The Levitate in a glyph holds its creature without the caster.
+	if l := encounter.Lift; l != nil && encounter.WardOn(l.On, srd521.WardInstanceID(l.CastID, "")) != nil {
+		return r.fall(ctx, encounter)
+	}
 	if l := encounter.Lift; l != nil && (live == nil || live.Cast != l.CastID) {
 		note := "Telekinesis lets go of %s."
 		if l.Floats {

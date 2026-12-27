@@ -1,7 +1,6 @@
 package srd521
 
 import (
-	"maps"
 	"slices"
 	"testing"
 
@@ -22,30 +21,29 @@ func TestWardStrikes(t *testing.T) {
 	for _, tc := range []struct {
 		spell, choice string
 		slot          int
-		stored        string
-		storedSlot    int
+		stored        HeldSpell
 		part          string
 		want          WardStrike
 	}{
-		{GlyphSpell, "fire", 3, "", 0, "", WardStrike{Name: "Glyph of Warding", Ability: "dexterity", Damage: []DamageDice{{"fire", 5, 8}}, Half: true}},
-		{GlyphSpell, "cold", 5, "", 0, "", WardStrike{Name: "Glyph of Warding", Ability: "dexterity", Damage: []DamageDice{{"cold", 7, 8}}, Half: true}},
-		{GlyphSpell, StoredGlyph, 4, FireballSpell, 4, "", WardStrike{Name: "Fireball", Ability: "dexterity", Damage: []DamageDice{{"fire", 9, 6}}, Half: true}},
-		{GlyphSpell, StoredGlyph, 3, HoldPersonSpell, 2, "", WardStrike{Name: "Hold Person", Ability: "wisdom", Condition: ConditionParalyzed, Seconds: 60, Repeat: true, Only: "humanoid", One: true}},
-		{SymbolSpell, SymbolDeath, 7, "", 0, "", WardStrike{Name: "Symbol", Ability: "constitution", Damage: []DamageDice{{"necrotic", 10, 10}}, Half: true}},
-		{SymbolSpell, SymbolSleep, 7, "", 0, "", WardStrike{Name: "Symbol", Ability: "wisdom", Condition: ConditionUnconscious, Seconds: 600, DamageEnds: true}},
-		{SymbolSpell, SymbolPain, 7, "", 0, "", WardStrike{Name: "Symbol", Ability: "constitution", Condition: ConditionIncapacitated, Seconds: 60}},
-		{SymbolSpell, SymbolStunning, 7, "", 0, "", WardStrike{Name: "Symbol", Ability: "wisdom", Condition: ConditionStunned, Seconds: 60}},
-		{SymbolSpell, SymbolFear, 7, "", 0, "", WardStrike{Name: "Symbol", Ability: "wisdom", Condition: ConditionFrightened, Seconds: 60, Away: true}},
-		{SymbolSpell, SymbolDiscord, 7, "", 0, "", WardStrike{Name: "Symbol", Ability: "wisdom", Condition: ConditionDiscord, Seconds: 60}},
-		{AntipathySympathySpell, Antipathy, 8, "", 0, "", WardStrike{Name: "Antipathy/Sympathy", Ability: "wisdom", Condition: ConditionFrightened, Away: true}},
-		{AntipathySympathySpell, Sympathy, 8, "", 0, "", WardStrike{Name: "Antipathy/Sympathy", Ability: "wisdom", Condition: ConditionCharmed}},
-		{GuardsWardsSpell, guardsLights, 6, "", 0, WardCorridors, WardStrike{Name: "the corridors", Misleads: true, One: true}},
-		{GuardsWardsSpell, guardsLights, 6, "", 0, WardStairs, WardStrike{Name: "the webs on the stairs", Ability: "dexterity", Condition: ConditionRestrained, One: true, Escape: true}},
-		{GuardsWardsSpell, guardsCloud, 6, "", 0, WardOther, WardStrike{Name: "the Stinking Cloud", Ability: "constitution", Condition: ConditionPoisoned, Seconds: 6, One: true}},
-		{GuardsWardsSpell, guardsGust, 6, "", 0, WardOther, WardStrike{Name: "the Gust of Wind", Ability: "strength", One: true}},
-		{GuardsWardsSpell, guardsSuggest, 6, "", 0, WardOther, WardStrike{Name: "the Suggestion", Ability: "wisdom", Condition: ConditionCharmed, Seconds: 8 * storyHour, DamageEnds: true, One: true}},
+		{GlyphSpell, "fire", 3, HeldSpell{}, "", WardStrike{Name: "Glyph of Warding", Ability: "dexterity", Damage: []DamageDice{{"fire", 5, 8}}, Half: true}},
+		{GlyphSpell, "cold", 5, HeldSpell{}, "", WardStrike{Name: "Glyph of Warding", Ability: "dexterity", Damage: []DamageDice{{"cold", 7, 8}}, Half: true}},
+		{GlyphSpell, StoredGlyph, 4, HeldSpell{ID: FireballSpell, Slot: 4}, "", WardStrike{Name: "Fireball", Ability: "dexterity", Damage: []DamageDice{{"fire", 9, 6}}, Half: true}},
+		{GlyphSpell, StoredGlyph, 3, HeldSpell{ID: HoldPersonSpell, Slot: 2}, "", WardStrike{Name: "Hold Person", Ability: "wisdom", Condition: ConditionParalyzed, Seconds: 60, Repeat: true, Only: "humanoid", One: true}},
+		{SymbolSpell, SymbolDeath, 7, HeldSpell{}, "", WardStrike{Name: "Symbol", Ability: "constitution", Damage: []DamageDice{{"necrotic", 10, 10}}, Half: true}},
+		{SymbolSpell, SymbolSleep, 7, HeldSpell{}, "", WardStrike{Name: "Symbol", Ability: "wisdom", Condition: ConditionUnconscious, Seconds: 600, DamageEnds: true}},
+		{SymbolSpell, SymbolPain, 7, HeldSpell{}, "", WardStrike{Name: "Symbol", Ability: "constitution", Condition: ConditionIncapacitated, Seconds: 60}},
+		{SymbolSpell, SymbolStunning, 7, HeldSpell{}, "", WardStrike{Name: "Symbol", Ability: "wisdom", Condition: ConditionStunned, Seconds: 60}},
+		{SymbolSpell, SymbolFear, 7, HeldSpell{}, "", WardStrike{Name: "Symbol", Ability: "wisdom", Condition: ConditionFrightened, Seconds: 60, Away: true}},
+		{SymbolSpell, SymbolDiscord, 7, HeldSpell{}, "", WardStrike{Name: "Symbol", Ability: "wisdom", Condition: ConditionDiscord, Seconds: 60}},
+		{AntipathySympathySpell, Antipathy, 8, HeldSpell{}, "", WardStrike{Name: "Antipathy/Sympathy", Ability: "wisdom", Condition: ConditionFrightened, Away: true}},
+		{AntipathySympathySpell, Sympathy, 8, HeldSpell{}, "", WardStrike{Name: "Antipathy/Sympathy", Ability: "wisdom", Condition: ConditionCharmed}},
+		{GuardsWardsSpell, guardsLights, 6, HeldSpell{}, WardCorridors, WardStrike{Name: "the corridors", Misleads: true, One: true}},
+		{GuardsWardsSpell, guardsLights, 6, HeldSpell{}, WardStairs, WardStrike{Name: "the webs on the stairs", Ability: "dexterity", Condition: ConditionRestrained, One: true, Escape: true}},
+		{GuardsWardsSpell, guardsCloud, 6, HeldSpell{}, WardOther, WardStrike{Name: "the Stinking Cloud", Ability: "constitution", Condition: ConditionPoisoned, Seconds: 6, One: true}},
+		{GuardsWardsSpell, guardsGust, 6, HeldSpell{}, WardOther, WardStrike{Name: "the Gust of Wind", Ability: "strength", One: true}},
+		{GuardsWardsSpell, guardsSuggest, 6, HeldSpell{}, WardOther, WardStrike{Name: "the Suggestion", Ability: "wisdom", Condition: ConditionCharmed, Seconds: 8 * storyHour, DamageEnds: true, One: true}},
 	} {
-		got, ok := wardSpell(t, tc.spell).Strike(tc.choice, tc.slot, tc.stored, tc.storedSlot, tc.part)
+		got, ok := wardSpell(t, tc.spell).Strike(tc.choice, tc.slot, tc.stored, tc.part)
 		if !ok {
 			t.Errorf("%s %s has no strike", tc.spell, tc.choice)
 			continue
@@ -64,46 +62,15 @@ func TestWardStrikes(t *testing.T) {
 	}
 }
 
-// Every spell a glyph can store does something at its own level and at level 9,
-// and no others can be stored.
-func TestGlyphStoresSpells(t *testing.T) {
-	ids := append(slices.Collect(maps.Keys(storedGrips)), storedBlasts...)
-	for _, id := range append(ids, slices.Collect(maps.Keys(storedScenes))...) {
-		spell, known := CohortSpellByID(id)
-		low, ok := storedStrike(id, spell.Level)
-		if !known || !ok || !GlyphStores(id) {
-			t.Fatalf("%s: known %v, stored %v, strike %v", id, known, GlyphStores(id), ok)
-		}
-		high, _ := storedStrike(spell.ID, 9)
-		dice := func(s WardStrike) (n int) {
-			for _, d := range s.Damage {
-				n += d.Count
-			}
-			return n
-		}
-		if spell.Level == 0 || spell.Costly {
-			t.Errorf("a glyph can't hold %s", spell.ID)
-		}
-		if low.Does == "" && !low.Holds() && len(low.Damage) == 0 || dice(high) < dice(low) || low.Ability == "" && low.Does == "" {
-			t.Errorf("%s does %+v, and at level 9 %+v", spell.ID, low, high)
-		}
-		if _, ok := storedStrike(spell.ID, spell.Level-1); ok {
-			t.Errorf("%s can't be cast below level %d", spell.ID, spell.Level)
-		}
-	}
-	if GlyphStores(CureWoundsSpell) || GlyphStores(GlyphSpell) {
-		t.Error("a glyph holds a spell it can't")
-	}
-}
-
-// A Symbol glows for 10 minutes. A stored spell with Concentration lasts for its
-// full duration, unless it is on one creature. The other wards end or stay.
+// A Symbol glows for 10 minutes. The area of a stored spell stays for its full duration,
+// unless the spell acts only when it is cast. The other wards end or stay.
 func TestWardWorksOn(t *testing.T) {
 	for _, tc := range []struct {
 		spell, stored string
 		want          int
 	}{
 		{SymbolSpell, "", 600}, {GlyphSpell, "", 0}, {GlyphSpell, FireballSpell, 0}, {GlyphSpell, StinkingCloudSpell, 60}, {GlyphSpell, HoldPersonSpell, 0}, {GlyphSpell, DaylightSpell, storyHour},
+		{GlyphSpell, FearSpell, 0}, {GlyphSpell, HypnoticPatternSpell, 0}, {GlyphSpell, EntangleSpell, 0}, {GlyphSpell, WebSpell, storyHour}, {GlyphSpell, SpiritualWeaponSpell, 60}, {GlyphSpell, FaithfulHoundSpell, 8 * storyHour}, {GlyphSpell, FlySpell, 0},
 	} {
 		if got := wardSpell(t, tc.spell).WardWorksOn(tc.stored); got != tc.want {
 			t.Errorf("%s with %q works on for %d seconds, want %d", tc.spell, tc.stored, got, tc.want)
@@ -112,9 +79,9 @@ func TestWardWorksOn(t *testing.T) {
 }
 
 func TestWardEndTurnSave(t *testing.T) {
-	hold, _ := storedStrike(HoldPersonSpell, 2)
-	web, _ := storedStrike(WebSpell, 2)
-	charm, _ := storedStrike(CharmPersonSpell, 1)
+	hold, _ := storedStrike(HeldSpell{ID: HoldPersonSpell, Slot: 2})
+	web, _ := storedStrike(HeldSpell{ID: WebSpell, Slot: 2})
+	charm, _ := storedStrike(HeldSpell{ID: CharmPersonSpell, Slot: 1})
 	if hold.EndTurnSave() != "wisdom" || web.EndTurnSave() != "strength" || charm.EndTurnSave() != "" {
 		t.Errorf("end-of-turn saves %q, %q, %q", hold.EndTurnSave(), web.EndTurnSave(), charm.EndTurnSave())
 	}
@@ -125,7 +92,7 @@ func TestWardEndTurnSave(t *testing.T) {
 func TestWardInstance(t *testing.T) {
 	cast := uuid.New()
 	for choice, wakes := range map[string]bool{SymbolSleep: true, SymbolFear: false, SymbolStunning: false, SymbolDiscord: false} {
-		strike, _ := wardSpell(t, SymbolSpell).Strike(choice, 7, "", 0, "")
+		strike, _ := wardSpell(t, SymbolSpell).Strike(choice, 7, HeldSpell{}, "")
 		i := strike.Instance(cast, "", 700)
 		if i.ID != WardInstanceID(cast, "") || !IsWardInstance(i.ID) || i.Until != 700 || WardWakes(i) != wakes {
 			t.Errorf("%s: %+v wakes %v", choice, i, WardWakes(i))
@@ -147,7 +114,7 @@ func TestWardInstance(t *testing.T) {
 
 // Discord gives Disadvantage on attack rolls and ability checks.
 func TestDiscordDisadvantage(t *testing.T) {
-	strike, _ := wardSpell(t, SymbolSpell).Strike(SymbolDiscord, 7, "", 0, "")
+	strike, _ := wardSpell(t, SymbolSpell).Strike(SymbolDiscord, 7, HeldSpell{}, "")
 	held, err := (Conditions{}).WithInstance(strike.Instance(uuid.New(), "", 60))
 	if err != nil {
 		t.Fatal(err)

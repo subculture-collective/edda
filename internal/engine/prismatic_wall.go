@@ -82,13 +82,21 @@ func (w *wardSpring) immune(c wardCreature, condition string) bool {
 	return w.fight(c) == nil && c.Block != nil && slices.ContainsFunc(c.Block.ConditionImmunities, func(id string) bool { return strings.EqualFold(id, condition) })
 }
 
+// rays is the spell whose colors do it: Prismatic Wall, or the Prismatic Spray in a glyph.
+func (w *wardSpring) rays() string {
+	if w.ward.Spell == srd521.GlyphSpell {
+		return srd521.PrismaticSpraySpell
+	}
+	return srd521.PrismaticWallSpell
+}
+
 // dyed gives a creature in the fight the condition of the indigo or the violet layer.
 func (w *wardSpring) dyed(c wardCreature, condition string) (string, error) {
 	fight, ray := w.fight(c), uuid.New().String()
 	if condition == srd521.ConditionBlinded {
-		return startViolet(w.ctx, w.tx, w.campaign, fight, combat.VioletRay{Instance: violetInstance(srd521.PrismaticWallSpell, ray), Caster: w.caster, Target: c.ID, DC: w.ward.DC, Origin: w.location}, c.Character, w.dice)
+		return startViolet(w.ctx, w.tx, w.campaign, fight, combat.VioletRay{Instance: violetInstance(w.rays(), ray), Caster: w.caster, Target: c.ID, DC: w.ward.DC, Origin: w.location}, c.Character, w.dice)
 	}
-	does, err := startIndigo(w.ctx, w.tx, w.campaign, fight, srd521.PrismaticWallSpell, prismaticIndigoPending{RayID: ray, CasterID: w.caster, DC: w.ward.DC}, c.ID, w.dice)
+	does, err := startIndigo(w.ctx, w.tx, w.campaign, fight, w.rays(), prismaticIndigoPending{RayID: ray, CasterID: w.caster, DC: w.ward.DC}, c.ID, w.dice)
 	if err == nil && fight.Active().ID == c.ID {
 		fight.StopIfPinned()
 	}
@@ -116,6 +124,7 @@ func (w *wardSpring) banished(c wardCreature) (string, error) {
 // petrified rolls the Constitution saving throws that a creature restrained by the
 // indigo layer makes outside a fight, at the end of each of its turns.
 func (w *wardSpring) petrified(c wardCreature) (string, error) {
+	spell := w.rays()
 	won, lost, ends := 0, 0, ""
 	for ends != srd521.StoneEnds && ends != srd521.StonePetrifies {
 		w.strike = srd521.WardStrike{Ability: "constitution", Condition: srd521.ConditionPetrified}
@@ -129,7 +138,7 @@ func (w *wardSpring) petrified(c wardCreature) (string, error) {
 	if ends == srd521.StoneEnds || w.immune(c, srd521.ConditionPetrified) {
 		return "Within half a minute it is no longer Restrained" + tally + ".", nil
 	}
-	instance := prismaticIndigoInstance(srd521.PrismaticWallSpell, uuid.New().String(), srd521.ConditionPetrified)
+	instance := prismaticIndigoInstance(spell, uuid.New().String(), srd521.ConditionPetrified)
 	if c.Character {
 		applied, err := ApplyConditionInstance(w.ctx, w.tx, w.campaign, c.ID, nil, instance, w.dice)
 		if err != nil {

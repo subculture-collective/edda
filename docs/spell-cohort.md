@@ -2146,7 +2146,7 @@ story spells that wait where they were cast
 
 | Spell | Resolves as |
 |---|---|
-| Glyph of Warding (3, Bard, Cleric, Wizard) | One hour and diamond dust worth 200+ GP. An explosive rune deals 5d8 of one of five damage types, 1d8 more for each slot level above 3, with a Dexterity save for half. A spell glyph stores a prepared spell at the glyph's level or lower, for a slot of its own. |
+| Glyph of Warding (3, Bard, Cleric, Wizard) | One hour and diamond dust worth 200+ GP. An explosive rune deals 5d8 of one of five damage types, 1d8 more for each slot level above 3, with a Dexterity save for half. A spell glyph [stores a prepared spell](#spells-in-a-glyph) at the glyph's level or lower, for a slot of its own. |
 | Symbol (7, Bard, Cleric, Druid, Wizard) | One minute and diamond dust worth 1,000+ GP. Death, Discord, Fear, Pain, Sleep or Stunning, each with its save. It works for 10 minutes once something sets it off. |
 | Guards and Wards (6, Bard, Wizard) | One hour, a silver rod worth 10+ GP, 24 hours. The corridors mislead on 1 to 50 of a d100, the webs on the stairs Restrain, and one more effect of five. Each of the four parts can be dispelled alone. |
 | Antipathy/Sympathy (8, Bard, Druid, Wizard) | One hour, 10 days. Creatures of one kind are Frightened or Charmed on a failed Wisdom save. A success frees a creature and keeps the spell off it for 1 minute. |
@@ -2180,30 +2180,73 @@ story spells that wait where they were cast
   Dispel Magic ends a ward, one part of Guards and Wards or its hold on a creature, and
   `end_magic` does the same for the story.
 
-A glyph can store Charm Person, Charm Monster, Hold Person, Hold Monster, Hideous
-Laughter, Blindness/Deafness (Blinded), Entangle, Web, Fear, Hypnotic Pattern, Stinking
-Cloud, Burning Hands, Thunderwave, Shatter, Fireball, Lightning Bolt, Blight, Ice Storm,
-Vitriolic Sphere, Black Tentacles, Cone of Cold, Flame Strike, Insect Plague,
-Disintegrate, Freezing Sphere, Finger of Death, Sunburst, Fog Cloud, Silence, Darkness,
-Daylight and Spike Growth.
-
 Limits:
 
-- A glyph can't store other spells, such as ones with an attack roll, healing, a costly
-  component, a summoned creature or a choice of their own.
 - In a fight a ward goes off only on the player's turn, and the only forced movement is
   away from the player's character. The storyteller plays Sympathy's pull, the Gust of
   Wind's push and what Suggestion says.
 - Outside a fight a condition lasts its full time: Edda rolls no repeated saves there.
 - Player characters other than the acting one can't be named in `spring_ward`.
-- A character whom a stored Disintegrate drops to 0 Hit Points makes death saves as usual.
-- A stored Freezing Sphere freezes no water, and nobody can hold it back.
 - Edda doesn't measure areas, or whether a glyph was moved more than 10 feet.
 - Spells without a question for the storyteller, such as Misty Step and Blink, don't check
   for a Private Sanctum.
 
 Tests: `place_wards_test.go` in `internal/rules/srd521` and `internal/combat`, and
 `place_wards_integration_test.go`.
+
+#### Spells in a glyph
+
+"The spell must target a single creature or an area" (p. 136). Of the 303 spells of level 1
+to 9 on the Bard, Cleric, Druid and Wizard lists, a glyph stores 166. The others work on
+their caster only, are for several creatures that the caster picks, are for an object, a
+corpse or a place, make something that isn't hostile, need their caster to stay with them,
+are Reactions, or are wards. `notStored` in `stored_spells_test.go` names each one with its
+reason. Code: `stored_spells.go` in `internal/rules/srd521` and `internal/engine`.
+
+- **Casting it.** The form asks for the spell, its slot and its option, such as the damage
+  type of Chromatic Orb, and for the words of a Suggestion, a Sending or a Geas. The caster
+  needs the spell prepared, a slot for it and its components. A costly one is used up as in
+  a cast.
+- **Who is hit.** A spell for one creature works on the one that sets the glyph off. An area
+  is centered on it, and the storyteller says who else is in it. All rays of Scorching Ray
+  and all darts of Magic Missile strike the one creature. Several chosen creatures of a
+  higher slot don't come up either.
+- **What it does.** `StrikeOf` writes each spell as one `WardStrike`: a save or a spell
+  attack at the caster's modifier, damage, a condition or another state, and what follows
+  later. In a fight the usual records do the rest: the repeated saves of Hold Person, the
+  tally of Flesh to Stone and Contagion, Weird's and Conjure Elemental's repeated damage,
+  Slow, Confusion, Command, Dominate Person, Banishment, Maze and so on.
+- **How long.** A spell with Concentration lasts its full duration with nobody
+  concentrating. One that stays in its place, such as Stinking Cloud, Moonbeam or Spiritual
+  Weapon, goes on catching creatures for that long. Fear, Hypnotic Pattern and Entangle
+  catch only those who are there when the glyph goes off.
+- **Beneficial spells** have their real effect on the glyph's own caster, whose own
+  Concentration goes on: Haste and Heroism in a fight, the others anywhere. On another
+  creature Edda heals it, ends the conditions and curses, and tells the story the rest. An enemy in a fight isn't willing, so a spell for a willing
+  creature does nothing to it.
+- **Dispel Magic** in a glyph rolls against every spell on the creature. **Polymorph** gives
+  it the Beast's Hit Points, and **Prismatic Spray** rolls a ray for each creature.
+
+Limits:
+
+- In a fight Edda plays the first strike of Call Lightning, Sunbeam and Storm of Vengeance,
+  and the storyteller tells the later ones. A Spiritual Weapon, an Arcane Hand or a Fey
+  spirit attacks again when the player says that the glyph goes off again.
+- A creature that a stored Dominate Person holds only protects itself: nobody is there to
+  command it.
+- Banishment, Maze and Resilient Sphere don't take the player's own character out of a
+  fight, and Slow, Confusion, Dragon's Breath, Sequester and the like on that character are
+  told, not applied.
+- Outside a fight Edda rolls the repeated saves that decide a spell (Sleep, Flesh to Stone,
+  Contagion, Power Word Stun). The others last their full time.
+- The damage of a Phantasmal Force on later turns, and shaking a creature awake, are told.
+- Imprisonment, True Polymorph and Planar Binding can't be stored, although they target a
+  creature: their caster has to choose, or stay, while they are cast.
+- A character whom a stored Disintegrate drops to 0 Hit Points makes death saves as usual.
+- A stored Freezing Sphere freezes no water, and nobody can hold it back.
+
+Tests: `stored_spells_test.go` in `internal/rules/srd521` and
+`stored_spells_integration_test.go`.
 
 ### Holy ground
 

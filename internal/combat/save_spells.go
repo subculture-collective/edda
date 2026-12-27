@@ -81,11 +81,11 @@ func (e *Encounter) Drop(id uuid.UUID, dropped bool) {
 }
 
 // contagious reports Contagion's Disadvantage on id's saves with ability while
-// the spell keeps it Poisoned.
+// the spell, cast or stored in a glyph, keeps it Poisoned.
 func (e *Encounter) contagious(id uuid.UUID, ability string) bool {
 	actor := e.actor(id)
 	return actor != nil && slices.ContainsFunc(e.Afflictions, func(a Affliction) bool {
-		return a.TargetID == id && a.Spell == srd521.ContagionSpell && a.Choice == ability &&
+		return a.TargetID == id && (a.Spell == srd521.ContagionSpell || a.Source == srd521.SourceID(srd521.ContagionSpell)) && a.Choice == ability &&
 			slices.ContainsFunc(actor.Instances, func(c srd521.ConditionInstance) bool { return c.ID == a.InstanceID && !c.Quelled })
 	})
 }

@@ -31,13 +31,32 @@ func ReadFaithEffect(ctx context.Context, database statedb.DBTX, campaign, recip
 	}
 	defer rows.Close()
 	if !rows.Next() {
-		return nil, rows.Err()
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+		rows.Close()
+		return storedFaith(ctx, database, campaign, recipient, now)
 	}
 	var e FaithEffect
 	if err := rows.Scan(&e.ID, &e.CasterID, &e.RecipientID, &e.StartedAt, &e.ExpiresAt); err != nil {
 		return nil, err
 	}
 	return &e, rows.Err()
+}
+
+// storedFaith is the Shield of Faith that a glyph of the character's own gave it, or nil.
+func storedFaith(ctx context.Context, database statedb.DBTX, campaign, recipient uuid.UUID, now int) (*FaithEffect, error) {
+	live, err := ReadPotions(ctx, database, campaign, recipient, now)
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range live {
+		if p.Spell == srd521.ShieldOfFaithSpell {
+			id, err := uuid.Parse(p.ID)
+			return &FaithEffect{ID: id, CasterID: recipient, RecipientID: recipient, StartedAt: p.StartedAt, ExpiresAt: p.ExpiresAt}, err
+		}
+	}
+	return nil, nil
 }
 
 // ApplyFaithAC replaces only the named spell term, preserving ordinary equipment

@@ -334,13 +334,8 @@ func TestSpellReconciliation(t *testing.T) {
 		t.Fatal("missing code evidence passed")
 	}
 	broken.Records = slices.Clone(m.Records)
-	for i, r := range broken.Records {
-		if r.Status != "supported" {
-			broken.Records[i].Owners = nil
-			break
-		}
-	}
-	if checkSpellReconciliation(repo, broken, data) == nil {
-		t.Fatal("an unowned record passed")
+	broken.Records[0].Status, broken.Records[0].Gaps, broken.Records[0].Owners = "partial", []string{"It has a gap."}, nil
+	if err := checkSpellReconciliation(repo, broken, data); err == nil || !strings.Contains(err.Error(), "owner") {
+		t.Fatalf("an unowned record passed: %v", err)
 	}
 }

@@ -18,7 +18,7 @@ type EndedShape struct {
 
 // A shape is over for a creature that has died or outlived the spell. A Polymorph also
 // ends with its Temporary Hit Points, and it and a Shapechange with the last Hit Point or
-// the caster's Concentration. Animal Shapes has no Concentration and lasts while its
+// the caster's Concentration, unless a glyph held it. Animal Shapes has no Concentration and lasts while its
 // caster's record of the spell does. A True Polymorph needs its caster's Concentration
 // until its time is up, and lasts from then on until something ends it (ReleasePolymorph).
 // What is left of the shape's Hit Points goes with it. The saved shapes are
@@ -40,7 +40,7 @@ WITH due AS (
         WHERE c.campaign_id = p.campaign_id AND c.stats->'srd521_story_magic' @> jsonb_build_array(jsonb_build_object('cast_id', p.stats#>'{srd521,polymorph,cast}')))
       ELSE p.hp <= 0
         OR NOT p.stats->'srd521'->'polymorph' ? 'spell' AND COALESCE((p.stats#>>'{srd521_temp_hp,amount}')::int, 0) <= 0
-        OR NOT EXISTS (
+        OR p.stats#>'{srd521,polymorph,unbound}' IS NULL AND NOT EXISTS (
           SELECT 1 FROM player_characters c
           WHERE c.campaign_id = p.campaign_id AND c.status = 'active' AND c.hp > 0
             AND c.stats#>>'{srd521,casting,concentration,id}' = p.stats#>>'{srd521,polymorph,cast}')
@@ -73,7 +73,7 @@ WITH due AS (
         SELECT 1 FROM player_characters c
         WHERE c.campaign_id = n.campaign_id AND c.stats->'srd521_story_magic' @> jsonb_build_array(jsonb_build_object('cast_id', n.properties#>'{srd521_polymorph,cast}')))
       ELSE COALESCE(n.hp, 1) <= 0 OR COALESCE((n.properties#>>'{srd521_polymorph,temp_hp}')::int, 0) <= 0
-        OR NOT EXISTS (
+        OR n.properties#>'{srd521_polymorph,unbound}' IS NULL AND NOT EXISTS (
           SELECT 1 FROM player_characters c
           WHERE c.campaign_id = n.campaign_id AND c.status = 'active' AND c.hp > 0
             AND c.stats#>>'{srd521,casting,concentration,id}' = n.properties#>>'{srd521_polymorph,cast}')

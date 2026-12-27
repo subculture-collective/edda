@@ -145,15 +145,13 @@ func confirmStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 			return err
 		}
 	}
-	if spell.ID == srd521.ContingencySpell {
-		if story.HeldMaterial != nil {
-			if err := consumeMaterial(ctx, tx, campaign, pc.ID, story.HeldMaterial); err != nil {
-				return err
-			}
+	if story.HeldMaterial != nil {
+		if err := consumeMaterial(ctx, tx, campaign, pc.ID, story.HeldMaterial); err != nil {
+			return err
 		}
-		if plan.Material != nil && !plan.Material.Waived {
-			cast.Ward.Statuette = plan.Material.ID
-		}
+	}
+	if spell.ID == srd521.ContingencySpell && plan.Material != nil && !plan.Material.Waived {
+		cast.Ward.Statuette = plan.Material.ID
 	}
 	posted, err := postHound(plan, cast, encounter)
 	if err != nil {

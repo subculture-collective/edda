@@ -66,8 +66,8 @@ func prepareOngoing(ctx context.Context, database statedb.DBTX, campaign domain.
 		return err
 	}
 	for _, s := range shapes {
-		if caster, err := uuid.Parse(s.Shape.Caster); err == nil && s.Shape.Spell != "" {
-			plan.Ongoing[s.ID] = append(plan.Ongoing[s.ID], OngoingSpell{Caster: caster, Cast: s.Shape.Cast, Spell: s.Shape.Spell, Level: ongoingLevel(s.Shape.Spell, s.Shape.Level), Shape: true})
+		if caster, err := uuid.Parse(s.Shape.Caster); err == nil && (s.Shape.Spell != "" || s.Shape.Unbound) {
+			plan.Ongoing[s.ID] = append(plan.Ongoing[s.ID], OngoingSpell{Caster: caster, Cast: s.Shape.Cast, Spell: s.Shape.SpellID(), Level: ongoingLevel(s.Shape.SpellID(), s.Shape.Level), Shape: true})
 		}
 	}
 	casters, err := magicCasters(ctx, database, campaign.ID, lock)

@@ -94,7 +94,7 @@ func ReadCohortEffects(ctx context.Context, database statedb.DBTX, campaign, rec
 			if power, worn := p.Power(); worn {
 				e.Item = &power
 			} else {
-				e.Potion = true
+				e.Potion = !p.Stored()
 			}
 			out = append(out, e)
 		}

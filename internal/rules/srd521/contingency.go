@@ -47,19 +47,22 @@ func ContingencyHolds(id string) bool {
 	return ok
 }
 
-// HeldSpell is the spell that a Contingency holds: how it was cast, and the slot.
+// HeldSpell is the spell that a Contingency or a spell glyph holds: how it was cast, and
+// the slot.
 type HeldSpell struct {
 	ID, Choice string
 	Slot       int
+	// Words are what the caster of a glyph said for the spell, such as a command, and
+	// Modifier their spellcasting ability modifier.
+	Words    string
+	Modifier int
 }
 
 // Name is the spell with its option, as in "Protection from Energy (Fire)".
 func (h HeldSpell) Name() string {
 	spell, _ := CohortSpellByID(h.ID)
-	for _, c := range contingentChoices(h.ID) {
-		if c.ID == h.Choice {
-			return spell.Label + " (" + c.Label + ")"
-		}
+	if label := choiceLabel(h); label != "" {
+		return spell.Label + " (" + label + ")"
 	}
 	return spell.Label
 }
@@ -77,8 +80,7 @@ func HeldSpellNamed(key string) (HeldSpell, bool) {
 		return HeldSpell{}, false
 	}
 	slot, err := strconv.Atoi(parts[2])
-	h := HeldSpell{ID: parts[0], Choice: parts[1], Slot: slot}
-	return h, err == nil && h.Valid()
+	return HeldSpell{ID: parts[0], Choice: parts[1], Slot: slot}, err == nil
 }
 
 // Valid reports a spell that Contingency can hold, cast in a way it has.
@@ -97,9 +99,10 @@ func (h HeldSpell) OnlyInFights() bool {
 }
 
 // Casting is the spell as it takes effect: on the caster alone, paid for when they
-// cast Contingency.
-func (h HeldSpell) Casting() *ItemCasting {
-	c := &ItemCasting{Label: "Contingency", Source: SourceID(ContingencySpell), Spell: h.ID, Level: h.Slot, Self: true, Contingent: true}
+// cast Contingency or the glyph.
+func (h HeldSpell) Casting(from string) *ItemCasting {
+	holder, _ := CohortSpellByID(from)
+	c := &ItemCasting{Label: holder.Label, Source: SourceID(from), Spell: h.ID, Level: h.Slot, Self: true, Contingent: true}
 	if h.Choice != "" {
 		c.Choices = []string{h.Choice}
 	}

@@ -87,6 +87,8 @@ type Polymorphed struct {
 	// TempHP is what is left of the Beast's Hit Points on a creature that has no
 	// character sheet; a character's are its own Temporary Hit Points.
 	TempHP int `json:"temp_hp,omitempty"`
+	// Unbound marks a Polymorph from a glyph, which nobody concentrates on.
+	Unbound bool `json:"unbound,omitempty"`
 	// Object is what True Polymorph turned the creature into, which then has no Form, or
 	// the object that it made the creature of.
 	Object *ShapedObject `json:"object,omitempty"`

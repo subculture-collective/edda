@@ -3,7 +3,6 @@ package engine
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
@@ -18,33 +17,12 @@ import (
 // which ends Contingency. It returns what the spell did and what the caster
 // concentrates on afterwards.
 func releaseHeld(ctx context.Context, tx pgx.Tx, campaignID, actor uuid.UUID, m game.StoryMagic, encounter *combat.Encounter, dice srd521.Dice) (*srd521.CohortCastReceipt, error) {
-	campaign, pc, err := game.ReadActionSnapshot(ctx, tx, campaignID, actor, uuid.Nil, true)
-	if err != nil {
-		return nil, fmt.Errorf("read the caster: %w", err)
-	}
-	held, err := game.PrepareHeld(ctx, tx, campaign, pc, m, true)
-	if err != nil {
-		return nil, err
-	}
-	r := &srd521.CohortCastReceipt{}
+	r, held, err := castHeld(ctx, tx, campaignID, actor, m, encounter, dice)
 	switch {
-	case held.Fades:
-		r.Results = []srd521.CohortResult{{Target: held.Name, Outcome: "ends at once, because you can't concentrate while Incapacitated"}}
+	case err != nil:
+		return nil, err
 	case held.Blocked != "":
 		return nil, errors.New(held.Name + " can't take effect now: " + held.Blocked)
-	default:
-		sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-		if err != nil {
-			return nil, err
-		}
-		targets, ok := held.Action.Cohort.Select(pc.ID, nil)
-		if !ok {
-			return nil, ErrActionRefresh
-		}
-		request := PreparedAction{ActionID: uuid.New(), Intent: held.Action.Preview.Intent, TargetID: pc.ID}
-		if r, err = confirmSpellCohort(ctx, tx, campaignID, pc, held.Action, sheet, targets, encounter, request, dice); err != nil {
-			return nil, err
-		}
 	}
 	return r, game.EndContingency(ctx, tx, campaignID, actor, m.Cast)
 }

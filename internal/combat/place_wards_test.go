@@ -11,7 +11,7 @@ import (
 func holdInWard(t *testing.T, e *Encounter, target uuid.UUID, choice string) (cast uuid.UUID, instance string) {
 	t.Helper()
 	symbol, _ := srd521.StorySpellByID(srd521.SymbolSpell)
-	strike, ok := symbol.Strike(choice, 7, "", 0, "")
+	strike, ok := symbol.Strike(choice, 7, srd521.HeldSpell{}, "")
 	if !ok {
 		t.Fatalf("no %s", choice)
 	}
@@ -65,11 +65,31 @@ func TestDropLooseWards(t *testing.T) {
 func TestSettleStungEndsASymbol(t *testing.T) {
 	e, _, _ := meleeEncounter(t, 30)
 	symbol, _ := srd521.StorySpellByID(srd521.SymbolSpell)
-	strike, _ := symbol.Strike(srd521.SymbolSleep, 7, "", 0, "")
+	strike, _ := symbol.Strike(srd521.SymbolSleep, 7, srd521.HeldSpell{}, "")
 	player(e).Prone = true
 	addInstance(t, player(e), strike.Instance(uuid.New(), "", 900))
 	e.Status = "completed"
 	if until, woken := e.SettleStung(); until != 900 || woken || player(e).Has(srd521.ConditionUnconscious) {
 		t.Fatalf("until %d, woken %v, %+v", until, woken, player(e).Conditions)
+	}
+}
+
+// A ward holds a creature by a record of its own or by what a stored spell does on the
+// creature's turns, and by nothing once that has ended.
+func TestWardGrips(t *testing.T) {
+	e, p, n := meleeEncounter(t, 30)
+	cast, instance := holdInWard(t, e, n, srd521.SymbolFear)
+	if a := e.WardOn(n, instance); a == nil || a.CastID != cast.String() || !e.WardGrips(n, instance) || e.WardGrips(p, instance) {
+		t.Fatalf("held by %+v", a)
+	}
+	slow := srd521.WardInstanceID(uuid.New(), "")
+	e.AddTurnEffect(TurnEffect{ID: srd521.WardCastID(slow), Kind: TurnEffectSlow, Spell: srd521.SlowSpell, CasterID: p, TargetID: n}, 10)
+	if e.WardOn(n, slow) != nil || !e.WardGrips(n, slow) || e.WardGrips(p, slow) {
+		t.Fatalf("Slow: %+v", e.TurnEffects)
+	}
+	e.EndTurnEffect(srd521.WardCastID(slow), n)
+	e.Afflictions = nil
+	if e.WardGrips(n, slow) || e.WardGrips(n, instance) || (*Encounter)(nil).WardGrips(n, slow) {
+		t.Fatal("still held")
 	}
 }

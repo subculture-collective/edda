@@ -39,7 +39,7 @@ func TestHolyGroundProblems(t *testing.T) {
 
 func TestForbiddanceDamage(t *testing.T) {
 	spell := wardSpell(t, ForbiddanceSpell)
-	strike, ok := spell.Strike("necrotic", 6, "", 0, "")
+	strike, ok := spell.Strike("necrotic", 6, HeldSpell{}, "")
 	if d := ForbiddanceDamage("necrotic"); !ok || strike.Ability != "" || len(strike.Damage) != 1 || strike.Damage[0] != d || d != (DamageDice{"necrotic", 5, 10}) {
 		t.Fatalf("strike=%+v", strike)
 	}

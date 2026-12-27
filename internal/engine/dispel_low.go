@@ -125,7 +125,7 @@ func confirmDispelOngoing(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, ta
 		}
 	}
 	outcome := "the spell ends"
-	if o.Spell == srd521.AnimalShapesSpell || o.Spell == srd521.TruePolymorphSpell {
+	if o.Spell == srd521.AnimalShapesSpell || o.Spell == srd521.TruePolymorphSpell || o.Shape && o.Spell == srd521.PolymorphSpell {
 		// The one goes on for the others, and the other may have outlasted its casting.
 		if err := db.ReleasePolymorph(ctx, tx, campaign, target.ID); err != nil {
 			return err
@@ -251,9 +251,9 @@ func endRecord(ctx context.Context, tx pgx.Tx, table, column string, campaign uu
  WHERE id=$1 AND campaign_id=$2 AND `+column+` #> string_to_array($3,',') IS NOT NULL`, o.Holder, campaign, o.Path)
 	}
 	return guarded(ctx, tx, `UPDATE `+table+` h SET `+column+`=CASE WHEN l.left_over IS NULL THEN h.`+column+` #- string_to_array($3,',') ELSE jsonb_set(h.`+column+`,string_to_array($3,','),l.left_over) END,updated_at=clock_timestamp()
- FROM (SELECT o.id,jsonb_agg(e.value ORDER BY e.n) FILTER (WHERE e.value->>'cast_id'<>$4) AS left_over
+ FROM (SELECT o.id,jsonb_agg(e.value ORDER BY e.n) FILTER (WHERE COALESCE(e.value->>'cast_id',e.value->>'id')<>$4) AS left_over
   FROM `+table+` o CROSS JOIN LATERAL jsonb_array_elements(o.`+column+` #> string_to_array($3,',')) WITH ORDINALITY e(value,n)
-  WHERE o.id=$1 AND o.campaign_id=$2 GROUP BY o.id HAVING bool_or(e.value->>'cast_id'=$4)) l
+  WHERE o.id=$1 AND o.campaign_id=$2 GROUP BY o.id HAVING bool_or(COALESCE(e.value->>'cast_id',e.value->>'id')=$4)) l
  WHERE h.id=l.id`, o.Holder, campaign, o.Path, o.Cast)
 }
 
