@@ -165,6 +165,14 @@ func (h *CharacterHandlers) GetCharacterInventory(w http.ResponseWriter, r *http
 	if h.Pool != nil {
 		campaign, _ = h.Queries.GetCampaignByID(r.Context(), dbutil.ToPgtype(campaignID))
 	}
+	wizard := pcs[len(pcs)-1]
+	if h.Pool != nil {
+		if wizard, err = game.WithSpellbook(r.Context(), h.Pool, wizard); err != nil {
+			h.Logger.Error("read spellbook for inventory", "campaign_id", campaignID, "error", err)
+			writeError(w, http.StatusInternalServerError, "failed to list inventory")
+			return
+		}
+	}
 	resp := make([]api.ItemResponse, 0, len(items))
 	for _, item := range items {
 		view := itemToResponse(item)
@@ -176,7 +184,8 @@ func (h *CharacterHandlers) GetCharacterInventory(w http.ResponseWriter, r *http
 		}
 		view.CanWrite = game.WritingHint(r.Context(), h.Pool, campaign, pcs[len(pcs)-1], item)
 		view.Spells = game.ItemSpells(pcs[len(pcs)-1], item)
-		view.SpellbookCopy = game.SpellbookCopyHint(pcs[len(pcs)-1], item)
+		view.SpellbookCopy = game.SpellbookCopyHint(wizard, item)
+		view.WizardBook = game.WizardBookHint(wizard, item)
 		view.ToolTasks = game.ToolHints(r.Context(), h.Pool, campaign, pcs[len(pcs)-1], item)
 		resp = append(resp, view)
 	}

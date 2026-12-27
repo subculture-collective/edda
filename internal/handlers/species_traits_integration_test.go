@@ -88,6 +88,37 @@ func (e *circleEnv) wolfForm() {
 
 // #2099: a Resistance the species or the class gives halves the damage its
 // character takes: Poison from the Lemure's Vile Slime.
+// Draconic Resilience: while a Sorcerer wears no armor, its Armor Class is 10
+// plus its Dexterity and Charisma modifiers, for a foe's attack as on the
+// sheet, and its Hit Point maximum grows by 3 and then 1 a level.
+func TestIntegrationDraconicResilienceTurnsAttacks(t *testing.T) {
+	e := createdSpecies(t, "sorcerer", "acolyte", "b", "human", "")
+	e.levelled(6, "sorcerer", 6)
+	sheet := e.sheetOf(e.mira)
+	ac := sheet.Defenses["armor-class"].Value
+	if want := 10 + sheet.Abilities["dexterity"].Modifier.Value + sheet.Abilities["charisma"].Modifier.Value; ac != want || sheet.Abilities["charisma"].Modifier.Value < 1 {
+		t.Fatalf("Armor Class %d, want %d", ac, want)
+	}
+	var maximum int
+	e.must(testPool.QueryRow(t.Context(), `SELECT max_hp FROM player_characters WHERE id=$1`, e.mira).Scan(&maximum))
+	// Hit Dice: 6 at level 1, then rolls of 3, 5 and 1 and the fixed 4 twice.
+	if want := 6 + 3 + 4 + 5 + 4 + 1 + 6*sheet.Abilities["constitution"].Modifier.Value + 6; maximum != want {
+		t.Fatalf("Hit Point maximum %d, want %d", maximum, want)
+	}
+	// The Lemure's Vile Slime has +2 to hit.
+	e.startRoster("Lemure", srd521.FoeLemure, 21, 5)
+	for _, swing := range []struct {
+		total int
+		hit   bool
+	}{{ac - 1, false}, {ac, true}} {
+		hp := e.playerHP()
+		turn, narrative := e.turnWith(4, swing.total-2)
+		if len(turn.NPC) != 1 || (e.playerHP() < hp) != swing.hit {
+			t.Fatalf("a total of %d against AC %d: %d to %d; %s", swing.total, ac, hp, e.playerHP(), narrative)
+		}
+	}
+}
+
 func TestIntegrationOwnResistanceHalvesDamage(t *testing.T) {
 	fiend := func(t *testing.T) *circleEnv {
 		e := newWarlockEnv(t, "Fiendish Resilience", warlockOptions{level: srd521.FiendishResilienceLevel, charisma: 16, fiend: true}, "hold-person")
@@ -101,11 +132,18 @@ func TestIntegrationOwnResistanceHalvesDamage(t *testing.T) {
 		e.wolfForm()
 		return e
 	}
+	affinity := func(t *testing.T) *circleEnv {
+		e := createdSpecies(t, "sorcerer", "acolyte", "b", "human", "")
+		e.levelled(6, "sorcerer", 6)
+		e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,elemental_affinity}','"poison"') WHERE id=$1`, e.mira)
+		return e
+	}
 	for _, tc := range []struct {
 		name   string
 		player func(*testing.T) *circleEnv
 		took   int
 	}{
+		{"elemental affinity", affinity, 2},
 		{"dwarf", func(t *testing.T) *circleEnv { return createdSpecies(t, "fighter", "soldier", "a", "dwarf", "") }, 2},
 		{"human", func(t *testing.T) *circleEnv { return createdSpecies(t, "fighter", "soldier", "a", "human", "") }, 4},
 		{"fiendish resilience", fiend, 2},

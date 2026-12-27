@@ -54,3 +54,28 @@ func TestIntegrationEvokerAcidSplashSuccessfulSave(t *testing.T) {
 		})
 	}
 }
+
+// The Evoker's cantrip is any cantrip, such as the Sacred Flame of an Acolyte's
+// Magic Initiate: a creature that saves takes half of its damage.
+func TestIntegrationEvokerHalvesABorrowedCantrip(t *testing.T) {
+	e := createdSpecies(t, "wizard", "acolyte", "b", "human", "")
+	e.levelled(2, "wizard", 6)
+	e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,feats}',(SELECT jsonb_agg(CASE WHEN feat->>'grant'='background' THEN jsonb_set(feat,'{magic_initiate,cantrips}','["sacred-flame","guidance"]') ELSE feat END) FROM jsonb_array_elements(stats#>'{srd521,features,feats}') feat)) WHERE id=$1`, e.mira)
+	foe := e.creature("Bandit", 40, 30, "none")
+	flame := func(faces ...int) srd521.CohortCastReceipt {
+		e.dice.queue = faces
+		defer func() { e.dice.queue = nil }()
+		return e.cast(srd521.SacredFlameSpell, 0, foe)
+	}
+	if got := flame(20); got.Total != 0 || !strings.Contains(got.Results[0].Outcome, "no damage") {
+		t.Fatalf("a level 2 Wizard: %+v", got)
+	}
+	e.levelled(3, "wizard", 6)
+	got := flame(20, 7)
+	if e.npcHP(foe) != 37 || !slices.Equal(got.Dice, []int{7}) || got.Total != 3 || !slices.Contains(got.SourceIDs, srd521.EvokerPotentAttackSource) || !strings.Contains(got.Results[0].Outcome, "succeeds on the Dexterity save: takes 3 radiant damage (Potent Cantrip: half") {
+		t.Fatalf("an Evoker's Sacred Flame: %+v, %d HP", got, e.npcHP(foe))
+	}
+	if got = flame(1, 7); e.npcHP(foe) != 30 || got.Total != 7 || strings.Contains(got.Results[0].Outcome, "Potent Cantrip") {
+		t.Fatalf("a failed save: %+v, %d HP", got, e.npcHP(foe))
+	}
+}

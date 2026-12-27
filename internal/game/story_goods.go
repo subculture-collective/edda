@@ -299,7 +299,17 @@ func (s *StoryService) GiveItem(ctx context.Context, campaign, actor uuid.UUID, 
 	if err != nil {
 		return nil, err
 	}
-	if isMagic && gift.Equipment != "" {
+	written, err := bookGift(gift)
+	if err != nil {
+		return nil, err
+	}
+	if gift.Equipment != "" && isSpellbook(gift.Equipment) {
+		if written == nil {
+			return s.returnSpellbook(ctx, campaign, pc, gift)
+		}
+		name, itemType, description = "Another Wizard's Spellbook", string(domain.ItemTypeMisc), nil
+		properties = map[string]any{"srd521_id": srd521.SpellbookID, srd521.BookSpellsKey: written}
+	} else if isMagic && gift.Equipment != "" {
 		if err := s.magicGiftAllowed(ctx, campaign, pc, magic, gift.Quantity); err != nil {
 			return nil, err
 		}
@@ -336,6 +346,8 @@ func (s *StoryService) GiveItem(ctx context.Context, campaign, actor uuid.UUID, 
 		}
 	} else if listed, err := srd521.StoryGiftNamed(name); err == nil {
 		return nil, fmt.Errorf("%s is on the equipment list; give it as equipment, or give this object a name of its own", listed.Name)
+	} else if written != nil {
+		properties["srd521_id"], properties[srd521.BookSpellsKey] = srd521.SpellNotesID, written
 	}
 	encoded, err := json.Marshal(properties)
 	if err != nil {
@@ -348,6 +360,11 @@ func (s *StoryService) GiveItem(ctx context.Context, campaign, actor uuid.UUID, 
 	}
 	operands := map[string]any{"item_id": item, "name": name, "quantity": gift.Quantity, "properties": json.RawMessage(encoded), "reason": gift.Reason}
 	result := map[string]any{"item_id": item.String(), "name": name, "quantity": gift.Quantity, "reason": gift.Reason}
+	if written != nil {
+		if note := textNote(pc, properties["srd521_id"] == srd521.SpellbookID); note != "" {
+			result["note"] = note
+		}
+	}
 	if isMagic {
 		result["gives"] = magic.Item.Gives()
 		if note := giftNote(pc, item, magic.Item, encoded); note != "" {
@@ -361,6 +378,56 @@ func (s *StoryService) GiveItem(ctx context.Context, campaign, actor uuid.UUID, 
 		return nil, err
 	}
 	return result, nil
+}
+
+func isSpellbook(name string) bool {
+	return srd521.EquipmentNameKey(name) == srd521.EquipmentNameKey("Spellbook")
+}
+
+// bookGift reads the spells written in a given text, or nil without any.
+func bookGift(gift tools.ItemGift) ([]string, error) {
+	switch {
+	case len(gift.Spells) == 0:
+		return nil, nil
+	case gift.Equipment != "" && !isSpellbook(gift.Equipment):
+		return nil, errors.New("only a Spellbook, or a story object with a name and a description, holds spells")
+	}
+	return srd521.WizardBookSpells(gift.Spells)
+}
+
+// textNote says what the character needs to use a text with Wizard spells.
+func textNote(pc domain.PlayerCharacter, sealed bool) string {
+	var envelope struct {
+		Build srd521.Build `json:"srd521"`
+	}
+	switch {
+	case json.Unmarshal(pc.Stats, &envelope) != nil || envelope.Build.Class != "wizard":
+		return "only a Wizard can copy the spells, and this character isn't one"
+	case sealed:
+		return "the character can read it only after casting Identify on it"
+	}
+	return ""
+}
+
+// returnSpellbook gives the character back a spellbook of its own that it lost
+// or gave away, the one its sheet names first.
+func (s *StoryService) returnSpellbook(ctx context.Context, campaign uuid.UUID, pc domain.PlayerCharacter, gift tools.ItemGift) (map[string]any, error) {
+	var item uuid.UUID
+	var name string
+	err := s.db.QueryRow(ctx, `UPDATE items SET player_character_id=$1,updated_at=clock_timestamp() WHERE id=(
+ SELECT i.id FROM items i WHERE i.campaign_id=$2 AND i.player_character_id IS NULL AND i.quantity>0 AND i.properties->>'srd521_id'=$3 AND i.properties->>$4=$5
+ ORDER BY (i.id::text=(SELECT p.stats#>>'{srd521,features,spellbook,item}' FROM player_characters p WHERE p.id=$1)) DESC NULLS LAST,i.updated_at DESC,i.id LIMIT 1)
+ RETURNING id,name`, pc.ID, campaign, srd521.SpellbookID, srd521.WizardOwnerKey, pc.ID.String()).Scan(&item, &name)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, errors.New("this character has lost no spellbook of its own. Name the spells of another Wizard's spellbook, or give a Book, in which a Wizard can write a new one")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("give the spellbook back: %w", err)
+	}
+	if err := s.itemReceipt(ctx, campaign, pc.ID, uuid.New(), StoryItemReceipt, map[string]any{"item_id": item, "name": name, "quantity": 1, "returned": true, "reason": gift.Reason}); err != nil {
+		return nil, err
+	}
+	return map[string]any{"item_id": item.String(), "name": name, "quantity": 1, "reason": gift.Reason, "note": "the character's own spellbook is back"}, nil
 }
 
 // giftNote says why the character can't use the magic item it was given, or "".
@@ -455,11 +522,12 @@ func (s *StoryService) carriedItems(ctx context.Context, campaign, actor uuid.UU
 
 // storyItemKeys are the properties of an item that the storyteller can take
 // away: ordinary equipment, a spell component, a Potion of Healing or a story
-// object, and what Instant Summons leaves on an object and its sapphire. Any
+// object, what Instant Summons leaves on an object and its sapphire, and the
+// spells and readers of a spellbook. Any
 // other rules property belongs to something the sheet keeps track of.
 // magicItemKeys are the further ones of a magic item Edda plays.
 var (
-	storyItemKeys = []string{"srd521_id", "srd521_item", "srd521_acquisition", "value_gp", AmmunitionUnitKey, StoryItemKey, srd521.InstantSummonsObjectKey, srd521.InstantSummonsGemKey}
+	storyItemKeys = []string{"srd521_id", "srd521_item", "srd521_acquisition", "value_gp", AmmunitionUnitKey, StoryItemKey, srd521.InstantSummonsObjectKey, srd521.InstantSummonsGemKey, srd521.WizardOwnerKey, srd521.BookSpellsKey, srd521.BookReadersKey}
 	magicItemKeys = []string{"srd521_base", srd521.ItemResistanceKey, srd521.ItemChargesKey, srd521.ItemRechargedKey, srd521.ItemSpentKey, srd521.ItemDawnsKey, srd521.ItemRegeneratedKey, srd521.ItemReadyKey, srd521.ItemScrollKey, srd521.BookStudyKey, srd521.BookSpentKey}
 )
 

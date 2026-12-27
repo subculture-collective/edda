@@ -556,7 +556,18 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 			add("Appearance: %s · Material: %s", book.Appearance, book.Material)
 		}
 		add("Cantrips: %s", strings.Join(book.Cantrips, ", "))
-		add("Book: %s", strings.Join(book.Book, ", "))
+		if book.Away {
+			add("Your spellbook isn't with you: no Rituals of unprepared spells, no new prepared spells, no Memorize Spell and no Arcane Recovery until you have it back or write a new one in a blank Book.")
+			add("In the missing book: %s", strings.Join(book.Book, ", "))
+		} else {
+			add("Book: %s", strings.Join(book.Book, ", "))
+		}
+		if len(book.Unwritten) > 0 {
+			add("Learned since, to write once you have a book: %s", strings.Join(book.Unwritten, ", "))
+		}
+		if len(book.Remembered) > 0 {
+			add("Prepared, but not in your spellbook: %s", strings.Join(book.Remembered, ", "))
+		}
 		add("Prepared (%d of %d): %s", len(book.Prepared), book.PreparedMax, strings.Join(book.Prepared, ", "))
 		if len(book.Signature) > 0 {
 			add("Signature Spells (always prepared): %s", strings.Join(book.Signature, ", "))
@@ -567,7 +578,9 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 		if len(book.Mastery) > 0 {
 			add("Spell Mastery (always prepared): %s", strings.Join(book.Mastery, ", "))
 		}
-		add("Casting these spells is not playable yet.")
+		if sheet.Spellcasting == nil {
+			add("Casting these spells is not playable yet.")
+		}
 	}
 	if casting := sheet.Spellcasting; casting != nil {
 		lines = section(lines, "Spellcasting")

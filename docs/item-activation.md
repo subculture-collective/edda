@@ -429,8 +429,10 @@ pp. 77, 244). It costs coins, so it is one of the
 - **Time.** The hours pass on the campaign clock. A Concentration spell that runs
   out meanwhile ends, and a dawn recharges items.
 
-It is refused in an encounter and while the Wizard is Blinded. The inventory
-response lists what a copy takes under `spellbook_copy`.
+It is refused in an encounter, while the Wizard is Blinded and while the
+spellbook is [somewhere else](wizard-and-sorcerer.md#spellbooks-as-items-1767-1770-to-1772).
+That section also covers notes, other Wizards' books and copies of your own. The
+inventory response lists what a copy takes under `spellbook_copy`.
 
 ## Dawn
 
@@ -606,7 +608,9 @@ See [Light](spell-actions.md) for the active effect controls.
 
 To copy a scroll, choose it under **Copy into your spellbook** in the web action
 menu. In the terminal, use `/copy-spell <item UUID>`, then `/confirm-coins` or
-`/cancel-coins`.
+`/cancel-coins`. For work with a book, choose it under **Spellbooks** and tick the
+spells, or use `/copy-spell <item UUID>=SPELL,SPELL`. `/copy-spell <item UUID>=use`
+makes a second spellbook the current one.
 
 ### Wand of Magic Missiles (#2069, #2070)
 

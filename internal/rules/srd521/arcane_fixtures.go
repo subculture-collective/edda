@@ -2,6 +2,7 @@ package srd521
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"unicode"
@@ -112,6 +113,17 @@ type WizardSpellbook struct {
 	// and what it is made of.
 	Appearance string `json:"appearance,omitempty"`
 	Material   string `json:"material,omitempty"`
+	// Item is the item the spellbook is. Without one the book was never an item
+	// of its own and is always at hand. Away reports that the item isn't with
+	// the Wizard; the game sets it each time it reads the character.
+	Item string `json:"item,omitempty"`
+	Away bool   `json:"away,omitempty"`
+	// Unwritten are spells of Wizard levels gained while the book was away:
+	// they join the book once one is at hand. Remembered are spells that the
+	// Wizard has prepared and the current book lacks, until it writes them or
+	// stops preparing them (spell_books.go).
+	Unwritten  []string `json:"unwritten,omitempty"`
+	Remembered []string `json:"remembered,omitempty"`
 }
 
 func (s *WizardSpellbook) clone() *WizardSpellbook {
@@ -121,6 +133,7 @@ func (s *WizardSpellbook) clone() *WizardSpellbook {
 	c := *s
 	c.Cantrips, c.Book, c.Prepared = slices.Clone(s.Cantrips), slices.Clone(s.Book), slices.Clone(s.Prepared)
 	c.Signature, c.Savant, c.Mastery = slices.Clone(s.Signature), slices.Clone(s.Savant), slices.Clone(s.Mastery)
+	c.Unwritten, c.Remembered = slices.Clone(s.Unwritten), slices.Clone(s.Remembered)
 	return &c
 }
 
@@ -159,6 +172,14 @@ func validateWizardSpellbook(level int, subclass string, s *WizardSpellbook) err
 		}
 		inBook[id] = true
 	}
+	// The Wizard also knows what it will write and what it only has prepared.
+	known := maps.Clone(inBook)
+	for _, id := range slices.Concat(s.Unwritten, s.Remembered) {
+		if spell, ok := WizardListSpell(id); !ok || spell.Level < 1 || known[id] {
+			return invalid("%q is not a distinct Wizard spell outside the book", id)
+		}
+		known[id] = true
+	}
 	if len(s.Prepared) > WizardPreparedCount(level) {
 		return invalid("a level %d Wizard prepares at most %d spells", level, WizardPreparedCount(level))
 	}
@@ -166,12 +187,12 @@ func validateWizardSpellbook(level int, subclass string, s *WizardSpellbook) err
 	prepared := map[string]bool{}
 	for _, id := range s.Prepared {
 		spell, _ := WizardListSpell(id)
-		if !inBook[id] || prepared[id] || spell.Level > highest {
+		if !known[id] || prepared[id] || spell.Level > highest {
 			return invalid("prepared spell %q is not a distinct book spell of a slot level the Wizard has", id)
 		}
 		prepared[id] = true
 	}
-	if err := validateSignatureAndSavant(level, subclass, s, inBook, prepared); err != nil {
+	if err := validateSignatureAndSavant(level, subclass, s, known, prepared); err != nil {
 		return err
 	}
 	if !validSpellbookText(s.Appearance) || !validSpellbookText(s.Material) {
@@ -194,12 +215,18 @@ type SheetSpellbook struct {
 	Signature   []string `json:"signature,omitempty"`
 	Savant      []string `json:"savant,omitempty"`
 	Mastery     []string `json:"mastery,omitempty"`
-	SourceIDs   []string `json:"source_ids"`
+	// Away reports a spellbook that isn't with the Wizard. Unwritten and
+	// Remembered are the spells it doesn't hold (WizardSpellbook).
+	Away       bool     `json:"away,omitempty"`
+	Unwritten  []string `json:"unwritten,omitempty"`
+	Remembered []string `json:"remembered,omitempty"`
+	SourceIDs  []string `json:"source_ids"`
 }
 
 func newSheetSpellbook(level int, s *WizardSpellbook) *SheetSpellbook {
 	return &SheetSpellbook{Size: spellbookSize, WeightLb: spellbookPounds, Pages: spellbookPages, Appearance: s.Appearance, Material: s.Material,
 		Cantrips: slices.Clone(s.Cantrips), Book: slices.Clone(s.Book), Prepared: append([]string{}, s.Prepared...), PreparedMax: WizardPreparedCount(level), Signature: slices.Clone(s.Signature), Savant: slices.Clone(s.Savant), Mastery: slices.Clone(s.Mastery),
+		Away: s.Away, Unwritten: slices.Clone(s.Unwritten), Remembered: slices.Clone(s.Remembered),
 		SourceIDs: []string{wizardSpellcastingSource}}
 }
 

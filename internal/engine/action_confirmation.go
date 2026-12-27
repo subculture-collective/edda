@@ -1941,14 +1941,10 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if advancement.WizardChoices != "" && advancement.Entered == "" && advancement.Raised == "" {
 			b := &envelope.Build
 			patch["expertise"] = b.Expertise
-			book, err := json.Marshal(b.Features.Spellbook)
-			if err != nil {
+			if err := saveSpellbook(ctx, tx, campaignID, pc.ID, b.Features.Spellbook); err != nil {
 				return nil, err
 			}
-			if err := guarded(ctx, tx, `UPDATE player_characters SET stats=jsonb_set(
-    jsonb_set(stats,'{srd521,features,subclass}',to_jsonb($1::text)),
-    '{srd521,features,spellbook}',(stats#>'{srd521,features,spellbook}') || $2::jsonb)
-    WHERE id=$3 AND campaign_id=$4`, b.Features.Subclass, book, pc.ID, campaignID); err != nil {
+			if err := guarded(ctx, tx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,subclass}',to_jsonb($1::text)) WHERE id=$2 AND campaign_id=$3`, b.Features.Subclass, pc.ID, campaignID); err != nil {
 				return nil, err
 			}
 		}
@@ -3455,6 +3451,9 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		if identified == nil {
 			return nil, ErrActionRefresh
+		}
+		if err := game.MarkBookReader(ctx, tx, campaignID, request.TargetID, pc.ID); err != nil {
+			return nil, err
 		}
 		r.Identified = identified
 		r.Results = append(r.Results, srd521.CohortResult{TargetID: request.TargetID.String(), Target: identified.Name, Outcome: identified.Learned()})

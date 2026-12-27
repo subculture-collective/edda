@@ -839,6 +839,19 @@ it('lets a Wizard of level 5 memorize one book spell for a finished Short Rest',
   expect(screen.queryByText('Memorize a spell as this Short Rest finishes (optional)')).toBeNull();
 });
 
+it('hides the choices that need a spellbook while the book is somewhere else', async () => {
+  const book = { size: 'Tiny', weight_lb: 3, pages: 100, cantrips: ['light'], book: ['shield', 'sleep'], prepared: ['shield'], prepared_max: 9, away: true, source_ids: ['s'] };
+  const resources = [{ id: 'hit-dice', label: 'Hit Dice', current: 5, maximum: 5, source_id: 's' }];
+  const wizard = { ...sheet, scope: 'wizard-5-features-isolated-fixture', spellbook: book, resources, capabilities: [{ id: 'memorize-spell', label: 'Memorize Spell', source_id: 's', playable: true }] };
+  const { rerender } = render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="lost" actorId="hero" sheet={wizard} /></QueryClientProvider>);
+  const menu = screen.getByLabelText('Character action');
+  await userEvent.selectOptions(menu, 'rest-short:hit-dice-1');
+  expect(screen.queryByText('Memorize a spell as this Short Rest finishes (optional)')).toBeNull();
+  await userEvent.selectOptions(menu, 'rest-long');
+  expect(screen.queryByText('Change spells as this Long Rest finishes (optional)')).toBeNull();
+  rerender(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="lost" actorId="hero" sheet={{ ...wizard, spellbook: { ...book, away: false } }} /></QueryClientProvider>);
+  expect(screen.getByText('Change spells as this Long Rest finishes (optional)')).toBeTruthy();
+});
 
 describe('class actions', () => {
   // The server lists them; the panel sends each back as it is named there.

@@ -193,6 +193,9 @@ func itemLines(item domain.Item) []string {
 	if item.SpellbookCopy != "" {
 		lines = append(lines, styles.Body.Render("  /copy-spell "+item.ID.String()+" "+item.SpellbookCopy+"."))
 	}
+	for _, line := range item.BookWork {
+		lines = append(lines, styles.Body.Render("  "+line))
+	}
 	// These rows already come from the current actor's private inventory.
 	owned := item.ID != uuid.Nil && item.PlayerCharacterID != nil && *item.PlayerCharacterID != uuid.Nil
 	if _, potion := srd521.ReadHealingPotion(item.Properties); owned && potion && item.Quantity > 0 && item.ItemType == domain.ItemTypeConsumable {

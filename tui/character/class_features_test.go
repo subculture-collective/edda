@@ -78,6 +78,9 @@ func TestViewShowsTheWizardSpellbookAndSorcererResources(t *testing.T) {
 		"wizard3": {"wizard", map[string]any{"subclass": "evoker", "spellbook": map[string]any{"cantrips": []string{"acid-splash", "chill-touch", "light"}, "book": []string{"magic-missile", "shield", "thunderwave"}, "prepared": []string{"shield"}, "savant": []string{"magic-missile", "thunderwave"}, "appearance": "ash-grey cover", "material": "oiled leather"}}, []string{
 			"Spellbook", "Tiny spellbook, 3 lb, 100 pages. Only you or an Identify reader can read it.", "Appearance: ash-grey cover · Material: oiled leather", "Cantrips: acid-splash, chill-touch, light", "Book: magic-missile, shield, thunderwave", "Prepared (1 of 6): shield", "Evocation Savant (added free): magic-missile, thunderwave", "Casting these spells is not playable yet.", "Level 2 spell slots 2/2", "Evoker (read only)", "Evocation Savant (read only)",
 		}},
+		"wizard3 without its book": {"wizard", map[string]any{"subclass": "evoker", "spellbook": map[string]any{"cantrips": []string{"acid-splash", "chill-touch", "light"}, "book": []string{"magic-missile"}, "prepared": []string{"shield"}, "away": true, "unwritten": []string{"thunderwave"}, "remembered": []string{"shield"}}}, []string{
+			"Your spellbook isn't with you", "In the missing book: magic-missile", "Learned since, to write once you have a book: thunderwave", "Prepared, but not in your spellbook: shield",
+		}},
 		"sorcerer3": {"sorcerer", map[string]any{"subclass": "draconic-sorcery"}, []string{
 			"Sorcery Points 3/3", "Innate Sorcery 2/2", "Level 2 spell slots 2/2", "Innate Sorcery (Bonus Action; 1 minute) (use /feature)", "Font of Magic (Sorcery Points; Flexible Casting) (use /feature)", "Draconic Resilience (read only)",
 		}},

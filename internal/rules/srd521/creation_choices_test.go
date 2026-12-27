@@ -56,6 +56,10 @@ func TestStartingEquipmentMatchesCatalogue(t *testing.T) {
 				}
 				want[id] = quantity
 			}
+			// Every Wizard has the spellbook its class gives it.
+			if class == "wizard" {
+				want[SpellbookID] = 1
+			}
 			for _, item := range pack.Items {
 				if item.ID == tool && tool != "" {
 					if class == "bard" {

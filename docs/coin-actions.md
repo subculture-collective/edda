@@ -38,7 +38,7 @@ the same three parts as `paid=2pp`, `change=5gp` and `received=7gp,5sp`, plus
 | `trade-sell`, with a target item | a `buys` offer | half the listed cost, the recorded value, or a magic item's GM price | `received` |
 | `ship-repair`, `quantity` 1–500 | a vessel | 20 GP a Hit Point, or 10 GP where labor is abundant | `paid`, `change` |
 | `craft-start` | a [crafting product](crafting-actions.md#products) | the procedure's cost | `paid`, `change` |
-| `spellbook-copy` | an owned Spell Scroll | 50 GP a spell level | `paid`, `change` |
+| `spellbook-copy` | an owned Spell Scroll, or [a book and the spells to write](wizard-and-sorcerer.md#spellbooks-as-items-1767-1770-to-1772) | 50 GP a spell level; 10 GP for a Wizard's own spells | `paid`, `change`; none to use another spellbook |
 | `lifestyle-choose` | a lifestyle | the daily price × the period's day count | `paid`, `change`; none for Wretched |
 | `provision-buy`, `quantity` 1–100 | a table row | the row price × quantity, or nothing when marked included | `paid`, `change`; none when included |
 

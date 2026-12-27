@@ -461,8 +461,8 @@ func grantCreationEquipment(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID
 	records = append(records, srd521.EquipmentGrant{Name: fmt.Sprintf("Coin Pouch (%d GP)", gold), ItemType: "misc", Quantity: 1})
 	for i, record := range records {
 		properties := map[string]any{"srd521_id": record.ID}
-		if record.ID == "spellbook" {
-			properties["srd521_wizard_owner"] = pc.ID.String()
+		if record.ID == srd521.SpellbookID {
+			properties[srd521.WizardOwnerKey] = pc.ID.String()
 		}
 		if i == len(items) {
 			properties = map[string]any{"srd521_gold": gold}
@@ -471,8 +471,15 @@ func grantCreationEquipment(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,properties,equipped,quantity) VALUES($1,$2,$3,$4,'common',$5,false,$6)`, db.ToPgUUID(campaignID), db.ToPgUUID(pc.ID), record.Name, record.ItemType, encoded, record.Quantity); err != nil {
+		var id uuid.UUID
+		if err := tx.QueryRow(ctx, `INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,properties,equipped,quantity) VALUES($1,$2,$3,$4,'common',$5,false,$6) RETURNING id`, db.ToPgUUID(campaignID), db.ToPgUUID(pc.ID), record.Name, record.ItemType, encoded, record.Quantity).Scan(&id); err != nil {
 			return fmt.Errorf("add starting equipment %s: %w", record.Name, err)
+		}
+		if record.ID == srd521.SpellbookID {
+			// This item is the spellbook the character's spells are written in.
+			if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,spellbook,item}',to_jsonb($1::text)) WHERE id=$2 AND campaign_id=$3 AND stats#>'{srd521,features,spellbook}' IS NOT NULL`, id.String(), db.ToPgUUID(pc.ID), db.ToPgUUID(campaignID)); err != nil {
+				return fmt.Errorf("bind the spellbook: %w", err)
+			}
 		}
 	}
 	return nil

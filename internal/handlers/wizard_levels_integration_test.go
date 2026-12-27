@@ -125,7 +125,21 @@ func TestIntegrationWizardReachesEachLevel(t *testing.T) {
 				t.Fatalf("%s did not come with this level: %+v", row.feature, after.Capabilities)
 			}
 			unavailable("advanced twice", intent.EntryID)
+			grant := fmt.Sprintf("level-%d", row.level)
+			// #1782: level 19 offers a boon or any other feat the Wizard qualifies
+			// for, and the player's choice is what the sheet gets.
+			offers := func(feat string) bool {
+				return slices.ContainsFunc(p.sheet().CreationChoices, func(c srd521.CreationChoice) bool { return strings.HasPrefix(c.EntryID, grant+"/"+feat) })
+			}
+			if boon := offers(srd521.FeatBoonOfSpellRecall); row.feature == "feat" && !offers("ability-score-improvement") || boon != (row.level == 19) {
+				t.Fatalf("level %d offers %+v", row.level, p.sheet().CreationChoices)
+			}
 			p.openChoices()
+			if chosen := p.sheet(); row.feature == "feat" && !slices.ContainsFunc(chosen.FeatGrants, func(g srd521.FeatGrantStatus) bool {
+				return g.Grant == grant && g.Feat != "" && srd521.HasFeat(chosen, g.Feat)
+			}) {
+				t.Fatalf("level %d gave no feat: %+v", row.level, chosen.FeatGrants)
+			}
 		}) {
 			return
 		}

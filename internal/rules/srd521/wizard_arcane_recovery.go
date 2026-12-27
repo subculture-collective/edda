@@ -71,6 +71,9 @@ func ArcaneRecoveryRecoverReason(b *Build, sheet *CharacterSheet, levels []int) 
 	if b == nil || b.Features == nil || b.Class != "wizard" || b.Features.Spellbook == nil || !HasFeature(sheet, ResourceArcaneRecovery) || level < 1 {
 		return "Arcane Recovery needs a Wizard studying its own spellbook."
 	}
+	if b.Features.Spellbook.Away {
+		return "Arcane Recovery needs you to study your spellbook, and it isn't with you."
+	}
 	if b.Features.ArcaneRecoverySpent > 0 {
 		return "You already recovered spell slots with Arcane Recovery since your last Long Rest."
 	}

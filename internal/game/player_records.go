@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"git.subcult.tv/subculture-collective/edda/internal/db"
 	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
@@ -72,6 +73,9 @@ func PlayerItemProperties(raw []byte) map[string]any {
 	delete(fields, srd521.ItemDawnsKey)
 	delete(fields, srd521.BookStudyKey)
 	delete(fields, srd521.BookSpentKey)
+	// WizardBookHint names the spells of a book the character can read.
+	delete(fields, srd521.BookSpellsKey)
+	delete(fields, srd521.BookReadersKey)
 	// Only whoever is attuned to an item knows its charges. A Wand of Magic
 	// Detection tells its user what is left.
 	if item, ok := srd521.ReadMagicItem(raw); ok && (srd521.MaxCharges(item.Family) > 0 || srd521.IsSpellItem(item.Family)) {
@@ -130,6 +134,10 @@ func LoadPlayerRecords(ctx context.Context, queries statedb.Querier, database st
 		if err != nil {
 			return nil, fmt.Errorf("read inventory: %w", err)
 		}
+		reader, err := WithSpellbook(ctx, database, pc)
+		if err != nil {
+			return nil, err
+		}
 		for _, item := range items {
 			view := itemToDomain(item)
 			view.CanUnpack, view.ClothingTraits = EquipmentHints(ctx, database, campaign, pc, item)
@@ -148,9 +156,10 @@ func LoadPlayerRecords(ctx context.Context, queries statedb.Querier, database st
 				}
 				view.Casts = append(view.Casts, cast)
 			}
-			if copying := SpellbookCopyHint(pc, item); copying != nil {
+			if copying := SpellbookCopyHint(reader, item); copying != nil {
 				view.SpellbookCopy = SpellbookCopyText(*copying)
 			}
+			view.BookWork = WizardBookLines(WizardBookHint(reader, item), db.FromPgUUID(item.ID))
 			view.CanWrite = WritingHint(ctx, database, campaign, pc, item)
 			view.ToolTasks = ToolHints(ctx, database, campaign, pc, item)
 			records.Inventory = append(records.Inventory, view)
@@ -232,6 +241,10 @@ var ErrSheetLoadFailed = errors.New("load character sheet")
 // database is not nil, the active spell effects and exploration choices. It
 // returns no sheet with an error.
 func ProjectCharacterSheet(ctx context.Context, database statedb.DBTX, pc statedb.PlayerCharacter) (*srd521.CharacterSheet, error) {
+	pc, err := WithSpellbook(ctx, database, pc)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrSheetLoadFailed, err)
+	}
 	sheet, err := srd521.Project(pc.Stats, int(pc.Level), int(pc.Hp), int(pc.MaxHp), int(pc.Experience))
 	if errors.Is(err, srd521.ErrCoverageUnavailable) {
 		return nil, fmt.Errorf("%w: %w", ErrSheetLoadFailed, err)

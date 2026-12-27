@@ -61,6 +61,7 @@ func TestIntegrationWizardLevelOneAdmission(t *testing.T) {
 			if srd521.WeaponAttackerClass(sheet) != "wizard" || sheet.MaxHP.Value != 7 || !srd521.HasFeature(sheet, srd521.ResourceArcaneRecovery) || sheet.Spellcasting == nil || sheet.Spellcasting.Ability != "intelligence" || sheet.Spellbook == nil || len(sheet.Spellbook.Book) != srd521.InitialBookSize || len(sheet.Spellbook.Prepared) != srd521.WizardPreparedCount(1) {
 				t.Fatalf("sheet=%+v", sheet)
 			}
+			c.trainedOnly("wizard", []string{"intelligence", "wisdom"}, []string{"arcana", "history", "insight", "athletics", "intimidation"})
 			var record struct {
 				Book     []string
 				Prepared []string

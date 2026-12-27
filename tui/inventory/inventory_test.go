@@ -280,3 +280,14 @@ func TestSpellbookCopyLine(t *testing.T) {
 		t.Errorf("missing %q:\n%s", want, lines)
 	}
 }
+
+func TestSpellbookWorkLines(t *testing.T) {
+	item := domain.Item{ID: uuid.New(), Quantity: 1, Name: "Spellbook (copy)", Properties: []byte(`{"srd521_id":"spellbook"}`),
+		BookWork: []string{"Holds Sleep.", "/copy-spell ID=SPELL,SPELL to copy more spells into it: shield (1 hour, 10 GP)."}}
+	lines := strings.Join(itemLines(item), "\n")
+	for _, want := range item.BookWork {
+		if !strings.Contains(lines, want) {
+			t.Errorf("missing %q:\n%s", want, lines)
+		}
+	}
+}

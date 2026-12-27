@@ -167,7 +167,11 @@ export function RulesSheet({ sheet, receipts = [], campaignId, actorId, initialP
       <h3 className="font-heading text-gold">Spellbook</h3>
       <p>{sheet.spellbook.size} spellbook, {sheet.spellbook.weight_lb} lb, {sheet.spellbook.pages} pages{sheet.spellbook.appearance ? `; ${sheet.spellbook.appearance}` : ''}{sheet.spellbook.material ? `; ${sheet.spellbook.material}` : ''}. Only you or a creature that casts Identify on it can read it.</p>
       <p>Cantrips: {sheet.spellbook.cantrips.join(', ')}</p>
-      <p>Book: {sheet.spellbook.book.join(', ')}</p>
+      {sheet.spellbook.away
+        ? <><p>Your spellbook isn’t with you. Until you have it back, or write a new one in a blank Book, you can’t cast Rituals you haven’t prepared, prepare other spells, or use Memorize Spell or Arcane Recovery.</p><p>In the missing book: {sheet.spellbook.book.join(', ')}</p></>
+        : <p>Book: {sheet.spellbook.book.join(', ')}</p>}
+      {!!sheet.spellbook.unwritten?.length && <p>Learned since, to write once you have a book: {sheet.spellbook.unwritten.join(', ')}</p>}
+      {!!sheet.spellbook.remembered?.length && <p>Prepared, but not in your spellbook: {sheet.spellbook.remembered.join(', ')}</p>}
       <p>Prepared ({sheet.spellbook.prepared.length} of {sheet.spellbook.prepared_max}): {sheet.spellbook.prepared.join(', ') || 'none'}</p>
       {sheet.spellbook.signature && <p>Signature Spells (always prepared): {sheet.spellbook.signature.join(', ')}</p>}
       {sheet.spellbook.savant && <p>Evocation Savant (added free): {sheet.spellbook.savant.join(', ')}</p>}

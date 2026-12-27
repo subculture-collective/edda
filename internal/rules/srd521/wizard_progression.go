@@ -46,7 +46,7 @@ func completeWizardRow(b *Build, level int) bool {
 	if level >= savantLevelMin && len(s.Savant) != evocationSavantCount(level) {
 		return false
 	}
-	for _, id := range s.Book {
+	for _, id := range slices.Concat(s.Book, s.Unwritten, s.Remembered) {
 		spell, _ := WizardListSpell(id)
 		if spell.Level > highestSlotLevel(level) {
 			return false
@@ -83,19 +83,19 @@ func wizardLevelChoices(b *Build, level int) []CasterLevelChoice {
 		if spell.Level > highest {
 			continue
 		}
-		if !slices.Contains(s.Book, spell.ID) {
+		if !s.known(spell.ID) {
 			learn = append(learn, spell.ID)
 		}
 		// Spell Mastery and Signature Spells are prepared already.
 		if !slices.Contains(s.Prepared, spell.ID) && !slices.Contains(s.Mastery, spell.ID) && !slices.Contains(s.Signature, spell.ID) {
 			prepare = append(prepare, spell.ID)
 		}
-		if spell.School == "evocation" && !slices.Contains(s.Book, spell.ID) {
+		if spell.School == "evocation" && !s.known(spell.ID) {
 			savant = append(savant, spell.ID)
 		}
 	}
 	groups := []CasterLevelChoice{{"learn-wizard-spell", "New Wizard spell", 2, learn, nil}}
-	if n := WizardPreparedCount(level) - len(s.Prepared); n > 0 {
+	if n := min(WizardPreparedCount(level)-len(s.Prepared), preparable(b, level)); n > 0 {
 		groups = append(groups, CasterLevelChoice{"prepare-wizard-spell", "New prepared spell", n, prepare, nil})
 	}
 	if level == scholarLevelMin {
@@ -137,7 +137,7 @@ func unpreparedBookSpells(s *WizardSpellbook, learn []string, spellLevel int, ac
 		return spell.Level == spellLevel && (!action || spell.CastingTime == "action") && !slices.Contains(s.Prepared, id)
 	}
 	var out []string
-	for _, id := range s.Book {
+	for _, id := range s.readable() {
 		if fits(id) {
 			out = append(out, id)
 		}
@@ -150,6 +150,23 @@ func unpreparedBookSpells(s *WizardSpellbook, learn []string, spellLevel int, ac
 		}
 	}
 	return out
+}
+
+// preparable is how many more spells a Wizard that reaches level can prepare:
+// a rebuilt book, or one that is away, may hold fewer than the table allows.
+func preparable(b *Build, level int) int {
+	s := b.Features.Spellbook
+	n := 2 + max(0, evocationSavantCount(level)-len(s.Savant))
+	for _, id := range s.readable() {
+		if !slices.Contains(s.alwaysPrepared(), id) {
+			n++
+		}
+	}
+	// Two of them become always prepared at these levels.
+	if level == MasteryLevelMin || level == SignatureLevelMin {
+		n -= 2
+	}
+	return n
 }
 
 // validWizardGain checks the two free spells earned by one adjacent Wizard
@@ -222,17 +239,17 @@ func bindWizardStep(b *Build, from int, entries []string) error {
 		}
 	}
 	book := next.Features.Spellbook
-	if !validWizardGain(book.Book, learned, level) {
+	if !validWizardGain(slices.Concat(book.Book, book.Unwritten, book.Remembered), learned, level) {
 		return fmt.Errorf("choose two distinct new Wizard spells at an available spell level")
 	}
-	book.Book = append(book.Book, learned...)
+	book.learn(learned...)
 	if len(savant) > 0 {
 		if err := ChooseEvocationSavant(next, level, savant); err != nil {
 			return err
 		}
 	}
 	for _, id := range prepares {
-		if !slices.Contains(book.Book, id) || slices.Contains(book.Prepared, id) {
+		if !slices.Contains(book.readable(), id) || slices.Contains(book.Prepared, id) {
 			return fmt.Errorf("prepare a distinct spell from the Wizard's book")
 		}
 		book.Prepared = append(book.Prepared, id)

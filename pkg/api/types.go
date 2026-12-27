@@ -226,6 +226,10 @@ type ItemResponse struct {
 	// SpellbookCopy is what copying this scroll's spell into its owner's
 	// spellbook takes: a spellbook-copy action naming the item.
 	SpellbookCopy *srd521.ScrollCopy `json:"spellbook_copy,omitempty"`
+	// WizardBook says what its Wizard owner can do with this Book, spellbook or
+	// text: a spellbook-copy action whose entry_id is the item, "=" and the
+	// spell IDs with commas between them, or "=use" to make it the spellbook.
+	WizardBook *srd521.BookOffer `json:"wizard_book,omitempty"`
 	// MagicItem is set for a magic item Edda plays.
 	MagicItem *MagicItemResponse `json:"magic_item,omitempty"`
 }

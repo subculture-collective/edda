@@ -45,7 +45,7 @@ type coinConfirmedMsg struct {
 	err    error
 }
 
-const coinUsage = "Coins: /coins · /pay · /lifestyle NAME · /provision ROW QUANTITY · /buy OFFER · /sell OFFER [item N] · /copy-spell SCROLL-ID; the preview picks coins that fit, or name them after the command as 2pp 5gp [change 5gp]; then /confirm-coins or /cancel-coins."
+const coinUsage = "Coins: /coins · /pay · /lifestyle NAME · /provision ROW QUANTITY · /buy OFFER · /sell OFFER [item N] · /copy-spell SCROLL-ID, or BOOK-ID=SPELL,SPELL; the preview picks coins that fit, or name them after the command as 2pp 5gp [change 5gp]; then /confirm-coins or /cancel-coins."
 
 var coinCommands = []string{"/coins", "/pay", "/lifestyle", "/provision", "/buy", "/sell", "/copy-spell", "/confirm-coins", "/cancel-coins"}
 

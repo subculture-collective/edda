@@ -429,7 +429,7 @@ func confirmCircle(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 	case spell.ID == srd521.DisintegrateSpell && first.Kind == game.MagicEffect:
 		return disintegrateMagic(ctx, tx, campaignID, plan.Ongoing[first.ID], r)
 	case srd521.CreatureSave(spell.ID):
-		return confirmCreatureSave(ctx, tx, campaignID, pc, spell, first, encounter, request, r, dc, dice)
+		return confirmCreatureSave(ctx, tx, campaignID, pc, spell, first, plan.EvokerPotentSave, encounter, request, r, dc, dice)
 	case spell.ID == srd521.MagicMissileSpell:
 		return confirmMissiles(ctx, tx, campaignID, pc, targets, encounter, request, r, dice)
 	case spell.ID == srd521.IceKnifeSpell:
@@ -468,8 +468,8 @@ func confirmCircle(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 
 // confirmCreatureSave rolls the save of one visible creature (Blight,
 // Disintegrate, Finger of Death). A Plant creature fails Blight's save
-// automatically.
-func confirmCreatureSave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, spell srd521.CohortSpell, t game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
+// automatically. potent is an Evoker's Potent Cantrip.
+func confirmCreatureSave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, spell srd521.CohortSpell, t game.CohortTarget, potent bool, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
 	area, _ := srd521.AreaSpellByID(spell.ID)
 	rolls, err := srd521.RollAreaDamage(spell, pc.Level, r.SlotLevel, dice)
 	if err != nil {
@@ -502,6 +502,10 @@ func confirmCreatureSave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	}
 	r.Dice, r.Total = rolls[0].Dice, rolls[0].Total
 	amount := area.SaveDamage(rolls[0].Total, ok)
+	if potent = potent && ok; potent {
+		amount = rolls[0].Total / 2
+		r.SourceIDs = append(r.SourceIDs, srd521.EvokerPotentAttackSource)
+	}
 	parts := []srd521.DamagePart{{Type: rolls[0].Type, Amount: amount}}
 	h, err := damageAreaTarget(ctx, tx, campaignID, id, false, parts, spell.ID+"-"+request.ActionID.String(), encounter, dice)
 	if err != nil {
@@ -512,6 +516,9 @@ func confirmCreatureSave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 		word = "is a Plant creature and fails the Constitution save automatically"
 	}
 	outcome := fmt.Sprintf("%s: takes %d %s damage", word, h.Taken, rolls[0].Type) + h.Note
+	if potent {
+		outcome += potentCantripNote
+	}
 	if spell.ID == srd521.DisintegrateSpell {
 		switch {
 		case amount == 0:
@@ -1152,7 +1159,7 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 				}
 			}
 			var parts []srd521.DamagePart
-			potentSave := ok && !careful && plan.EvokerPotentSave && spell.ID == srd521.AcidSplashSpell && r.SlotLevel == 0
+			potentSave := ok && !careful && plan.EvokerPotentSave && r.SlotLevel == 0
 			for _, roll := range rolls {
 				amount := area.SaveDamage(roll.Total, ok)
 				if potentSave {
@@ -1196,7 +1203,7 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			}
 			outcome += h.Note
 			if potentSave {
-				outcome += " (Potent Cantrip: half, rounded down, with no additional effect)"
+				outcome += potentCantripNote
 				if !slices.Contains(r.SourceIDs, srd521.EvokerPotentAttackSource) {
 					r.SourceIDs = append(r.SourceIDs, srd521.EvokerPotentAttackSource)
 				}

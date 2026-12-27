@@ -485,3 +485,49 @@ func TestIntegrationWizardArcaneRecovery(t *testing.T) {
 	other.spend(map[string]any{"slots_spent": []int{1}})
 	other.refused(rest("+arcane-recovery=1"), "needs a Wizard")
 }
+
+// Ritual Adept: a Wizard casts a book spell with the Ritual tag as a Ritual
+// without preparing it, reading from the book. The spell takes 10 minutes more
+// and no slot, and can't be cast the ordinary way.
+func TestIntegrationWizardRitualFromTheBook(t *testing.T) {
+	f := newResourceTable(t, "wizard", 5, 10)
+	f.spend(map[string]any{"spellbook": map[string]any{"cantrips": []string{"acid-splash", "fire-bolt", "light", "mage-hand"}, "book": []string{"magic-missile", "shield", srd521.DetectMagicID}, "prepared": []string{"magic-missile", "shield"}}})
+	f.entitleCasting([]string{}, nil)
+	f.refused(game.ActionIntent{Kind: srd521.SpellCast, EntryID: srd521.DetectMagicID, SlotLevel: 1}, "prepare")
+	f.refused(game.ActionIntent{Kind: srd521.SpellCast, EntryID: "identify:" + srd521.CohortRitual}, "not available to this caster")
+	clock := f.clock()
+	request := f.request(f.cast(srd521.DetectMagicID+":"+srd521.CohortRitual, 0), f.actor)
+	f.rollsBack(request, nil, actionStages...)
+	request, result := f.races(request)
+	ritual := receiptAs[srd521.CohortCastReceipt](t, result)
+	if ritual.SlotLevel != 0 || ritual.TimeAfter != clock+606 || len(f.ledger().SlotsSpent) != 0 || f.sheet().Concentration == nil || slices.Contains(f.ledger().Spellbook.Prepared, srd521.DetectMagicID) {
+		t.Fatalf("ritual: %+v %+v", ritual, f.ledger())
+	}
+	f.replays(request, result)
+}
+
+// Spell Mastery: as a Long Rest finishes, a level 18 Wizard replaces one of the
+// two spells with a book spell of the same level and an Action casting time.
+func TestIntegrationWizardReplacesASpellMasterySpell(t *testing.T) {
+	f := newResourceTable(t, "wizard", 18, 10)
+	f.spend(map[string]any{"spellbook": map[string]any{"cantrips": []string{"acid-splash", "fire-bolt", "light", "mage-hand", "ray-of-frost"}, "book": []string{"magic-missile", "shield", "sleep", "burning-hands", "web", "misty-step", "shatter"}, "prepared": []string{"magic-missile", "shield"}, "mastery": []string{"burning-hands", "shatter"}}})
+	rest := func(drop, add string) game.ActionIntent {
+		return game.ActionIntent{Kind: srd521.LongRest, EntryID: srd521.LongRestEntry("", srd521.LongRestChoices{MasteryDrop: drop, MasteryAdd: add})}
+	}
+	for what, intent := range map[string]game.ActionIntent{
+		"another level":      rest("burning-hands", "web"),
+		"not in the book":    rest("burning-hands", "thunderwave"),
+		"a Reaction":         rest("burning-hands", "shield"),
+		"a Bonus Action":     rest("shatter", "misty-step"),
+		"not mastered":       rest("sleep", "burning-hands"),
+		"the same two again": rest("burning-hands", "burning-hands"),
+	} {
+		if p := f.previewIntent(intent); p.Available {
+			t.Fatalf("%s: %+v", what, p)
+		}
+	}
+	done := f.restOnce(rest("burning-hands", "sleep"))
+	if !slices.Equal(f.ledger().Spellbook.Mastery, []string{"sleep", "shatter"}) || !slices.Equal(f.sheet().Spellbook.Mastery, []string{"sleep", "shatter"}) || done.Recharge == nil {
+		t.Fatalf("mastery %v; %+v", f.ledger().Spellbook.Mastery, done)
+	}
+}

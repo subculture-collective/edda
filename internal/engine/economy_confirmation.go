@@ -142,6 +142,12 @@ func confirmEconomy(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 		}
 		operands["scroll_item_id"], operands["scroll_properties"] = plan.Copy.Item.ID, json.RawMessage(plan.Copy.Item.Properties)
 	}
+	if plan.Book != nil {
+		if err := commitBookWork(ctx, tx, campaignID, pc, plan); err != nil {
+			return nil, err
+		}
+		operands["book_item_id"], operands["book_properties"] = plan.Book.Item.ID, json.RawMessage(plan.Book.Item.Properties)
+	}
 	encoded, err := json.Marshal(operands)
 	if err != nil {
 		return nil, err
