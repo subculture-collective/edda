@@ -258,8 +258,8 @@ var classSupport = map[string]string{
 	srd521.FeatureAuraOfCourage:       onItsOwn,
 	srd521.FeatureAuraExpansion:       "the 30-foot radius is a rule; only your own aura is read in play",
 	srd521.FeatureReliableTalent:      "supported on proficient skill checks",
-	srd521.FeatureDarkOnesBlessing:    "applies when your action drops an enemy to 0 Hit Points",
-	srd521.FeatureGiftOfTheProtectors: "names are written in the web client; the rescue applies wherever you take damage",
+	srd521.FeatureDarkOnesBlessing:    "applies when you, or someone within 10 feet of you, drops an enemy to 0 Hit Points",
+	srd521.FeatureGiftOfTheProtectors: "/feature lists who can write on the page and the names on it",
 
 	srd521.FeatureDangerSense:    "supported on /saving-throw; roll other Dexterity saves in the web client",
 	srd521.FeatureEvasion:        "supported on /saving-throw",

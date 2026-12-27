@@ -418,7 +418,7 @@ func hasInvocation(b *Build, invocation string) bool {
 // fiendPatron is the Fiend Patron and its features at their Warlock levels.
 // The creation choice fixture chooses it at Warlock level 3 (subclasses), and
 // the class feature fixture saves it.
-var fiendPatron = Subclass{FiendPatron, "warlock", "Fiend Patron", []SubclassFeature{{FeatureDarkOnesBlessing, "Dark One’s Blessing (Temporary Hit Points when you reduce an enemy to 0 Hit Points)", 3}, {FeatureFiendSpells, "Fiend Spells", 3}, {FeatureDarkOnesOwnLuck, "Dark One’s Own Luck (add 1d10 to a failed saving throw you see)", DarkOnesOwnLuckLevel}, {FeatureFiendishResilience, "Fiendish Resilience", FiendishResilienceLevel}, {FeatureHurlThroughHell, "Hurl Through Hell (once per turn on a hit: Charisma save or 8d10 Psychic damage, none to a Fiend, and Incapacitated and away until the end of your next turn)", HurlThroughHellLevel}}, "/identity"}
+var fiendPatron = Subclass{FiendPatron, "warlock", "Fiend Patron", []SubclassFeature{{FeatureDarkOnesBlessing, "Dark One’s Blessing (Temporary Hit Points when you reduce an enemy to 0 Hit Points, or someone else does within 10 feet of you)", 3}, {FeatureFiendSpells, "Fiend Spells", 3}, {FeatureDarkOnesOwnLuck, "Dark One’s Own Luck (add 1d10 to a failed saving throw you see)", DarkOnesOwnLuckLevel}, {FeatureFiendishResilience, "Fiendish Resilience", FiendishResilienceLevel}, {FeatureHurlThroughHell, "Hurl Through Hell (once per turn on a hit: Charisma save or 8d10 Psychic damage, none to a Fiend, and Incapacitated and away until the end of your next turn)", HurlThroughHellLevel}}, "/identity"}
 
 // projectWarlockFeatures lists the Fiend Patron's features at the Warlock's
 // level and each chosen invocation as capability rows. Dark One's Blessing,
@@ -894,6 +894,9 @@ func DarkOnesBlessingTempHP(sheet *CharacterSheet) int {
 	}
 	return max(1, sheet.Abilities["charisma"].Modifier.Value+WarlockLevel(sheet))
 }
+
+// DarkOnesBlessingFeet is how near an enemy that someone else drops must be.
+const DarkOnesBlessingFeet = 10
 
 // DarkOnesBlessingSource is the feature's source ID.
 const DarkOnesBlessingSource = darkOnesBlessingSource

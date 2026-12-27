@@ -119,6 +119,15 @@ func TestTUIOwnerAnswersTheSceneOfASpell(t *testing.T) {
 	if got := sceneCommand(f.asked[2]); got != "/gm scene fly slot=3 item="+item.String() {
 		t.Fatalf("command %q", got)
 	}
+	// So is the companion whose space the spell is cast from.
+	u.send("/gm scene fly from=nobody")
+	u.send("/gm scene fly slot=3 item=" + item.String() + " from=" + item.String())
+	if last := f.asked[len(f.asked)-1]; len(f.asked) != 4 || last != (game.SceneSubject{Spell: "fly", SlotLevel: 3, Item: item, From: item}) {
+		t.Fatalf("asked %+v", f.asked)
+	}
+	if got := sceneCommand(f.asked[3]); got != "/gm scene fly slot=3 item="+item.String()+" from="+item.String() {
+		t.Fatalf("command %q", got)
+	}
 	u.send("/gm scene web slot=2")
 
 	for bad, why := range map[string]string{

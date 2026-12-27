@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -24,6 +25,15 @@ type spellMock struct {
 	item    uuid.UUID // the scroll a caster's preview names
 	careful *game.CarefulRecipients
 	evoker  *game.EvokerChoices
+	origins []game.CastOrigin
+}
+
+// PreviewFight previews a spell cast from a companion's space: its targets are the
+// others, in the other order.
+func (m *spellMock) PreviewFight(_ context.Context, _ uuid.UUID, intent game.ActionIntent) (*game.ActionPreview, error) {
+	targets := slices.Clone(m.targets)
+	slices.Reverse(targets)
+	return &game.ActionPreview{Available: true, ExpectedRevision: "cast-from", Intent: intent, Targets: targets, MaxTargets: m.max, Options: []string{"From there."}, Origins: m.origins}, nil
 }
 
 func (m *spellMock) PreviewSpellCohort(_ context.Context, _ uuid.UUID, entry string, slot int) (*game.ActionPreview, error) {
@@ -54,7 +64,7 @@ func (m *spellMock) PreviewSpellCohort(_ context.Context, _ uuid.UUID, entry str
 	if strings.HasSuffix(entry, "+"+srd521.SculptOption) {
 		return &game.ActionPreview{Reason: "Choose the creatures Sculpt Spells protects.", Intent: game.ActionIntent{EntryID: entry}, Evoker: m.evoker}, nil
 	}
-	return &game.ActionPreview{Available: true, ExpectedRevision: "spell", Evoker: m.evoker, Intent: game.ActionIntent{Kind: srd521.SpellCast, EntryID: entry, SlotLevel: slot}, Targets: m.targets, MaxTargets: m.max, Options: []string{"Aid."}}, nil
+	return &game.ActionPreview{Available: true, ExpectedRevision: "spell", Evoker: m.evoker, Intent: game.ActionIntent{Kind: srd521.SpellCast, EntryID: entry, SlotLevel: slot}, Targets: m.targets, MaxTargets: m.max, Options: []string{"Aid."}, Origins: m.origins}, nil
 }
 
 func TestTUISpellSelectCancelConfirmAndRetry(t *testing.T) {
@@ -2537,4 +2547,35 @@ func TestTUIKnock(t *testing.T) {
 
 func TestTUIPrismaticSpray(t *testing.T) {
 	testSingleSpellChoice(t, "prismatic-spray", 7)
+}
+
+// A Warlock casts from the space of the companion that it is linked to.
+func TestTUISpellFromACompanion(t *testing.T) {
+	mara, bram := uuid.New(), uuid.New()
+	m := &spellMock{max: 1, targets: []game.ActionTarget{{ID: uuid.New(), Label: "Iona"}, {ID: bram, Label: "Bram"}}}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 200, Height: 60})
+	a = model.(App)
+	send := func(input, want string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+		if !strings.Contains(a.narrativeView().View(), want) {
+			t.Fatalf("%s: missing %q:\n%s", input, want, a.narrativeView().View())
+		}
+	}
+	send("/spell eldritch-blast from=companion 1", "You can't cast this from a companion's space now.")
+	if a.spellRequest != nil {
+		t.Fatal("a cast from nowhere")
+	}
+	m.origins = []game.CastOrigin{{Label: "Your own space"}, {ID: mara, Label: "Mara's space"}}
+	send("/spell eldritch-blast", "Add from=companion to cast it from Mara's space.")
+	send("/spell eldritch-blast from=companion 1", "Targets: Bram.")
+	if r := a.spellRequest; r == nil || r.Intent.CastFrom != mara || r.Intent.EntryID != "eldritch-blast" || r.TargetID != bram || r.ExpectedRevision != "cast-from" {
+		t.Fatalf("request: %+v", r)
+	}
 }

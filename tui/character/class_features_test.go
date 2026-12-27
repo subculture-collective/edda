@@ -145,5 +145,5 @@ func TestViewShowsGiftOfTheProtectorsAndTheDepths(t *testing.T) {
 		t.Fatal(err)
 	}
 	record := &game.CharacterRecord{PlayerCharacter: domain.PlayerCharacter{Name: "Fixture", Level: 9, HP: 66, MaxHP: 66, Status: "active", Stats: stats}, RulesVersion: "srd-5.2.1", Sheet: sheet}
-	assertShows(t, screen(record), "holds up to 3 names", "names are written in the web client", "Gift of the Depths (breathe underwater;")
+	assertShows(t, screen(record), "holds up to 3 names", "/feature lists who can write on the page", "Gift of the Depths (breathe underwater;")
 }

@@ -25,11 +25,14 @@ const (
 	CohortDepths     = "depths"
 
 	// WarlockBookAction is the action that writes a name on the page of the
-	// Book of Shadows or erases one. Its entry is "write/<character>" or
-	// "erase/<character>".
+	// Book of Shadows or erases one. Its entry is "write" with the writer as the
+	// target, "write/<id>" or "erase/<id>".
 	WarlockBookAction = "warlock-book"
 	BookWrite         = "write"
 	BookErase         = "erase"
+
+	// BookWriteFeet is how near the book its writer is.
+	BookWriteFeet = 5
 
 	// ZeroHPProtectors is the 0 HP event Gift of the Protectors replaces a
 	// drop with.
@@ -167,29 +170,39 @@ func ConjureBook(b *Build, spec string) (*BookReceipt, error) {
 // BookPageReceipt is the public account of one name written on or erased from
 // the page of the Book of Shadows.
 type BookPageReceipt struct {
-	RulesVersion string   `json:"rules_version"`
-	Action       string   `json:"action"`
-	CharacterID  string   `json:"character_id"`
-	Names        []string `json:"names"`
-	Capacity     int      `json:"capacity"`
-	SourceIDs    []string `json:"source_ids"`
+	RulesVersion string `json:"rules_version"`
+	Action       string `json:"action"`
+	CharacterID  string `json:"character_id"`
+	// Name says whose name it is: "your name" or "Mara's name".
+	Name      string   `json:"name,omitempty"`
+	Names     []string `json:"names"`
+	Capacity  int      `json:"capacity"`
+	SourceIDs []string `json:"source_ids"`
 }
 
-// ParseBookEntry reads "write/<character>" or "erase/<character>".
+// WritesItsName reports a creature that can write its name: it has a language of its
+// own, and doesn't only understand one.
+func (m Monster) WritesItsName() bool {
+	return slices.ContainsFunc(m.Languages, func(l string) bool { return !strings.Contains(strings.ToLower(l), "understands") })
+}
+
+// ParseBookEntry reads "write", "write/<id>" or "erase/<id>".
 func ParseBookEntry(entry string) (action, character string, ok bool) {
+	if entry == BookWrite {
+		return BookWrite, "", true
+	}
 	action, character, found := strings.Cut(entry, "/")
 	return action, character, found && (action == BookWrite || action == BookErase) && character != "" && !strings.Contains(character, "/")
 }
 
 // BookPageReason names why the name can't be written on or erased from the
-// page, or "". Writing needs the permission of the Warlock, which the fixture
-// gives to the owner's own characters, and a free line on the page; erasing
-// needs the name to be there.
+// page, or "". Writing needs a free line on the page; erasing needs the name to be
+// there. The caller decides who may write.
 func BookPageReason(b *Build, sheet *CharacterSheet, entry string) string {
 	action, character, ok := ParseBookEntry(entry)
 	switch {
 	case !ok:
-		return "Choose a character to write on the page or to erase from it."
+		return "Choose who writes on the page, or a name to erase from it."
 	case !HasFeature(sheet, FeatureGiftOfTheProtectors):
 		return "Gift of the Protectors needs a Warlock of level 9 or higher that chose it."
 	case !BookPresent(b):
@@ -198,21 +211,25 @@ func BookPageReason(b *Build, sheet *CharacterSheet, entry string) string {
 	names := b.Features.BookNames
 	switch {
 	case action == BookWrite && slices.Contains(names, character):
-		return "That character's name is already on the page."
+		return "That name is already on the page."
 	case action == BookWrite && len(names) >= BookCapacity(sheet):
 		return fmt.Sprintf("The page holds %d name(s) and is full; erase one first.", BookCapacity(sheet))
 	case action == BookErase && !slices.Contains(names, character):
-		return "That character's name is not on the page."
+		return "That name is not on the page."
 	}
 	return ""
 }
 
 // ApplyBookPage writes a name on the page or erases one. It changes only b.
 func ApplyBookPage(b *Build, sheet *CharacterSheet, entry string) (*BookPageReceipt, error) {
-	if reason := BookPageReason(b, sheet, entry); reason != "" {
+	reason := BookPageReason(b, sheet, entry)
+	action, character, _ := ParseBookEntry(entry)
+	if reason == "" && character == "" {
+		reason = "nobody writes"
+	}
+	if reason != "" {
 		return nil, fmt.Errorf("Gift of the Protectors unavailable: %s", reason)
 	}
-	action, character, _ := ParseBookEntry(entry)
 	f := b.Features
 	if action == BookWrite {
 		f.BookNames = append(f.BookNames, character)

@@ -534,6 +534,15 @@ To write spells in a book, preview `spellbook-copy` with `entry_id`
 item. When `wizard_book.use` is true, `<item ID>=use` makes that book the current
 spellbook. For a scroll, `entry_id` is the item's ID alone.
 
+### Casting from another space
+
+While a Warlock is linked to a companion with Gaze of Two Minds, the preview of a
+spell that can start from either space carries `origins`: `id`, `label` and
+`unavailable_reason`. The caster's own space has the ID
+`00000000-0000-0000-0000-000000000000`. To cast from the other one, preview again
+with `cast_from` set to its `id` and confirm the intent of that preview. A scene
+form made for it carries `cast_from` too; send it back with the answers.
+
 ### Questions about the scene
 
 A preview of a spell or power that depends on the scene carries `scene_form`

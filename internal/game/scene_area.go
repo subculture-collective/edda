@@ -60,10 +60,14 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 	if gravity && b.fighting() {
 		feet = alongGround(feet, b.enc)
 	}
-	// A pack never hurts its caster.
+	// A pack never hurts its caster. An area that starts at a creature leaves it out.
 	if area.FromCaster || pack {
-		known = slices.DeleteFunc(known, func(t CohortTarget) bool { return t.Kind == "self" })
-		creatures = slices.DeleteFunc(creatures, func(o SceneOption) bool { return o.ID == b.pc.ID.String() })
+		start := b.pc.ID
+		if from := b.enc.CastsFrom(); from != uuid.Nil && !pack {
+			start = from
+		}
+		known = slices.DeleteFunc(known, func(t CohortTarget) bool { return t.ID == start })
+		creatures = slices.DeleteFunc(creatures, func(o SceneOption) bool { return o.ID == start.String() })
 	}
 
 	ruling, ruled := ReadAreaRuling(b.pc.Stats, b.pc.CurrentLocationID, spell, slot)
@@ -382,6 +386,9 @@ func (b *sceneBuilder) area(spell srd521.CohortSpell, slot int) (*SceneForm, err
 // or -1. The fight's own distance comes first.
 func (b *sceneBuilder) feet(t CohortTarget) int {
 	if t.Kind == "self" {
+		if from := b.enc.CastsFrom(); from != uuid.Nil {
+			return b.enc.HomeDistance(from)
+		}
 		return 0
 	}
 	if b.fighting() {

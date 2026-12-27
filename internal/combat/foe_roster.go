@@ -154,6 +154,21 @@ func (e *Encounter) Fortitudes() []*srd521.UndeadFortitudeReceipt {
 	return e.foeFortitude
 }
 
+// NoteProtected records a creature that Gift of the Protectors kept from dropping to 0.
+func (e *Encounter) NoteProtected(id uuid.UUID) {
+	if e != nil {
+		e.protected = append(e.protected, id)
+	}
+}
+
+// Protected are the creatures it kept in this confirmation, in order.
+func (e *Encounter) Protected() []uuid.UUID {
+	if e == nil {
+		return nil
+	}
+	return e.protected
+}
+
 // UseSpent reports a limited use the actor has spent in this encounter.
 func (a EncounterActor) UseSpent(use string) bool { return slices.Contains(a.SpentUses, use) }
 

@@ -423,3 +423,78 @@ func TestWarlockWhispersGraveExactSource(t *testing.T) {
 		}
 	}
 }
+
+// #1504, #1517, #1518, #1519, #1521, #1527, #1528: an invocation casts its own spell without
+// a slot from its Warlock level on, and nothing else: not another spell, not with a slot, and
+// not without the invocation.
+func TestInvocationsThatCastWithoutASlot(t *testing.T) {
+	for _, c := range []struct {
+		invocation string
+		level      int
+		spell      string
+		choice     string
+	}{
+		{FeatureAscendantStep, 5, LevitateSpell, CohortAscendantStep},
+		{FeatureMaskOfManyFaces, 2, DisguiseSelfSpell, CohortMaskOfManyFaces},
+		{FeatureMyriadForms, 5, AlterSelfSpell, AlterSelfAquatic},
+		{FeatureMistyVisions, 2, SilentImageSpell, CohortMistyVisions},
+		{FeatureOtherworldlyLeap, 2, JumpSpell, CohortOtherworldlyLeap},
+		{FeatureDistantRealms, 9, ArcaneEyeSpell, CohortDistantRealms},
+		{FeatureWhispersGrave, 7, SpeakDeadSpell, CohortWhispersGrave},
+	} {
+		spell, ok := CohortSpellByID(c.spell)
+		if !ok {
+			t.Fatalf("no spell %s", c.spell)
+		}
+		reason := func(level int, held []string, spell CohortSpell, slot int) string {
+			g := warlockCaster(resourceBuild(t, "warlock", max(level, 1), 16), held, ChillTouchSpell)
+			b := g.fresh()
+			return WarlockAccessReason(&b, level, spell, c.choice, slot)
+		}
+		held := []string{c.invocation}
+		if got := reason(c.level, held, spell, 0); got != "" {
+			t.Errorf("%s at level %d: %s", c.invocation, c.level, got)
+		}
+		if early := resourceBuild(t, "warlock", c.level, 16).fresh(); invocationReason(&early, c.level-1, c.invocation) == "" {
+			t.Errorf("%s is learned below level %d", c.invocation, c.level)
+		}
+		if reason(c.level, []string{FeatureEldritchMind}, spell, 0) == "" {
+			t.Errorf("%s casts without the invocation", c.spell)
+		}
+		if reason(c.level, held, spell, max(1, spell.Level)) == "" {
+			t.Errorf("%s spends a slot", c.invocation)
+		}
+		other, _ := CohortSpellByID(CharmPersonSpell)
+		if reason(c.level, held, other, 0) == "" {
+			t.Errorf("%s casts Charm Person", c.invocation)
+		}
+		sheet := warlockCaster(resourceBuild(t, "warlock", c.level, 16), held, ChillTouchSpell).sheet()
+		s := spellNamed(sheet, c.spell)
+		if s == nil || len(s.SlotLevels) > 1 || !slices.ContainsFunc(s.Choices, func(o SpellChoice) bool { return strings.HasPrefix(o.ID, c.choice) && o.Slotless }) {
+			t.Errorf("%s on the sheet: %+v", c.spell, s)
+		}
+	}
+}
+
+// #1525: Repelling Blast pushes a Large or smaller creature 10 feet, with the cantrip it
+// names, which needs an attack roll.
+func TestRepellingBlastSizesAndCantrips(t *testing.T) {
+	if RepellingBlastFeet != 10 {
+		t.Fatalf("pushes %d feet", RepellingBlastFeet)
+	}
+	for size, want := range map[string]bool{"tiny": true, "small": true, "medium": true, "large": true, "huge": false, "gargantuan": false} {
+		if got, err := PushSizeAllows(size); err != nil || got != want {
+			t.Errorf("%s: %t %v", size, got, err)
+		}
+	}
+	g := warlockCaster(resourceBuild(t, "warlock", 5, 16), []string{"repelling-blast:eldritch-blast"}, EldritchBlastSpell, ChillTouchSpell, PoisonSpraySpell)
+	if sheet := g.sheet(); !HasFeature(sheet, FeatureRepelling+":"+EldritchBlastSpell) || HasFeature(sheet, FeatureRepelling+":"+ChillTouchSpell) {
+		t.Fatal("the push isn't Eldritch Blast's alone")
+	}
+	if _, _, err := ApplyWarlockChoice(&g.build, 5, "invocation/repelling-blast:eldritch-blast"); err == nil {
+		t.Fatal("the same cantrip was chosen twice")
+	}
+	if next, _, err := ApplyWarlockChoice(&g.build, 5, "invocation/repelling-blast:chill-touch"); err != nil || !slices.Contains(next.Features.Invocations, "repelling-blast:chill-touch") {
+		t.Fatalf("a second cantrip: %v", err)
+	}
+}

@@ -5,6 +5,11 @@ package handlers_test
 import (
 	"strings"
 	"testing"
+
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/engine"
+	"git.subcult.tv/subculture-collective/edda/internal/game"
+	"github.com/google/uuid"
 )
 
 // #1510: Fiendish Vigor casts False Life on the Warlock at level 1 without a
@@ -84,5 +89,36 @@ func TestIntegrationRepellingBlastPushesALargeOrSmallerCreature(t *testing.T) {
 		if distance() != at+0 || strings.Contains(e.encode(miss.Results), "Repelling") || strings.Contains(e.encode(touch.Results), "Repelling") {
 			t.Fatalf("%s: distance %d -> %d: %+v %+v", size, at, distance(), miss.Results, touch.Results)
 		}
+	}
+}
+
+// #1507: a Warlock with Eldritch Mind keeps its Hex through a bite that breaks another's
+// Concentration, because it rolls the Constitution save with Advantage.
+func TestIntegrationEldritchMindKeepsConcentration(t *testing.T) {
+	concentrates := func(f *featureTable) string {
+		if c := f.concentrationOf(); c != nil {
+			return c.Spell
+		}
+		return ""
+	}
+	bitten := func(invocations []string, save ...int) (*featureTable, *engine.TurnResult) {
+		f := newWarlockTable(t, 5, map[string]any{"invocations": invocations}, "hex")
+		f.spellWolf(5)
+		p := f.previewIntent(castIntent("hex:wisdom", 3))
+		f.roll(f.request(p, f.target))
+		if concentrates(f) != "hex" {
+			t.Fatalf("concentrating on %q", concentrates(f))
+		}
+		// The bite hits for 6 + 2; the save against DC 10 follows.
+		end := f.request(f.previewIntent(game.ActionIntent{Kind: combat.EncounterEndTurn}), uuid.Nil)
+		return f, f.roll(end, append([]int{15, 6}, save...)...)
+	}
+	f, result := bitten([]string{"eldritch-mind"}, 2, 19)
+	if concentrates(f) != "hex" || !strings.Contains(result.Narrative, "Concentration maintained after damage.") {
+		t.Fatalf("with Eldritch Mind: %q %s", concentrates(f), result.Narrative)
+	}
+	f, result = bitten([]string{"fiendish-vigor"}, 2)
+	if concentrates(f) != "" {
+		t.Fatalf("without it: %q %s", concentrates(f), result.Narrative)
 	}
 }

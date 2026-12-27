@@ -382,7 +382,10 @@ Warlock's confirmed actions reduces an enemy (a creature of the encounter that
 is not an ally) to 0 Hit Points, the Warlock gains Temporary Hit Points equal to
 its Charisma modifier plus its Warlock level, at least 1, through the shared
 keep-or-replace rule: pools never add together. A blow that ends the encounter
-still counts; an ally's or a summoned creature's blow does not. The turn receipt lists it under `dark_ones_blessing`.
+still counts. An enemy that somebody else drops, such as a companion, a familiar or a
+summoned creature, counts when it is within 10 feet of the Warlock. One confirmed action
+grants the pool once, however many enemies drop. The turn receipt lists it under
+`dark_ones_blessing`.
 
 ## Fiend Patron: Dark One's Own Luck (#1499)
 
@@ -415,7 +418,10 @@ Fiend; a Fiend takes none but is still transported. It has the Incapacitated
 condition until the end of the Warlock's next turn and is away until then: no
 weapon attack, Unarmed Strike or spell can target it, and its turn passes. At the end
 of the Warlock's next turn the condition ends and it returns to the space it
-left. A creature immune to Incapacitated is still away until then. On a
+left. Edda tracks how far each creature is from the player and who stands beside whom, not
+squares, and nobody ends a move less than 5 feet from the player. So the space it left is
+never taken, and it is always the nearest one. The attack roll that hurls it is made in a
+fight, so there is no Hurl Through Hell outside one. A creature immune to Incapacitated is still away until then. On a
 success nothing happens. The attack receipt records the save, the restoring
 slot, the damage and the condition under `hurl_through_hell`.
 
@@ -448,47 +454,40 @@ Rituals are the saved `pact-of-the-tome:` entry.
   neither a Spellcasting Focus nor does it prepare anything, and the sheet says so,
   until another is conjured as a rest finishes. A revived Warlock is the same.
 - **Gift of the Protectors, the page (#1544)**, from Warlock level 9, needs the
-  Pact of the Tome. The `warlock-book` action writes a name on the page
-  (`write/<character>`) or erases one (`erase/<character>`). The page holds the
-  Charisma modifier in names, at least one (3 at Charisma 16): a name is written
-  once, a full page takes no more and an absent name can't be erased. A name is
-  a character of the Warlock's owner in the campaign, the Warlock itself included.
-  The fixture gives the Warlock's permission to its owner's characters and
-  doesn't spend the writing creature's action; erasing is a Magic action. Both
-  are played outside an encounter only.
-- **Gift of the Protectors, the rescue (#1545).** When a named character is
+  Pact of the Tome. The page holds the Charisma modifier in names, at least one (3 at
+  Charisma 16). A name is written once, and a full page takes no more.
+  - Your list of class actions offers to let someone write on the page while there is room,
+    and to erase each name that is on it: in the web client's action menu and with `/feature`
+    in the terminal.
+  - Whoever writes is the target. You, your other characters and each creature within 5 feet
+    of you can. The storyteller's question about who is here says who is that close and who is
+    willing. A creature that has no language, or only understands one, can't write its name.
+  - Writing is the creature's own action and erasing is your Magic action, both outside a
+    fight. You can erase a name when its owner is far away or dead.
+  - Through the API, the `warlock-book` action takes the entry `write` with a target,
+    `write/<character>` for you or a character you own, or `erase/<id>`.
+- **Gift of the Protectors, the rescue (#1545).** When a named character or creature is
   reduced to 0 Hit Points but not killed outright, it drops to 1 Hit Point
-  instead and isn't Unconscious. It is replaced where Edda applies damage to a
-  character, beside Death Ward and Relentless Rage, in the same transaction as
-  the use: the first named character to drop uses it, and no creature benefits
+  instead and isn't Unconscious. The use is spent in the same transaction: the first named
+  creature to drop uses it, and no creature benefits
   again until the Warlock finishes a Long Rest (`gift-of-the-protectors`, back on
-  a Long Rest, not a Short Rest). Temporary Hit Points take the damage first, a
-  creature that isn't named gets nothing, and death by massive damage isn't a
-  drop. The 0 HP receipt's event is `gift-of-the-protectors`.
+  a Long Rest, not a Short Rest). Temporary Hit Points take the damage first, and a
+  creature that isn't named gets nothing.
+  - A companion is killed outright, as a character is, when the damage that is left over
+    reaches its Hit Point maximum. Power Word Kill, a Hit Point maximum of 0 and the sixth
+    Exhaustion level are deaths too, not drops.
+  - Damage is the only thing in Edda that drops anyone to 0 Hit Points without killing it
+    outright, so the page is checked where damage is applied: for a character beside Death
+    Ward and Relentless Rage, and for a creature beside Undead Fortitude.
+  - For a character the 0 HP receipt's event is `gift-of-the-protectors`; for a creature the
+    turn receipt lists it under `protected`.
 
 ## Not covered
 
-- Eldritch Blast against an object, and the invocations that change its
-  range or push its target.
-- Gaze of Two Minds (#1540, #1541): the invocation is refused. Edda has no
-  perception through another creature's senses, no planes of existence and
-  no shared map to measure a spell's origin from a linked creature, so a
-  connection would be a rules-only record that nothing reads.
-- Gift of the Protectors for a named creature that isn't a character (a monster
-  or a familiar), writing a name as the named creature's own action, and the
-  rescue when a character is brought to 0 Hit Points by an effect other than
-  damage.
-- Devil's Sight (#1505) and the invocations
-  not listed above.
 - Eldritch Smite on an attack outside the Warlock's own turn, such as an
   Opportunity Attack, and as a choice made after the hit is known: the
   option is part of the attack entry, and a miss expends nothing.
-- Dark One's Blessing when someone else reduces an enemy within 10 feet of the
-  Warlock; Contact Patron; Fiend Spells; the other invocations and Fiend
-  Patron features.
-- Hurl Through Hell outside an encounter, and the return to the nearest
-  unoccupied space: an encounter declares only each creature's distance from
-  the Warlock, so no one can occupy the space the target left.
+- Hurl Through Hell has no control of its own in the web client.
 - Casting in the multiclass fixture: Pact Magic with Spellcasting is a rule only.
 
 ## Verification
@@ -537,6 +536,10 @@ Rituals are the saved `pact-of-the-tome:` entry.
   Gift of the Depths' Swim Speed and once-per-Long-Rest cast, the Book of
   Shadows conjured as a rest finishes and lost at death, the page's names and
   Gift of the Protectors' rescue, each under rollback, races and replays.
+- `internal/handlers/warlock_allies_integration_test.go` (PostgreSQL): companions on the page,
+  a companion that the page saves, damage that kills it outright, and Dark One's Blessing from
+  a companion's blow.
+- `internal/handlers/gaze_cast_integration_test.go` (PostgreSQL): Gaze of Two Minds.
 - `tui/character/class_features_test.go`.
 
 ## Source

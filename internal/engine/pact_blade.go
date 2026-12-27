@@ -278,8 +278,8 @@ func confirmBardChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 
 // resolveWarlockBook writes a name on the page of the locked Warlock's Book of
 // Shadows or erases one. The locked row, not the preview's sheet, decides the
-// page, and the named character must still be one of the owner's.
-func resolveWarlockBook(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, entry string) (*srd521.BookPageReceipt, error) {
+// page. writer is the offered target of an entry that names nobody.
+func resolveWarlockBook(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, entry string, writer uuid.UUID) (*srd521.BookPageReceipt, error) {
 	var stats []byte
 	if err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, db.ToPgUUID(pc.ID), db.ToPgUUID(campaignID)).Scan(&stats); err != nil {
 		return nil, err
@@ -294,15 +294,27 @@ func resolveWarlockBook(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	if err != nil {
 		return nil, ErrActionRefresh
 	}
-	_, character, _ := srd521.ParseBookEntry(entry)
-	if name, err := game.BookCharacter(ctx, tx, campaignID, pc, character); err != nil {
+	action, character, _ := srd521.ParseBookEntry(entry)
+	if character == "" {
+		character = writer.String()
+		entry = action + "/" + character
+	} else if action == srd521.BookWrite {
+		if name, err := game.BookCharacter(ctx, tx, campaignID, pc, character); err != nil {
+			return nil, err
+		} else if name == "" {
+			return nil, ErrActionRefresh
+		}
+	}
+	written, err := game.BookNames(ctx, tx, campaignID, []string{character})
+	if err != nil {
 		return nil, err
-	} else if name == "" {
-		return nil, ErrActionRefresh
 	}
 	receipt, err := srd521.ApplyBookPage(&envelope.Build, current, entry)
 	if err != nil {
 		return nil, ErrActionRefresh
+	}
+	if receipt.Name = written[character] + "'s name"; character == pc.ID.String() {
+		receipt.Name = "your name"
 	}
 	names, err := json.Marshal(envelope.Build.Features.BookNames)
 	if err != nil {

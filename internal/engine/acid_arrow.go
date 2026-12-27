@@ -229,6 +229,17 @@ func (t *creatureDamageTarget) resist(ctx context.Context, tx pgx.Tx, campaignID
 	return damage, resisted, nil
 }
 
+// maxHP is the creature's Hit Point maximum: what the fight says, or its stat block.
+func (t *creatureDamageTarget) maxHP(encounter *combat.Encounter, id uuid.UUID) int {
+	if actor := encounterActor(encounter, id); actor != nil && actor.MaxHP > 0 {
+		return actor.MaxHP
+	}
+	if t.block != nil {
+		return max(t.hp, t.block.HP.Average)
+	}
+	return t.hp
+}
+
 func (t *creatureDamageTarget) commit(ctx context.Context, tx pgx.Tx, campaignID, creatureID uuid.UUID, damageType string, damage int, encounter *combat.Encounter) (int, int, error) {
 	if strikeOn(ctx, creatureID).landed() {
 		return 0, 0, nil
@@ -257,6 +268,18 @@ func (t *creatureDamageTarget) commit(ctx context.Context, tx pgx.Tx, campaignID
 	if knockOut == nil && t.foe.UndeadFortitude() && damage >= hp && hp > 0 {
 		if damage, err = undeadFortitude(ctx, creatureID, *t.foe, hp, damage, damageType, encounter); err != nil {
 			return 0, 0, err
+		}
+	}
+	// The page of a Warlock's Book of Shadows does the same for a creature whose name is
+	// on it, unless what is left of the damage kills it outright.
+	if knockOut == nil && damage >= hp && hp > 0 && damage-hp < t.maxHP(encounter, creatureID) {
+		saved, err := spendProtectors(ctx, tx, campaignID, creatureID)
+		if err != nil {
+			return 0, 0, err
+		}
+		if saved {
+			damage = hp - 1
+			encounter.NoteProtected(creatureID)
 		}
 	}
 	before := hp

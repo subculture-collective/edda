@@ -24,6 +24,9 @@ type ActionIntent struct {
 	SlotLevel int       `json:"slot_level,omitempty"`
 	// ItemID is the owned item a spell is cast from, such as a Spell Scroll.
 	ItemID uuid.UUID `json:"item_id,omitzero"`
+	// CastFrom is the linked companion whose space a spell is cast from (Gaze of Two
+	// Minds). uuid.Nil is the caster's own space.
+	CastFrom uuid.UUID `json:"cast_from,omitzero"`
 	// Quantity counts a food, drink or lodging purchase.
 	Quantity int `json:"quantity,omitempty"`
 	// Coins names the exact coins of a coin action. It states no price: the
@@ -85,6 +88,9 @@ type ActionPreview struct {
 	MaxTargets int `json:"max_targets,omitempty"`
 	// SharePool is the Hit Points Preserve Life divides among Targets.
 	SharePool int `json:"share_pool,omitempty"`
+	// Origins are the spaces this spell can be cast from, when there is more than the
+	// caster's own. Naming one is Intent.CastFrom.
+	Origins []CastOrigin `json:"origins,omitempty"`
 	// Choices are the other forms of this action, each an entry to preview.
 	Choices []srd521.CreationChoice `json:"choices,omitempty"`
 	// PreyTargets are the creatures the Hunter can see, offered to Superior
