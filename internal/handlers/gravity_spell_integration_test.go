@@ -98,8 +98,7 @@ func TestIntegrationReverseGravityCatchesNewcomers(t *testing.T) {
 	// with its own second arrow, although the caster was after Bram.
 	s.featureTable.act(combat.EncounterStand, "", uuid.Nil)
 	s.trusted(func(_ pgx.Tx, e *combat.Encounter) error { return e.Aim(s.names["Bram"]) })
-	s.ends(19, 1, 1)
-	told = s.confirm(s.request(s.previewIntent(game.ActionIntent{Kind: combat.EncounterDecline}), uuid.Nil), 1).Narrative
+	told = s.ends(19, 1, 1, 1, 1, 6, 6, 6, 6, 6, 6)
 	has(t, told, "Reverse Gravity ends. New Wizard falls 60 feet and takes 36 Bludgeoning damage, landing Prone.")
 	if strings.Contains(told, "Bram falls") || s.height("me") != 0 || s.encounter().Zone != nil || s.concentrationOf() != nil {
 		t.Fatalf("%d up: %s", s.height("me"), told)

@@ -54,6 +54,10 @@ type Check struct {
 	// Against is the condition a saving throw avoids or ends, or "": several
 	// species have Advantage against one.
 	Against string
+	// Saver is the ID of the character that makes this saving throw, when a
+	// feature may answer its failure (save_window.go), and SaveAgainst what the
+	// player reads that the save is for.
+	Saver, SaveAgainst string
 	// EndsGrapple marks an ability check that ends the Grappled condition.
 	EndsGrapple bool
 	// Tool names a tool the roller uses for this ability check.
@@ -126,9 +130,11 @@ type CheckReceipt struct {
 	// Reliable Talent treated as a 10. Dice keep the rolled value.
 	ReliableTalent *ReplacedDie `json:"reliable_talent,omitempty"`
 	// Luck records the 1 a Halfling's Luck rerolled; Dice hold the new face.
-	Luck      *LuckReroll `json:"luck,omitempty"`
-	Outcome   string      `json:"outcome"`
-	SourceIDs []string    `json:"source_ids"`
+	Luck *LuckReroll `json:"luck,omitempty"`
+	// Answered records what a feature did to this failed saving throw.
+	Answered  *AnsweredSave `json:"answered,omitempty"`
+	Outcome   string        `json:"outcome"`
+	SourceIDs []string      `json:"source_ids"`
 }
 
 // CheckResolution retains a private outcome for server adjudication. JSON
@@ -447,6 +453,33 @@ func ResolveCheck(sheet *CharacterSheet, check Check, difficulty Difficulty, dic
 	if difficulty.PlayerKnown {
 		dc := difficulty.Value
 		receipt.DC = &dc
+	}
+	if check.Kind == SavingThrow && !success && check.Saver != "" {
+		facts := FailedSaveFacts{Saver: check.Saver, Ability: check.Ability, Die: die, Total: receipt.Total, Single: len(receipt.Dice) == 1, DC: receipt.DC, Against: check.SaveAgainst}
+		answered, err := answerFailedSave(facts, dice, func(c saveChange) (int, bool, error) {
+			switch {
+			case c.Succeeds:
+				success = true
+			case c.Natural == 0:
+				again := check
+				again.Saver, again.LuckUsed = "", receipt.Luck != nil
+				next, err := ResolveCheck(withSaveBonus(sheet, check.Ability, c.Bonus), again, difficulty, dice)
+				if err != nil {
+					return 0, false, err
+				}
+				receipt, success = next.receipt, next.success
+			default:
+				receipt.Total += c.Natural - die + c.Bonus
+				success = receipt.Total >= difficulty.Value
+			}
+			return receipt.Total, success, nil
+		})
+		if err != nil {
+			return nil, err
+		}
+		if receipt.Answered = answered; answered != nil {
+			receipt.SourceIDs = append(receipt.SourceIDs, answered.SourceIDs...)
+		}
 	}
 	if difficulty.OutcomeKnown {
 		receipt.Outcome = "failure"

@@ -167,6 +167,8 @@ func TestIntegrationEarthquakeBuriesTheCaster(t *testing.T) {
 		return game.ActionIntent{Kind: combat.EncounterEscape, Skill: skill}
 	}
 	s.ends()
+	// Boon of Fate makes a failed check wait.
+	s.exec(`UPDATE player_characters SET stats=replace(stats::text,$2::text,'"boon-of-fate"')::jsonb WHERE id=$1`, s.actor, `"`+srd521.FeatBoonOfTheNightSpirit+`"`)
 	s.refused(escape("acrobatics"), "Webs, grasping plants, rubble and ice are escaped with a Strength (Athletics) check.")
 	p := s.previewIntent(escape("athletics"))
 	if !strings.Contains(strings.Join(p.Options, " "), "a DC 20 Strength (Athletics) check digs you out of the rubble.") {

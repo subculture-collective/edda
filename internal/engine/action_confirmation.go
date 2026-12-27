@@ -41,18 +41,9 @@ func (actionDice) Intn(n int) int { return rand.IntN(n) }
 // WithActionDice supplies deterministic dice for mechanical fixtures.
 func WithActionDice(dice srd521.Dice) Option { return func(e *Engine) { e.actionDice = dice } }
 
-// ConfirmAction revalidates, rolls and records a check and history in one short
-// transaction, under the same campaign exclusion used by narrative turns.
-// Replays consult the receipt before revision validation and never roll again.
-func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, request PreparedAction) (*TurnResult, error) {
-	if e.turnDB == nil || request.ActionID == uuid.Nil || request.ExpectedRevision == "" {
-		return nil, ErrActionRefresh
-	}
-	release, err := e.acquireTurn(ctx, campaignID)
-	if err != nil {
-		return nil, err
-	}
-	defer release()
+// confirmAction is ConfirmAction under the campaign's turn lock. window keeps the
+// action's dice and stops it at a failed save that waits for a choice.
+func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, request PreparedAction, window *saveWindow) (*TurnResult, error) {
 	tx, err := e.turnDB.Begin(ctx)
 	if err != nil {
 		return nil, err
@@ -101,6 +92,31 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if err != nil {
 		return nil, err
 	}
+	// A choice on a failed save goes on with the action the save held.
+	waiting, err := srd521.DecodeHeldSave(pc.Stats)
+	if err != nil {
+		return nil, err
+	}
+	if waiting != nil && request.Intent.Kind == srd521.FailedSaveChoice {
+		choice, err := game.PrepareStoredAction(ctx, tx, campaign, pc, request.Intent, true)
+		if err != nil {
+			return nil, err
+		}
+		if !choice.Preview.Available || choice.Preview.ExpectedRevision != request.ExpectedRevision {
+			return nil, ErrActionRefresh
+		}
+		if err := window.resume(waiting, request); err != nil {
+			return nil, err
+		}
+		window.request.ActionID, request = request.ActionID, window.request
+		request.ActionID = window.request.ActionID
+		if err := guarded(ctx, tx, `UPDATE player_characters SET stats=stats-'`+srd521.HeldSaveKey+`' WHERE id=$1 AND campaign_id=$2`, pc.ID, campaignID); err != nil {
+			return nil, err
+		}
+		if campaign, pc, err = game.ReadActionSnapshot(ctx, tx, campaignID, request.Intent.ActorID, uuid.Nil, true); err != nil {
+			return nil, err
+		}
+	}
 	if request.Intent.ItemID != uuid.Nil {
 		pc.Stats = srd521.WithItemCaster(pc.Stats)
 	}
@@ -131,7 +147,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	moving := request.Intent.Kind == combat.EncounterMove || request.Intent.Kind == combat.EncounterJump || request.Intent.Kind == combat.EncounterApproach || request.Intent.Kind == combat.EncounterRetreat
 	terrainStep := moving && request.Intent.Kind != combat.EncounterJump && prepared.Encounter != nil && prepared.Encounter.Difficult(pc.ID)
 	wasProne := moving && prepared.Encounter != nil && prepared.Encounter.Active().IsProne()
-	if !preview.Available || preview.ExpectedRevision != request.ExpectedRevision {
+	if !preview.Available || (!window.resumed && preview.ExpectedRevision != request.ExpectedRevision) {
 		return nil, ErrActionRefresh
 	}
 	// Superior Hunter's Prey can follow a spell that damages the marked
@@ -238,7 +254,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	} else if request.Intent.Kind == combat.EncounterEndPalm {
 		// Only a detonation names a target: the creature under the vibrations.
 		detonate := request.Intent.EntryID == srd521.PalmDetonateEntry || request.Intent.EntryID == srd521.PalmDetonateAttackEntry
-		if detonate != (request.TargetID != uuid.Nil) || detonate && preparedTarget(prepared, request.TargetID) == nil {
+		if detonate != (request.TargetID != uuid.Nil) || detonate && prepared.Palm == nil && preparedTarget(prepared, request.TargetID) == nil {
 			return nil, ErrActionRefresh
 		}
 	} else if request.Intent.Kind == combat.EncounterGiantBoon {
@@ -297,7 +313,8 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if dice == nil {
 		dice = actionDice{}
 	}
-	luck := &luckDice{Dice: dice, self: pc.Name}
+	window.dice, window.ctx, window.tx, window.campaign, window.actor = dice, ctx, tx, campaignID, pc.ID
+	luck := &luckDice{Dice: window, self: pc.Name}
 	dice = luck
 	// Damage to a Zombie rolls its Undead Fortitude save with these dice.
 	ctx = withFortitudeDice(ctx, dice)
@@ -320,6 +337,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	tool := "srd_check"
 	narrative := ""
 	encounter := prepared.Encounter
+	window.fight = func() *combat.Encounter { return encounter }
 	passageCost := 0
 	// freedInstance is the restraint Freedom of Movement's escape just left.
 	var freedInstance *srd521.ConditionInstance
@@ -3455,6 +3473,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		payload["luck"] = luck.rerolls
 		narrative += luck.note()
 	}
+	if len(window.done) > 0 {
+		payload["answered_saves"] = window.done
+		narrative += window.notes()
+	}
 	encoded, err := json.Marshal(payload)
 	if err != nil {
 		return nil, err
@@ -3643,6 +3665,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err := game.OpenTacticalMindWindow(ctx, tx, currentCampaign, currentPC, request.ActionID, fixtureResolution, game.EasyAthleticsDC); err != nil {
 			return nil, err
 		}
+	}
+	if window.waits != nil {
+		return nil, errSaveWaits
+	}
+	if err := window.keepSpent(); err != nil {
+		return nil, err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, err

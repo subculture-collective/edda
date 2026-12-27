@@ -43,7 +43,7 @@ func TestIntegrationRingOfEvasion(t *testing.T) {
 	}
 	// 2d6 (6, 3), d20 2: the save fails and waits.
 	waiting := receiptAs[srd521.SaveDamageReceipt](t, f.roll(f.request(declare("s1", "dexterity"), uuid.Nil), 6, 3, 2))
-	if !slices.Equal(waiting.Waiting, []string{srd521.FailedSaveRing, srd521.FailedSaveAccept}) || f.hp() != hp || f.sheet().FailedSave.Ring != "Ring of Evasion" {
+	if !slices.Equal(waiting.Waiting, []string{srd521.FailedSaveRing, srd521.FailedSaveAccept}) || f.hp() != hp || !strings.Contains(encodeJSON(t, f.sheet().FailedSave.Choices), "Ring of Evasion") {
 		t.Fatalf("waiting: %+v", waiting)
 	}
 	before := campaignSnapshot(t, f.campaign)

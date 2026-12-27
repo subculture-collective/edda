@@ -44,12 +44,12 @@ type RelentlessRageReceipt struct {
 // Barbarian that dropped to 0 HP without dying outright. uses counts earlier
 // saves since the last rest. A success sets HP to twice the Barbarian level.
 // Edda always makes the save: failing it leaves the drop to 0 HP unchanged.
-func ResolveRelentlessRage(sheet *CharacterSheet, uses int, conditions Conditions, dice Dice) (*RelentlessRageReceipt, error) {
+func ResolveRelentlessRage(sheet *CharacterSheet, uses int, conditions Conditions, saver string, dice Dice) (*RelentlessRageReceipt, error) {
 	if !HasFeature(sheet, FeatureRelentlessRage) || uses < 0 {
 		return nil, fmt.Errorf("Relentless Rage needs a Barbarian of level 11")
 	}
 	dc := RelentlessRageDC(uses)
-	resolution, err := ResolveCheck(sheet, Check{Kind: SavingThrow, Ability: "constitution", Conditions: &conditions, Raging: true}, Difficulty{Value: dc, PlayerKnown: true, OutcomeKnown: true}, dice)
+	resolution, err := ResolveCheck(sheet, Check{Kind: SavingThrow, Ability: "constitution", Conditions: &conditions, Raging: true, Saver: saver, SaveAgainst: "dropping to 0 Hit Points"}, Difficulty{Value: dc, PlayerKnown: true, OutcomeKnown: true}, dice)
 	if err != nil {
 		return nil, err
 	}

@@ -34,11 +34,11 @@ func redoTable(t *testing.T, feet int, foes map[string]string) sceneTable {
 }
 
 // freshens gives the caster 60 Hit Points and a level 9 slot, and ends the stress of an
-// earlier Wish. Their Boon of Fate would answer every hit, so it is spent.
+// earlier Wish.
 func (s sceneTable) freshens() {
 	s.t.Helper()
 	s.refill()
-	s.exec(`UPDATE player_characters SET hp=60,stats=jsonb_set(stats-$2::text,'{srd521,features,fate_spent}','true') WHERE id=$1`, s.actor, srd521.WishStressKey)
+	s.exec(`UPDATE player_characters SET hp=60,stats=stats-$2::text WHERE id=$1`, s.actor, srd521.WishStressKey)
 	s.trusted(func(_ pgx.Tx, e *combat.Encounter) error { e.SetHP(s.actor, 60); return nil })
 }
 

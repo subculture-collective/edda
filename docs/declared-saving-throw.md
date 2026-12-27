@@ -45,9 +45,8 @@ the declaration, applies [Evasion and then Resistance](damage-resistance.md),
 saves HP, makes a caster's Concentration save, applies what dropping to 0 HP
 does, and records the `srd_save_damage` receipt and the session log. A retry
 with the same action ID returns the saved receipt without rolling. A failure
-with a known DC, for a character with Indomitable or a held Bardic Inspiration
-die, applies no damage yet: it opens the [failed save
-window](failed-save-window.md).
+with a known DC, for a character with a feature that can still change it,
+applies no damage yet: it opens the [failed save window](failed-save-window.md).
 
 ## Controls
 

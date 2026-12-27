@@ -35,9 +35,6 @@ const (
 	// RedirectEntry is the entry of a combat-deflect intent that also redirects
 	// the hit if Deflect Attacks reduces it to 0.
 	RedirectEntry = "redirect"
-	// SurvivorEntry is the suffix of a declared saving throw's entry that makes
-	// the standing instruction to reroll it with Disciplined Survivor.
-	SurvivorEntry = ":survivor"
 
 	flurryLevel     = 2
 	metabolismLevel = 2
@@ -138,6 +135,11 @@ func PalmReason(sheet *CharacterSheet, now int) string {
 	}
 	return ""
 }
+
+// PalmKey is what a creature under a Quivering Palm saves with, on the creature
+// itself: the Monk may set the vibrations off long after the fight that told
+// Edda. It never leaves the server.
+const PalmKey = "srd521_palm_save"
 
 // QuiveringPalm is the one creature the Open Hand Monk's vibrations are in,
 // until the campaign second ExpiresAt.
@@ -309,21 +311,15 @@ type SurvivorReroll struct {
 }
 
 // SurvivorReason names why the Monk can't choose Disciplined Survivor for a
-// saving throw whose DC the player knows or not, or "".
-func SurvivorReason(sheet *CharacterSheet, dcKnown bool) string {
-	switch reason := featureReason(sheet, FeatureDisciplinedSurvivor, "Disciplined Survivor", survivorLevel, SurvivorFocus); {
-	case reason != "":
-		return reason
-	case !dcKnown:
-		return "Disciplined Survivor needs a saving throw whose result you can see: this DC is hidden."
-	}
-	return ""
+// failed saving throw, or "".
+func SurvivorReason(sheet *CharacterSheet) string {
+	return featureReason(sheet, FeatureDisciplinedSurvivor, "Disciplined Survivor", survivorLevel, SurvivorFocus)
 }
 
 // rerollSurvivor rolls the failed save again with no change to its modifier.
 // The new roll stands, even if it is worse.
 func rerollSurvivor(sheet *CharacterSheet, effect SaveDamage, conditions Conditions, luckUsed bool, dice Dice) (*SurvivorReroll, *CheckReceipt, bool, error) {
-	if reason := SurvivorReason(sheet, effect.DCKnown); reason != "" {
+	if reason := SurvivorReason(sheet); reason != "" {
 		return nil, nil, false, fmt.Errorf("%s", reason)
 	}
 	resolution, err := ResolveCheck(sheet, Check{Kind: SavingThrow, Ability: effect.Ability, Bless: effect.Bless, Conditions: &conditions, LuckUsed: luckUsed}, Difficulty{Value: effect.DC, PlayerKnown: effect.DCKnown, OutcomeKnown: true}, dice)

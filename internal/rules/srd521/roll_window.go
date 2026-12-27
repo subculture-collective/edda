@@ -97,7 +97,7 @@ func RollOptions(sheet *CharacterSheet, roll FailedRoll, f RollFacts) []string {
 	if adds && FateReason(sheet) == "" {
 		options = append(options, RollFate)
 	}
-	if StrokeOfLuckReason(sheet, true) == "" {
+	if StrokeOfLuckReason(sheet) == "" {
 		options = append(options, RollLuck)
 	}
 	if f.Heroic && roll.Single {

@@ -69,7 +69,7 @@ func rogueCapabilities(level int, add func(minLevel int, id, label, source strin
 	add(ReliableTalentLevel, FeatureReliableTalent, "Reliable Talent (a proficient skill or tool check's d20 of 9 or lower counts as 10)", reliableTalentSource)
 	add(SlipperyMindLevel, FeatureSlipperyMind, "Slippery Mind (Wisdom and Charisma saving throw proficiency)", slipperyMindSource)
 	add(ElusiveLevel, FeatureElusive, "Elusive (no attack roll against you has Advantage)", ElusiveSource)
-	add(StrokeOfLuckLevel, FeatureStrokeOfLuck, "Stroke of Luck (a failed declared saving throw's d20 counts as 20)", strokeOfLuckSource)
+	add(StrokeOfLuckLevel, FeatureStrokeOfLuck, "Stroke of Luck (a failed D20 Test's d20 counts as 20)", strokeOfLuckSource)
 }
 
 // IsRogueFixture reports a sheet projected from a Rogue.
@@ -249,21 +249,15 @@ func reliableTalentApplies(sheet *CharacterSheet, check Check, modifier Value) b
 	return check.Kind == AbilityCheck && (check.Skill != "" || check.trainedTool) && HasFeature(sheet, FeatureReliableTalent) && (hasTerm(modifier, prefix+"character/skill-proficiencies") || hasTerm(modifier, prefix+"character/expertise") || hasTerm(modifier, prefix+"character/tool-proficiency"))
 }
 
-// StrokeOfLuckEntry is the suffix of a declared saving throw's entry that
-// makes the standing instruction "if this save fails, its d20 counts as 20".
-const StrokeOfLuckEntry = ":stroke-of-luck"
-
 // StrokeOfLuckReason names why the Rogue can't choose Stroke of Luck for a
-// saving throw whose DC the player knows or not, or "".
-func StrokeOfLuckReason(sheet *CharacterSheet, dcKnown bool) string {
+// failed D20 Test, or "".
+func StrokeOfLuckReason(sheet *CharacterSheet) string {
 	current, _ := resourceUses(sheet, FeatureStrokeOfLuck)
 	switch {
 	case !HasFeature(sheet, FeatureStrokeOfLuck):
 		return "Stroke of Luck requires a Rogue of level 20."
 	case current < 1:
 		return "Stroke of Luck is spent until you finish a Short or Long Rest."
-	case !dcKnown:
-		return "Stroke of Luck needs a saving throw whose result you can see: this DC is hidden."
 	}
 	return ""
 }
@@ -279,18 +273,24 @@ type StrokeOfLuck struct {
 // modifiers again. A 20 on a saving throw is not a Critical Hit or an
 // automatic success: the total still meets the DC or not.
 func strokeOfLuck(check *CheckReceipt, dc int) (*CheckReceipt, bool) {
+	return replaceDie(check, 20, dc, strokeOfLuckSource)
+}
+
+// replaceDie gives a failed save's kept d20 another number and adds the same
+// modifiers again.
+func replaceDie(check *CheckReceipt, die, dc int, source string) (*CheckReceipt, bool) {
 	next := *check
 	next.Dice = slices.Clone(check.Dice)
 	for i := range next.Dice {
 		if next.Dice[i].Kept {
-			next.Total += 20 - next.Dice[i].Value
-			next.Dice[i].Value = 20
+			next.Total += die - next.Dice[i].Value
+			next.Dice[i].Value = die
 		}
 	}
 	next.Outcome = "failure"
 	if next.Total >= dc {
 		next.Outcome = "success"
 	}
-	next.SourceIDs = append(slices.Clone(check.SourceIDs), strokeOfLuckSource)
+	next.SourceIDs = append(slices.Clone(check.SourceIDs), source)
 	return &next, next.Total >= dc
 }

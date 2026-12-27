@@ -92,6 +92,10 @@ func (e *Engine) gatherSRDStory(ctx context.Context, tc *TurnContext, state *gam
 	if held != "" {
 		return PlayerCannotActError{Reason: held}
 	}
+	// So does a failed saving throw that waits for the player's choice.
+	if held = game.FailedSaveWaits(state.Player.Stats); held != "" {
+		return PlayerCannotActError{Reason: held}
+	}
 	// A character that is dead, at 0 HP or Unconscious cannot act, so no
 	// free-text turn reaches the model.
 	encounter, err := game.ReadEncounter(ctx, e.baseDB, tc.CampaignID)

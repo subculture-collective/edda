@@ -87,6 +87,14 @@ func startPalm(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.P
 	if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,monk,quivering_palm}',$3::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, db.ToPgUUID(pc.ID), db.ToPgUUID(campaignID), encoded); err != nil {
 		return nil, "", err
 	}
+	// What the creature saves with stays known when the fight is over.
+	save := map[string]any{}
+	if constitution, err := target.ConstitutionSave(); err == nil {
+		save[srd521.PalmKey] = constitution
+	}
+	if _, err := tx.Exec(ctx, `UPDATE npcs SET properties=(COALESCE(properties,'{}'::jsonb)-'`+srd521.PalmKey+`')||$3,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, target.ID, campaignID, save); err != nil {
+		return nil, "", err
+	}
 	r := &srd521.PalmReceipt{Target: target.Name, StartedAt: now, ExpiresAt: palm.ExpiresAt, Days: days, FocusBefore: before, SourceIDs: []string{"srd-5.2.1:character/feature/monk/warrior-of-the-open-hand/quivering-palm"}}
 	return r, fmt.Sprintf(" Quivering Palm (4 Focus Points): imperceptible vibrations start in %s and last %d days. You can end them harmlessly with no action.", target.Name, days), nil
 }
@@ -184,75 +192,82 @@ func endPalm(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.Pla
 	if !palm.Live(now) || !srd521.HasFeature(sheet, srd521.FeatureQuiveringPalm) {
 		return nil, ErrActionRefresh
 	}
-	tag, err := tx.Exec(ctx, `UPDATE player_characters SET stats=stats #- '{srd521,monk,quivering_palm}',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND stats#>>'{srd521,monk,quivering_palm,target_id}'=$3`, db.ToPgUUID(pc.ID), db.ToPgUUID(campaignID), palm.TargetID)
-	if err != nil {
+	if err := stillPalm(ctx, tx, campaignID, pc.ID, palm); err != nil {
 		return nil, err
-	}
-	if tag.RowsAffected() != 1 {
-		return nil, ErrActionRefresh
 	}
 	return &srd521.PalmReceipt{Target: palm.Target, StartedAt: palm.StartedAt, ExpiresAt: palm.ExpiresAt, Ended: true, SourceIDs: []string{"srd-5.2.1:character/feature/monk/warrior-of-the-open-hand/quivering-palm"}}, nil
 }
 
+// stillPalm ends the vibrations once: the write commits only while they are
+// still in this creature.
+func stillPalm(ctx context.Context, tx pgx.Tx, campaignID, monk uuid.UUID, palm *srd521.QuiveringPalm) error {
+	if err := guarded(ctx, tx, `UPDATE player_characters SET stats=stats #- '{srd521,monk,quivering_palm}',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND stats#>>'{srd521,monk,quivering_palm,target_id}'=$3`, monk, campaignID, palm.TargetID); err != nil {
+		return err
+	}
+	_, err := tx.Exec(ctx, `UPDATE npcs SET properties=properties-'`+srd521.PalmKey+`',updated_at=clock_timestamp() WHERE id::text=$1 AND campaign_id=$2 AND properties ? '`+srd521.PalmKey+`'`, palm.TargetID, campaignID)
+	return err
+}
+
 // detonatePalm ends the vibrations in the creature under Quivering Palm with
-// the action or a forgone attack (the caller has spent it). The creature makes
+// the action or a forgone attack (the caller has spent it), in the Monk's fight or
+// wherever else the creature is on the same plane. The creature makes
 // a Constitution saving throw against the Focus save DC and takes 10d12 Force
 // damage, or half on a success. The vibrations end either way, once.
 func detonatePalm(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, prepared *game.StoredAction, request PreparedAction, encounter *combat.Encounter, dice srd521.Dice) (*srd521.PalmReceipt, string, error) {
 	palm := sheet.QuiveringPalm
 	entry := request.Intent.EntryID
-	if (entry != srd521.PalmDetonateEntry && entry != srd521.PalmDetonateAttackEntry) || srd521.PalmDetonateReason(sheet, prepared.Clock) != "" || encounter == nil || encounter.Status != "active" {
+	if (entry != srd521.PalmDetonateEntry && entry != srd521.PalmDetonateAttackEntry) || srd521.PalmDetonateReason(sheet, prepared.Clock) != "" {
 		return nil, "", ErrActionRefresh
 	}
-	target := preparedTarget(prepared, request.TargetID)
-	if target == nil || target.ID.String() != palm.TargetID {
-		return nil, "", ErrActionRefresh
-	}
-	var foe *combat.EncounterActor
-	for i := range encounter.Actors {
-		if encounter.Actors[i].ID == target.ID {
-			foe = &encounter.Actors[i]
+	creature := prepared.Palm
+	if creature == nil {
+		target, foe := preparedTarget(prepared, request.TargetID), encounterActor(encounter, request.TargetID)
+		if target == nil || foe == nil {
+			return nil, "", ErrActionRefresh
 		}
+		modifier, err := target.ConstitutionSave()
+		if err != nil {
+			return nil, "", ErrActionRefresh
+		}
+		creature = &game.PalmCreature{ID: target.ID, Name: target.Name, Constitution: modifier, Conditions: foe.SaveConditions()}
 	}
-	modifier, err := target.ConstitutionSave()
-	if foe == nil || err != nil {
+	if creature.ID != request.TargetID || creature.ID.String() != palm.TargetID {
 		return nil, "", ErrActionRefresh
 	}
-	// The vibrations end once: the write commits only while they are still
-	// in this creature.
-	tag, err := tx.Exec(ctx, `UPDATE player_characters SET stats=stats #- '{srd521,monk,quivering_palm}',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND stats#>>'{srd521,monk,quivering_palm,target_id}'=$3`, db.ToPgUUID(pc.ID), db.ToPgUUID(campaignID), palm.TargetID)
+	if err := stillPalm(ctx, tx, campaignID, pc.ID, palm); err != nil {
+		return nil, "", err
+	}
+	bless, err := rollBlessCast(ctx, tx, campaignID, creature.ID, encounter)
 	if err != nil {
 		return nil, "", err
 	}
-	if tag.RowsAffected() != 1 {
-		return nil, "", ErrActionRefresh
-	}
-	bless, err := rollBlessCast(ctx, tx, campaignID, target.ID, encounter)
+	d, err := srd521.ResolvePalmDetonation(sheet, creature.Constitution, creature.Conditions, bless, dice)
 	if err != nil {
 		return nil, "", err
 	}
-	d, err := srd521.ResolvePalmDetonation(sheet, modifier, foe.SaveConditions(), bless, dice)
-	if err != nil {
-		return nil, "", err
-	}
-	hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, target.ID, srd521.DamagePart{Type: "force", Amount: d.Damage}, encounter)
+	hp, taken, resisted, err := damageCreature(ctx, tx, campaignID, creature.ID, srd521.DamagePart{Type: "force", Amount: d.Damage}, encounter)
 	if err != nil {
 		return nil, "", err
 	}
 	d.Taken, d.Resistance = taken, resisted
-	encounter.SetHP(target.ID, hp)
+	if prepared.Palm == nil {
+		encounter.SetHP(creature.ID, hp)
+	}
 	via := map[string]string{srd521.PalmDetonateEntry: "your action", srd521.PalmDetonateAttackEntry: "a forgone attack"}[entry]
 	outcome := "fails"
 	if d.Half {
 		outcome = "succeeds"
 	}
-	text := fmt.Sprintf("You end the vibrations in %s with %s. It makes a Constitution saving throw against DC %d and %s: %d Force damage rolled (%s)", target.Name, via, d.DC, outcome, d.Rolled, joinFaces(d.Dice))
+	text := fmt.Sprintf("You end the vibrations in %s with %s. It makes a Constitution saving throw against DC %d and %s: %d Force damage rolled (%s)", creature.Name, via, d.DC, outcome, d.Rolled, joinFaces(d.Dice))
 	if d.Half {
 		text += fmt.Sprintf(", half of it, %d, dealt.", d.Damage)
 	} else {
 		text += fmt.Sprintf(", all %d dealt.", d.Damage)
 	}
 	text += srd521.ResistanceNote(resisted)
+	if hp == 0 && prepared.Palm != nil {
+		text += fmt.Sprintf(" %s drops to 0 Hit Points.", creature.Name)
+	}
 	r := &srd521.PalmReceipt{Target: palm.Target, StartedAt: palm.StartedAt, ExpiresAt: palm.ExpiresAt, Detonation: d, Via: entry, SourceIDs: []string{"srd-5.2.1:character/feature/monk/warrior-of-the-open-hand/quivering-palm"}}
 	return r, text, nil
 }

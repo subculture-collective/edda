@@ -15,6 +15,7 @@ export function SaveDamageReceipt({ receipt }: { readonly receipt: Receipt }) {
     <p className="capitalize text-jade">{receipt.ability} saving throw{receipt.dc !== undefined && ` · DC ${receipt.dc}`}: {receipt.outcome}</p>
     {receipt.check ? <CheckReceipt receipt={receipt.check} /> : <p>{receipt.auto_fail}: the save fails without a roll.</p>}
     {receipt.indomitable && <p>Indomitable: the failed save (total {receipt.indomitable.original.total}) was rerolled with +{receipt.indomitable.bonus}; the new roll above stands. Uses {receipt.indomitable.uses_before} → {receipt.indomitable.uses_after}.</p>}
+    {receipt.heroic && <p>Heroic Inspiration: the d20 of the failed save (total {receipt.heroic.original.total}) was rerolled as {receipt.heroic.new_d20}; the total above stands.</p>}
     {receipt.stroke_of_luck && <p>Stroke of Luck: the failed save (total {receipt.stroke_of_luck.original.total}) counts its d20 as 20; the total above stands.</p>}
     {receipt.bardic_inspiration && <p>Bardic Inspiration: the d{receipt.bardic_inspiration.die} rolled {receipt.bardic_inspiration.roll} and is expended; the failed save (total {receipt.bardic_inspiration.original}) became {receipt.bardic_inspiration.total}.</p>}
     {receipt.ring && <p>Reaction: the {receipt.ring.item} turned the failed save into a success. Charges {receipt.ring.before} → {receipt.ring.after}.</p>}

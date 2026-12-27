@@ -161,8 +161,7 @@ func ResolveSelfRestoration(sheet *CharacterSheet, before Conditions, condition 
 // ForgoingFoodAndDrinkCausesExhaustion reports whether going without food and
 // drink gives the character Exhaustion. A Monk with Self-Restoration is exempt.
 // The exemption neither removes Exhaustion the character has nor stops any
-// other cause of it. Edda models no hunger or thirst, so nothing calls this
-// yet; it is the rule a future consumer must ask.
+// other cause of it.
 func ForgoingFoodAndDrinkCausesExhaustion(sheet *CharacterSheet) bool {
 	return !HasFeature(sheet, FeatureSelfRestoration)
 }

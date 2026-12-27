@@ -333,36 +333,39 @@ func TestRogueEvasionAndReliableTalent(t *testing.T) {
 	}
 }
 
+// Stroke of Luck turns the d20 of a known failed save into a 20.
 func TestStrokeOfLuck(t *testing.T) {
-	effect := SaveDamage{Ability: "wisdom", DC: 20, DCKnown: true, DamageType: "psychic", DiceCount: 1, DieSides: 6, StrokeOfLuck: true}
+	effect := SaveDamage{Ability: "wisdom", DC: 20, DCKnown: true, DamageType: "psychic", DiceCount: 1, DieSides: 6}
 	sheet := rogueBuild(t, 20).sheet()
 	// Wisdom +1 and Slippery Mind +6: a failed d20 2 becomes 20, total 27.
-	faces := zeroFaces{4, 2}
-	r, err := ResolveSaveDamage(sheet, effect, &faces)
+	_, w := failedSave(t, sheet, effect, nil, 4, 2)
+	if w == nil {
+		t.Fatal("no choice")
+	}
+	r, err := ResolveFailedSave(sheet, *w, FailedSaveLuck, Conditions{}, "", SaveFacts{}, nil)
 	if err != nil || r.StrokeOfLuck == nil || r.StrokeOfLuck.Original.Total != 9 || r.Check.Total != 27 || r.Outcome != "success" || r.SaveDamage != 2 || r.Check.Dice[0].Value != 20 {
 		t.Fatalf("%v %+v %+v", err, r, r.Check)
 	}
 	// A 20 is no automatic success: DC 30 still fails.
 	effect.DC = 30
-	faces = zeroFaces{4, 2}
-	if r, err := ResolveSaveDamage(sheet, effect, &faces); err != nil || r.Outcome != "failure" || r.Check.Total != 27 {
+	if _, w = failedSave(t, sheet, effect, nil, 4, 2); w == nil {
+		t.Fatal("no choice at DC 30")
+	}
+	if r, err = ResolveFailedSave(sheet, *w, FailedSaveLuck, Conditions{}, "", SaveFacts{}, nil); err != nil || r.Outcome != "failure" || r.Check.Total != 27 {
 		t.Fatalf("%v %+v", err, r)
 	}
-	// A success spends nothing.
+	// A success, a spent use and level 19 leave nothing to choose.
 	effect.DC = 10
-	faces = zeroFaces{4, 15}
-	if r, _ := ResolveSaveDamage(sheet, effect, &faces); r.StrokeOfLuck != nil {
-		t.Fatal("a success used Stroke of Luck")
-	}
-	// A hidden DC, a spent use and level 19 refuse it.
-	if StrokeOfLuckReason(sheet, false) == "" || StrokeOfLuckReason(rogueBuild(t, 19).sheet(), true) == "" {
-		t.Fatal("reasons")
+	if r, w := failedSave(t, sheet, effect, nil, 4, 15); w != nil || r.Outcome != "success" {
+		t.Fatalf("a success waits: %+v", w)
 	}
 	f := rogueBuild(t, 20)
 	f.build.Features.LuckSpent = 1
+	if StrokeOfLuckReason(sheet) != "" || StrokeOfLuckReason(f.sheet()) == "" || StrokeOfLuckReason(rogueBuild(t, 19).sheet()) == "" {
+		t.Fatal("reasons")
+	}
 	effect.DC = 20
-	faces = zeroFaces{4, 2}
-	if _, err := ResolveSaveDamage(f.sheet(), effect, &faces); err == nil {
-		t.Fatal("a spent Stroke of Luck was used")
+	if _, w := failedSave(t, f.sheet(), effect, nil, 4, 2); w != nil {
+		t.Fatal("a spent Stroke of Luck was offered")
 	}
 }

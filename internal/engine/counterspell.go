@@ -49,7 +49,7 @@ func resolvePendingCast(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if err != nil {
 			return nil, err
 		}
-		reaction = &srd521.CounterspellReaction{SaveDC: reactor.SaveDC, Bless: bless}
+		reaction = &srd521.CounterspellReaction{SaveDC: reactor.SaveDC, Bless: bless, Saver: pc.ID.String()}
 		// Taking the reaction costs it and a level 3 slot, whatever the save.
 		tag, err := tx.Exec(ctx, `UPDATE npcs SET properties=jsonb_set(jsonb_set(properties,'{srd521_counterspell,reaction_available}','false'::jsonb),'{srd521_counterspell,level_3_slots}',to_jsonb($1::int)),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, reactor.Slots-1, reactor.ID, campaignID)
 		if err != nil {
@@ -60,6 +60,9 @@ func resolvePendingCast(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		}
 	}
 	r, err := srd521.ResolvePendingCast(sheet, reaction, dice)
+	if errors.Is(err, errSaveWaits) {
+		return nil, err
+	}
 	if err != nil {
 		return nil, ErrActionRefresh
 	}

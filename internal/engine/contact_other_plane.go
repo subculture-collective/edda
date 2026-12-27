@@ -83,16 +83,11 @@ func confirmContactOtherPlane(ctx context.Context, tx pgx.Tx, campaign uuid.UUID
 		contact.PatronAutomaticSuccess = true
 		contact.PatronUses = &srd521.UsesChange{Before: 1, After: 0}
 	} else {
-		held, err := srd521.DecodeHeldInspiration(row.Stats)
-		heroic, heroicErr := srd521.DecodeHeroicInspiration(row.Stats)
-		if err != nil || heroicErr != nil || heroic || len(srd521.FailedSaveOptions(sheet, held, r.TimeAfter, nil)) > 0 {
-			return ErrActionRefresh
-		}
 		bless, err := game.BlessCastID(ctx, tx, campaign, pc.ID, r.TimeAfter)
 		if err != nil {
 			return err
 		}
-		save, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.SavingThrow, Ability: "intelligence", Bless: bless, Conditions: &conditions}, srd521.Difficulty{Value: srd521.ContactDC, PlayerKnown: true, OutcomeKnown: true}, dice)
+		save, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.SavingThrow, Ability: "intelligence", Saver: pc.ID.String(), SaveAgainst: "Contact Other Plane", Bless: bless, Conditions: &conditions}, srd521.Difficulty{Value: srd521.ContactDC, PlayerKnown: true, OutcomeKnown: true}, dice)
 		if err != nil {
 			return err
 		}

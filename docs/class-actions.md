@@ -121,6 +121,7 @@ preview, like the entries of `class_actions`.
 | Alert's Initiative Swap | [Feats](feat-selection.md#alerts-initiative-swap-385) |
 | A missed attack or a failed Hide or escape check that a feature can still change | [Failed roll window](failed-roll-window.md) |
 | Damage dice that Empowered Spell can reroll, or a missed spell attack that Seeking Spell can | [Empowered Spell](empowered-spell.md), [Seeking Spell](seeking-spell.md) |
+| A failed saving throw that a feature can still change | [Failed save window](failed-save-window.md) |
 | Savage Attacker's two damage rolls | [Savage Attacker](savage-attacker.md) |
 | Heroic Inspiration on the d20 just rolled | [Heroic Inspiration](heroic-inspiration.md) |
 | New Temporary Hit Points while the character still has some | [Temporary Hit Points](spell-cohort.md#temporary-hit-points) |
@@ -130,8 +131,7 @@ preview, like the entries of `class_actions`.
   reroll several damage dice, such as `/answer 1 3`. `/confirm-answer` or
   `/cancel-answer` ends it.
 - A creature's attack or spell that waits for a Reaction is answered with
-  `/fight`, Improve Fate with `/fight improve-fate`. A failed declared save is
-  answered with `/saving-throw`.
+  `/fight`, Improve Fate against a hit with `/fight improve-fate`.
 
 ## Verification
 

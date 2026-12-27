@@ -118,6 +118,8 @@ type ZeroHPReceipt struct {
 	Healing    *HealingReceipt  `json:"healing,omitempty"`
 	DeathSave  *ZeroHPReceipt   `json:"death_save,omitempty"`
 	HealersKit *HealersKitSpend `json:"healers_kit,omitempty"`
+	// Answered records what a feature did to a failed Death Saving Throw.
+	Answered *AnsweredSave `json:"answered,omitempty"`
 	// Relentless is the Relentless Rage save a drop to 0 HP offered.
 	Relentless *RelentlessRageReceipt `json:"relentless_rage,omitempty"`
 }
@@ -226,25 +228,25 @@ func ResolveDeathSave(saves DeathSaves, maxHP int, dice Dice) (*ZeroHPReceipt, e
 // and a natural 20 keep their effects.
 // bonus is any fixed saving throw bonus, such as Warding Bond's.
 func ResolveBlessedDeathSave(saves DeathSaves, maxHP int, bless string, dice Dice, bonus ...Term) (*ZeroHPReceipt, error) {
-	return resolveDeathSave(saves, maxHP, bless, dice, false, false, false, false, Wards{}, "", nil, bonus...)
+	return resolveDeathSave(saves, maxHP, bless, "", dice, false, false, false, false, Wards{}, "", nil, bonus...)
 }
 
 // ResolveChampionDeathSave consumes only the sheet's qualified Defy Death
 // capability, its live Beacon of Hope, its live wards, a worn Periapt of Wound
-// Closure and the strain of a Resurrection it cast. A die role without a Heroic
-// Inspiration adapter stays that way.
-func ResolveChampionDeathSave(sheet *CharacterSheet, saves DeathSaves, maxHP int, bless string, dice Dice, bonus ...Term) (*ZeroHPReceipt, error) {
+// Closure and the strain of a Resurrection it cast. saver is the character's ID
+// when a feature may answer a failure (save_window.go), or "".
+func ResolveChampionDeathSave(sheet *CharacterSheet, saves DeathSaves, maxHP int, bless, saver string, dice Dice, bonus ...Term) (*ZeroHPReceipt, error) {
 	var wards Wards
 	if sheet != nil {
 		wards = sheet.Wards
 	}
-	return resolveDeathSave(saves, maxHP, bless, dice, HasDefyDeath(sheet), sheet != nil && sheet.BeaconOfHope, HasLuck(sheet), sheet.NoHealing() != "", wards, sheet.Mending(), sheet.strained(), bonus...)
+	return resolveDeathSave(saves, maxHP, bless, saver, dice, HasDefyDeath(sheet), sheet != nil && sheet.BeaconOfHope, HasLuck(sheet), sheet.NoHealing() != "", wards, sheet.Mending(), sheet.strained(), bonus...)
 }
 
 // resolveDeathSave rolls the save. mending is the source of the worn item that
 // makes a 9 or lower a 10, or "". cursed says that the character can't regain Hit
 // Points, so the roll that would give it 1 is a success like any other.
-func resolveDeathSave(saves DeathSaves, maxHP int, bless string, dice Dice, defy, beacon, lucky, cursed bool, wards Wards, mending string, disadvantage []string, bonus ...Term) (*ZeroHPReceipt, error) {
+func resolveDeathSave(saves DeathSaves, maxHP int, bless, saver string, dice Dice, defy, beacon, lucky, cursed bool, wards Wards, mending string, disadvantage []string, bonus ...Term) (*ZeroHPReceipt, error) {
 	if err := saves.Validate(); err != nil {
 		return nil, err
 	}
@@ -265,6 +267,52 @@ func resolveDeathSave(saves DeathSaves, maxHP int, bless string, dice Dice, defy
 		return nil, err
 	}
 	r := &ZeroHPReceipt{RulesVersion: "srd-5.2.1", Event: ZeroHPDeathSave, Die: natural, MaxHP: maxHP, Before: saves, After: saves, SourceIDs: []string{prefix + "damage/death-saving-throws", prefix + "rules-glossary/death-saving-throw"}}
+	if r.Bless, err = rollBless(bless, dice); err != nil {
+		return nil, err
+	}
+	// count is what the roll comes to: the d20, or the 10 of a worn Periapt, and
+	// the total with every bonus.
+	count := func(added int) (die, total int, rolled string) {
+		die, rolled, r.Raised = r.Die, fmt.Sprintf("d20 %d", r.Die), 0
+		if mending != "" && die < 10 {
+			die, r.Raised = 10, 10
+			rolled += " counts as 10 with the Periapt of Wound Closure"
+		}
+		total = die + r.Bless.Bonus() + added
+		for _, t := range bonus {
+			total += t.Value
+		}
+		return die, total, rolled
+	}
+	die, total, rolled := count(0)
+	added := 0
+	if saver != "" && (die == 1 || total < 10) {
+		dc := 10
+		facts := FailedSaveFacts{Saver: saver, Ability: DeathSavingThrow, Die: r.Die, Total: total, Single: len(rolledDice) == 1, DC: &dc, Fixed: die == 1}
+		r.Answered, err = answerFailedSave(facts, dice, func(c saveChange) (int, bool, error) {
+			added = c.Bonus
+			if c.Natural != 0 {
+				r.Die = c.Natural
+				rolledDice = []CheckDie{{Sides: 20, Value: c.Natural, Kept: true}}
+			} else {
+				var err error
+				if r.Die, rolledDice, mode, luck, err = rollNaturalD20(advantage, disadvantage, lucky && luck == nil, dice); err != nil {
+					return 0, false, err
+				}
+				if r.Bless, err = rollBless(bless, dice); err != nil {
+					return 0, false, err
+				}
+			}
+			die, total, rolled = count(added)
+			return total, die != 1 && total >= 10, nil
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+	if r.Answered != nil {
+		r.SourceIDs = append(r.SourceIDs, r.Answered.SourceIDs...)
+	}
 	if r.Luck = luck; luck != nil {
 		r.SourceIDs = append(r.SourceIDs, HalflingSource)
 	}
@@ -279,23 +327,16 @@ func resolveDeathSave(saves DeathSaves, maxHP int, bless string, dice Dice, defy
 		r.SourceIDs = append(r.SourceIDs, SourceID(BeaconOfHopeSpell))
 	}
 	r.SourceIDs = append(r.SourceIDs, wardSources...)
-	if r.Bless, err = rollBless(bless, dice); err != nil {
-		return nil, err
+	if r.Raised != 0 {
+		r.SourceIDs = append(r.SourceIDs, mending)
 	}
-	die, rolled := r.Die, fmt.Sprintf("d20 %d", r.Die)
-	if mending != "" && die < 10 {
-		die, r.Raised, r.SourceIDs = 10, 10, append(r.SourceIDs, mending)
-		rolled += " counts as 10 with the Periapt of Wound Closure"
-	}
-	total := die + r.Bless.Bonus()
 	if r.Bless != nil {
 		r.SourceIDs = append(r.SourceIDs, blessSource)
 	}
 	for _, t := range bonus {
-		total += t.Value
 		r.SourceIDs = append(r.SourceIDs, t.SourceID)
 	}
-	if r.Bless != nil || len(bonus) > 0 {
+	if r.Bless != nil || len(bonus) > 0 || added != 0 {
 		r.Total = total
 	}
 	regains := r.Die == 20 || (defy && r.Die >= 18)
@@ -318,7 +359,13 @@ func resolveDeathSave(saves DeathSaves, maxHP int, bless string, dice Dice, defy
 		r.After.Successes++
 	}
 	if r.Bless != nil {
-		rolled += fmt.Sprintf(" + Bless %d = %d", r.Bless.Die, total)
+		rolled += fmt.Sprintf(" + Bless %d", r.Bless.Die)
+	}
+	if added != 0 {
+		rolled += fmt.Sprintf(" + %d", added)
+	}
+	if r.Bless != nil || added != 0 {
+		rolled += fmt.Sprintf(" = %d", total)
 	}
 	r.Reason = fmt.Sprintf("Death Saving Throw: %s, %s", rolled, map[string]string{"two-failures": "a 1 counts as two failures", "failure": "failure", "success": "success"}[r.Outcome])
 	switch {

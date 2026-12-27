@@ -11,7 +11,6 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"git.subcult.tv/subculture-collective/edda/internal/tools"
-	"github.com/google/uuid"
 )
 
 // groundTable is a level 20 Cleric with the components of the spells that ward the ground.
@@ -183,9 +182,7 @@ func TestIntegrationHallowExtraEffects(t *testing.T) {
 	}
 	mine := s.characterHP("me")
 	has(t, s.ends(20, 2), "Slam: miss (d20 2")
-	// The caster lets the next blow land.
 	s.all(19)
-	s.featureTable.act(combat.EncounterDecline, "", uuid.Nil)
 	if got := mine - s.characterHP("me"); got != 10 {
 		t.Fatalf("a blow of 20 took %d Hit Points", got)
 	}

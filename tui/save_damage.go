@@ -21,14 +21,13 @@ type saveDamageEngine interface {
 	ConfirmAction(context.Context, uuid.UUID, engine.PreparedAction) (*engine.TurnResult, error)
 }
 
-// failedSaveEngine previews a choice on a failed saving throw whose damage
-// waits.
+// failedSaveEngine previews an answer to a failed saving throw that waits.
 type failedSaveEngine interface {
 	PreviewFailedSave(context.Context, uuid.UUID, string) (*game.ActionPreview, error)
 }
 
-// failedSaveChoices are the words /saving-throw takes after a known failure.
-var failedSaveChoices = []string{srd521.FailedSaveIndomitable, srd521.FailedSaveInspiration, srd521.FailedSaveOwnLuck, srd521.FailedSaveFate, srd521.FailedSaveRing, srd521.FailedSaveAccept}
+// failedSaveChoices are the words /saving-throw takes after a failure.
+var failedSaveChoices = []string{srd521.FailedSaveIndomitable, srd521.FailedSaveSurvivor, srd521.FailedSaveLuck, srd521.FailedSaveHeroic, srd521.FailedSaveInspiration, srd521.FailedSaveOwnLuck, srd521.FailedSaveFate, srd521.FailedSaveRing, srd521.FailedSaveAccept}
 
 type saveDamagePreparedMsg struct {
 	preview *game.ActionPreview
@@ -40,7 +39,7 @@ type saveDamageConfirmedMsg struct {
 	err    error
 }
 
-const saveDamageUsage = "Use /saving-throw to preview the declared effect you save against; then /confirm-saving-throw or /cancel-saving-throw. After a failure that waits for your choice, use /saving-throw indomitable, /saving-throw bardic-inspiration, /saving-throw dark-ones-own-luck, /saving-throw boon-of-fate, /saving-throw ring-of-evasion or /saving-throw accept."
+var saveDamageUsage = "Use /saving-throw to preview the declared effect you save against; then /confirm-saving-throw or /cancel-saving-throw. After a failure that waits for your choice, use /answer, or /saving-throw with one of " + strings.Join(failedSaveChoices, ", ") + "."
 
 // updateSaveDamage handles the declared saving throw commands and their
 // results. It reports whether the message belonged to them.

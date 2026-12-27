@@ -174,7 +174,6 @@ func TestIntegrationWindWalkInAFight(t *testing.T) {
 	// d6 6 + 2 = 8 Piercing, halved, and nothing knocks a cloud down.
 	hp := s.myHP()
 	s.ends(19, 6)
-	s.featureTable.act(combat.EncounterDecline, "", uuid.Nil)
 	if s.myHP() != hp-4 || s.actor2(s.actor).IsProne() {
 		t.Fatalf("%d Hit Points after %d, Prone %v", s.myHP(), hp, s.actor2(s.actor).IsProne())
 	}
@@ -216,8 +215,7 @@ func TestIntegrationWindWalkInAFight(t *testing.T) {
 		return nil
 	})
 	s.exec(`UPDATE npcs SET hp=1 WHERE id=$1`, s.names["Foe"])
-	s.all(19)
-	has(t, s.confirm(s.request(s.previewIntent(game.ActionIntent{Kind: combat.EncounterDecline}), uuid.Nil), 4).Narrative, "You have your own shape again.")
+	has(t, s.all(19), "You have your own shape again.")
 	if e := s.encounter(); e.Status == "active" || s.clock() != now+60 || !s.previewIntent(game.ActionIntent{Kind: srd521.WindWalkTurn}).Available {
 		t.Fatalf("%s after %d seconds", e.Status, s.clock()-now)
 	}

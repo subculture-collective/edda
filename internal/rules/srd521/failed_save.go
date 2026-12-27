@@ -9,14 +9,17 @@ import (
 
 // The failed save window (SRD 5.2.1 PDF pp. 31-32 and 48; adapted, see
 // Attribution): some features act on a saving throw the character has just
-// failed, once the failure is known. Edda opens the window on the declared
-// saving throw against damage (save_damage.go), the only saving throw whose DC
-// and outcome the player is told. The damage waits until the character
-// chooses one of:
+// failed, once the failure is known. This is the window of the declared saving
+// throw against damage (save_damage.go); any other failed save holds its whole
+// action (save_window.go). The damage waits until the character chooses one of:
 //
 //   - indomitable: the Fighter's Indomitable rerolls the save with a bonus
 //     equal to its Fighter level, and the new roll stands even if it is worse.
 //     It spends one use.
+//   - disciplined-survivor: the Monk of level 14 spends 1 Focus Point to reroll
+//     the save, and the new roll stands even if it is worse.
+//   - stroke-of-luck: the Rogue of level 20 turns the d20 into a 20. It spends
+//     the one use, and the total still meets the DC or not.
 //   - bardic-inspiration: the character rolls the Bardic Inspiration die it
 //     holds and adds the number to the failed save, which may turn it into a
 //     success. The die is expended when rolled.
@@ -25,6 +28,8 @@ import (
 //   - boon-of-fate: Boon of Fate's Improve Fate rolls 2d4 and adds the total
 //     to the failed save, which may turn it into a success. It spends the
 //     one use (boon_fate.go).
+//   - heroic-inspiration: the character spends its Heroic Inspiration to
+//     reroll the save's one d20, and the new number counts.
 //   - ring-of-evasion: a worn Ring of Evasion turns a failed Dexterity save
 //     into a success. It takes a Reaction and spends one of its charges.
 //   - accept: the failure stands. Nothing is rolled or spent.
@@ -38,9 +43,12 @@ const (
 	FailedSaveChoice = "failed-save-choice"
 	// The window's choices.
 	FailedSaveIndomitable = "indomitable"
+	FailedSaveSurvivor    = FeatureDisciplinedSurvivor
+	FailedSaveLuck        = FeatureStrokeOfLuck
 	FailedSaveInspiration = "bardic-inspiration"
 	FailedSaveOwnLuck     = "dark-ones-own-luck"
 	FailedSaveFate        = FeatBoonOfFate
+	FailedSaveHeroic      = RollHeroic
 	FailedSaveRing        = RingOfEvasionID
 	FailedSaveAccept      = "accept"
 
@@ -68,6 +76,17 @@ func (w FailedSave) valid() bool {
 	return w.CheckID != "" && w.DeclarationID != "" && r.Outcome == "failure" && r.Check != nil && r.DC != nil && len(r.Dice) > 0 && w.effect().Validate() == nil
 }
 
+// Single reports a save that rolled one d20.
+func (w FailedSave) Single() bool {
+	return w.Receipt.Check != nil && len(w.Receipt.Check.Dice) == 1
+}
+
+// HeroicSave is a failed save whose d20 Heroic Inspiration rerolled.
+type HeroicSave struct {
+	Original CheckReceipt `json:"original"`
+	NewDie   int          `json:"new_d20"`
+}
+
 // DecodeFailedSave strictly reads the open window; missing is none.
 func DecodeFailedSave(stats []byte) (*FailedSave, error) {
 	var envelope map[string]json.RawMessage
@@ -88,9 +107,12 @@ func DecodeFailedSave(stats []byte) (*FailedSave, error) {
 type WaitingFailedSave struct {
 	Ability string `json:"ability"`
 	Total   int    `json:"total"`
-	DC      int    `json:"dc"`
-	// Ring names a worn Ring of Evasion that could answer the failure.
-	Ring string `json:"ring,omitempty"`
+	// DC is set only when the player knows it.
+	DC *int `json:"dc,omitempty"`
+	// Text says which save failed, for the player.
+	Text string `json:"text"`
+	// Choices are what the character can do about it now.
+	Choices []ClassAction `json:"choices"`
 }
 
 // EvasionRing is a worn Ring of Evasion with a charge left, and its item record.
@@ -120,16 +142,30 @@ func (r *RingSave) Note(total int) string {
 	return fmt.Sprintf(" Reaction: the %s turns the failed save (total %d) into a success, %s and has %d left.", r.Item, total, spent, r.After)
 }
 
-// FailedSaveOptions are the choices a character has on a known failed save:
-// Indomitable with a use left, a live Bardic Inspiration die it holds at
-// campaign second now, a Ring of Evasion that can answer this save, and always
-// accepting the failure. It returns nil when nothing applies, so no window opens.
-func FailedSaveOptions(sheet *CharacterSheet, held *HeldInspiration, now int, ring *EvasionRing) []string {
+// SaveFacts are what a character has for a failed save beside its features: the
+// Bardic Inspiration die it holds at campaign second Now, Heroic Inspiration, and
+// a Ring of Evasion that can answer this save. Single says the save rolled one
+// d20.
+type SaveFacts struct {
+	RollFacts
+	Single bool
+	Ring   *EvasionRing
+}
+
+// FailedSaveOptions are the choices a character has on a known failed save: each
+// feature with a use left, what the facts name, and always accepting the failure. It returns nil when nothing applies, so no window opens.
+func FailedSaveOptions(sheet *CharacterSheet, f SaveFacts) []string {
 	var options []string
-	if IndomitableReason(sheet, true) == "" {
+	if IndomitableReason(sheet) == "" {
 		options = append(options, FailedSaveIndomitable)
 	}
-	if held.Live(now) {
+	if SurvivorReason(sheet) == "" {
+		options = append(options, FailedSaveSurvivor)
+	}
+	if StrokeOfLuckReason(sheet) == "" {
+		options = append(options, FailedSaveLuck)
+	}
+	if f.Held.Live(f.Now) {
 		options = append(options, FailedSaveInspiration)
 	}
 	if left, _ := DarkOnesOwnLuckUses(sheet); HasFeature(sheet, FeatureDarkOnesOwnLuck) && left > 0 {
@@ -138,7 +174,10 @@ func FailedSaveOptions(sheet *CharacterSheet, held *HeldInspiration, now int, ri
 	if FateReason(sheet) == "" {
 		options = append(options, FailedSaveFate)
 	}
-	if ring != nil && ring.Charges > 0 {
+	if f.Heroic && f.Single {
+		options = append(options, FailedSaveHeroic)
+	}
+	if f.Ring != nil && f.Ring.Charges > 0 {
 		options = append(options, FailedSaveRing)
 	}
 	if len(options) == 0 {
@@ -174,11 +213,10 @@ type InspirationSpend struct {
 // ResolveFailedSave settles the window with the chosen option and returns the
 // declared save's receipt: the final check, outcome and the damage after the
 // save and Evasion, before Resistance. The caller saves the spent use or die
-// and applies the damage. bless is the live Bless cast that a reroll keeps;
-// held is the die the character holds at campaign second now, and ring the Ring
-// of Evasion that can answer this save.
-func ResolveFailedSave(sheet *CharacterSheet, w FailedSave, choice string, conditions Conditions, bless string, held *HeldInspiration, now int, ring *EvasionRing, dice Dice) (*SaveDamageReceipt, error) {
-	if !w.valid() || (choice != FailedSaveAccept && !slices.Contains(FailedSaveOptions(sheet, held, now, ring), choice)) {
+// and applies the damage. bless is the live Bless cast that a reroll keeps.
+func ResolveFailedSave(sheet *CharacterSheet, w FailedSave, choice string, conditions Conditions, bless string, f SaveFacts, dice Dice) (*SaveDamageReceipt, error) {
+	f.Single = w.Single()
+	if !w.valid() || (choice != FailedSaveAccept && !slices.Contains(FailedSaveOptions(sheet, f), choice)) {
 		return nil, fmt.Errorf("that choice is not available for this failed saving throw")
 	}
 	r := w.Receipt
@@ -199,13 +237,30 @@ func ResolveFailedSave(sheet *CharacterSheet, w FailedSave, choice string, condi
 		reroll.Original = original
 		r.Indomitable, r.Check, success = reroll, rerolled.receipt, rerolled.success
 		r.SourceIDs = append(r.SourceIDs, indomitableSource)
+	case FailedSaveSurvivor:
+		if dice == nil {
+			return nil, fmt.Errorf("dice required")
+		}
+		effect := w.effect()
+		effect.Bless = bless
+		reroll, rerolled, saved, err := rerollSurvivor(sheet, effect, conditions, original.Luck != nil, dice)
+		if err != nil {
+			return nil, err
+		}
+		reroll.Original = original
+		r.Survivor, r.Check, success = reroll, rerolled, saved
+		r.SourceIDs = append(r.SourceIDs, survivorSource)
+	case FailedSaveLuck:
+		r.StrokeOfLuck = &StrokeOfLuck{Original: original, SourceIDs: []string{strokeOfLuckSource}}
+		r.Check, success = strokeOfLuck(&original, *r.DC)
+		r.SourceIDs = append(r.SourceIDs, strokeOfLuckSource)
 	case FailedSaveInspiration, FailedSaveOwnLuck:
 		if dice == nil {
 			return nil, fmt.Errorf("dice required")
 		}
 		die, source, givenBy := 10, darkOnesOwnLuckSource, ""
 		if choice == FailedSaveInspiration {
-			die, source, givenBy = held.Die, bardicInspirationUseSource, held.GivenBy
+			die, source, givenBy = f.Held.Die, bardicInspirationUseSource, f.Held.GivenBy
 		}
 		face := dice.Intn(die)
 		if face < 0 || face >= die {
@@ -243,6 +298,17 @@ func ResolveFailedSave(sheet *CharacterSheet, w FailedSave, choice string, condi
 		fate.OutcomeBefore, fate.OutcomeAfter = "failure", check.Outcome
 		r.Fate, r.Check = fate, &check
 		r.SourceIDs = append(r.SourceIDs, fateSource)
+	case FailedSaveHeroic:
+		faces, luck, err := rollD20s(1, roller{lucky: HasLuck(sheet)}, dice)
+		if err != nil {
+			return nil, err
+		}
+		check, saved := replaceDie(&original, faces[0], *r.DC, heroicInspirationSource)
+		if luck != nil {
+			check.Luck = luck
+		}
+		r.Heroic, r.Check, success = &HeroicSave{Original: original, NewDie: faces[0]}, check, saved
+		r.SourceIDs = append(r.SourceIDs, heroicInspirationSource)
 	case FailedSaveRing:
 		if r.Ability != "dexterity" {
 			return nil, fmt.Errorf("a Ring of Evasion answers only a Dexterity saving throw")
@@ -253,7 +319,7 @@ func ResolveFailedSave(sheet *CharacterSheet, w FailedSave, choice string, condi
 		}
 		check := original
 		check.Outcome, success = "success", true
-		r.Ring, r.Check = &RingSave{Item: ring.Name, Charge: spend, Before: ring.Charges, After: ring.Charges - spend.Spent}, &check
+		r.Ring, r.Check = &RingSave{Item: f.Ring.Name, Charge: spend, Before: f.Ring.Charges, After: f.Ring.Charges - spend.Spent}, &check
 		r.SourceIDs = append(append(r.SourceIDs, itemIdentityPrefix+RingOfEvasionID), spend.SourceIDs...)
 	}
 	r.Outcome = "failure"
@@ -270,12 +336,18 @@ func FailedSaveLabel(choice string) string {
 	switch choice {
 	case FailedSaveIndomitable:
 		return "Indomitable"
+	case FailedSaveSurvivor:
+		return "Disciplined Survivor"
+	case FailedSaveLuck:
+		return "Stroke of Luck"
 	case FailedSaveInspiration:
 		return "Bardic Inspiration"
 	case FailedSaveOwnLuck:
 		return "Dark One’s Own Luck"
 	case FailedSaveFate:
 		return "Improve Fate"
+	case FailedSaveHeroic:
+		return "Heroic Inspiration"
 	case FailedSaveRing:
 		return "the Ring of Evasion"
 	}

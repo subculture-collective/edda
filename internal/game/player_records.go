@@ -405,6 +405,9 @@ func applySavedEffects(ctx context.Context, database statedb.DBTX, pc statedb.Pl
 	if err := ApplySpeciesActions(ctx, database, campaignID, actor, sheet, now); err != nil {
 		return fmt.Errorf("read species actions: %w", err)
 	}
+	if err := projectFailedSave(ctx, database, campaignID, actor.ID, pc.Stats, sheet, now); err != nil {
+		return fmt.Errorf("read failed save: %w", err)
+	}
 	if err := ApplyClassActions(ctx, database, campaignID, actor, sheet); err != nil {
 		return fmt.Errorf("read class actions: %w", err)
 	}

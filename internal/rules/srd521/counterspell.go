@@ -53,6 +53,8 @@ func (p PendingCast) Validate() error {
 type CounterspellReaction struct {
 	SaveDC int
 	Bless  string
+	// Saver is the caster's ID when a feature may answer its failed save, or "".
+	Saver string
 }
 
 // CounterspellReceipt is the public account of a casting attempt. It omits the
@@ -118,7 +120,7 @@ func ResolvePendingCast(sheet *CharacterSheet, reaction *CounterspellReaction, d
 			return nil, fmt.Errorf("the reactor's spell save DC is required")
 		}
 		// The reactor's DC is its own statistic: the outcome is shown, not the DC.
-		resolution, err := ResolveCheck(sheet, Check{Kind: SavingThrow, Ability: "constitution", Bless: reaction.Bless}, Difficulty{Value: reaction.SaveDC, OutcomeKnown: true}, dice)
+		resolution, err := ResolveCheck(sheet, Check{Kind: SavingThrow, Ability: "constitution", Bless: reaction.Bless, Saver: reaction.Saver, SaveAgainst: "Counterspell"}, Difficulty{Value: reaction.SaveDC, OutcomeKnown: true}, dice)
 		if err != nil {
 			return nil, err
 		}

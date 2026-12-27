@@ -18,7 +18,7 @@ import (
 func druidOf(t *testing.T, forms ...string) sceneTable {
 	t.Helper()
 	s := travelTable(t, "druid")
-	s.spend(map[string]any{"known_forms": forms, "fate_spent": true})
+	s.spend(map[string]any{"known_forms": forms})
 	s.exec(`UPDATE player_characters SET hp=max_hp WHERE id=$1`, s.actor)
 	return s
 }
@@ -183,7 +183,6 @@ func TestIntegrationWildShapeConcentrationAndZeroHitPoints(t *testing.T) {
 	s.hold(srd521.FaerieFireSpell)
 	s.against(5, map[string]string{"Bram": "skeleton"})
 	s.sturdy("Bram")
-	s.spend(map[string]any{"fate_spent": true})
 	s.lands(srd521.FaerieFireSpell, 1, game.SceneAnswers{"inside": {"Bram"}}, 1)
 	concentrates := func() bool {
 		c := s.sheet().Concentration

@@ -469,10 +469,11 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	// A failed save whose damage waits is shown for the choice; an unreadable
 	// one shows nothing, and the choice action refuses it.
 	if w, err := DecodeFailedSave(stats); err == nil && w != nil {
-		sheet.FailedSave = &WaitingFailedSave{Ability: w.Receipt.Ability, Total: w.Receipt.Check.Total, DC: *w.Receipt.DC}
-		if w.Receipt.Ability == "dexterity" {
-			_, sheet.FailedSave.Ring = WornRing(stats, RingOfEvasionID, 0)
-		}
+		sheet.FailedSave = &WaitingFailedSave{Ability: w.Receipt.Ability, Total: w.Receipt.Check.Total, DC: w.Receipt.DC, Text: failedSaveText(w.Receipt.Ability, "", w.Receipt.Check.Total, w.Receipt.DC), Choices: FailedSaveAnswers([]string{FailedSaveAccept}, "")}
+	}
+	// So is one that holds a whole action.
+	if h, err := DecodeHeldSave(stats); err == nil && h != nil {
+		sheet.FailedSave = h.Waiting()
 	}
 	if adjusted {
 		if hp > maxHP {

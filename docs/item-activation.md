@@ -450,8 +450,8 @@ item regains anything, unless the GM rules that it has one.
 Each works only while it is worn by whoever is attuned to it, and not while it is
 merged into a Wild Shape form.
 
-- **Evasion** joins the [failed save window](failed-save-window.md) of a declared
-  Dexterity save with a known DC, as `ring-of-evasion`. It regains 1d3 charges each
+- **Evasion** joins the [failed save window](failed-save-window.md) of a
+  Dexterity save, as `ring-of-evasion`. It regains 1d3 charges each
   dawn. A Thief's Use Magic Device can keep the charge.
 - **Feather Falling** resolves a declared fall from any height with no dice, no
   damage and no Prone condition. A live Feather Fall isn't used up.
@@ -517,8 +517,8 @@ merged into a Wild Shape form.
 - A Light or a Daylight spell doesn't blind the wearer of a Robe of Eyes.
 - The GM can rule a character's height only outside encounters, so a flight that ends
   in a fight makes nobody fall.
-- The Ring of Evasion isn't offered on saves in an encounter, on saves whose DC you
-  don't know, or on a condition's automatic failure.
+- The Ring of Evasion isn't offered on a save rolled in a story turn or by the owner's
+  tools, or on a condition's automatic failure.
 - The Ring of Free Action doesn't change overland travel. The Ring of Regeneration
   regrows no lost body part, and the Ring of Warmth's comfort in extreme cold has no
   effect, because Edda plays neither.

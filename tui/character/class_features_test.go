@@ -45,7 +45,7 @@ func TestViewShowsClassResourcesAndWhatIsPlayable(t *testing.T) {
 		level, hp, xp int
 		shows         []string
 	}{
-		"fighter17": {"fighter", 17, 140, 225000, []string{"Second Wind 4/4", "Action Surge 2/2", "Indomitable 3/3", "Second Wind (use /feature)", "Extra Attack (applies by itself)", "Indomitable (use /saving-throw indomitable after a failed save)"}},
+		"fighter17": {"fighter", 17, 140, 225000, []string{"Second Wind 4/4", "Action Surge 2/2", "Indomitable 3/3", "Second Wind (use /feature)", "Extra Attack (applies by itself)", "Indomitable (use /answer after a failed save)"}},
 		"bard5":     {"bard", 5, 38, 6500, []string{"Bardic Inspiration (d8) 3/3", "Level 1 spell slots 4/4", "Level 3 spell slots 2/2", "Bardic Inspiration (give a die; Bonus Action) (use /feature)", "Font of Inspiration (slot for a use; no action) (use /feature)"}},
 		"cleric3":   {"cleric", 3, 24, 900, []string{"Level 2 spell slots 2/2"}},
 		"druid6":    {"druid", 6, 45, 14000, []string{"Wild Shape 3/3", "Wild Shape (capacity and recovery only) (read only)"}},
@@ -123,7 +123,7 @@ func TestViewShowsWhereTheRogueFeaturesArePlayed(t *testing.T) {
 		"Evasion (supported on /saving-throw)",
 		"Slippery Mind (Wisdom and Charisma saving throw proficiency) (supported)",
 		"Stroke of Luck 1/1",
-		"Stroke of Luck (a failed declared saving throw's d20 counts as 20) (use /answer after a",
+		"Stroke of Luck (a failed D20 Test's d20 counts as 20) (use /answer after a",
 	)
 }
 

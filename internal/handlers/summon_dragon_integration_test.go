@@ -164,7 +164,6 @@ func TestIntegrationDraconicSpiritBreathesOnSeveralFoes(t *testing.T) {
 		s.admit("skeleton", s.names[name], feet, "none")
 	}
 	s.fight(s.names["Ed"])
-	s.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,fate_spent}','true') WHERE id=$1`, s.actor)
 	s.sturdy("Bo", "Cy", "Di", "Ed")
 	s.calls("cold-fire", 5, 20)
 	s.orders("attack")
@@ -205,7 +204,6 @@ func TestIntegrationDraconicSpiritFalls(t *testing.T) {
 	s := dragonTable(t)
 	s.calls("poison-fire", 5, 10)
 	has(t, s.besets("imp", 5, 20, 1), "Turn order: New Wizard (21), New Wizard's Draconic Spirit (21), Foe")
-	s.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,fate_spent}','true') WHERE id=$1`, s.actor)
 	s.sturdy("Foe")
 	if l := s.encounter().Light; l == nil || l.Blindsight[s.names["spirit"]] != 30 || l.Darkvision[s.names["spirit"]] != 60 {
 		t.Fatalf("%+v", l)

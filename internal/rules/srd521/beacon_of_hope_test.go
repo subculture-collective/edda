@@ -58,14 +58,14 @@ func TestBeaconOfHopeSecondWindAndDeathSaves(t *testing.T) {
 		t.Fatalf("Second Wind: %+v %v", r, err)
 	}
 
-	save, err := ResolveChampionDeathSave(&CharacterSheet{BeaconOfHope: true}, DeathSaves{}, 20, "", &faceDice{faces: []int{3, 14}})
+	save, err := ResolveChampionDeathSave(&CharacterSheet{BeaconOfHope: true}, DeathSaves{}, 20, "", "", &faceDice{faces: []int{3, 14}})
 	if err != nil || save.Die != 14 || save.DeathSaveMode != "advantage" || !slices.Equal(save.AdvantageFrom, []string{BeaconOfHopeAdvantage}) ||
 		save.Outcome != "success" || !slices.Contains(save.SourceIDs, SourceID(BeaconOfHopeSpell)) {
 		t.Fatalf("death save: %+v %v", save, err)
 	}
 	// Without the spell one die is rolled.
 	plain := &faceDice{faces: []int{3, 14}}
-	save, err = ResolveChampionDeathSave(&CharacterSheet{}, DeathSaves{}, 20, "", plain)
+	save, err = ResolveChampionDeathSave(&CharacterSheet{}, DeathSaves{}, 20, "", "", plain)
 	if err != nil || save.Die != 3 || save.DeathSaveMode != "" || len(plain.faces) != 1 {
 		t.Fatalf("plain death save: %+v %v", save, err)
 	}

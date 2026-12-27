@@ -54,6 +54,7 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	delete(stats, srd521.MisleadDraftKey)
 	delete(stats, srd521.MisleadSensesKey)
 	delete(stats, "srd521_save_damage")
+	delete(stats, srd521.HeldSaveKey)
 	delete(stats, game.OilSquareRulingKey)
 	delete(stats, game.CreatureBetweenKey)
 	delete(stats, game.TinderboxFireRulingKey)
@@ -274,6 +275,7 @@ func npcToResponse(n statedb.Npc) api.NPCResponse {
 	// What a Sprite learned with Heart Sight is the Sprite's knowledge.
 	delete(properties, srd521.HeartSightKey)
 	delete(properties, srd521.InkKey)
+	delete(properties, srd521.PalmKey)
 	delete(properties, srd521.TrainingKey)
 	delete(properties, srd521.CreatureLongRestKey)
 	delete(properties, srd521.ObjectBodyKey)

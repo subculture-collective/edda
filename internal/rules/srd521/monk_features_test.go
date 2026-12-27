@@ -30,7 +30,7 @@ func TestFocusFeatureReasons(t *testing.T) {
 	}
 	_, one := mustMonk(t, 1, 14, MonkFixture{})
 	_, four := mustMonk(t, 4, 14, MonkFixture{})
-	if FlurryReason(one, 0) == "" || StunReason(four, 0) == "" || SuperiorDefenseReason(four) == "" || SurvivorReason(four, true) == "" {
+	if FlurryReason(one, 0) == "" || StunReason(four, 0) == "" || SuperiorDefenseReason(four) == "" || SurvivorReason(four) == "" {
 		t.Fatal("a feature before its level was offered")
 	}
 	// Superior Defense needs 3 Focus Points at level 18.
@@ -39,10 +39,11 @@ func TestFocusFeatureReasons(t *testing.T) {
 	if SuperiorDefenseReason(spent) == "" || SuperiorDefenseReason(ready) != "" {
 		t.Fatalf("Superior Defense: %q %q", SuperiorDefenseReason(spent), SuperiorDefenseReason(ready))
 	}
-	// A hidden DC refuses Disciplined Survivor.
-	_, fourteen := mustMonk(t, 14, 14, MonkFixture{})
-	if SurvivorReason(fourteen, false) == "" || SurvivorReason(fourteen, true) != "" {
-		t.Fatalf("Survivor: %q", SurvivorReason(fourteen, false))
+	// Disciplined Survivor needs a Focus Point.
+	_, fourteen := mustMonk(t, 14, 14, MonkFixture{FocusSpent: 13})
+	_, empty := mustMonk(t, 14, 14, MonkFixture{FocusSpent: 14})
+	if SurvivorReason(fourteen) != "" || SurvivorReason(empty) == "" {
+		t.Fatalf("Survivor: %q %q", SurvivorReason(fourteen), SurvivorReason(empty))
 	}
 	// Quivering Palm needs the Open Hand, level 17, 4 points and no live palm.
 	_, plain := mustMonk(t, 17, 14, MonkFixture{})
@@ -327,5 +328,57 @@ func TestOpenHandTechniqueChoicesAndSaves(t *testing.T) {
 	}
 	if FlurryStrikes(9) != 2 || FlurryStrikes(10) != 3 {
 		t.Error("Flurry of Blows makes three strikes from level 10")
+	}
+}
+
+// Heightened Focus gives a paid Patient Defense two Martial Arts dice of
+// Temporary Hit Points from level 10 (#807).
+func TestPatientDefenseRollsTwoMartialArtsDice(t *testing.T) {
+	for _, tc := range []struct {
+		level, sides int
+		gives        bool
+	}{{9, 8, false}, {10, 8, true}, {11, 10, true}, {17, 12, true}} {
+		sheet := monkSheet(t, monkCase{tc.level, experienceByLevel[tc.level-1], "none", false})
+		if got := PatientDefenseGivesTempHP(sheet); got != tc.gives {
+			t.Errorf("level %d gives Temporary Hit Points: %v", tc.level, got)
+		}
+		dice := zeroFaces{3, tc.sides}
+		if sides, rolls, total := RollPatientDefenseDice(sheet, &dice); sides != tc.sides || !slices.Equal(rolls, []int{3, tc.sides}) || total != 3+tc.sides || len(dice) != 0 {
+			t.Errorf("level %d rolled d%d %v = %d", tc.level, sides, rolls, total)
+		}
+	}
+}
+
+// Self-Restoration ends one of three conditions, and from level 10 going without
+// food and drink gives no Exhaustion (#809).
+func TestSelfRestoration(t *testing.T) {
+	monk := monkSheet(t, monkCase{10, experienceByLevel[9], "none", false})
+	young := monkSheet(t, monkCase{9, experienceByLevel[8], "none", false})
+	before := Conditions{}
+	for _, i := range []ConditionInstance{
+		{ID: "a", Condition: ConditionPoisoned, Source: "srd-5.2.1:content/test/a"},
+		{ID: "b", Condition: ConditionPoisoned, Source: "srd-5.2.1:content/test/b"},
+		{ID: "c", Condition: ConditionBlinded, Source: "srd-5.2.1:content/test/c"},
+	} {
+		var err error
+		if before, err = before.WithInstance(i); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r, err := ResolveSelfRestoration(monk, before, ConditionPoisoned)
+	if err != nil || r.After.Has(ConditionPoisoned) || !r.After.Has(ConditionBlinded) || len(r.Ended) != 2 {
+		t.Fatalf("removed: %+v %v", r, err)
+	}
+	for name, try := range map[string]func() (*ConditionEndReceipt, error){
+		"a condition it can't end":   func() (*ConditionEndReceipt, error) { return ResolveSelfRestoration(monk, before, ConditionBlinded) },
+		"one the Monk doesn't have":  func() (*ConditionEndReceipt, error) { return ResolveSelfRestoration(monk, before, ConditionCharmed) },
+		"a Monk without the feature": func() (*ConditionEndReceipt, error) { return ResolveSelfRestoration(young, before, ConditionPoisoned) },
+	} {
+		if r, err := try(); err == nil {
+			t.Errorf("%s: %+v", name, r)
+		}
+	}
+	if ForgoingFoodAndDrinkCausesExhaustion(monk) || !ForgoingFoodAndDrinkCausesExhaustion(young) {
+		t.Error("the food and drink exemption belongs to level 10")
 	}
 }

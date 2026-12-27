@@ -1756,8 +1756,7 @@ An illusion that was ruled by hand before the fight stays as it was ruled, witho
 `foes-notice`. An illusion doesn't block a line of sight for the fight's rules: an enemy that
 takes a wall for real loses its turn, and one that doesn't can attack through it. An enemy
 can't study a Mislead double, because no check shows what it is. A creature whose mind is
-probed makes its check at once, also in a fight, and that doesn't cost it its action. The
-save against Contact Other Plane can't be changed with Heroic Inspiration.
+probed makes its check at once, also in a fight, and that doesn't cost it its action.
 
 Tests: `told_spells_test.go` in `internal/rules/srd521`, `notices_test.go` in
 `internal/combat`, `told_spells_integration_test.go` and

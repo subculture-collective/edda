@@ -149,18 +149,8 @@ func saveDamageNotes(sheet *srd521.CharacterSheet, effect srd521.SaveDamage, con
 // rolls.
 func prepareSaveDamage(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent) (*StoredAction, error) {
 	declared, found, declErr := readDeclaredSaveDamage(pc.Stats)
-	// An entry ending in ":survivor" or ":stroke-of-luck" is the
-	// declaration's ID plus a standing choice to act on a known failure.
-	// Indomitable is chosen after the failure instead (failed_save.go).
+	// Features that act on a known failure are chosen after it (failed_save.go).
 	id, burst := strings.CutSuffix(intent.EntryID, srd521.BurstSuffix)
-	survivor, luck := false, false
-	if !burst {
-		id, survivor = strings.CutSuffix(intent.EntryID, srd521.SurvivorEntry)
-	}
-	if !burst && !survivor {
-		// The Rogue's standing choice to turn a failure's d20 into a 20.
-		id, luck = strings.CutSuffix(id, srd521.StrokeOfLuckEntry)
-	}
 	var effect srd521.SaveDamage
 	if found && declErr == nil {
 		effect, declErr = declared.Effect()
@@ -209,18 +199,6 @@ func prepareSaveDamage(ctx context.Context, database statedb.DBTX, campaign doma
 		p.Reason = err.Error()
 		return result, nil
 	}
-	if survivor {
-		if reason := srd521.SurvivorReason(sheet, effect.DCKnown); reason != "" {
-			p.Reason = reason
-			return result, nil
-		}
-	}
-	if luck {
-		if reason := srd521.StrokeOfLuckReason(sheet, effect.DCKnown); reason != "" {
-			p.Reason = reason
-			return result, nil
-		}
-	}
 	// An active Aura of Protection adds to a Paladin's own saving throw.
 	withAura := *sheet
 	aura := srd521.ApplyAuraOfProtection(&withAura, &conditions)
@@ -259,35 +237,23 @@ func prepareSaveDamage(ctx context.Context, database statedb.DBTX, campaign doma
 	p.SourceIDs = append([]string{"srd-5.2.1:content/d20-tests/saving-throws", "srd-5.2.1:content/damage/saving-throws-and-damage"}, sources...)
 	// Features that act on a known failure wait for it: the save's damage
 	// then waits for the player's choice.
-	if effect.DCKnown && !survivor && !luck {
-		held, err := srd521.DecodeHeldInspiration(pc.Stats)
-		if err != nil {
-			p.Reason = err.Error()
-			return result, nil
-		}
+	if effect.DCKnown {
 		now, err := ReadSpellClock(ctx, database, campaign.ID)
 		if err != nil {
 			return nil, err
 		}
-		ring, err := EvasionRing(ctx, database, campaign.ID, pc.ID, pc.Stats, effect.Ability, now)
+		facts, err := SaveFacts(ctx, database, campaign.ID, pc.ID, pc.Stats, effect.Ability, now)
 		if err != nil {
-			return nil, err
+			p.Reason = err.Error()
+			return result, nil
 		}
-		if options := srd521.FailedSaveOptions(sheet, held, now, ring); options != nil {
+		if options := srd521.FailedSaveOptions(sheet, facts); options != nil {
 			labels := []string{}
 			for _, o := range options[:len(options)-1] {
 				labels = append(labels, srd521.FailedSaveLabel(o))
 			}
 			p.Options = append(p.Options, fmt.Sprintf("If this save fails, no damage applies until you choose %s, or accept the failure.", strings.Join(labels, " or ")))
 		}
-	}
-	if survivor {
-		p.Options = append(p.Options, fmt.Sprintf("Disciplined Survivor: if this save fails, you spend 1 Focus Point (you have %d) and reroll it, and you must use the new roll, even if it is worse. A success, or a save that fails without a roll, spends none.", srd521.FocusLeft(sheet)))
-		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/monk/disciplined-survivor")
-	}
-	if luck {
-		p.Options = append(p.Options, "Stroke of Luck: if this save fails, its d20 counts as a 20 and your modifiers are added again; the save succeeds only if that total meets the DC. That spends the use until you finish a Short or Long Rest. A success, or a save that fails without a roll, spends nothing.")
-		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rogue/stroke-of-luck")
 	}
 	p.Available, p.Reason = true, ""
 	result.SaveDamage = declared

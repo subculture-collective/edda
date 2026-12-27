@@ -403,7 +403,7 @@ func TestDarkOnesOwnLuckOnAFailedSave(t *testing.T) {
 	if got := resourceMap(sheet)[FeatureDarkOnesOwnLuck]; got != "3/3" || !HasFeature(sheet, FeatureDarkOnesOwnLuck) {
 		t.Fatalf("uses %q", got)
 	}
-	if got := FailedSaveOptions(sheet, nil, 0, nil); !slices.Equal(got, []string{FailedSaveOwnLuck, FailedSaveAccept}) {
+	if got := FailedSaveOptions(sheet, SaveFacts{}); !slices.Equal(got, []string{FailedSaveOwnLuck, FailedSaveAccept}) {
 		t.Fatalf("options %v", got)
 	}
 	// Dexterity 14 (+2), no proficiency: d20 8 gives 10 against DC 15.
@@ -412,11 +412,11 @@ func TestDarkOnesOwnLuckOnAFailedSave(t *testing.T) {
 	if err != nil || r.Outcome != "failure" {
 		t.Fatalf("save %+v %v", r, err)
 	}
-	w, ok := OpenFailedSave(r, "c1", "s1", FailedSaveOptions(sheet, nil, 0, nil))
+	w, ok := OpenFailedSave(r, "c1", "s1", FailedSaveOptions(sheet, SaveFacts{}))
 	if !ok {
 		t.Fatal("no window")
 	}
-	got, err := ResolveFailedSave(sheet, *w, FailedSaveOwnLuck, Conditions{}, "", nil, 0, nil, &zeroFaces{7})
+	got, err := ResolveFailedSave(sheet, *w, FailedSaveOwnLuck, Conditions{}, "", SaveFacts{}, &zeroFaces{7})
 	if err != nil || got.Outcome != "success" || got.OwnLuck == nil || got.OwnLuck.Die != 10 || got.OwnLuck.Roll != 7 || got.Check.Total != r.Check.Total+7 || got.Inspiration != nil {
 		t.Fatalf("own luck %+v %v", got, err)
 	}
@@ -430,10 +430,10 @@ func TestDarkOnesOwnLuckOnAFailedSave(t *testing.T) {
 		t.Fatalf("minimum %q", got)
 	}
 	low.build.Features.OwnLuckSpent = 1
-	if FailedSaveOptions(low.sheet(), nil, 0, nil) != nil {
+	if FailedSaveOptions(low.sheet(), SaveFacts{}) != nil {
 		t.Fatal("offered with no use left")
 	}
-	if _, err := ResolveFailedSave(low.sheet(), *w, FailedSaveOwnLuck, Conditions{}, "", nil, 0, nil, &zeroFaces{7}); err == nil {
+	if _, err := ResolveFailedSave(low.sheet(), *w, FailedSaveOwnLuck, Conditions{}, "", SaveFacts{}, &zeroFaces{7}); err == nil {
 		t.Fatal("rolled with no use left")
 	}
 	// Below level 6, or without the patron, there is no use.

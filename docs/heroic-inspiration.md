@@ -52,8 +52,11 @@ of an ordinary saving throw. A roll with Advantage or Disadvantage (two dice), a
 roll made without a die, and a total that a feature replaced (Indomitable Might)
 open no window. These roles stay unavailable until their resolver is qualified:
 weapon attack d20, weapon damage dice, healing dice, Fighter advancement d10 and
-feat or resource dice. Tactical Mind and Indomitable are different, outcome
-dependent reactions and never open from an unknown outcome.
+feat or resource dice.
+
+A missed attack or failed check in a fight and a failed saving throw offer Heroic
+Inspiration in the [failed roll window](failed-roll-window.md) and the [failed save
+window](failed-save-window.md), when they rolled one d20.
 
 ## Controls
 

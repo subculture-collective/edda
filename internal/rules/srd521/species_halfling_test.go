@@ -128,7 +128,7 @@ func TestLuckOnEachKindOfRoll(t *testing.T) {
 	}
 
 	// A natural 1 would be two failures; rerolled to a 20 it is 1 HP.
-	death, err := ResolveChampionDeathSave(halfling, DeathSaves{}, 12, "", &attackDice{values: []int{0, 19}})
+	death, err := ResolveChampionDeathSave(halfling, DeathSaves{}, 12, "", "", &attackDice{values: []int{0, 19}})
 	if err != nil || death.Luck == nil || death.HPAfter != 1 {
 		t.Fatalf("death save: %+v %v", death, err)
 	}

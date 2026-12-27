@@ -15,6 +15,14 @@ type luckDice struct {
 	rerolls []srd521.LuckReroll
 }
 
+// AnswerSave implements srd521.SaveWindow with the action's own window.
+func (d *luckDice) AnswerSave(f srd521.FailedSaveFacts) (*srd521.SaveChoice, error) {
+	if w, ok := d.Dice.(srd521.SaveWindow); ok {
+		return w.AnswerSave(f)
+	}
+	return nil, nil
+}
+
 // NoteLuck implements srd521.LuckNoter.
 func (d *luckDice) NoteLuck(r srd521.LuckReroll) {
 	if r.Creature == d.self {

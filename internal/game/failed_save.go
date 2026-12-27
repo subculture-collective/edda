@@ -21,10 +21,70 @@ func failedSaveGate(stats []byte, kind string) string {
 	if kind == srd521.FailedSaveChoice {
 		return ""
 	}
+	return FailedSaveWaits(stats)
+}
+
+// FailedSaveWaits says why nothing else happens while a failed saving throw
+// waits for its choice, or "".
+func FailedSaveWaits(stats []byte) string {
 	if w, err := srd521.DecodeFailedSave(stats); err != nil || w != nil {
 		return "Your failed saving throw waits for your choice; its damage has not applied yet."
 	}
+	if h, err := srd521.DecodeHeldSave(stats); err != nil || h != nil {
+		return HeldSaveReason
+	}
 	return ""
+}
+
+// HeldSaveReason refuses everything else while a failed save holds an action.
+const HeldSaveReason = "Your failed saving throw waits for your choice; nothing it belongs to has applied yet."
+
+// SaveFacts reads what the character has for a failed save of one ability at
+// campaign second now.
+func SaveFacts(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, stats []byte, ability string, now int) (srd521.SaveFacts, error) {
+	roll, err := RollFacts(stats, now)
+	if err != nil {
+		return srd521.SaveFacts{}, err
+	}
+	ring, err := EvasionRing(ctx, database, campaign, actor, stats, ability, now)
+	return srd521.SaveFacts{RollFacts: roll, Ring: ring}, err
+}
+
+// failedSaveAnswers lists what the character can do now about its declared save
+// that failed, or nil without one.
+func failedSaveAnswers(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, stats []byte, sheet *srd521.CharacterSheet, now int) (*srd521.FailedSave, []srd521.ClassAction, error) {
+	w, err := srd521.DecodeFailedSave(stats)
+	if err != nil || w == nil {
+		return nil, nil, nil
+	}
+	facts, err := SaveFacts(ctx, database, campaign, actor, stats, w.Receipt.Ability, now)
+	if err != nil {
+		return nil, nil, err
+	}
+	facts.Single = w.Single()
+	ring := ""
+	if facts.Ring != nil {
+		ring = facts.Ring.Name
+	}
+	options := srd521.FailedSaveOptions(sheet, facts)
+	if options == nil {
+		options = []string{srd521.FailedSaveAccept}
+	}
+	return w, srd521.FailedSaveAnswers(options, ring), nil
+}
+
+// projectFailedSave puts those answers on the sheet. A save that holds a whole
+// action has its own there already.
+func projectFailedSave(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, stats []byte, sheet *srd521.CharacterSheet, now int) error {
+	if h, err := srd521.DecodeHeldSave(stats); err != nil || h != nil || sheet.FailedSave == nil {
+		return nil
+	}
+	_, answers, err := failedSaveAnswers(ctx, database, campaign, actor, stats, sheet, now)
+	if err != nil || answers == nil {
+		return err
+	}
+	sheet.FailedSave.Choices = answers
+	return nil
 }
 
 // EvasionRing is the worn Ring of Evasion that can answer the character's failed
@@ -68,6 +128,13 @@ func prepareFailedSave(ctx context.Context, database statedb.DBTX, campaign doma
 	if pc.UserID == uuid.Nil || pc.UserID != campaign.CreatedBy || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 {
 		return result, nil
 	}
+	if h, err := srd521.DecodeHeldSave(pc.Stats); err != nil || h != nil {
+		if err != nil {
+			p.Reason = err.Error()
+			return result, nil
+		}
+		return result, prepareHeldSave(h, intent, p)
+	}
 	w, err := srd521.DecodeFailedSave(pc.Stats)
 	if err != nil || w == nil {
 		if err != nil {
@@ -80,24 +147,21 @@ func prepareFailedSave(ctx context.Context, database statedb.DBTX, campaign doma
 		p.Reason = err.Error()
 		return result, nil
 	}
-	held, err := srd521.DecodeHeldInspiration(pc.Stats)
-	if err != nil {
-		p.Reason = err.Error()
-		return result, nil
-	}
 	if result.Clock, err = ReadSpellClock(ctx, database, campaign.ID); err != nil {
 		return nil, err
 	}
-	ring, err := EvasionRing(ctx, database, campaign.ID, pc.ID, pc.Stats, w.Receipt.Ability, result.Clock)
+	facts, err := SaveFacts(ctx, database, campaign.ID, pc.ID, pc.Stats, w.Receipt.Ability, result.Clock)
 	if err != nil {
 		return nil, err
 	}
+	facts.Single = w.Single()
+	held, ring := facts.Held, facts.Ring
 	// Accepting stays open when the features are gone, such as an expired die.
-	if intent.EntryID != srd521.FailedSaveAccept && !slices.Contains(srd521.FailedSaveOptions(sheet, held, result.Clock, ring), intent.EntryID) {
+	if intent.EntryID != srd521.FailedSaveAccept && !slices.Contains(srd521.FailedSaveOptions(sheet, facts), intent.EntryID) {
 		p.Reason = "That choice is not available for this failed saving throw."
 		return result, nil
 	}
-	encoded, err := json.Marshal([]any{p.ExpectedRevision, w, held, intent, ring})
+	encoded, err := json.Marshal([]any{p.ExpectedRevision, w, held, intent, ring, facts.Heroic})
 	if err != nil {
 		return nil, err
 	}
@@ -112,6 +176,18 @@ func prepareFailedSave(ctx context.Context, database statedb.DBTX, campaign doma
 		p.Costs = []ActionCost{{ResourceID: srd521.FeatureIndomitable, Amount: 1}}
 		p.Options = []string{failed + fmt.Sprintf(" Indomitable rerolls it with a bonus equal to your Fighter level, and the new roll stands even if it is worse. It spends 1 of %d uses (%d remain).", maximum, current)}
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/fighter/indomitable")
+	case srd521.FailedSaveSurvivor:
+		p.Costs = []ActionCost{{ResourceID: srd521.FeatureMonksFocus, Amount: srd521.SurvivorFocus}}
+		p.Options = []string{failed + fmt.Sprintf(" Disciplined Survivor rerolls it, and the new roll stands even if it is worse. It spends 1 Focus Point (you have %d).", srd521.FocusLeft(sheet))}
+		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/monk/disciplined-survivor")
+	case srd521.FailedSaveLuck:
+		p.Costs = []ActionCost{{ResourceID: srd521.FeatureStrokeOfLuck, Amount: 1}}
+		p.Options = []string{failed + " Stroke of Luck turns its d20 into a 20 and your modifiers are added again; the save succeeds if that total meets the DC. It is spent until you finish a Short or Long Rest."}
+		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rogue/stroke-of-luck")
+	case srd521.FailedSaveHeroic:
+		p.Costs = []ActionCost{{ResourceID: srd521.HeroicInspiration, Amount: 1}}
+		p.Options = []string{failed + " Heroic Inspiration rerolls its d20, and the new number counts even if it is lower."}
+		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rules-glossary/heroic-inspiration")
 	case srd521.FailedSaveInspiration:
 		p.Costs = []ActionCost{{ResourceID: "bardic-inspiration-die", Amount: 1}}
 		p.Options = []string{failed + fmt.Sprintf(" Roll your Bardic Inspiration d%d and add it; the save succeeds if the new total meets the DC. The die is expended when rolled.", held.Die)}
@@ -136,4 +212,37 @@ func prepareFailedSave(ctx context.Context, database statedb.DBTX, campaign doma
 	p.Available, p.Reason = true, ""
 	result.FailedSave = w
 	return result, nil
+}
+
+// prepareHeldSave previews one choice on a failed save that holds an action. The
+// action goes on when it is confirmed.
+func prepareHeldSave(h *srd521.HeldSave, intent ActionIntent, p *ActionPreview) error {
+	if !slices.Contains(h.Options, intent.EntryID) {
+		p.Reason = "That choice is not available for this failed saving throw."
+		return nil
+	}
+	encoded, err := json.Marshal([]any{p.ExpectedRevision, h, intent})
+	if err != nil {
+		return err
+	}
+	p.ExpectedRevision = fmt.Sprintf("held-save-v1:%x", sha256.Sum256(encoded))
+	p.SourceIDs = []string{"srd-5.2.1:content/d20-tests/saving-throws"}
+	p.Costs, p.CostStatus = []ActionCost{}, "once"
+	if cost := srd521.FailedSaveCost(intent.EntryID); cost != "" {
+		p.Costs = append(p.Costs, ActionCost{ResourceID: cost, Amount: 1})
+	}
+	does := map[string]string{
+		srd521.FailedSaveIndomitable: "Indomitable rerolls it with a bonus equal to your Fighter level, and the new roll stands even if it is worse.",
+		srd521.FailedSaveSurvivor:    "Disciplined Survivor rerolls it for 1 Focus Point, and the new roll stands even if it is worse.",
+		srd521.FailedSaveLuck:        "Stroke of Luck turns its d20 into a 20 and your modifiers are added again.",
+		srd521.FailedSaveInspiration: "You roll your Bardic Inspiration die and add it. The die is expended when rolled.",
+		srd521.FailedSaveOwnLuck:     "Dark One's Own Luck adds 1d10 and spends one use.",
+		srd521.FailedSaveFate:        "Improve Fate adds 2d4. It is spent until you roll Initiative or finish a Short or Long Rest.",
+		srd521.FailedSaveHeroic:      "Heroic Inspiration rerolls its d20, and the new number counts even if it is lower.",
+		srd521.FailedSaveRing:        "You take a Reaction and spend 1 charge of your " + h.Ring + ": the save succeeds instead.",
+		srd521.FailedSaveAccept:      "You accept the failure. Nothing is spent.",
+	}[intent.EntryID]
+	p.Options = []string{h.Failed() + " " + does, "Then everything else that was happening goes on."}
+	p.Available, p.Reason = true, ""
+	return nil
 }

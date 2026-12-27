@@ -55,6 +55,8 @@ func newSceneTableOf(t *testing.T, species, lineage, class string, die int, figh
 		p.confirm(p.request(game.ActionIntent{Kind: srd521.EquipmentRemove, EntryID: shield.String()}, uuid.Nil))
 	}
 	p.toLevel(20, class, die)
+	// Boon of Fate would wait for an answer at every hit and failed save.
+	p.exec(`UPDATE player_characters SET stats=replace(stats::text,'"boon-of-fate"',$2::text)::jsonb WHERE id=$1`, p.actor, `"`+srd521.FeatBoonOfTheNightSpirit+`"`)
 	s := sceneTable{ruledTable: p.fighting(), class: class, names: map[string]uuid.UUID{"me": p.actor}, kept: map[string]bool{}}
 	s.exec(`DELETE FROM npcs WHERE campaign_id=$1`, s.campaign)
 	for _, name := range slices.Sorted(maps.Keys(feet)) {

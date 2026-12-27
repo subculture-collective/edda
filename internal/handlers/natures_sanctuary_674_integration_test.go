@@ -92,7 +92,6 @@ func TestIntegrationNaturesSanctuaryShieldsAnAlly(t *testing.T) {
 	s.befriends(map[string]string{"Mara": "guard"})
 	s.against(60, map[string]string{"Bram": "red-dragon-wyrmling"})
 	s.sturdy("Bram", "Mara")
-	s.spend(map[string]any{"fate_spent": true})
 	// The guard's Armor Class is 16.
 	has(t, s.round(10), "Bram attacks Mara: Rend: hit (d20 10 + 6 = 16), 20 damage total (14 slashing + 6 fire rolled).")
 	raise := game.ActionIntent{Kind: combat.EncounterSanctuary}

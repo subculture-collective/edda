@@ -21,6 +21,14 @@ import (
 func charmTable(t *testing.T, level int, slug, tactic string, hp, distance int) *featureTable {
 	t.Helper()
 	f := newBardTable(t, level, 16)
+	f.facesFoe(slug, tactic, hp, distance)
+	return f
+}
+
+// facesFoe starts a fight with one roster creature, on the character's turn.
+func (f *featureTable) facesFoe(slug, tactic string, hp, distance int) {
+	t := f.t
+	t.Helper()
 	var facts map[string]any
 	f.must(json.Unmarshal([]byte(rosterRuling(t, f.actor, slug, distance)), &facts))
 	if tactic != "" {
@@ -36,7 +44,6 @@ func charmTable(t *testing.T, level int, slug, tactic string, hp, distance int) 
 	if !f.encounter().Active().Player {
 		t.Fatal("the creature went first")
 	}
-	return f
 }
 
 func (f *featureTable) frightenedBy(source string) bool {

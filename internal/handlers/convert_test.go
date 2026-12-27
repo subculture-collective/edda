@@ -304,7 +304,7 @@ func TestEyebiteAndCompanionPrivateRecords(t *testing.T) {
 }
 
 func TestPrismaticAndKnockRulingsStayPrivate(t *testing.T) {
-	pc := playerCharacterToResponse(statedb.PlayerCharacter{Stats: []byte(`{"srd521_prismatic_destination":"private","srd521_prismatic_indigo":["private"],"srd521_sleight":{"dc":15},"known":true}`)})
+	pc := playerCharacterToResponse(statedb.PlayerCharacter{Stats: []byte(`{"srd521_prismatic_destination":"private","srd521_prismatic_indigo":["private"],"srd521_sleight":{"dc":15},"srd521_held_save":{"rolls":[{"sides":20,"face":3}]},"known":true}`)})
 	loc := locationToResponse(statedb.Location{Properties: []byte(`{"srd521_plane":"private","known":true}`)}, nil)
 	npc := npcToResponse(statedb.Npc{Properties: []byte(`{"srd521_prismatic_indigo":["private"],"srd521_conditions":{"instances":["private"]},"srd521_object":{"access_preventers":["private"],"arcane_lock":true,"arcane_lock_suppressed_until":60,"known":true}}`)})
 	if len(npc.Properties) != 1 {
@@ -325,7 +325,7 @@ func TestACreaturesHitPointMaximumStaysPrivate(t *testing.T) {
 }
 
 func TestWhenACreatureSpentItsInkStaysPrivate(t *testing.T) {
-	npc := npcToResponse(statedb.Npc{Properties: []byte(`{"srd521_ink":{"spent_at":60},"srd521_long_rest":{"completed_at":30},"srd521_training":"stealth","known":true}`)})
+	npc := npcToResponse(statedb.Npc{Properties: []byte(`{"srd521_ink":{"spent_at":60},"srd521_long_rest":{"completed_at":30},"srd521_palm_save":3,"srd521_training":"stealth","known":true}`)})
 	if len(npc.Properties) != 1 || npc.Properties["known"] != true {
 		t.Fatalf("NPC leaked its uses: %v", npc.Properties)
 	}

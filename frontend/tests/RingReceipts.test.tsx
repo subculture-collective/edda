@@ -17,3 +17,10 @@ it('shows the charge a Ring of Evasion spent on a failed save', () => {
   render(<SaveDamageReceipt receipt={receipt} />);
   expect(screen.getByText('Reaction: the Ring of Evasion turned the failed save into a success. Charges 3 → 2.')).toBeInTheDocument();
 });
+
+it('shows the d20 Heroic Inspiration rerolled on a failed save', () => {
+  const check = { total: 17, outcome: 'success', dice: [], source_ids: [] } as unknown as NonNullable<Save['check']>;
+  const receipt: Save = { rules_version: 'srd-5.2.1', ability: 'dexterity', dc: 15, outcome: 'success', damage_type: 'fire', die_sides: 6, dice: [6, 3], rolled: 9, evasion: false, save_damage: 4, damage: 4, hp_before: 20, hp_after: 16, heroic: { original: { ...check, total: 5 }, new_d20: 14 }, source_ids: [] };
+  render(<SaveDamageReceipt receipt={receipt} />);
+  expect(screen.getByText('Heroic Inspiration: the d20 of the failed save (total 5) was rerolled as 14; the total above stands.')).toBeInTheDocument();
+});

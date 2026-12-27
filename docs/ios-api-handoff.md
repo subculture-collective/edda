@@ -431,6 +431,33 @@ The preview says what the confirmation must name: `target_choice` (`required` or
 to divide, and `choices` for other forms of the action.
 [Using class features](class-actions.md) explains each field.
 
+### A failed saving throw that waits
+
+When the character fails a saving throw that one of its features can still change,
+the confirmed action stops there and nothing of it applies. The result's narrative
+says so, and the character sheet has `failed_save` until the player chooses:
+
+```json
+{
+  "failed_save": {
+    "ability": "wisdom",
+    "total": 8,
+    "text": "Your Wisdom saving throw against Mummy failed: total 8.",
+    "choices": [
+      { "kind": "failed-save-choice", "entry_id": "indomitable", "label": "Reroll it with Indomitable" },
+      { "kind": "failed-save-choice", "entry_id": "accept", "label": "Accept the failure" }
+    ]
+  }
+}
+```
+
+- `dc` is there only when the player knows it.
+- Show `text` and the choices before anything else: every other action and every
+  story turn is refused until one is confirmed.
+- Preview and confirm a choice with its `kind` and `entry_id`. The confirmation
+  carries out the whole action, or stops again at a later failed save.
+- [Failed save window](failed-save-window.md) lists the choices.
+
 ### Fights and rewards from the story
 
 When the story puts a fight in front of the character,
