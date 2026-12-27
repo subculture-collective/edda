@@ -70,7 +70,7 @@ func validateBardSkills(level int, b *Build) error {
 
 // bardFixture checks that b is a Bard class feature fixture.
 func bardFixture(b *Build, level int) error {
-	if b == nil || b.Features == nil || b.Class != "bard" || level < 1 || level > 20 {
+	if b == nil || b.Features == nil || !b.Is("bard") || level < 1 || level > 20 {
 		return fmt.Errorf("a Bard is required")
 	}
 	return nil
@@ -119,7 +119,7 @@ func ChooseLoreBonusSkills(b *Build, level int, skills []string) ([]SkillProvena
 		return nil, err
 	}
 	switch {
-	case b.Features.Subclass != CollegeOfLore || level < loreProficienciesLevel:
+	case b.subclassOf("bard") != CollegeOfLore || level < loreProficienciesLevel:
 		return nil, fmt.Errorf("Bonus Proficiencies needs a College of Lore Bard of level %d", loreProficienciesLevel)
 	case len(b.Features.LoreSkills) != 0:
 		return nil, fmt.Errorf("Bonus Proficiencies was already chosen")

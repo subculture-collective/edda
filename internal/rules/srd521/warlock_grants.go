@@ -181,7 +181,7 @@ func tomeReason(b *Build, t TomeChoice) string {
 // book that disappeared when its Warlock died prepares nothing and is no focus
 // until another is conjured (#1537).
 func warlockTome(b *Build) (TomeChoice, bool) {
-	if b == nil || b.Features == nil || b.Class != "warlock" || b.Features.BookGone != 0 {
+	if b == nil || b.Features == nil || !b.Is("warlock") || b.Features.BookGone != 0 {
 		return TomeChoice{}, false
 	}
 	for _, invocation := range b.Features.Invocations {
@@ -202,7 +202,7 @@ func warlockAlwaysPrepared(b *Build, level int) []string {
 	if t, ok := warlockTome(b); ok {
 		out = append(append(out, t.Cantrips...), t.Rituals...)
 	}
-	if b != nil && b.Features != nil && b.Features.Subclass == FiendPatron {
+	if b != nil && b.Features != nil && b.subclassOf("warlock") == FiendPatron {
 		out = append(out, FiendSpells(level)...)
 	}
 	return out
@@ -232,7 +232,7 @@ func invocationID(invocation string) string {
 // instance that gave it, in the order the sources were gained. It is empty
 // for another build.
 func WarlockGrants(b *Build, level int) []WarlockGrant {
-	if b == nil || b.Features == nil || b.Class != "warlock" {
+	if b == nil || b.Features == nil || !b.Is("warlock") {
 		return nil
 	}
 	f := b.Features
@@ -419,7 +419,7 @@ func ComposedWarlockEntry(entry string) bool {
 // and an invocation another one needs can't be replaced. A prepared spell
 // never replaces a spell another source prepared.
 func ApplyWarlockChoice(b *Build, level int, entry string) (*Build, *WarlockChoice, error) {
-	if b == nil || b.Features == nil || b.Class != "warlock" || level < 1 || level > 20 {
+	if b == nil || b.Features == nil || !b.Is("warlock") || level < 1 || level > 20 {
 		return nil, nil, fmt.Errorf("Warlock choices need a Warlock.")
 	}
 	parts := strings.Split(entry, "/")

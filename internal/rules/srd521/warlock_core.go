@@ -50,7 +50,7 @@ func ChooseFiendishResilience(b *Build, level int, damage string, restFinished b
 
 // resilienceChoiceError is why ChooseFiendishResilience would refuse, or nil.
 func resilienceChoiceError(b *Build, level int, damage string, restFinished bool) error {
-	if b == nil || b.Features == nil || b.Class != "warlock" || b.Features.Subclass != FiendPatron || level < FiendishResilienceLevel {
+	if b == nil || b.Features == nil || !b.Is("warlock") || b.subclassOf("warlock") != FiendPatron || level < FiendishResilienceLevel {
 		return fmt.Errorf("only a Fiend Patron Warlock of level %d or more has Fiendish Resilience", FiendishResilienceLevel)
 	}
 	if !restFinished {

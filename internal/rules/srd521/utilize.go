@@ -84,8 +84,13 @@ func toolProficient(l EquipmentListing, stats []byte) bool {
 	if state.Creation.Tool == "Dice Set" && key == "gaming-set/variant/dice" {
 		trained = true
 	}
-	for _, tool := range classTraitTable[b.Class].tools {
+	for _, tool := range b.traits().tools {
 		trained = trained || matches(tool)
+	}
+	for _, s := range b.Classes {
+		for _, tool := range s.Gained {
+			trained = trained || matches(tool)
+		}
 	}
 	if m := b.Multiclass; m != nil && m.Enter.Class == "bard" && len(m.Classes) > 1 && m.Classes[1].Class == "bard" {
 		trained = trained || matches(m.Enter.Instrument)

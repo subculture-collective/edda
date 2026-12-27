@@ -267,7 +267,7 @@ func applyCounterspell(ctx context.Context, database statedb.DBTX, campaign doma
 		if err := copy.SpendShield(); err != nil {
 			return refuse(err.Error())
 		}
-		casting, costs := result.reactionCasting()
+		casting, costs := result.reactionCasting(sheet)
 		p.Costs = costs
 		p.Options = append(result.scrollOption(sheet), fmt.Sprintf("%s Shield (%s, Reaction): you take no damage from Magic Missile and have +%d Armor Class until the start of your next turn.", waiting, casting, srd521.ShieldArmorBonus))
 		return nil
@@ -282,8 +282,8 @@ func applyCounterspell(ctx context.Context, database statedb.DBTX, campaign doma
 	if spell.Spell == srd521.HealingWordSpell {
 		wasted = "Bonus Action"
 	}
-	dc := srd521.SpellSaveDC(sheet)
-	casting, costs := result.reactionCasting()
+	dc := srd521.SpellSaveDC(sheet.Caster(srd521.CounterspellSpell))
+	casting, costs := result.reactionCasting(sheet)
 	p.Costs = costs
 	p.Options = append(result.scrollOption(sheet), fmt.Sprintf("%s Counterspell (%s, Reaction): it makes a Constitution saving throw against your spell save DC %d. On a failure the spell dissipates with no effect and its %s is wasted; on a success it takes effect. Your Reaction and %s are spent either way.", waiting, casting, dc, wasted, map[bool]string{false: "slot", true: "scroll"}[result.Scroll != nil]))
 	return nil

@@ -42,9 +42,9 @@ func wizardCastBuild(b *Build) Build {
 	return cast
 }
 
-// BindWizardCasting selects the Wizard as the spell source on a private
+// bindWizardCasting selects the Wizard as the spell source on a private
 // request build after projection has checked the multiclass entitlement.
-func BindWizardCasting(b *Build, sheet *CharacterSheet) {
+func bindWizardCasting(b *Build, sheet *CharacterSheet) {
 	if b.Multiclass != nil && b.Advancement != nil && IsMulticlassFixture(sheet) && sheet.Spellcasting != nil && sheet.Spellbook != nil && b.Multiclass.Enter.Class == "wizard" {
 		*b = wizardCastBuild(b)
 	}

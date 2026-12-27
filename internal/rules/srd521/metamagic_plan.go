@@ -160,7 +160,7 @@ func metamagicLimit(sheet *CharacterSheet) int {
 // more ordinary options than the casting may take and too few Sorcery Points
 // each refuse the whole plan.
 func PlanMetamagic(b *Build, sheet *CharacterSheet, options []string, cast MetamagicCast) (*MetamagicPlan, error) {
-	if b == nil || b.Features == nil || b.Class != "sorcerer" || sheet == nil || !IsClassFeatureFixture(sheet) || !hasMetamagic(sheet) {
+	if b == nil || b.Features == nil || !b.Is("sorcerer") || sheet == nil || !IsClassFeatureFixture(sheet) || !hasMetamagic(sheet) {
 		return nil, fmt.Errorf("Metamagic needs a Sorcerer of level 2 or more")
 	}
 	if len(options) == 0 {

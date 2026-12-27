@@ -74,6 +74,8 @@ func MasteryChoices(stats []byte) ([]string, error) {
 	var envelope struct {
 		Creation json.RawMessage `json:"srd521_creation"`
 		Build    struct {
+			Class       string             `json:"class"`
+			Classes     []ClassShare       `json:"classes"`
 			Features    *FeatureFixture    `json:"features"`
 			Multiclass  *MulticlassFixture `json:"multiclass"`
 			Advancement *Advancement       `json:"advancement"`
@@ -85,6 +87,21 @@ func MasteryChoices(stats []byte) ([]string, error) {
 	if err := json.Unmarshal(stats, &envelope); err != nil {
 		return nil, fmt.Errorf("character stats are unreadable")
 	}
+	if classes := envelope.Build.Classes; len(classes) > 0 {
+		var all []string
+		for _, s := range classes {
+			masteries, err := ClassMasteries(stats, s.Class)
+			if err != nil {
+				return nil, err
+			}
+			for _, name := range masteries {
+				if !slices.Contains(all, name) {
+					all = append(all, name)
+				}
+			}
+		}
+		return all, nil
+	}
 	if f := envelope.Build.Features; f != nil && f.FighterChoices != nil {
 		return f.FighterChoices.Masteries, nil
 	}
@@ -94,17 +111,49 @@ func MasteryChoices(stats []byte) ([]string, error) {
 	if m := envelope.Build.Multiclass; m != nil && m.Enter.Class == "fighter" && envelope.Build.Advancement != nil && envelope.Build.Advancement.Entered == "fighter" && m.Enter.FighterChoices != nil {
 		return m.Enter.FighterChoices.Masteries, nil
 	}
-	if len(envelope.Creation) == 0 || string(envelope.Creation) == "null" {
+	return createdMasteries(envelope.Creation)
+}
+
+func createdMasteries(raw json.RawMessage) ([]string, error) {
+	if len(raw) == 0 || string(raw) == "null" {
 		return nil, nil
 	}
 	var creation struct {
 		WeaponMastery []string `json:"weapon_mastery"`
 	}
-	decoder := json.NewDecoder(bytes.NewReader(envelope.Creation))
+	decoder := json.NewDecoder(bytes.NewReader(raw))
 	if err := decoder.Decode(&creation); err != nil {
 		return nil, fmt.Errorf("unreadable weapon mastery choices")
 	}
 	return creation.WeaponMastery, nil
+}
+
+// ClassMasteries are the weapons that one class of a character masters.
+func ClassMasteries(stats []byte, class string) ([]string, error) {
+	var envelope struct {
+		Creation json.RawMessage `json:"srd521_creation"`
+		Build    Build           `json:"srd521"`
+	}
+	if err := json.Unmarshal(stats, &envelope); err != nil {
+		return nil, fmt.Errorf("character stats are unreadable")
+	}
+	b := &envelope.Build
+	if !b.Multi() {
+		return MasteryChoices(stats)
+	}
+	f, share := b.Features, b.share(class)
+	switch {
+	case share == nil || f == nil:
+		return nil, nil
+	case class == "fighter" && f.FighterChoices != nil:
+		return f.FighterChoices.Masteries, nil
+	case class == "barbarian" && f.BarbarianChoices != nil:
+		masteries := f.BarbarianChoices.Masteries
+		return masteries[:min(len(masteries), BarbarianMasteryKinds(share.Level))], nil
+	case class == b.Class:
+		return createdMasteries(envelope.Creation)
+	}
+	return share.Masteries, nil
 }
 
 // WeaponMastery returns the mastery property sheet's holder uses with weapon
@@ -119,6 +168,13 @@ func WeaponMastery(sheet *CharacterSheet, stats []byte, weapon string) (string, 
 	choices, err := MasteryChoices(stats)
 	if err != nil {
 		return "", err
+	}
+	if len(sheet.Classes) > 0 {
+		// ClassMasteries counted each class's own.
+		if !slices.Contains(choices, w.Name) {
+			return "", nil
+		}
+		return w.Mastery, nil
 	}
 	if count := FighterMasteryCount(sheet); count != 0 && !correctMasteryKinds(choices, FighterMasteryWeapons(), count) {
 		return "", nil

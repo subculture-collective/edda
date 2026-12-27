@@ -316,8 +316,9 @@ func prepareFeatureRest(sheet *srd521.CharacterSheet, b srd521.Build, intent Act
 			return
 		}
 	}
-	if spend > b.HitDice {
-		p.Reason = fmt.Sprintf("Only %d Hit Dice remain.", b.HitDice)
+	hitDice, reason := srd521.RestDice(&b, base)
+	if reason != "" {
+		p.Reason = reason
 		return
 	}
 	if reason := srd521.HitDiceReason(sheet, spend); reason != "" {
@@ -328,13 +329,14 @@ func prepareFeatureRest(sheet *srd521.CharacterSheet, b srd521.Build, intent Act
 		p.Reason = "A Short Rest needs at least 1 Hit Point."
 		return
 	}
-	sides := b.HitDieSides()
 	p.Available, p.Reason, p.Modifier = true, "", nil
 	p.Options = []string{"Confirm one completed hour of downtime no more strenuous than reading, talking or eating. Rolling Initiative, casting a spell other than a cantrip or taking damage would interrupt it, so a rest cannot start during an encounter."}
 	p.Costs = []ActionCost{}
 	if spend > 0 {
-		p.Options = append(p.Options, fmt.Sprintf("Spend up to %d d%d Hit Dice one at a time. Each heals its roll + Constitution (at least 1), capped at maximum HP; dice left once HP is full are kept.", spend, sides))
-		p.Costs = []ActionCost{{ResourceID: "hit-dice", Amount: spend}}
+		p.Options = append(p.Options, fmt.Sprintf("Spend up to %s Hit Dice one at a time. Each heals its roll + Constitution (at least 1), capped at maximum HP; dice left once HP is full are kept.", srd521.HitDiceText(hitDice)))
+		for _, d := range hitDice {
+			p.Costs = append(p.Costs, ActionCost{ResourceID: srd521.HitDiceResource(&b, d.Sides), Amount: d.Dice})
+		}
 	}
 	p.Options = append(p.Options, restRecoveryNotes(sheet, b, false)...)
 	p.CostStatus = "fixture-only"

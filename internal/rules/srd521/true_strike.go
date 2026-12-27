@@ -7,7 +7,7 @@ import "strings"
 // weapon is the one a Warlock's Pact of the Blade bonds.
 func TrueStrikeTraining(sheet *CharacterSheet, w Weapon, pact bool) bool {
 	return sheet != nil && IsSpellCohortFixture(sheet) && sheet.Spellcasting != nil &&
-		(WeaponProficient(scopeClass(sheet), w.ItemWeapon) || sheet.BowItem(w).Value > 0 || pact && PactWeaponBonded(sheet, w.ID))
+		(sheet.weaponClass(scopeClass(sheet), w.ItemWeapon) != "" || sheet.BowItem(w).Value > 0 || pact && PactWeaponBonded(sheet, w.ID))
 }
 
 func scopeClass(sheet *CharacterSheet) string {

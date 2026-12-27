@@ -87,7 +87,7 @@ func validateRogueFields(level int, b *Build) error {
 }
 
 func rogueFixture(b *Build, level int) error {
-	if b == nil || b.Features == nil || b.Class != "rogue" || level < 1 || level > 20 {
+	if b == nil || b.Features == nil || !b.Is("rogue") || level < 1 || level > 20 {
 		return fmt.Errorf("a Rogue is required")
 	}
 	return nil
@@ -230,7 +230,7 @@ func projectRogueChoices(sheet *CharacterSheet, b *Build, level int) {
 func ResolveRogueExpertise(b *Build, sheet *CharacterSheet, entry string) (*CreationChoiceReceipt, *Build, error) {
 	level := fixtureClassLevel(sheet, "rogue")
 	rest, ok := strings.CutPrefix(entry, rogueExpertiseEntryPrefix)
-	if !ok || b == nil || b.Class != "rogue" || b.Features == nil || !b.Features.Entitled || len(b.Expertise) != rogueExpertisePerLevel || level < rogueMoreExpertiseLevel {
+	if !ok || b == nil || !b.Is("rogue") || b.Features == nil || !b.Features.Entitled || len(b.Expertise) != rogueExpertisePerLevel || level < rogueMoreExpertiseLevel {
 		return nil, nil, playerError("No Rogue Expertise choice is open.")
 	}
 	next := *b

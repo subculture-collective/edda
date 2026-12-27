@@ -62,7 +62,7 @@ func TestWishPaysForEveryDuplicate(t *testing.T) {
 			}
 			b := f.fresh()
 			own := f.sheetFor(t, &b)
-			BindWizardCasting(&b, own)
+			BindClassCasting(&b, own, WishSpell)
 			wish := WishCasting(own, spell, WishLevel)
 			supplied := wish.Supplied(spell)
 			if supplied.CastingFor(o.ID) != CastingAction || supplied.Somatic || supplied.NoVerbal || supplied.MaterialText != "" || supplied.Costly {

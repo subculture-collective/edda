@@ -142,7 +142,7 @@ func RestBookReason(b *Build, entry string) string {
 		return "Conjuring the Book of Shadows names three cantrips, a colon and two level 1 Ritual spells."
 	case spec == "":
 		return ""
-	case b == nil || b.Features == nil || b.Class != "warlock" || !invocationHeld(b.Features.Invocations, FeaturePactOfTheTome):
+	case b == nil || b.Features == nil || !b.Is("warlock") || !invocationHeld(b.Features.Invocations, FeaturePactOfTheTome):
 		return "The Book of Shadows needs the Pact of the Tome invocation."
 	}
 	t, _ := parseTome(bookInvocation(spec))
@@ -250,7 +250,7 @@ func ApplyBookPage(b *Build, sheet *CharacterSheet, entry string) (*BookPageRece
 // Points.
 func ProtectorsReason(b *Build, character string) string {
 	switch {
-	case b == nil || b.Features == nil || b.Class != "warlock" || !invocationHeld(b.Features.Invocations, FeatureGiftOfTheProtectors):
+	case b == nil || b.Features == nil || !b.Is("warlock") || !invocationHeld(b.Features.Invocations, FeatureGiftOfTheProtectors):
 		return "Gift of the Protectors needs a Warlock that chose it."
 	case !BookPresent(b):
 		return "The Book of Shadows has disappeared."

@@ -401,6 +401,7 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		modifier := srd521.UnarmedModifier(sheet, ability)
 		if active := ActiveAlterSelf(pc.Stats, pc.ID, result.Clock); active != nil && srd521.AlterSelfDamageType(active.Choice) != "" && sheet.Spellcasting != nil {
 			alterSelf, castID := active.Choice, active.ID
+			sheet := sheet.Caster(srd521.AlterSelfSpell)
 			modifier = srd521.Value{Value: sheet.Spellcasting.Modifier.Value + sheet.Proficiency.Value}
 			kind := strings.ToUpper(srd521.AlterSelfDamageType(alterSelf)[:1]) + srd521.AlterSelfDamageType(alterSelf)[1:]
 			p.Modifier = &modifier

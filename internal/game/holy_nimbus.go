@@ -50,7 +50,7 @@ func prepareHolyNimbus(pc domain.PlayerCharacter, intent ActionIntent, encounter
 		p.Costs = []ActionCost{}
 		p.Options = []string{"End your Holy Nimbus with no action. The use stays spent."}
 	case srd521.HolyNimbusRestoreEntry:
-		p.Costs = []ActionCost{{ResourceID: "spell-slot-5", Amount: 1}}
+		p.Costs = []ActionCost{{ResourceID: srd521.SlotResource(sheet, srd521.HolyNimbusSlotLevel), Amount: 1}}
 		p.Options = []string{"Restore your Holy Nimbus use with no action by expending one level 5 spell slot. Manifesting it again is a separate Bonus Action."}
 	}
 	p.Available, p.Reason = true, ""

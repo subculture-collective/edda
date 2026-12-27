@@ -83,7 +83,7 @@ func ChangeEquipment(b *Build, kind, item string, equipped bool, now int) (*Equi
 	}
 	// A bound Armor Class can't follow what is worn. The Barbarian, Warlock and
 	// Fighter records derive theirs whatever they bind.
-	if f := b.Features; f != nil && f.ArmorClass != 0 && f.FighterChoices == nil && b.Class != "barbarian" && b.Class != "warlock" {
+	if f := b.Features; f != nil && f.ArmorClass != 0 && f.FighterChoices == nil && !b.Is("barbarian") && !b.Is("warlock") && !b.Multi() {
 		return nil, playerError("This character's saved record fixes its Armor Class, so armor and Shields can't be changed.")
 	}
 	if Shifted(b, now) {

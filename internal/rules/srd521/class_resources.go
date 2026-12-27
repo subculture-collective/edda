@@ -3,6 +3,7 @@ package srd521
 import (
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // Class resources on the isolated class feature fixtures (SRD 5.2.1 PDF pp.
@@ -311,6 +312,9 @@ func RecoverClassResources(b *Build, sheet *CharacterSheet, event *RechargeEvent
 	if b == nil || b.Features == nil || sheet == nil || event == nil || (event.Event != RestCompleted && event.Event != LongRestCompleted) {
 		return nil
 	}
+	if b.Multi() {
+		return b.recoverClasses(sheet, event)
+	}
 	_, level := hitDiceResource(sheet)
 	var changes []ResourceChange
 	for _, r := range classResources(b.Class, level, sheet.Abilities["charisma"].Modifier.Value, sheet.Abilities["wisdom"].Modifier.Value, b.Features) {
@@ -352,6 +356,23 @@ func RecoverClassResources(b *Build, sheet *CharacterSheet, event *RechargeEvent
 // ClassResourceSources are the source IDs of the resources a rest changed.
 func ClassResourceSources(b *Build, level int, changes []ResourceChange) []string {
 	var out []string
+	if b.Multi() {
+		for _, s := range b.Classes {
+			part, classLevel := b.Part(s.Class, level)
+			own := slices.Clone(changes)
+			for i := range own {
+				if id, ok := strings.CutPrefix(own[i].ID, "pact-slot-"); ok && s.Class == "warlock" {
+					own[i].ID = "spell-slot-" + id
+				}
+			}
+			for _, source := range ClassResourceSources(part, classLevel, own) {
+				if !slices.Contains(out, source) {
+					out = append(out, source)
+				}
+			}
+		}
+		return out
+	}
 	for _, r := range classResources(b.Class, level, 0, 0, &FeatureFixture{}) {
 		if slices.ContainsFunc(changes, func(c ResourceChange) bool { return c.ID == r.id }) && !slices.Contains(out, r.source) {
 			out = append(out, r.source)

@@ -89,7 +89,7 @@ func validateRangerExpertise(level int, b *Build) error {
 }
 
 func rangerFixture(b *Build, level int) (*FeatureFixture, error) {
-	if b == nil || b.Features == nil || b.Class != "ranger" || level < 1 || level > 20 {
+	if b == nil || b.Features == nil || !b.Is("ranger") || level < 1 || level > 20 {
 		return nil, fmt.Errorf("a Ranger is required")
 	}
 	return b.Features, nil

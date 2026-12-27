@@ -62,7 +62,7 @@ type WildResurgenceReceipt struct {
 }
 
 func druidConversionReason(b *Build, sheet *CharacterSheet, feature, label string, level int) string {
-	if b == nil || b.Features == nil || b.Class != "druid" || !HasFeature(sheet, feature) {
+	if b == nil || b.Features == nil || !b.Is("druid") || !HasFeature(sheet, feature) {
 		return fmt.Sprintf("%s needs a Druid of level %d or more.", label, level)
 	}
 	return ""
@@ -94,7 +94,7 @@ func UseWildResurgenceUse(b *Build, sheet *CharacterSheet, slotLevel int) (*Wild
 		return nil, fmt.Errorf("Wild Resurgence unavailable: %s", reason)
 	}
 	slots := CastSlotsLeft(sheet, slotLevel)
-	spendFeatureSlot(b.Features, slotLevel)
+	spendSlot(b, sheet, slotLevel)
 	b.Features.WildShapeSpent--
 	return &WildResurgenceReceipt{RulesVersion: "srd-5.2.1", Kind: WildResurgenceUse, SlotLevel: slotLevel, SlotsBefore: slots, SlotsAfter: slots - 1, UsesBefore: 0, UsesAfter: 1, SourceIDs: []string{wildResurgenceSource, wildShapeSource}}, nil
 }

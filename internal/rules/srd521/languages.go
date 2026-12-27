@@ -34,7 +34,7 @@ func languagesOf(sheet *CharacterSheet, stats []byte, b *Build) []string {
 	if f == nil || !f.Entitled {
 		return known
 	}
-	if b.Class == "rogue" {
+	if b.Is("rogue") {
 		for _, l := range RogueLanguages(f.Language) {
 			add(l.Language)
 		}
@@ -52,7 +52,7 @@ func languagesOf(sheet *CharacterSheet, stats []byte, b *Build) []string {
 // sheet's Weapon Mastery line, which otherwise says only how many kinds the
 // class gives. A Barbarian's and a Fighter's line already names them.
 func nameMasteries(sheet *CharacterSheet, stats []byte, b *Build) {
-	if b == nil || b.Multiclass != nil || (b.Class != "paladin" && b.Class != "ranger" && b.Class != "rogue") {
+	if b == nil || b.Multiclass != nil || (!b.Is("paladin") && !b.Is("ranger") && !b.Is("rogue")) {
 		return
 	}
 	i := slices.IndexFunc(sheet.Capabilities, func(c Capability) bool { return c.ID == FeatureWeaponMastery })

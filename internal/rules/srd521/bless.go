@@ -46,6 +46,19 @@ type ClassBless struct {
 // ClassBlessFor returns the prepared Bless of a class record. A catalogue entry
 // alone never grants it.
 func ClassBlessFor(b *Build, sheet *CharacterSheet) (ClassBless, bool) {
+	bless, ok := classBlessFor(b, sheet)
+	if ok && b.part != nil {
+		// A character with several classes casts with the slots of all of them.
+		for level := range bless.Slots {
+			_, shared := resourceUses(sheet, fmt.Sprintf("spell-slot-%d", level+1))
+			_, pact := resourceUses(sheet, fmt.Sprintf("pact-slot-%d", level+1))
+			bless.Slots[level] = shared + pact
+		}
+	}
+	return bless, ok
+}
+
+func classBlessFor(b *Build, sheet *CharacterSheet) (ClassBless, bool) {
 	switch {
 	case isPaladinCaster(b) && PaladinLevel(sheet) > 0 && b.Casting.SpellCohort.Profile == PaladinCastProfile &&
 		b.Casting.SpellCohort.Entitled && slices.Contains(b.Casting.SpellCohort.Spells, BlessSpell):
@@ -199,7 +212,7 @@ func CastBless(b *Build, sheet *CharacterSheet, cast BlessCast) (*EffectReceipt,
 		r.Reason = fmt.Sprintf("Bless on %s: each adds 1d4 to attack rolls and saving throws for up to 60 seconds. Magic action; no spell slot.", strings.Join(cast.Recipients, ", "))
 		return r, nil
 	case record:
-		spendFeatureSlot(b.Features, slot)
+		spendSlot(b, sheet, slot)
 		c.Concentration.BlessSlot = slot
 	default:
 		c.Slots--

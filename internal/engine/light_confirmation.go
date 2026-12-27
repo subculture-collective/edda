@@ -46,7 +46,7 @@ func confirmLight(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 	var err error
 	paid := ""
 	if prepared.Scroll != nil {
-		srd521.BindWizardCasting(&envelope.Build, sheet)
+		srd521.BindClassCasting(&envelope.Build, sheet, srd521.LightSpell)
 		read, how, readErr := readItemCasting(ctx, tx, campaign, pc, &envelope.Build, sheet, encounter, prepared.Scroll, dice)
 		if readErr != nil {
 			return nil, readErr

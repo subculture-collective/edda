@@ -49,7 +49,7 @@ var draconicSpells = []struct {
 // class level: always prepared, outside the prepared count. Only a Draconic
 // Sorcerer whose class level reaches the feature has any.
 func sorcererAlwaysPrepared(b *Build, level int) []string {
-	if b == nil || b.Class != "sorcerer" || b.Features == nil || !hasDraconicFeature(level, b.Features.Subclass, "draconic-spells") {
+	if b == nil || !b.Is("sorcerer") || b.Features == nil || !hasDraconicFeature(level, b.subclassOf("sorcerer"), "draconic-spells") {
 		return nil
 	}
 	var out []string
@@ -76,7 +76,7 @@ func ComposedSorcererEntry(entry string) bool {
 }
 
 // isSorcererCaster reports a class feature Sorcerer with the cast entitlement.
-func isSorcererCaster(b *Build) bool { return isArcaneCaster(b) && b.Class == "sorcerer" }
+func isSorcererCaster(b *Build) bool { return isArcaneCaster(b) && b.Is("sorcerer") }
 
 // SorcererLevel is the Sorcerer's class level, or 0 for any other sheet.
 func SorcererLevel(sheet *CharacterSheet) int { return fixtureClassLevel(sheet, "sorcerer") }

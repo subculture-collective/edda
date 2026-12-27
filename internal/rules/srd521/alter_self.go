@@ -77,7 +77,7 @@ func ResolveAlterSelfUnarmed(sheet *CharacterSheet, armorClass int, facts Incomi
 	if sheet == nil || sheet.RulesVersion != "srd-5.2.1" || sheet.Spellcasting == nil || armorClass < 1 || dice == nil || AlterSelfDamageType(choice) == "" {
 		return nil, fmt.Errorf("natural weapons from Alter Self need a casting sheet, target and selected growth")
 	}
-	modifier := sheet.Spellcasting.Modifier.Value
+	modifier := sheet.Caster(AlterSelfSpell).Spellcasting.Modifier.Value
 	facts.lucky = HasLuck(sheet)
 	r, err := resolveAttackRoll(sheet.RulesVersion, "Unarmed Strike", withExhaustion(sheet, Value{Value: modifier + sheet.Proficiency.Value}), modifier, 6, AlterSelfDamageType(choice), armorClass, facts, dice)
 	if err != nil {

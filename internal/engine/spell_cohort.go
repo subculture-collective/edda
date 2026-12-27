@@ -29,7 +29,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
 		return nil, err
 	}
-	srd521.BindWizardCasting(&envelope.Build, sheet)
+	srd521.BindClassCasting(&envelope.Build, sheet, request.Intent.EntryID)
 	// A scroll is read first: a failed check uses it up and casts nothing. A
 	// charged item pays its charges, and the caster's own Wish its spell slot below.
 	var scroll *srd521.ScrollReceipt
@@ -140,7 +140,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		return nil, err
 	}
 	if plan.Story != nil && plan.Story.Ruling != nil && plan.Story.Ruling.Ward.StoredSlot > 0 {
-		if err := srd521.SpendStoredSlot(&envelope.Build, plan.Story.Ruling.Ward.StoredSlot, r); err != nil {
+		if err := srd521.SpendStoredSlot(&envelope.Build, sheet, plan.Story.Ruling.Ward.StoredSlot, r); err != nil {
 			return nil, ErrActionRefresh
 		}
 	}

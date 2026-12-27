@@ -223,8 +223,7 @@ func answerFailedSave(facts FailedSaveFacts, dice Dice, change func(saveChange) 
 	}
 	switch choice.Option {
 	case FailedSaveIndomitable:
-		_, level := hitDiceResource(choice.Sheet)
-		next, a.SourceIDs = saveChange{Bonus: level}, []string{indomitableSource}
+		next, a.SourceIDs = saveChange{Bonus: levelIn(choice.Sheet, "fighter")}, []string{indomitableSource}
 	case FailedSaveSurvivor:
 		next, a.SourceIDs = saveChange{}, []string{survivorSource}
 	case FailedSaveLuck:

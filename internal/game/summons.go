@@ -94,6 +94,7 @@ func keepControlledSummons(ctx context.Context, database statedb.DBTX, campaign 
 		// or those of the item it was cast from.
 		if summon.Steed() && !summon.FromItem {
 			if sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err == nil && sheet.Spellcasting != nil {
+				sheet = sheet.Caster(srd521.FindSteedSpell)
 				summon.AttackBonus, summon.SaveDC = sheet.Proficiency.Value+sheet.Spellcasting.Modifier.Value, srd521.SpellSaveDC(sheet)
 			}
 		}

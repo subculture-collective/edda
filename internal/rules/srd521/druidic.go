@@ -8,10 +8,10 @@ func DruidicKnowledge(b *Build, sheet *CharacterSheet) (LanguageProvenance, bool
 	if b == nil || sheet == nil || b.Features == nil || !b.Features.Entitled {
 		return LanguageProvenance{}, false
 	}
-	if b.Class == "druid" && DruidLevel(sheet) >= 1 {
+	if b.Is("druid") && DruidLevel(sheet) >= 1 {
 		return LanguageProvenance{DruidicLanguage, LanguageFromClass, DruidicSource}, true
 	}
-	if b.Class == "rogue" && b.Features.Language == DruidicLanguage {
+	if b.Is("rogue") && b.Features.Language == DruidicLanguage {
 		for _, g := range RogueLanguages(b.Features.Language) {
 			if g.Language == DruidicLanguage {
 				return g, true

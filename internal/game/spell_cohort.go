@@ -1857,7 +1857,7 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 	item := held
 	if err == nil {
-		srd521.BindWizardCasting(&envelope.Build, sheet)
+		srd521.BindClassCasting(&envelope.Build, sheet, intent.EntryID)
 		// A Cleric's own Wish needs no other name than the spell's.
 		if held == nil && intent.ItemID == uuid.Nil && spell.ID == srd521.WishSpell && choice != srd521.WishRestDay && OwnWish(pc) == InterventionSource {
 			intent.ItemID = InterventionSource
@@ -3543,7 +3543,7 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 	switch {
 	case item != nil:
 		// The item pays, with itself or its charges: no slot and no feature.
-		preview.Costs = append(preview.Costs, item.cost()...)
+		preview.Costs = append(preview.Costs, item.cost(sheet)...)
 		preview.Options = append([]string{item.itemNote(sheet, spell)}, preview.Options...)
 		preview.SourceIDs = append(preview.SourceIDs, item.Casting.Source)
 		if item.Scroll != nil && item.Scroll.Scribe != nil {
@@ -3614,8 +3614,8 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 	case srd521.CastSlotsLeft(sheet, intent.SlotLevel) < 1:
 		slotMissing = fmt.Sprintf("No level %d spell slot remains.", intent.SlotLevel)
 	default:
-		preview.Costs = append(preview.Costs, ActionCost{ResourceID: fmt.Sprintf("spell-slot-%d", intent.SlotLevel), Amount: 1})
-		if srd521.WarlockLevel(sheet) > 0 {
+		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.SlotResource(sheet, intent.SlotLevel), Amount: 1})
+		if srd521.PactSlot(sheet, intent.SlotLevel) {
 			preview.SourceIDs = append(preview.SourceIDs, srd521.PactMagicSource)
 			preview.Options = append(preview.Options, fmt.Sprintf("One level %d slot from your Pact Magic pool; this is not a Mystic Arcanum use or a generic multiclass slot.", intent.SlotLevel))
 		}
@@ -3666,7 +3666,7 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 		preview.Costs = append(preview.Costs, plan.Story.Astral.costs()...)
 	}
 	if plan.Story != nil && plan.Story.Ruling != nil && plan.Story.Ruling.Ward.StoredSlot > 0 {
-		preview.Costs = append(preview.Costs, ActionCost{ResourceID: fmt.Sprintf("spell-slot-%d", plan.Story.Ruling.Ward.StoredSlot), Amount: 1})
+		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.SlotResource(sheet, plan.Story.Ruling.Ward.StoredSlot), Amount: 1})
 		if plan.Story.HeldMaterial != nil {
 			preview.Costs = append(preview.Costs, ActionCost{ResourceID: heldMaterials[plan.Story.Ruling.Ward.Stored].id, Amount: 1})
 		}

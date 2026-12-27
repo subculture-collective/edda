@@ -242,9 +242,9 @@ func prepareFontOfInspiration(ctx context.Context, database statedb.DBTX, campai
 		return result, nil
 	}
 	current, maximum := srd521.BardicInspirationUsesLeft(sheet)
-	slots, slotMaximum := resourceOf(sheet, fmt.Sprintf("spell-slot-%d", intent.SlotLevel))
+	slots, slotMaximum := resourceOf(sheet, srd521.SlotResource(sheet, intent.SlotLevel))
 	p.Available, p.Reason = true, ""
-	p.Costs = []ActionCost{{ResourceID: fmt.Sprintf("spell-slot-%d", intent.SlotLevel), Amount: 1}}
+	p.Costs = []ActionCost{{ResourceID: srd521.SlotResource(sheet, intent.SlotLevel), Amount: 1}}
 	p.CostStatus = "fixture-only"
 	p.SourceIDs = []string{fontOfInspirationSourceID}
 	p.Options = []string{

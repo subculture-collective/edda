@@ -174,13 +174,13 @@ func otherListLevel(id string) (int, bool) {
 
 // isBardCaster reports a class feature Bard with the cast entitlement.
 func isBardCaster(b *Build) bool {
-	return b != nil && b.Features != nil && b.Class == "bard" && b.Casting != nil && b.Casting.SpellCohort != nil
+	return b != nil && b.Features != nil && b.Is("bard") && b.Casting != nil && b.Casting.SpellCohort != nil
 }
 
 // bardDiscoveries is the College of Lore's chosen Magical Discoveries spells
 // while the Bard has the feature.
 func bardDiscoveries(b *Build, level int) []string {
-	if b == nil || b.Features == nil || b.Features.Subclass != CollegeOfLore || level < MagicalDiscoveriesLevel {
+	if b == nil || b.Features == nil || b.subclassOf("bard") != CollegeOfLore || level < MagicalDiscoveriesLevel {
 		return nil
 	}
 	return b.Features.Discoveries

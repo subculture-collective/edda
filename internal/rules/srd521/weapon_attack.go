@@ -168,7 +168,11 @@ func WeaponAttackerClass(sheet *CharacterSheet) string {
 
 // WeaponProficient reports whether class's first-class training covers w.
 func WeaponProficient(class string, w ItemWeapon) bool {
-	for _, training := range classTraitTable[class].weapons {
+	return weaponTrained(classTraitTable[class].weapons, w)
+}
+
+func weaponTrained(trained []string, w ItemWeapon) bool {
+	for _, training := range trained {
 		switch training {
 		case "simple", "martial":
 			if w.ProficiencyCategory == training {
@@ -259,8 +263,9 @@ func weaponModifierFor(sheet *CharacterSheet, w Weapon, ability string, pact boo
 		if !TrueStrikeTraining(sheet, w, pact) || ability != sheet.Spellcasting.Ability {
 			return Value{}, fmt.Errorf("True Strike needs trained weapon use and your spellcasting ability")
 		}
-		training := weaponTraining(scopeClass(sheet), w, sheet)
-		if !WeaponProficient(scopeClass(sheet), w.ItemWeapon) {
+		class = sheet.weaponClass(scopeClass(sheet), w.ItemWeapon)
+		training := weaponTraining(class, w, sheet)
+		if class == "" {
 			training = pactTraining(sheet)
 			if sheet.BowItem(w).Value > 0 {
 				training = bowTraining(sheet, w)
@@ -272,7 +277,7 @@ func weaponModifierFor(sheet *CharacterSheet, w Weapon, ability string, pact boo
 		return Value{}, fmt.Errorf("this character's weapon training is unknown")
 	}
 	terms := []Term{term(abilityLabels[ability], sheet.Abilities[ability].Modifier.Value, "character/ability-modifiers")}
-	if WeaponProficient(class, w.ItemWeapon) {
+	if class = sheet.weaponClass(class, w.ItemWeapon); class != "" {
 		terms = append(terms, weaponTraining(class, w, sheet))
 	} else if pact && PactWeaponBonded(sheet, w.ID) {
 		terms = append(terms, pactTraining(sheet))

@@ -15,7 +15,7 @@ func deftChoiceLanguages() []string {
 	return append(slices.Clone(StandardLanguages[1:]), RareLanguages...)
 }
 func DeftChoiceOptions(b *Build, sheet *CharacterSheet) []string {
-	if b == nil || sheet == nil || !IsClassFeatureFixture(sheet) || b.Class != "ranger" || b.Features == nil || !b.Features.Entitled || b.Features.Profile != FeatureFixtureProfile || len(b.Expertise) != 0 || len(b.Features.DeftLanguages) != 0 || fixtureClassLevel(sheet, "ranger") < 2 {
+	if b == nil || sheet == nil || !IsClassFeatureFixture(sheet) || !b.Is("ranger") || b.Features == nil || !b.Features.Entitled || b.Features.Profile != FeatureFixtureProfile || len(b.Expertise) != 0 || len(b.Features.DeftLanguages) != 0 || fixtureClassLevel(sheet, "ranger") < 2 {
 		return nil
 	}
 	var options []string

@@ -54,7 +54,7 @@ func InitialSpellbook(cantrips, book []string) (*WizardSpellbook, error) {
 }
 
 func wizardSpellbook(b *Build, level int) (*WizardSpellbook, error) {
-	if b == nil || b.Features == nil || b.Class != "wizard" || b.Features.Spellbook == nil || level < 1 || level > 20 {
+	if b == nil || b.Features == nil || !b.Is("wizard") || b.Features.Spellbook == nil || level < 1 || level > 20 {
 		return nil, fmt.Errorf("a Wizard is required")
 	}
 	return b.Features.Spellbook, nil
@@ -89,7 +89,7 @@ func PrepareSpells(b *Build, level int, ids []string) error {
 	}
 	next := s.clone()
 	next.Prepared = slices.Clone(ids)
-	if err := validateWizardSpellbook(level, b.Features.Subclass, next); err != nil {
+	if err := validateWizardSpellbook(level, b.subclassOf("wizard"), next); err != nil {
 		return err
 	}
 	s.Prepared = next.Prepared
@@ -110,7 +110,7 @@ func ChooseSignatureSpells(b *Build, level int, ids []string) error {
 	}
 	next := s.clone()
 	next.Signature = slices.Clone(ids)
-	if err := validateWizardSpellbook(level, b.Features.Subclass, next); err != nil {
+	if err := validateWizardSpellbook(level, b.subclassOf("wizard"), next); err != nil {
 		return err
 	}
 	s.Signature = next.Signature
@@ -133,7 +133,7 @@ func ChooseEvocationSavant(b *Build, level int, ids []string) error {
 	} else if level != savantLevelMin || len(s.Savant) != 0 {
 		return fmt.Errorf("choose Evocation Savant spells only when this Wizard gains a new spell-slot level")
 	}
-	if b.Features.Subclass != Evoker || want == 0 || len(ids) != need {
+	if b.subclassOf("wizard") != Evoker || want == 0 || len(ids) != need {
 		return fmt.Errorf("choose the Evocation Savant spells earned at Wizard level %d", level)
 	}
 	next := s.clone()
@@ -144,7 +144,7 @@ func ChooseEvocationSavant(b *Build, level int, ids []string) error {
 		next.learn(id)
 	}
 	next.Savant = append(slices.Clone(next.Savant), ids...)
-	if err := validateWizardSpellbook(level, b.Features.Subclass, next); err != nil {
+	if err := validateWizardSpellbook(level, b.subclassOf("wizard"), next); err != nil {
 		return err
 	}
 	*s = *next

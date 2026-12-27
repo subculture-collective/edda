@@ -657,7 +657,7 @@ func confirmClassFeat(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc d
 		return ErrActionRefresh
 	}
 	record, feats := "features", []srd521.SelectedFeat(nil)
-	if b.Monk != nil {
+	if b.Monk != nil && !b.Multi() {
 		record, feats = "monk", b.Monk.Feats
 	} else {
 		feats = b.Features.Feats

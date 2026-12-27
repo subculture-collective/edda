@@ -293,7 +293,7 @@ func InnateSorceryActiveUntil(b *Build, now int) (int, bool) {
 func InnateSorceryReason(b *Build, sheet *CharacterSheet, now int) string {
 	current, _ := resourceUses(sheet, FeatureInnateSorcery)
 	switch {
-	case !HasFeature(sheet, FeatureInnateSorcery) || b == nil || b.Features == nil || b.Class != "sorcerer":
+	case !HasFeature(sheet, FeatureInnateSorcery) || b == nil || b.Features == nil || !b.Is("sorcerer"):
 		return "Innate Sorcery requires a Sorcerer."
 	case current < 1 && !canPayIncarnate(b, sheet):
 		if HasFeature(sheet, FeatureSorceryIncarnate) {

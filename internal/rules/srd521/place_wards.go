@@ -490,18 +490,14 @@ func (d WardDays) Permanent() bool { return d.Days >= d.Needs() }
 
 // SpendStoredSlot expends the slot of the spell that a glyph or a Contingency stores,
 // besides its own, and says so on the receipt.
-func SpendStoredSlot(b *Build, slot int, r *CohortCastReceipt) error {
+func SpendStoredSlot(b *Build, sheet *CharacterSheet, slot int, r *CohortCastReceipt) error {
 	switch {
 	case slot < 1 || slot > 9:
 		return fmt.Errorf("a stored spell takes a slot of level 1 to 9")
-	case isWarlockCaster(b):
-		b.Features.PactSlotsSpent++
-	case isClassCaster(b):
-		spendFeatureSlot(b.Features, slot)
-	case b.Casting.SpellCohort.Slots[slot-1] < 1:
+	case b.part == nil && !isClassCaster(b) && b.Casting.SpellCohort.Slots[slot-1] < 1:
 		return fmt.Errorf("no level %d spell slot is left for the stored spell", slot)
 	default:
-		b.Casting.SpellCohort.Slots[slot-1]--
+		spendSlot(b, sheet, slot)
 	}
 	if slot == r.SlotLevel && r.SlotsAfter > 0 {
 		r.SlotsAfter--

@@ -68,8 +68,8 @@ func prepareWildResurgence(ctx context.Context, database statedb.DBTX, campaign 
 			}
 			result.Encounter = encounter
 		}
-		slots, slotMaximum := resourceOf(sheet, fmt.Sprintf("spell-slot-%d", intent.SlotLevel))
-		p.Costs = []ActionCost{{ResourceID: fmt.Sprintf("spell-slot-%d", intent.SlotLevel), Amount: 1}}
+		slots, slotMaximum := resourceOf(sheet, srd521.SlotResource(sheet, intent.SlotLevel))
+		p.Costs = []ActionCost{{ResourceID: srd521.SlotResource(sheet, intent.SlotLevel), Amount: 1}}
 		p.SourceIDs = []string{"srd-5.2.1:content/druid/wild-resurgence"}
 		p.Options = []string{fmt.Sprintf("With no Wild Shape use left, expend 1 level %d spell slot (%d of %d remain; a created slot goes first) with no action: regain 1 Wild Shape use. Once on each of your turns; this is not casting, so it does not use your one slot cast per turn.", intent.SlotLevel, slots, slotMaximum)}
 	case srd521.WildResurgenceSlot:

@@ -55,13 +55,13 @@ func loadAreaCaster(ctx context.Context, tx pgx.Tx, campaign, id uuid.UUID) (*ar
 	return c, nil
 }
 
-// saveDC is the caster's spell save DC.
-func (c *areaCaster) saveDC() (int, error) {
+// saveDC is the caster's save DC for one of its spells.
+func (c *areaCaster) saveDC(spell string) (int, error) {
 	sheet, err := srd521.Project(c.Stats, c.Level, c.HP, c.MaxHP, c.XP)
 	if err != nil || sheet.Spellcasting == nil {
 		return 0, ErrActionRefresh
 	}
-	return 8 + sheet.Proficiency.Value + sheet.Spellcasting.Modifier.Value, nil
+	return 8 + sheet.Proficiency.Value + sheet.Caster(spell).Spellcasting.Modifier.Value, nil
 }
 
 // zoneDC is the save DC of a creature in the zone: the item's it was cast from,
@@ -70,7 +70,7 @@ func (c *areaCaster) zoneDC(zone *combat.SpellZone) (int, error) {
 	if zone.ItemDC > 0 {
 		return zone.ItemDC, nil
 	}
-	return c.saveDC()
+	return c.saveDC(zone.Spell)
 }
 
 // syncAreas keeps the encounter's zone, Sleep and hail true to the caster's

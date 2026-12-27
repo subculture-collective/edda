@@ -56,8 +56,7 @@ func ResolveRelentlessRage(sheet *CharacterSheet, uses int, conditions Condition
 	r := &RelentlessRageReceipt{DC: dc, Check: resolution.PlayerReceipt(), Success: resolution.Success(), UsesBefore: uses, UsesAfter: uses + 1}
 	r.Check.SourceIDs = append(r.Check.SourceIDs, relentlessRageSource)
 	if r.Success {
-		_, level := hitDiceResource(sheet)
-		r.HPAfter = 2 * level
+		r.HPAfter = 2 * levelIn(sheet, "barbarian")
 	}
 	return r, nil
 }

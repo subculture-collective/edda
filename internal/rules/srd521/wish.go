@@ -141,17 +141,8 @@ func PayWish(b *Build, sheet *CharacterSheet, item *ItemCasting) error {
 	if CastSlotsLeft(sheet, item.PaidSlot) < 1 {
 		return fmt.Errorf("slot unavailable")
 	}
-	spendCastSlot(b, item.PaidSlot)
+	spendSlot(b, sheet, item.PaidSlot)
 	return nil
-}
-
-// spendCastSlot expends one of the caster's own spell slots, except Pact Magic's.
-func spendCastSlot(b *Build, slot int) {
-	if isClassCaster(b) {
-		spendFeatureSlot(b.Features, slot)
-	} else {
-		b.Casting.SpellCohort.Slots[slot-1]--
-	}
 }
 
 // Wished reports a receipt of a spell that a Wish duplicated.

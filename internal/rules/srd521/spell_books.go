@@ -359,7 +359,7 @@ func ApplyBookWork(b *Build, level int, w *BookWork, item string, k OwnedBook) (
 		return nil, nil, fmt.Errorf("unknown work with a book")
 	}
 	next.settle()
-	if err := validateWizardSpellbook(level, b.Features.Subclass, next); err != nil {
+	if err := validateWizardSpellbook(level, b.subclassOf("wizard"), next); err != nil {
 		return nil, nil, err
 	}
 	*s = *next

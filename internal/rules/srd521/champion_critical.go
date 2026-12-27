@@ -22,7 +22,7 @@ func championCriticalSource(minimum int) string {
 // fixture. Each benefit still requires its own playable, sourced capability.
 func IsChampionFixture(sheet *CharacterSheet) bool {
 	return (IsCreationChoiceFixture(sheet) || IsClassFeatureFixture(sheet)) &&
-		strings.HasPrefix(sheet.Scope, "fighter-") && slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool {
+		(strings.HasPrefix(sheet.Scope, "fighter-") || fixtureClassLevel(sheet, "fighter") > 0) && slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool {
 		return c.ID == "champion" && c.SourceID == subclassCatalogue+"subclass/fighter/champion"
 	})
 }

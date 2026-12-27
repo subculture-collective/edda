@@ -195,14 +195,18 @@ func WarlockLevel(sheet *CharacterSheet) int { return fixtureClassLevel(sheet, "
 // CasterClassLevel is the class level the cohort cast rules need: a Druid's
 // for its Circle spells, a Warlock's for its Mystic Arcanum, and a
 // Sorcerer's for its source-owned Draconic Spells. A class without such rules
-// gives its level too, which its species' spells need.
+// gives its level too, which its species' spells need. The sheet of a character
+// with several classes gives its whole level.
 func CasterClassLevel(sheet *CharacterSheet) int {
+	if len(sheet.Classes) > 0 {
+		return CharacterLevel(sheet)
+	}
 	return cmp.Or(max(DruidLevel(sheet), WarlockLevel(sheet), ClericLevel(sheet), BardLevel(sheet), RangerCohortLevel(sheet), SorcererLevel(sheet), PaladinLevel(sheet)), hitDiceLevel(sheet))
 }
 
 // isWarlockCaster reports a class feature Warlock with the cast entitlement.
 func isWarlockCaster(b *Build) bool {
-	return b != nil && b.Features != nil && b.Class == "warlock" && b.Casting != nil && b.Casting.SpellCohort != nil
+	return b != nil && b.Features != nil && b.Is("warlock") && b.Casting != nil && b.Casting.SpellCohort != nil
 }
 
 // warlockCapabilities are the Warlock rows at level.
@@ -412,7 +416,7 @@ func agonizingCantrip(id string) bool {
 
 // hasInvocation reports a saved invocation of a Warlock.
 func hasInvocation(b *Build, invocation string) bool {
-	return b != nil && b.Features != nil && b.Class == "warlock" && slices.Contains(b.Features.Invocations, invocation)
+	return b != nil && b.Features != nil && b.Is("warlock") && slices.Contains(b.Features.Invocations, invocation)
 }
 
 // fiendPatron is the Fiend Patron and its features at their Warlock levels.
@@ -932,7 +936,7 @@ func MagicalCunningRegain(maximum, expended int, master bool) int {
 // rite now, or "". The rite restores only Pact Magic slots, so it needs one
 // expended, and it needs its once-per-Long-Rest use.
 func MagicalCunningReason(b *Build, sheet *CharacterSheet) string {
-	if b == nil || b.Features == nil || b.Class != "warlock" || !HasFeature(sheet, FeatureMagicalCunning) {
+	if b == nil || b.Features == nil || !b.Is("warlock") || !HasFeature(sheet, FeatureMagicalCunning) {
 		return fmt.Sprintf("Magical Cunning needs a Warlock of level %d or more.", MagicalCunningLevel)
 	}
 	if left, _ := resourceUses(sheet, FeatureMagicalCunning); left < 1 {

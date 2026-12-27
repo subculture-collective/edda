@@ -93,7 +93,7 @@ func LifeDomainSpells(level int) []string {
 // clericAlwaysPrepared is the Life Domain spells a Life Domain Cleric of this
 // level has always prepared: outside the prepared count, still Cleric spells.
 func clericAlwaysPrepared(b *Build, level int) []string {
-	if b == nil || b.Features == nil || b.Features.Subclass != LifeDomain || level < subclassLevel {
+	if b == nil || b.Features == nil || b.subclassOf("cleric") != LifeDomain || level < subclassLevel {
 		return nil
 	}
 	return LifeDomainSpells(level)
@@ -224,8 +224,11 @@ func CohortEntitledFor(b *Build, level int, spell CohortSpell, choice string) bo
 	if item := itemCastingOf(b, spell.ID); item != nil {
 		return b.Casting.SpellCohort != nil && item.accessReason(spell, choice, item.slot()) == ""
 	}
+	if b.Multi() {
+		return b.anyClass(level, func(part *Build, level int) bool { return CohortEntitledFor(part, level, spell, choice) })
+	}
 	if spell.ID == IllusoryScriptSpell && choice == ScriptDismiss {
-		return b != nil && b.Casting != nil && b.Casting.SpellCohort != nil && (b.Class == "bard" || b.Class == "warlock" || b.Class == "wizard")
+		return b != nil && b.Casting != nil && b.Casting.SpellCohort != nil && (b.Is("bard") || b.Is("warlock") || b.Is("wizard"))
 	}
 	if choice == CohortIntervention {
 		_, cohort := CohortSpellByID(spell.ID)

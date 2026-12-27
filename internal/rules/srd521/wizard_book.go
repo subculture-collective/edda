@@ -85,7 +85,7 @@ func ChooseSpellMastery(b *Build, level int, levelOne, levelTwo string) error {
 	}
 	next := s.clone()
 	next.Mastery = []string{levelOne, levelTwo}
-	if err := validateWizardSpellbook(level, b.Features.Subclass, next); err != nil {
+	if err := validateWizardSpellbook(level, b.subclassOf("wizard"), next); err != nil {
 		return err
 	}
 	s.Mastery = next.Mastery
@@ -112,7 +112,7 @@ func ReplaceSpellMastery(b *Build, level int, drop, add string) error {
 	}
 	next := s.clone()
 	next.Mastery[i] = add
-	if err := validateWizardSpellbook(level, b.Features.Subclass, next); err != nil {
+	if err := validateWizardSpellbook(level, b.subclassOf("wizard"), next); err != nil {
 		return err
 	}
 	s.Mastery = next.Mastery
@@ -133,7 +133,7 @@ func ReplaceCantrip(b *Build, level int, drop, add string) error {
 		return fmt.Errorf("replace a known cantrip with a Wizard cantrip you do not know")
 	}
 	next.Cantrips[i] = add
-	if err := validateWizardSpellbook(level, b.Features.Subclass, next); err != nil {
+	if err := validateWizardSpellbook(level, b.subclassOf("wizard"), next); err != nil {
 		return err
 	}
 	s.Cantrips = next.Cantrips
@@ -256,7 +256,7 @@ var spellIDPattern = regexp.MustCompile(`^[a-z0-9-]+$`)
 
 // applyLongRestChoices changes the Wizard's prepared list and cantrips as a
 // Long Rest finishes. A refused choice changes nothing.
-func applyLongRestChoices(b *Build, level int, c LongRestChoices) error {
+func applyLongRestChoices(b *Build, sheet *CharacterSheet, c LongRestChoices) error {
 	if c.None() {
 		return nil
 	}
@@ -266,7 +266,7 @@ func applyLongRestChoices(b *Build, level int, c LongRestChoices) error {
 		}
 		// A refused choice changes nothing: the Druid's ledger is restored.
 		saved := b.Features.clone()
-		if err := applyDruidLongRestChoices(b, level, c); err != nil {
+		if err := applyDruidLongRestChoices(b, levelIn(sheet, "druid"), c); err != nil {
 			*b.Features = saved
 			return err
 		}
@@ -274,6 +274,7 @@ func applyLongRestChoices(b *Build, level int, c LongRestChoices) error {
 	if !c.wizard() {
 		return nil
 	}
+	level := levelIn(sheet, "wizard")
 	s, err := wizardSpellbook(b, level)
 	if err != nil {
 		return fmt.Errorf("only a Wizard changes its spells on a Long Rest")
@@ -315,7 +316,7 @@ func LongRestChoiceReason(b *Build, sheet *CharacterSheet, entry string) string 
 	probe := *b
 	features := b.Features.clone()
 	probe.Features = &features
-	if err := applyLongRestChoices(&probe, hitDiceLevel(sheet), c); err != nil {
+	if err := applyLongRestChoices(&probe, sheet, c); err != nil {
 		return err.Error()
 	}
 	return ""
@@ -413,7 +414,7 @@ func MemorizeReason(b *Build, sheet *CharacterSheet, entry string) string {
 	features := *b.Features
 	features.Spellbook = b.Features.Spellbook.clone()
 	probe.Features = &features
-	if err := MemorizeSpell(&probe, hitDiceLevel(sheet), m.Old, m.New); err != nil {
+	if err := MemorizeSpell(&probe, levelIn(sheet, "wizard"), m.Old, m.New); err != nil {
 		return err.Error()
 	}
 	return ""
@@ -422,7 +423,7 @@ func MemorizeReason(b *Build, sheet *CharacterSheet, entry string) string {
 // applyDruidLongRestChoices replaces one known Wild Shape form and sets the
 // Circle of the Land Druid's land, in that order.
 func applyDruidLongRestChoices(b *Build, level int, c LongRestChoices) error {
-	if b == nil || b.Features == nil || b.Class != "druid" {
+	if b == nil || b.Features == nil || !b.Is("druid") {
 		return fmt.Errorf("only a Druid replaces a Wild Shape form or chooses a land on a Long Rest")
 	}
 	if c.FormDrop != "" {

@@ -3,7 +3,6 @@ package srd521
 import (
 	"fmt"
 	"slices"
-	"strings"
 )
 
 // The isolated Rogue (SRD 5.2.1 PDF pp. 61-63; adapted, see Attribution): an
@@ -76,16 +75,12 @@ func rogueCapabilities(level int, add func(minLevel int, id, label, source strin
 
 // IsRogueFixture reports a sheet projected from a Rogue.
 func IsRogueFixture(sheet *CharacterSheet) bool {
-	return IsClassFeatureFixture(sheet) && strings.HasPrefix(sheet.Scope, "rogue-")
+	return RogueLevel(sheet) > 0
 }
 
 // RogueLevel is a Rogue's level, or 0.
 func RogueLevel(sheet *CharacterSheet) int {
-	if !IsRogueFixture(sheet) {
-		return 0
-	}
-	_, level := hitDiceResource(sheet)
-	return level
+	return fixtureClassLevel(sheet, "rogue")
 }
 
 // SneakAttackDice is the Rogue table's Sneak Attack d6 count: half the Rogue

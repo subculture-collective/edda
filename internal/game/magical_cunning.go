@@ -49,8 +49,7 @@ func prepareMagicalCunning(ctx context.Context, database statedb.DBTX, campaign 
 	}
 	level := srd521.WarlockLevel(sheet)
 	maximum := srd521.PactSlots(level)
-	slot := fmt.Sprintf("spell-slot-%d", srd521.PactSlotLevel(level))
-	left, _ := resourceOf(sheet, slot)
+	left := srd521.PactMagicLeft(sheet)
 	master := srd521.HasFeature(sheet, srd521.FeatureEldritchMaster)
 	regain := srd521.MagicalCunningRegain(maximum, maximum-left, master)
 	limit := "at most half your maximum, rounded up"

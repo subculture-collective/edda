@@ -94,7 +94,7 @@ func spellTitle(id string) string {
 // SelectLand records the land chosen as a Long Rest finishes. It replaces any
 // earlier land.
 func SelectLand(b *Build, level int, land string) error {
-	if b == nil || b.Features == nil || b.Class != "druid" || b.Features.Subclass != CircleOfTheLand || level < subclassLevel {
+	if b == nil || b.Features == nil || !b.Is("druid") || b.subclassOf("druid") != CircleOfTheLand || level < subclassLevel {
 		return fmt.Errorf("only a Druid of the Circle of the Land of level %d or more chooses a land", subclassLevel)
 	}
 	if !slices.Contains(circleLands, land) {
@@ -109,7 +109,7 @@ func SelectLand(b *Build, level int, land string) error {
 // Druid's level allows and not already known. A form in force that is the
 // replaced one ends.
 func ReplaceKnownForm(b *Build, level int, drop, add string) error {
-	if b == nil || b.Features == nil || b.Class != "druid" || level < 2 {
+	if b == nil || b.Features == nil || !b.Is("druid") || level < 2 {
 		return fmt.Errorf("only a Druid of level 2 or more replaces a known Wild Shape form")
 	}
 	f := b.Features
@@ -182,7 +182,7 @@ const (
 // Natural Recovery at slot now, or "". level is the Druid level.
 func NaturalRecoveryCastReason(b *Build, level int, spell CohortSpell, slot int) string {
 	switch {
-	case !isDruidCaster(b) || b.Features.Subclass != CircleOfTheLand || level < NaturalRecoveryLevel:
+	case !isDruidCaster(b) || b.subclassOf("druid") != CircleOfTheLand || level < NaturalRecoveryLevel:
 		return "Natural Recovery needs a Circle of the Land Druid of level 6 or higher."
 	case !naturalRecoverySpell(b, level, spell):
 		return spell.Label + " is not one of your prepared Circle spells of level 1 or higher."
@@ -197,5 +197,5 @@ func NaturalRecoveryCastReason(b *Build, level int, spell CohortSpell, slot int)
 // naturalRecoverySpell reports a Circle spell Natural Recovery can cast: one
 // of the land's spells at this level, of level 1 or higher.
 func naturalRecoverySpell(b *Build, level int, spell CohortSpell) bool {
-	return isDruidCaster(b) && b.Features.Subclass == CircleOfTheLand && level >= NaturalRecoveryLevel && spell.Level >= 1 && slices.Contains(druidAlwaysPrepared(b, level), spell.ID)
+	return isDruidCaster(b) && b.subclassOf("druid") == CircleOfTheLand && level >= NaturalRecoveryLevel && spell.Level >= 1 && slices.Contains(druidAlwaysPrepared(b, level), spell.ID)
 }

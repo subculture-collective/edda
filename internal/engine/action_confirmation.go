@@ -2265,6 +2265,7 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
 			return nil, err
 		}
+		srd521.BindClassCasting(&envelope.Build, sheet, request.Intent.EntryID)
 		cast := srd521.BlessCast{SlotLevel: request.Intent.SlotLevel, ActionID: request.ActionID.String(), Recipients: recipients, HolySymbol: prepared.HolySymbol, Now: prepared.Clock}
 		for _, id := range request.TargetIDs {
 			cast.RecipientIDs = append(cast.RecipientIDs, id.String())
@@ -2272,7 +2273,6 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		var scroll *srd521.ScrollReceipt
 		paid := ""
 		if prepared.Scroll != nil {
-			srd521.BindWizardCasting(&envelope.Build, sheet)
 			if scroll, paid, err = readItemCasting(ctx, tx, campaignID, pc, &envelope.Build, sheet, encounter, prepared.Scroll, dice); err != nil {
 				return nil, err
 			}

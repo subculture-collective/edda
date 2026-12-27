@@ -25,6 +25,56 @@ type SheetClass struct {
 	casting *Spellcasting
 }
 
+// levelIn is the character's level in class. A sheet of one class, or of one
+// class of several, gives the level its features go by.
+func levelIn(sheet *CharacterSheet, class string) int {
+	if len(sheet.Classes) > 0 {
+		return fixtureClassLevel(sheet, class)
+	}
+	return hitDiceLevel(sheet)
+}
+
+// every is the classes of the whole character, also on the sheet of one of
+// them. It is empty for a character with one class.
+func (s *CharacterSheet) every() []SheetClass {
+	if s.whole != nil {
+		return s.whole.Classes
+	}
+	return s.Classes
+}
+
+// hasClass reports a level in class.
+func (s *CharacterSheet) hasClass(class string) bool {
+	if every := s.every(); len(every) > 0 {
+		return slices.ContainsFunc(every, func(c SheetClass) bool { return c.Class == class })
+	}
+	return scopeClass(s) == class
+}
+
+// weaponClass is the class whose training covers a weapon, or "" when the
+// character has none. alone is the class of a character with one.
+func (s *CharacterSheet) weaponClass(alone string, w ItemWeapon) string {
+	for _, c := range s.every() {
+		if weaponTrained(c.weapons, w) {
+			return c.Class
+		}
+	}
+	if len(s.every()) > 0 || !WeaponProficient(alone, w) {
+		return ""
+	}
+	return alone
+}
+
+// ClassesText names a character's classes and its level in each: "Fighter 4,
+// Wizard 1".
+func ClassesText(sheet *CharacterSheet) string {
+	var out []string
+	for _, c := range sheet.Classes {
+		out = append(out, fmt.Sprintf("%s %d", c.Label, c.Level))
+	}
+	return strings.Join(out, ", ")
+}
+
 // traits are what the character's classes train it in: everything the first
 // class has, and what entering each later one gives (SRD 5.2.1 PDF p. 25).
 func (b *Build) traits() classTraits {
@@ -197,7 +247,8 @@ func (s *CharacterSheet) As(class string) *CharacterSheet {
 		return s
 	}
 	c, out := s.Classes[i], *s
-	out.Classes, out.total, out.levels = nil, CharacterLevel(s), c.Level
+	out.Classes, out.total, out.levels, out.whole = nil, CharacterLevel(s), c.Level, s
+	out.Resources = s.resourcesOf(class)
 	out.Scope = fmt.Sprintf("%s-%d%s", class, c.Level, featureScopeSuffix)
 	xp := classXP(s.Progression.CurrentXP, out.total, c.Level)
 	out.Progression = Progression{xp, clericLevelXP[c.Level], clericLevelXP[min(c.Level+1, 20)], s.Progression.SourceID}
@@ -472,7 +523,7 @@ func (b *Build) mergeResources(out *CharacterSheet, sheets []*CharacterSheet, le
 			case strings.HasPrefix(r.ID, "spell-slot-"):
 				continue
 			case slices.ContainsFunc(out.Resources, func(h Resource) bool { return h.ID == r.ID }):
-				r.ID, r.Label = class+"-"+r.ID, r.Label+" ("+featureClassLabels[class]+")"
+				r.ID, r.Label = classResourceID(class, r.ID), r.Label+" ("+featureClassLabels[class]+")"
 			}
 			add(r)
 		}
@@ -563,4 +614,23 @@ func betterSpell(sheet *CharacterSheet, a, b Spell) Spell {
 		}
 	}
 	return a
+}
+
+// classResourceID is a resource's ID when another of the character's classes
+// already gave one of the same name, such as a second Channel Divinity.
+func classResourceID(class, id string) string { return class + "-" + id }
+
+// resourcesOf are the character's resources as class's own rules name them.
+func (s *CharacterSheet) resourcesOf(class string) []Resource {
+	out := slices.Clone(s.Resources)
+	for _, r := range s.Resources {
+		id, own := strings.CutPrefix(r.ID, class+"-")
+		i := slices.IndexFunc(out, func(h Resource) bool { return h.ID == id })
+		if !own || i < 0 {
+			continue
+		}
+		r.ID, r.Label = id, strings.TrimSuffix(r.Label, " ("+featureClassLabels[class]+")")
+		out[i] = r
+	}
+	return out
 }

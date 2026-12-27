@@ -24,7 +24,7 @@ func readTrueStrikeScroll(ctx context.Context, database statedb.DBTX, campaign d
 		return "", err
 	}
 	spell, _ := srd521.CohortSpellByID(srd521.TrueStrikeSpell)
-	srd521.BindWizardCasting(&envelope.Build, sheet)
+	srd521.BindClassCasting(&envelope.Build, sheet, spell.ID)
 	item, reason, err := readItemCast(ctx, database, campaign, pc, &envelope.Build, sheet, spell, itemID, 0, lock)
 	if err != nil || reason != "" {
 		return reason, err

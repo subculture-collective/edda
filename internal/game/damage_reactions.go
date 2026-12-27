@@ -44,7 +44,9 @@ func reactionSpellSlot(stats []byte, sheet *srd521.CharacterSheet, id, choice st
 	if json.Unmarshal(stats, &envelope) != nil || envelope.Build.Casting == nil || envelope.Build.Casting.SpellCohort == nil || !srd521.IsSpellCohortFixture(sheet) {
 		return 0, spell.Label + " is not available to this caster."
 	}
-	b := &envelope.Build
+	b, own := &envelope.Build, *sheet
+	sheet = &own
+	srd521.BindClassCasting(b, sheet, id)
 	levels := []int{slot}
 	if slot == 0 {
 		levels = []int{1, 2, 3, 4, 5, 6, 7, 8, 9}
@@ -216,7 +218,7 @@ func applyDamaged(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		if reason := encounter.ReactionCastReason(result.Scroll == nil && intent.EntryID == ""); reason != "" {
 			return refuse(reason)
 		}
-		_, p.Costs = result.reactionCasting()
+		_, p.Costs = result.reactionCasting(sheet)
 		if intent.EntryID != "" {
 			p.Costs[1].ResourceID, _ = srd521.GrantedFreeCast(srd521.HellishRebukeSpell, intent.EntryID)
 		}

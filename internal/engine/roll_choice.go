@@ -178,11 +178,11 @@ func resolveRollChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 
 // spendFate and regainFate write Improve Fate's use (Boon of Fate) on the
 // record that owns the character's feats: the feat fixture, the class features
-// or the Monk.
+// or, for a character with that class alone, the Monk.
 const (
 	spendFate = `CASE
 		WHEN stats#>'{srd521,feat_selection}' IS NOT NULL THEN jsonb_set(stats,'{srd521,feat_selection,fate_spent}','true')
-		WHEN stats#>'{srd521,monk}' IS NOT NULL THEN jsonb_set(stats,'{srd521,monk,fate_spent}','true')
+		WHEN stats#>'{srd521,monk}' IS NOT NULL AND stats#>'{srd521,classes}' IS NULL THEN jsonb_set(stats,'{srd521,monk,fate_spent}','true')
 		ELSE jsonb_set(stats,'{srd521,features,fate_spent}','true') END`
 	regainFate = `stats#-'{srd521,feat_selection,fate_spent}'#-'{srd521,monk,fate_spent}'#-'{srd521,features,fate_spent}'`
 )

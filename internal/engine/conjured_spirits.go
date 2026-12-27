@@ -104,7 +104,7 @@ func (r *emanationRun) healingLight(ctx context.Context, encounter *combat.Encou
 	if beacon != "" {
 		source = srd521.BeaconDice(true, r.dice)
 	}
-	dice, total, err := srd521.HealingLight(zone.Slot, sheet.Spellcasting.Modifier.Value, source)
+	dice, total, err := srd521.HealingLight(zone.Slot, sheet.Caster(srd521.ConjureCelestialSpell).Spellcasting.Modifier.Value, source)
 	if err != nil {
 		return false, err
 	}

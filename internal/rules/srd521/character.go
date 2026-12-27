@@ -154,6 +154,8 @@ type CharacterSheet struct {
 	// total is the character's level on a sheet that shows one of its classes
 	// (class_sheets.go).
 	total int
+	// whole is the character's sheet, on the sheet of one of its classes.
+	whole *CharacterSheet
 	// spellAttack are the bonuses held magic items add to spell attack rolls, and
 	// pastHalfCover says those rolls ignore Half Cover.
 	spellAttack   []Term

@@ -169,13 +169,13 @@ func DruidPreparedCount(level int) int {
 
 // isDruidCaster reports a class feature Druid with the cast entitlement.
 func isDruidCaster(b *Build) bool {
-	return b != nil && b.Features != nil && b.Class == "druid" && b.Casting != nil && b.Casting.SpellCohort != nil
+	return b != nil && b.Features != nil && b.Is("druid") && b.Casting != nil && b.Casting.SpellCohort != nil
 }
 
 // druidAlwaysPrepared is the Circle of the Land spells the Druid's chosen land
 // gives at this level: always prepared, outside the prepared count.
 func druidAlwaysPrepared(b *Build, level int) []string {
-	if b == nil || b.Features == nil || b.Features.Subclass != CircleOfTheLand || b.Features.Land == "" {
+	if b == nil || b.Features == nil || b.subclassOf("druid") != CircleOfTheLand || b.Features.Land == "" {
 		return nil
 	}
 	return CircleLandSpells(b.Features.Land, level)
