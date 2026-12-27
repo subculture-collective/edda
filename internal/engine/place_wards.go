@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -54,9 +55,16 @@ type wardSpring struct {
 	// saw names who saw through an illusion.
 	saw []string
 	// note is what the damage did besides to the creature it was dealt to last, and
-	// last that creature's saving throw.
-	note string
-	last *areaSaver
+	// last that creature's saving throw. taken is how much it was, and fell that it left
+	// the creature with 0 Hit Points.
+	note  string
+	last  *areaSaver
+	taken int
+	fell  bool
+	// healed is what a healing spell gives everyone, and receipt what the caster's action
+	// in a fight does, or nil in the story.
+	healed  int
+	receipt *srd521.CohortCastReceipt
 }
 
 // on has the ward do what it does to each creature, the one that set it off
@@ -69,19 +77,34 @@ func (w *wardSpring) on(creatures []wardCreature) ([]srd521.CohortResult, error)
 	if w.strike.One {
 		creatures = creatures[:1]
 	}
+	source, results := w.strike.Source, []srd521.CohortResult{}
+	if burst := w.strike.Burst; burst != nil {
+		// Only the creature that set it off is attacked. The rest takes in everyone.
+		first, err := w.hit(creatures[0])
+		if err != nil {
+			return nil, err
+		}
+		results = append(results, srd521.CohortResult{TargetID: creatures[0].ID.String(), Target: creatures[0].Name, Outcome: first})
+		if w.strike = *burst; w.fell {
+			creatures = creatures[1:]
+		}
+	}
 	if err := w.roll(); err != nil {
 		return nil, err
 	}
-	results := []srd521.CohortResult{}
-	for _, c := range creatures {
+	for i, c := range creatures {
 		outcome, err := w.hit(c)
 		if err != nil {
 			return nil, err
 		}
+		if i == 0 && len(results) > 0 && results[0].TargetID == c.ID.String() {
+			results[0].Outcome += "; then it " + outcome
+			continue
+		}
 		results = append(results, srd521.CohortResult{TargetID: c.ID.String(), Target: c.Name, Outcome: outcome})
 	}
 	// Outside a fight whoever a Finger of Death killed rises at once.
-	if w.strike.Source == srd521.FingerOfDeathSpell && !activeEncounter(w.encounter) {
+	if source == srd521.FingerOfDeathSpell && !activeEncounter(w.encounter) {
 		if _, err := raiseTheSlain(w.ctx, w.tx, w.campaign, nil); err != nil {
 			return nil, err
 		}
@@ -89,9 +112,13 @@ func (w *wardSpring) on(creatures []wardCreature) ([]srd521.CohortResult, error)
 	return results, w.keep()
 }
 
-// roll rolls the damage of the strike, once for everyone it hits.
+// roll rolls the damage of the strike, once for everyone it hits. A spell attack rolls its
+// own.
 func (w *wardSpring) roll() error {
 	w.damage = nil
+	if w.strike.Attack {
+		return nil
+	}
 	for i, d := range w.strike.Damage {
 		_, total, err := srd521.RollCohortDice(d.Count, d.Sides, w.dice)
 		if err != nil {
@@ -107,8 +134,10 @@ func (w *wardSpring) roll() error {
 
 // hit is what the ward does to one creature, as the rest of a sentence about it.
 func (w *wardSpring) hit(c wardCreature) (string, error) {
-	w.note = ""
+	strike, damage := w.strike, w.damage
+	w.note, w.taken, w.fell = "", 0, false
 	outcome, err := w.affect(c)
+	w.strike, w.damage = strike, damage
 	if note := strings.TrimSpace(w.note); note != "" {
 		outcome += ". " + strings.TrimSuffix(note, ".")
 	}
@@ -146,8 +175,11 @@ func (w *wardSpring) affect(c wardCreature) (string, error) {
 	if i := slices.IndexFunc(w.ward.Ward.Safe, func(safe game.WardSafe) bool { return safe.ID == c.ID && w.now < safe.Until }); i >= 0 {
 		return "saved a short while ago, and the ward can't affect it for " + srd521.TimeLeft(w.ward.Ward.Safe[i].Until-w.now) + " more", nil
 	}
-	if held && !lasting && len(w.damage) == 0 {
-		return "is " + capitalWord(s.Condition) + " by it already", nil
+	if held && !lasting && !s.Attack && len(w.damage) == 0 {
+		return "is " + s.Grip() + " by it already", nil
+	}
+	if outcome, done, err := w.stores(c, held); done || err != nil {
+		return outcome, err
 	}
 	if s.Ability == "" && len(w.damage) > 0 {
 		return w.harms(c)
@@ -155,17 +187,11 @@ func (w *wardSpring) affect(c wardCreature) (string, error) {
 	if s.Ability == "" {
 		return "is in it. " + strings.TrimSuffix(s.Does, "."), nil
 	}
-	saver, err := w.saver(c)
+	saved, outcome, err := w.saves(c)
 	if err != nil {
 		return "", err
 	}
-	saver.against(s.Condition)
-	saved, err := saver.Save.Resolve(w.dice)
-	if err != nil {
-		return "", err
-	}
-	outcome := saveWord(saved, s.Ability) + saver.from()
-	down := false
+	saver, down := w.last, false
 	if len(w.damage) > 0 && (!saved || s.Half) {
 		takes, zero, err := w.hurt(c, saver, saved)
 		if err != nil {
@@ -181,6 +207,8 @@ func (w *wardSpring) affect(c wardCreature) (string, error) {
 		}
 		w.freed = append(w.freed, c.ID)
 		return outcome + ": it is free, and the ward can't affect it again for 1 minute", w.release(c)
+	case saved && s.Saved != "":
+		return w.spares(c, outcome), nil
 	case saved && len(w.damage) == 0:
 		return outcome + ": it isn't affected", nil
 	case down && s.Slain != "" && !c.Character:
@@ -195,13 +223,19 @@ func (w *wardSpring) affect(c wardCreature) (string, error) {
 		return outcome, dustCreature(w.ctx, w.tx, w.campaign, c.ID)
 	case saved || down:
 		return outcome, nil
+	}
+	if outcome, down, err = w.fails(c, outcome); err != nil || down {
+		return outcome, err
+	}
+	switch {
+	case s.Becomes != "":
+		return w.becomes(c, outcome)
+	case s.Source == srd521.BefuddlementSpell && !c.Character:
+		return w.befuddles(c, outcome)
 	case !s.Holds():
-		if s.Does != "" {
-			outcome += ". " + strings.TrimSuffix(s.Does, ".")
-		}
-		return outcome, nil
+		return w.does(outcome), nil
 	case held:
-		return outcome + ": it is still " + capitalWord(s.Condition), nil
+		return outcome + ": it is still " + s.Grip(), nil
 	}
 	return w.hold(c, outcome)
 }
@@ -273,7 +307,7 @@ func (w *wardSpring) fight(c wardCreature) *combat.Encounter {
 // one that dropped to 0 Hit Points.
 func (w *wardSpring) hurt(c wardCreature, saver *areaSaver, saved bool) (string, bool, error) {
 	evades := false
-	if c.Character && w.strike.Half {
+	if c.Character && w.strike.Half && saver != nil {
 		_, _, _, conditions, err := conditionHolder(w.ctx, w.tx, w.campaign, c.ID, w.fight(c))
 		if err != nil {
 			return "", false, err
@@ -284,6 +318,7 @@ func (w *wardSpring) hurt(c wardCreature, saver *areaSaver, saved bool) (string,
 	for _, part := range w.damage {
 		part.Amount = srd521.SaveForHalfDamage(w.strike.Ability, part.Amount, saved, evades)
 		parts = append(parts, part)
+		w.taken += part.Amount
 		amounts = append(amounts, fmt.Sprintf("%d %s", part.Amount, capitalWord(part.Type)))
 	}
 	takes := " and takes " + strings.Join(amounts, " and ") + " damage"
@@ -296,22 +331,24 @@ func (w *wardSpring) hurt(c wardCreature, saver *areaSaver, saved bool) (string,
 		if err != nil {
 			return "", false, err
 		}
-		w.note = h.Note
-		return takes, h.HPAfter != nil && *h.HPAfter <= 0, nil
+		w.note += h.Note
+		w.fell = h.HPAfter != nil && *h.HPAfter <= 0
+		return takes, w.fell, nil
 	case c.Block == nil:
 		h, err := damageAreaTarget(w.ctx, w.tx, w.campaign, c.ID, false, parts, w.strike.Name, w.fight(c), w.dice)
 		if err != nil {
 			return "", false, err
 		}
-		w.note = h.Note
+		w.note += h.Note
 		if h.Killed {
 			w.note += " It drops to 0 Hit Points."
 		}
+		w.fell = h.Killed
 		return takes, h.Killed, nil
 	}
 	// A creature the story has not hurt yet has no Hit Points recorded.
-	if _, err := w.tx.Exec(w.ctx, `UPDATE npcs SET hp=$1,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 AND hp IS NULL`, c.Block.HP.Average, c.ID, w.campaign); err != nil {
-		return "", false, fmt.Errorf("set Hit Points: %w", err)
+	if err := w.hasHitPoints(c); err != nil {
+		return "", false, err
 	}
 	target, err := readCreatureDamageTarget(w.ctx, w.tx, w.campaign, c.ID, nil)
 	if err != nil {
@@ -332,48 +369,88 @@ func (w *wardSpring) hurt(c wardCreature, saver *areaSaver, saved bool) (string,
 	}
 	if target.hp <= 0 {
 		w.note += " It dies."
+		w.fell = true
 		return takes, true, nil
 	}
 	return takes + fmt.Sprintf(" (%d Hit Points left)", target.hp), false, nil
 }
 
-// hold gives a creature the condition of the ward and records the hold.
+// hold gives a creature the condition of the ward, or what else its grip is, and records
+// the hold. A creature that a stored spell holds outside a fight makes the saving throws
+// that end the hold, or make it worse, right away.
 func (w *wardSpring) hold(c wardCreature, outcome string) (string, error) {
-	s, until := w.strike, w.ward.HoldsUntil(w.strike, w.now)
-	immune := outcome + ", but it is immune to the " + capitalWord(s.Condition) + " condition"
-	if fight := w.fight(c); fight != nil || c.Character {
-		applied, err := w.apply(c, until)
+	fight, deep, one := w.fight(c), false, game.HeldOne{ID: c.ID, Name: c.Name, Character: c.Character, Part: w.part}
+	if fight == nil && w.strike.Tries > 0 {
+		worse, tally, err := w.decides(c)
 		if err != nil {
 			return "", err
 		}
-		if !applied {
-			return immune, nil
+		if outcome = joinOutcome(outcome, "it is "+w.strike.Grip()) + " (" + tally + ")"; !worse {
+			return outcome + ", and a moment later it is free", nil
 		}
-		if fight != nil {
-			fight.StartAffliction(w.affliction(c.ID, until))
-			if fight.Active().ID == c.ID && s.Condition == srd521.ConditionRestrained {
-				fight.StopIfPinned()
-			}
+		w.strike, deep = *w.strike.Then, true
+		outcome += ". In the end"
+	}
+	s := w.strike
+	one.Deep, one.Until = deep, w.ward.HoldsUntil(s, w.now)
+	if fight == nil && s.Again != "" {
+		// Nobody is told how long its saving throws leave it that way.
+		ends, err := w.outlasts(c)
+		if err != nil {
+			return "", err
 		}
-	} else if slices.ContainsFunc(c.Block.ConditionImmunities, func(id string) bool { return strings.EqualFold(id, s.Condition) }) {
-		return immune, nil
+		one.Until = ends
 	}
-	w.held = append(w.held, game.HeldOne{ID: c.ID, Name: c.Name, Character: c.Character, Part: w.part, Until: until})
-	outcome += ": it is " + capitalWord(s.Condition)
-	if until > 0 {
-		outcome += " for " + srd521.TimeLeft(until-w.now)
+	if s.DamageSave && w.last != nil {
+		one.Save = w.last.Save.Modifier
 	}
-	if s.Does != "" {
-		outcome += ". " + strings.TrimSuffix(s.Does, ".")
+	if s.Condition != "" && w.immune(c, s.Condition) {
+		return joinOutcome(outcome, "but it is immune to the "+capitalWord(s.Condition)+" condition"), nil
 	}
-	return outcome, nil
+	if s.Charms && !c.Character {
+		if block, err := w.record(c); err != nil {
+			return "", err
+		} else if block != nil && slices.ContainsFunc(block.ConditionImmunities, func(id string) bool { return strings.EqualFold(id, srd521.ConditionCharmed) }) {
+			return joinOutcome(outcome, "but it is immune to the Charmed condition"), nil
+		}
+	}
+	took := true
+	var err error
+	switch {
+	case fight != nil:
+		if took, err = gripInFight(w.ctx, w.tx, w.campaign, fight, w.ward, w.caster, one, s, w.now, w.dice); err == nil && took && fight.Active().ID == c.ID {
+			fight.StopIfPinned()
+		}
+	case c.Character && s.Condition != "":
+		took, err = holdInWard(w.ctx, w.tx, w.campaign, c.ID, nil, s.Instance(w.ward.Cast, w.part, one.Until), w.dice)
+	}
+	if err != nil {
+		return "", err
+	}
+	if !took {
+		return joinOutcome(outcome, "but it is immune to the "+capitalWord(s.Condition)+" condition"), nil
+	}
+	w.held = append(w.held, one)
+	if outcome = joinOutcome(outcome, "it is "+s.Grip()); one.Until > 0 && (fight != nil || s.Again == "") {
+		outcome += " for " + srd521.TimeLeft(one.Until-w.now)
+	}
+	if s.Willing && fight == nil && !c.Character {
+		outcome += ", if it is willing"
+	}
+	return w.does(outcome), nil
 }
 
-// apply gives a character, or a creature in the fight, the ward's condition. It
-// reports whether it took hold.
-func (w *wardSpring) apply(c wardCreature, until int) (bool, error) {
-	instance := w.strike.Instance(w.ward.Cast, w.part, until)
-	return holdInWard(w.ctx, w.tx, w.campaign, c.ID, w.fight(c), instance, w.dice)
+// joinOutcome goes on with the sentence about a creature, or starts it.
+func joinOutcome(outcome, more string) string {
+	switch {
+	case outcome == "":
+		return strings.TrimPrefix(strings.TrimPrefix(more, "but "), "it ")
+	case strings.HasPrefix(more, "but "):
+		return outcome + ", " + more
+	case strings.HasSuffix(outcome, ". In the end"):
+		return outcome + " " + more
+	}
+	return outcome + ": " + more
 }
 
 // holdInWard applies the condition of a ward. Unconscious and Hideous Laughter
@@ -407,22 +484,29 @@ func holdInWard(ctx context.Context, tx pgx.Tx, campaign, creature uuid.UUID, en
 	return applied.Applied, nil
 }
 
-// affliction is the encounter's record of a hold, with the rounds it lasts.
-func (w *wardSpring) affliction(target uuid.UUID, until int) (combat.Affliction, int) {
-	return wardAffliction(w.ward, w.caster, target, w.strike, w.part, until, w.now)
-}
-
-func wardAffliction(m game.StoryMagic, caster, target uuid.UUID, strike srd521.WardStrike, part string, until, now int) (combat.Affliction, int) {
-	instance := strike.Instance(m.Cast, part, until)
-	a := combat.Affliction{CastID: strings.TrimSuffix(m.Cast.String()+":"+part, ":"), Spell: m.Spell, CasterID: caster, TargetID: target, InstanceID: instance.ID, Source: instance.Source, DC: m.DC,
-		DamageEnds: strike.DamageEnds, Ability: strike.EndTurnSave(), Choice: m.Choice, Slot: m.Slot}
+// wardAffliction is the encounter's record of a hold on one creature, with the rounds it
+// lasts.
+func wardAffliction(m game.StoryMagic, caster uuid.UUID, one game.HeldOne, strike srd521.WardStrike, now int) (combat.Affliction, int) {
+	instance := strike.Instance(m.Cast, one.Part, one.Until)
+	a := combat.Affliction{CastID: srd521.WardCastID(instance.ID), Spell: m.Spell, CasterID: caster, TargetID: one.ID, InstanceID: instance.ID, Source: instance.Source, DC: m.DC,
+		DamageEnds: strike.DamageEnds, Ability: strike.EndTurnSave(), Choice: m.Choice, Slot: m.Slot, Order: strike.Order}
+	if strike.Condition == "" {
+		a.InstanceID = ""
+	}
+	if m.Ward.StoredSlot > 0 {
+		a.Slot, a.Choice = m.Ward.StoredSlot, cmp.Or(m.Ward.StoredChoice, m.Choice)
+	}
 	if strike.Away {
 		a.Order = srd521.WardAway
 	}
-	if until == 0 {
+	if strike.DamageSave {
+		// Without a command a dominated creature only protects itself.
+		a.DamageSave, a.Order, a.SaveModifier = strike.Ability, combat.OrderSelfDefense, one.Save
+	}
+	if one.Until == 0 {
 		return a, wardDayRounds
 	}
-	return a, min(wardDayRounds, max(1, (until-now)/6))
+	return a, min(wardDayRounds, max(1, (one.Until-now)/6))
 }
 
 // release takes the condition of a lasting ward from a creature that saved.
@@ -481,7 +565,7 @@ func springInFight(ctx context.Context, tx pgx.Tx, campaign, caster, location uu
 		}
 		creatures = append(creatures, wardCreature{ID: id, Name: actor.Name, Character: actor.Player})
 	}
-	w := &wardSpring{ctx: ctx, tx: tx, campaign: campaign, caster: caster, location: location, ward: m, part: spring.Part, encounter: encounter, now: r.TimeAfter, dice: dice}
+	w := &wardSpring{ctx: ctx, tx: tx, campaign: campaign, caster: caster, location: location, ward: m, part: spring.Part, encounter: encounter, now: r.TimeAfter, dice: dice, receipt: r}
 	results, err := w.on(creatures)
 	if err != nil {
 		return err
@@ -507,22 +591,13 @@ func materializeWards(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, encoun
 				continue
 			}
 			for _, one := range m.Held {
-				actor := encounterActor(encounter, one.ID)
-				strike, ok := m.Strike(one.Part)
-				if actor == nil || !ok || one.Until > 0 && now >= one.Until {
+				strike, ok := m.StrikeOf(one)
+				if encounterActor(encounter, one.ID) == nil || !ok || one.Until > 0 && now >= one.Until {
 					continue
 				}
-				instance := strike.Instance(m.Cast, one.Part, one.Until)
-				if !slices.ContainsFunc(actor.Instances, func(i srd521.ConditionInstance) bool { return i.ID == instance.ID }) {
-					applied, err := holdInWard(ctx, tx, campaign, one.ID, encounter, instance, dice)
-					if err != nil {
-						return err
-					}
-					if !applied {
-						continue
-					}
+				if _, err := gripInFight(ctx, tx, campaign, encounter, m, h.Caster, one, strike, now, dice); err != nil {
+					return err
 				}
-				encounter.StartAffliction(wardAffliction(m, h.Caster, one.ID, strike, one.Part, one.Until, now))
 			}
 		}
 	}
@@ -552,12 +627,11 @@ func carryWards(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, encounter *c
 				if j < 0 {
 					return false
 				}
-				a := encounter.WardOn(one.ID, srd521.WardInstanceID(m.Cast, one.Part))
-				if a != nil && one.Character && a.Ability != "" {
+				id := srd521.WardInstanceID(m.Cast, one.Part)
+				if a := encounter.WardOn(one.ID, id); a != nil && one.Character && a.Ability != "" {
 					encounter.EndAffliction(one.ID, a.CastID)
-					a = nil
 				}
-				return a == nil || encounter.Actors[j].HP <= 0 && !one.Character
+				return !encounter.WardGrips(one.ID, id) || encounter.Actors[j].HP <= 0 && !one.Character
 			})
 			changed = changed || len(m.Held) != before
 		}
@@ -576,14 +650,16 @@ func (s *heldSettling) ward(m game.StoryMagic) ([]game.HeldOne, error) {
 	left := []game.HeldOne{}
 	for _, one := range m.Held {
 		id := srd521.WardInstanceID(m.Cast, one.Part)
-		strike, ok := m.Strike(one.Part)
+		strike, ok := m.StrikeOf(one)
 		if !ok || one.Until > 0 && s.now >= one.Until {
 			continue
 		}
 		holds := false
 		switch {
 		case encounterActor(s.encounter, one.ID) != nil:
-			holds = s.encounter.WardOn(one.ID, id) != nil
+			holds = s.encounter.WardGrips(one.ID, id)
+		case one.Character && strike.Condition == "":
+			holds = true
 		case one.Character:
 			var err error
 			if holds, err = s.has(one.ID, id); err != nil {
@@ -593,7 +669,19 @@ func (s *heldSettling) ward(m game.StoryMagic) ([]game.HeldOne, error) {
 			if err := s.tx.QueryRow(s.ctx, `SELECT COALESCE((SELECT alive AND COALESCE(hp,1)>0 FROM npcs WHERE id=$1 AND campaign_id=$2),false)`, one.ID, s.campaign).Scan(&holds); err != nil {
 				return nil, fmt.Errorf("read what the ward holds: %w", err)
 			}
-			if holds && one.Hurt && strike.DamageEnds {
+			switch {
+			case !holds || !one.Hurt:
+			case strike.DamageSave:
+				saved, err := srd521.AreaSave{DC: m.DC, Modifier: one.Save, Advantage: true}.Resolve(s.dice)
+				if err != nil {
+					return nil, err
+				}
+				if holds = !saved; saved {
+					s.notes += fmt.Sprintf(" Taking damage, %s succeeds on the repeated %s save: %s ends on it.", one.Name, abilityLabel(strike.Ability), strike.Name)
+				} else {
+					s.notes += fmt.Sprintf(" Taking damage, %s fails the repeated %s save: %s holds.", one.Name, abilityLabel(strike.Ability), strike.Name)
+				}
+			case strike.DamageEnds:
 				s.notes += fmt.Sprintf(" %s took damage: %s ends on it.", one.Name, m.Contract().Label)
 				holds = false
 			}
@@ -613,8 +701,13 @@ func endWardInFight(encounter *combat.Encounter, cast uuid.UUID) {
 		return
 	}
 	for _, a := range slices.Clone(encounter.Afflictions) {
-		if srd521.IsWardInstance(a.InstanceID) && a.OfCast(cast.String()) {
+		if a.OfCast(cast.String()) {
 			encounter.EndAffliction(a.TargetID, a.CastID)
+		}
+	}
+	for _, t := range slices.Clone(encounter.TurnEffects) {
+		if t.ID == cast.String() {
+			encounter.EndTurnEffect(t.ID, t.TargetID)
 		}
 	}
 }

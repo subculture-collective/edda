@@ -562,6 +562,9 @@ func (b *sceneBuilder) story(s SceneSubject) (*SceneForm, error) {
 			if spell.ID == srd521.PrivateSanctumSpell && len(v["secures"]) == 0 {
 				return errors.New("Choose at least one way to secure the area.")
 			}
+			if spell.ID == srd521.GlyphSpell && choice == srd521.StoredGlyph {
+				return checkStored(v)
+			}
 			if spell.Ground {
 				return checkGround(spell, choice, groundAnswers(v))
 			}
@@ -982,13 +985,15 @@ func prepareStory(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		if err != nil {
 			return "", err
 		}
-		if blocked := prepareWardCast(sheet, plan, slot); blocked != "" {
-			return blocked, nil
+		blocked := ""
+		switch {
+		case spell.ID == srd521.GlyphSpell && plan.Choice == srd521.StoredGlyph:
+			blocked, err = prepareSpellGlyph(ctx, database, campaign, pc, plan, sheet, slot, lock)
+		case spell.ID == srd521.ContingencySpell:
+			blocked, err = prepareContingency(ctx, database, campaign, pc, plan, sheet, lock)
 		}
-		if spell.ID == srd521.ContingencySpell {
-			if blocked, err := prepareContingency(ctx, database, campaign, pc, plan, sheet, lock); blocked != "" || err != nil {
-				return blocked, err
-			}
+		if blocked != "" || err != nil {
+			return blocked, err
 		}
 		if story.Ruling != nil && spell.ID == srd521.FaithfulHoundSpell {
 			enc, err := ReadEncounter(ctx, database, campaign.ID)

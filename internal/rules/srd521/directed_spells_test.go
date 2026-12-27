@@ -56,7 +56,7 @@ func TestDirectedStrikes(t *testing.T) {
 		{FaithfulHoundSpell, "", "", WardStrike{Ability: "dexterity", Damage: []DamageDice{{"force", 4, 8}}, One: true, Told: true}},
 		{ProjectImageSpell, "", "", WardStrike{Ability: "intelligence", Check: "investigation", Told: true}},
 	} {
-		got, ok := wardSpell(t, tc.spell).Strike(tc.choice, 9, "", 0, tc.part)
+		got, ok := wardSpell(t, tc.spell).Strike(tc.choice, 9, HeldSpell{}, tc.part)
 		if !ok || got.Name == "" || got.Source != tc.spell || (got.Does != "") != (tc.want.Check != "") || got.Holds() {
 			t.Errorf("%s %s %s: %+v", tc.spell, tc.choice, tc.part, got)
 		}

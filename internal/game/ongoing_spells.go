@@ -280,6 +280,15 @@ func ongoingOn(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, n
 				add(c.id, OngoingSpell{Cast: e.CastID, Spell: e.Spell, Kept: KeptOnCharacter, Holder: c.id, Path: srd521.RangerEffectsKey, List: true})
 			}
 		}
+		potions, err := srd521.DecodePotionEffects(c.stats)
+		if err != nil {
+			return nil, err
+		}
+		for _, e := range potions {
+			if e.Stored() && e.StartedAt <= now && now < e.ExpiresAt {
+				add(c.id, OngoingSpell{Caster: c.id, Cast: e.ID, Spell: e.Spell, Level: e.Slot, Kept: KeptOnCharacter, Holder: c.id, Path: srd521.PotionsKey, List: true})
+			}
+		}
 		for _, m := range StoryMagicOn(c.stats, c.location, now) {
 			if slices.Contains(spentSpells, m.Spell) || srd521.IsAfterEffect(m.Spell) {
 				continue
@@ -296,9 +305,9 @@ func ongoingOn(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, n
 		return nil, err
 	}
 	for _, s := range shapes {
-		if s.Shape.Spell != "" && (now < s.Shape.Until || s.Shape.Lasting(now)) {
+		if (s.Shape.Spell != "" || s.Shape.Unbound) && (now < s.Shape.Until || s.Shape.Lasting(now)) {
 			caster, _ := uuid.Parse(s.Shape.Caster)
-			add(s.ID, OngoingSpell{Caster: caster, Cast: s.Shape.Cast, Spell: s.Shape.Spell, Level: s.Shape.Level, Shape: true})
+			add(s.ID, OngoingSpell{Caster: caster, Cast: s.Shape.Cast, Spell: s.Shape.SpellID(), Level: s.Shape.Level, Shape: true})
 		}
 	}
 	walkers, err := windWalkers(ctx, database, campaign, now)

@@ -379,6 +379,23 @@ func applyAreaCondition(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	return nil
 }
 
+// afflictionSpell is the spell that holds a creature: for a glyph, the one stored in it.
+func afflictionSpell(a combat.Affliction) string {
+	if a.Spell == srd521.GlyphSpell {
+		return strings.TrimPrefix(a.Source, srd521.SourceID(""))
+	}
+	return a.Spell
+}
+
+// heldBy is what the spell that holds a creature is called.
+func heldBy(a combat.Affliction) string {
+	id := afflictionSpell(a)
+	if s, ok := srd521.CohortSpellByID(id); ok {
+		return s.Label
+	}
+	return id
+}
+
 // afflictionRepeat is an affected creature's save at the end of its turn. On a
 // success the spell ends on it, and only its own instance goes.
 func (r *emanationRun) afflictionRepeat(ctx context.Context, encounter *combat.Encounter, a combat.Affliction, damaged bool) error {
@@ -418,13 +435,10 @@ func (r *emanationRun) afflictionRepeat(ctx context.Context, encounter *combat.E
 	}
 	ok := save.Success
 	name := actorName(encounter, a.TargetID)
-	label := a.Spell
-	if s, found := srd521.CohortSpellByID(a.Spell); found {
-		label = s.Label
-	}
+	id, label := afflictionSpell(a), heldBy(a)
 	// A creature's action, such as Scare, is its own source; a spell's is the
 	// spell's record.
-	source := srd521.SourceID(a.Spell)
+	source := srd521.SourceID(id)
 	if a.Source == srd521.QuasitScareSource {
 		source = a.Source
 	}
@@ -440,7 +454,18 @@ func (r *emanationRun) afflictionRepeat(ctx context.Context, encounter *combat.E
 		receipt.Dice = save.Dice
 		return r.prismaticIndigoRepeat(ctx, encounter, a, receipt, ok)
 	}
-	if srd521.IsHoldSpell(a.Spell) {
+	if a.Spell == srd521.GlyphSpell && !damaged {
+		outcome, decided, err := r.wardRepeat(ctx, encounter, a, ok)
+		if err != nil {
+			return err
+		}
+		if decided {
+			receipt.Dice, receipt.Reason = save.Dice, fmt.Sprintf("%s %s against %s%s%s.", name, strings.Replace(saveWord(ok, a.Ability), "the ", "the repeated ", 1), label, saver.from(), outcome)
+			r.areaSaves = append(r.areaSaves, receipt)
+			return nil
+		}
+	}
+	if srd521.IsHoldSpell(id) {
 		receipt.Dice = save.Dice
 	}
 	if damaged {
@@ -464,7 +489,7 @@ func (r *emanationRun) afflictionRepeat(ctx context.Context, encounter *combat.E
 		if a.Source == srd521.QuasitScareSource {
 			held = label + " stays on it"
 		}
-		if srd521.IsHoldSpell(a.Spell) {
+		if srd521.IsHoldSpell(id) {
 			held = "stays Paralyzed"
 		}
 		receipt.Reason = fmt.Sprintf("%s fails the repeated %s save%s and %s.", name, abilityLabel(a.Ability), saver.from(), held)

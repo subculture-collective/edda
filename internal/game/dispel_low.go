@@ -61,11 +61,6 @@ func prepareDispelLow(ctx context.Context, db statedb.DBTX, campaign domain.Camp
 	if err != nil {
 		return "", err
 	}
-	plan.DispelLinks = map[uuid.UUID][]DispelLink{}
-	locking := ""
-	if lock {
-		locking = " FOR UPDATE OF p"
-	}
 	script, err := readScriptDispel(ctx, db, campaign, pc, now, lock)
 	if err != nil {
 		return "", err
@@ -79,6 +74,35 @@ func prepareDispelLow(ctx context.Context, db statedb.DBTX, campaign domain.Camp
 	}
 	if depiction != nil {
 		plan.Targets = append(plan.Targets, *depiction)
+	}
+	if err := plan.dispelLinks(ctx, db, campaign.ID, now, lock); err != nil {
+		return "", err
+	}
+	return "", prepareOngoing(ctx, db, campaign, pc, plan, slot, now, lock)
+}
+
+// DispelOn reads and locks the spells on one creature that a Dispel Magic of pc, cast with
+// a level slot slot, works on.
+func DispelOn(ctx context.Context, db statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, on CohortTarget, slot, now int) ([]DispelLink, []OngoingSpell, error) {
+	plan := &CohortPlan{Targets: []CohortTarget{on}}
+	if err := plan.dispelLinks(ctx, db, campaign.ID, now, true); err != nil {
+		return nil, nil, err
+	}
+	if err := prepareOngoing(ctx, db, campaign, pc, plan, slot, now, true); err != nil {
+		return nil, nil, err
+	}
+	if !DispelLinksSupported(plan.DispelLinks[on.ID]) {
+		return nil, nil, nil
+	}
+	return plan.DispelLinks[on.ID], slices.DeleteFunc(plan.Ongoing[on.ID], func(o OngoingSpell) bool { return o.Refuses != "" || o.Level < 0 || o.Level > 9 }), nil
+}
+
+// dispelLinks reads the Concentration spells that work on each target.
+func (plan *CohortPlan) dispelLinks(ctx context.Context, db statedb.DBTX, campaign uuid.UUID, now int, lock bool) error {
+	plan.DispelLinks = map[uuid.UUID][]DispelLink{}
+	locking := ""
+	if lock {
+		locking = " FOR UPDATE OF p"
 	}
 	for _, target := range plan.Targets {
 		if target.ScriptDispel != nil || target.DispelDepiction != nil {
@@ -96,26 +120,26 @@ func prepareDispelLow(ctx context.Context, db statedb.DBTX, campaign domain.Camp
 				AND (s.effect->>'started_at')::int<=$3 AND (s.effect->>'expires_at')::int>$3
 				AND (r.cast_id IS NOT NULL OR s.effect->>'recipient_id'=$2::text OR (s.effect->'recipient_ids') ? $2::text
 					OR (p.id=$2 AND s.effect->>'spell'='shield-of-faith' AND COALESCE(s.effect->>'recipient_id','')=''))
-			ORDER BY p.id`+locking, campaign.ID, target.ID, now)
+			ORDER BY p.id`+locking, campaign, target.ID, now)
 		if err != nil {
-			return "", err
+			return err
 		}
 		for rows.Next() {
 			row := DispelLink{Recipient: target.ID}
 			var raw []byte
 			if err := rows.Scan(&row.Caster, &raw, &row.Linked, &row.Observed); err != nil {
 				rows.Close()
-				return "", err
+				return err
 			}
 			if err := json.Unmarshal(raw, &row.Effect); err != nil {
 				rows.Close()
-				return "", err
+				return err
 			}
 			plan.DispelLinks[target.ID] = append(plan.DispelLinks[target.ID], row)
 		}
 		rows.Close()
 		if err := rows.Err(); err != nil {
-			return "", err
+			return err
 		}
 	}
 	casts := []string{}
@@ -124,14 +148,14 @@ func prepareDispelLow(ctx context.Context, db statedb.DBTX, campaign domain.Camp
 			casts = append(casts, l.Effect.ID)
 		}
 	}
-	levels, err := castLevels(ctx, db, campaign.ID, casts)
+	levels, err := castLevels(ctx, db, campaign, casts)
 	if err != nil {
-		return "", err
+		return err
 	}
 	for _, links := range plan.DispelLinks {
 		for i, l := range links {
 			links[i].Level = ongoingLevel(l.Effect.Spell, cmp.Or(l.Effect.CastSlotLevel, levels[l.Effect.ID]))
 		}
 	}
-	return "", prepareOngoing(ctx, db, campaign, pc, plan, slot, now, lock)
+	return nil
 }

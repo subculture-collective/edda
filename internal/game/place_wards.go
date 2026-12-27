@@ -1,12 +1,12 @@
 package game
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
@@ -33,10 +33,13 @@ const (
 // WardRecord is what a live ward keeps besides what every lasting spell does.
 type WardRecord struct {
 	// Stored is the spell in a spell glyph or a Contingency, StoredChoice its option and
-	// StoredSlot the slot it was cast at.
-	Stored       string `json:"stored,omitempty"`
-	StoredChoice string `json:"stored_choice,omitempty"`
-	StoredSlot   int    `json:"stored_slot,omitempty"`
+	// StoredSlot the slot it was cast at. StoredWords are what the caster of a glyph said
+	// for the spell, and StoredModifier was their spellcasting ability modifier.
+	Stored         string `json:"stored,omitempty"`
+	StoredChoice   string `json:"stored_choice,omitempty"`
+	StoredSlot     int    `json:"stored_slot,omitempty"`
+	StoredWords    string `json:"stored_words,omitempty"`
+	StoredModifier int    `json:"stored_modifier,omitempty"`
 	// Statuette is the component that a Contingency's caster has to keep on them. It is
 	// not set for one cast from a scroll, which needs none.
 	Statuette uuid.UUID `json:"statuette_id,omitzero"`
@@ -69,7 +72,17 @@ func (m StoryMagic) Strike(part string) (srd521.WardStrike, bool) {
 	if m.Ward == nil || slices.Contains(m.Ward.Gone, part) {
 		return srd521.WardStrike{}, false
 	}
-	return m.Contract().Strike(m.Choice, m.Slot, m.Ward.Stored, m.Ward.StoredSlot, part)
+	return m.Contract().Strike(m.Choice, m.Slot, m.Ward.heldSpell(), part)
+}
+
+// StrikeOf is what holds one creature that the ward has in its grip: the strike that
+// caught it, or what that one becomes once its saves have failed.
+func (m StoryMagic) StrikeOf(one HeldOne) (srd521.WardStrike, bool) {
+	strike, ok := m.Strike(one.Part)
+	if ok && one.Deep && strike.Then != nil {
+		return *strike.Then, true
+	}
+	return strike, ok && !one.Deep
 }
 
 // Springs are the effects of the ward that a creature can set off now.
@@ -179,9 +192,17 @@ func (m StoryMagic) wardLine(now int) string {
 	if m.Ward == nil {
 		return ""
 	}
-	out := ""
+	parts, directed := m.Springs(now), m.directedLine()
+	spent, out := m.Ward.Sprung > 0 && len(parts) == 0, ""
 	if m.Ward.Stored != "" {
-		out += fmt.Sprintf(" It holds %s, cast with a level %d slot.", m.Ward.heldSpell().Name(), m.Ward.StoredSlot)
+		holds := "holds"
+		if spent {
+			holds = "held"
+		}
+		out += fmt.Sprintf(" It %s %s, cast with a level %d slot.", holds, m.Ward.heldSpell().Name(), m.Ward.StoredSlot)
+	}
+	if spent {
+		out += " It has gone off, and nothing sets it off again."
 	}
 	out += m.secured()
 	if len(m.Ward.Gone) > 0 {
@@ -194,18 +215,17 @@ func (m StoryMagic) wardLine(now int) string {
 		out += " It lasts until something dispels it."
 	}
 	for _, one := range m.Held {
-		strike, ok := m.Contract().Strike(m.Choice, m.Slot, m.Ward.Stored, m.Ward.StoredSlot, one.Part)
+		strike, ok := m.StrikeOf(one)
 		if !ok {
 			continue
 		}
-		out += " " + one.Name + " is " + capitalized(strike.Condition) + " by it"
+		out += " " + one.Name + " is " + strike.Grip() + " by it"
 		if one.Until > now {
 			out += " for " + srd521.TimeLeft(one.Until-now) + " more"
 		}
 		out += ". " + strike.Does
 		out = strings.TrimSuffix(out, " ")
 	}
-	parts, directed := m.Springs(now), m.directedLine()
 	switch {
 	case m.Spell == srd521.ContingencySpell && m.Ward.heldSpell().OnlyInFights():
 		out += " That spell works only in a fight. When what sets it off happens in one, the player says so on their turn."
@@ -221,7 +241,7 @@ func (m StoryMagic) wardLine(now int) string {
 	default:
 		out += " Call " + domain.SpringWardTool + " when a creature sets it off, and say then what Edda rolls."
 	}
-	if m.DC > 0 && m.Contract().Dispelled && m.ground() == nil {
+	if m.DC > 0 && m.Contract().Dispelled && m.ground() == nil && !spent {
 		out += fmt.Sprintf(" The DC to notice it is %d.", m.DC)
 	}
 	return out
@@ -329,6 +349,7 @@ type wardRuling struct {
 	Stored       string    `json:"stored"`
 	StoredChoice string    `json:"stored_choice,omitempty"`
 	StoredSlot   int       `json:"stored_slot"`
+	StoredWords  string    `json:"stored_words,omitempty"`
 	Secures      []string  `json:"secures"`
 	Area         uuid.UUID `json:"area_id"`
 	// Beside is whom a Faithful Hound stands beside, in a fight.
@@ -342,11 +363,8 @@ func (w wardRuling) valid(spell srd521.StorySpell, choice string, slot int) bool
 		return w.heldSpell().Valid()
 	}
 	stores := spell.ID == srd521.GlyphSpell && choice == srd521.StoredGlyph
-	if stores {
-		stored, ok := srd521.CohortSpellByID(w.Stored)
-		if !ok || !srd521.GlyphStores(w.Stored) || w.StoredSlot < stored.Level || w.StoredSlot > slot {
-			return false
-		}
+	if stores && !w.heldSpell().GlyphHolds(slot) {
+		return false
 	}
 	if spell.Ground != (w.Ground != nil) || spell.Ground && w.Ground.Problem(spell.ID, choice) != "" {
 		return false
@@ -374,11 +392,24 @@ func (b *sceneBuilder) wardFields(spell srd521.StorySpell, choice string, slot i
 		if err != nil {
 			return nil, err
 		}
-		stored.Options = storable(sheet, slot)
+		words, asks := SceneField{ID: "words", Player: true, Optional: true, Kind: SceneText, Max: wardTextMax}, []string{}
+		for _, held := range storable(sheet, slot) {
+			stored.Options = append(stored.Options, SceneOption{ID: held.Key(), Label: fmt.Sprintf("%s, with a level %d slot", held.Name(), held.Slot)})
+			if spell, _ := srd521.CohortSpellByID(held.ID); srd521.StoredAsks(held.ID) && !slices.Contains(asks, spell.Label) {
+				asks = append(asks, spell.Label)
+			}
+		}
 		if now != nil {
-			stored.Value = []string{fmt.Sprintf("%s:%d", now.Ward.Stored, now.Ward.StoredSlot)}
+			stored.Value = []string{now.Ward.heldSpell().Key()}
+			if now.Ward.StoredWords != "" {
+				words.Value = []string{now.Ward.StoredWords}
+			}
 		}
 		fields = append(fields, stored)
+		if len(asks) > 0 {
+			words.Label = "What you say for " + strings.Join(asks, ", ") + ": the message, the command, the suggestion, the phantasm or the kinds of creature. Leave it empty for another spell"
+			fields = append(fields, words)
+		}
 	case spell.ID == srd521.ContingencySpell:
 		held, err := b.holdField(now)
 		if err != nil {
@@ -427,21 +458,28 @@ func (b *sceneBuilder) renews(spell, on, label string, now uuid.UUID) []SceneFie
 	return []SceneField{f}
 }
 
-// storable are the caster's prepared spells that a glyph of slot can hold, each at
+// storable are the ways to store the caster's prepared spells in a glyph of slot, each at
 // its own level and at the glyph's where the caster has slots.
-func storable(sheet *srd521.CharacterSheet, slot int) []SceneOption {
+func storable(sheet *srd521.CharacterSheet, slot int) []srd521.HeldSpell {
 	if sheet.Spellcasting == nil {
 		return nil
 	}
-	out := []SceneOption{}
+	out := []srd521.HeldSpell{}
 	for _, s := range sheet.Spellcasting.Spells {
 		spell, ok := srd521.CohortSpellByID(s.ID)
 		if !ok || !s.Prepared || spell.Level == 0 || spell.Level > slot || !srd521.GlyphStores(s.ID) {
 			continue
 		}
+		choices := srd521.StoredChoices(s.ID)
+		if len(choices) == 0 {
+			choices = []srd521.SpellChoice{{}}
+		}
 		for _, level := range slices.Compact([]int{spell.Level, slot}) {
-			if srd521.CastSlotsLeft(sheet, level) > 0 {
-				out = append(out, SceneOption{ID: fmt.Sprintf("%s:%d", s.ID, level), Label: fmt.Sprintf("%s (level %d slot)", spell.Label, level)})
+			if srd521.CastSlotsLeft(sheet, level) < 1 {
+				continue
+			}
+			for _, c := range choices {
+				out = append(out, srd521.HeldSpell{ID: s.ID, Choice: c.ID, Slot: level})
 			}
 		}
 	}
@@ -456,9 +494,9 @@ func wardAnswers(spell srd521.StorySpell, v SceneAnswers) wardRuling {
 	}
 	if held, ok := srd521.HeldSpellNamed(v.one("spell")); ok {
 		ward.Stored, ward.StoredChoice, ward.StoredSlot = held.ID, held.Choice, held.Slot
-	} else if stored, slot, ok := strings.Cut(v.one("spell"), ":"); ok {
-		ward.Stored = stored
-		ward.StoredSlot, _ = strconv.Atoi(slot)
+		if spell.ID == srd521.GlyphSpell && srd521.StoredAsks(held.ID) {
+			ward.StoredWords = v.one("words")
+		}
 	}
 	// A new area parses as no ID.
 	ward.Area, _ = uuid.Parse(v.one("area"))
@@ -466,31 +504,37 @@ func wardAnswers(spell srd521.StorySpell, v SceneAnswers) wardRuling {
 	return ward
 }
 
-// prepareWardCast checks what a casting of a ward needs beyond the storyteller's
-// answer. It returns why it can't be cast, or "".
-func prepareWardCast(sheet *srd521.CharacterSheet, plan *CohortPlan, slot int) string {
-	ruling := plan.Story.Ruling
-	if ruling == nil {
-		if plan.Spell.ID == srd521.GlyphSpell && plan.Choice == srd521.StoredGlyph && len(storable(sheet, max(plan.Spell.Level, slot))) == 0 {
-			return "A glyph can hold only a spell that you have prepared, with a slot of its own, and that affects a creature or an area. You have none now."
+// checkStored checks the player's answer about the spell that a glyph stores.
+func checkStored(v SceneAnswers) error {
+	held, ok := srd521.HeldSpellNamed(v.one("spell"))
+	if !ok || !srd521.StoredAsks(held.ID) || v.one("words") != "" {
+		return nil
+	}
+	return errors.New("Say what the stored " + held.Name() + " says or shows.")
+}
+
+// prepareSpellGlyph checks the spell that a glyph stores, which the caster casts along with
+// it. It returns why it can't be cast, or "".
+func prepareSpellGlyph(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, plan *CohortPlan, sheet *srd521.CharacterSheet, slot int, lock bool) (string, error) {
+	if plan.Story.Ruling == nil {
+		if len(storable(sheet, max(plan.Spell.Level, slot))) == 0 {
+			return "A glyph can hold only a spell that you have prepared, with a slot of its own, and that affects a creature or an area. You have none now.", nil
 		}
-		return ""
+		return "", nil
 	}
-	if ruling.Ward.Stored == "" || plan.Spell.ID == srd521.ContingencySpell {
-		return ""
-	}
-	stored, _ := srd521.CohortSpellByID(ruling.Ward.Stored)
-	if !slices.ContainsFunc(sheet.Spellcasting.Spells, func(s srd521.Spell) bool { return s.ID == stored.ID && s.Prepared }) {
-		return stored.Label + " is not prepared, so the glyph can't hold it."
+	held := plan.Story.Ruling.Ward.heldSpell()
+	spell, _ := srd521.CohortSpellByID(held.ID)
+	if !slices.ContainsFunc(sheet.Spellcasting.Spells, func(s srd521.Spell) bool { return s.ID == held.ID && s.Prepared }) {
+		return spell.Label + " is not prepared, so the glyph can't hold it.", nil
 	}
 	need := 1
-	if plan.Item == nil && slot == ruling.Ward.StoredSlot {
+	if plan.Item == nil && slot == held.Slot {
 		need++
 	}
-	if srd521.CastSlotsLeft(sheet, ruling.Ward.StoredSlot) < need {
-		return fmt.Sprintf("Storing %s takes a level %d slot besides the glyph's own.", stored.Label, ruling.Ward.StoredSlot)
+	if srd521.CastSlotsLeft(sheet, held.Slot) < need {
+		return fmt.Sprintf("Storing %s takes a level %d slot besides the glyph's own.", spell.Label, held.Slot), nil
 	}
-	return ""
+	return prepareHeldComponents(ctx, database, campaign, pc, plan, sheet, held, lock)
 }
 
 // wardRules say what a casting of a ward decides, for the preview.
@@ -742,7 +786,10 @@ func (p *StoryPlan) springRules() string {
 		return fmt.Sprintf("“%s”. %s, which you cast with a level %d slot, takes effect on you, and Contingency ends. It takes no action.", p.Spring.What, held.Name(), held.Slot)
 	}
 	out := "“" + p.Spring.What + "”. That " + springWordsFor(p.Spell).sets + " " + strike.Name + "."
-	if strike.Ability != "" {
+	switch {
+	case strike.Attack:
+		out += " It makes a spell attack against the creature that set it off."
+	case strike.Ability != "":
 		out += " Each creature it takes in makes a " + capitalized(strike.Ability) + " saving throw."
 	}
 	return out + " It takes no action."
@@ -771,9 +818,15 @@ func (m StoryMagic) PartID(part string) uuid.UUID { return uuid.NewSHA1(m.Cast, 
 // creature, and the ward itself while it works. Each effect of Guards and Wards is
 // a target of its own. name is what the ward is called to the player.
 func (p *CohortPlan) dispelWard(m StoryMagic, one OngoingSpell, name string, here bool, now int) {
+	// What holds a creature has the level of the spell that the glyph stored.
+	grip := one
+	grip.Level = cmp.Or(m.Ward.StoredSlot, one.Level)
 	for _, held := range m.Held {
-		if !slices.Contains(p.Ongoing[held.ID], one) {
-			p.Ongoing[held.ID] = append(p.Ongoing[held.ID], one)
+		on := p.Ongoing[held.ID]
+		if i := slices.IndexFunc(on, func(o OngoingSpell) bool { return o.Cast == one.Cast }); i >= 0 {
+			on[i].Level = grip.Level // The fight has the hold already.
+		} else {
+			p.Ongoing[held.ID] = append(on, grip)
 		}
 	}
 	add := func(id uuid.UUID, name string) {
@@ -826,7 +879,14 @@ func (m StoryMagic) wardNamed(which string) string {
 // caster's other live spells.
 func SetWard(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, pc domain.PlayerCharacter, plan *StoryPlan, cast *StoryMagic, now int) ([]StoryMagic, error) {
 	ruling := plan.Ruling.Ward
-	cast.Ward = &WardRecord{Stored: ruling.Stored, StoredChoice: ruling.StoredChoice, StoredSlot: ruling.StoredSlot, Secures: ruling.Secures, Ground: ruling.Ground}
+	cast.Ward = &WardRecord{Stored: ruling.Stored, StoredChoice: ruling.StoredChoice, StoredSlot: ruling.StoredSlot, StoredWords: ruling.StoredWords, Secures: ruling.Secures, Ground: ruling.Ground}
+	if plan.Spell.ID == srd521.GlyphSpell && ruling.Stored != "" {
+		sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+		if err != nil {
+			return nil, err
+		}
+		cast.Ward.StoredModifier = sheet.Spellcasting.Modifier.Value
+	}
 	if !plan.Spell.Renews {
 		return plan.Live, nil
 	}

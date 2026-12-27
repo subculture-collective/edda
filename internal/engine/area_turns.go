@@ -851,10 +851,7 @@ func (r *emanationRun) areaTurnStart(ctx context.Context, encounter *combat.Enco
 		return err
 	}
 	for _, a := range expired {
-		label := a.Spell
-		if s, ok := srd521.CohortSpellByID(a.Spell); ok {
-			label = s.Label
-		}
+		label := heldBy(a)
 		if a.Exile {
 			if err := r.exileBanished(ctx, encounter, a.TargetID); err != nil || !activeEncounter(encounter) {
 				return err
