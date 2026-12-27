@@ -218,6 +218,11 @@ func SceneEffects(ctx context.Context, database statedb.DBTX, campaign, actor uu
 			out = append(out, wildShapeLine(form, srd521.WornByForm(stats), shape.Until-now))
 		}
 	}
+	radiant, err := radiantLines(ctx, database, campaign, actor, b, now)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, radiant...)
 	if b != nil {
 		if globe := liveGlobe(b.Casting, now); globe != nil {
 			out = append(out, globeLine(globe, actor, now))

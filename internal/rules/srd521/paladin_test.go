@@ -201,6 +201,12 @@ func TestLayOnHandsHealsAndRemovesPoisonedAtTheirOwnCost(t *testing.T) {
 	if err != nil || r.HPAfter != 10 || r.PoolAfter != 0 || r.RemovedPoison {
 		t.Fatalf("%v %+v", err, r)
 	}
+	// Another creature may be dying.
+	f = paladinBuild(t, 1, 10)
+	r, err = ResolveLayOnHands(&f.build, f.sheet(), LayOnHandsTarget{ID: "t", HP: 0, MaxHP: 30, DistanceFeet: touch(5)}, 3, false)
+	if err != nil || r.HPAfter != 3 || r.PoolAfter != 2 {
+		t.Fatalf("a dying creature: %v %+v", err, r)
+	}
 }
 
 func TestLayOnHandsRefusals(t *testing.T) {
@@ -224,7 +230,7 @@ func TestLayOnHandsRefusals(t *testing.T) {
 		"nothing chosen":              {2, 0, LayOnHandsTarget{ID: "t", HP: 20, MaxHP: 30, DistanceFeet: touch(5)}, 0, false, 0},
 		"a negative amount":           {2, 0, LayOnHandsTarget{ID: "t", HP: 20, MaxHP: 30, DistanceFeet: touch(5)}, -3, false, 0},
 		"a target that is not poison": {2, 0, LayOnHandsTarget{ID: "t", HP: 20, MaxHP: 30, DistanceFeet: touch(5)}, 0, true, 0},
-		"an unconscious target":       {2, 0, LayOnHandsTarget{ID: "t", HP: 0, MaxHP: 30, DistanceFeet: touch(5)}, 3, false, 0},
+		"the Paladin itself at 0 HP":  {2, 0, LayOnHandsTarget{ID: "t", Self: true, HP: 0, MaxHP: 30}, 3, false, 0},
 		"no target":                   {2, 0, LayOnHandsTarget{HP: 5, MaxHP: 30, DistanceFeet: touch(5)}, 3, false, 0},
 	} {
 		f := paladinBuild(t, tc.level, 10)

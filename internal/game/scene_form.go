@@ -513,6 +513,8 @@ func (b *sceneBuilder) form(s SceneSubject, feet int) (*SceneForm, error) {
 		return b.formWear(s.Choice), nil
 	case SceneSleight:
 		return b.sleight(s.Choice), nil
+	case SceneDivineSense:
+		return b.divineSense(), nil
 	case SceneCompany, SceneBodies:
 		form, err := b.company()
 		if s.Spell == SceneBodies {
@@ -688,7 +690,12 @@ func SceneFormSubject(intent ActionIntent) SceneSubject {
 				return SceneSubject{Spell: srd521.InstantSummonsSpell, Choice: srd521.SummonsCrush, Item: id}
 			}
 		}
-	case srd521.BardicInspirationGive:
+	case srd521.BardicInspirationGive, combat.EncounterLayOnHands, combat.EncounterLandsAid:
+		return SceneSubject{Spell: SceneCompany}
+	case combat.EncounterChannelDivinity:
+		if srd521.ChannelEntryBase(intent.EntryID) == srd521.ChannelDivineSense {
+			return SceneSubject{Spell: SceneDivineSense}
+		}
 		return SceneSubject{Spell: SceneCompany}
 	case srd521.SpellCast:
 		if srd521.IsBlessEntry(intent.EntryID) {

@@ -127,17 +127,19 @@ type LayOnHandsTarget struct {
 // Healed points of healing plus PoisonedRemovalCost for each removal, and the
 // removal's points do not heal.
 type LayOnHandsReceipt struct {
-	RulesVersion  string               `json:"rules_version"`
-	Kind          string               `json:"kind"`
-	TargetID      string               `json:"target_id"`
-	Target        string               `json:"target,omitempty"`
-	Healing       int                  `json:"healing"`
-	RemovedPoison bool                 `json:"removed_poisoned"`
-	Spent         int                  `json:"spent"`
-	PoolBefore    int                  `json:"pool_before"`
-	PoolAfter     int                  `json:"pool_after"`
-	HPBefore      int                  `json:"hp_before"`
-	HPAfter       int                  `json:"hp_after"`
+	RulesVersion  string `json:"rules_version"`
+	Kind          string `json:"kind"`
+	TargetID      string `json:"target_id"`
+	Target        string `json:"target,omitempty"`
+	Healing       int    `json:"healing"`
+	RemovedPoison bool   `json:"removed_poisoned"`
+	Spent         int    `json:"spent"`
+	PoolBefore    int    `json:"pool_before"`
+	PoolAfter     int    `json:"pool_after"`
+	HPBefore      int    `json:"hp_before"`
+	HPAfter       int    `json:"hp_after"`
+	// Outcome says what the healing did for another creature.
+	Outcome       string               `json:"outcome,omitempty"`
 	PoisonedEnded *ConditionEndReceipt `json:"poisoned_ended,omitempty"`
 	// RestoringEnded is each condition instance Restoring Touch ended, one
 	// receipt each, in the order they were named.
@@ -189,7 +191,7 @@ func ResolveLayOnHands(b *Build, sheet *CharacterSheet, target LayOnHandsTarget,
 }
 
 // ResolveLayOnHandsPlan spends the pool on one touched creature. The target
-// must be conscious (at least 1 Hit Point) and within touch, the pool must cover
+// must be alive and within touch, another creature may be dying, the pool must cover
 // the whole cost, and every point must do something: healing past the maximum
 // and removing a condition the target does not have are refused. Restoring
 // Touch (Paladin level 14) ends exactly the named instances of its six
@@ -204,8 +206,8 @@ func ResolveLayOnHandsPlan(b *Build, sheet *CharacterSheet, target LayOnHandsTar
 	pool, _ := resourceUses(sheet, FeatureLayOnHands)
 	cost := plan.Cost()
 	switch {
-	case target.ID == "" || target.HP < 1 || target.MaxHP < target.HP:
-		return nil, fmt.Errorf("Lay On Hands needs a conscious creature")
+	case target.ID == "" || target.HP < 0 || target.Self && target.HP < 1 || target.MaxHP < target.HP:
+		return nil, fmt.Errorf("Lay On Hands needs a living creature")
 	case !target.Self && (target.DistanceFeet == nil || *target.DistanceFeet > LayOnHandsTouchFeet || *target.DistanceFeet < 0):
 		return nil, fmt.Errorf("Lay On Hands touches a creature within %d feet", LayOnHandsTouchFeet)
 	case plan.Healing < 0 || (plan.Healing == 0 && !plan.Poison && len(plan.Ends) == 0):
@@ -531,6 +533,24 @@ func ParseLayOnHandsRestoring(entry string) (LayOnHandsEntry, bool) {
 		}
 	}
 	return e, e.Healing > 0 || e.HealMax || e.Poison || len(e.EndIDs) > 0
+}
+
+// String writes the entry that ParseLayOnHandsRestoring reads.
+func (e LayOnHandsEntry) String() string {
+	var parts []string
+	switch {
+	case e.HealMax:
+		parts = append(parts, LayOnHandsHealMax)
+	case e.Healing > 0:
+		parts = append(parts, fmt.Sprintf("heal-%d", e.Healing))
+	}
+	if e.Poison {
+		parts = append(parts, "poison")
+	}
+	for _, id := range e.EndIDs {
+		parts = append(parts, RestoringEndPrefix+id)
+	}
+	return strings.Join(parts, "+")
 }
 
 // LayOnHandsEntryPlan turns a parsed entry into the healing points and

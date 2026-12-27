@@ -6309,6 +6309,665 @@
       "integration": [
         "internal/handlers/advancement_integration_test.go:TestIntegrationMulticlassEntry"
       ]
+    },
+    "851": {
+      "title": "Apply Paladin D10 or fixed-six HP through shared advancement",
+      "pr": 2495,
+      "outputs": [
+        "A Paladin level after the first gains d10 or fixed 6 plus Constitution, at least 1, and one d10 Hit Die"
+      ],
+      "code": [
+        "internal/rules/srd521/advancement.go:Advance"
+      ],
+      "tests": [
+        "internal/rules/srd521/paladin_test.go:TestPaladinFixtureAdvancesWithTheSharedD10Transition"
+      ],
+      "integration": [
+        "internal/handlers/paladin_integration_test.go:TestIntegrationPaladinAdvancesThroughTheSharedTransaction",
+        "internal/handlers/paladin_levels_integration_test.go:TestIntegrationPaladinEveryLevelAdvances"
+      ]
+    },
+    "852": {
+      "title": "Confirm first-class Paladin traits and two skills",
+      "pr": 2497,
+      "outputs": [
+        "A first-class Paladin has Wisdom and Charisma saves and exactly two skills from the Paladin list"
+      ],
+      "code": [
+        "internal/rules/srd521/class_proficiencies.go:PreviewClassOrigin"
+      ],
+      "tests": [
+        "internal/rules/srd521/paladin_test.go:TestPaladinFirstClassTraitsAndTwoSkills"
+      ],
+      "integration": [
+        "internal/handlers/class_creation_integration_test.go:TestIntegrationCreationMakesEveryClass"
+      ]
+    },
+    "853": {
+      "title": "Confirm either Paladin starting equipment package",
+      "pr": 2497,
+      "outputs": [
+        "the player takes either Chain Mail, Shield, Longsword, 6 Javelins, Holy Symbol, Priest's Pack and 9 GP, or 150 GP, once"
+      ],
+      "code": [
+        "internal/rules/srd521/starting_equipment.go:StartingEquipmentFor"
+      ],
+      "tests": [
+        "internal/rules/srd521/paladin_test.go:TestPaladinStartingEquipmentPackages"
+      ],
+      "integration": [
+        "internal/handlers/class_creation_integration_test.go:TestIntegrationCreationMakesEveryClass"
+      ]
+    },
+    "854": {
+      "title": "Validate Paladin later-class Strength and Charisma eligibility",
+      "pr": 2298,
+      "outputs": [
+        "Entering Paladin needs Strength 13 and Charisma 13 and every current class's primary 13",
+        "Entry grants d10, martial weapons, light and medium armor, shields and level 1 features, and adds half the level rounded up to shared slots"
+      ],
+      "code": [
+        "internal/rules/srd521/multiclass.go:MulticlassEligible",
+        "internal/rules/srd521/multiclass.go:MulticlassSpellSlots"
+      ],
+      "tests": [
+        "internal/rules/srd521/multiclass_test.go:TestMulticlassPaladinEntry",
+        "internal/rules/srd521/multiclass_test.go:TestMulticlassEntryRejections"
+      ],
+      "integration": [
+        "internal/handlers/advancement_integration_test.go:TestIntegrationMulticlassEntry"
+      ]
+    },
+    "855": {
+      "title": "Route Paladin Charisma and Holy Symbol casts through receipts",
+      "pr": 2311,
+      "outputs": [
+        "Paladin spells use Charisma (DC 8 + PB + Charisma, attack PB + Charisma) and the Paladin's own slots",
+        "A Holy Symbol stands in only for unpriced material components"
+      ],
+      "code": [
+        "internal/rules/srd521/paladin_casting.go:projectPaladinCasting",
+        "internal/rules/srd521/paladin_casting.go:validatePaladinCasting"
+      ],
+      "tests": [
+        "internal/rules/srd521/paladin_casting_test.go:TestPaladinCastsWithCharismaFromItsOwnSlots",
+        "internal/rules/srd521/paladin_casting_test.go:TestPaladinCastEntitlementNegatives",
+        "internal/rules/srd521/paladin_casting_test.go:TestPaladinHolySymbolSubstitutesOnlyForUnpricedMaterials"
+      ],
+      "integration": [
+        "internal/handlers/paladin_wave2_integration_test.go:TestIntegrationPaladinCastsThroughTheCohortPath",
+        "internal/handlers/paladin_wave2_integration_test.go:TestIntegrationPaladinCannotCastWithoutTheEntitlement"
+      ]
+    },
+    "856": {
+      "title": "Validate only exact Paladin spell-list membership",
+      "pr": 2495,
+      "outputs": [
+        "the Paladin spell list has exactly the 38 printed entries across levels 1 to 5"
+      ],
+      "code": [
+        "internal/rules/srd521/paladin_list.go:PaladinSpellList",
+        "internal/rules/srd521/paladin_list.go:PaladinListSpell"
+      ],
+      "tests": [
+        "internal/rules/srd521/paladin_test.go:TestPaladinSpellListHasTheThirtyEightPrintedEntries",
+        "internal/rules/srd521/paladin_test.go:TestPaladinSpellListMatchesThePinnedSpellRecords"
+      ],
+      "integration": [
+        "internal/handlers/paladin_levels_integration_test.go:TestIntegrationPaladinPreparesAndReplacesSpells"
+      ],
+      "clients": [
+        "frontend/tests/browser/paladin-spells-857.spec.ts"
+      ]
+    },
+    "857": {
+      "title": "Confirm Paladin prepared counts and one Long Rest replacement",
+      "pr": 2495,
+      "outputs": [
+        "Prepared counts run from 2 at level 1 to 15 at level 19, limited to spell levels with Paladin slots",
+        "one prepared spell may be replaced after a completed Long Rest"
+      ],
+      "code": [
+        "internal/rules/srd521/paladin_prepare.go:ApplyPaladinSpellChoice",
+        "internal/rules/srd521/paladin_prepare.go:ResolvePaladinSpellChoice"
+      ],
+      "tests": [
+        "internal/rules/srd521/paladin_progression_test.go:TestPaladinTableSlotsAndPreparedCounts",
+        "internal/rules/srd521/paladin_progression_test.go:TestPaladinPreparesAndReplacesSpells"
+      ],
+      "integration": [
+        "internal/handlers/paladin_levels_integration_test.go:TestIntegrationPaladinPreparesAndReplacesSpells"
+      ],
+      "clients": [
+        "frontend/tests/browser/paladin-spells-857.spec.ts",
+        "tui/character/character_test.go"
+      ]
+    },
+    "858": {
+      "title": "Track all five Paladin slot columns and completed-rest recovery",
+      "pr": 2336,
+      "outputs": [
+        "Slots follow the Paladin table (two level 1 at level 1, 4/3/3/3/2 at 20) and return only on a completed Long Rest"
+      ],
+      "code": [
+        "internal/rules/srd521/paladin_casting.go:projectPaladinCasting",
+        "internal/rules/srd521/multiclass.go:MulticlassSpellSlots"
+      ],
+      "tests": [
+        "internal/rules/srd521/paladin_progression_test.go:TestPaladinTableSlotsAndPreparedCounts",
+        "internal/rules/srd521/multiclass_test.go:TestMulticlassPaladinEntry"
+      ],
+      "integration": [
+        "internal/handlers/channel_divinity_integration_test.go:TestIntegrationPaladinSlotsRecoverOnACompletedLongRestOnly"
+      ]
+    },
+    "859": {
+      "title": "Resolve Lay On Hands healing and Poisoned removal",
+      "pr": 2589,
+      "outputs": [
+        "Lay On Hands is a Bonus Action spending a pool of 5 x level on the Paladin or a creature within 5 feet, in a fight or outside one; a dying companion wakes",
+        "removing Poisoned costs 5 points that do not heal",
+        "the pool returns on a completed Long Rest"
+      ],
+      "code": [
+        "internal/rules/srd521/paladin.go:ResolveLayOnHandsPlan",
+        "internal/engine/lay_on_hands.go:resolveLayOnHands",
+        "internal/game/gathering.go:gather",
+        "internal/engine/gathering.go:mendAlly"
+      ],
+      "tests": [
+        "internal/rules/srd521/paladin_test.go:TestLayOnHandsHealsAndRemovesPoisonedAtTheirOwnCost",
+        "internal/rules/srd521/paladin_test.go:TestLayOnHandsRefusals",
+        "internal/rules/srd521/paladin_test.go:TestPaladinPoolRecoversOnlyOnALongRest",
+        "internal/game/gathering_test.go:TestLayOnHandsChoices"
+      ],
+      "integration": [
+        "internal/handlers/paladin_integration_test.go:TestIntegrationLayOnHandsHealsAndRemovesPoisonedInAnEncounter",
+        "internal/handlers/turn_effects_integration_test.go:TestIntegrationLayOnHandsOnAnAlly",
+        "internal/handlers/paladin_integration_test.go:TestIntegrationLayOnHandsPoolRecoversOnlyOnACompletedLongRest",
+        "internal/handlers/features_outside_fight_integration_test.go:TestIntegrationLayOnHandsOutsideAFight"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "860": {
+      "title": "Confirm two proficient Paladin weapon mastery kinds and replacement",
+      "pr": 2426,
+      "outputs": [
+        "A Paladin picks exactly two proficient weapon kinds for mastery and may change them on a completed Long Rest"
+      ],
+      "code": [
+        "internal/rules/srd521/fighter_mastery.go:SelectMastery",
+        "internal/rules/srd521/fighter_mastery.go:PaladinMasteryWeapons"
+      ],
+      "tests": [
+        "internal/rules/srd521/paladin_mastery_test.go:TestPaladinMasteryUsesOwnClassAndSharedProperties"
+      ],
+      "integration": [
+        "internal/handlers/paladin_mastery_integration_test.go:TestIntegrationPaladinMasteryOwnChoiceAndRest"
+      ],
+      "clients": [
+        "frontend/tests/browser/paladin-mastery.spec.ts",
+        "tui/exploration_test.go"
+      ]
+    },
+    "861": {
+      "title": "Confirm Paladin Fighting Style or Blessed Warrior",
+      "pr": 2449,
+      "outputs": [
+        "at level 2 the Paladin chooses one Fighting Style feat or Blessed Warrior, once"
+      ],
+      "code": [
+        "internal/rules/srd521/paladin_style.go:ResolvePaladinStyle"
+      ],
+      "tests": [
+        "internal/rules/srd521/blessed_warrior_test.go:TestBlessedWarriorCantrips"
+      ],
+      "integration": [
+        "internal/handlers/paladin_style_861_integration_test.go:TestIntegrationPaladinFightingStyleChoice"
+      ],
+      "clients": [
+        "frontend/tests/browser/paladin-style-861.spec.ts",
+        "tui/paladin_style_861_test.go"
+      ]
+    },
+    "862": {
+      "title": "Confirm Blessed Warrior two Cleric cantrips and replacement",
+      "pr": 2494,
+      "outputs": [
+        "Blessed Warrior grants exactly two Cleric cantrips cast with Charisma, one of which may be replaced on each Paladin level"
+      ],
+      "code": [
+        "internal/rules/srd521/paladin_style.go:ResolvePaladinStyle",
+        "internal/rules/srd521/paladin_style.go:validateBlessedCantrips"
+      ],
+      "tests": [
+        "internal/rules/srd521/blessed_warrior_test.go:TestBlessedWarriorCantrips"
+      ],
+      "integration": [
+        "internal/handlers/paladin_blessed_warrior_862_integration_test.go:TestIntegrationPaladinBlessedWarriorCantrips"
+      ],
+      "clients": [
+        "frontend/tests/browser/style-cantrips-862-988.spec.ts"
+      ]
+    },
+    "863": {
+      "title": "Apply Paladins Smite preparation and one slot-free cast",
+      "pr": 2495,
+      "outputs": [
+        "Divine Smite is always prepared from level 2 with one slot-free cast per Long Rest; it still needs a hit and a Bonus Action"
+      ],
+      "code": [
+        "internal/rules/srd521/paladin_progression.go:paladinAlwaysPrepared",
+        "internal/rules/srd521/paladin_progression.go:PaladinSmiteReason",
+        "internal/combat/smite.go:Encounter.OpenSmite"
+      ],
+      "tests": [
+        "internal/rules/srd521/paladin_progression_test.go:TestPaladinsSmiteCastsOnceWithoutASlot"
+      ],
+      "integration": [
+        "internal/handlers/paladin_levels_integration_test.go:TestIntegrationPaladinsSmiteAndSmiteOfProtection",
+        "internal/handlers/paladin_wave2_integration_test.go:TestIntegrationDivineSmiteFollowsAHitImmediately"
+      ]
+    },
+    "864": {
+      "title": "Track Paladin Channel Divinity capacity and recovery",
+      "pr": 2334,
+      "outputs": [
+        "Channel Divinity has 2 uses at levels 3 to 10 and 3 from 11; a Short Rest returns one and a Long Rest all"
+      ],
+      "code": [
+        "internal/rules/srd521/channel_divinity.go:ChannelDivinityCapacity",
+        "internal/rules/srd521/channel_divinity.go:SpendChannelDivinity"
+      ],
+      "tests": [
+        "internal/rules/srd521/paladin_test.go:TestPaladinFixtureProjectsEveryLevel"
+      ],
+      "integration": [
+        "internal/handlers/paladin_wave3_integration_test.go:TestIntegrationPaladinChannelDivinityPool"
+      ]
+    },
+    "865": {
+      "title": "Resolve Divine Sense known types and consecration presence",
+      "pr": 2589,
+      "outputs": [
+        "Divine Sense is a Bonus Action spending one Channel Divinity use: for 10 minutes, or until Incapacitated, the Paladin knows where each Celestial, Fiend and Undead within 60 feet is and which of the three it is",
+        "places and objects consecrated or desecrated are detected as the storyteller answers, and so are the creatures outside a fight",
+        "another look while it lasts costs nothing"
+      ],
+      "code": [
+        "internal/rules/srd521/divine_sense.go:OpenDivineSense",
+        "internal/rules/srd521/divine_sense.go:DivineSenseUntil",
+        "internal/game/divine_sense.go:prepareDivineSense",
+        "internal/game/divine_sense.go:DivineSenseFinds",
+        "internal/engine/divine_sense.go:channelSense",
+        "internal/engine/divine_sense.go:endWhenIncapacitated"
+      ],
+      "tests": [
+        "internal/rules/srd521/channel_divinity_test.go:TestChannelEntryClassAndDice",
+        "internal/rules/srd521/divine_sense_test.go:TestDivineSenseLastsTenMinutes",
+        "internal/game/gathering_test.go:TestDivineSenseFinds"
+      ],
+      "integration": [
+        "internal/handlers/channel_divinity_integration_test.go:TestIntegrationDivineSenseLocatesCelestialsFiendsAndUndead",
+        "internal/handlers/features_outside_fight_integration_test.go:TestIntegrationDivineSenseOutsideAFight"
+      ]
+    },
+    "866": {
+      "title": "Confirm Oath of Devotion at Paladin three",
+      "pr": 2495,
+      "outputs": [
+        "A Paladin takes the Oath of Devotion at level 3, once, and gets its features by level"
+      ],
+      "code": [
+        "internal/rules/srd521/channel_divinity.go:projectChannelSubclass",
+        "internal/rules/srd521/paladin_progression.go:projectPaladinOathChoice"
+      ],
+      "tests": [
+        "internal/rules/srd521/channel_divinity_test.go:TestOathOfDevotionAndLifeDomainOnTheFixtures"
+      ],
+      "integration": [
+        "internal/handlers/paladin_levels_integration_test.go:TestIntegrationPaladinSwearsTheOathAtLevelThree"
+      ]
+    },
+    "867": {
+      "title": "Offer qualified Paladin feats at four eight twelve sixteen",
+      "pr": 2495,
+      "outputs": [
+        "at levels 4, 8, 12 and 16 the Paladin takes an Ability Score Improvement or a qualified feat through the shared feat choice"
+      ],
+      "code": [
+        "internal/rules/srd521/paladin_progression.go:paladinRows"
+      ],
+      "tests": [
+        "internal/rules/srd521/feats_test.go:TestClassFeatGrantsAndEpicBoons"
+      ],
+      "integration": [
+        "internal/handlers/feat_fate_integration_test.go:TestIntegrationClassFeatGrantsAndEpicBoon",
+        "internal/handlers/paladin_levels_integration_test.go:TestIntegrationPaladinEveryLevelAdvances"
+      ]
+    },
+    "868": {
+      "title": "Apply Paladin two attacks on own-turn Attack action",
+      "pr": 2305,
+      "outputs": [
+        "from level 5 the Attack action gives two attacks on your turn; it does not stack with another Extra Attack"
+      ],
+      "code": [
+        "internal/rules/srd521/paladin.go:PaladinAttacks",
+        "internal/rules/srd521/monk.go:CharacterSheet.AttacksPerAction"
+      ],
+      "tests": [
+        "internal/rules/srd521/paladin_test.go:TestPaladinExtraAttackIsATotalThatStartsAtLevelFive",
+        "internal/rules/srd521/multiclass_test.go:TestMulticlassPaladinEntry"
+      ],
+      "integration": [
+        "internal/handlers/paladin_integration_test.go:TestIntegrationPaladinExtraAttackAndRadiantStrikes",
+        "internal/handlers/paladin_integration_test.go:TestIntegrationPaladinBeforeLevelElevenAndBeforeFiveHaveNeitherFeature"
+      ]
+    },
+    "869": {
+      "title": "Apply Faithful Steed preparation and one slot-free cast",
+      "pr": 2495,
+      "outputs": [
+        "from level 5 Find Steed is always prepared, with one slot-free cast per Long Rest"
+      ],
+      "code": [
+        "internal/rules/srd521/find_steed.go:FaithfulSteedAccessReason"
+      ],
+      "tests": [
+        "internal/rules/srd521/find_steed_test.go:TestFaithfulSteedAccess"
+      ],
+      "integration": [
+        "internal/handlers/find_steed_integration_test.go:TestIntegrationFaithfulSteed"
+      ]
+    },
+    "870": {
+      "title": "Apply Aura of Protection with recipient choice and inactivity",
+      "pr": 2576,
+      "outputs": [
+        "from level 6 the Paladin adds max(1, Charisma modifier) to saving throws within a 10-foot aura that is off while Incapacitated",
+        "an ally in the aura adds it in a fight",
+        "several auras never stack; the recipient takes one"
+      ],
+      "code": [
+        "internal/rules/srd521/paladin.go:ApplyAuraOfProtection",
+        "internal/rules/srd521/paladin.go:ChooseAura",
+        "internal/rules/srd521/paladin.go:SelfAuraSource"
+      ],
+      "tests": [
+        "internal/rules/srd521/paladin_test.go:TestAuraOfProtectionGivesTheCharismaModifierAtLeastOne",
+        "internal/rules/srd521/paladin_test.go:TestAuraOfProtectionReachAndInactivity",
+        "internal/rules/srd521/paladin_test.go:TestAuraOfProtectionNeverStacksAndTheRecipientChoosesOne"
+      ],
+      "integration": [
+        "internal/handlers/paladin_integration_test.go:TestIntegrationAuraOfProtectionAddsCharismaToSavesUntilIncapacitated",
+        "internal/handlers/companion_auras_integration_test.go:TestIntegrationPaladinAuraReachesCompanions"
+      ]
+    },
+    "871": {
+      "title": "Resolve Abjure Foes saves restriction and exact endings",
+      "pr": 2589,
+      "outputs": [
+        "Abjure Foes is a Magic action spending one Channel Divinity on up to Charisma-modifier creatures, which save or are Frightened for 1 minute or until damaged",
+        "it presents a carried Holy Symbol or a held weapon",
+        "a Frightened target can do only one of move, action or Bonus Action on its turn"
+      ],
+      "code": [
+        "internal/engine/channel_divinity.go:channelAbjure",
+        "internal/rules/srd521/channel_effects.go:ChannelTargetCount",
+        "internal/rules/srd521/channel_effects.go:PresentsSymbol",
+        "internal/game/channel_scene.go:presentsSymbol"
+      ],
+      "tests": [
+        "internal/rules/srd521/channel_divinity_test.go:TestChannelEntryClassAndDice",
+        "internal/rules/srd521/divine_sense_test.go:TestChannelEntriesWithoutAUse"
+      ],
+      "integration": [
+        "internal/handlers/channel_divinity_integration_test.go:TestIntegrationAbjureFoesFrightensUntilDamageAndLimitsTheTurn",
+        "internal/handlers/channel_divinity_integration_test.go:TestIntegrationChannelDivinityPresentsASymbol"
+      ]
+    },
+    "872": {
+      "title": "Apply Aura of Courage Frightened immunity and suppression",
+      "pr": 2576,
+      "outputs": [
+        "from level 10 the Paladin in its own active aura is immune to Frightened, and so is an ally in the aura in a fight",
+        "an existing instance is suppressed, not deleted"
+      ],
+      "code": [
+        "internal/rules/srd521/paladin.go:CourageImmune",
+        "internal/rules/srd521/paladin.go:SuppressFrightened"
+      ],
+      "tests": [
+        "internal/rules/srd521/paladin_wave2_test.go:TestAuraOfCourageNeedsAnActiveLevelTenAuraThatReaches",
+        "internal/rules/srd521/paladin_wave2_test.go:TestFrightenedIsSuppressedInTheAuraNotDeleted"
+      ],
+      "integration": [
+        "internal/handlers/paladin_wave2_integration_test.go:TestIntegrationAuraOfCourageSuppressesFrightened",
+        "internal/handlers/paladin_wave2_integration_test.go:TestIntegrationAuraOfCourageRefusesNewFrightened",
+        "internal/handlers/companion_auras_integration_test.go:TestIntegrationPaladinAuraReachesCompanions"
+      ]
+    },
+    "873": {
+      "title": "Apply Radiant Strikes to Melee weapon and Unarmed hits",
+      "pr": 2310,
+      "outputs": [
+        "from level 11 every hit with a melee weapon or Unarmed Strike adds 1d8 Radiant; misses add nothing"
+      ],
+      "code": [
+        "internal/rules/srd521/paladin.go:RadiantStrikesApplies",
+        "internal/rules/srd521/paladin.go:ApplyRadiantStrikes"
+      ],
+      "tests": [
+        "internal/rules/srd521/paladin_test.go:TestRadiantStrikesAddsOneD8ToEveryEligibleHit",
+        "internal/rules/srd521/paladin_test.go:TestRadiantStrikesRefusesWhatIsNotAnEligibleHit"
+      ],
+      "integration": [
+        "internal/handlers/weapon_attack_integration_test.go:TestIntegrationPaladinRadiantStrikesWithAWeapon",
+        "internal/handlers/paladin_integration_test.go:TestIntegrationPaladinExtraAttackAndRadiantStrikes"
+      ]
+    },
+    "874": {
+      "title": "Resolve Restoring Touch six named conditions through shared endings",
+      "pr": 2589,
+      "outputs": [
+        "from level 14 Lay On Hands can also end Blinded, Charmed, Deafened, Frightened, Paralyzed or Stunned at 5 pool points each, none of which heal",
+        "the preview offers each instance by its condition and its creature"
+      ],
+      "code": [
+        "internal/rules/srd521/paladin.go:ParseLayOnHandsRestoring",
+        "internal/rules/srd521/paladin.go:ResolveLayOnHandsPlan",
+        "internal/game/lay_on_hands.go:layOnHandsChoices"
+      ],
+      "tests": [
+        "internal/rules/srd521/paladin_wave2_test.go:TestRestoringTouchEndsTwoConditionsInOneReceipt",
+        "internal/rules/srd521/paladin_wave2_test.go:TestRestoringTouchRefusals",
+        "internal/game/gathering_test.go:TestLayOnHandsChoices"
+      ],
+      "integration": [
+        "internal/handlers/paladin_wave2_integration_test.go:TestIntegrationRestoringTouchEndsNamedConditionsInOneReceipt",
+        "internal/handlers/paladin_wave2_integration_test.go:TestIntegrationRestoringTouchNeedsPaladinLevelFourteen",
+        "internal/handlers/features_outside_fight_integration_test.go:TestIntegrationLayOnHandsOutsideAFight"
+      ]
+    },
+    "875": {
+      "title": "Replace Aura of Protection radius at Paladin eighteen",
+      "pr": 2576,
+      "outputs": [
+        "at level 18 the Aura of Protection grows from 10 to 30 feet; it is the same aura"
+      ],
+      "code": [
+        "internal/rules/srd521/paladin.go:AuraRadius"
+      ],
+      "tests": [
+        "internal/rules/srd521/paladin_wave2_test.go:TestAuraRadiusReplacesTheProtectionRadiusAtLevelEighteen"
+      ],
+      "integration": [
+        "internal/handlers/companion_auras_integration_test.go:TestIntegrationPaladinAuraReachesCompanions"
+      ]
+    },
+    "876": {
+      "title": "Offer Paladin nineteen Epic Boon or another qualified feat",
+      "pr": 2495,
+      "outputs": [
+        "at level 19 the Paladin takes an Epic Boon or another qualified feat"
+      ],
+      "code": [
+        "internal/rules/srd521/paladin_progression.go:paladinRows"
+      ],
+      "tests": [
+        "internal/rules/srd521/feats_test.go:TestClassFeatGrantsAndEpicBoons"
+      ],
+      "integration": [
+        "internal/handlers/feat_fate_integration_test.go:TestIntegrationClassFeatGrantsAndEpicBoon",
+        "internal/handlers/paladin_levels_integration_test.go:TestIntegrationPaladinEveryLevelAdvances"
+      ]
+    },
+    "877": {
+      "title": "Apply exact five Devotion always-prepared spell rows",
+      "pr": 2495,
+      "outputs": [
+        "Oath of Devotion always prepares two spells at levels 3, 5, 9, 13 and 17, ten in all, outside the prepared count and cast with Charisma"
+      ],
+      "code": [
+        "internal/rules/srd521/paladin_progression.go:DevotionSpells",
+        "internal/rules/srd521/paladin_progression.go:paladinAlwaysPrepared"
+      ],
+      "tests": [
+        "internal/rules/srd521/paladin_progression_test.go:TestDevotionSpellsAreAlwaysPreparedByLevel"
+      ],
+      "integration": [
+        "internal/handlers/paladin_levels_integration_test.go:TestIntegrationDevotionSpellsAreCastWithoutPreparation"
+      ]
+    },
+    "878": {
+      "title": "Confirm Sacred Weapon imbue attack bonus damage choice and light",
+      "pr": 2589,
+      "outputs": [
+        "Sacred Weapon spends one Channel Divinity with no action to add max(1, Charisma modifier) to attacks with one held melee weapon for 10 minutes",
+        "each hit deals the weapon's type or Radiant",
+        "the held weapon sheds Bright Light for 20 feet and Dim Light for 20 more",
+        "it ends at will with no action, when another weapon is imbued or when the weapon is no longer carried"
+      ],
+      "code": [
+        "internal/rules/srd521/sacred_weapon.go:SacredWeaponAttackBonus",
+        "internal/rules/srd521/sacred_weapon.go:SacredWeaponImbuable",
+        "internal/engine/channel_divinity.go:channelSacredWeapon",
+        "internal/game/channel_scene.go:ReadImbuedWeapon",
+        "internal/engine/divine_sense.go:channelSacredEnd"
+      ],
+      "tests": [
+        "internal/rules/srd521/sacred_weapon_test.go:TestSacredWeaponBonusIsTheCharismaModifierWithAMinimumOfOne",
+        "internal/rules/srd521/sacred_weapon_test.go:TestSacredWeaponAddsAnAttackTermAndNoDamage",
+        "internal/rules/srd521/sacred_weapon_test.go:TestSacredWeaponImbuesOnlyMeleeWeaponsAndEndsOnTime",
+        "internal/rules/srd521/divine_sense_test.go:TestChannelEntriesWithoutAUse"
+      ],
+      "integration": [
+        "internal/handlers/paladin_wave4_integration_test.go:TestIntegrationSacredWeapon",
+        "internal/handlers/paladin_wave4_integration_test.go:TestIntegrationSacredWeaponEnds",
+        "internal/handlers/features_outside_fight_integration_test.go:TestIntegrationSacredWeaponAndHolyNimbusAroundAFight"
+      ]
+    },
+    "879": {
+      "title": "Apply Aura of Devotion Charmed immunity and suppression",
+      "pr": 2576,
+      "outputs": [
+        "from level 7 a Devotion Paladin in its own active aura is immune to Charmed, and so is an ally in the aura in a fight",
+        "an existing instance is suppressed, not deleted"
+      ],
+      "code": [
+        "internal/rules/srd521/paladin.go:DevotionImmune",
+        "internal/rules/srd521/paladin.go:SuppressCharmed"
+      ],
+      "tests": [
+        "internal/rules/srd521/channel_divinity_test.go:TestAuraOfDevotionNeedsTheOathAnActiveLevelSevenAuraThatReaches",
+        "internal/rules/srd521/channel_divinity_test.go:TestCharmedIsSuppressedInTheAuraNotDeleted"
+      ],
+      "integration": [
+        "internal/handlers/channel_divinity_integration_test.go:TestIntegrationAuraOfDevotionSuppressesAndRefusesCharmed",
+        "internal/handlers/companion_auras_integration_test.go:TestIntegrationPaladinAuraReachesCompanions"
+      ]
+    },
+    "880": {
+      "title": "Apply Smite of Protection until next own-turn start",
+      "pr": 2496,
+      "outputs": [
+        "at level 15, casting Divine Smite gives the Paladin and allies in the aura Half Cover until the start of the Paladin's next turn"
+      ],
+      "code": [
+        "internal/combat/spell_buffs.go:Encounter.AddSmiteProtection",
+        "internal/combat/spell_buffs.go:Encounter.CoverOf"
+      ],
+      "tests": [
+        "internal/combat/smite_protection_test.go:TestSmiteProtectionIsHalfCoverUntilTheNextTurn",
+        "internal/combat/smite_protection_test.go:TestSmiteProtectionNeedsAnActiveAura",
+        "internal/combat/smite_protection_test.go:TestSmiteProtectionCoversAlliesInTheAura"
+      ],
+      "integration": [
+        "internal/handlers/paladin_levels_integration_test.go:TestIntegrationPaladinsSmiteAndSmiteOfProtection",
+        "internal/handlers/paladin_levels_integration_test.go:TestIntegrationSmiteOfProtectionCoversAnAlly"
+      ]
+    },
+    "881": {
+      "title": "Confirm Holy Nimbus use restoration and exact endings",
+      "pr": 2589,
+      "outputs": [
+        "at level 20 Holy Nimbus is a Bonus Action lasting 10 minutes, once per Long Rest, ended at will; a level 5 slot restores the use"
+      ],
+      "code": [
+        "internal/rules/srd521/holy_nimbus.go:UseHolyNimbus",
+        "internal/rules/srd521/holy_nimbus.go:HolyNimbusReason",
+        "internal/engine/holy_nimbus.go:resolveHolyNimbus"
+      ],
+      "tests": [
+        "internal/rules/srd521/channel_divinity_test.go:TestHolyNimbusNeedsTheOathAtLevelTwenty",
+        "internal/rules/srd521/channel_divinity_test.go:TestHolyNimbusManifestEndRestore"
+      ],
+      "integration": [
+        "internal/handlers/channel_divinity_integration_test.go:TestIntegrationHolyNimbusBurnsEnemiesThatStartTheirTurnInTheAura",
+        "internal/handlers/channel_divinity_integration_test.go:TestIntegrationHolyNimbusIsInactiveWhileThePaladinIsIncapacitated",
+        "internal/handlers/features_outside_fight_integration_test.go:TestIntegrationSacredWeaponAndHolyNimbusAroundAFight"
+      ]
+    },
+    "882": {
+      "title": "Apply Holy Ward only to Fiend or Undead forced saves",
+      "pr": 2353,
+      "outputs": [
+        "while Holy Nimbus is active the Paladin has Advantage on saves forced by Fiends and Undead"
+      ],
+      "code": [
+        "internal/rules/srd521/foe_traits.go:HolyWardApplies"
+      ],
+      "tests": [
+        "internal/rules/srd521/foe_traits_test.go:TestHolyWardAppliesToFiendAndUndeadSaves"
+      ],
+      "integration": [
+        "internal/handlers/foe_roster_traits_integration_test.go:TestIntegrationHolyWardAgainstAGhoulsClaw",
+        "internal/handlers/foe_roster_traits_integration_test.go:TestIntegrationHolyWardIgnoresAHumanoidsSave"
+      ]
+    },
+    "883": {
+      "title": "Apply Holy Nimbus enemy turn damage and sunlight",
+      "pr": 2589,
+      "outputs": [
+        "an enemy starting its turn in the active aura takes Charisma modifier plus Proficiency Bonus Radiant damage",
+        "the aura's Bright Light is sunlight on the foes in it and lights the scene for the Paladin"
+      ],
+      "code": [
+        "internal/rules/srd521/holy_nimbus.go:HolyNimbusDamage",
+        "internal/engine/holy_nimbus.go:resolveHolyNimbus",
+        "internal/game/channel_scene.go:NimbusFeet",
+        "internal/game/channel_scene.go:inNimbus"
+      ],
+      "tests": [
+        "internal/rules/srd521/channel_divinity_test.go:TestHolyNimbusManifestEndRestore"
+      ],
+      "integration": [
+        "internal/handlers/channel_divinity_integration_test.go:TestIntegrationHolyNimbusBurnsEnemiesThatStartTheirTurnInTheAura",
+        "internal/handlers/features_outside_fight_integration_test.go:TestIntegrationSacredWeaponAndHolyNimbusAroundAFight"
+      ]
     }
   },
   "shared": [
@@ -6755,6 +7414,35 @@
       "integration": [
         "internal/handlers/monk_advancement_integration_test.go:TestIntegrationMonkAdvancementRows",
         "internal/handlers/class_levels_integration_test.go:TestIntegrationMonkReachesEachLevel"
+      ],
+      "clients": [
+        "frontend/tests/AdvancementReceipt.test.tsx"
+      ]
+    },
+    {
+      "issues": [884, 885, 886, 887, 888, 889, 890, 891, 892, 893, 894, 895, 896, 897, 898, 899, 900, 901, 902, 903, 904],
+      "title": "Apply Paladin class levels 1 to 20, first class and later class",
+      "pr": 2585,
+      "outputs": [
+        "one adjacent Paladin level at a time, once its XP is reached, with every choice the row owes",
+        "Hit Points from a d10 or the fixed 6, plus Constitution",
+        "Lay On Hands pool, Channel Divinity uses, spell slots, prepared count and features of the saved row; what was spent stays spent",
+        "XP and Proficiency Bonus follow the total level of a multiclass character"
+      ],
+      "code": [
+        "internal/rules/srd521/paladin_progression.go:paladinRows",
+        "internal/rules/srd521/advancement.go:Advance"
+      ],
+      "tests": [
+        "internal/rules/srd521/paladin_test.go:TestPaladinFixtureAdvancesWithTheSharedD10Transition",
+        "internal/rules/srd521/paladin_test.go:TestPaladinFixtureProjectsEveryLevel",
+        "internal/rules/srd521/paladin_progression_test.go:TestPaladinTableSlotsAndPreparedCounts",
+        "internal/rules/srd521/multiclass_test.go:TestMulticlassPaladinEntry"
+      ],
+      "integration": [
+        "internal/handlers/paladin_levels_integration_test.go:TestIntegrationPaladinEveryLevelAdvances",
+        "internal/handlers/class_levels_integration_test.go:TestIntegrationPaladinReachesEachLevel",
+        "internal/handlers/advancement_integration_test.go:TestIntegrationMulticlassEntry"
       ],
       "clients": [
         "frontend/tests/AdvancementReceipt.test.tsx"
@@ -7896,6 +8584,14 @@
       "inputs": [58, 61, 64, 65, 67, 147, 384, 385, 386, 387, 388, 389, 390, 391, 392, 393, 394, 395, 396, 397, 398, 399, 400, 401, 427, 428, 429, 430, 487, 488, 504, 727, 777, 778, 779, 780, 781, 782, 783, 784, 785, 786, 787, 788, 789, 790, 791, 792, 793, 794, 795, 796, 797, 798, 799, 800, 801, 802, 803, 804, 805, 806, 807, 808, 809, 810, 811, 812, 813, 814, 815, 816, 817, 818, 819, 820, 821, 822, 823, 824, 825, 826, 827, 828, 829, 830, 831, 832, 833, 834, 835, 836, 837, 838, 839, 840, 841, 842],
       "consumers": 98,
       "unblocks": "the gate #337"
+    },
+    {
+      "issue": 846,
+      "tracker": 2156,
+      "title": "Qualify fifty-four Paladin feature and level applications",
+      "inputs": [851, 852, 853, 854, 855, 856, 857, 858, 859, 860, 861, 862, 863, 864, 865, 866, 867, 868, 869, 870, 871, 872, 873, 874, 875, 876, 877, 878, 879, 880, 881, 882, 883, 884, 885, 886, 887, 888, 889, 890, 891, 892, 893, 894, 895, 896, 897, 898, 899, 900, 901, 902, 903, 904],
+      "consumers": 54,
+      "unblocks": "the gate #845, with #847"
     }
   ],
   "skipped": [

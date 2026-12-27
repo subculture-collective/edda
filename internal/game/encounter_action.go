@@ -1325,6 +1325,17 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 		return result, nil
 	}
+	if _, _, gathers := gathersWithin(intent); gathers && !active {
+		if p.Available {
+			if err := prepareGathered(ctx, database, campaign, pc, intent, result, lock); err != nil {
+				return nil, err
+			}
+		}
+		return result, nil
+	}
+	if reason := fightOnly(intent); reason != "" && !active {
+		return unavailable(reason)
+	}
 	if !active && intent.Kind == combat.EncounterSleight {
 		return unavailable("In a fight only. Outside one, tell the storyteller what you try, and it asks for the check.")
 	}
@@ -1468,16 +1479,10 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			return result, nil
 		}
 	case combat.EncounterChannelDivinity:
-		if srd521.ChannelEntryBase(intent.EntryID) == srd521.ChannelSacredWeapon {
-			if err := prepareSacredWeapon(ctx, database, campaign, pc, intent, encounter, p, lock); err != nil {
-				return nil, err
-			}
-			if !p.Available {
-				return result, nil
-			}
-			break
+		if err := prepareChannel(ctx, database, campaign, pc, intent, encounter, result, lock); err != nil {
+			return nil, err
 		}
-		if prepareChannelDivinity(pc, intent, encounter, p); !p.Available {
+		if !p.Available {
 			return result, nil
 		}
 	case combat.EncounterHolyNimbus:

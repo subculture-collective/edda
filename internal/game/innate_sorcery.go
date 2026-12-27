@@ -54,6 +54,6 @@ func prepareInnateSorcery(pc domain.PlayerCharacter, intent ActionIntent, encoun
 	}
 	p.Options = []string{
 		fmt.Sprintf("Innate Sorcery: with a Bonus Action, spend 1 of %d uses (%d of %d remain) and unleash your arcane power for 1 minute, until campaign second %d.", current, current, maximum, now+srd521.InnateSorcerySeconds),
-		"It needs no concentration. The Sorcerer spell save DC bonus and Advantage on Sorcerer spell attacks it gives apply to a casting, which is not playable yet. A Long Rest regains both uses.",
+		"It needs no concentration. While it lasts, the save DC of your Sorcerer spells is 1 higher and you have Advantage on their attack rolls. A Long Rest regains both uses.",
 	}
 }

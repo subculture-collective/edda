@@ -37,7 +37,6 @@ func TestIntegrationInnateSorceryActivation(t *testing.T) {
 	if got := f.resources(f.sheet()); got["innate-sorcery"] != "2/2" || got["sorcery-points"] != "3/3" {
 		t.Fatalf("sheet: %v", got)
 	}
-	f.refused(innate, "No supported encounter")
 	f.act(combat.EncounterStart, "", f.target, 18, 1)
 
 	// Preview rolls and writes nothing, and names the cost and the minute.
@@ -213,7 +212,6 @@ func TestIntegrationDragonWingsManifestDismissAndRestore(t *testing.T) {
 	if got := f.resources(f.sheet()); got["dragon-wings"] != "1/1" {
 		t.Fatalf("sheet: %v", got)
 	}
-	f.refused(wings, "No supported encounter")
 	f.act(combat.EncounterStart, "", f.target, 18, 1)
 	before := f.encounter()
 	if before.Budget.Movement != 30 {

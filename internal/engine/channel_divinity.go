@@ -60,11 +60,14 @@ func resolveChannelDivinity(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID
 		return nil, "", ErrActionRefresh
 	}
 	entry := request.Intent.EntryID
+	free := srd521.ChannelFree(entry)
 	r := &srd521.ChannelReceipt{RulesVersion: "srd-5.2.1", Kind: srd521.ChannelReceiptKind, Effect: srd521.ChannelEntryBase(entry), UsesBefore: srd521.ChannelDivinityLeft(sheet), SourceIDs: prepared.Preview.SourceIDs, Results: []srd521.ChannelResult{}}
-	if err := srd521.SpendChannelDivinity(&envelope.Build, sheet); err != nil {
-		return nil, "", ErrActionRefresh
+	if r.UsesAfter = r.UsesBefore; !free {
+		if err := srd521.SpendChannelDivinity(&envelope.Build, sheet); err != nil {
+			return nil, "", ErrActionRefresh
+		}
+		r.UsesAfter--
 	}
-	r.UsesAfter = r.UsesBefore - 1
 	selected, ok := game.ChannelSelection(prepared, request.TargetID, request.TargetIDs)
 	if !ok {
 		return nil, "", ErrActionRefresh
@@ -77,57 +80,39 @@ func resolveChannelDivinity(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID
 		if len(selected) != 0 {
 			return nil, "", ErrActionRefresh
 		}
-		narrative, err = channelSense(ctx, tx, campaignID, encounter, r)
+		if !free {
+			srd521.OpenDivineSense(&envelope.Build, prepared.Clock)
+		}
+		narrative, err = channelSense(ctx, tx, campaignID, pc.ID, prepared, encounter, entry, r)
 	case srd521.ChannelAbjureFoes:
 		narrative, err = channelAbjure(ctx, tx, campaignID, pc, sheet, encounter, selected, request, r, dice)
 	case srd521.ChannelDivineSpark:
-		narrative, err = channelSpark(ctx, tx, campaignID, pc, sheet, encounter, selected, entry, request, r, dice)
+		narrative, err = channelSpark(ctx, tx, campaignID, pc, sheet, prepared, encounter, selected, entry, request, r, dice)
 	case srd521.ChannelTurnUndead:
 		narrative, err = channelTurnUndead(ctx, tx, campaignID, pc, sheet, encounter, selected, request, r, dice)
 	case srd521.ChannelSacredWeapon:
+		if free {
+			narrative, err = channelSacredEnd(ctx, tx, campaignID, pc.ID, prepared.Clock, r)
+			break
+		}
 		narrative, err = channelSacredWeapon(ctx, tx, campaignID, pc, sheet, selected, entry, prepared.Clock, r)
 	case srd521.ChannelPreserve:
-		narrative, pcHP, err = channelPreserve(ctx, tx, campaignID, pc, sheet, encounter, selected, entry, r)
+		narrative, pcHP, err = channelPreserve(ctx, tx, campaignID, pc, sheet, prepared, encounter, selected, entry, r, dice)
 	default:
 		return nil, "", ErrActionRefresh
 	}
 	if err != nil {
 		return nil, "", err
 	}
-	if _, err := tx.Exec(ctx, `UPDATE player_characters SET hp=$1,stats=jsonb_set(stats,'{srd521,features,channel_divinity_spent}',to_jsonb($2::int)),updated_at=clock_timestamp() WHERE id=$3 AND campaign_id=$4`, pcHP, envelope.Build.Features.ChannelDivinitySpent, db.ToPgUUID(pc.ID), db.ToPgUUID(campaignID)); err != nil {
+	changed, err := json.Marshal(map[string]any{"channel_divinity_spent": envelope.Build.Features.ChannelDivinitySpent, "divine_sense_until": envelope.Build.Features.DivineSenseUntil})
+	if err != nil {
+		return nil, "", err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE player_characters SET hp=$1,stats=jsonb_set(stats,'{srd521,features}',jsonb_strip_nulls((stats->'srd521'->'features')||$2::jsonb)),updated_at=clock_timestamp() WHERE id=$3 AND campaign_id=$4`, pcHP, changed, db.ToPgUUID(pc.ID), db.ToPgUUID(campaignID)); err != nil {
 		return nil, "", err
 	}
 	encounter.SetHP(pc.ID, pcHP)
 	return r, narrative, nil
-}
-
-// channelSense lists each Celestial, Fiend and Undead the encounter rules
-// within 60 feet and not behind Total Cover, with its type and distance.
-func channelSense(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, r *srd521.ChannelReceipt) (string, error) {
-	var names []string
-	for _, a := range encounter.Actors {
-		if a.Player || a.HP <= 0 {
-			continue
-		}
-		creatureType, err := game.MagicCreatureType(ctx, tx, campaignID, a.ID, game.ChannelCreatureType(encounter, a.ID))
-		if err != nil {
-			return "", err
-		}
-		if !srd521.IsDivineSenseType(creatureType) {
-			continue
-		}
-		distance, reason := game.ChannelReach(encounter, a.ID, srd521.DivineSenseFeet, false)
-		if reason != "" || encounter.SpaceOf(a.ID).Cover == "total" {
-			continue
-		}
-		r.Results = append(r.Results, srd521.ChannelResult{TargetID: a.ID.String(), Target: a.Name, Type: creatureType, DistanceFeet: &distance, Outcome: fmt.Sprintf("is a %s %d feet away", creatureType, distance)})
-		names = append(names, fmt.Sprintf("%s (%s, %d feet)", a.Name, creatureType, distance))
-	}
-	r.Note = srd521.DivineSenseNote
-	if len(names) == 0 {
-		return "Divine Sense with a Bonus Action: no Celestial, Fiend or Undead is within 60 feet. " + srd521.DivineSenseNote, nil
-	}
-	return fmt.Sprintf("Divine Sense with a Bonus Action: you sense %s. %s", strings.Join(names, "; "), srd521.DivineSenseNote), nil
 }
 
 // channelFear makes one creature save and, on a failure, gives it the
@@ -283,7 +268,7 @@ func channelTurnUndead(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 
 // channelSpark plays Divine Spark on the one creature chosen: healing an ally
 // or a Constitution save for Necrotic or Radiant damage on a foe.
-func channelSpark(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, encounter *combat.Encounter, ids []uuid.UUID, entry string, request PreparedAction, r *srd521.ChannelReceipt, dice srd521.Dice) (string, error) {
+func channelSpark(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, prepared *game.StoredAction, encounter *combat.Encounter, ids []uuid.UUID, entry string, request PreparedAction, r *srd521.ChannelReceipt, dice srd521.Dice) (string, error) {
 	mode, ok := srd521.SparkMode(entry)
 	if !ok || len(ids) != 1 {
 		return "", ErrActionRefresh
@@ -306,25 +291,14 @@ func channelSpark(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 	r.Mode, r.Dice, r.Total = mode, rolls, total
 	id := ids[0]
 	a := encounterActor(encounter, id)
-	if a == nil || a.Player || a.HP <= 0 {
+	if a == nil || a.Player || a.HP <= 0 && !encounter.CanHeal(*a) {
 		return "", ErrActionRefresh
 	}
 	result := srd521.ChannelResult{TargetID: id.String(), Target: a.Name}
 	if mode == srd521.SparkHeal {
-		if !a.Ally {
-			return "", ErrActionRefresh
-		}
 		result.Healing = total
-		result.Outcome = regainsNow(encounter, id, total)
-		if hp := min(a.MaxHP, a.HP+total); !encounter.HealingBlocked(id) && hp != a.HP {
-			tag, err := tx.Exec(ctx, `UPDATE npcs SET hp=$1,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 AND alive`, hp, id, db.ToPgUUID(campaignID))
-			if err == nil && tag.RowsAffected() != 1 {
-				err = ErrActionRefresh
-			}
-			if err != nil {
-				return "", err
-			}
-			encounter.SetHP(id, hp)
+		if result.Outcome, err = mendAlly(ctx, tx, campaignID, prepared, encounter, id, total, dice); err != nil {
+			return "", err
 		}
 		r.Results = append(r.Results, result)
 		return fmt.Sprintf("Divine Spark with a Magic action: %dd8 %+d, %s %s.", len(rolls), sheet.Abilities["wisdom"].Modifier.Value, a.Name, result.Outcome), nil
@@ -362,7 +336,7 @@ func regainsNow(encounter *combat.Encounter, id uuid.UUID, amount int) string {
 
 // channelPreserve shares the Preserve Life pool among the Bloodied creatures
 // the entry names. It returns the Cleric's Hit Points after its own share.
-func channelPreserve(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, encounter *combat.Encounter, ids []uuid.UUID, entry string, r *srd521.ChannelReceipt) (string, int, error) {
+func channelPreserve(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, prepared *game.StoredAction, encounter *combat.Encounter, ids []uuid.UUID, entry string, r *srd521.ChannelReceipt, dice srd521.Dice) (string, int, error) {
 	allocations, err := srd521.ParsePreserveEntry(entry)
 	if err != nil || !srd521.ChannelPreserveWithin(srd521.ClericLevel(sheet), allocations) || len(ids) != 0 {
 		return "", 0, ErrActionRefresh
@@ -375,7 +349,7 @@ func channelPreserve(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc do
 			return "", 0, ErrActionRefresh
 		}
 		// Every named creature was offered by the preview as Bloodied and in reach.
-		if !slices.Contains(pcOffers(encounter, pc, sheet), id) {
+		if !offersShare(prepared, id) {
 			return "", 0, ErrActionRefresh
 		}
 		result := srd521.ChannelResult{TargetID: id.String(), Healing: share.Amount}
@@ -392,7 +366,7 @@ func channelPreserve(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc do
 			result.Outcome = regainsNow(encounter, id, share.Amount)
 		} else {
 			a := encounterActor(encounter, id)
-			if a == nil || !a.Ally || a.HP <= 0 {
+			if a == nil {
 				return "", 0, ErrActionRefresh
 			}
 			result.Target = a.Name
@@ -400,19 +374,8 @@ func channelPreserve(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc do
 			if err != nil {
 				return "", 0, ErrActionRefresh
 			}
-			if encounter.HealingBlocked(id) {
-				healed = 0
-			}
-			result.Outcome = regainsNow(encounter, id, share.Amount)
-			if healed > 0 {
-				tag, err := tx.Exec(ctx, `UPDATE npcs SET hp=$1,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 AND alive`, a.HP+healed, id, db.ToPgUUID(campaignID))
-				if err == nil && tag.RowsAffected() != 1 {
-					err = ErrActionRefresh
-				}
-				if err != nil {
-					return "", 0, err
-				}
-				encounter.SetHP(id, a.HP+healed)
+			if result.Outcome, err = mendAlly(ctx, tx, campaignID, prepared, encounter, id, healed, dice); err != nil {
+				return "", 0, err
 			}
 		}
 		r.Results = append(r.Results, result)
@@ -423,25 +386,6 @@ func channelPreserve(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc do
 		r.Total += share.Amount
 	}
 	return fmt.Sprintf("Preserve Life with a Magic action: %s.", strings.Join(lines, "; ")), pcHP, nil
-}
-
-// pcOffers are the creatures Preserve Life offers: the Cleric itself and each
-// living ally, all Bloodied.
-func pcOffers(encounter *combat.Encounter, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet) []uuid.UUID {
-	var out []uuid.UUID
-	for _, a := range encounter.Actors {
-		self := a.Player && a.ID == pc.ID
-		hp, maxHP := a.HP, a.MaxHP
-		if self {
-			hp, maxHP = sheet.HP.Value, sheet.MaxHP.Value
-		}
-		if (self || (a.Ally && a.HP > 0)) && srd521.BloodiedAtOrBelowHalf(hp, maxHP) {
-			if _, reason := game.ChannelReach(encounter, a.ID, srd521.PreserveFeet, false); self || reason == "" {
-				out = append(out, a.ID)
-			}
-		}
-	}
-	return out
 }
 
 // turnUndeadTurn ends Turn Undead on every creature whose Cleric is
@@ -479,7 +423,7 @@ func channelSacredWeapon(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	if item == nil {
 		return "", ErrActionRefresh
 	}
-	if _, err := tx.Exec(ctx, `UPDATE items SET properties=properties-$3,updated_at=clock_timestamp() WHERE campaign_id=$1 AND properties#>>'{`+srd521.SacredWeaponKey+`,caster_id}'=$2`, campaignID, pc.ID.String(), srd521.SacredWeaponKey); err != nil {
+	if err := endSacredWeapon(ctx, tx, campaignID, pc.ID); err != nil {
 		return "", err
 	}
 	effect, err := json.Marshal(srd521.SacredWeaponEffect{CastID: item.ID.String(), CasterID: pc.ID.String(), StartedAt: now, ExpiresAt: now + srd521.SacredWeaponSeconds})

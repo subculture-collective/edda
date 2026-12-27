@@ -15,7 +15,8 @@ for each action the class and subclass features give:
 | `label` | What the action does and what it costs |
 
 `game.ClassActions` builds it from the sheet and, for Sacred Weapon, from the
-Melee weapons in the character's hands. An entry with a spell slot is listed only
+Melee weapons in the character's hands. While a Sacred Weapon or a Divine Sense
+lasts, the list also has the entry that ends the one or looks again with the other. An entry with a spell slot is listed only
 for the levels that still have one. The list doesn't say whether an action can be
 taken now: its preview does, with the reason when it can't.
 
@@ -45,6 +46,32 @@ the step is measured from the foe the character faces.
 A confirmation must match the preview it came from. After a change to the shares
 or to an option of the entry, preview again; the web turns Confirm off until
 then.
+
+## Outside a fight
+
+These features work outside a fight exactly as on the character's own turn in one:
+
+| Feature | Whom it reaches |
+|---|---|
+| Second Wind (without Tactical Shift), Wholeness of Body, Innate Sorcery, Dragon Wings, Holy Nimbus | the character |
+| Lay On Hands | the Paladin and companions within 5 feet |
+| Divine Spark (healing), Preserve Life | companions within 30 feet that the Cleric sees |
+| Land's Aid (healing) | the Druid and companions within 60 feet |
+| Divine Sense, ending a Sacred Weapon | nobody is named |
+
+- **Who is near** is the storyteller's answer to "Who is with you", which the
+  preview asks for (`/gm scene company`). It is the same answer that spells use
+  outside a fight. Companions are creatures and the owner's other characters. A
+  character at 0 Hit Points can be healed and wakes.
+- The same uses are spent. No campaign time passes, and the action or Bonus Action
+  is shown as a cost and not counted.
+- What needs a foe is refused with "… works only in a fight.": Rage, Intimidating
+  Presence, Nature's Veil, Nature's Sanctuary, Divine Spark's damage, Turn Undead,
+  Abjure Foes and imbuing a Sacred Weapon.
+
+`StoredAction.Gathering` holds this as a `combat.Encounter` that is never saved, so one
+preparation and one resolution serve both (`internal/combat/gathering.go`,
+`internal/game/gathering.go`, `internal/engine/gathering.go`).
 
 ## Web
 
@@ -137,6 +164,9 @@ preview, like the entries of `class_actions`.
 
 - `internal/game/class_actions_test.go`: how the list follows what is spent,
   running or created.
+- `internal/game/gathering_test.go` and
+  `internal/handlers/features_outside_fight_integration_test.go` (PostgreSQL): each
+  feature outside a fight, and that no fight is saved.
 - `internal/rules/srd521/rest_options_test.go`: the options of each rest.
 - `internal/handlers/class_actions_integration_test.go` (PostgreSQL): every
   action listed for each class has a preview and the target fields above, and the

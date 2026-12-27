@@ -408,7 +408,7 @@ func (b *sceneBuilder) company() (*SceneForm, error) {
 		farthest = 30
 	}
 	form := &SceneForm{company: true, party: len(known) > len(creatures), Needed: !stands, Title: "Who is with you",
-		Help:   "Outside a fight your spells reach only the creatures you name here. Edda keeps no map, so say who is in plain view, how far away they are and what they are. It holds until you leave or a fight starts. A creature with no recorded Hit Points counts as unhurt.",
+		Help:   "Outside a fight your spells and class features reach only the creatures you name here. Edda keeps no map, so say who is in plain view, how far away they are and what they are. It holds until you leave or a fight starts. A creature with no recorded Hit Points counts as unhurt.",
 		Fields: []SceneField{here, touch, {ID: fieldDistance, Label: "How far away the farthest of the others is, in feet", Kind: SceneNumber, Min: touchFeet, Max: companyFeet, Value: []string{strconv.Itoa(farthest)}}}}
 	if len(willing.Options) > 0 {
 		form.Fields = append(form.Fields, willing)

@@ -3,6 +3,7 @@ package game
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
@@ -21,7 +22,7 @@ func LayOnHandsTargetOf(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet,
 		switch {
 		case actor.Player && actor.ID == pc.ID && (id == uuid.Nil || id == pc.ID):
 			return srd521.LayOnHandsTarget{ID: pc.ID.String(), Self: true, HP: sheet.HP.Value, MaxHP: sheet.MaxHP.Value, Conditions: actor.Conditions.Clone(), NoHealing: sheet.NoHealing()}, true
-		case actor.Ally && actor.ID == id && actor.HP > 0:
+		case actor.ID == id && encounter.CanHeal(actor):
 			target := srd521.LayOnHandsTarget{ID: id.String(), HP: actor.HP, MaxHP: actor.MaxHP, Conditions: actor.Conditions.Clone()}
 			if encounter.HealingBlocked(id) {
 				target.NoHealing = "That creature can't regain Hit Points now."
@@ -54,10 +55,84 @@ func layOnHandsPlanFor(b *srd521.Build, sheet *srd521.CharacterSheet, target srd
 	return plan, err
 }
 
-// prepareLayOnHands previews a Paladin's Lay On Hands with a Bonus
-// Action on the player's encounter turn. The only creature to touch is the
-// Paladin itself. It rolls nothing: the entry names the healing points and
-// whether to remove the Poisoned condition for 5 more.
+// touched is a creature within reach of a Lay On Hands.
+type touched struct {
+	name       string
+	conditions srd521.Conditions
+}
+
+// layOnHandsChoices are the other uses of the pool that lead on from the one previewed:
+// each amount of healing, and each condition of a creature within reach that the touch can
+// end, added to the entry or taken out of it.
+func layOnHandsChoices(intent ActionIntent, sheet *srd521.CharacterSheet, near []touched) []srd521.CreationChoice {
+	entry, ok := srd521.ParseLayOnHandsRestoring(intent.EntryID)
+	if !ok {
+		return nil
+	}
+	pool, _ := resourceOf(sheet, srd521.FeatureLayOnHands)
+	var out []srd521.CreationChoice
+	add := func(e srd521.LayOnHandsEntry, label string) {
+		id := e.String()
+		if id != "" && !slices.ContainsFunc(out, func(c srd521.CreationChoice) bool { return c.EntryID == id }) {
+			out = append(out, srd521.CreationChoice{Kind: intent.Kind, EntryID: id, Label: label})
+		}
+	}
+	healing := func(e srd521.LayOnHandsEntry) string {
+		switch {
+		case e.HealMax:
+			return "Heal yourself as much as the pool allows"
+		case e.Healing > 0:
+			return fmt.Sprintf("Heal %d Hit Points", e.Healing)
+		}
+		return "Heal nothing"
+	}
+	ends := srd521.LayOnHandsPlan{Poison: entry.Poison, Ends: entry.EndIDs}.Cost()
+	also := ""
+	if ends > 0 {
+		also = fmt.Sprintf(" and end what you chose (%d points)", ends)
+	}
+	add(entry, healing(entry)+also)
+	with := func(n int, whole bool) {
+		e := entry
+		e.Healing, e.HealMax = n, whole
+		add(e, healing(e)+also)
+	}
+	with(0, true)
+	with(0, false)
+	with(1, false)
+	for n := 5; n <= pool-ends; n += 5 {
+		with(n, false)
+	}
+	poisoned := entry
+	if poisoned.Poison = !entry.Poison; entry.Poison {
+		add(poisoned, "Don't remove Poisoned")
+	} else if slices.ContainsFunc(near, func(c touched) bool { return c.conditions.Has(srd521.ConditionPoisoned) }) {
+		add(poisoned, fmt.Sprintf("Also remove Poisoned (%d points)", srd521.PoisonedRemovalCost))
+	}
+	if !srd521.HasFeature(sheet, srd521.FeatureRestoringTouch) {
+		return out
+	}
+	for _, c := range near {
+		for _, i := range c.conditions.Instances {
+			if !slices.Contains(srd521.RestoringTouchConditions, i.Condition) || i.ID == "" {
+				continue
+			}
+			e, what := entry, capitalized(i.Condition)
+			if at := slices.Index(entry.EndIDs, i.ID); at >= 0 {
+				e.EndIDs = slices.Delete(slices.Clone(entry.EndIDs), at, at+1)
+				add(e, "Don't end "+what+": "+c.name)
+				continue
+			}
+			e.EndIDs = append(slices.Clone(entry.EndIDs), i.ID)
+			add(e, fmt.Sprintf("Also end %s (%d points): %s", what, srd521.RestoringTouchCost, c.name))
+		}
+	}
+	return out
+}
+
+// prepareLayOnHands previews a Paladin's Lay On Hands with a Bonus Action on the
+// player's turn, or outside a fight. It touches the Paladin itself or a companion within
+// reach. It rolls nothing: the entry names the healing points and the conditions to end.
 func prepareLayOnHands(pc domain.PlayerCharacter, intent ActionIntent, encounter *combat.Encounter, p *ActionPreview) {
 	unavailable := func(reason string) { p.Available, p.Reason = false, reason }
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
@@ -84,13 +159,14 @@ func prepareLayOnHands(pc domain.PlayerCharacter, intent ActionIntent, encounter
 	// Paladin itself, then each living ally.
 	ids := []uuid.UUID{pc.ID}
 	for _, a := range encounter.Actors {
-		if a.Ally && a.HP > 0 {
+		if encounter.CanHeal(a) {
 			ids = append(ids, a.ID)
 		}
 	}
 	p.Targets = []ActionTarget{}
 	var plan *srd521.LayOnHandsPlan
 	var self srd521.LayOnHandsTarget
+	var near []touched
 	selfReason := ""
 	for _, id := range ids {
 		target, ok := LayOnHandsTargetOf(pc, sheet, encounter, id)
@@ -102,18 +178,22 @@ func prepareLayOnHands(pc domain.PlayerCharacter, intent ActionIntent, encounter
 		if !target.Self {
 			option.Label = encounterActorName(encounter, id)
 		}
-		touched, err := layOnHandsPlanFor(envelope.Build, sheet, target, intent.EntryID)
+		if d := target.DistanceFeet; target.Self || d != nil && *d <= srd521.LayOnHandsTouchFeet {
+			near = append(near, touched{option.Label, target.Conditions})
+		}
+		use, err := layOnHandsPlanFor(envelope.Build, sheet, target, intent.EntryID)
 		switch {
 		case err != nil:
 			option.UnavailableReason = err.Error()
 		case plan == nil:
-			plan = &touched
+			plan = &use
 		}
 		if target.Self {
 			self, selfReason = target, option.UnavailableReason
 		}
 		p.Targets = append(p.Targets, option)
 	}
+	p.Choices = layOnHandsChoices(intent, sheet, near)
 	if plan == nil {
 		unavailable(selfReason)
 		return
@@ -138,7 +218,7 @@ func prepareLayOnHands(pc domain.PlayerCharacter, intent ActionIntent, encounter
 	if len(plan.Ends) > 0 {
 		p.Options = append(p.Options, fmt.Sprintf("Restoring Touch ends %d chosen condition instance(s) for %d points each; those points heal nothing, and every other instance stays.", len(plan.Ends), srd521.RestoringTouchCost))
 	}
-	p.Options = append(p.Options, fmt.Sprintf("The pool holds %d points (%d per Paladin level). Only a Long Rest restores it. Choose yourself, or an ally ruled within %d feet of you.", maximum, srd521.LayOnHandsPerLevel, srd521.LayOnHandsTouchFeet))
+	p.Options = append(p.Options, fmt.Sprintf("The pool holds %d points (%d per Paladin level). Only a Long Rest restores it. Choose yourself, or a companion within %d feet of you.", maximum, srd521.LayOnHandsPerLevel, srd521.LayOnHandsTouchFeet))
 }
 
 // encounterActorName is an encounter actor's name.

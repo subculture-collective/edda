@@ -299,7 +299,8 @@ and Wholeness of Body.
 
 A Monk of level 3 or more may carry `monk.subclass:
 "warrior-of-the-open-hand"`. From Monk level 6 it has Wholeness of Body:
-`combat-wholeness-of-body` spends the Bonus Action on the Monk's encounter turn,
+`combat-wholeness-of-body` spends the Bonus Action on the Monk's encounter turn (it
+also works [outside a fight](class-actions.md#outside-a-fight)),
 rolls the Martial Arts die and heals the Monk by the roll plus Wisdom, at least
 1, up to its maximum HP. It never targets another creature. Its uses equal the
 Wisdom modifier, at least 1, saved as `monk.wholeness_spent`; only a completed

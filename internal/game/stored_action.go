@@ -101,6 +101,12 @@ type StoredAction struct {
 	// Heroic is the open Heroic Inspiration window a use or decline resolves.
 	Heroic        *srd521.HeroicWindow
 	HeroicWarrior *srd521.HeroicWarriorWindow
+	// Gathering is where a class feature acts outside a fight, and Company who is within its
+	// reach there (gathering.go).
+	Gathering *combat.Encounter `json:"-"`
+	Company   []CohortTarget    `json:"-"`
+	// DivineSense is what the storyteller said that a Paladin's Divine Sense finds.
+	DivineSense *DivineSenseRuling `json:"-"`
 	// Palm is the creature under a Quivering Palm that is in no fight here.
 	Palm *PalmCreature `json:"-"`
 	// FailedSave is the failed declared saving throw a choice settles.

@@ -9,8 +9,8 @@ import (
 
 // The Channel Divinity effects a Cleric and Paladin play (SRD 5.2.1
 // PDF pp. 37, 40 and 55; adapted, see Attribution). Each spends one use of the
-// class's pool. The Holy Symbol each presents is not tracked for the isolated
-// class fixtures: the fixture holds one.
+// class's pool. The Holy Symbol that most of them present has to be carried
+// (PresentsSymbol).
 const (
 	// ChannelReceiptKind labels the receipt.
 	ChannelReceiptKind = "channel-divinity"
@@ -135,7 +135,7 @@ func IsUndead(creatureType string) bool { return creatureType == DivineSenseType
 
 // BloodiedAtOrBelowHalf reports a creature at half its maximum Hit Points or
 // fewer, which is Bloodied (PDF p. 40).
-func BloodiedAtOrBelowHalf(hp, maxHP int) bool { return maxHP > 0 && hp > 0 && hp*2 <= maxHP }
+func BloodiedAtOrBelowHalf(hp, maxHP int) bool { return maxHP > 0 && hp >= 0 && hp*2 <= maxHP }
 
 // PreserveAllocation is one creature's share of Preserve Life.
 type PreserveAllocation struct {
@@ -198,13 +198,16 @@ func ChannelUnavailableReason(sheet *CharacterSheet, entry string) string {
 		return "Choose a Channel Divinity effect."
 	case level == 0 || !HasFeature(sheet, FeatureChannelDivinity):
 		return "Channel Divinity needs a " + strings.ToUpper(class[:1]) + class[1:] + "."
-	case ChannelDivinityLeft(sheet) < 1:
+	case ChannelDivinityLeft(sheet) < 1 && !ChannelFree(entry):
 		return "You have no Channel Divinity use left. A Short Rest regains one and a Long Rest all of them."
 	}
 	switch ChannelEntryBase(entry) {
 	case ChannelDivineSense:
-		if level < DivineSenseLevel {
+		switch {
+		case level < DivineSenseLevel:
 			return fmt.Sprintf("Divine Sense needs Paladin level %d.", DivineSenseLevel)
+		case entry != ChannelDivineSense && entry != DivineSenseLook:
+			return "Choose divine-sense or divine-sense:look."
 		}
 	case ChannelSacredWeapon:
 		if !HasFeature(sheet, FeatureSacredWeapon) {
@@ -237,7 +240,20 @@ func ChannelUnavailableReason(sheet *CharacterSheet, entry string) string {
 
 // ChannelBonusAction says what an effect costs: a Bonus Action for Divine
 // Sense, otherwise a Magic action.
-func ChannelBonusAction(entry string) bool { return ChannelEntryBase(entry) == ChannelDivineSense }
+func ChannelBonusAction(entry string) bool { return entry == ChannelDivineSense }
 
-// DivineSenseNote says what Divine Sense does not track.
-const DivineSenseNote = "Divine Sense reports each Celestial, Fiend or Undead ruled within 60 feet and not behind Total Cover, with its type and distance, as of now. Edda records no consecrated or desecrated place, so none is reported, and it does not follow creatures that arrive later."
+// ChannelFree reports the entries that spend neither a use nor an action: looking
+// again with a live Divine Sense, and ending a Sacred Weapon.
+func ChannelFree(entry string) bool { return entry == DivineSenseLook || entry == SacredWeaponEnd }
+
+// PresentsSymbol says whether an effect has the character present its Holy Symbol, and
+// whether a weapon serves instead, as for Abjure Foes.
+func PresentsSymbol(entry string) (symbol, weapon bool) {
+	switch ChannelEntryBase(entry) {
+	case ChannelDivineSpark, ChannelTurnUndead, ChannelPreserve:
+		return true, false
+	case ChannelAbjureFoes:
+		return true, true
+	}
+	return false, false
+}

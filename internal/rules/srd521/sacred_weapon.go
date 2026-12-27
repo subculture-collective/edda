@@ -17,15 +17,16 @@ import (
 // action.
 //
 // Edda records the imbuement on the weapon item, so an item the Paladin no
-// longer holds never carries it. Activating costs no action of its own: it
-// needs the Attack action still to be taken or under way this turn. The light
-// is reported in the receipt and the attack preview; the encounter's light
-// model is not changed. Ending it by choice with no action is not played; it
-// ends on a new activation, when the weapon is unequipped, dropped or let go
-// of (Wild Shape, a condition) and after 10 minutes.
+// longer has never carries it. Activating costs no action of its own: it
+// needs the Attack action still to be taken or under way this turn. It ends by
+// choice, on a new activation, when the weapon is dropped or lost to a Wild
+// Shape and after 10 minutes; a weapon that is only stowed is still carried.
+// It lights the scene while the weapon is in hand.
 const (
 	ChannelSacredWeapon = "sacred-weapon"
 	FeatureSacredWeapon = "sacred-weapon"
+	// SacredWeaponEnd is the entry that ends the imbuement, at no cost.
+	SacredWeaponEnd = ChannelSacredWeapon + ":end"
 	// SacredWeaponKey is the weapon item property that holds the imbuement.
 	SacredWeaponKey = "srd521_sacred_weapon"
 	// SacredWeaponSeconds is its duration: 10 minutes.

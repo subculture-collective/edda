@@ -90,6 +90,9 @@ type FeatureFixture struct {
 	// the campaign second the nimbus ends (holy_nimbus.go).
 	HolyNimbusSpent int  `json:"holy_nimbus_spent,omitempty"`
 	HolyNimbusUntil *int `json:"holy_nimbus_until,omitempty"`
+	// DivineSenseUntil is the campaign second a Paladin's Divine Sense ends
+	// (divine_sense.go).
+	DivineSenseUntil *int `json:"divine_sense_until,omitempty"`
 	// RelentlessUses counts Relentless Rage saving throws since the last
 	// rest; each raises the next DC by 5. PersistentRageUsed says Persistent
 	// Rage regained Rage uses since the last Long Rest.
@@ -449,6 +452,10 @@ func (f *FeatureFixture) clone() FeatureFixture {
 		until := *f.HolyNimbusUntil
 		c.HolyNimbusUntil = &until
 	}
+	if f.DivineSenseUntil != nil {
+		until := *f.DivineSenseUntil
+		c.DivineSenseUntil = &until
+	}
 	if f.InnateSorceryUntil != nil {
 		until := *f.InnateSorceryUntil
 		c.InnateSorceryUntil = &until
@@ -575,6 +582,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		return nil, err
 	}
 	if err := validateHolyNimbus(b.Class, level, f); err != nil {
+		return nil, err
+	}
+	if err := validateDivineSense(b.Class, level, f); err != nil {
 		return nil, err
 	}
 	if err := validateWildShape(b.Class, level, f); err != nil {

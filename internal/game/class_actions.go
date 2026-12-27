@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
-	"git.subcult.tv/subculture-collective/edda/internal/db"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
@@ -22,36 +21,38 @@ type HeldWeapon struct {
 
 // ReadSacredWeapons lists the held Melee weapons that Sacred Weapon can imbue.
 func ReadSacredWeapons(ctx context.Context, database statedb.DBTX, campaign, pc uuid.UUID) ([]HeldWeapon, error) {
-	rows, err := database.Query(ctx, `SELECT id,name,properties FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND item_type='weapon' AND equipped AND quantity>0 ORDER BY name,id`, db.ToPgUUID(campaign), db.ToPgUUID(pc))
+	weapons, err := readHeldWeapons(ctx, database, campaign, pc)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	var held []HeldWeapon
-	for rows.Next() {
-		var item HeldWeapon
-		var properties []byte
-		if err := rows.Scan(&item.ID, &item.Name, &properties); err != nil {
-			return nil, err
-		}
-		if weapon, ok := srd521.HandWeapon(properties); ok && srd521.SacredWeaponImbuable(weapon.ID) {
-			held = append(held, item)
+	for _, item := range weapons {
+		if weapon, ok := srd521.HandWeapon(item.Properties); ok && srd521.SacredWeaponImbuable(weapon.ID) {
+			held = append(held, item.HeldWeapon)
 		}
 	}
-	return held, rows.Err()
+	return held, nil
 }
 
 // ApplyClassActions lists on a sheet the actions the character's class features
 // give.
-func ApplyClassActions(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet) error {
+func ApplyClassActions(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, now int) error {
 	var held []HeldWeapon
+	var imbued *ImbuedWeapon
 	if srd521.HasFeature(sheet, srd521.FeatureSacredWeapon) {
 		var err error
 		if held, err = ReadSacredWeapons(ctx, database, campaign, pc.ID); err != nil {
 			return err
 		}
+		if imbued, err = ReadImbuedWeapon(ctx, database, campaign, pc.ID, now); err != nil {
+			return err
+		}
 	}
 	sheet.ClassActions = ClassActions(sheet, held, len(srd521.FormWearables(pc.Stats)) > 0)
+	if imbued != nil {
+		sheet.ClassActions = append(sheet.ClassActions, srd521.ClassAction{Kind: combat.EncounterChannelDivinity, EntryID: srd521.SacredWeaponEnd,
+			Label: "End the Sacred Weapon on your " + imbued.Name + ", " + srd521.TimeLeft(imbued.Effect.ExpiresAt-now) + " left (no action)"})
+	}
 	return nil
 }
 
@@ -190,7 +191,11 @@ func ClassActions(sheet *srd521.CharacterSheet, held []HeldWeapon, wears bool) [
 
 	// Cleric and Paladin.
 	if has(srd521.FeatureLayOnHands) {
-		for _, touch := range [][2]string{{srd521.LayOnHandsHealMax, "heal yourself as much as the pool allows"}, {"heal-5", "heal 5 Hit Points (yourself or an ally)"}, {"poison", "remove Poisoned (5 points, no healing)"}, {srd521.LayOnHandsHealMax + "+poison", "remove Poisoned, then heal with the rest"}} {
+		restoring := ""
+		if has(srd521.FeatureRestoringTouch) {
+			restoring = ", and end conditions"
+		}
+		for _, touch := range [][2]string{{srd521.LayOnHandsHealMax, "heal yourself as much as the pool allows"}, {"heal-5", "heal 5 Hit Points or another amount, yourself or a companion you touch" + restoring}, {"poison", "remove Poisoned from yourself or a companion you touch (5 points, no healing)"}, {srd521.LayOnHandsHealMax + "+poison", "remove Poisoned, then heal with the rest"}} {
 			add(combat.EncounterLayOnHands, touch[0], "Lay On Hands: "+touch[1]+" (Bonus Action)")
 		}
 	}
@@ -209,7 +214,10 @@ func ClassActions(sheet *srd521.CharacterSheet, held []HeldWeapon, wears bool) [
 			}
 		}
 		if level := srd521.PaladinLevel(sheet); level > 0 {
-			channel(srd521.ChannelDivineSense, "Divine Sense, find Celestials, Fiends and Undead within 60 feet (Bonus Action)")
+			channel(srd521.ChannelDivineSense, "Divine Sense, find Celestials, Fiends and Undead within 60 feet for 10 minutes (Bonus Action)")
+			if srd521.SensesDivinely(sheet) {
+				channel(srd521.DivineSenseLook, "Divine Sense, look again while it lasts (no action)")
+			}
 			for _, weapon := range held {
 				channel(srd521.ChannelSacredWeapon+":"+weapon.ID.String(), "Sacred Weapon, imbue your "+weapon.Name+" as you take the Attack action")
 			}
@@ -257,7 +265,7 @@ func ClassActions(sheet *srd521.CharacterSheet, held []HeldWeapon, wears bool) [
 		}
 	}
 	if has(srd521.FeatureLandsAid) {
-		add(combat.EncounterLandsAid, "", "Land's Aid: chosen creatures within 60 feet save or take Necrotic damage (Magic action; 1 Wild Shape use)")
+		add(combat.EncounterLandsAid, "", "Land's Aid: chosen creatures within 60 feet save or take Necrotic damage, and one regains Hit Points (Magic action; 1 Wild Shape use)")
 	}
 	if has(srd521.FeatureNaturesSanctuary) {
 		add(combat.EncounterSanctuary, "", "Nature's Sanctuary: raise the 15-foot Cube at the ruled point (Magic action; 1 Wild Shape use)")

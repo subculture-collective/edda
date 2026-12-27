@@ -270,6 +270,7 @@ func TestIntegrationDivineSmiteOnARosterFiend(t *testing.T) {
 // save (DC 12) and is Frightened and Incapacitated.
 func TestIntegrationTurnUndeadOnARosterSkeleton(t *testing.T) {
 	f := newResourceTable(t, "cleric", 7, 10)
+	f.holySymbol()
 	f.rosterFoe(srd521.FoeSkeleton)
 	f.spellRuled(f.target)
 	f.act(combat.EncounterStart, "", f.target, 18, 1)

@@ -129,7 +129,8 @@ level 10 and 4d6 from level 14, for both. Damage, healing, the Wild Shape use an
 the encounter records save in one transaction, and the receipt lists no
 creature's Hit Points. Edda keeps no map, so the point and the 10-foot-radius
 Sphere are the creatures the encounter rules within 60 feet; nothing is
-filtered for friends. It is not the Aid spell. The [class actions](class-actions.md)
+filtered for friends. [Outside a fight](class-actions.md#outside-a-fight) it only
+heals. It is not the Aid spell. The [class actions](class-actions.md)
 list it; the preview offers the creatures to harm and, as other forms of the
 action, whom to heal.
 

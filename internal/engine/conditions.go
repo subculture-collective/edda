@@ -88,7 +88,7 @@ func ApplyConditionChange(ctx context.Context, tx pgx.Tx, campaignID, actorID uu
 		if receipt.WildShapeEnded != "" {
 			receipt.SourceIDs = append(receipt.SourceIDs, "srd-5.2.1:character/feature/druid/wild-shape")
 		}
-		ended, err := endDraconicFlight(ctx, tx, campaignID, actorID)
+		ended, err := endWhenIncapacitated(ctx, tx, campaignID, actorID)
 		if err != nil {
 			return nil, err
 		}
@@ -224,7 +224,7 @@ func ApplyConditionInstance(ctx context.Context, tx pgx.Tx, campaignID, creature
 		}
 	}
 	if player && receipt.After.IsIncapacitated() && !before.IsIncapacitated() {
-		if _, err := endDraconicFlight(ctx, tx, campaignID, creatureID); err != nil {
+		if _, err := endWhenIncapacitated(ctx, tx, campaignID, creatureID); err != nil {
 			return nil, err
 		}
 	}
