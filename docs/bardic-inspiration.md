@@ -1,10 +1,8 @@
 # Bardic Inspiration, Font of Inspiration, Superior Inspiration and Cutting Words (#511, #519, #521, #526)
 
 SRD 5.2.1 PDF pp. 31-33 and 35; adapted, see [SRD 5.2.1
-conformance](srd-5.2.1-conformance.md). These run on the isolated Bard of the
-[class feature fixture](class-resources.md). No player can reach that fixture,
-and nothing here adds Bard creation, advancement, spellcasting or production
-eligibility.
+conformance](srd-5.2.1-conformance.md). Every Bard has them at the levels below; see
+[Bard features](bard-features.md) for the rest of the class.
 
 ## Bardic Inspiration (#511)
 
@@ -13,24 +11,40 @@ one use and a Bonus Action. The recipient holds one die, the Bard's current
 Bardic Inspiration die (d6, d8 from level 5, d10 from 10, d12 from 15), for one
 hour. Nothing is rolled.
 
-- **Who is offered.** Another active character of the campaign owner, in the
-  Bard's scene, that holds no live die and whose stats carry a trusted ruling
-  `srd521_inspiration_target`: `profile` `inspiration-target-v1`, `actor_ids`
-  (the Bard), `location_id`, `hidden: false`, `distance_feet` (0 to 60),
-  `can_see` and `can_hear`. At least one sense must be `true`. Every field must be
-  present: an unknown sense fails closed, and the model can write none of it.
+- **Who is offered.** A creature or another character that holds no live die, within
+  60 feet of the Bard, that can see or hear the Bard.
+  - In a fight: the living allies within 60 feet who aren't behind total cover. One who is
+    Unconscious, or both Blinded and Deafened, isn't offered.
+  - Outside one: the creatures and characters that the owner or the storyteller
+    [placed around the Bard](gm-rulings.md#what-a-spell-asks-about-the-scene). The
+    preview asks who is there.
+  - Another of the owner's characters can also carry its own trusted ruling
+    `srd521_inspiration_target`: `profile` `inspiration-target-v1`, `actor_ids`
+    (the Bard), `location_id`, `hidden: false`, `distance_feet` (0 to 60),
+    `can_see` and `can_hear`. At least one sense must be `true`. Every field must be
+    present: an unknown sense fails closed, and the model can write none of it.
 - **Never offered.** The Bard itself, a creature at 61 feet, one that neither
   sees nor hears the Bard, a hidden one, one in another scene, and one that
   already holds a live die. A held die is never overwritten; an expired one is
   replaced.
-- **State.** The recipient's `stats.srd521_bardic_inspiration` holds `die`,
-  `given_by`, `given_at` and `expires_at` (campaign seconds, one hour apart).
+- **State.** `srd521_bardic_inspiration` in the character's stats or the creature's
+  properties holds `die`, `given_by`, `given_at` and `expires_at` (campaign seconds, one hour apart).
   Anything unreadable fails closed.
 - **In an encounter** the Bard needs its own turn, no pending reaction and its
   Bonus Action, which the action spends. Outside one no budget is tracked.
-- **Spending it.** The recipient can add the die to a failed declared saving
-  throw with a known DC, in the [failed save window](failed-save-window.md).
-  Spending it on an ability check or attack roll is not covered.
+- **Spending it.** A character's player adds the die to a failed saving throw with a
+  known DC, in the [failed save window](failed-save-window.md), or to a failed check or
+  a missed attack (`internal/game/roll_choice.go`). It is spent when it is rolled.
+
+### Companions
+
+A creature has no player to decide, so Edda decides for it: it rolls its die for the
+first attack that misses or the first save that fails, when the highest face of the die
+could still turn the roll. A natural 1 on an attack misses whatever is added, so the die
+stays. A foe of the character that holds a die uses it for its saves only.
+
+The turn's account says so (" Wat adds a Bardic Inspiration die to a failed save: 12
+(1d12)."), and the attack receipt shows the die as `inspiration`.
 
 ## Font of Inspiration (#521)
 
@@ -76,7 +90,8 @@ no hearing, language or charm-immunity condition.
   checks keep the DC hidden and the player's attack resolves in one step.
 - Cutting Words against an ability check, or against a roll other than a foe's
   hit in the two-actor encounter.
-- Any TUI command: the TUI character tab lists the features as web client only.
+- Any TUI command: the terminal can't give a die. Its character tab lists the features as
+  web client only.
 
 ## Verification
 

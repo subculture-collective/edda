@@ -82,7 +82,7 @@ Sprite also takes a `tactic` that names one of its
 [special actions](familiar-creature-actions.md).
 
 The campaign owner can also give an existing NPC a roster stat block through the
-[foe initiative ruling](gm-rulings.md#admit-foes-for-initiative). That keeps the
+[foe initiative ruling](gm-rulings.md#add-foes-to-a-fight). That keeps the
 choice in a private table, writes no `srd521_target`, and uses no `tactic`.
 
 ## In the encounter

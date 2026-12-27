@@ -159,6 +159,9 @@ type AttackReceipt struct {
 	// Bane is the d4 a Bane on the attacker subtracts from Total, under the
 	// same rules.
 	Bane *BlessRoll `json:"bane,omitempty"`
+	// Inspiration is the Bardic Inspiration die a creature added to its missed roll,
+	// included in Total.
+	Inspiration *InspirationRoll `json:"inspiration,omitempty"`
 	// Enfeebled is the d8 Ray of Enfeeblement subtracted from the damage roll;
 	// Damage is what remains.
 	Enfeebled *DamagePenalty `json:"enfeebled,omitempty"`
@@ -211,6 +214,8 @@ type IncomingAttack struct {
 	AttackerBless string
 	// AttackerBane names the live Bane cast on the attacking creature.
 	AttackerBane string
+	// Held is the attacking creature's Bardic Inspiration die, or nil.
+	Held *HeldDie `json:"-"`
 	// MagicWeapon is the attacking weapon's bonus from a live Magic Weapon
 	// spell, or its own when MagicItem names the magic item's family.
 	MagicWeapon int
@@ -353,6 +358,15 @@ func resolveAttackRollN(version, weapon string, modifier Value, damageModifier, 
 	}
 	r.Total = r.Die + r.Modifier.Value + r.Bless.Bonus() - r.Bane.Bonus()
 	naturalCritical := naturalCritical(r.Die, target.championCriticalMinimum)
+	if r.Die != 1 && !naturalCritical && !target.WindWall {
+		if r.Inspiration, err = target.Held.turn(r.Total, armorClass, dice); err != nil {
+			return nil, err
+		}
+		if r.Inspiration != nil {
+			r.Total += r.Inspiration.Die
+			r.SourceIDs = append(r.SourceIDs, bardicInspirationSource)
+		}
+	}
 	if r.Die >= 18 && r.Die < 20 && naturalCritical {
 		r.SourceIDs = append(r.SourceIDs, championCriticalSource(target.championCriticalMinimum))
 		if damageDie == 0 {
@@ -418,6 +432,9 @@ func targetSources(r *AttackReceipt, monster string) []string {
 	if r.Bane != nil {
 		sources = append(sources, BaneSource)
 	}
+	if r.Inspiration != nil {
+		sources = append(sources, bardicInspirationSource)
+	}
 	if r.Luck != nil {
 		sources = append(sources, HalflingSource)
 	}
@@ -436,6 +453,9 @@ func (r *AttackReceipt) RollNote() string {
 	}
 	if r.Bane != nil {
 		note = strings.TrimSpace(fmt.Sprintf("%s Bane subtracted %d (1d4).", note, r.Bane.Die))
+	}
+	if r.Inspiration != nil {
+		note = strings.TrimSpace(fmt.Sprintf("%s Bardic Inspiration added %d (1d%d).", note, r.Inspiration.Die, r.Inspiration.Sides))
 	}
 	if r.WindWall {
 		note = strings.TrimSpace(note + " The Wind Wall throws it upward, so it misses.")

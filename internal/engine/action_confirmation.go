@@ -61,6 +61,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	// The damage below records each creature it reduces to 0 Hit Points, for
 	// Dark One's Blessing.
 	ctx, kills := withKillTracking(ctx)
+	ctx, inspired := withInspirationNotes(ctx)
 	identity, err := json.Marshal(request)
 	if err != nil {
 		return nil, err
@@ -545,8 +546,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				a.InitiativeRoll.SourceIDs = append(a.InitiativeRoll.SourceIDs, item.SourceID)
 			}
 		}
-		// Every admitted creature that joined, not only the chosen one.
-		for _, t := range prepared.Targets {
+		// Every admitted creature that joined, on either side, not only the
+		// chosen one.
+		for _, t := range slices.Concat(prepared.Targets, prepared.Allies) {
 			if t.BanditAdmission != nil && encounterActor(encounter, t.ID) != nil {
 				if err := initializeAdmittedBandit(ctx, tx, campaignID, pc.ID, encounter, &t); err != nil {
 					return nil, err
@@ -2289,6 +2291,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err := endWildCompanionOnLongRest(ctx, tx, campaignID, pc.ID, effect); err != nil {
 			return nil, err
 		}
+		if err := restCompany(ctx, tx, campaignID, pc.ID, effect); err != nil {
+			return nil, err
+		}
 		if effect.Recharge != nil && effect.Recharge.Event == srd521.LongRestCompleted {
 			if ended, err := endContactIncapacitation(ctx, tx, campaignID, pc.ID, nil); err != nil {
 				return nil, err
@@ -3137,6 +3142,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			narrative += " Dark One's Blessing: your character " + tempHPOutcome(blessing.TempHP) + "."
 		}
 	}
+	narrative += *inspired
 	// An Undead Fortitude save the damage of this action called for.
 	if saves := encounter.Fortitudes(); len(saves) > 0 {
 		payload["foe_fortitude"] = saves

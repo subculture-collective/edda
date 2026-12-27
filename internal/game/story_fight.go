@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
-	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
+	"git.subcult.tv/subculture-collective/edda/internal/db"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
@@ -41,7 +41,9 @@ func storyFightBasis(campaign, actor, location, npc uuid.UUID) string {
 // StagedFight is the fight the storyteller put in front of a character. The
 // player starts it on the sheet.
 type StagedFight struct {
-	Foes         []StagedFoe
+	Foes []StagedFoe
+	// Allies fight beside the character.
+	Allies       []StagedFoe
 	DistanceFeet int
 	Light        string
 }
@@ -98,7 +100,8 @@ func (s *StoryService) StageFight(ctx context.Context, campaign, actor uuid.UUID
 	if err != nil {
 		return nil, err
 	}
-	blocks := make([]ruledFoe, len(plan.Foes))
+	creatures := slices.Concat(plan.Foes, plan.Allies)
+	blocks := make([]ruledFoe, len(creatures))
 	var used []uuid.UUID
 	for id, prison := range imprisoned {
 		if srd521.PrisonHides(prison) {
@@ -112,8 +115,9 @@ func (s *StoryService) StageFight(ctx context.Context, campaign, actor uuid.UUID
 	for id := range objects {
 		used = append(used, id)
 	}
-	var xp int64
-	for i, foe := range plan.Foes {
+	// xp is what the foes are worth, beside what the allies are.
+	var xp, beside int64
+	for i, foe := range creatures {
 		if objects[foe.NPCID] {
 			return nil, fmt.Errorf("the creature with the npc_id %s is an object now, by True Polymorph, and can't fight", foe.NPCID)
 		}
@@ -126,7 +130,11 @@ func (s *StoryService) StageFight(ctx context.Context, campaign, actor uuid.UUID
 		if blocks[i], err = readRuledFoe(foe.StatBlock, ""); err != nil {
 			return nil, err
 		}
-		if foe.StatBlock == srd521.FoeMummy && len(plan.Foes) > 1 {
+		if i >= len(plan.Foes) {
+			beside += int64(blocks[i].monster.XP)
+			continue
+		}
+		if foe.StatBlock == srd521.FoeMummy && len(creatures) > 1 {
 			return nil, errors.New("a mummy fights alone; stage it without other creatures")
 		}
 		xp += int64(blocks[i].monster.XP)
@@ -138,6 +146,9 @@ func (s *StoryService) StageFight(ctx context.Context, campaign, actor uuid.UUID
 	if xp > budget.High {
 		return nil, fmt.Errorf("these creatures are worth %d XP, more than the %d XP of a high-difficulty fight for this character alone; stage fewer or weaker ones", xp, budget.High)
 	}
+	if beside > budget.High {
+		return nil, fmt.Errorf("the allies are worth %d XP, more than the %d XP of a high-difficulty fight for this character, and would win it alone; choose fewer or weaker ones", beside, budget.High)
+	}
 
 	if err := s.withdrawFights(ctx, campaign, actor); err != nil {
 		return nil, err
@@ -146,25 +157,33 @@ func (s *StoryService) StageFight(ctx context.Context, campaign, actor uuid.UUID
 	if err := releaseUndead(ctx, s.db, campaign, location); err != nil {
 		return nil, err
 	}
-	foes := make([]map[string]any, len(plan.Foes))
-	for i, foe := range plan.Foes {
-		id, name, err := s.stageCreature(ctx, campaign, location, foe, blocks[i], used)
+	staged := make([]map[string]any, len(creatures))
+	for i, foe := range creatures {
+		ally := i >= len(plan.Foes)
+		id, name, err := s.stageCreature(ctx, campaign, location, foe, blocks[i], ally, used)
 		if err != nil {
 			return nil, err
 		}
 		used = append(used, id)
-		if err := s.admitStaged(ctx, campaign, actor, location, id, name, foe.StatBlock, blocks[i].version, plan); err != nil {
+		if err := s.admitStaged(ctx, campaign, actor, location, id, name, foe.StatBlock, blocks[i].version, ally, plan); err != nil {
 			return nil, err
 		}
-		foes[i] = map[string]any{"npc_id": id.String(), "name": name, "stat_block": foe.StatBlock, "xp": blocks[i].monster.XP}
+		staged[i] = map[string]any{"npc_id": id.String(), "name": name, "stat_block": foe.StatBlock}
+		if !ally {
+			staged[i]["xp"] = blocks[i].monster.XP
+		}
 		if body := blocks[i].foe.Body(); body != nil && len(body.Unplayed()) > 0 {
-			foes[i]["fight_leaves_out"] = body.Unplayed()
+			staged[i]["fight_leaves_out"] = body.Unplayed()
 		}
 	}
-	return map[string]any{
-		"foes": foes, "distance_feet": plan.DistanceFeet, "light": plan.Light,
+	answer := map[string]any{
+		"foes": staged[:len(plan.Foes)], "distance_feet": plan.DistanceFeet, "light": plan.Light,
 		"xp": xp, "difficulty": fightDifficulty(budget, xp),
-	}, nil
+	}
+	if len(plan.Allies) > 0 {
+		answer["allies"] = staged[len(plan.Foes):]
+	}
+	return answer, nil
 }
 
 // encounterBudget is the XP budget of a fight against one character alone.
@@ -194,7 +213,7 @@ func ClearStagedFight(ctx context.Context, database statedb.DBTX, campaign uuid.
 func (s *StoryService) withdrawFights(ctx context.Context, campaign, actor uuid.UUID) error {
 	_, err := s.db.Exec(ctx, `UPDATE srd521_bandit_admissions SET admitted=false,fresh_uninjured=false,revision=gen_random_uuid()
  WHERE campaign_id=$1 AND admitted AND joined_encounter_id IS NULL AND (actor_id=$2 OR starts_with(basis,$3))`,
-		dbutil.ToPgtype(campaign), actor, storyFightPrefix)
+		db.ToPgUUID(campaign), actor, storyFightPrefix)
 	if err != nil {
 		return fmt.Errorf("withdraw the waiting fight: %w", err)
 	}
@@ -223,9 +242,19 @@ func (c stagedCreature) ready(block ruledFoe) string {
 	return ""
 }
 
-// stageCreature finds or makes the creature of one planned foe and gives it Hit
-// Points when it has none.
-func (s *StoryService) stageCreature(ctx context.Context, campaign, location uuid.UUID, foe tools.PlannedFoe, block ruledFoe, used []uuid.UUID) (uuid.UUID, string, error) {
+// What a new creature of a staged fight thinks of the character.
+const (
+	stagedFoeDisposition  = -100
+	stagedAllyDisposition = 50
+)
+
+// stageCreature finds or makes the creature of one planned foe or ally and gives
+// it Hit Points when it has none.
+func (s *StoryService) stageCreature(ctx context.Context, campaign, location uuid.UUID, foe tools.PlannedFoe, block ruledFoe, ally bool, used []uuid.UUID) (uuid.UUID, string, error) {
+	disposition := stagedFoeDisposition
+	if ally {
+		disposition = stagedAllyDisposition
+	}
 	if foe.NPCID != uuid.Nil {
 		found, err := s.creatures(ctx, campaign, location, foe.NPCID, "")
 		if err != nil {
@@ -259,8 +288,8 @@ func (s *StoryService) stageCreature(ctx context.Context, campaign, location uui
 			continue
 		}
 		var id uuid.UUID
-		if err := s.db.QueryRow(ctx, `INSERT INTO npcs(campaign_id,name,description,disposition,location_id,hp) VALUES($1,$2,$3,-100,$4,$5) RETURNING id`,
-			dbutil.ToPgtype(campaign), name, foe.Description, location, block.monster.HP.Average).Scan(&id); err != nil {
+		if err := s.db.QueryRow(ctx, `INSERT INTO npcs(campaign_id,name,description,disposition,location_id,hp) VALUES($1,$2,$3,$6,$4,$5) RETURNING id`,
+			db.ToPgUUID(campaign), name, foe.Description, location, block.monster.HP.Average, disposition).Scan(&id); err != nil {
 			return uuid.Nil, "", fmt.Errorf("create %s: %w", name, err)
 		}
 		return id, name, nil
@@ -276,7 +305,7 @@ func (s *StoryService) creatures(ctx context.Context, campaign, location, id uui
 		byID = id
 	}
 	rows, err := s.db.Query(ctx, `SELECT id,name,COALESCE(location_id=$2,false),alive,hp,properties,stats FROM npcs
- WHERE campaign_id=$1 AND (id=$3 OR $3::uuid IS NULL AND lower(name)=lower($4)) ORDER BY id FOR UPDATE`, dbutil.ToPgtype(campaign), location, byID, name)
+ WHERE campaign_id=$1 AND (id=$3 OR $3::uuid IS NULL AND lower(name)=lower($4)) ORDER BY id FOR UPDATE`, db.ToPgUUID(campaign), location, byID, name)
 	if err != nil {
 		return nil, fmt.Errorf("read creatures: %w", err)
 	}
@@ -289,26 +318,33 @@ func (s *StoryService) creatures(ctx context.Context, campaign, location, id uui
 
 func (s *StoryService) fillHP(ctx context.Context, campaign, id uuid.UUID, block ruledFoe) error {
 	if _, err := s.db.Exec(ctx, `UPDATE npcs SET hp=$1,updated_at=clock_timestamp() WHERE campaign_id=$2 AND id=$3 AND hp IS NULL`,
-		block.monster.HP.Average, dbutil.ToPgtype(campaign), id); err != nil {
+		block.monster.HP.Average, db.ToPgUUID(campaign), id); err != nil {
 		return fmt.Errorf("set Hit Points: %w", err)
 	}
 	return nil
 }
 
+// allyFeet is how far from the character the allies of a staged fight stand.
+const allyFeet = 5
+
 // admitStaged shows the creature to the character and admits it to the next
 // fight.
-func (s *StoryService) admitStaged(ctx context.Context, campaign, actor, location, npc uuid.UUID, name, slug, version string, plan tools.FightPlan) error {
+func (s *StoryService) admitStaged(ctx context.Context, campaign, actor, location, npc uuid.UUID, name, slug, version string, ally bool, plan tools.FightPlan) error {
+	distance := plan.DistanceFeet
+	if ally {
+		distance = allyFeet
+	}
 	basis := storyFightBasis(campaign, actor, location, npc)
 	if _, err := s.db.Exec(ctx, `INSERT INTO srd521_bandit_disclosures(campaign_id,actor_id,location_id,npc_id,basis,name) VALUES($1,$2,$3,$4,$5,$6)
- ON CONFLICT(campaign_id,actor_id,location_id,npc_id,basis) DO UPDATE SET name=EXCLUDED.name`, dbutil.ToPgtype(campaign), actor, location, npc, basis, name); err != nil {
+ ON CONFLICT(campaign_id,actor_id,location_id,npc_id,basis) DO UPDATE SET name=EXCLUDED.name`, db.ToPgUUID(campaign), actor, location, npc, basis, name); err != nil {
 		return fmt.Errorf("show %s: %w", name, err)
 	}
-	if _, err := s.db.Exec(ctx, `INSERT INTO srd521_bandit_admissions(campaign_id,actor_id,location_id,npc_id,revision,basis,bandit_version,admitted,distance_feet,cover,light,fresh_uninjured,stat_block)
- VALUES($1,$2,$3,$4,gen_random_uuid(),$5,$6,true,$7,'none',$8,false,$9)
+	if _, err := s.db.Exec(ctx, `INSERT INTO srd521_bandit_admissions(campaign_id,actor_id,location_id,npc_id,revision,basis,bandit_version,admitted,distance_feet,cover,light,fresh_uninjured,stat_block,ally)
+ VALUES($1,$2,$3,$4,gen_random_uuid(),$5,$6,true,$7,'none',$8,false,$9,$10)
  ON CONFLICT(campaign_id,actor_id,npc_id) DO UPDATE SET location_id=EXCLUDED.location_id,revision=EXCLUDED.revision,basis=EXCLUDED.basis,
   bandit_version=EXCLUDED.bandit_version,admitted=true,distance_feet=EXCLUDED.distance_feet,cover='none',light=EXCLUDED.light,
-  fresh_uninjured=false,stat_block=EXCLUDED.stat_block,joined_encounter_id=NULL`,
-		dbutil.ToPgtype(campaign), actor, location, npc, basis, version, plan.DistanceFeet, plan.Light, slug); err != nil {
+  fresh_uninjured=false,stat_block=EXCLUDED.stat_block,ally=EXCLUDED.ally,joined_encounter_id=NULL`,
+		db.ToPgUUID(campaign), actor, location, npc, basis, version, distance, plan.Light, slug, ally); err != nil {
 		return fmt.Errorf("stage %s: %w", name, err)
 	}
 	return nil
@@ -318,34 +354,38 @@ func (s *StoryService) admitStaged(ctx context.Context, campaign, actor, locatio
 // player has not started, or nil. Leaving the place or the creature's death
 // takes it away.
 func ReadStagedFight(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID) (*StagedFight, error) {
-	rows, err := database.Query(ctx, `SELECT n.id,n.name,a.stat_block,a.bandit_version,a.distance_feet,a.light FROM srd521_bandit_admissions a
+	rows, err := database.Query(ctx, `SELECT n.id,n.name,a.stat_block,a.bandit_version,a.distance_feet,a.light,a.ally FROM srd521_bandit_admissions a
  JOIN npcs n ON n.id=a.npc_id AND n.campaign_id=a.campaign_id AND n.location_id=a.location_id AND n.alive AND n.hp>0
  JOIN player_characters p ON p.id=a.actor_id AND p.campaign_id=a.campaign_id AND p.current_location_id=a.location_id
  WHERE a.campaign_id=$1 AND a.actor_id=$2 AND a.admitted AND a.joined_encounter_id IS NULL AND starts_with(a.basis,$3)
   AND EXISTS(SELECT 1 FROM srd521_bandit_disclosures d WHERE d.campaign_id=a.campaign_id AND d.actor_id=a.actor_id AND d.location_id=a.location_id AND d.npc_id=a.npc_id AND d.basis=a.basis AND d.name=n.name)
- ORDER BY n.name,n.id`, dbutil.ToPgtype(campaign), actor, storyFightPrefix)
+ ORDER BY n.name,n.id`, db.ToPgUUID(campaign), actor, storyFightPrefix)
 	if err != nil {
 		return nil, fmt.Errorf("read the staged fight: %w", err)
 	}
 	defer rows.Close()
-	var fight *StagedFight
+	fight := &StagedFight{}
 	for rows.Next() {
 		var foe StagedFoe
 		var version, light string
 		var distance int
-		if err := rows.Scan(&foe.ID, &foe.Name, &foe.StatBlock, &version, &distance, &light); err != nil {
+		var ally bool
+		if err := rows.Scan(&foe.ID, &foe.Name, &foe.StatBlock, &version, &distance, &light, &ally); err != nil {
 			return nil, fmt.Errorf("read the staged fight: %w", err)
 		}
 		// The sheet doesn't offer a creature whose stat block has changed since.
 		if blockRuled(foe.StatBlock, version) == nil {
 			continue
 		}
-		if fight == nil {
-			fight = &StagedFight{DistanceFeet: distance, Light: light}
+		if ally {
+			fight.Allies = append(fight.Allies, foe)
+			continue
 		}
+		fight.DistanceFeet, fight.Light = distance, light
 		fight.Foes = append(fight.Foes, foe)
 	}
-	if err := rows.Err(); err != nil || fight == nil {
+	// Allies alone are no fight.
+	if err := rows.Err(); err != nil || len(fight.Foes) == 0 {
 		return nil, err
 	}
 	encounter, err := ReadEncounter(ctx, database, campaign)
@@ -366,7 +406,7 @@ func PreviewFightAction(ctx context.Context, database statedb.DBTX, c domain.Cam
 	if err != nil || p.Preview.Available || intent.Kind != combat.EncounterStart || intent.EntryID != "" {
 		return p, err
 	}
-	rows, err := database.Query(ctx, `SELECT id::text FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND item_type='weapon' AND equipped AND quantity>0 ORDER BY name,id`, dbutil.ToPgtype(c.ID), dbutil.ToPgtype(pc.ID))
+	rows, err := database.Query(ctx, `SELECT id::text FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND item_type='weapon' AND equipped AND quantity>0 ORDER BY name,id`, db.ToPgUUID(c.ID), db.ToPgUUID(pc.ID))
 	if err != nil {
 		return nil, err
 	}

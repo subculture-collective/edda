@@ -183,7 +183,7 @@ func registerAllTools(registry *tools.Registry, queries statedb.Querier, embedde
 		story := game.NewStoryService(storyDB)
 		blocks, err := game.StagedFightBlocks()
 		errs = appendErr(errs, err)
-		errs = appendErr(errs, tools.RegisterStageFight(registry, story, blocks, game.MaxAdmittedFoes))
+		errs = appendErr(errs, tools.RegisterStageFight(registry, story, blocks, game.MaxAdmittedFoes, game.MaxAdmittedAllies))
 		errs = appendErr(errs, tools.RegisterAwardExperience(registry, story))
 		errs = appendErr(errs, tools.RegisterGiveCoins(registry, story))
 		errs = appendErr(errs, tools.RegisterStoryGoods(registry, story))

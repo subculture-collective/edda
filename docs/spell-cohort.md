@@ -96,9 +96,10 @@ cast:
   caster can dismiss its own ongoing spell at no action cost, except while
   Incapacitated.
 
-In the two-actor encounter only Sacred Flame (against the other creature),
-Mass Healing Word (self), Cure Wounds (self, or the other creature within 5
-feet of the encounter's current distance), the Circle and first wave spells below and the
+In an encounter only Sacred Flame (against the other creature),
+Mass Healing Word and Mass Cure Wounds (the caster and
+[allies](multi-creature-encounters.md#allies)), Cure Wounds (the caster, or a creature
+within 5 feet of the encounter's current distance), the Circle and first wave spells below and the
 Paladin's Divine Smite (the creature the Paladin just hit) and Divine Favor can
 be cast. Effects cast earlier still apply there. The Ranger's Poison Spray, Hunter's Mark,
 Entangle, Spike Growth, Silence, Conjure Animals, Conjure Woodland Beings and Animal

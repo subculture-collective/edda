@@ -387,6 +387,8 @@ export interface CharacterResponse {
 
 export interface StagedFight {
   foes: { id: string; name: string }[];
+  /** They fight beside the character and join by themselves. */
+  allies?: { id: string; name: string }[];
   distance_feet: number;
   light: 'bright' | 'dim';
 }
@@ -1074,6 +1076,8 @@ export interface ChapterResponse {
 
 export interface AttackReceipt {
   bless?: BlessRoll;
+  /** The Bardic Inspiration die a creature added to its missed roll, included in the total. */
+  inspiration?: { die: number; sides: number };
   luck?: LuckReroll;
  rules_version: string;
  kind: 'martial-attack';

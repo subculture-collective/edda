@@ -71,11 +71,12 @@ interface StagedFightCardProps {
 // The fight the storyteller put in front of the character. The player starts it
 // on the sheet, or writes the story on without it.
 export function StagedFightCard({ fight, disabled, onFight }: StagedFightCardProps) {
+  const names = (creatures: StagedFight['foes']) => creatures.map(creature => creature.name).join(', ');
   return (
     <StoryCard
       name="A fight is at hand"
-      title={`A fight is at hand: ${fight.foes.map(foe => foe.name).join(', ')}`}
-      detail={`${fight.distance_feet} feet away, in ${fight.light} light.`}
+      title={`A fight is at hand: ${names(fight.foes)}`}
+      detail={`${fight.distance_feet} feet away, in ${fight.light} light.${fight.allies?.length ? ` Beside you: ${names(fight.allies)}.` : ''}`}
       hint="Or write something else: talk, run or hide."
       button="Roll Initiative"
       disabled={disabled}

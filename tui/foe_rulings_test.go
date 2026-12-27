@@ -81,7 +81,14 @@ func TestTUIOwnerRulesAFoe(t *testing.T) {
 		t.Fatalf("saved: %v %+v", f.statBlocks, f.saved)
 	}
 	d := f.saved[0]
-	if !d.Valid() || !*d.Admit || d.StatBlock != "skeleton" || d.NPCID != f.npc || *d.Distance != 30 || d.Cover != "half" || d.Light != "dim" || d.FreshUninjured == nil {
+	if !d.Valid() || !*d.Admit || d.Ally || d.StatBlock != "skeleton" || d.NPCID != f.npc || *d.Distance != 30 || d.Cover != "half" || d.Light != "dim" || d.FreshUninjured == nil {
 		t.Fatalf("admission: %+v", d)
+	}
+
+	u.send("/gm foes skeleton")
+	u.send("/gm ally 1 skeleton 5 none dim visible-clear fresh-uninjured")
+	u.send("/confirm-gm")
+	if len(f.saved) != 2 || !f.saved[1].Valid() || !f.saved[1].Ally || *f.saved[1].Distance != 5 {
+		t.Fatalf("ally: %+v", f.saved)
 	}
 }

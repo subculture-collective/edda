@@ -16,10 +16,15 @@ A creature whose facts also say `"side": "ally"` is a friendly NPC. It is
 never offered as a target; it joins the encounter of its group's foes as an
 ally.
 
-The owner's [foe initiative ruling](gm-rulings.md#admit-foes-for-initiative)
+The owner's [foe initiative ruling](gm-rulings.md#add-foes-to-a-fight)
 needs no property. Up to six creatures admitted for a character at its location
 join one fight, each with its own stat block, distance, cover and light. Two or
 more of them share the group `srd521-admitted-foes`.
+
+Up to three more creatures can be admitted as allies: the owner's ruling and the
+storyteller's `stage_fight` both have a side
+(`srd521_bandit_admissions.ally`). An ally joins with the foes, is no target of the
+player's attacks and gives no XP. Without a foe there is no fight to join.
 
 ## Data model
 
@@ -80,7 +85,21 @@ more of them share the group `srd521-admitted-foes`.
   the storyteller ruled inside it.
 - No cover ruling exists between two NPCs, so it does not apply to these
   attacks. A foe beast's Pack Tactics reads another living foe ruled within 5
-  feet of its target. Conditions apply as for any attack.
+  feet of its target. An allied beast's reads the player, or another ally, within 5
+  feet of the foe. Conditions apply as for any attack.
+- A creature's own Bless, Bane and
+  [Bardic Inspiration](bardic-inspiration.md#companions) change its attack rolls and
+  its saves, on either side.
+- Cure Wounds, Healing Word, Mass Healing Word, Mass Cure Wounds, Heal and Mass Heal
+  reach allies in a fight. [Bless](bless-recipients.md) offers those within 30 feet, and
+  Bardic Inspiration those within 60.
+- **Rests** (`internal/engine/rest_company.go`). When a character completes a Long
+  Rest, the living creatures at its location whose stat block Edda knows regain all Hit
+  Points, and a lowered Hit Point maximum returns to normal. The stat block comes from the
+  ruling that put the creature in a fight, from who is
+  [with the character](gm-rulings.md#what-a-spell-asks-about-the-scene) or from the spell
+  that summoned it. The note names only creatures the character has met. A Short Rest does
+  nothing for them.
 - Spirit Guardians leaves allies unaffected.
 - Sneak Attack (#1104) uses the ally route: a hit without Disadvantage on a
   foe that a living ally, not Incapacitated, is within 5 feet of.
@@ -138,8 +157,8 @@ more of them share the group `srd521-admitted-foes`.
 These read only the focus and need their own work before they treat several
 foes correctly:
 
-- Acid Arrow, Hunter's Mark, Produce Flame, Cure Wounds' touch, Hide's
-  "enemy Blinded" check, Stunning Strike and Studied Attacks.
+- Acid Arrow, Hunter's Mark, Produce Flame, Hide's "enemy Blinded" check,
+  Stunning Strike and Studied Attacks.
 - Spirit Guardians reads each foe's own distance, but its saves and Speed
   notes have only been tested with one foe.
 - The Unarmed Strike preview's notes, which describe the focus.

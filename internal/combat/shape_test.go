@@ -199,8 +199,20 @@ func TestBesetIsPackTactics(t *testing.T) {
 	if went := e.CloseIn(true); !went.Beside {
 		t.Fatalf("%+v", went)
 	}
-	if at := e.EngagedFoe(ally).ID; !e.Beset(p, at) || e.Beset(ally, at) {
-		t.Error("the ally beside the foe doesn't count for the player alone")
+	if !e.Beset(p, e.EngagedFoe(ally).ID) {
+		t.Error("the ally beside the foe doesn't count for the player")
+	}
+	// The player beside a foe is what an allied Wolf's Pack Tactics needs.
+	if e.Place(foes[0], 5); !e.Beset(ally, foes[0]) {
+		t.Error("the player beside the foe doesn't count for the ally")
+	}
+	e.Place(foes[0], 10)
+	if e.Beset(ally, foes[0]) {
+		t.Error("the player 10 feet from the foe counts")
+	}
+	e.Place(foes[0], 5)
+	if e.player().Incapacitated = true; e.Beset(ally, foes[0]) {
+		t.Error("an Incapacitated player counts")
 	}
 }
 

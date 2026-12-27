@@ -495,7 +495,7 @@ func (a *App) updateRulings(msg tea.Msg) (tea.Cmd, bool) {
 		if fields[1] == "potion-offer" {
 			return a.gmMagicOffer(ctx, campaign, owner, service, fields[2:]), true
 		}
-		if fields[1] == "foes" || fields[1] == "foe" || fields[1] == "foe-name" || fields[1] == "foe-withdraw" {
+		if fields[1] == "foes" || fields[1] == "foe" || fields[1] == "ally" || fields[1] == "foe-name" || fields[1] == "foe-withdraw" {
 			return a.gmFoes(ctx, campaign, owner, service, m.Input, fields), true
 		}
 		if g.scene == nil {

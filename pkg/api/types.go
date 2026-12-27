@@ -117,13 +117,15 @@ type AskedCheck struct {
 // them join. It lasts until the next story turn, and never says what the foes
 // can do.
 type StagedFight struct {
-	Foes         []StagedFoe `json:"foes"`
+	Foes []StagedFoe `json:"foes"`
+	// Allies fight beside the character. They join by themselves.
+	Allies       []StagedFoe `json:"allies,omitempty"`
 	DistanceFeet int         `json:"distance_feet"`
 	// Light is bright or dim.
 	Light string `json:"light"`
 }
 
-// StagedFoe is one creature of a staged fight.
+// StagedFoe is one creature of a staged fight, on either side.
 type StagedFoe struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`

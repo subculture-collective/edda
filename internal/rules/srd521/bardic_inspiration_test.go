@@ -65,6 +65,34 @@ func inspirationRuling(t *testing.T, edit func(m map[string]any)) []byte {
 	return raw
 }
 
+// A creature rolls its die only for a failure that the die can still turn, and the die is
+// gone once it is rolled.
+func TestACreatureSpendsItsDieOnAFailureItCanTurn(t *testing.T) {
+	for name, want := range map[string]struct {
+		faces   []int
+		spent   int
+		total   int
+		success bool
+	}{
+		"success":     {faces: []int{13}, total: 15, success: true},
+		"turned":      {faces: []int{10, 3}, spent: 3, total: 15, success: true},
+		"not enough":  {faces: []int{10, 2}, spent: 2, total: 14},
+		"just within": {faces: []int{5, 8}, spent: 8, total: 15, success: true},
+		"too far":     {faces: []int{4}, total: 6},
+	} {
+		spent := 0
+		held := &HeldDie{Sides: 8, Spend: func(rolled int) error { spent = rolled; return nil }}
+		dice := &faceDice{faces: want.faces}
+		r, err := AreaSave{DC: 15, Modifier: 2, Held: held}.Roll(dice)
+		if err != nil || r.Success != want.success || r.Total != want.total || spent != want.spent || r.Inspiration.Bonus() != want.spent || len(dice.faces) != 0 {
+			t.Errorf("%s: %+v, spent %d, left %v, %v", name, r, spent, dice.faces, err)
+		}
+	}
+	if r, err := (AreaSave{DC: 15, AutoFail: true, Held: &HeldDie{Sides: 8}}).Roll(&faceDice{}); err != nil || r.Success || r.Inspiration != nil {
+		t.Errorf("a save that fails by itself takes no die: %+v, %v", r, err)
+	}
+}
+
 func TestInspirationFactsNeedSightOrHearingWithin60Feet(t *testing.T) {
 	// Hearing alone, at exactly 60 feet, is enough.
 	if _, ok := ParseInspirationFacts(inspirationRuling(t, nil), "bard", "place"); !ok {

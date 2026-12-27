@@ -97,13 +97,17 @@ func (e *Engine) SetBanditAdmission(ctx context.Context, campaign, owner uuid.UU
 		}
 		others := 0
 		for _, other := range scene.Candidates {
-			if other.Admitted && other.ID != q.ID {
+			if other.Admitted && other.Ally == d.Ally && other.ID != q.ID {
 				others++
 			}
 		}
 		// A request without a stat block replaces the others.
-		if d.StatBlock != "" && others >= game.MaxAdmittedFoes {
-			return RulingRefusal{Reason: fmt.Sprintf("%d creatures are already added for this character. Remove one first.", others), Conflict: true}
+		most, side := game.MaxAdmittedFoes, "are already added for this character"
+		if d.Ally {
+			most, side = game.MaxAdmittedAllies, "already fight beside this character"
+		}
+		if d.StatBlock != "" && others >= most {
+			return RulingRefusal{Reason: fmt.Sprintf("%d creatures %s. Remove one first.", others, side), Conflict: true}
 		}
 	}
 	if err := game.SaveBanditAdmission(ctx, tx, campaign, d, q); err != nil {
@@ -129,15 +133,15 @@ func initializeAdmittedBandit(ctx context.Context, tx pgx.Tx, campaign, actor uu
 	if !ok || !sameProfile(facts.Bandit, target.Bandit) || !sameProfile(facts.Beast, target.Beast) || !sameProfile(facts.Foe, target.Foe) ||
 		!slices.ContainsFunc(encounter.Actors, func(a combat.EncounterActor) bool {
 			// A wounded roster foe keeps its stat block's maximum.
-			return !a.Player && !a.Ally && a.ID == b.NPC && a.HP == b.HP && (a.MaxHP == b.HP || a.MaxHP == b.Average)
+			return !a.Player && a.Ally == target.Ally && a.ID == b.NPC && a.HP == b.HP && (a.MaxHP == b.HP || a.MaxHP == b.Average)
 		}) {
 		return ErrActionRefresh
 	}
 	tag, err := tx.Exec(ctx, `UPDATE srd521_bandit_admissions a SET joined_encounter_id=$1
       WHERE campaign_id=$2 AND actor_id=$3 AND npc_id=$4 AND location_id=$5 AND revision=$6 AND basis=$7
-      AND admitted AND fresh_uninjured=$8 AND bandit_version=$9 AND stat_block=$11 AND joined_encounter_id IS NULL
+      AND admitted AND fresh_uninjured=$8 AND bandit_version=$9 AND stat_block=$11 AND ally=$12 AND joined_encounter_id IS NULL
       AND EXISTS (SELECT 1 FROM npcs n WHERE n.id=$4 AND n.campaign_id=$2 AND n.location_id=$5 AND n.alive
-        AND (CASE WHEN $8 THEN n.hp IS NULL ELSE n.hp=$10 END))`, encounter.ID, campaign, actor, b.NPC, b.Location, b.Revision, b.Basis, b.Fresh, b.Version, b.HP, b.StatBlock)
+        AND (CASE WHEN $8 THEN n.hp IS NULL ELSE n.hp=$10 END))`, encounter.ID, campaign, actor, b.NPC, b.Location, b.Revision, b.Basis, b.Fresh, b.Version, b.HP, b.StatBlock, target.Ally)
 	if err != nil {
 		return err
 	}

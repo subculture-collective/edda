@@ -454,6 +454,8 @@ type AreaSave struct {
 	// Lucky names the Halfling character that rolls this save, "" for any
 	// other creature: Luck rerolls a 1.
 	Lucky string
+	// Held is the saving creature's Bardic Inspiration die, or nil.
+	Held *HeldDie `json:"-"`
 }
 
 // Resolve rolls the save.
@@ -474,6 +476,8 @@ type SaveRoll struct {
 	Auto    bool  `json:"auto,omitempty"`
 	// Luck records the 1 a Halfling's Luck rerolled; the dice hold the new face.
 	Luck *LuckReroll `json:"luck,omitempty"`
+	// Inspiration is the Bardic Inspiration die the creature added to its failed save.
+	Inspiration *InspirationRoll `json:"inspiration,omitempty"`
 }
 
 // Roll rolls the save and keeps its dice.
@@ -505,6 +509,10 @@ func (s AreaSave) Roll(dice Dice) (SaveRoll, error) {
 	}
 	r.Dice, r.Die, r.Luck = rolls, pick, luck
 	r.Total = pick + s.Modifier + bless.Bonus() - bane.Bonus()
+	if r.Inspiration, err = s.Held.turn(r.Total, s.DC, dice); err != nil {
+		return r, err
+	}
+	r.Total += r.Inspiration.Bonus()
 	r.Success = r.Total >= s.DC
 	return r, nil
 }

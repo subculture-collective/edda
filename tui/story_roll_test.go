@@ -126,6 +126,10 @@ func TestStoryNotices(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("notices:\n%s", strings.Join(got, "\n"))
 	}
+	beside := storyNotices([]engine.AppliedToolCall{call(domain.StageFightTool, `{"foes":[{"npc_id":"`+wolf+`","name":"Reed Wolf"}],"allies":[{"npc_id":"y","name":"Mara"},{"npc_id":"z","name":"Tom"}],"distance_feet":30,"light":"dim"}`)})
+	if len(beside) != 1 || !strings.Contains(beside[0], "Reed Wolf, 30 feet away in dim light. Beside you: Mara, Tom.") {
+		t.Fatalf("companions: %q", beside)
+	}
 	if got := storyNotices([]engine.AppliedToolCall{call(domain.OfferGoodsTool, `{"sells":[],"buys":[]}`)}); got != nil {
 		t.Fatalf("a closed shop has notices: %q", got)
 	}

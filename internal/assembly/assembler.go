@@ -220,8 +220,15 @@ func stagedFightSection(fight *game.StagedFight) string {
 	}
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "## Staged Fight\nYou staged this fight, and the player has not started it. The creatures are %d feet away in %s light:\n", fight.DistanceFeet, fight.Light)
-	for _, foe := range fight.Foes {
-		fmt.Fprintf(&sb, "- %s (npc_id %s, stat block %s)\n", foe.Name, foe.ID, foe.StatBlock)
+	list := func(creatures []game.StagedFoe) {
+		for _, c := range creatures {
+			fmt.Fprintf(&sb, "- %s (npc_id %s, stat block %s)\n", c.Name, c.ID, c.StatBlock)
+		}
+	}
+	list(fight.Foes)
+	if len(fight.Allies) > 0 {
+		sb.WriteString("These fight beside the character:\n")
+		list(fight.Allies)
 	}
 	sb.WriteString("Follow what the player writes now. If the creatures still mean harm and can reach the character at the end of your reply, call stage_fight again with these npc_ids and the distance that is left. Otherwise this fight is gone after your reply.")
 	return sb.String()

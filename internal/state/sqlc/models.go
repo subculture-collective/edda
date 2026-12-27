@@ -404,6 +404,7 @@ type Srd521BanditAdmission struct {
 	Cover             string
 	Light             string
 	StatBlock         string
+	Ally              bool
 }
 
 type Srd521BanditDisclosure struct {

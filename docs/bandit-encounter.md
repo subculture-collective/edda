@@ -18,7 +18,7 @@ including required mechanics. A name such as Bandit never selects this profile.
 No production data is seeded or migrated.
 
 The campaign owner can also rule an existing NPC to be a Bandit through the
-[foe initiative ruling](gm-rulings.md#admit-foes-for-initiative), which keeps
+[foe initiative ruling](gm-rulings.md#add-foes-to-a-fight), which keeps
 the choice in a private table and writes no `srd521_target`.
 
 The existing campaign, player, location, prior encounter, hidden-NPC, ownership,

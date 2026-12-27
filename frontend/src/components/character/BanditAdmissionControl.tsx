@@ -10,16 +10,17 @@ const revision = /^bandit-admission-v1:[0-9a-f]{64}$/;
 const covers = ['none', 'half', 'three-quarters'] as const;
 const lights = ['bright', 'dim'] as const;
 const maxFoes = 6;
-type Candidate = { id: string; name: string; revision: string; admitted: boolean; needs_fresh_attestation: boolean; stat_block?: string };
+const maxAllies = 3;
+type Candidate = { id: string; name: string; revision: string; admitted: boolean; needs_fresh_attestation: boolean; stat_block?: string; ally?: boolean };
 type StatBlock = { slug: string; name: string; challenge_rating: string; xp: number; not_played?: string[] };
 type Scene = { actor_id: string; location_id: string; candidates: Candidate[]; stat_blocks: StatBlock[]; level: number;
   budget: { low: number; moderate: number; high: number }; admitted_xp: number };
 type Facts = { distance_feet: number; cover: typeof covers[number]; light: typeof lights[number] };
-type Draft = { location: string; target: Candidate } & ({ admit: true; statBlock: StatBlock; facts: Facts } | { admit: false });
+type Draft = { location: string; target: Candidate } & ({ admit: true; statBlock: StatBlock; ally: boolean; facts: Facts } | { admit: false });
 
 function same(a: Candidate, b: Candidate) {
   return a.id === b.id && a.name === b.name && a.revision === b.revision &&
-    a.admitted === b.admitted && a.needs_fresh_attestation === b.needs_fresh_attestation && a.stat_block === b.stat_block;
+    a.admitted === b.admitted && a.needs_fresh_attestation === b.needs_fresh_attestation && a.stat_block === b.stat_block && !a.ally === !b.ally;
 }
 
 export function BanditAdmissionControl({ campaignId, actorId }: { campaignId: string; actorId: string }) {
@@ -65,7 +66,10 @@ function AdmissionForm({ campaignId, actorId }: { campaignId: string; actorId: s
   const blocks = latest.data?.stat_blocks ?? [];
   const notPlayed = blocks.find(row => row.slug === statBlock)?.not_played;
   const blockName = (slug?: string) => blocks.find(row => row.slug === slug)?.name ?? slug ?? 'Bandit';
-  const admitted = scene?.candidates.filter(row => row.admitted).length ?? 0;
+  const [ally, setAlly] = useState(false);
+  const foes = scene?.candidates.filter(row => row.admitted && !row.ally).length ?? 0;
+  const allies = scene?.candidates.filter(row => row.admitted && row.ally).length ?? 0;
+  const full = ally ? allies >= maxAllies : foes >= maxFoes;
   const chosen = scene?.candidates.find(row => row.id === choiceId);
   const matches = !!draft && !!scene && scene.location_id === draft.location && scene.candidates.some(row => same(row, draft.target));
   if (draft && scene && !matches && !busy) {
@@ -89,7 +93,7 @@ function AdmissionForm({ campaignId, actorId }: { campaignId: string; actorId: s
       if (!block || typeof n !== 'string' || !/^\d{1,2}$/.test(n) || Number(n) > 80 || !cover || !light ||
         form.get('visible') !== 'on' || form.get('clear') !== 'on' ||
         (chosen.needs_fresh_attestation && form.get('fresh') !== 'on')) return;
-      setDraft({ location: scene.location_id, target: chosen, admit: true, statBlock: block, facts: { distance_feet: Number(n), cover, light } });
+      setDraft({ location: scene.location_id, target: chosen, admit: true, statBlock: block, ally, facts: { distance_feet: Number(n), cover, light } });
     }
     setNotice('');
   }
@@ -112,12 +116,12 @@ function AdmissionForm({ campaignId, actorId }: { campaignId: string; actorId: s
       submitted = true;
       await apiFetchVoid(path, { method: 'PUT', signal, body: {
         actor_id: actorId, location_id: reviewed.location, npc_id: reviewed.target.id, revision: reviewed.target.revision, admit: reviewed.admit,
-        ...(reviewed.admit ? { stat_block: reviewed.statBlock.slug, ...reviewed.facts, visible: true, obscurement: 'none', clear_ground_path: true,
+        ...(reviewed.admit ? { stat_block: reviewed.statBlock.slug, ...(reviewed.ally ? { ally: true } : {}), ...reviewed.facts, visible: true, obscurement: 'none', clear_ground_path: true,
           ...(reviewed.target.needs_fresh_attestation ? { fresh_uninjured: true } : {}) } : {}),
       } });
       if (!signal.aborted) setNotice(reviewed.admit
-        ? 'Foe added. Add any others, then preview Start ordinary encounter under Character action.'
-        : 'Foe removed. No encounter was started.');
+        ? (reviewed.ally ? 'Ally' : 'Foe') + ' added. Add any others, then preview Start ordinary encounter under Character action.'
+        : (reviewed.target.ally ? 'Ally' : 'Foe') + ' removed. No encounter was started.');
     } catch {
       if (!signal.aborted) setNotice(submitted
         ? 'Delivery was not confirmed. Check the list below for the current foes. Nothing was sent again.'
@@ -134,12 +138,12 @@ function AdmissionForm({ campaignId, actorId }: { campaignId: string; actorId: s
   }
 
   return <div className="space-y-2">
-    <p>Add creatures the players know about in this character’s scene to the next fight, one at a time, up to {maxFoes}. Choose a stat block for each. This does not start the fight.</p>
+    <p>Add creatures the players know about in this character’s scene to the next fight, one at a time: up to {maxFoes} foes, and up to {maxAllies} allies who fight beside the character. Choose a stat block for each. This does not start the fight.</p>
     <button type="button" className={button} disabled={busy || latest.isFetching} onClick={() => void latest.refetch()}>Refresh the list</button>
     {notice && <p role="status">{notice}</p>}
     {latest.isFetching && <p role="status">Checking current creatures…</p>}
     {latest.isError && <p role="alert">Foes can’t be added for this character right now.</p>}
-    {scene && <p>Added: {admitted} of {maxFoes} foes, {scene.admitted_xp} XP. Budget for one level {scene.level} character: low {scene.budget.low}, moderate {scene.budget.moderate}, high {scene.budget.high} XP.</p>}
+    {scene && <p>Added: {foes} of {maxFoes} foes, {scene.admitted_xp} XP{allies > 0 ? `, and ${allies} of ${maxAllies} allies` : ''}. Budget for one level {scene.level} character: low {scene.budget.low}, moderate {scene.budget.moderate}, high {scene.budget.high} XP.</p>}
     {blocks.length > 0 && !draft && !busy && <label className="block">Stat block<select className={field} value={statBlock} onChange={event => { setStatBlock(event.target.value); setChoiceId(''); setNotice(''); }}>
       {blocks.map(block => <option key={block.slug} value={block.slug}>{block.name} (CR {block.challenge_rating}, {block.xp} XP)</option>)}
     </select></label>}
@@ -148,11 +152,15 @@ function AdmissionForm({ campaignId, actorId }: { campaignId: string; actorId: s
     {scene && scene.candidates.length > 0 && !draft && !busy && <>
       <label className="block">Disclosed creature<select className={field} value={choiceId} onChange={event => setChoiceId(event.target.value)}>
         <option value="">Choose a creature</option>
-        {scene.candidates.map(candidate => <option key={candidate.id} value={candidate.id}>{candidate.name} ({candidate.admitted ? 'added as ' + blockName(candidate.stat_block) : 'not added'})</option>)}
+        {scene.candidates.map(candidate => <option key={candidate.id} value={candidate.id}>{candidate.name} ({candidate.admitted ? (candidate.ally ? 'ally, added as ' : 'added as ') + blockName(candidate.stat_block) : 'not added'})</option>)}
       </select></label>
-      {chosen && !chosen.admitted && admitted >= maxFoes && <p>{maxFoes} foes are already added. Remove one first.</p>}
-      {chosen && (chosen.admitted || admitted < maxFoes) && <form className="space-y-2" key={chosen.id + ':' + chosen.revision} onSubmit={review}>
-        {chosen.admitted ? <label className="block"><input type="checkbox" name="withdraw" required /> Remove this foe</label> : <>
+      {chosen && !chosen.admitted && <label className="block">Side<select className={field} value={ally ? 'ally' : 'foe'} onChange={event => setAlly(event.target.value === 'ally')}>
+        <option value="foe">Fights against the character</option>
+        <option value="ally">Fights beside the character</option>
+      </select></label>}
+      {chosen && !chosen.admitted && full && <p>{ally ? `${maxAllies} allies` : `${maxFoes} foes`} are already added. Remove one first.</p>}
+      {chosen && (chosen.admitted || !full) && <form className="space-y-2" key={chosen.id + ':' + chosen.revision} onSubmit={review}>
+        {chosen.admitted ? <label className="block"><input type="checkbox" name="withdraw" required /> Remove this {chosen.ally ? 'ally' : 'foe'}</label> : <>
           <label className="block">Verified distance (feet)<input className={field} name="distance" type="number" min={0} max={80} step={1} required /></label>
           <label className="block">Verified cover<select className={field} name="cover" defaultValue="" required><option value="">Choose cover</option>
             {covers.map(value => <option key={value} value={value}>{value}</option>)}
@@ -169,7 +177,7 @@ function AdmissionForm({ campaignId, actorId }: { campaignId: string; actorId: s
     </>}
     {draft && !busy && <>
       {matches && <p>{draft.admit
-        ? `Add ${draft.target.name} as ${draft.statBlock.name} at ${draft.facts.distance_feet} feet with ${draft.facts.cover} cover and ${draft.facts.light} light. Visible, unobscured, clear ground path.${draft.target.needs_fresh_attestation ? ' Confirmed fresh and uninjured.' : ''}`
+        ? `Add ${draft.target.name} as ${draft.statBlock.name} at ${draft.facts.distance_feet} feet with ${draft.facts.cover} cover and ${draft.facts.light} light. Visible, unobscured, clear ground path.${draft.ally ? ' Fights beside the character.' : ''}${draft.target.needs_fresh_attestation ? ' Confirmed fresh and uninjured.' : ''}`
         : `Remove only ${draft.target.name} from the next fight.`}</p>}
       <button type="button" className={button} disabled={!matches} onClick={() => void confirm(draft)}>Confirm foe review</button>
       <button type="button" className={button} onClick={() => setDraft(undefined)}>Cancel foe review</button>

@@ -14,7 +14,7 @@ import (
 )
 
 // joinedFoe is one living creature the owner's initiative ruling brought into
-// the active encounter, with the encounter's current facts about it.
+// the active encounter, on either side, with the encounter's current facts about it.
 type joinedFoe struct {
 	actor combat.EncounterActor
 	// block is the stat block it has now, own the one the owner ruled: they differ
@@ -24,13 +24,14 @@ type joinedFoe struct {
 	space      combat.Space
 }
 
-// joinedFoes lists the living creatures of the encounter that rulings admitted
-// to it, while the encounter still names each one's ruled stat block.
-func joinedFoes(enc *combat.Encounter, rulings map[uuid.UUID]banditAdmission, size string) []joinedFoe {
+// joinedFoes lists the living foes of the encounter that rulings admitted to it,
+// or the player's allies, while the encounter still names each one's ruled stat
+// block.
+func joinedFoes(enc *combat.Encounter, rulings map[uuid.UUID]banditAdmission, size string, allies bool) []joinedFoe {
 	var out []joinedFoe
 	for _, x := range enc.Actors {
 		a, ruled := rulings[x.ID]
-		if !ruled || x.Player || x.Ally || x.HP <= 0 || !a.admitted || a.joined == nil || *a.joined != enc.ID {
+		if !ruled || x.Player || x.Ally != allies || x.HP <= 0 || !a.admitted || a.joined == nil || *a.joined != enc.ID {
 			continue
 		}
 		block, err := readRuledFoe(a.statBlock, size)
@@ -69,8 +70,9 @@ type ruledSpellFacts struct {
 }
 
 // readRuledSpellFacts returns the facts of each living creature the owner ruled
-// on. In an active encounter they are its ruled foes: distance, sight and cover
-// from the encounter and everything else from the pinned stat block. Outside one
+// on. In an active encounter they are its ruled foes and allies: distance, sight
+// and cover from the encounter and everything else from the pinned stat block. An
+// ally is willing. Outside one
 // they are the creatures in the company of caster, or of any character when
 // caster is uuid.Nil. A ruling written on a creature wins over these.
 func readRuledSpellFacts(ctx context.Context, database statedb.DBTX, campaignID, caster uuid.UUID) (map[uuid.UUID]ruledSpellFacts, error) {
@@ -100,8 +102,8 @@ func ruledSpellFactsIn(ctx context.Context, database statedb.DBTX, campaignID, c
 		return nil, err
 	}
 	out := map[uuid.UUID]ruledSpellFacts{}
-	for _, f := range joinedFoes(enc, rulings, "") {
-		facts, err := statBlockFacts(fighter, rulings[f.actor.ID].location, f.space, false, f.actor.HP, f.block, f.facts)
+	for _, f := range slices.Concat(joinedFoes(enc, rulings, "", false), joinedFoes(enc, rulings, "", true)) {
+		facts, err := statBlockFacts(fighter, rulings[f.actor.ID].location, f.space, f.actor.Ally, f.actor.HP, f.block, f.facts)
 		if err != nil {
 			return nil, err
 		}

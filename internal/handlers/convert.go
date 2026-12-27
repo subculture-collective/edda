@@ -406,11 +406,27 @@ func stagedFightToAPI(fight *game.StagedFight) *api.StagedFight {
 	if fight == nil {
 		return nil
 	}
-	out := &api.StagedFight{DistanceFeet: fight.DistanceFeet, Light: fight.Light}
-	for _, foe := range fight.Foes {
-		out.Foes = append(out.Foes, api.StagedFoe{ID: foe.ID.String(), Name: foe.Name})
+	creatures := func(staged []game.StagedFoe) []api.StagedFoe {
+		var out []api.StagedFoe
+		for _, c := range staged {
+			out = append(out, api.StagedFoe{ID: c.ID.String(), Name: c.Name})
+		}
+		return out
 	}
-	return out
+	return &api.StagedFight{Foes: creatures(fight.Foes), Allies: creatures(fight.Allies), DistanceFeet: fight.DistanceFeet, Light: fight.Light}
+}
+
+// namedCreature is one creature of a staged fight in the tool's answer.
+type namedCreature struct {
+	Name string `json:"name"`
+}
+
+func creatureNames(creatures []namedCreature) string {
+	names := make([]string, len(creatures))
+	for i, c := range creatures {
+		names[i] = c.Name
+	}
+	return strings.Join(names, ", ")
 }
 
 // goodsEventLimit is how many goods an event names before it counts the rest.
@@ -421,18 +437,17 @@ const goodsEventLimit = 6
 // that went off, or what became of a wall.
 func storyRewardEvent(call engine.AppliedToolCall) (api.ResolutionEvent, bool) {
 	var result struct {
-		Foes []struct {
-			Name string `json:"name"`
-		} `json:"foes"`
-		XP         int    `json:"xp"`
-		Quest      string `json:"quest"`
-		LevelReady bool   `json:"level_ready"`
-		Coins      string `json:"coins"`
-		Reason     string `json:"reason"`
-		Price      string `json:"price"`
-		Label      string `json:"label"`
-		Name       string `json:"name"`
-		Quantity   int    `json:"quantity"`
+		Foes       []namedCreature `json:"foes"`
+		Allies     []namedCreature `json:"allies"`
+		XP         int             `json:"xp"`
+		Quest      string          `json:"quest"`
+		LevelReady bool            `json:"level_ready"`
+		Coins      string          `json:"coins"`
+		Reason     string          `json:"reason"`
+		Price      string          `json:"price"`
+		Label      string          `json:"label"`
+		Name       string          `json:"name"`
+		Quantity   int             `json:"quantity"`
 		// Results are what a ward did to each creature, or what became of a wall.
 		Results []string `json:"results"`
 		Sells   []struct {
@@ -448,11 +463,10 @@ func storyRewardEvent(call engine.AppliedToolCall) (api.ResolutionEvent, bool) {
 	event := api.ResolutionEvent{Type: call.Tool, Details: map[string]any{}}
 	switch call.Tool {
 	case domain.StageFightTool:
-		names := make([]string, len(result.Foes))
-		for i, foe := range result.Foes {
-			names[i] = foe.Name
+		event.Label, event.Outcome = "A fight is at hand", creatureNames(result.Foes)
+		if len(result.Allies) > 0 {
+			event.Details["allies"] = creatureNames(result.Allies)
 		}
-		event.Label, event.Outcome = "A fight is at hand", strings.Join(names, ", ")
 	case domain.AwardExperienceTool:
 		event.Label, event.Outcome = "Experience", fmt.Sprintf("%d XP", result.XP)
 		event.Details["level_ready"] = result.LevelReady

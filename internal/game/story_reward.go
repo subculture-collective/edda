@@ -146,7 +146,7 @@ func (s *StoryService) creatureXP(ctx context.Context, campaign, actor uuid.UUID
 	for _, id := range creatures {
 		var name, slug string
 		var awarded bool
-		err := s.db.QueryRow(ctx, `SELECT n.name,COALESCE(a.stat_block,''),COALESCE(n.properties,'{}'::jsonb) ? '`+ExperienceAwardedKey+`' FROM npcs n
+		err := s.db.QueryRow(ctx, `SELECT n.name,CASE WHEN a.ally THEN '' ELSE COALESCE(a.stat_block,'') END,COALESCE(n.properties,'{}'::jsonb) ? '`+ExperienceAwardedKey+`' FROM npcs n
  LEFT JOIN srd521_bandit_admissions a ON a.campaign_id=n.campaign_id AND a.npc_id=n.id AND a.actor_id=$3
  WHERE n.campaign_id=$1 AND n.id=$2 FOR UPDATE OF n`, dbutil.ToPgtype(campaign), id, actor).Scan(&name, &slug, &awarded)
 		switch {

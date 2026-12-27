@@ -19,8 +19,9 @@ import (
 //   - Superior Inspiration (#526): at Bard level 18, rolling Initiative regains
 //     expended uses until two remain.
 //
-// Spending the held die on a d20 Test belongs to the recipient's own resolver and
-// is not played here.
+// A character chooses when to spend its held die (roll_window.go, failed_save.go).
+// A creature that holds one spends it on the first attack roll or saving throw it
+// fails and the die can still turn (HeldDie).
 const (
 	// BardicInspirationGive is the action kind that confers a die; the intent's
 	// target is the recipient.
@@ -61,6 +62,42 @@ type HeldInspiration struct {
 
 // Live reports a die that has not yet expired at campaign second now.
 func (h *HeldInspiration) Live(now int) bool { return h != nil && now < h.ExpiresAt }
+
+// InspirationRoll is a creature's Bardic Inspiration die, rolled and added to a failed
+// d20 Test.
+type InspirationRoll struct {
+	Die   int `json:"die"`
+	Sides int `json:"sides"`
+}
+
+// Bonus is what the die added, or 0 without one.
+func (r *InspirationRoll) Bonus() int {
+	if r == nil {
+		return 0
+	}
+	return r.Die
+}
+
+// HeldDie is the Bardic Inspiration die a creature may add to a d20 Test it fails.
+// Spend takes the die away from the creature once it is rolled.
+type HeldDie struct {
+	Sides int
+	Spend func(rolled int) error
+}
+
+// turn rolls the die when total is short of needed by no more than the die can add. It
+// returns nil when there is no die or it stays with the creature.
+func (h *HeldDie) turn(total, needed int, dice Dice) (*InspirationRoll, error) {
+	if h == nil || total >= needed || needed-total > h.Sides {
+		return nil, nil
+	}
+	face := dice.Intn(h.Sides)
+	if face < 0 || face >= h.Sides {
+		return nil, fmt.Errorf("invalid Bardic Inspiration die")
+	}
+	r := &InspirationRoll{Die: face + 1, Sides: h.Sides}
+	return r, h.Spend(r.Die)
+}
 
 // DecodeHeldInspiration reads stats.srd521_bardic_inspiration strictly. Absence
 // and null mean no die; anything unreadable fails closed.

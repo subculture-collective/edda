@@ -166,7 +166,8 @@ func readHolySymbol(ctx context.Context, database statedb.DBTX, campaign, actor 
 
 // readBlessRecipients lists the other creatures this caster may bless: the
 // owner's other active characters and living, already encountered NPCs, each in
-// the caster's scene with its own trusted ruling. Others are never listed.
+// the caster's scene with its own trusted ruling or named in the caster's
+// company. Others are never listed.
 func readBlessRecipients(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, lock bool) ([]HealingTarget, error) {
 	if pc.CurrentLocationID == nil {
 		return nil, nil
@@ -206,7 +207,37 @@ func readBlessRecipients(ctx context.Context, database statedb.DBTX, campaign do
 			return nil, err
 		}
 	}
+	needs := cohortNeeds{rangeFeet: srd521.BlessRangeFeet}
+	party, err := readCohortCharacters(ctx, database, campaign, pc, needs, lock)
+	if err != nil {
+		return nil, err
+	}
+	company, err := readCohortCreatures(ctx, database, campaign, pc, needs, lock)
+	if err != nil {
+		return nil, err
+	}
+	for _, t := range slices.Concat(party, company) {
+		if t.HP > 0 && !slices.ContainsFunc(result, func(known HealingTarget) bool { return known.ID == t.ID }) {
+			result = append(result, HealingTarget{ID: t.ID, Name: t.Name, HP: t.HP, Space: combat.Space{DistanceFeet: &t.Distance, Cover: t.Cover}, UpdatedAt: t.UpdatedAt})
+		}
+	}
 	return result, nil
+}
+
+// alliesToHelp lists the living allies within feet of the player in a fight that
+// nothing hides completely.
+func alliesToHelp(encounter *combat.Encounter, feet int) []HealingTarget {
+	var out []HealingTarget
+	for _, a := range encounter.Allies() {
+		space := encounter.SpaceOf(a.ID)
+		if a.HP <= 0 || encounter.Away(a.ID) || space == nil || space.Cover == "total" {
+			continue
+		}
+		if distance := encounter.DistanceTo(a.ID); distance >= 0 && distance <= feet {
+			out = append(out, HealingTarget{ID: a.ID, Name: a.Name, HP: a.HP, MaxHP: a.MaxHP, Space: combat.Space{DistanceFeet: &distance}})
+		}
+	}
+	return out
 }
 
 // BlessRecipients validates the explicit selection against this preparation:
