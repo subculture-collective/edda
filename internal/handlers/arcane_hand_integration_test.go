@@ -194,7 +194,7 @@ func TestIntegrationArcaneHandInterposes(t *testing.T) {
 	has(t, s.ends(die, die+1), "Bite: miss", "Claw: miss")
 	// Behind another gesture there is no cover.
 	s.hands(handAgain+srd521.HandFist, 0, 1)
-	has(t, s.ends(die, 1), "Bite: hit")
+	has(t, s.ends(die, 1, 19, 1), "Bite: hit", "Claw: miss")
 }
 
 // Disintegrate destroys the hand. Outside a fight, whatever damages it in the story
