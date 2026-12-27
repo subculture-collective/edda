@@ -20,9 +20,8 @@ const (
 	HideInstanceID = "hide"
 )
 
-// Why a Hidden creature stops being Hidden. A sound louder than a whisper and
-// an enemy finding it are adjudicated events a caller reports; the attack roll
-// and the Verbal spell are read from the confirmed action.
+// Why a Hidden creature stops being Hidden. The attack roll, the Verbal spell and
+// the noise are read from the confirmed action, and an enemy finds it on its own turn.
 const (
 	HideEndNoise  = "it made a sound louder than a whisper"
 	HideEndFound  = "an enemy found it"

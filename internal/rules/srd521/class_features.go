@@ -771,6 +771,9 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureWeaponMastery, "Weapon Mastery (choose two weapon kinds)", RangerMasterySource, false})
 		projectFeralSenses(sheet, level)
 	}
+	if b.Class == "rogue" {
+		projectRogueChoices(sheet, b, level)
+	}
 	projectChannelSubclass(sheet, b.Class, level, f)
 	projectCircleLand(sheet, level, f)
 	projectWarlockFeatures(sheet, b, level, f)

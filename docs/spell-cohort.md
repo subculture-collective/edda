@@ -720,7 +720,8 @@ path. Nothing here grants production casting.
 **Jump (#1064, #1146)**. Once on each of their own turns, a recipient can
 jump 1 to 30 feet for 10 feet of movement. The encounter records the distance
 moved and leaves the range to the foe unchanged. The [Ring of Jumping](thief.md)
-uses the same movement rule. This fixture excludes mounted jumps, dragging,
+uses the same movement rule; everybody else has a
+[Long Jump](jumps-and-sleight-of-hand.md#jumps). This fixture excludes mounted jumps, dragging,
 jumping from Prone and movement that needs an ice ruling.
 
 Choose **Dismiss Jump** in the web action menu or use `/jump dismiss` and

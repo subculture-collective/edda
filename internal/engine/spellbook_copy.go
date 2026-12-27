@@ -62,9 +62,6 @@ func commitSpellbookCopy(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	if err := saveSpellClock(ctx, tx, campaignID, r.TimeAfter); err != nil {
 		return err
 	}
-	if r.Recharges, err = rechargeAtDawn(ctx, tx, campaignID, r.TimeFrom, r.TimeAfter, dice); err != nil {
-		return err
-	}
 	if r.Expired, err = expireConcentration(ctx, tx, campaignID, pc, &envelope.Build, r.TimeAfter); err != nil {
 		return err
 	}
@@ -74,7 +71,7 @@ func commitSpellbookCopy(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	}
 	plan.Receipt.Copy = r
 	plan.Receipt.Reason = fmt.Sprintf("%s: Intelligence (Arcana) check %d against DC %d. The scroll is destroyed, and %d hours and %s are spent.", outcome, r.Check.Total, p.Copy.DC, p.Copy.Hours, srd521.FormatCoinValue(p.Copy.PriceCP))
-	plan.Narrative = plan.Receipt.Reason + dawnText(r.Recharges)
+	plan.Narrative = plan.Receipt.Reason
 	if r.Expired != "" {
 		plan.Narrative += " " + r.Expired + " expired."
 	}

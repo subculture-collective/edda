@@ -114,110 +114,43 @@ func TestSecondStoryWorkClimbSpeedEqualsSpeed(t *testing.T) {
 	}
 }
 
-// #1129: a Thief may use Dexterity rather than Strength for jump distance, not
-// both.
+// #1129: a Thief jumps with Dexterity rather than Strength when it is better, never both.
 func TestSecondStoryWorkJumpUsesDexterityOrStrength(t *testing.T) {
-	sheet := thiefBuild(t, 3).sheet()
-	for _, tc := range []struct {
-		ability           string
-		running           bool
-		long, high, label int
+	for name, tc := range map[string]struct {
+		sheet *CharacterSheet
+		want  Jumps
 	}{
-		{"strength", true, 10, 3, 0}, {"dexterity", true, 16, 6, 0}, {"strength", false, 5, 1, 0}, {"dexterity", false, 8, 3, 0},
+		"thief": {thiefBuild(t, 3).sheet(), Jumps{"dexterity", 16, 6, 8, 3}},
+		"rogue": {rogueBuild(t, 3).sheet(), Jumps{"strength", 10, 3, 5, 1}},
 	} {
-		long, high, err := JumpDistance(sheet, tc.ability, tc.running)
-		if err != nil || long != tc.long || high != tc.high {
-			t.Errorf("%+v: %d %d %v", tc, long, high, err)
+		if tc.sheet.Jumps == nil || *tc.sheet.Jumps != tc.want {
+			t.Errorf("%s: %+v", name, tc.sheet.Jumps)
 		}
+	}
+	strong := *thiefBuild(t, 3).sheet()
+	strong.Abilities = map[string]Ability{"strength": {Score: 18, Modifier: Value{Value: 4}}, "dexterity": {Score: 16, Modifier: Value{Value: 3}}}
+	if j := jumpsOf(&strong); *j != (Jumps{"strength", 18, 7, 9, 3}) {
+		t.Errorf("a strong Thief: %+v", j)
 	}
 	// A weak score never has a negative High Jump.
-	weak := *sheet
-	weak.Abilities = map[string]Ability{"strength": {Score: 1, Modifier: Value{Value: -5}}}
-	if _, high, _ := JumpDistance(&weak, "strength", true); high != 0 {
-		t.Errorf("high jump %d", high)
+	strong.Abilities = map[string]Ability{"strength": {Score: 1, Modifier: Value{Value: -5}}, "dexterity": {Score: 1, Modifier: Value{Value: -5}}}
+	if j := jumpsOf(&strong); j.High != 0 || j.StandingHigh != 0 || j.StandingLong != 0 {
+		t.Errorf("a weak Thief: %+v", j)
 	}
-	if _, _, err := JumpDistance(rogueBuild(t, 3).sheet(), "dexterity", true); err == nil {
-		t.Error("a plain Rogue jumped with Dexterity")
-	}
-	if _, _, err := JumpDistance(sheet, "wisdom", true); err == nil {
-		t.Error("jumped with Wisdom")
+	j := Jumps{"dexterity", 16, 6, 8, 3}
+	if j.LongFeet(true, false) != 16 || j.LongFeet(false, false) != 8 || j.LongFeet(true, true) != 32 || j.LongFeet(false, true) != 16 {
+		t.Error("run-up or Step of the Wind miscounted")
 	}
 }
 
-func objectFacts(kind string, dc int) ObjectFacts {
-	return ObjectFacts{Kind: kind, DC: dc, Trusted: true, Tools: true}
-}
-
-// #1126, #1138: the Dexterity (Sleight of Hand) check against the trusted
-// fixture's DC 15: 14 fails and 15 succeeds.
-func TestFastHandsObjectCheckAgainstTheTrustedDC(t *testing.T) {
+// Fast Hands needs the Thief at level 3 and the Bonus Action.
+func TestFastHandsReason(t *testing.T) {
 	sheet := thiefBuild(t, 3).sheet()
-	// Dexterity +3 and no Sleight of Hand proficiency: a d20 of 11 is 14, 12 is 15.
-	for _, kind := range []string{ObjectLock, ObjectTrap, ObjectPocket} {
-		for roll, want := range map[int]string{11: "failure", 12: "success"} {
-			r, err := ResolveObjectCheck(sheet, objectFacts(kind, ObjectCheckDC), true, &zeroFaces{roll})
-			if err != nil || r.PlayerReceipt().Outcome != want || r.PlayerReceipt().Skill != "sleight-of-hand" || r.Success() != (want == "success") || r.PlayerReceipt().Total != roll+3 {
-				t.Errorf("%s %d: %v %+v", kind, roll, err, r)
-			}
-		}
-	}
-	if r, _ := ResolveObjectCheck(sheet, objectFacts(ObjectLock, 15), true, &zeroFaces{12}); *r.PlayerReceipt().DC != 15 {
-		t.Errorf("DC %v", r.PlayerReceipt().DC)
-	}
-	// The ordinary lock check is a Dexterity check with Thieves’ Tools, adding
-	// the Proficiency Bonus: +3 +2, so a 10 is 15.
-	for roll, want := range map[int]string{9: "failure", 10: "success"} {
-		r, err := ResolveObjectCheck(sheet, objectFacts(ObjectLock, 15), false, &zeroFaces{roll})
-		rc := r.PlayerReceipt()
-		if err != nil || rc.Outcome != want || rc.Skill != "" || !hasTerm(rc.Modifier, prefix+"character/tool-proficiency") || rc.Total != roll+5 {
-			t.Errorf("tools %d: %v %+v", roll, err, rc)
-		}
-	}
-	// A pocket is always the Sleight of Hand check, with or without Fast Hands.
-	if r, err := ResolveObjectCheck(sheet, objectFacts(ObjectPocket, 15), false, &zeroFaces{12}); err != nil || r.PlayerReceipt().Skill != "sleight-of-hand" {
-		t.Errorf("pocket: %v %+v", err, r)
-	}
-	// Sleight of Hand proficiency and Expertise count, and Reliable Talent
-	// (level 7) lifts a low die to 10.
-	f := thiefBuild(t, 7)
-	f.build.Skills = append(f.build.Skills, "sleight-of-hand")
-	f.build.Expertise = []string{"sleight-of-hand", "stealth"}
-	rich := f.sheet()
-	r, err := ResolveObjectCheck(rich, objectFacts(ObjectLock, 15), true, &zeroFaces{4})
-	// Dexterity +3, Proficiency +3, Expertise +3 = +9; the die counts as 10.
-	if rc := r.PlayerReceipt(); err != nil || rc.ReliableTalent == nil || rc.Total != 10+9 || rc.Outcome != "success" {
-		t.Errorf("expertise: %v %+v", err, rc)
-	}
-}
-
-func TestObjectChecksRefuseUnknownForeignAndWrongObjects(t *testing.T) {
-	sheet := thiefBuild(t, 3).sheet()
-	for name, tc := range map[string]struct {
-		facts ObjectFacts
-		fast  bool
-	}{
-		"no tools for a lock":       {ObjectFacts{Kind: ObjectLock, DC: 15, Trusted: true}, true},
-		"no tools for a trap":       {ObjectFacts{Kind: ObjectTrap, DC: 15, Trusted: true}, true},
-		"unknown DC":                {ObjectFacts{Kind: ObjectLock, Trusted: true, Tools: true}, true},
-		"a foreign pocket":          {ObjectFacts{Kind: ObjectPocket, DC: 15}, true},
-		"a spell instead of a lock": {ObjectFacts{Kind: "knock", DC: 15, Trusted: true, Tools: true}, true},
-		"no kind":                   {ObjectFacts{DC: 15, Trusted: true, Tools: true}, false},
-	} {
-		dice := zeroFaces{15}
-		if r, err := ResolveObjectCheck(sheet, tc.facts, tc.fast, &dice); err == nil || len(dice) != 1 {
-			t.Errorf("%s accepted: %+v (dice left %d)", name, r, len(dice))
-		}
-	}
-	// No tools is fine for a pocket.
-	if _, err := ResolveObjectCheck(sheet, ObjectFacts{Kind: ObjectPocket, DC: 15, Trusted: true}, true, &zeroFaces{12}); err != nil {
-		t.Errorf("pocket without tools: %v", err)
-	}
-	// Fast Hands needs the Thief at level 3 and the Bonus Action.
-	if _, err := ResolveObjectCheck(rogueBuild(t, 3).sheet(), objectFacts(ObjectLock, 15), true, &zeroFaces{12}); err == nil {
-		t.Error("a plain Rogue used Fast Hands")
-	}
 	if FastHandsReason(sheet, true) != "" || FastHandsReason(sheet, false) == "" || FastHandsReason(rogueBuild(t, 3).sheet(), true) == "" || FastHandsReason(thiefBuild(t, 2).sheetOrNil(), true) == "" {
 		t.Error("Fast Hands availability")
+	}
+	if !FastHands(sheet) || FastHands(rogueBuild(t, 3).sheet()) {
+		t.Error("who has Fast Hands")
 	}
 }
 
@@ -283,37 +216,18 @@ func TestStealthAttackKeepsHideOnlyBehindCover(t *testing.T) {
 }
 
 // #1136: two turns in the first round only: Initiative and Initiative - 10.
-func TestThiefsReflexesGiveTwoTurnsInTheFirstRoundOnly(t *testing.T) {
-	sheet := thiefBuild(t, 17).sheet()
-	turns, err := ReflexTurns(sheet, 1, 15, false)
-	if err != nil || !slices.Equal(turns, []ReflexTurn{{15, false}, {5, true}}) {
-		t.Fatalf("%v %v", turns, err)
-	}
+func TestThiefsReflexesNeedAThiefOfLevelSeventeen(t *testing.T) {
 	for name, tc := range map[string]struct {
-		sheet   *CharacterSheet
-		round   int
-		granted bool
+		sheet *CharacterSheet
+		has   bool
 	}{
-		"round 2":              {sheet, 2, false},
-		"already granted":      {sheet, 1, true},
-		"level 16":             {thiefBuild(t, 16).sheet(), 1, false},
-		"a Rogue with no path": {rogueBuild(t, 17).sheet(), 1, false},
+		"level 17":             {thiefBuild(t, 17).sheet(), true},
+		"level 16":             {thiefBuild(t, 16).sheet(), false},
+		"a Rogue with no path": {rogueBuild(t, 17).sheet(), false},
 	} {
-		if turns, err := ReflexTurns(tc.sheet, tc.round, 15, tc.granted); err != nil || len(turns) != 1 || turns[0].Extra {
-			t.Errorf("%s: %v %v", name, turns, err)
+		if HasThiefsReflexes(tc.sheet) != tc.has {
+			t.Errorf("%s: %t", name, !tc.has)
 		}
-	}
-	if _, err := ReflexTurns(sheet, 0, 15, false); err == nil {
-		t.Error("round 0 accepted")
-	}
-	// Equal totals put the player first; otherwise the order is Initiative.
-	got := OrderTurns([]TurnEntry{{"foe", 5, false}, {"rogue-extra", 5, true}, {"rogue", 15, true}, {"foe2", 15, false}})
-	var ids []string
-	for _, e := range got {
-		ids = append(ids, e.ID)
-	}
-	if !slices.Equal(ids, []string{"rogue", "foe2", "rogue-extra", "foe"}) {
-		t.Errorf("order %v", ids)
 	}
 }
 

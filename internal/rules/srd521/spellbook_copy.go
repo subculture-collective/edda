@@ -29,9 +29,8 @@ type SpellbookCopyReceipt struct {
 	Check  CheckReceipt `json:"check"`
 	Copied bool         `json:"copied"`
 	// TimeFrom and TimeAfter are campaign seconds.
-	TimeFrom  int            `json:"time_before"`
-	TimeAfter int            `json:"time_after"`
-	Recharges []ItemRecharge `json:"recharges,omitempty"`
+	TimeFrom  int `json:"time_before"`
+	TimeAfter int `json:"time_after"`
 	// Expired is a spell whose Concentration ended meanwhile.
 	Expired string `json:"expired,omitempty"`
 }

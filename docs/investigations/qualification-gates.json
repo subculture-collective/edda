@@ -3985,6 +3985,1057 @@
       "integration": [
         "internal/handlers/druid_entry_721_integration_test.go:TestIntegrationLaterClassDruidEntry"
       ]
+    },
+    "1098": {
+      "title": "Rogue: hp",
+      "pr": 2295,
+      "outputs": [
+        "a Rogue gains d8 or fixed 5 plus Constitution per later level, at least 1; level 1 is 8 plus Constitution",
+        "a Constitution modifier change applies to every level without healing; a d10, fixed 6 or later first-level 8 is refused"
+      ],
+      "code": [
+        "internal/rules/srd521/advancement.go:Advance"
+      ],
+      "tests": [
+        "internal/rules/srd521/rogue_progression_test.go:TestRogueFixtureAdvancesWithTheSharedD8Transition",
+        "internal/rules/srd521/rogue_progression_test.go:TestRogueConstitutionChangeIsRetroactive"
+      ],
+      "integration": [
+        "internal/handlers/advancement_integration_test.go:TestIntegrationClassFixtureAdvancement"
+      ]
+    },
+    "1099": {
+      "title": "Rogue: traits",
+      "pr": 2497,
+      "outputs": [
+        "a first Rogue gets Dexterity and Intelligence saves, Simple weapons, Martial weapons with Finesse or Light, Light armor and Thieves' Tools",
+        "a Longsword or Greatsword is not covered"
+      ],
+      "code": [
+        "internal/rules/srd521/rogue.go:RogueWeaponProficient"
+      ],
+      "tests": [
+        "internal/rules/srd521/rogue_test.go:TestRogueTraitsAndWeaponTraining"
+      ],
+      "integration": [
+        "internal/handlers/class_creation_integration_test.go:TestIntegrationCreationMakesEveryClass"
+      ],
+      "clients": [
+        "frontend/tests/browser/martial-creation.spec.ts"
+      ]
+    },
+    "1100": {
+      "title": "Rogue: skills",
+      "pr": 2497,
+      "outputs": [
+        "a first Rogue picks exactly four distinct skills from the ten on the class list; three, five, a repeat, Survival, Arcana or an already held skill is refused"
+      ],
+      "code": [
+        "internal/rules/srd521/class_creation.go:CreationCatalogue.Class",
+        "internal/rules/srd521/class_creation.go:StartingChoices.check"
+      ],
+      "tests": [
+        "internal/rules/srd521/rogue_progression_test.go:TestRogueChoosesExactlyFourDistinctSkills",
+        "internal/rules/srd521/class_creation_test.go:TestCreationRefusesUnlawfulChoices"
+      ],
+      "integration": [
+        "internal/handlers/class_creation_integration_test.go:TestIntegrationCreationMakesEveryClass"
+      ],
+      "clients": [
+        "frontend/tests/browser/martial-creation.spec.ts"
+      ]
+    },
+    "1101": {
+      "title": "Rogue: equipment",
+      "pr": 2278,
+      "outputs": [
+        "package A is Leather Armor, 2 Daggers, Shortsword, Shortbow, 20 Arrows, Quiver, Thieves' Tools, Burglar's Pack and 8 GP; package B is 100 GP",
+        "one package is taken once, as inventory rows with nothing worn"
+      ],
+      "code": [
+        "internal/rules/srd521/starting_equipment.go:StartingEquipmentPackage"
+      ],
+      "tests": [
+        "internal/rules/srd521/rogue_test.go:TestRogueStartingEquipment"
+      ],
+      "integration": [
+        "internal/handlers/creation_choice_integration_test.go:TestIntegrationStartingEquipmentChoice"
+      ]
+    },
+    "1102": {
+      "title": "Rogue: multiclass",
+      "pr": 2298,
+      "outputs": [
+        "entering Rogue needs Dexterity 13 and each current class's minimum, and gives a d8 or 5, one Rogue skill, Thieves' Tools, Light armor and the level 1 features",
+        "no saves, weapons or starting equipment are granted again"
+      ],
+      "code": [
+        "internal/rules/srd521/multiclass.go:MulticlassEntryReason",
+        "internal/rules/srd521/multiclass.go:MulticlassEntryGrants"
+      ],
+      "tests": [
+        "internal/rules/srd521/rogue_progression_test.go:TestFighterFourEntersRogueOne"
+      ],
+      "integration": [
+        "internal/handlers/advancement_integration_test.go:TestIntegrationMulticlassEntry"
+      ]
+    },
+    "1103": {
+      "title": "Rogue: expertise",
+      "pr": 2586,
+      "outputs": [
+        "a Rogue doubles the Proficiency Bonus for two proficient skills at level 1 and for two more from level 6 (+4 at PB 2, +6 at PB 3)",
+        "the sheet offers the second pair until it is taken; a tool, an unproficient or repeated skill, a pair before level 6 and a third pair are refused"
+      ],
+      "code": [
+        "internal/rules/srd521/rogue_choices.go:ChooseRogueExpertise",
+        "internal/rules/srd521/rogue_choices.go:projectRogueChoices",
+        "internal/rules/srd521/rogue_choices.go:ResolveRogueExpertise",
+        "internal/engine/creation_choice_confirmation.go:confirmCreationChoice"
+      ],
+      "tests": [
+        "internal/rules/srd521/rogue_progression_test.go:TestRogueExpertiseChoices",
+        "internal/rules/srd521/languages_test.go:TestRogueExpertiseAtLevelSix"
+      ],
+      "integration": [
+        "internal/handlers/rogue_features_integration_test.go:TestIntegrationRogueStartingChoices",
+        "internal/handlers/rogue_features_integration_test.go:TestIntegrationRogueLevelSixExpertise"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx",
+        "frontend/tests/browser/martial-creation.spec.ts"
+      ]
+    },
+    "1104": {
+      "title": "Rogue: sneak attack",
+      "pr": 2316,
+      "outputs": [
+        "a hit with a Finesse or Ranged weapon against a creature, with Advantage or a capable ally within 5 feet and no Disadvantage, adds ceil(Rogue level / 2)d6 of the weapon's type",
+        "it applies once per turn and doubles on a Critical Hit"
+      ],
+      "code": [
+        "internal/rules/srd521/rogue.go:SneakAttackReason",
+        "internal/rules/srd521/rogue.go:ApplySneakAttackForgoing"
+      ],
+      "tests": [
+        "internal/rules/srd521/rogue_test.go:TestSneakAttack",
+        "internal/combat/rogue_test.go:TestSneakAttackUseEndsWithTheTurn"
+      ],
+      "integration": [
+        "internal/handlers/rogue_integration_test.go:TestIntegrationRogueSteadyAimSneakAttackAndUncannyDodge",
+        "internal/handlers/allies_integration_test.go:TestIntegrationAllySneakAttackAndTurns"
+      ],
+      "clients": [
+        "tui/character/class_features_test.go"
+      ]
+    },
+    "1105": {
+      "title": "Rogue: languages",
+      "pr": 2586,
+      "outputs": [
+        "a Rogue knows Thieves' Cant plus one language from the standard or rare table; the sheet and the storyteller read them with the languages of creation",
+        "common, Thieves' Cant, a known or unknown language and a second extra one are refused"
+      ],
+      "code": [
+        "internal/rules/srd521/rogue_choices.go:ChooseRogueLanguage",
+        "internal/rules/srd521/rogue_choices.go:RogueLanguages",
+        "internal/rules/srd521/languages.go:languagesOf"
+      ],
+      "tests": [
+        "internal/rules/srd521/rogue_progression_test.go:TestRogueLanguages",
+        "internal/rules/srd521/languages_test.go:TestLanguagesAndMasteriesOnTheSheet"
+      ],
+      "integration": [
+        "internal/handlers/rogue_features_integration_test.go:TestIntegrationRogueStartingChoices"
+      ],
+      "clients": [
+        "frontend/tests/RulesSheet.test.tsx",
+        "frontend/tests/browser/martial-creation.spec.ts"
+      ]
+    },
+    "1106": {
+      "title": "Rogue: mastery",
+      "pr": 2586,
+      "outputs": [
+        "a level 1 Rogue masters exactly two different proficient weapon kinds, which the sheet names, and the Weapons table gives each its property",
+        "a finished Long Rest lets the Rogue replace one kind"
+      ],
+      "code": [
+        "internal/rules/srd521/rogue_choices.go:ValidateRogueMastery",
+        "internal/rules/srd521/languages.go:nameMasteries",
+        "internal/rules/srd521/fighter_mastery.go:SelectMastery"
+      ],
+      "tests": [
+        "internal/rules/srd521/rogue_progression_test.go:TestRogueWeaponMastery"
+      ],
+      "integration": [
+        "internal/handlers/rogue_features_integration_test.go:TestIntegrationRogueStartingChoices",
+        "internal/handlers/mastery_swap_integration_test.go:TestIntegrationRogueMasterySwap"
+      ],
+      "clients": [
+        "frontend/tests/browser/martial-creation.spec.ts"
+      ]
+    },
+    "1107": {
+      "title": "Rogue: cunning action",
+      "pr": 2324,
+      "outputs": [
+        "from level 2 a Rogue can Dash, Disengage or Hide with the Bonus Action on its own turn (entry cunning-action)",
+        "a level 1 Rogue or a spent Bonus Action is refused"
+      ],
+      "code": [
+        "internal/game/encounter_action.go:prepareStoredAction"
+      ],
+      "tests": [
+        "internal/combat/opportunity_test.go:TestBonusActionDashDisengageAndHide",
+        "internal/rules/srd521/rogue_test.go:TestRogueFixtureFeaturesFollowTheClassTable"
+      ],
+      "integration": [
+        "internal/handlers/opportunity_integration_test.go:TestIntegrationFoeOpportunityAttackAndCunningDisengage",
+        "internal/handlers/opportunity_integration_test.go:TestIntegrationCunningActionNeedsRogueLevelTwo"
+      ],
+      "clients": [
+        "frontend/tests/BeastShape.test.tsx"
+      ]
+    },
+    "1108": {
+      "title": "Rogue: subclass",
+      "pr": 2278,
+      "outputs": [
+        "a Rogue of level 3 chooses Thief once; level 2, a second choice or another class's subclass is refused",
+        "thief features follow Rogue levels 3, 9, 13 and 17"
+      ],
+      "code": [
+        "internal/rules/srd521/creation_choices.go:ResolveCreationChoice",
+        "internal/rules/srd521/thief.go:ThiefGrants"
+      ],
+      "tests": [
+        "internal/rules/srd521/creation_choices_test.go:TestCreationChoiceResolvesOnceAndGrantsAtOrBelowClassLevel",
+        "internal/rules/srd521/thief_test.go:TestThiefGrantsFollowRogueLevels"
+      ],
+      "integration": [
+        "internal/handlers/creation_choice_integration_test.go:TestIntegrationSubclassChoice"
+      ]
+    },
+    "1109": {
+      "title": "Rogue: steady aim",
+      "pr": 2303,
+      "outputs": [
+        "from level 3, Steady Aim takes the Bonus Action before any movement, gives Advantage on the next attack roll this turn and sets Speed to 0",
+        "moving first refuses it, and nothing carries to the next turn"
+      ],
+      "code": [
+        "internal/rules/srd521/rogue.go:SteadyAimReason",
+        "internal/combat/encounter.go:Encounter.Spend"
+      ],
+      "tests": [
+        "internal/combat/rogue_test.go:TestSteadyAimGivesTheNextAttackRollAdvantageThisTurn",
+        "internal/combat/rogue_test.go:TestSteadyAimNeedsNoMovementAndTheBonusAction"
+      ],
+      "integration": [
+        "internal/handlers/rogue_integration_test.go:TestIntegrationRogueSteadyAimSneakAttackAndUncannyDodge"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx",
+        "tui/character/class_features_test.go"
+      ]
+    },
+    "1110": {
+      "title": "Rogue: improvement",
+      "pr": 2354,
+      "outputs": [
+        "a Rogue gets an Ability Score Improvement or qualified feat at levels 4, 8, 10, 12 and 16",
+        "spell Recall is refused without Spellcasting and a taken grant cannot be taken again"
+      ],
+      "code": [
+        "internal/rules/srd521/feats.go:featGrants"
+      ],
+      "tests": [
+        "internal/rules/srd521/feats_test.go:TestClassFeatGrantsAndEpicBoons"
+      ],
+      "integration": [
+        "internal/handlers/feat_fate_integration_test.go:TestIntegrationClassFeatGrantsAndEpicBoon"
+      ],
+      "clients": [
+        "frontend/tests/browser/feat-selection.spec.ts"
+      ]
+    },
+    "1111": {
+      "title": "Rogue: strike",
+      "pr": 2310,
+      "outputs": [
+        "from level 5, a chosen Cunning Strike forgoes its dice before the roll and resolves after damage against DC 8 + Dexterity modifier + Proficiency Bonus",
+        "without Sneak Attack nothing is forgone and nothing happens"
+      ],
+      "code": [
+        "internal/rules/srd521/cunning_strike.go:CunningStrikeReason",
+        "internal/engine/weapon_attack.go:applyCunningStrike"
+      ],
+      "tests": [
+        "internal/rules/srd521/weapon_attack_test.go:TestCunningStrike"
+      ],
+      "integration": [
+        "internal/handlers/weapon_attack_integration_test.go:TestIntegrationRogueCunningStrike"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "1112": {
+      "title": "Rogue: poison",
+      "pr": 2321,
+      "outputs": [
+        "poison costs 1d6 and needs a Poisoner's Kit on the Rogue; a failed Constitution save gives Poisoned",
+        "the target repeats the save at the end of its turns; success ends only that instance"
+      ],
+      "code": [
+        "internal/rules/srd521/cunning_strike.go:CunningStrikeReason",
+        "internal/engine/weapon_attack.go:applyCunningStrike"
+      ],
+      "tests": [
+        "internal/rules/srd521/weapon_attack_test.go:TestCunningStrike"
+      ],
+      "integration": [
+        "internal/handlers/rogue_integration_test.go:TestIntegrationRogueCunningPoison"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "1113": {
+      "title": "Rogue: trip",
+      "pr": 2310,
+      "outputs": [
+        "trip costs 1d6; a Large or smaller target that fails a Dexterity save is Prone"
+      ],
+      "code": [
+        "internal/engine/weapon_attack.go:applyCunningStrike"
+      ],
+      "tests": [
+        "internal/rules/srd521/weapon_attack_test.go:TestCunningStrike"
+      ],
+      "integration": [
+        "internal/handlers/weapon_attack_integration_test.go:TestIntegrationRogueCunningStrike"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "1114": {
+      "title": "Rogue: withdraw",
+      "pr": 2310,
+      "outputs": [
+        "withdraw costs 1d6 and moves the Rogue up to half its Speed straight away without Opportunity Attacks (15 feet at Speed 30)",
+        "after Steady Aim the Speed is 0, so it does not move"
+      ],
+      "code": [
+        "internal/engine/weapon_attack.go:applyCunningStrike"
+      ],
+      "tests": [
+        "internal/rules/srd521/weapon_attack_test.go:TestCunningStrike"
+      ],
+      "integration": [
+        "internal/handlers/weapon_attack_integration_test.go:TestIntegrationRogueCunningStrike"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "1115": {
+      "title": "Rogue: uncanny dodge",
+      "pr": 2560,
+      "outputs": [
+        "from level 5, a Reaction to an attack hit from a seen attacker halves the damage, rounded down (9 becomes 4)",
+        "a miss, an unseen attacker or level 4 is refused"
+      ],
+      "code": [
+        "internal/rules/srd521/rogue.go:CanUncannyDodge",
+        "internal/rules/srd521/rogue.go:ApplyUncannyDodge"
+      ],
+      "tests": [
+        "internal/rules/srd521/rogue_test.go:TestSteadyAimUncannyDodgeAndElusiveRules"
+      ],
+      "integration": [
+        "internal/handlers/rogue_integration_test.go:TestIntegrationRogueSteadyAimSneakAttackAndUncannyDodge",
+        "internal/handlers/opportunity_answers_integration_test.go:TestIntegrationUncannyDodgeAnswersAnOpportunityAttack"
+      ]
+    },
+    "1116": {
+      "title": "Rogue: evasion",
+      "pr": 2586,
+      "outputs": [
+        "from level 7, a Dexterity save for half deals no damage on a success and half on a failure",
+        "a Constitution save or an Incapacitated Rogue gets no Evasion"
+      ],
+      "code": [
+        "internal/rules/srd521/save_damage.go:ResolveSaveDamage",
+        "internal/rules/srd521/save_damage.go:EvasionSource"
+      ],
+      "tests": [
+        "internal/rules/srd521/rogue_test.go:TestRogueEvasionAndReliableTalent"
+      ],
+      "integration": [
+        "internal/handlers/rogue_features_integration_test.go:TestIntegrationRogueEvasion"
+      ]
+    },
+    "1117": {
+      "title": "Rogue: reliable talent",
+      "pr": 2516,
+      "outputs": [
+        "from level 7, a kept d20 of 9 or lower on a proficient skill or tool check counts as 10",
+        "unproficient checks, plain ability checks and saves are unchanged"
+      ],
+      "code": [
+        "internal/rules/srd521/rogue.go:reliableTalentApplies"
+      ],
+      "tests": [
+        "internal/rules/srd521/rogue_test.go:TestRogueEvasionAndReliableTalent"
+      ],
+      "integration": [
+        "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsForAThief"
+      ]
+    },
+    "1118": {
+      "title": "Rogue: improved strike",
+      "pr": 2321,
+      "outputs": [
+        "from level 11, one attack takes up to two different Cunning Strike effects and pays each cost",
+        "three effects, a repeat or a pair at level 10 is refused"
+      ],
+      "code": [
+        "internal/rules/srd521/cunning_strike.go:CunningStrikeReason",
+        "internal/rules/srd521/cunning_strike.go:CunningStrikeDice"
+      ],
+      "tests": [
+        "internal/rules/srd521/weapon_attack_test.go:TestCunningStrike"
+      ],
+      "integration": [
+        "internal/handlers/rogue_integration_test.go:TestIntegrationRogueImprovedCunningStrike"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "1119": {
+      "title": "Rogue: daze",
+      "pr": 2321,
+      "outputs": [
+        "from level 14, Daze costs 2d6; on a failed Constitution save the target's next turn allows only one of a move, an action or a Bonus Action"
+      ],
+      "code": [
+        "internal/rules/srd521/cunning_strike.go:CunningStrikeReason",
+        "internal/engine/weapon_attack.go:applyCunningStrike"
+      ],
+      "tests": [
+        "internal/rules/srd521/weapon_attack_test.go:TestCunningStrike"
+      ],
+      "integration": [
+        "internal/handlers/rogue_integration_test.go:TestIntegrationRogueDaze",
+        "internal/handlers/rogue_integration_test.go:TestIntegrationRogueDeviousStrikesNeedLevel14"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "1120": {
+      "title": "Rogue: knock out",
+      "pr": 2321,
+      "outputs": [
+        "from level 14, Knock Out costs 6d6; a failed Constitution save gives Unconscious for 1 minute or until it takes damage",
+        "it repeats the save at the end of its turns, and ending it leaves other sources alone"
+      ],
+      "code": [
+        "internal/rules/srd521/cunning_strike.go:CunningStrikeReason",
+        "internal/engine/weapon_attack.go:applyCunningStrike"
+      ],
+      "tests": [
+        "internal/rules/srd521/weapon_attack_test.go:TestCunningStrike"
+      ],
+      "integration": [
+        "internal/handlers/rogue_integration_test.go:TestIntegrationRogueKnockOut",
+        "internal/handlers/rogue_integration_test.go:TestIntegrationRogueKnockOutEndsOnASuccessfulSave"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "1121": {
+      "title": "Rogue: obscure",
+      "pr": 2321,
+      "outputs": [
+        "from level 14, Obscure costs 3d6; a failed Dexterity save gives Blinded until the end of the target's next turn"
+      ],
+      "code": [
+        "internal/rules/srd521/cunning_strike.go:CunningStrikeReason",
+        "internal/engine/weapon_attack.go:applyCunningStrike"
+      ],
+      "tests": [
+        "internal/rules/srd521/weapon_attack_test.go:TestCunningStrike"
+      ],
+      "integration": [
+        "internal/handlers/rogue_integration_test.go:TestIntegrationRogueObscure"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "1122": {
+      "title": "Rogue: slippery mind",
+      "pr": 2303,
+      "outputs": [
+        "from level 15 the Rogue adds its Proficiency Bonus once to Wisdom and Charisma saves"
+      ],
+      "code": [
+        "internal/rules/srd521/class_features.go:projectFeatureFixture"
+      ],
+      "tests": [
+        "internal/rules/srd521/rogue_test.go:TestRogueSavesAndSlipperyMind"
+      ],
+      "integration": [
+        "internal/handlers/rogue_integration_test.go:TestIntegrationRogueStrokeOfLuck"
+      ],
+      "clients": [
+        "tui/character/class_features_test.go"
+      ]
+    },
+    "1123": {
+      "title": "Rogue: elusive",
+      "pr": 2586,
+      "outputs": [
+        "from level 18 no attack roll against the Rogue has Advantage unless it is Incapacitated"
+      ],
+      "code": [
+        "internal/rules/srd521/rogue.go:ElusiveApplies",
+        "internal/combat/encounter.go:Encounter.IncomingAttack"
+      ],
+      "tests": [
+        "internal/combat/rogue_test.go:TestElusiveRemovesAdvantageAgainstTheRogue",
+        "internal/rules/srd521/rogue_test.go:TestSteadyAimUncannyDodgeAndElusiveRules"
+      ],
+      "integration": [
+        "internal/handlers/rogue_features_integration_test.go:TestIntegrationElusive"
+      ]
+    },
+    "1124": {
+      "title": "Rogue: boon",
+      "pr": 2354,
+      "outputs": [
+        "a level 19 Rogue takes an Epic Boon or another qualified feat; nothing is picked for it",
+        "a boon below 19 or an unqualified feat is refused"
+      ],
+      "code": [
+        "internal/rules/srd521/feats.go:featGrants"
+      ],
+      "tests": [
+        "internal/rules/srd521/feats_test.go:TestClassFeatGrantsAndEpicBoons"
+      ],
+      "integration": [
+        "internal/handlers/feat_fate_integration_test.go:TestIntegrationClassFeatGrantsAndEpicBoon"
+      ],
+      "clients": [
+        "frontend/tests/browser/feat-selection.spec.ts"
+      ]
+    },
+    "1125": {
+      "title": "Rogue: luck",
+      "pr": 2361,
+      "outputs": [
+        "a level 20 Rogue turns a failed attack, check or declared save d20 into a 20, once per Short or Long Rest",
+        "a success, a hidden save DC or level 19 spends nothing or is refused"
+      ],
+      "code": [
+        "internal/rules/srd521/rogue.go:StrokeOfLuckReason",
+        "internal/rules/srd521/roll_window.go:RollOptions"
+      ],
+      "tests": [
+        "internal/rules/srd521/rogue_test.go:TestStrokeOfLuck",
+        "internal/rules/srd521/roll_window_test.go:TestStrokeOfLuckAndHeroicReplaceTheD20"
+      ],
+      "integration": [
+        "internal/handlers/rogue_integration_test.go:TestIntegrationRogueStrokeOfLuck",
+        "internal/handlers/roll_window_integration_test.go:TestIntegrationRollWindowStrokeOfLuckOnAMissedAttack"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "1126": {
+      "title": "Rogue: fast hands check",
+      "pr": 2586,
+      "outputs": [
+        "with Fast Hands a Thief picks a lock, disarms a trap or picks a pocket in a fight with the Bonus Action: Dexterity (Sleight of Hand) against the storyteller's DC, which defaults to 15 (14 fails, 15 succeeds)",
+        "anybody else, and a Thief whose Bonus Action is spent, needs the Utilize action"
+      ],
+      "code": [
+        "internal/rules/srd521/sleight.go:ParseSleight",
+        "internal/rules/srd521/sleight.go:SleightCheck",
+        "internal/rules/srd521/sleight.go:FastHands",
+        "internal/game/sleight.go:prepareSleight",
+        "internal/engine/sleight.go:resolveSleight"
+      ],
+      "tests": [
+        "internal/rules/srd521/sleight_test.go:TestParseSleight",
+        "internal/rules/srd521/sleight_test.go:TestSleightCheck",
+        "internal/rules/srd521/thief_test.go:TestFastHandsReason"
+      ],
+      "integration": [
+        "internal/handlers/sleight_integration_test.go:TestIntegrationPickALockInAFight",
+        "internal/handlers/sleight_integration_test.go:TestIntegrationSleightWaitsForAFeature",
+        "internal/handlers/sleight_integration_test.go:TestIntegrationFastHandsOnTheSheet"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx",
+        "frontend/tests/RollChoice.test.tsx"
+      ]
+    },
+    "1127": {
+      "title": "Rogue: fast hands object",
+      "pr": 2344,
+      "outputs": [
+        "a level 3 Thief may Use an Object with the Bonus Action: Utilize for the Signal Whistle, Magic for the Wand of Magic Detection"
+      ],
+      "code": [
+        "internal/rules/srd521/thief.go:FastHandsObjectReason",
+        "internal/engine/item_activation.go:confirmItemActivation"
+      ],
+      "tests": [
+        "internal/rules/srd521/thief_test.go:TestFastHandsUseAnObject"
+      ],
+      "integration": [
+        "internal/handlers/item_activation_integration_test.go:TestIntegrationItemsInAnEncounter",
+        "internal/handlers/item_activation_integration_test.go:TestIntegrationWandChargesAndDawnRecharge"
+      ]
+    },
+    "1128": {
+      "title": "Rogue: climber",
+      "pr": 2586,
+      "outputs": [
+        "a Thief has a Climb Speed equal to its current Speed (30 gives 30, 0 gives 0), so 5 feet of climbing cost 5 feet of movement and not 10"
+      ],
+      "code": [
+        "internal/rules/srd521/thief.go:thiefSpeed",
+        "internal/rules/srd521/thief.go:ClimbSpeedFeet"
+      ],
+      "tests": [
+        "internal/rules/srd521/thief_test.go:TestSecondStoryWorkClimbSpeedEqualsSpeed"
+      ],
+      "integration": [
+        "internal/handlers/rogue_features_integration_test.go:TestIntegrationThiefClimbs"
+      ],
+      "clients": [
+        "frontend/tests/RulesSheet.test.tsx"
+      ]
+    },
+    "1129": {
+      "title": "Rogue: jumper",
+      "pr": 2586,
+      "outputs": [
+        "a Thief uses Dexterity in place of Strength for jumps when it is higher: Dexterity 16 gives a 16-foot Long Jump and a 6-foot High Jump after a run-up, against 10 and 3 with Strength 10",
+        "in a fight a Long Jump costs a foot of movement per foot, needs 10 feet walked right before it for the full distance, and risks falling Prone in Difficult Terrain (DC 10 Acrobatics)"
+      ],
+      "code": [
+        "internal/rules/srd521/jump.go:jumpsOf",
+        "internal/combat/jump.go:Encounter.RunningStart",
+        "internal/combat/jump.go:Encounter.PrepareLongJump",
+        "internal/game/long_jump.go:prepareLongJump",
+        "internal/engine/long_jump.go:resolveLongJump"
+      ],
+      "tests": [
+        "internal/rules/srd521/thief_test.go:TestSecondStoryWorkJumpUsesDexterityOrStrength",
+        "internal/combat/jump_test.go:TestLongJumpCostAndRunUp"
+      ],
+      "integration": [
+        "internal/handlers/long_jump_integration_test.go:TestIntegrationLongJump",
+        "internal/handlers/long_jump_integration_test.go:TestIntegrationLongJumpRunUp",
+        "internal/handlers/long_jump_integration_test.go:TestIntegrationLongJumpLandsInDifficultTerrain",
+        "internal/handlers/long_jump_integration_test.go:TestIntegrationLongJumpLandingWaitsForAFeature"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx",
+        "frontend/tests/RulesSheet.test.tsx"
+      ]
+    },
+    "1130": {
+      "title": "Rogue: stealth attack",
+      "pr": 2342,
+      "outputs": [
+        "Stealth Attack is a 1d6 Cunning Strike for a level 9 Thief; Hide then survives the attack and stays at the end of the turn only behind Three-Quarters or Total Cover"
+      ],
+      "code": [
+        "internal/rules/srd521/thief.go:StealthAttackKeepsHide",
+        "internal/combat/hide.go:Encounter.HoldHide",
+        "internal/rules/srd521/cunning_strike.go:CunningStrikeReason"
+      ],
+      "tests": [
+        "internal/rules/srd521/thief_test.go:TestStealthAttackIsACunningStrikeOption",
+        "internal/combat/hide_test.go:TestStealthAttackHoldsHideUntilTheTurnEnds"
+      ],
+      "integration": [
+        "internal/handlers/rogue_integration_test.go:TestIntegrationThiefStealthAttackHoldsHideThroughTheTurn"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "1131": {
+      "title": "Rogue: attunement",
+      "pr": 2344,
+      "outputs": [
+        "use Magic Device lets a level 13 Thief attune to four items instead of three"
+      ],
+      "code": [
+        "internal/rules/srd521/thief_items.go:AttunementLimit",
+        "internal/rules/srd521/thief_items.go:AttuneReason"
+      ],
+      "tests": [
+        "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals"
+      ],
+      "integration": [
+        "internal/handlers/item_activation_integration_test.go:TestIntegrationItemAttunementAndWornItems"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "1132": {
+      "title": "Rogue: charges",
+      "pr": 2344,
+      "outputs": [
+        "when an item spends charges the Thief rolls 1d6: 6 spends none, 1-5 spend the cost; an empty item rolls nothing"
+      ],
+      "code": [
+        "internal/rules/srd521/use_magic_device.go:SpendCharges"
+      ],
+      "tests": [
+        "internal/rules/srd521/thief_items_test.go:TestUseMagicDeviceConservesChargesOnASix"
+      ],
+      "integration": [
+        "internal/handlers/item_activation_integration_test.go:TestIntegrationWandChargesAndDawnRecharge"
+      ]
+    },
+    "1133": {
+      "title": "Rogue: scroll check",
+      "pr": 2516,
+      "outputs": [
+        "the Thief casts a cantrip or level 1 scroll without a check; levels 2-9 need Intelligence (Arcana) DC 10 + level, and a failure disintegrates the scroll"
+      ],
+      "code": [
+        "internal/rules/srd521/use_magic_device.go:UseScroll",
+        "internal/rules/srd521/use_magic_device.go:ThiefScrollCheckDC"
+      ],
+      "tests": [
+        "internal/rules/srd521/use_magic_device_test.go:TestThiefReadsAnyScroll"
+      ],
+      "integration": [
+        "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollsForAThief"
+      ]
+    },
+    "1134": {
+      "title": "Rogue: scroll light",
+      "pr": 2516,
+      "outputs": [
+        "a Thief casts Light from a scroll with no spell of its own, spending the scroll and no slot, and may dismiss it"
+      ],
+      "code": [
+        "internal/rules/srd521/use_magic_device.go:UseScroll",
+        "internal/engine/item_casting.go:readCastScroll"
+      ],
+      "tests": [
+        "internal/rules/srd521/use_magic_device_test.go:TestThiefReadsAnyScroll"
+      ],
+      "integration": [
+        "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationLastingScrollsForAThief"
+      ],
+      "clients": [
+        "frontend/tests/browser/scroll-light.spec.ts"
+      ]
+    },
+    "1135": {
+      "title": "Rogue: scroll detect",
+      "pr": 2586,
+      "outputs": [
+        "Detect Magic cast from a scroll spends the scroll and no slot, and cannot be cast as a Ritual"
+      ],
+      "code": [
+        "internal/rules/srd521/use_magic_device.go:UseScroll",
+        "internal/rules/srd521/item_casting.go:ItemCastGap"
+      ],
+      "tests": [
+        "internal/rules/srd521/use_magic_device_test.go:TestThiefReadsAnyScroll"
+      ],
+      "integration": [
+        "internal/handlers/rogue_features_integration_test.go:TestIntegrationThiefReadsDetectMagicAndAid",
+        "internal/handlers/item_activation_integration_test.go:TestIntegrationScrollUseReasons",
+        "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollRefusals"
+      ]
+    },
+    "1136": {
+      "title": "Rogue: reflexes",
+      "pr": 2586,
+      "outputs": [
+        "in round 1 only, a level 17 Thief takes a turn at its Initiative and another at that minus 10, first on a tie; each is a whole turn with its own action, Bonus Action, movement and Sneak Attack"
+      ],
+      "code": [
+        "internal/combat/reflexes.go:Encounter.GrantReflexes",
+        "internal/combat/reflexes.go:Encounter.startReflexes",
+        "internal/combat/reflexes.go:Encounter.endReflexes",
+        "internal/rules/srd521/thief.go:HasThiefsReflexes"
+      ],
+      "tests": [
+        "internal/combat/reflexes_test.go:TestThiefsReflexesTurnOrder",
+        "internal/combat/reflexes_test.go:TestThiefsReflexesAreTheNextTurn",
+        "internal/rules/srd521/thief_test.go:TestThiefsReflexesNeedAThiefOfLevelSeventeen"
+      ],
+      "integration": [
+        "internal/handlers/thiefs_reflexes_integration_test.go:TestIntegrationThiefsReflexes",
+        "internal/handlers/thiefs_reflexes_integration_test.go:TestIntegrationThiefsReflexesTurnOrder"
+      ]
+    },
+    "1137": {
+      "title": "Rogue: hide",
+      "pr": 2586,
+      "outputs": [
+        "Hide is a DC 15 Dexterity (Stealth) check, out of sight and Heavily Obscured or behind Three-Quarters or Total Cover; success gives Invisible, and the total is the DC to find you",
+        "it ends on an attack roll, a Verbal spell, a Signal Whistle or Countercharm, or when a foe sees you in the open or finds you with the Search action on its turn"
+      ],
+      "code": [
+        "internal/combat/hide.go:Encounter.HideReason",
+        "internal/combat/hide.go:Encounter.StartHide",
+        "internal/combat/hide.go:Encounter.EndHide",
+        "internal/combat/hide.go:Encounter.SeeksPlayer",
+        "internal/engine/hide.go:soundsOff",
+        "internal/engine/hide.go:emanationRun.seeksHidden"
+      ],
+      "tests": [
+        "internal/combat/hide_test.go:TestHideNeedsTheSceneAndLastsUntilOneEndEvent",
+        "internal/combat/hide_test.go:TestSeeksPlayer",
+        "internal/rules/srd521/hide_test.go:TestHideCheckAndInstance"
+      ],
+      "integration": [
+        "internal/handlers/ready_features_integration_test.go:TestIntegrationHide",
+        "internal/handlers/hide_search_integration_test.go:TestIntegrationFoesSearchForAHiddenCharacter",
+        "internal/handlers/hide_search_integration_test.go:TestIntegrationNoiseEndsHide"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "1138": {
+      "title": "Rogue: object check",
+      "pr": 2586,
+      "outputs": [
+        "a lock, a trap or a pocket in a fight takes a Dexterity (Sleight of Hand) check; a lock and a trap need Thieves' Tools, a pocket a living foe within 5 feet",
+        "the storyteller says whether it can be done and the DC, for this fight and this place only; the player never reads the DC"
+      ],
+      "code": [
+        "internal/rules/srd521/sleight.go:SleightCheck",
+        "internal/game/sleight.go:prepareSleight",
+        "internal/game/sleight.go:sceneBuilder.sleight",
+        "internal/engine/sleight.go:settleSleight"
+      ],
+      "tests": [
+        "internal/rules/srd521/sleight_test.go:TestSleightCheck",
+        "internal/rules/srd521/sleight_test.go:TestSleightResult"
+      ],
+      "integration": [
+        "internal/handlers/sleight_integration_test.go:TestIntegrationPickALockInAFight",
+        "internal/handlers/sleight_integration_test.go:TestIntegrationPickAPocketInAFight"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "1139": {
+      "title": "Rogue: utilize",
+      "pr": 2344,
+      "outputs": [
+        "blowing the Signal Whistle takes Utilize (or the Bonus Action with Fast Hands), is heard out to 600 ft and does not consume it"
+      ],
+      "code": [
+        "internal/rules/srd521/thief_items.go:UseSignalWhistle"
+      ],
+      "tests": [
+        "internal/rules/srd521/thief_items_test.go:TestSignalWhistleCarries600Feet"
+      ],
+      "integration": [
+        "internal/handlers/item_activation_integration_test.go:TestIntegrationItemsInAnEncounter"
+      ]
+    },
+    "1140": {
+      "title": "Rogue: magic item",
+      "pr": 2344,
+      "outputs": [
+        "the Wand of Magic Detection spends 1 of 3 charges to cast Detect Magic with no slot or attunement, and the last charge does not destroy it"
+      ],
+      "code": [
+        "internal/rules/srd521/thief_items.go:UseWand"
+      ],
+      "tests": [
+        "internal/rules/srd521/thief_items_test.go:TestWandOfMagicDetection"
+      ],
+      "integration": [
+        "internal/handlers/item_activation_integration_test.go:TestIntegrationWandChargesAndDawnRecharge"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "1141": {
+      "title": "Rogue: attune item",
+      "pr": 2344,
+      "outputs": [
+        "attuning to the Cloak or Ring of Protection, Gauntlets of Ogre Power or Ring of Jumping takes a focused Short Rest on an owned item, never two of a kind",
+        "attunement ends by Short Rest (not if cursed), death, another attuner, a lost prerequisite or 24 hours over 100 ft away"
+      ],
+      "code": [
+        "internal/rules/srd521/thief_items.go:AttuneReason",
+        "internal/rules/srd521/thief_items.go:Attune",
+        "internal/rules/srd521/thief_items.go:AttunementEnds"
+      ],
+      "tests": [
+        "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+        "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+      ],
+      "integration": [
+        "internal/handlers/item_activation_integration_test.go:TestIntegrationItemAttunementAndWornItems"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "1142": {
+      "title": "Rogue: scroll item",
+      "pr": 2542,
+      "outputs": [
+        "a Spell Scroll casts its spell at the printed DC and attack bonus (13/+5 up to 19/+11) with no slot, and is consumed; an interrupted casting keeps it",
+        "a reader without Use Magic Device needs the spell on its class list and a check above its castable level; failure removes the spell"
+      ],
+      "code": [
+        "internal/rules/srd521/use_magic_device.go:UseScroll",
+        "internal/engine/item_casting.go:readCastScroll",
+        "internal/rules/srd521/item_casting.go:ItemCastGap"
+      ],
+      "tests": [
+        "internal/rules/srd521/use_magic_device_test.go:TestSpellScrollTableAndConsumption"
+      ],
+      "integration": [
+        "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollReadingCheck",
+        "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationSpellScrollRefusals",
+        "internal/handlers/spell_scrolls_integration_test.go:TestIntegrationClericSpellScrolls"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "1143": {
+      "title": "Rogue: scroll aid",
+      "pr": 2586,
+      "outputs": [
+        "a level 2 Aid scroll needs the Thief’s Intelligence (Arcana) DC 12 and then casts the ordinary Aid effect"
+      ],
+      "code": [
+        "internal/rules/srd521/use_magic_device.go:UseScroll",
+        "internal/rules/srd521/use_magic_device.go:ThiefScrollCheckDC"
+      ],
+      "tests": [
+        "internal/rules/srd521/use_magic_device_test.go:TestThiefReadsAnyScroll"
+      ],
+      "integration": [
+        "internal/handlers/rogue_features_integration_test.go:TestIntegrationThiefReadsDetectMagicAndAid"
+      ]
+    },
+    "1144": {
+      "title": "Rogue: cloak protection",
+      "pr": 2344,
+      "outputs": [
+        "a worn, attuned Cloak of Protection adds +1 to Armor Class and every saving throw; unattuned or a second cloak adds nothing"
+      ],
+      "code": [
+        "internal/rules/srd521/magic_items.go:applyWornItems"
+      ],
+      "tests": [
+        "internal/rules/srd521/thief_items_test.go:TestProtectionItems"
+      ],
+      "integration": [
+        "internal/handlers/item_activation_integration_test.go:TestIntegrationItemAttunementAndWornItems"
+      ]
+    },
+    "1145": {
+      "title": "Rogue: gauntlets ogre",
+      "pr": 2344,
+      "outputs": [
+        "worn, attuned Gauntlets of Ogre Power make Strength 19 when it is lower, without changing the base score"
+      ],
+      "code": [
+        "internal/rules/srd521/magic_items.go:applyWornItems"
+      ],
+      "tests": [
+        "internal/rules/srd521/thief_items_test.go:TestGauntletsOfOgrePower"
+      ],
+      "integration": [
+        "internal/handlers/item_activation_integration_test.go:TestIntegrationItemAttunementAndWornItems"
+      ]
+    },
+    "1146": {
+      "title": "Rogue: ring jumping",
+      "pr": 2436,
+      "outputs": [
+        "a worn, attuned Ring of Jumping casts Jump on its wearer only, with the Bonus Action, for 1 minute and no slot",
+        "once per turn the wearer jumps 1-30 ft for 10 ft of movement"
+      ],
+      "code": [
+        "internal/rules/srd521/thief_items.go:CastRingOfJumping",
+        "internal/rules/srd521/thief_items.go:SpellJumpCost"
+      ],
+      "tests": [
+        "internal/rules/srd521/thief_items_test.go:TestRingOfJumping",
+        "internal/rules/srd521/thief_items_test.go:TestSpellJumpSpendsTenFeetOncePerTurn"
+      ],
+      "integration": [
+        "internal/handlers/jump_integration_test.go:TestIntegrationRingJumpMovement"
+      ],
+      "clients": [
+        "frontend/tests/browser/jump.spec.ts",
+        "tui/exploration_test.go"
+      ]
+    },
+    "1147": {
+      "title": "Rogue: ring protection",
+      "pr": 2344,
+      "outputs": [
+        "a worn, attuned Ring of Protection adds +1 to Armor Class and saves, stacking with the cloak but not with a second ring"
+      ],
+      "code": [
+        "internal/rules/srd521/magic_items.go:applyWornItems",
+        "internal/rules/srd521/thief_items.go:AttuneReason"
+      ],
+      "tests": [
+        "internal/rules/srd521/thief_items_test.go:TestProtectionItems"
+      ],
+      "integration": [
+        "internal/handlers/item_activation_integration_test.go:TestIntegrationItemAttunementAndWornItems"
+      ]
+    },
+    "1148": {
+      "title": "Rogue: wand dawn",
+      "pr": 2586,
+      "outputs": [
+        "at each dawn the Wand of Magic Detection regains 1d3 charges up to 3, once for each dawn, with the player's next confirmed action; a Long Rest that passes no dawn gives nothing",
+        "on a plane without a dawn it regains nothing unless the GM rules a dawn"
+      ],
+      "code": [
+        "internal/rules/srd521/spell_items.go:Recharge",
+        "internal/rules/srd521/spell_items.go:ClockItems",
+        "internal/engine/missile_recharge.go:passDawns",
+        "internal/engine/missile_recharge.go:Engine.SetMissileDawn"
+      ],
+      "tests": [
+        "internal/rules/srd521/thief_items_test.go:TestWandRechargesAtDawn"
+      ],
+      "integration": [
+        "internal/handlers/item_activation_integration_test.go:TestIntegrationWandChargesAndDawnRecharge",
+        "internal/handlers/item_dawns_integration_test.go:TestIntegrationWandOfMagicDetectionWithoutADawn"
+      ]
     }
   },
   "shared": [
@@ -5520,6 +6571,22 @@
       "inputs": [1558, 1559, 1560, 1561, 1562, 1563, 1564, 1565, 1566, 1567, 1568, 1569, 1570, 1571, 1572, 1573, 1574, 1575, 1576, 1577],
       "consumers": 20,
       "unblocks": "the gate #1758"
+    },
+    {
+      "issue": 1094,
+      "tracker": 2158,
+      "title": "Qualify finite Rogue features contracts",
+      "inputs": [1098, 1099, 1100, 1101, 1102, 1103, 1104, 1105, 1106, 1107, 1108, 1109, 1110, 1111, 1112, 1113, 1114, 1115, 1116, 1117, 1118, 1119, 1120, 1121, 1122, 1123, 1124, 1125, 1126, 1127, 1128, 1129, 1130, 1131, 1132, 1133, 1134, 1135, 1136, 1143],
+      "consumers": 40,
+      "unblocks": "the gate #1093"
+    },
+    {
+      "issue": 1096,
+      "tracker": 2158,
+      "title": "Qualify finite Rogue shared contracts",
+      "inputs": [1137, 1138, 1139, 1140, 1141, 1142, 1144, 1145, 1146, 1147, 1148],
+      "consumers": 11,
+      "unblocks": "the gate #1093"
     }
   ],
   "skipped": [
@@ -5538,22 +6605,6 @@
       "missing": [
         "blocker not done: #181",
         "evidence rows for its feats and shared rules"
-      ]
-    },
-    {
-      "issue": 1094,
-      "tracker": 2158,
-      "title": "Qualify finite Rogue features contracts",
-      "missing": [
-        "evidence rows for its Rogue features"
-      ]
-    },
-    {
-      "issue": 1096,
-      "tracker": 2158,
-      "title": "Qualify finite Rogue shared contracts",
-      "missing": [
-        "evidence rows for its shared rules"
       ]
     }
   ]

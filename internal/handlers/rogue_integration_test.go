@@ -440,9 +440,14 @@ func TestIntegrationThiefStealthAttackHoldsHideThroughTheTurn(t *testing.T) {
 				t.Fatalf("Hide did not survive the attack roll: %+v", player)
 			}
 
-			// The turn ends in the declared cover.
+			// The turn ends in the declared cover. A Rogue who stays hidden is
+			// searched for: the Wolf's Wisdom (Perception) check rolls a 2.
 			f.wolfSpace(10, false, tc.cover)
-			f.endTurn()
+			var search []int
+			if tc.kept {
+				search = []int{2}
+			}
+			f.act(combat.EncounterEndTurn, "", uuid.Nil, search...)
 			player = f.playerActor()
 			if kept := player.Hidden != nil && player.Conditions.HasFromSource(srd521.ConditionInvisible, srd521.HideSource); kept != tc.kept || (player.Hidden != nil && player.Hidden.StealthAttack) {
 				t.Fatalf("cover %s: kept=%v hidden=%+v", tc.cover, kept, player.Hidden)

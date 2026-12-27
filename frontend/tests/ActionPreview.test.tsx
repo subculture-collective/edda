@@ -1067,6 +1067,26 @@ it('tells the familiar what to do and lets it attack in the place of the charact
   expect(values()).toEqual([]);
 });
 
+it('jumps on its own legs and picks a lock in a fight', async () => {
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="lock" actorId="hero" sheet={sheet} /></QueryClientProvider>);
+  for (const [value, kind, entry_id] of [['combat-jump:long', 'combat-jump', 'long'], ['combat-sleight-of-hand:pick-lock', 'combat-sleight-of-hand', 'pick-lock']]) {
+    vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind, entry_id } });
+    await userEvent.selectOptions(screen.getByLabelText('Character action'), value);
+    await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+    expect(previewCharacterAction).toHaveBeenLastCalledWith('lock', { actor_id: 'hero', kind, entry_id });
+  }
+});
+
+it('takes a Rogue’s two further Expertise skills from the sheet', async () => {
+  const choice = { kind: 'rogue-expertise-choice', entry_id: 'rogue-expertise/acrobatics/perception', label: 'Expertise in Acrobatics and Perception' };
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="expert" actorId="hero" sheet={{ ...sheet, creation_choices: [choice] }} /></QueryClientProvider>);
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: choice.kind, entry_id: choice.entry_id } });
+  await userEvent.selectOptions(screen.getByLabelText('Character action'), screen.getByRole('option', { name: choice.label }));
+  await userEvent.click(screen.getByRole('button', { name: /^Preview/ }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('expert', { actor_id: 'hero', kind: choice.kind, entry_id: choice.entry_id });
+  expect(await screen.findByRole('button', { name: 'Confirm action' })).toBeEnabled();
+});
+
 it('hides the Rogue entries from a character without them', () => {
   render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="plain" actorId="hero" sheet={{ ...sheet, save_damage: { id: 's1', dc: 15 } } as unknown as CharacterSheetProjection} /></QueryClientProvider>);
   const values = Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options).map(option => option.value);

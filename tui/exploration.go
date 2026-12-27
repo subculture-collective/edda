@@ -95,7 +95,7 @@ var explorationUsage = map[string]string{
 	mountControl:             "Use /mount ride, independent, dismount, move, dash, dodge or disengage, then /confirm-mount or /cancel-mount.",
 	dropControl:              "Use /drop-prone, then /confirm-drop-prone or /cancel-drop-prone.",
 	stepControl:              "Use /step, then /confirm-step or /cancel-step.",
-	jumpControl:              "Use /jump FEET (1 through 30), or /jump dismiss to list active Jump casts and /jump dismiss NUMBER to preview dismissing one; then /confirm-jump or /cancel-jump.",
+	jumpControl:              "Use /jump FEET (1 through 30) for a Jump spell, Boots of Striding or your own legs, /jump long [FEET] for a Long Jump that costs as much movement as feet, or /jump dismiss to list active Jump casts and /jump dismiss NUMBER to preview dismissing one; then /confirm-jump or /cancel-jump.",
 	crawlControl:             "Use /crawl, then /confirm-crawl or /cancel-crawl.",
 	standControl:             "Use /stand to preview standing from Prone; then /confirm-stand or /cancel-stand.",
 	silentObserveControl:     "Use /observe-silent-image [owned observer UUID]; read-only.",
@@ -419,21 +419,15 @@ func (a *App) submitExploration(control, command string, args []string) tea.Cmd 
 		choice = cast.String()
 		numbers = nil
 	}
-	jumpFeet := 0
+	jumpEntry := ""
 	jumpDismiss := false
 	if control == jumpControl {
 		if len(args) > 0 && args[0] == "dismiss" {
 			jumpDismiss, numbers = true, args[1:]
-		} else if len(args) != 1 {
+		} else if jumpEntry = jumpChoice(args); jumpEntry == "" {
 			a.systemSay(usage)
 			return nil
 		} else {
-			var err error
-			jumpFeet, err = strconv.Atoi(args[0])
-			if err != nil || jumpFeet < 1 || jumpFeet > 30 {
-				a.systemSay(usage)
-				return nil
-			}
 			numbers = nil
 		}
 	}
@@ -624,9 +618,9 @@ func (a *App) submitExploration(control, command string, args []string) tea.Cmd 
 					prepared.err = errors.New("jump dismissal unavailable")
 				}
 			} else if service, ok := a.engine.(interface {
-				PreviewJump(context.Context, uuid.UUID, int) (*game.ActionPreview, error)
+				PreviewJump(context.Context, uuid.UUID, string) (*game.ActionPreview, error)
 			}); ok {
-				prepared.preview, prepared.err = service.PreviewJump(ctx, campaign, jumpFeet)
+				prepared.preview, prepared.err = service.PreviewJump(ctx, campaign, jumpEntry)
 			} else {
 				prepared.err = errors.New("jump unavailable")
 			}
@@ -745,4 +739,28 @@ func travelPaceEntry(entry string) string {
 		}
 	}
 	return entry
+}
+
+// jumpChoice is the jump that /jump names: FEET, long, or long FEET. It is empty for
+// anything else.
+func jumpChoice(args []string) string {
+	long := len(args) > 0 && args[0] == game.LongJumpEntry
+	if long {
+		if args = args[1:]; len(args) == 0 {
+			return game.LongJumpEntry
+		}
+	}
+	if len(args) != 1 {
+		return ""
+	}
+	feet, err := strconv.Atoi(args[0])
+	switch {
+	case err != nil || feet < 1:
+		return ""
+	case long:
+		return fmt.Sprintf("%s-%d", game.LongJumpEntry, feet)
+	case feet > srd521.JumpMaxFeet:
+		return ""
+	}
+	return strconv.Itoa(feet)
 }

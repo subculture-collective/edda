@@ -659,7 +659,7 @@ func allyClosesIn(ctx context.Context, encounter *combat.Encounter, ally *combat
 // otherwise.
 func foeAttacksAlly(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, run *emanationRun, dice srd521.Dice) ([]*srd521.AttackReceipt, bool, error) {
 	foe := encounter.Active()
-	if encounter.DistanceTo(foe.ID) <= 5 {
+	if _, seeks := encounter.SeeksPlayer(); encounter.DistanceTo(foe.ID) <= 5 && !seeks {
 		return nil, false, nil
 	}
 	ally := encounter.EngagedAlly(foe.ID)

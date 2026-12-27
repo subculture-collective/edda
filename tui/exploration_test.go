@@ -4,7 +4,6 @@ import (
 	"context"
 	"reflect"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -51,9 +50,9 @@ func (m *explorationMock) PreviewStand(context.Context, uuid.UUID) (*game.Action
 	return &game.ActionPreview{Available: true, ExpectedRevision: "stand", Intent: game.ActionIntent{Kind: combat.EncounterStand}, Options: []string{"Stand up from Prone."}}, nil
 }
 
-func (m *explorationMock) PreviewJump(_ context.Context, _ uuid.UUID, feet int) (*game.ActionPreview, error) {
+func (m *explorationMock) PreviewJump(_ context.Context, _ uuid.UUID, entry string) (*game.ActionPreview, error) {
 	m.previews = append(m.previews, "jump")
-	return &game.ActionPreview{Available: true, ExpectedRevision: "jump", Intent: game.ActionIntent{Kind: combat.EncounterJump, EntryID: strconv.Itoa(feet)}, Options: []string{"Jump."}}, nil
+	return &game.ActionPreview{Available: true, ExpectedRevision: "jump", Intent: game.ActionIntent{Kind: combat.EncounterJump, EntryID: entry}, Options: []string{"Jump."}}, nil
 }
 
 func (m *explorationMock) PreviewJumpDismissal(_ context.Context, _ uuid.UUID) (*game.ActionPreview, error) {
@@ -136,7 +135,7 @@ func TestTUIDoorListPreviewCancelConfirmAndRetry(t *testing.T) {
 func TestTUIJumpPreviewsTheDeclaredDistanceAndRetries(t *testing.T) {
 	m := &explorationMock{}
 	u := newExplorationTUI(t, m)
-	for _, bad := range []string{"/jump", "/jump 0", "/jump 31", "/jump many", "/confirm-jump"} {
+	for _, bad := range []string{"/jump", "/jump 0", "/jump 31", "/jump many", "/jump long 0", "/jump long far", "/jump long 5 5", "/confirm-jump"} {
 		u.send(bad)
 	}
 	if len(m.previews) != 0 || u.a.crawlRequest != nil {
@@ -152,6 +151,13 @@ func TestTUIJumpPreviewsTheDeclaredDistanceAndRetries(t *testing.T) {
 	u.send("/confirm-jump")
 	if len(m.requests) != 1 || m.requests[0].Intent.Kind != combat.EncounterJump || m.requests[0].Intent.EntryID != "20" {
 		t.Fatalf("jump request = %+v", m.requests)
+	}
+	for command, entry := range map[string]string{"/jump long": "long", "/jump long 45": "long-45"} {
+		u.send(command)
+		if u.a.crawlRequest == nil || u.a.crawlRequest.Intent.EntryID != entry {
+			t.Fatalf("%s: %+v", command, u.a.crawlRequest)
+		}
+		u.send("/cancel-jump")
 	}
 }
 

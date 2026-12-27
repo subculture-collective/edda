@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"

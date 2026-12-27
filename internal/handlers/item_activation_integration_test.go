@@ -141,9 +141,8 @@ func TestIntegrationWandChargesAndDawnRecharge(t *testing.T) {
 	// A Long Rest from 23:00 passes dawn: the wand regains 1d3 (2).
 	f.exec(`UPDATE campaign_time SET day=1,hour=23,minute=0,second=0 WHERE campaign_id=$1`, f.campaign)
 	p := f.previewIntent(game.ActionIntent{Kind: srd521.LongRest})
-	long := receiptAs[srd521.EffectReceipt](t, f.roll(f.request(p, uuid.Nil), 2))
-	if len(long.ItemRecharges) != 1 || long.ItemRecharges[0].EventID != "dawn:2" || long.ItemRecharges[0].Die != 2 || long.ItemRecharges[0].After != 2 || f.itemProperty(wand, srd521.ItemChargesKey) != "2" {
-		t.Fatalf("dawn: %+v", long.ItemRecharges)
+	if long := f.roll(f.request(p, uuid.Nil), 2); !strings.Contains(long.Narrative, "Wand of Magic Detection regains 2 charges (0 to 2).") || f.itemProperty(wand, srd521.ItemChargesKey) != "2" {
+		t.Fatalf("dawn: %s", long.Narrative)
 	}
 	if !strings.Contains(f.itemProperty(wand, srd521.ItemRechargedKey), "dawn:2") {
 		t.Fatal("the dawn was not recorded")

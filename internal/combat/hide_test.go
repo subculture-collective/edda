@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	"github.com/google/uuid"
 )
 
 func hideEncounter(t *testing.T, cover string, sight bool) *Encounter {
@@ -124,5 +125,50 @@ func TestStealthAttackHoldsHideUntilTheTurnEnds(t *testing.T) {
 	e.HoldHide()
 	if !e.EndHide(srd521.HideEndAttack) || e.player().Hidden != nil {
 		t.Error("a later attack roll did not end the held Hide")
+	}
+}
+
+// #1137: an enemy finds the player at once where nothing hides them from it, and
+// otherwise has to search.
+func TestSeeksPlayer(t *testing.T) {
+	invisible := srd521.ConditionInstance{ID: "spell", Condition: srd521.ConditionInvisible, Source: "srd-5.2.1:content/spells/invisibility"}
+	for name, tc := range map[string]struct {
+		cover        string
+		sight        bool
+		change       func(e *Encounter)
+		found, seeks bool
+	}{
+		"behind Total Cover":          {cover: "total", sight: true, seeks: true},
+		"behind Three-Quarters Cover": {cover: "three-quarters", sight: true, seeks: true},
+		"out of sight":                {cover: "none", seeks: true},
+		"in the open":                 {cover: "none", sight: true, found: true},
+		"behind Half Cover":           {cover: "half", sight: true, found: true},
+		"from a Blinded enemy": {cover: "none", sight: true, change: func(e *Encounter) {
+			n := e.npc()
+			n.Conditions, _ = n.WithInstance(srd521.ConditionInstance{ID: "blind", Condition: srd521.ConditionBlinded, Source: "srd-5.2.1:content/spells/blindness-deafness"})
+		}, seeks: true},
+		"with a spell of Invisibility":  {cover: "none", sight: true, change: func(e *Encounter) { p := e.player(); p.Conditions, _ = p.WithInstance(invisible) }, seeks: true},
+		"from one with Blindsight":      {cover: "three-quarters", sight: true, change: func(e *Encounter) { e.Light = &SceneLight{Blindsight: map[uuid.UUID]int{e.npc().ID: 10}} }, found: true},
+		"Blindsight behind Total Cover": {cover: "total", sight: true, change: func(e *Encounter) { e.Light = &SceneLight{Blindsight: map[uuid.UUID]int{e.npc().ID: 10}} }, seeks: true},
+		"without an action":             {cover: "total", sight: true, change: func(e *Encounter) { e.Budget.Action = false }},
+		"turned away":                   {cover: "total", sight: true, change: func(e *Encounter) { e.Budget.Turned = true }},
+		"from an Incapacitated enemy":   {cover: "none", sight: true, change: func(e *Encounter) { e.npc().Conditions.Incapacitated = true }},
+		"not hidden":                    {cover: "total", sight: true, change: func(e *Encounter) { e.EndHide(srd521.HideEndNoise) }},
+	} {
+		e := hideEncounter(t, "total", false)
+		if !e.StartHide(15) {
+			t.Fatalf("%s: setup", name)
+		}
+		if found, seeks := e.SeeksPlayer(); found || seeks {
+			t.Errorf("%s: the player seeks themselves", name)
+		}
+		e.Advance()
+		e.Space.Cover, e.Space.LineOfSight = tc.cover, &tc.sight
+		if tc.change != nil {
+			tc.change(e)
+		}
+		if found, seeks := e.SeeksPlayer(); found != tc.found || seeks != tc.seeks {
+			t.Errorf("%s: found %v, seeks %v", name, found, seeks)
+		}
 	}
 }

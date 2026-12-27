@@ -78,6 +78,9 @@ const (
 	// Haste's extra action first, otherwise the action. It is never an intent's
 	// kind.
 	EncounterUtilize = "utilize-action"
+	// EncounterSleight picks a lock or a pocket, or disarms a trap (srd521.ParseSleight), with
+	// the Utilize action or a Thief's Bonus Action.
+	EncounterSleight = "combat-sleight-of-hand"
 	// EncounterHandWeapon and EncounterHandObject take a weapon or another
 	// object in hand, or put it away (HandCost).
 	EncounterHandWeapon = "hand-weapon"
@@ -441,6 +444,10 @@ type TurnBudget struct {
 	Movement int `json:"movement"`
 	// Moved is the distance in feet stepped this turn.
 	Moved int `json:"moved,omitempty"`
+	// RunUp is the distance walked right before now, for a running jump. JumpDoubled is Step
+	// of the Wind's doubled jump distance, for this turn.
+	RunUp       int  `json:"run_up,omitempty"`
+	JumpDoubled bool `json:"jump_doubled,omitempty"`
 	// Run is how many feet the actor just moved straight toward the creature RunAt
 	// (shape.go).
 	Run   int       `json:"run,omitempty"`
@@ -587,6 +594,8 @@ type Encounter struct {
 	between *Between
 	// jumpFeet comes from this action's live spell check. Never save it for reuse.
 	jumpFeet int
+	// longJump marks jumpFeet as an ordinary Long Jump, which no magic pays for.
+	longJump bool
 
 	Mount  *MountedTurn          `json:"mounted_turn,omitempty"`
 	Bandit *srd521.BanditProfile `json:"bandit,omitempty"`
@@ -617,10 +626,12 @@ type Encounter struct {
 	// Blinked says Blink took the player to the Ethereal Plane, until the start
 	// of their next turn.
 	Blinked bool `json:"blinked,omitempty"`
-	// TimeStop is the player's live Time Stop, and Extra how many turns it has
-	// put into the fight's order.
+	// TimeStop is the player's live Time Stop, and Extra how many turns it or a
+	// Thief's second turn has put into the fight's order.
 	TimeStop *TimeStop `json:"time_stop,omitempty"`
 	Extra    int       `json:"extra_turns,omitempty"`
+	// Reflexes is a Thief's second turn in the first round, or nil.
+	Reflexes *Reflexes `json:"reflexes,omitempty"`
 	// Rolls are the last round's rolls against the player's side (recent_rolls.go).
 	Rolls []RecentRoll `json:"rolls,omitempty"`
 	// Overgrown names who stands in plants Plant Growth thickened.
@@ -791,7 +802,12 @@ func (e *Encounter) Spend(actor uuid.UUID, kind string) error {
 	if (kind == EncounterMove || kind == EncounterApproach || kind == EncounterRetreat) && e.Active().ID == actor && e.RidingHorse(actor) {
 		return e.ride(actor, kind)
 	}
-	return e.spend(actor, kind)
+	moved := e.Budget.Moved
+	if err := e.spend(actor, kind); err != nil {
+		return err
+	}
+	e.runUp(kind, e.Budget.Moved-moved)
+	return nil
 }
 
 // cloudTurn refuses everything a wisp of cloud (Wind Walk) can't spend an action on: it
@@ -961,6 +977,9 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 		}
 		if kind == EncounterBonusDisengageDodge {
 			e.Active().Dodging = true
+		}
+		if kind == EncounterStepDashDisengage {
+			e.Budget.JumpDoubled = true
 		}
 	case EncounterCollectSelf, srd521.SpellCast, srd521.ItemUse, srd521.FirstAid, EncounterUtilize, EncounterDash, EncounterDodge, EncounterHide, EncounterEscape, EncounterDisengage:
 		if kind == EncounterEscape && e.escapable() == nil {
@@ -1172,8 +1191,8 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 		}
 		if kind == EncounterJump {
 			e.Budget.Moved += e.jumpFeet
-			e.Budget.JumpUsed = true
-			e.jumpFeet = 0
+			e.Budget.JumpUsed = e.Budget.JumpUsed || !e.longJump
+			e.jumpFeet, e.longJump = 0, false
 		} else {
 			e.Budget.Moved += feet
 		}
@@ -2119,7 +2138,7 @@ func (e *Encounter) PassageCost() (int, error) { return e.moveCostFor(EncounterA
 // PrepareJump binds this action's declared distance to the affected
 // creature. Jump moves without changing the declared range to a foe.
 func (e *Encounter) PrepareJump(feet int) {
-	e.jumpFeet = feet
+	e.jumpFeet, e.longJump = feet, false
 }
 
 func (e *Encounter) moveCostFor(kind string) (int, error) {
@@ -2129,6 +2148,9 @@ func (e *Encounter) moveCostFor(kind string) (int, error) {
 		}
 		if e.dragging() || e.RidingHorse(e.Active().ID) {
 			return 0, fmt.Errorf("cannot jump while mounted or dragging another creature")
+		}
+		if e.longJump {
+			return e.longJumpCost()
 		}
 		return srd521.SpellJumpCost(e.jumpFeet, e.Budget.JumpUsed, e.Budget.Movement)
 	}

@@ -4,7 +4,6 @@ import (
 	_ "embed"
 	"fmt"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 )
@@ -13,9 +12,8 @@ import (
 // subclass chosen at Rogue level 3. It is played on a Rogue class
 // feature fixture (`features.subclass: "thief"`) and in the creation choice
 // fixture. The Thief's Fast Hands, Second-Story Work, Supreme Sneak, Use Magic
-// Device and Thief’s Reflexes are rules here: each function takes the
-// sheet, the trusted facts the caller adjudicated and an injectable Dice, and
-// never reads a hidden fact. No player can reach the fixture.
+// Device and Thief’s Reflexes are rules here; Fast Hands' checks are in
+// sleight.go, and the second turn of Thief’s Reflexes is in the combat package.
 const (
 	// Thief is the Rogue subclass.
 	Thief = "thief"
@@ -35,10 +33,6 @@ const (
 
 	// ThiefReflexesOffset is how far below its Initiative the second turn sits.
 	ThiefReflexesOffset = 10
-	// ObjectCheckDC is the Difficulty Class the trusted lock, trap and pocket
-	// fixtures use; a fixture states its own DC and Edda reads it, never
-	// guesses it.
-	ObjectCheckDC = 15
 )
 
 //go:embed testdata/character-thief.json
@@ -136,69 +130,7 @@ func ClimbSpeedFeet(sheet *CharacterSheet) int {
 	return sheet.Speed.Value
 }
 
-// JumpDistance is a jump in feet: Long Jump covers the ability score, High
-// Jump 3 + its modifier, both halved without a 10-foot running start (PDF pp.
-// 183 and 185). ability is "strength", or "dexterity" when the Thief chooses
-// Second-Story Work's substitution. The two are never added, and the jump
-// still needs the movement, the run-up and the clear path the caller checks.
-func JumpDistance(sheet *CharacterSheet, ability string, running bool) (long, high int, err error) {
-	if sheet == nil || (ability != "strength" && ability != "dexterity") {
-		return 0, 0, fmt.Errorf("jump with Strength, or Dexterity for a Thief")
-	}
-	if ability == "dexterity" && !thiefHas(sheet, FeatureSecondStoryWork) {
-		return 0, 0, fmt.Errorf("Dexterity replaces Strength in jumping only with Second-Story Work")
-	}
-	a := sheet.Abilities[ability]
-	long, high = a.Score, max(0, 3+a.Modifier.Value)
-	if !running {
-		long, high = long/2, high/2
-	}
-	return long, high, nil
-}
-
 // ---- Fast Hands (PDF p. 64) ----
-
-// Object kinds Fast Hands and the ordinary object check act on.
-const (
-	ObjectLock   = "lock"
-	ObjectTrap   = "trap"
-	ObjectPocket = "pocket"
-)
-
-// ObjectFacts are the trusted facts of one object check. The caller states
-// them from durable server state; nothing is inferred from a name or a
-// catalogue.
-type ObjectFacts struct {
-	// Kind is one lock, mechanical trap or pocket.
-	Kind string
-	// DC is the fixture's Difficulty Class; 0 says it is unknown.
-	DC int
-	// Trusted says the fixture is a server-owned one in the actor's campaign.
-	Trusted bool
-	// Tools says the actor holds Thieves’ Tools.
-	Tools bool
-}
-
-// ObjectCheckReason names why the object check can't be made, or "". A lock or
-// a trap needs Thieves’ Tools; a pocket does not. An unknown or foreign
-// fixture, or an unknown DC, makes it unavailable before any die is rolled.
-func ObjectCheckReason(f ObjectFacts) string {
-	switch {
-	case f.Kind != ObjectLock && f.Kind != ObjectTrap && f.Kind != ObjectPocket:
-		return "Only a lock, a mechanical trap or a pocket can be checked here."
-	case !f.Trusted || f.DC < 1:
-		return "That object's difficulty is not known."
-	case f.Kind != ObjectPocket && !f.Tools:
-		return "Picking a lock or disarming a trap needs Thieves’ Tools."
-	}
-	return ""
-}
-
-// thievesToolsProficient reports a Rogue, in its own fixture or as a
-// multiclass fixture's class, which grants Thieves’ Tools proficiency.
-func thievesToolsProficient(sheet *CharacterSheet) bool {
-	return IsRogueFixture(sheet) || IsMulticlassFixture(sheet) && slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool { return c.ID == FeatureSneakAttack })
-}
 
 // FastHandsReason names why Fast Hands can't be used now, or "": it needs the
 // feature and an unspent Bonus Action.
@@ -210,28 +142,6 @@ func FastHandsReason(sheet *CharacterSheet, bonusAction bool) string {
 		return "Your Bonus Action is already spent this turn."
 	}
 	return ""
-}
-
-// ResolveObjectCheck rolls the check for one object. An ordinary lock or trap
-// check is a Dexterity check with Thieves’ Tools, adding the Proficiency Bonus
-// when the Rogue has the proficiency. With fastHands it is the Thief's
-// Dexterity (Sleight of Hand) check as a Bonus Action instead, which also
-// takes Expertise and Reliable Talent; a pocket is always that check. It is
-// not a spell: Knock and the like are not accepted here.
-func ResolveObjectCheck(sheet *CharacterSheet, f ObjectFacts, fastHands bool, dice Dice) (*CheckResolution, error) {
-	if reason := ObjectCheckReason(f); reason != "" {
-		return nil, fmt.Errorf("%s", reason)
-	}
-	check := Check{Kind: AbilityCheck, Ability: "dexterity"}
-	switch {
-	case fastHands && !thiefHas(sheet, FeatureFastHands):
-		return nil, fmt.Errorf("Fast Hands needs a Thief of Rogue level 3 or higher")
-	case fastHands || f.Kind == ObjectPocket:
-		check.Skill = "sleight-of-hand"
-	case thievesToolsProficient(sheet):
-		check.Tool = ThievesToolsID
-	}
-	return ResolveCheck(sheet, check, Difficulty{Value: f.DC, PlayerKnown: true, OutcomeKnown: true}, dice)
 }
 
 // Item activations: the action that uses an item.
@@ -285,46 +195,6 @@ func StealthAttackKeepsHide(held Conditions, endOfTurnCover string) bool {
 
 // ---- Thief’s Reflexes (PDF p. 64) ----
 
-// ReflexTurn is one turn in the first round: its Initiative and whether it is
-// the extra turn.
-type ReflexTurn struct {
-	Initiative int  `json:"initiative"`
-	Extra      bool `json:"extra"`
-}
-
-// ReflexTurns are the Thief's turns in a round of a combat. Only the first
-// round of a combat has two: the normal Initiative and that minus 10, each a
-// distinct turn with its own action economy. granted says the extra turn was
-// already given in this combat, so a reload never gives a third.
-func ReflexTurns(sheet *CharacterSheet, round, initiative int, granted bool) ([]ReflexTurn, error) {
-	if round < 1 {
-		return nil, fmt.Errorf("a round number is required")
-	}
-	turns := []ReflexTurn{{Initiative: initiative}}
-	if thiefHas(sheet, FeatureThiefsReflexes) && round == 1 && !granted {
-		turns = append(turns, ReflexTurn{Initiative: initiative - ThiefReflexesOffset, Extra: true})
-	}
-	return turns, nil
-}
-
-// TurnEntry is one creature's turn in the order.
-type TurnEntry struct {
-	ID         string
-	Initiative int
-	// Player marks a player character's turn, which wins a tie.
-	Player bool
-}
-
-// OrderTurns sorts turns by Initiative, highest first. Equal totals put the
-// player first, as the encounter declares, and otherwise keep their given
-// order, so the result never depends on map or sort instability.
-func OrderTurns(turns []TurnEntry) []TurnEntry {
-	out := slices.Clone(turns)
-	sort.SliceStable(out, func(i, j int) bool {
-		if out[i].Initiative != out[j].Initiative {
-			return out[i].Initiative > out[j].Initiative
-		}
-		return out[i].Player && !out[j].Player
-	})
-	return out
-}
+// HasThiefsReflexes reports a Thief that takes two turns in the first round of a
+// combat: the first at its Initiative, the second at that minus ThiefReflexesOffset.
+func HasThiefsReflexes(sheet *CharacterSheet) bool { return thiefHas(sheet, FeatureThiefsReflexes) }

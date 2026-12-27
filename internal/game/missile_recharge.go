@@ -25,10 +25,10 @@ func (r MissileDawn) Events(before, after int) []srd521.WandRechargeEvent {
 	var events []srd521.WandRechargeEvent
 	if r.PlaneHasDawn {
 		for _, id := range srd521.DawnEvents(before, after) {
-			events = append(events, srd521.WandRechargeEvent{ID: id, Kind: srd521.RechargeDawn, Authoritative: true, PlaneHasDawn: true})
+			events = append(events, srd521.WandRechargeEvent{ID: id, Kind: srd521.RechargeDawn})
 		}
 	} else if r.ID != uuid.Nil && r.At > before && r.At <= after {
-		events = append(events, srd521.WandRechargeEvent{ID: "gm:" + r.ID.String(), Kind: srd521.RechargeGM, Authoritative: true})
+		events = append(events, srd521.WandRechargeEvent{ID: "gm:" + r.ID.String(), Kind: srd521.RechargeGM})
 	}
 	return events
 }

@@ -400,6 +400,7 @@ func PreviewStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 	}
 	prepared.Preview.TargetChoice = targetChoice(prepared)
+	jumpChoices(prepared)
 	return prepared, nil
 }
 
@@ -510,6 +511,8 @@ func (b *sceneBuilder) form(s SceneSubject, feet int) (*SceneForm, error) {
 		return b.sanctuary(s.Choice), nil
 	case SceneFormWear:
 		return b.formWear(s.Choice), nil
+	case SceneSleight:
+		return b.sleight(s.Choice), nil
 	case SceneCompany, SceneBodies:
 		form, err := b.company()
 		if s.Spell == SceneBodies {
@@ -674,6 +677,10 @@ func SceneFormSubject(intent ActionIntent) SceneSubject {
 	case combat.EncounterWildShape:
 		if form, equipment, _ := srd521.ParseWildShapeEntry(intent.EntryID); equipment == srd521.EquipmentWear {
 			return SceneSubject{Spell: SceneFormWear, Choice: form}
+		}
+	case combat.EncounterSleight:
+		if task, _, ok := srd521.ParseSleight(intent.EntryID); ok {
+			return SceneSubject{Spell: SceneSleight, Choice: task.ID}
 		}
 	case srd521.ItemUse:
 		if gem, crushes := strings.CutSuffix(intent.EntryID, InstantSummonsCrushSuffix); crushes {

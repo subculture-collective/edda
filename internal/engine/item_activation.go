@@ -19,7 +19,7 @@ import (
 func confirmItemActivation(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, prepared *game.StoredAction, request PreparedAction, dice srd521.Dice) (*srd521.ItemReceipt, error) {
 	plan := prepared.Item
 	if plan != nil && plan.TinderboxFire != nil {
-		return confirmTinderboxFire(ctx, tx, campaignID, pc, prepared, request, dice)
+		return confirmTinderboxFire(ctx, tx, campaignID, pc, prepared, request)
 	}
 	if plan != nil && plan.OilSquare != nil {
 		return confirmOilSquare(ctx, tx, campaignID, pc, prepared, request)
@@ -82,7 +82,7 @@ func confirmItemActivation(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 		return r, confirmPotion(ctx, tx, campaignID, pc, sheet, prepared, request, r, dice)
 	}
 	if plan.Study != nil {
-		return r, confirmStudy(ctx, tx, campaignID, pc, plan, r, dice)
+		return r, confirmStudy(ctx, tx, campaignID, pc, plan, r)
 	}
 	actionID := request.ActionID.String()
 	switch request.Intent.Kind {
@@ -111,11 +111,6 @@ func confirmItemActivation(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 		if err := saveSpellClock(ctx, tx, campaignID, r.TimeAfter); err != nil {
 			return nil, err
 		}
-		recharges, err := rechargeAtDawn(ctx, tx, campaignID, r.TimeBefore, r.TimeAfter, dice)
-		if err != nil {
-			return nil, err
-		}
-		r.Recharges = recharges
 		return r, nil
 	}
 	r.Action = srd521.ItemActivation(item.ID)
@@ -227,75 +222,4 @@ func setItemProperties(ctx context.Context, tx pgx.Tx, campaignID, actorID, item
 		err = ErrActionRefresh
 	}
 	return err
-}
-
-// dawnText tells the owner what the passed dawns gave back.
-func dawnText(recharges []srd521.ItemRecharge) string {
-	text := ""
-	for _, c := range recharges {
-		text += fmt.Sprintf(" Dawn: the wand regains %d charges (%d to %d).", c.After-c.Before, c.Before, c.After)
-	}
-	return text
-}
-
-// rechargeAtDawn gives each owned Wand of Magic Detection in the campaign
-// its 1d3 charges at every dawn from after before through after. Each dawn is
-// a server event recorded on the wand, so a replay or a second rest over the
-// same dawn never rolls again. A full wand rolls nothing.
-func rechargeAtDawn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, before, after int, dice srd521.Dice) ([]srd521.ItemRecharge, error) {
-	events := srd521.DawnEvents(before, after)
-	if len(events) == 0 {
-		return nil, nil
-	}
-	rows, err := tx.Query(ctx, `SELECT id,properties FROM items WHERE campaign_id=$1 AND player_character_id IS NOT NULL AND quantity>0 AND (properties->>'srd521_id'=$2 OR properties->>'srd521_item'=$3) ORDER BY id FOR UPDATE`, campaignID, srd521.WandOfMagicDetectionID, srd521.EquipmentIdentityForSlug(srd521.WandOfMagicDetectionID))
-	if err != nil {
-		return nil, err
-	}
-	type wand struct {
-		id    uuid.UUID
-		props []byte
-	}
-	var wands []wand
-	for rows.Next() {
-		var w wand
-		if err := rows.Scan(&w.id, &w.props); err != nil {
-			rows.Close()
-			return nil, err
-		}
-		wands = append(wands, w)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	var out []srd521.ItemRecharge
-	for _, w := range wands {
-		record, ok := srd521.DecodeItemRecord(w.id.String(), w.props, true, false)
-		if !ok {
-			continue
-		}
-		changed := false
-		for _, event := range events {
-			if record.Charges == nil || *record.Charges >= srd521.WandMaxCharges {
-				break
-			}
-			recharge, err := srd521.RechargeWand(record.ItemFacts, srd521.WandRechargeEvent{ID: event, Kind: srd521.RechargeDawn, Authoritative: true, PlaneHasDawn: true}, dice)
-			if err != nil {
-				continue
-			}
-			after := recharge.After
-			record.Charges, record.Recharged, changed = &after, srd521.RecordRecharge(record.Recharged, event), true
-			out = append(out, srd521.ItemRecharge{ItemID: w.id.String(), WandRecharge: *recharge})
-		}
-		if changed {
-			encoded, err := json.Marshal(map[string]any{srd521.ItemChargesKey: *record.Charges, srd521.ItemRechargedKey: record.Recharged})
-			if err != nil {
-				return nil, err
-			}
-			if _, err := tx.Exec(ctx, `UPDATE items SET properties=properties||$1::jsonb,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, encoded, w.id, campaignID); err != nil {
-				return nil, err
-			}
-		}
-	}
-	return out, nil
 }

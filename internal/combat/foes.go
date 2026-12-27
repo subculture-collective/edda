@@ -317,7 +317,11 @@ func (e *Encounter) Within30(a, b uuid.UUID) bool {
 func (e *Encounter) nextTurn() {
 	// Multiattack Defense and Superior Hunter's Defense last for one turn.
 	e.HitYou, e.Defense = nil, nil
+	e.endReflexes()
 	for range e.Actors {
+		if e.startReflexes() {
+			return
+		}
 		e.Turn++
 		if e.Turn == len(e.Actors) {
 			e.Turn = 0

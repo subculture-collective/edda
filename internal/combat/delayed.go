@@ -21,7 +21,7 @@ func (e *Encounter) ScheduleTargetTurnEnd(event srd521.DelayedDamage) (srd521.De
 		return event, fmt.Errorf("the target's next turn is unknown")
 	}
 	event.Phase, event.Status, event.DueTurn, event.DueRound = srd521.DelayedTargetTurnEnd, srd521.DelayedPending, target, e.Round
-	if target < e.Turn {
+	if target < e.Turn && !e.ActsAgain(e.Actors[target].ID) {
 		event.DueRound++
 	}
 	e.Delayed = append(slices.Clone(e.Delayed), event)

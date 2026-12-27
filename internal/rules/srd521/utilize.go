@@ -62,7 +62,7 @@ func PrepareToolRoll(id string, n int, stats []byte, sheet *CharacterSheet) *Too
 		return nil
 	}
 	u := l.tool.Utilize[n-1]
-	return &ToolRoll{l.Identity, l.Name, u.Task, u.DC, Check{Kind: AbilityCheck, Tool: key, trainedTool: toolProficient(l, stats), catalogueTool: true, Ability: l.tool.Ability, Conditions: &conditions}}
+	return &ToolRoll{l.Identity, l.Name, u.Task, u.DC, Check{Kind: AbilityCheck, Tool: key, trainedTool: toolProficient(l, stats), Ability: l.tool.Ability, Conditions: &conditions}}
 }
 
 // toolProficient reports a character proficient with a listed tool.

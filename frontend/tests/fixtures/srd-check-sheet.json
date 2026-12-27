@@ -387,6 +387,13 @@
         }
       ]
     },
+    "jumps": {
+      "ability": "strength",
+      "long": 16,
+      "high": 6,
+      "standing_long": 8,
+      "standing_high": 3
+    },
     "armor_penalties": [
       "Chain Mail gives you Disadvantage on Dexterity (Stealth) checks."
     ],

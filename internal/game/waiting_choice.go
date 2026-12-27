@@ -136,6 +136,10 @@ func encounterChoice(e *combat.Encounter, pc domain.PlayerCharacter, now int) *W
 		w.Text = fmt.Sprintf("Your Hide check failed (total %d). The failure has not applied yet.", roll.Check.Total)
 	case combat.RollEscape:
 		w.Text = fmt.Sprintf("Your check to escape failed (total %d). The failure has not applied yet.", roll.Check.Total)
+	case combat.RollLanding:
+		w.Text = fmt.Sprintf("Your check to land on your feet failed (total %d). The failure has not applied yet.", roll.Check.Total)
+	case combat.RollSleight:
+		w.Text = fmt.Sprintf("Your Sleight of Hand check failed (total %d). The failure has not applied yet.", roll.Check.Total)
 	default:
 		w.Text = fmt.Sprintf("Your %s attack against %s missed (total %d). Nothing that follows the miss has happened yet.", roll.Attack.Weapon, foe, roll.Attack.Total)
 	}

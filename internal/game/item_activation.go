@@ -389,7 +389,7 @@ func prepareItemUse(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, pla
 		p.Costs = append([]ActionCost{{ResourceID: resource, Amount: 1}}, p.Costs...)
 		if plan.FastHands {
 			p.Options = append(p.Options, "Fast Hands: Use an Object with your Bonus Action instead of an action.")
-			p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rogue/thief/fast-hands")
+			p.SourceIDs = append(p.SourceIDs, srd521.FastHandsSource)
 		}
 	}
 	if book, ok := srd521.ReadAbilityBook(plan.Properties); ok {
@@ -431,7 +431,7 @@ func prepareItemUse(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, pla
 			return reason
 		}
 		plan.Encounter = true
-		p.Options = []string{fmt.Sprintf("Blow the Signal Whistle: a high-pitched sound audible out to %d feet. The whistle is not used up.", srd521.SignalWhistleFeet)}
+		p.Options = []string{fmt.Sprintf("Blow the Signal Whistle: a high-pitched sound audible out to %d feet, which ends Hide. The whistle is not used up.", srd521.SignalWhistleFeet)}
 		p.SourceIDs = []string{"srd-5.2.1:content/items/signal-whistle", "srd-5.2.1:content/rules-glossary/utilize"}
 		cost(srd521.ActionUtilize)
 	case srd521.WandOfMagicDetectionID:

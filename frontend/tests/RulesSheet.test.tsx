@@ -117,3 +117,13 @@ it('shows what a return from the dead still costs, and what it cost the caster',
  expect(screen.getByText('Back from the dead: −3 to D20 Tests. Each finished Long Rest takes 1 off.')).toBeVisible();
  expect(screen.getByText('Raising the long dead strained you.')).toBeVisible();
 });
+
+it('shows special speeds, jumps and languages', () => {
+ const sheet = structuredClone(fixture.sheet) as CharacterSheetProjection;
+ const { rerender } = render(<RulesSheet sheet={sheet} />);
+ expect(screen.queryByText(/^Languages:/)).not.toBeInTheDocument();
+ rerender(<RulesSheet sheet={{ ...sheet, climb_speed: 30, jumps: { ability: 'dexterity', long: 16, high: 6, standing_long: 8, standing_high: 3 }, languages: ['Common', 'Elvish', 'Thieves’ Cant'] }} />);
+ expect(screen.getByText(/Climb/)).toHaveTextContent('30');
+ expect(screen.getByText('Long Jump 16 feet and High Jump 6 feet after a 10-foot run; 8 and 3 feet standing.')).toBeVisible();
+ expect(screen.getByText('Languages: Common, Elvish, Thieves’ Cant')).toBeVisible();
+});

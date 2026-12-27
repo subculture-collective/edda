@@ -14,7 +14,7 @@ import (
 
 // confirmStudy commits one session with a manual or tome: its hours, and once
 // they are enough, the score they raise and the magic they spend.
-func confirmStudy(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, plan *game.ItemPlan, r *srd521.ItemReceipt, dice srd521.Dice) error {
+func confirmStudy(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, plan *game.ItemPlan, r *srd521.ItemReceipt) error {
 	study := plan.Study
 	r.Action, r.Study, r.TimeAfter = "study", study, r.TimeBefore+srd521.BookSessionHours*3600
 	r.SourceIDs = []string{"srd-5.2.1:content/items/" + plan.Record.ID}
@@ -34,12 +34,7 @@ func confirmStudy(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 	if err := setItemProperties(ctx, tx, campaignID, pc.ID, plan.ItemID, keys); err != nil {
 		return err
 	}
-	if err := saveSpellClock(ctx, tx, campaignID, r.TimeAfter); err != nil {
-		return err
-	}
-	var err error
-	r.Recharges, err = rechargeAtDawn(ctx, tx, campaignID, r.TimeBefore, r.TimeAfter, dice)
-	return err
+	return saveSpellClock(ctx, tx, campaignID, r.TimeAfter)
 }
 
 // settleItemMaximums brings the Hit Point maximum of every character in the

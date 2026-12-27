@@ -260,16 +260,12 @@ func (e *Encounter) AddLethargy(id uuid.UUID, instance string, thisTurn bool) {
 	if a == nil || e.Lethargic(id) {
 		return
 	}
-	index := slices.IndexFunc(e.Actors, func(o EncounterActor) bool { return o.ID == id })
-	round := e.Round
-	if !thisTurn && index <= e.Turn {
-		round++
-	}
 	// The effect runs out as the turn after that one starts.
-	end := TurnEffect{ID: instance, Kind: TurnEffectLethargy, Spell: srd521.HasteSpell, CasterID: id, TargetID: id, Choice: instance, EndsRound: round, EndsTurn: index + 1}
-	if index+1 >= len(e.Actors) {
-		end.EndsRound, end.EndsTurn = round+1, 0
+	round, turn := e.UntilTurnEndOf(id)
+	if thisTurn {
+		round, turn = e.thisTurnEnds()
 	}
+	end := TurnEffect{ID: instance, Kind: TurnEffectLethargy, Spell: srd521.HasteSpell, CasterID: id, TargetID: id, Choice: instance, EndsRound: round, EndsTurn: turn}
 	e.TurnEffects = append(slices.Clone(e.TurnEffects), end)
 	a.Lethargic = true
 	if e.Status == "active" && e.Active().ID == id {
@@ -295,16 +291,9 @@ func (e *Encounter) AddDance(id uuid.UUID, caster uuid.UUID, cast string) {
 	if a == nil || e.Dancing(id) {
 		return
 	}
-	index := slices.IndexFunc(e.Actors, func(o EncounterActor) bool { return o.ID == id })
-	round := e.Round
-	if index <= e.Turn {
-		round++
-	}
 	// The effect runs out as the turn after the creature's own starts.
-	end := TurnEffect{ID: cast, Kind: TurnEffectDance, Spell: srd521.IrresistibleDanceSpell, CasterID: caster, TargetID: id, EndsRound: round, EndsTurn: index + 1}
-	if index+1 >= len(e.Actors) {
-		end.EndsRound, end.EndsTurn = round+1, 0
-	}
+	round, turn := e.UntilTurnEndOf(id)
+	end := TurnEffect{ID: cast, Kind: TurnEffectDance, Spell: srd521.IrresistibleDanceSpell, CasterID: caster, TargetID: id, EndsRound: round, EndsTurn: turn}
 	e.TurnEffects = append(slices.Clone(e.TurnEffects), end)
 	a.Dancing = true
 	if e.Status == "active" && e.Active().ID == id {

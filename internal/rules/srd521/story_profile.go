@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 )
 
 // StoryLines says who a character is and what it visibly suffers, for the
@@ -31,9 +32,18 @@ func StoryLines(stats []byte, level, hp, maxHP, xp int) []string {
 	if background := recordBackground(stats, saved.Build.Class); background != "" {
 		add("Background", proficiencyName(background))
 	}
+	add("Languages", strings.Join(sheet.Languages, ", "))
 	if sheet.PassivePerception.Value.Value > 0 {
 		add("Passive Perception", strconv.Itoa(sheet.PassivePerception.Value.Value))
 	}
+	moves := sheet.SpecialSpeeds()
+	if sheet.Speed != nil {
+		moves = append([]string{fmt.Sprintf("Speed %d feet", sheet.Speed.Value)}, moves...)
+	}
+	if sheet.Jumps != nil {
+		moves = append(moves, sheet.Jumps.Text())
+	}
+	add("Moves", strings.Join(moves, "; "))
 	if budget, err := CalculateEncounterBudget([]EncounterPartyGroup{{Level: level, Count: 1}}, nil); err == nil {
 		b := budget.Budgets
 		add("Fight budget in XP", fmt.Sprintf("low %d, moderate %d, high %d", b.Low, b.Moderate, b.High))

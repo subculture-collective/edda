@@ -1523,7 +1523,7 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		}
 		encounter.Zone = zone
 	case spell.ID == srd521.IceStormSpell:
-		encounter.Hail = &combat.SpellHail{CasterID: pc.ID, Members: members, Round: encounter.Round, Turn: encounter.Turn}
+		encounter.Hail = &combat.SpellHail{CasterID: pc.ID, Members: members, Round: encounter.Round, Turn: encounter.Turn, Extra: encounter.Extra}
 	}
 	return nil
 }

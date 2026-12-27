@@ -177,7 +177,7 @@ with the Bonus Action and costs no Focus. The entry `step-of-the-wind-focus`
 spends 1 Focus Point for a Bonus Action that takes both Disengage and Dash:
 the turn's movement grows by the current Speed, and the Monk's movement
 provokes no Opportunity Attacks until the turn ends. The paid variant also
-doubles jump distance for the turn, but encounters have no jump to apply it to.
+doubles the distance of a [Long Jump](jumps-and-sleight-of-hand.md#jumps) that turn.
 
 **Passenger (#808).** From Monk level 10 the paid variant may carry one willing
 creature along (`target_id`). The preview offers each living ally with its own

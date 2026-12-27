@@ -164,8 +164,8 @@ func (e *Encounter) Collapsed() bool {
 
 // TimedCondition is a condition instance its spell ends at the end of a turn:
 // Stinking Cloud's poison at the end of the creature's current turn, Ray of
-// Sickness's at the end of the caster's next turn. Round and Turn name the turn
-// it was applied on; SkipApplied leaves that turn's end alone.
+// Sickness's at the end of the caster's next turn. Round, Turn and Extra name the
+// turn it was applied on; SkipApplied leaves that turn's end alone.
 type TimedCondition struct {
 	HolderID    uuid.UUID `json:"holder_id"`
 	InstanceID  string    `json:"instance_id"`
@@ -173,6 +173,7 @@ type TimedCondition struct {
 	EndsOn      uuid.UUID `json:"ends_on"`
 	Round       int       `json:"round"`
 	Turn        int       `json:"turn"`
+	Extra       int       `json:"extra,omitempty"`
 	SkipApplied bool      `json:"skip_applied,omitempty"`
 	// AtStart ends the instance as EndsOn's next turn starts, not as it ends.
 	AtStart bool `json:"at_start,omitempty"`
@@ -182,7 +183,7 @@ type TimedCondition struct {
 // for the same instance replaces the older.
 func (e *Encounter) AddTimed(t TimedCondition) {
 	e.Timed = slices.DeleteFunc(e.Timed, func(o TimedCondition) bool { return o.HolderID == t.HolderID && o.InstanceID == t.InstanceID })
-	t.Round, t.Turn = e.Round, e.Turn
+	t.Round, t.Turn, t.Extra = e.Round, e.Turn, e.Extra
 	e.Timed = append(e.Timed, t)
 }
 
@@ -192,7 +193,7 @@ func (e *Encounter) EndTimed() []srd521.ConditionInstance {
 	var ended []srd521.ConditionInstance
 	var keep []TimedCondition
 	for _, t := range e.Timed {
-		due := !t.AtStart && e.Active().ID == t.EndsOn && !(t.SkipApplied && t.Round == e.Round && t.Turn == e.Turn)
+		due := !t.AtStart && e.Active().ID == t.EndsOn && (!t.SkipApplied || t.Round != e.Round || t.Turn != e.Turn || t.Extra != e.Extra)
 		if !due {
 			keep = append(keep, t)
 			continue
@@ -297,6 +298,7 @@ type SpellHail struct {
 	Members  []uuid.UUID `json:"members"`
 	Round    int         `json:"round"`
 	Turn     int         `json:"turn"`
+	Extra    int         `json:"extra,omitempty"`
 }
 
 func (e *Encounter) actor(id uuid.UUID) *EncounterActor {
@@ -424,7 +426,7 @@ func (e *Encounter) Thickets(id uuid.UUID) bool {
 // EndHail ends Ice Storm's terrain once the end of the caster's next turn has
 // come: the caster's turn that is not the one it was cast on.
 func (e *Encounter) EndHail() {
-	if e.Hail != nil && e.Active().ID == e.Hail.CasterID && (e.Round != e.Hail.Round || e.Turn != e.Hail.Turn) {
+	if e.Hail != nil && e.Active().ID == e.Hail.CasterID && (e.Round != e.Hail.Round || e.Turn != e.Hail.Turn || e.Extra != e.Hail.Extra) {
 		e.Hail = nil
 	}
 }

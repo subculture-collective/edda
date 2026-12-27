@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"fmt"
+
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"

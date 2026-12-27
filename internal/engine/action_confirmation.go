@@ -587,6 +587,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				return nil, err
 			}
 		}
+		if srd521.HasThiefsReflexes(sheet) {
+			encounter.GrantReflexes()
+		}
 		// Alert's Initiative Swap waits between the roll and the first turn.
 		if srd521.HasFeat(sheet, srd521.FeatAlert) {
 			encounter.OpenAlertSwap()
@@ -612,6 +615,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		if err := game.BindEncounterWeather(ctx, tx, campaignID, encounter); err != nil {
 			return nil, err
+		}
+		if encounter.Reflexes != nil {
+			narrative += fmt.Sprintf(" Thief's Reflexes: you take a second turn this round, at Initiative %d.", encounterActor(encounter, pc.ID).Initiative-srd521.ThiefReflexesOffset)
 		}
 		if encounter.AlertSwap {
 			narrative += " Alert: before the first turn, swap your Initiative with a willing ally or keep the rolled order."
@@ -727,7 +733,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		tool = "srd_encounter"
 		label = request.Intent.Kind
 		narrative = "Spent 5 feet of movement without changing distance."
-		if request.Intent.Kind == combat.EncounterJump {
+		if prepared.LongJump != nil {
+			jump, text, err := resolveLongJump(pc, sheet, encounter, prepared, dice)
+			if err != nil {
+				return nil, err
+			}
+			receipt, narrative = jump, text
+		} else if request.Intent.Kind == combat.EncounterJump {
 			narrative = fmt.Sprintf("Jumped %s feet, spending %d feet of movement.", request.Intent.EntryID, srd521.JumpMovementFeet)
 			receipt = map[string]any{"rules_version": "srd-5.2.1", "jump_feet": request.Intent.EntryID, "movement_spent": srd521.JumpMovementFeet, "source_ids": preview.SourceIDs}
 		}
@@ -853,7 +865,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 					return nil, err
 				}
 				receipt = map[string]any{"rules_version": "srd-5.2.1", "feature": srd521.StepOfTheWindFocusEntry, "focus": focus.spent(), "source_ids": []string{srd521.StepOfTheWindSource, combat.DisengageSource}}
-				narrative = fmt.Sprintf("Step of the Wind (1 Focus Point, %d left): Disengage and Dash with a Bonus Action; %d feet added to this turn's movement, and your movement provokes no Opportunity Attacks for the rest of this turn.", focus.left, encounter.BaseSpeed())
+				narrative = fmt.Sprintf("Step of the Wind (1 Focus Point, %d left): Disengage and Dash with a Bonus Action; %d feet added to this turn's movement, and your movement provokes no Opportunity Attacks for the rest of this turn. Your jump distance is doubled this turn.", focus.left, encounter.BaseSpeed())
 				if request.TargetID != uuid.Nil {
 					// The willing creature moves with the Monk until the turn
 					// ends; its movement provokes no Opportunity Attacks.
@@ -879,7 +891,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			}
 			receipt, label, narrative = hide, "Hide", hide.narrative()
 			if !hide.Hidden {
-				opened, err := openCheckWindow(pc, sheet, encounter, combat.RollHide, "", hide.Check, prepared.Clock)
+				opened, err := openCheckWindow(pc, sheet, encounter, combat.RollWindow{Action: combat.RollHide}, hide.Check, prepared.Clock)
 				if err != nil {
 					return nil, err
 				}
@@ -912,7 +924,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			narrative = escapeNarrative(escape.Grapple, escape.Escaped)
 			waiting := false
 			if !escape.Escaped && request.Intent.Skill != srd521.FreeEscapeSkill {
-				if waiting, err = openCheckWindow(pc, sheet, encounter, combat.RollEscape, escape.Grapple, escape.Check, prepared.Clock); err != nil {
+				if waiting, err = openCheckWindow(pc, sheet, encounter, combat.RollWindow{Action: combat.RollEscape, Grapple: escape.Grapple}, escape.Check, prepared.Clock); err != nil {
 					return nil, err
 				}
 			}
@@ -1024,7 +1036,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, err
 		}
 		resume = &npcResume{over: true}
-		receipt, tool, label, narrative = rolled, "srd_countercharm", "Countercharm", told
+		receipt, tool, label, narrative = rolled, "srd_countercharm", "Countercharm", told+soundsOff(encounter)
 	} else if request.Intent.Kind == combat.EncounterWholeness {
 		healed, err := resolveWholeness(ctx, tx, campaignID, pc, sheet, encounter, dice)
 		if err != nil {
@@ -1054,6 +1066,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, err
 		}
 		receipt, tool, label, narrative = channel, "srd_encounter", "Channel Divinity", narration
+	} else if request.Intent.Kind == combat.EncounterSleight {
+		sleight, narration, err := resolveSleight(ctx, tx, campaignID, pc, sheet, encounter, prepared, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label, narrative = sleight, "srd_encounter", prepared.Sleight.Task.Label, narration
 	} else if request.Intent.Kind == combat.EncounterLandsAid {
 		aid, narration, err := resolveLandsAid(ctx, tx, campaignID, pc, sheet, prepared, encounter, request, dice)
 		if err != nil {
@@ -1280,7 +1298,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		receipt, tool, label = given, "srd_encounter", "Bardic Inspiration"
 		narrative = fmt.Sprintf("Bardic Inspiration with a Bonus Action: %s holds a d%d for one hour, until campaign second %d. %d Bardic Inspiration uses remain.", given.Target, given.Die, given.ExpiresAt, given.UsesAfter)
 	} else if request.Intent.Kind == srd521.SpeciesAction {
-		done, err := confirmSpeciesAction(ctx, tx, campaignID, pc, sheet, prepared, request, dice)
+		done, err := confirmSpeciesAction(ctx, tx, campaignID, pc, sheet, prepared, request)
 		if err != nil {
 			return nil, err
 		}
@@ -1743,7 +1761,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			}
 		}
 	} else if request.Intent.Kind == srd521.AmmoStoreAction || request.Intent.Kind == srd521.AmmoRecoverAction {
-		receipt, narrative, err = confirmAmmoAction(ctx, tx, campaignID, pc.ID, prepared, dice)
+		receipt, narrative, err = confirmAmmoAction(ctx, tx, campaignID, pc.ID, prepared)
 		if err != nil {
 			return nil, err
 		}
@@ -2353,10 +2371,6 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			if err := saveSpellClock(ctx, tx, campaignID, effect.TimeAfter); err != nil {
 				return nil, err
 			}
-			// A rest that passes dawn recharges the campaign's wands.
-			if effect.ItemRecharges, err = rechargeAtDawn(ctx, tx, campaignID, effect.TimeBefore, effect.TimeAfter, dice); err != nil {
-				return nil, err
-			}
 		}
 		receipt = effect
 		tool = "srd_effect"
@@ -2388,7 +2402,6 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		} else {
 			narrative += fmt.Sprintf(" Time advanced %d seconds; HP %d to %d; slots %d to %d; Hit Dice %d to %d.", effect.TimeAfter-effect.TimeBefore, effect.HPBefore, effect.HPAfter, effect.SlotsBefore, effect.SlotsAfter, effect.HitDiceBefore, effect.HitDiceAfter)
 		}
-		narrative += dawnText(effect.ItemRecharges)
 	} else if srd521.IsCounterspell(request.Intent.Kind) {
 		attempt, err := resolvePendingCast(ctx, tx, campaignID, pc, prepared, sheet, encounter, request.Intent.Kind, dice)
 		if err != nil {
@@ -2457,7 +2470,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, err
 		}
 		receipt, tool, label = item, "srd_item", item.Item
-		narrative = item.Reason + dawnText(item.Recharges)
+		narrative = item.Reason
+		if item.Whistle != nil {
+			narrative += soundsOff(encounter)
+		}
 	} else if request.Intent.Kind == srd521.ConsumableUse {
 		target := prepared.HealingTarget(request.TargetID)
 		hp, maxHP, targetName := pc.HP, pc.MaxHP, pc.Name
@@ -3167,7 +3183,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		} else if encounter.Reaction.Pending != nil && encounter.CriticalMove == nil {
 			narrative += " A visible foe is about to leave your reach. Choose an opportunity attack or decline; no reaction has been spent."
 		}
-		narrative += fmt.Sprintf(" Round %d; %s. Action: %t; bonus action: %t; movement: %d feet; encounter %s.", encounter.Round, encounter.Active().Name, encounter.Budget.Action, encounter.Budget.BonusAction, encounter.Budget.Movement, encounter.Status)
+		again := ""
+		if encounter.SecondTurn() {
+			again = ", second turn (Thief's Reflexes)"
+		}
+		narrative += fmt.Sprintf(" Round %d; %s%s. Action: %t; bonus action: %t; movement: %d feet; encounter %s.", encounter.Round, encounter.Active().Name, again, encounter.Budget.Action, encounter.Budget.BonusAction, encounter.Budget.Movement, encounter.Status)
 		if mount := encounter.Ridden(); mount != nil {
 			narrative += fmt.Sprintf(" %s has %d feet of movement left.", mount.Name, encounter.Mount.Budget.Movement)
 		}
@@ -3297,6 +3317,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		if len(dawns.Recharges) > 0 && (prepared.Cohort == nil || prepared.Cohort.Spell.ID != srd521.IdentifySpell) {
 			payload["missile_recharges"] = dawns.Recharges
+			narrative += dawns.Regained
 		}
 		if len(dawns.Beards) > 0 {
 			payload["beards"] = dawns.Beards

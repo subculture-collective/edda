@@ -52,6 +52,8 @@ func armorCheckNote(pc domain.PlayerCharacter, intent ActionIntent, encounter *c
 	case srd521.AbilityCheck, srd521.SavingThrow, srd521.FallResolve, combat.EncounterEscape:
 	case combat.EncounterHide:
 		ability, skill = "dexterity", "stealth"
+	case combat.EncounterSleight:
+		ability, skill = "dexterity", "sleight-of-hand"
 	case combat.EncounterStart:
 		ability, skill, roll = "dexterity", "", "your Initiative roll"
 	case srd521.SaveDamageResolve:
@@ -96,7 +98,7 @@ func itemRolls(intent ActionIntent, skill string) []string {
 		return []string{srd521.AdvantageInitiative}
 	case intent.Kind == srd521.AbilityCheck && sight:
 		return []string{"perception", srd521.InvolvesSight}
-	case intent.Kind == srd521.AbilityCheck || intent.Kind == combat.EncounterHide:
+	case intent.Kind == srd521.AbilityCheck || intent.Kind == combat.EncounterHide || intent.Kind == combat.EncounterSleight:
 		return []string{skill}
 	}
 	return nil

@@ -313,6 +313,15 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 		lines = section(lines, fmt.Sprintf("Speed %d feet", speed.Value))
 		add("%s", termList(speed.Derivation))
 	}
+	for _, speed := range sheet.SpecialSpeeds() {
+		add("%s", speed)
+	}
+	if sheet.Jumps != nil {
+		add("%s", sheet.Jumps.Text())
+	}
+	if len(sheet.Languages) > 0 {
+		add("Languages: %s", strings.Join(sheet.Languages, ", "))
+	}
 	if n := sheet.Exhaustion; n > 0 {
 		add("Exhaustion %d: -%d to D20 Tests, -%d feet Speed", n, 2*n, srd521.ExhaustionSpeedFeet(n))
 	}

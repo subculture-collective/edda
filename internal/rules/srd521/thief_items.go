@@ -158,56 +158,18 @@ func UseWand(sheet *CharacterSheet, item ItemFacts, action string, dice Dice) (*
 	return cast, nil
 }
 
-// WandRechargeEvent is one event that may recharge a wand. Only the server's own
-// events count: a client's clock never does.
-type WandRechargeEvent struct {
-	ID   string
-	Kind string
-	// Authoritative says the server, not a client, recorded the event.
-	Authoritative bool
-	// PlaneHasDawn says the plane has a dawn. Without one only a GM recharge
-	// event recharges the wand.
-	PlaneHasDawn bool
-}
+// WandRechargeEvent is one event that recharges items: a dawn the campaign clock
+// passed, or the recharge the campaign's owner set on a plane without a dawn. A
+// rest or a client's clock is none.
+type WandRechargeEvent struct{ ID, Kind string }
 
-// WandRecharge is one recharge: the d3, and the charges before and after.
+// WandRecharge is one recharge: the die, and the charges before and after.
 type WandRecharge struct {
 	EventID   string   `json:"event_id"`
 	Die       int      `json:"die"`
 	Before    int      `json:"before"`
 	After     int      `json:"after"`
 	SourceIDs []string `json:"source_ids"`
-}
-
-// RechargeWand regains 1d3 expended charges at an authoritative dawn, never
-// above 3. A rest, a client clock, an event already applied, another item and
-// a dawn on a plane without one are refused; a plane without a dawn takes only
-// a GM's recharge event. The caller records the event, die and charges in one
-// write, so a replay never rolls again.
-func RechargeWand(item ItemFacts, event WandRechargeEvent, dice Dice) (*WandRecharge, error) {
-	switch {
-	case !item.Owned || item.ID != WandOfMagicDetectionID:
-		return nil, fmt.Errorf("That is not your Wand of Magic Detection.")
-	case item.Charges == nil || *item.Charges < 0 || *item.Charges > WandMaxCharges:
-		return nil, fmt.Errorf("The wand's charges are not known.")
-	case event.ID == "" || !event.Authoritative:
-		return nil, fmt.Errorf("Only an event the server recorded recharges the wand.")
-	case slices.Contains(item.Recharged, event.ID):
-		return nil, fmt.Errorf("That recharge event was already applied.")
-	case event.Kind == RechargeDawn && !event.PlaneHasDawn:
-		return nil, fmt.Errorf("This plane has no dawn; only a GM's recharge event recharges the wand.")
-	case event.Kind == RechargeGM && event.PlaneHasDawn:
-		return nil, fmt.Errorf("A GM recharge event is for a plane without a dawn.")
-	case event.Kind != RechargeDawn && event.Kind != RechargeGM:
-		return nil, fmt.Errorf("The wand recharges at dawn, not by a rest.")
-	case dice == nil:
-		return nil, fmt.Errorf("dice source required")
-	}
-	roll := dice.Intn(3)
-	if roll < 0 || roll >= 3 {
-		return nil, fmt.Errorf("dice source returned an invalid d3 value")
-	}
-	return &WandRecharge{EventID: event.ID, Die: roll + 1, Before: *item.Charges, After: min(WandMaxCharges, *item.Charges+roll+1), SourceIDs: []string{wandMagicDetection}}, nil
 }
 
 // ---- Attunement (PDF p. 102) ----

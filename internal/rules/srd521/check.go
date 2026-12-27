@@ -56,12 +56,10 @@ type Check struct {
 	Against string
 	// EndsGrapple marks an ability check that ends the Grappled condition.
 	EndsGrapple bool
-	// Tool names a tool the roller uses for this ability check. A Rogue
-	// proficient with Thieves’ Tools adds its Proficiency Bonus (thief.go).
-	Tool          string
-	bookSkill     string
-	trainedTool   bool
-	catalogueTool bool
+	// Tool names a tool the roller uses for this ability check.
+	Tool        string
+	bookSkill   string
+	trainedTool bool
 	// Raging says the roller's Rage is active, from the server's encounter.
 	Raging bool
 	// Concentration marks a Constitution saving throw made to maintain
@@ -503,12 +501,8 @@ func CheckModifier(sheet *CharacterSheet, check Check) (Value, []string, error) 
 	if check.Kind == AbilityCheck && check.Skill == "" && len(sheet.checkBonus) > 0 {
 		modifier = derived(append(modifier.Derivation, sheet.checkBonus...)...)
 	}
-	if check.Kind == AbilityCheck && check.Skill == "" && (check.trainedTool || !check.catalogueTool && check.Tool == ThievesToolsID && thievesToolsProficient(sheet)) {
-		label := "Thieves’ Tools proficiency"
-		if check.catalogueTool {
-			label = "Tool proficiency"
-		}
-		modifier = derived(append(modifier.Derivation, Term{Label: label, Value: sheet.Proficiency.Value, SourceID: prefix + "character/tool-proficiency"})...)
+	if check.Kind == AbilityCheck && check.Skill == "" && check.trainedTool {
+		modifier = derived(append(modifier.Derivation, Term{Label: "Tool proficiency", Value: sheet.Proficiency.Value, SourceID: prefix + "character/tool-proficiency"})...)
 	}
 	modifier = rulingModifier(sheet, check, modifier)
 	sources := []string{prefix + source}

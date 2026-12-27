@@ -5,10 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
+
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"slices"
 )
 
 func (e *Engine) DeclareTravelMount(ctx context.Context, campaign, owner uuid.UUID, d game.MountDeclaration) (*game.MountReceipt, error) {

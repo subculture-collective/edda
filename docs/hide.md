@@ -31,8 +31,25 @@ event (`srd521.HideEndReasons`):
   rolls with Advantage as an unseen attacker first;
 - casting a spell with a Verbal component (a spell the sheet does not describe
   counts as Verbal);
-- a sound louder than a whisper, and an enemy finding the player: both are
-  adjudicated events, `Encounter.EndHide`, which no player action reports yet.
+- a sound louder than a whisper: blowing a Signal Whistle, or a Bard's
+  Countercharm. Nothing else that a player does in a fight is described as a
+  sound;
+- an enemy finding the player, on its own turn (`Encounter.SeeksPlayer`).
+
+**How a foe looks for the player.** A foe with a stat block that can't see the
+hidden player:
+
+- attacks a companion in its reach, if there is one;
+- finds the player at once when it has them in plain sight (a clear line of sight,
+  no more than Half Cover, no Heavy Obscurement, and nothing else that makes them
+  Invisible) or senses them with Blindsight. The source leaves this to the GM;
+- otherwise takes the Search action: Wisdom (Perception) against the total of the
+  Hide check. On a success Hide ends and the foe comes closer with the movement it
+  has. On a failure it does nothing else that turn.
+
+A foe that can't act, or that a spell holds, turns away or charms, doesn't
+search. An NPC without a stat block has no Perception and never searches. The
+end-turn preview names the check and its DC, which is the player's own total.
 
 A turn passing ends nothing. Another source's Invisible stays.
 
@@ -48,3 +65,5 @@ A turn passing ends nothing. Another source's Invisible stays.
 `hide_test.go` in `srd521` and `combat`, and `TestIntegrationHide`
 (PostgreSQL): the refusals, 14 and 15, rollback after each write, a racing and a
 replayed confirmation, and the attack that ends it.
+`TestIntegrationFoesSearchForAHiddenCharacter` and `TestIntegrationNoiseEndsHide`
+cover the other two endings.

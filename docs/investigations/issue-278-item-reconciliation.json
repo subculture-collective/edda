@@ -10316,7 +10316,7 @@
    "evidence": {
     "code": [
      "internal/rules/srd521/thief_items.go:UseWand",
-     "internal/rules/srd521/thief_items.go:RechargeWand",
+     "internal/rules/srd521/spell_items.go:Recharge",
      "internal/rules/srd521/use_magic_device.go:SpendCharges"
     ],
     "tests": [
@@ -14525,14 +14525,14 @@
    "resolver": "item-action",
    "evidence": {
     "code": [
-     "internal/rules/srd521/thief.go:ResolveObjectCheck",
+     "internal/rules/srd521/sleight.go:SleightCheck",
      "internal/rules/srd521/utilize.go:PrepareToolRoll",
      "internal/rules/srd521/check.go:ResolveCheck",
      "internal/engine/item_activation.go:confirmItemActivation"
     ],
     "tests": [
-     "internal/rules/srd521/thief_test.go:TestFastHandsObjectCheckAgainstTheTrustedDC",
-     "internal/rules/srd521/thief_test.go:TestObjectChecksRefuseUnknownForeignAndWrongObjects",
+     "internal/rules/srd521/sleight_test.go:TestSleightCheck",
+     "internal/rules/srd521/sleight_test.go:TestSleightResult",
      "internal/rules/srd521/utilize_test.go:TestToolUtilizeCatalogue",
      "internal/rules/srd521/utilize_test.go:TestToolUtilizeGrants",
      "internal/rules/srd521/utilize_test.go:TestToolUtilizeExactSource"

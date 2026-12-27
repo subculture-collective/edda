@@ -2,6 +2,7 @@ package srd521
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 )
 
@@ -115,45 +116,36 @@ func TestUseMagicDeviceConservesChargesOnASix(t *testing.T) {
 	}
 }
 
-// #1148: 1d3 expended charges regained at an authoritative dawn, capped at 3.
+// #1148: 1d3 expended charges regained at each dawn, capped at 3, and once at the
+// recharge the campaign's owner sets on a plane without a dawn.
 func TestWandRechargesAtDawn(t *testing.T) {
-	event := WandRechargeEvent{ID: "dawn-1", Kind: RechargeDawn, Authoritative: true, PlaneHasDawn: true}
-	for _, tc := range []struct{ start, die, want int }{{1, 3, 3}, {3, 2, 3}, {0, 2, 2}, {2, 1, 3}, {0, 3, 3}} {
-		r, err := RechargeWand(wand(tc.start), event, &zeroFaces{tc.die})
-		if err != nil || r.After != tc.want || r.Before != tc.start || r.Die != tc.die || r.EventID != "dawn-1" {
+	event := WandRechargeEvent{ID: "dawn-1", Kind: RechargeDawn}
+	for _, tc := range []struct{ start, die, want int }{{1, 3, 3}, {0, 2, 2}, {2, 1, 3}, {0, 3, 3}} {
+		item := wand(tc.start)
+		r, err := Recharge(&item, []WandRechargeEvent{event}, &zeroFaces{tc.die})
+		if err != nil || len(r) != 1 || r[0].After != tc.want || r[0].Before != tc.start || r[0].Die != tc.die || r[0].EventID != "dawn-1" || *item.Charges != tc.want {
 			t.Errorf("%+v: %v %+v", tc, err, r)
 		}
-	}
-	applied := wand(1)
-	applied.Recharged = []string{"dawn-1"}
-	foreign, unknown := wand(1), wand(1)
-	foreign.Owned, unknown.Charges = false, nil
-	for name, tc := range map[string]struct {
-		item  ItemFacts
-		event WandRechargeEvent
-	}{
-		"a repeated dawn":                 {applied, event},
-		"a client clock":                  {wand(1), WandRechargeEvent{ID: "dawn-2", Kind: RechargeDawn, PlaneHasDawn: true}},
-		"a Long Rest":                     {wand(1), WandRechargeEvent{ID: "rest-1", Kind: "long-rest", Authoritative: true, PlaneHasDawn: true}},
-		"a rest start":                    {wand(1), WandRechargeEvent{ID: "rest-2", Kind: "rest-start", Authoritative: true}},
-		"a plane with no dawn":            {wand(1), WandRechargeEvent{ID: "dawn-3", Kind: RechargeDawn, Authoritative: true}},
-		"a GM event on a plane with dawn": {wand(1), WandRechargeEvent{ID: "gm-1", Kind: RechargeGM, Authoritative: true, PlaneHasDawn: true}},
-		"a foreign wand":                  {foreign, event},
-		"unknown charges":                 {unknown, event},
-		"no event identity":               {wand(1), WandRechargeEvent{Kind: RechargeDawn, Authoritative: true, PlaneHasDawn: true}},
-	} {
-		dice := zeroFaces{2}
-		if r, err := RechargeWand(tc.item, tc.event, &dice); err == nil || len(dice) != 1 {
-			t.Errorf("%s accepted: %+v", name, r)
+		// The same dawn never counts twice.
+		if again, err := Recharge(&item, []WandRechargeEvent{event}, &zeroFaces{}); err != nil || len(again) != 0 {
+			t.Errorf("again: %v %+v", err, again)
 		}
 	}
-	// A plane without a dawn takes a trusted GM event.
-	gm := WandRechargeEvent{ID: "gm-2", Kind: RechargeGM, Authoritative: true}
-	if r, err := RechargeWand(wand(0), gm, &zeroFaces{3}); err != nil || r.After != 3 {
-		t.Errorf("%v %+v", err, r)
+	// A full wand rolls nothing, and one whose charges aren't known regains none.
+	full, unknown := wand(3), wand(1)
+	unknown.Charges = nil
+	if r, err := Recharge(&full, []WandRechargeEvent{event}, &zeroFaces{}); err != nil || len(r) != 1 || r[0].After != 3 || r[0].Die != 0 {
+		t.Errorf("full: %v %+v", err, r)
 	}
-	if _, err := RechargeWand(wand(0), event, nil); err == nil {
-		t.Error("no dice accepted")
+	if r, err := Recharge(&unknown, []WandRechargeEvent{event}, &zeroFaces{}); err != nil || r != nil {
+		t.Errorf("unknown: %v %+v", err, r)
+	}
+	gm := wand(0)
+	if r, err := Recharge(&gm, []WandRechargeEvent{{ID: "gm-2", Kind: RechargeGM}}, &zeroFaces{3}); err != nil || len(r) != 1 || r[0].After != 3 {
+		t.Errorf("GM: %v %+v", err, r)
+	}
+	if !slices.Contains(ClockItems(), WandOfMagicDetectionID) {
+		t.Error("a dawn doesn't reach the wand")
 	}
 }
 

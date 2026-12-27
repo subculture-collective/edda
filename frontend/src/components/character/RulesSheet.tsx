@@ -78,6 +78,10 @@ export function RulesSheet({ sheet, receipts = [], campaignId, actorId, initialP
       {sheet.speed && <RuleValue label="Speed in feet" value={sheet.speed} score />}
       {Object.entries(sheet.defenses).map(([name,value]) => <RuleValue key={name} label={name} value={value} />)}
     </dl>
+    {!!sheet.climb_speed && <p>Climb Speed {sheet.climb_speed} feet</p>}
+    {!!sheet.swim_speed && <p>Swim Speed {sheet.swim_speed} feet</p>}
+    {sheet.jumps && <p>Long Jump {sheet.jumps.long} feet and High Jump {sheet.jumps.high} feet after a 10-foot run; {sheet.jumps.standing_long} and {sheet.jumps.standing_high} feet standing.</p>}
+    {!!sheet.languages?.length && <p>Languages: {sheet.languages.join(', ')}</p>}
     <h3 className="font-heading text-gold">Abilities and saves</h3>
     {sheet.starting_scores && <p>{sheet.starting_scores}</p>}
     <dl className="grid gap-3 sm:grid-cols-2">{Object.entries(sheet.abilities).map(([name,ability]) => <div key={name}>

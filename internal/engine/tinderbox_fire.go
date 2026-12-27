@@ -80,7 +80,7 @@ func (e *Engine) DeclareTinderboxFire(ctx context.Context, campaign, owner uuid.
 	return recordRuling(ctx, tx, campaign, "gm_tinderbox_fire", map[string]any{"receipt_id": r.RulingID, "fingerprint": game.TinderboxFireFingerprint(&r)}, "GM confirmed actual ready fuel at a known fire.")
 }
 
-func confirmTinderboxFire(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, a *game.StoredAction, request PreparedAction, dice srd521.Dice) (*srd521.ItemReceipt, error) {
+func confirmTinderboxFire(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, a *game.StoredAction, request PreparedAction) (*srd521.ItemReceipt, error) {
 	p := a.Item.TinderboxFire
 	if p == nil || p.Object.Object == nil {
 		return nil, ErrActionRefresh
@@ -97,11 +97,6 @@ func confirmTinderboxFire(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc
 		if err := saveSpellClock(ctx, tx, campaign, r.TimeAfter); err != nil {
 			return nil, err
 		}
-		recharges, err := rechargeAtDawn(ctx, tx, campaign, r.TimeBefore, r.TimeAfter, dice)
-		if err != nil {
-			return nil, err
-		}
-		r.Recharges = recharges
 	}
 	tag, err := tx.Exec(ctx, `UPDATE npcs SET properties=jsonb_set(properties,'{srd521_burning}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 AND location_id=$4 AND NOT properties ? 'srd521_burning'`, fmt.Sprintf("{\"cast_id\":%q}", request.ActionID), p.Object.ID, campaign, p.Ruling.Location)
 	if err != nil {

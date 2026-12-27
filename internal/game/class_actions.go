@@ -315,6 +315,15 @@ func ClassActions(sheet *srd521.CharacterSheet, held []HeldWeapon, wears bool) [
 		add(combat.EncounterDisengage, combat.CunningActionEntry, "Cunning Action: Disengage (Bonus Action)")
 		add(combat.EncounterHide, combat.CunningActionEntry, "Cunning Action: Hide (Bonus Action)")
 	}
+	if srd521.FastHands(sheet) {
+		for _, task := range srd521.SleightTasks() {
+			with := ""
+			if task.Tools {
+				with = " with Thieves' Tools"
+			}
+			add(combat.EncounterSleight, task.Entry(true), "Fast Hands: "+strings.ToLower(task.Label[:1])+task.Label[1:]+with+" (Bonus Action)")
+		}
+	}
 	if has(srd521.FeatureSteadyAim) {
 		add(combat.EncounterSteadyAim, "", "Steady Aim: Advantage on your next attack roll this turn; Speed 0 (Bonus Action, before moving)")
 	}
