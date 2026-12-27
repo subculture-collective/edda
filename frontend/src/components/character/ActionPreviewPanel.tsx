@@ -504,7 +504,10 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
         {hasCapability('jump') && <optgroup label="Jump movement">{Array.from({ length: 30 }, (_, index) => (
           <option key={index} value={`combat-jump:${index + 1}`}>Jump {index + 1} {index ? 'feet' : 'foot'} (10 feet of movement)</option>
         ))}</optgroup>}
-        <optgroup label="Jump"><option value="jump-dismiss">Dismiss Jump (no action)</option></optgroup>
+        <optgroup label="Jump">
+          <option value="combat-jump:long">Long Jump (as much movement as feet)</option>
+          <option value="jump-dismiss">Dismiss Jump (no action)</option>
+        </optgroup>
         {sheet.capabilities.some(c => c.id === 'gaseous-form') && <optgroup label="Gaseous Form"><option value="end-gaseous-form">End Gaseous Form and take your own shape (Magic action, or Bonus Action for a potion)</option></optgroup>}
         {sheet.capabilities.some(c => c.id === 'own-shape') && <optgroup label="Animal Shapes"><option value="end-animal-shape">End Animal Shapes on yourself (Bonus Action)</option></optgroup>}
         {sheet.capabilities.filter(c => c.playable && (c.id === 'wind-walk-cloud' || c.id === 'wind-walk-own')).map(c => {

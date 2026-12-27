@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
@@ -1798,22 +1797,8 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/monk/self-restoration", "srd-5.2.1:content/rules-glossary/"+intent.EntryID)
 		}
 		if intent.Kind == combat.EncounterJump {
-			feet, err := strconv.Atoi(intent.EntryID)
-			if err != nil || strconv.Itoa(feet) != intent.EntryID {
-				return unavailable("Choose a whole number of feet for Jump.")
-			}
-			effects, err := srd521.DecodeRangerEffects(pc.Stats)
-			spell, boots := err == nil && srd521.JumpActive(effects, pc.ID.String(), result.Clock), srd521.SpringingBoots(pc.Stats, result.Clock)
-			if !spell && !boots {
-				return unavailable("Jump needs a live Jump effect on you, or Boots of Striding and Springing.")
-			}
-			encounter.PrepareJump(feet)
-			p.Costs = []ActionCost{{ResourceID: "movement-feet", Amount: srd521.JumpMovementFeet}}
-			p.Options = []string{fmt.Sprintf("Jump %d feet without changing range. Spend %d feet of movement, once this turn.", feet, srd521.JumpMovementFeet)}
-			if spell {
-				p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/spells/jump")
-			} else {
-				p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/items/"+srd521.BootsOfStridingID)
+			if err := prepareJump(result, encounter, pc, intent); err != nil {
+				return unavailable(err.Error())
 			}
 		}
 		if intent.Kind == combat.EncounterMove || intent.Kind == combat.EncounterApproach || intent.Kind == combat.EncounterRetreat {
@@ -1972,7 +1957,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 					}
 				}
 				p.Costs = append(p.Costs, ActionCost{ResourceID: srd521.FeatureMonksFocus, Amount: 1})
-				p.Options = []string{fmt.Sprintf("Step of the Wind (1 Focus Point): Disengage and Dash with your Bonus Action. %d feet are added to this turn's movement, and your movement provokes no Opportunity Attacks for the rest of this turn. Your jump distance doubles for the turn, but encounters have no jump to apply it to.", encounter.BaseSpeed())}
+				p.Options = []string{fmt.Sprintf("Step of the Wind (1 Focus Point): Disengage and Dash with your Bonus Action. %d feet are added to this turn's movement, and your movement provokes no Opportunity Attacks for the rest of this turn. Your jump distance doubles for this turn.", encounter.BaseSpeed())}
 				if encounter.StepFree() {
 					p.Options = append(p.Options, "Fleet Step: this Step takes no Bonus Action of its own; the Focus Point is still spent.")
 				}

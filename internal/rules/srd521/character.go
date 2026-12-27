@@ -168,6 +168,8 @@ type CharacterSheet struct {
 	SwimSpeed  int `json:"swim_speed,omitempty"`
 	// FlySpeed is the Fly Speed in feet a live Fly spell gives; 0 without one.
 	FlySpeed int `json:"fly_speed,omitempty"`
+	// Jumps are how far and how high the character jumps now.
+	Jumps *Jumps `json:"jumps,omitempty"`
 	// Size is the character's trusted size (SizeKey), one category larger while
 	// an Enlarge lasts; empty when no size is stated. EnlargedBy names the live
 	// Enlarge cast, empty without one.
@@ -534,6 +536,7 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	if sheet.Exhaustion = exhaustion.Level(); (sheet.Exhaustion > 0 || sheet.RaiseDeadPenalty > 0) && sheet.Defenses != nil {
 		sheet.Defenses["initiative"] = withExhaustion(sheet, sheet.Defenses["initiative"])
 	}
+	sheet.Jumps = jumpsOf(sheet)
 	return sheet, nil
 }
 

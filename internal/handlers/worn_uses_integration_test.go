@@ -38,7 +38,8 @@ func TestIntegrationStridingBootsJump(t *testing.T) {
 		t.Fatalf("the next turn: %+v", p)
 	}
 	f.exec("UPDATE items SET equipped=false WHERE id=$1", boots)
-	f.refused(jump, "Jump needs a live Jump effect on you, or Boots of Striding and Springing.")
+	// Without the boots, 30 feet is a Long Jump, which this character can't make.
+	f.refused(jump, "Your Long Jump covers up to 8 feet standing, or 16 after you move 10 feet on foot right before it.")
 }
 
 // #2357 I34, I36: the Climb and Swim Speeds of worn gloves and slippers and the

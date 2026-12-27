@@ -14,7 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// openCheckWindow holds the player's failed Hide or Escape check when a
+// openCheckWindow holds the player's failed Hide, Escape or landing check when a
 // feature can act on it. It reports whether the window opened; the failure
 // then has no effect until the player chooses.
 func openCheckWindow(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, encounter *combat.Encounter, action, grapple string, check srd521.CheckReceipt, now int) (bool, error) {
@@ -90,6 +90,8 @@ func resolveRollChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 		target -= encounter.ArmorPenalty(creature.ID)
 	case combat.RollHide:
 		target = srd521.HideDC
+	case combat.RollLanding:
+		target = srd521.JumpLandingDC
 	case combat.RollEscape:
 		var ok bool
 		if grapple, target, glossary, ok = escapeDifficulty(encounter, window.Check.Skill); !ok || grapple.ID != window.Grapple {
@@ -146,6 +148,10 @@ func resolveRollChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 			receipt.Hidden, receipt.DiscoveryDC = true, check.Total
 		}
 		return receipt, "srd_encounter", "Hide", note + " " + receipt.narrative(), nil
+	case combat.RollLanding:
+		check := srd521.ApplyRollChoiceToCheck(*window.Check, r)
+		receipt := &LongJumpReceipt{RulesVersion: "srd-5.2.1", Check: &check, RollChoice: r, SourceIDs: []string{srd521.LongJumpSource}}
+		return receipt, "srd_encounter", "Long Jump", note + " " + receipt.land(encounter.Active(), check, r.Success), nil
 	}
 	check := srd521.ApplyRollChoiceToCheck(*window.Check, r)
 	receipt := &EscapeReceipt{RulesVersion: "srd-5.2.1", Grapple: grapple.ID, Check: check, Escaped: r.Success, RollChoice: r, SourceIDs: []string{"srd-5.2.1:content/rules-glossary/" + glossary, grapple.Source}}

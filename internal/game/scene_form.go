@@ -400,6 +400,7 @@ func PreviewStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 	}
 	prepared.Preview.TargetChoice = targetChoice(prepared)
+	jumpChoices(prepared)
 	return prepared, nil
 }
 

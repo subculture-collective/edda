@@ -65,11 +65,11 @@ func (e *Encounter) UntilTurnStartOf(actor uuid.UUID) (round, turn int) { return
 // UntilTurnEndOf is the moment an effect "until the end of actor's next turn"
 // ends: it has run out as the turn after that one starts.
 func (e *Encounter) UntilTurnEndOf(actor uuid.UUID) (round, turn int) {
-	round, turn = e.turnAfter(actor)
-	if turn+1 < len(e.Actors) {
-		return round, turn + 1
+	i := slices.IndexFunc(e.Actors, func(a EncounterActor) bool { return a.ID == actor })
+	if i < 0 {
+		i = e.Turn
 	}
-	return round + 1, 0
+	return e.nextTurnEnds(i)
 }
 
 // AddAdvantageRider gives attack rolls against target Advantage until the

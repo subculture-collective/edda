@@ -33,7 +33,7 @@ export function RollChoice({ campaignId, actorId, sheet, encounter, roll }: {
  const target = encounter.actors.find(actor => actor.id === roll.target_id);
  const status = roll.attack
   ? `Your ${roll.attack.weapon} attack against ${target?.name ?? 'the foe'} missed (total ${roll.attack.total}). Choose a feature that acts on the miss, or accept it; nothing that follows the miss has happened yet.`
-  : `Your ${roll.action === 'hide' ? 'Hide' : 'escape'} check failed (total ${roll.check?.total ?? 0}). Choose a feature that acts on the failed check, or accept it; the failure has not applied yet.`;
+  : `Your ${roll.action === 'hide' ? 'Hide' : roll.action} check failed (total ${roll.check?.total ?? 0}). Choose a feature that acts on the failed check, or accept it; the failure has not applied yet.`;
  return <section aria-label="Failed roll choice" className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
   <div className="min-h-0 flex-1 overflow-y-auto">
    <p role="status" className="text-sm text-champagne">{status}</p>

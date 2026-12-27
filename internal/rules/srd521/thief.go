@@ -4,7 +4,6 @@ import (
 	_ "embed"
 	"fmt"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 )
@@ -136,26 +135,6 @@ func ClimbSpeedFeet(sheet *CharacterSheet) int {
 	return sheet.Speed.Value
 }
 
-// JumpDistance is a jump in feet: Long Jump covers the ability score, High
-// Jump 3 + its modifier, both halved without a 10-foot running start (PDF pp.
-// 183 and 185). ability is "strength", or "dexterity" when the Thief chooses
-// Second-Story Work's substitution. The two are never added, and the jump
-// still needs the movement, the run-up and the clear path the caller checks.
-func JumpDistance(sheet *CharacterSheet, ability string, running bool) (long, high int, err error) {
-	if sheet == nil || (ability != "strength" && ability != "dexterity") {
-		return 0, 0, fmt.Errorf("jump with Strength, or Dexterity for a Thief")
-	}
-	if ability == "dexterity" && !thiefHas(sheet, FeatureSecondStoryWork) {
-		return 0, 0, fmt.Errorf("Dexterity replaces Strength in jumping only with Second-Story Work")
-	}
-	a := sheet.Abilities[ability]
-	long, high = a.Score, max(0, 3+a.Modifier.Value)
-	if !running {
-		long, high = long/2, high/2
-	}
-	return long, high, nil
-}
-
 // ---- Fast Hands (PDF p. 64) ----
 
 // Object kinds Fast Hands and the ordinary object check act on.
@@ -285,46 +264,6 @@ func StealthAttackKeepsHide(held Conditions, endOfTurnCover string) bool {
 
 // ---- Thief’s Reflexes (PDF p. 64) ----
 
-// ReflexTurn is one turn in the first round: its Initiative and whether it is
-// the extra turn.
-type ReflexTurn struct {
-	Initiative int  `json:"initiative"`
-	Extra      bool `json:"extra"`
-}
-
-// ReflexTurns are the Thief's turns in a round of a combat. Only the first
-// round of a combat has two: the normal Initiative and that minus 10, each a
-// distinct turn with its own action economy. granted says the extra turn was
-// already given in this combat, so a reload never gives a third.
-func ReflexTurns(sheet *CharacterSheet, round, initiative int, granted bool) ([]ReflexTurn, error) {
-	if round < 1 {
-		return nil, fmt.Errorf("a round number is required")
-	}
-	turns := []ReflexTurn{{Initiative: initiative}}
-	if thiefHas(sheet, FeatureThiefsReflexes) && round == 1 && !granted {
-		turns = append(turns, ReflexTurn{Initiative: initiative - ThiefReflexesOffset, Extra: true})
-	}
-	return turns, nil
-}
-
-// TurnEntry is one creature's turn in the order.
-type TurnEntry struct {
-	ID         string
-	Initiative int
-	// Player marks a player character's turn, which wins a tie.
-	Player bool
-}
-
-// OrderTurns sorts turns by Initiative, highest first. Equal totals put the
-// player first, as the encounter declares, and otherwise keep their given
-// order, so the result never depends on map or sort instability.
-func OrderTurns(turns []TurnEntry) []TurnEntry {
-	out := slices.Clone(turns)
-	sort.SliceStable(out, func(i, j int) bool {
-		if out[i].Initiative != out[j].Initiative {
-			return out[i].Initiative > out[j].Initiative
-		}
-		return out[i].Player && !out[j].Player
-	})
-	return out
-}
+// HasThiefsReflexes reports a Thief that takes two turns in the first round of a
+// combat: the first at its Initiative, the second at that minus ThiefReflexesOffset.
+func HasThiefsReflexes(sheet *CharacterSheet) bool { return thiefHas(sheet, FeatureThiefsReflexes) }

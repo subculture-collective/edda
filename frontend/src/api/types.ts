@@ -319,6 +319,10 @@ export interface CharacterSheetProjection {
   temporary_hp_offer?: number;
   failed_save?: { ability: string; total: number; dc: number; ring?: string };
   fly_speed?: number;
+  climb_speed?: number;
+  swim_speed?: number;
+  // How far and how high the character jumps, in feet.
+  jumps?: { ability: string; long: number; high: number; standing_long: number; standing_high: number };
   // Trusted size, one category larger while an Enlarge lasts; the live Enlarge cast.
   size?: string;
   enlarged_by?: string;
@@ -1233,7 +1237,7 @@ export interface SavageWindow {
 }
 /** The player's open choice on its own failed roll: the miss or failure has no effect yet. */
 export interface RollWindow {
- action: 'weapon-attack' | 'spell-attack' | 'spell-damage' | 'hide' | 'escape'; options: string[]; target_id?: string;
+ action: 'weapon-attack' | 'spell-attack' | 'spell-damage' | 'hide' | 'escape' | 'landing'; options: string[]; target_id?: string;
  seeking?: { cast_id: string; spell_id: string; slot: number; level: number; range_feet: number };
  empowered?: { cast_id: string; spell_id: string; slot: number; level: number; range_feet: number; limit: number; sides: number };
  attack?: { weapon: string; outcome: string; total: number; die: number; d20s?: number[]; damage_dice?: number[]; damage_type?: string };

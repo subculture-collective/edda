@@ -71,15 +71,18 @@ type StoredAction struct {
 	apart map[uuid.UUID]bool
 	Burst *BurstPlan `json:"-"`
 	// Breath is who stands in the area of a Dragonborn's Breath Weapon.
-	Breath               *CohortArea           `json:"-"`
-	HealersKit           *HealersKitPlan       `json:"-"`
-	TerrainDiscovery     *TerrainDiscoveryPlan `json:"-"`
-	MajorObservation     *MajorObservationPlan `json:"-"`
-	IllusionStudy        *IllusionStudyPlan    `json:"-"`
-	SwimHour             *PreparedSwimHour     `json:"-"`
-	MovementRuling       *MovementRuling       `json:"-"`
-	Passage              *combat.Passage       `json:"-"`
-	SceneWeather         *ScenePrecipitation   `json:"-"`
+	Breath           *CohortArea           `json:"-"`
+	HealersKit       *HealersKitPlan       `json:"-"`
+	TerrainDiscovery *TerrainDiscoveryPlan `json:"-"`
+	MajorObservation *MajorObservationPlan `json:"-"`
+	IllusionStudy    *IllusionStudyPlan    `json:"-"`
+	SwimHour         *PreparedSwimHour     `json:"-"`
+	MovementRuling   *MovementRuling       `json:"-"`
+	Passage          *combat.Passage       `json:"-"`
+	// LongJump is an ordinary Long Jump; farthestJump is how far the character gets now.
+	LongJump             *LongJump `json:"-"`
+	farthestJump         int
+	SceneWeather         *ScenePrecipitation `json:"-"`
 	OilMembership        *OilSquareRuling
 	SeemingObservation   *SeemingObservationPlan  `json:"-"`
 	SeemingDismiss       *SeemingDismissPlan      `json:"-"`

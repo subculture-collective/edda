@@ -587,6 +587,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				return nil, err
 			}
 		}
+		if srd521.HasThiefsReflexes(sheet) {
+			encounter.GrantReflexes()
+		}
 		// Alert's Initiative Swap waits between the roll and the first turn.
 		if srd521.HasFeat(sheet, srd521.FeatAlert) {
 			encounter.OpenAlertSwap()
@@ -612,6 +615,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		if err := game.BindEncounterWeather(ctx, tx, campaignID, encounter); err != nil {
 			return nil, err
+		}
+		if encounter.Reflexes != nil {
+			narrative += fmt.Sprintf(" Thief's Reflexes: you take a second turn this round, at Initiative %d.", encounterActor(encounter, pc.ID).Initiative-srd521.ThiefReflexesOffset)
 		}
 		if encounter.AlertSwap {
 			narrative += " Alert: before the first turn, swap your Initiative with a willing ally or keep the rolled order."
@@ -727,7 +733,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		tool = "srd_encounter"
 		label = request.Intent.Kind
 		narrative = "Spent 5 feet of movement without changing distance."
-		if request.Intent.Kind == combat.EncounterJump {
+		if prepared.LongJump != nil {
+			jump, text, err := resolveLongJump(pc, sheet, encounter, prepared, dice)
+			if err != nil {
+				return nil, err
+			}
+			receipt, narrative = jump, text
+		} else if request.Intent.Kind == combat.EncounterJump {
 			narrative = fmt.Sprintf("Jumped %s feet, spending %d feet of movement.", request.Intent.EntryID, srd521.JumpMovementFeet)
 			receipt = map[string]any{"rules_version": "srd-5.2.1", "jump_feet": request.Intent.EntryID, "movement_spent": srd521.JumpMovementFeet, "source_ids": preview.SourceIDs}
 		}
@@ -853,7 +865,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 					return nil, err
 				}
 				receipt = map[string]any{"rules_version": "srd-5.2.1", "feature": srd521.StepOfTheWindFocusEntry, "focus": focus.spent(), "source_ids": []string{srd521.StepOfTheWindSource, combat.DisengageSource}}
-				narrative = fmt.Sprintf("Step of the Wind (1 Focus Point, %d left): Disengage and Dash with a Bonus Action; %d feet added to this turn's movement, and your movement provokes no Opportunity Attacks for the rest of this turn.", focus.left, encounter.BaseSpeed())
+				narrative = fmt.Sprintf("Step of the Wind (1 Focus Point, %d left): Disengage and Dash with a Bonus Action; %d feet added to this turn's movement, and your movement provokes no Opportunity Attacks for the rest of this turn. Your jump distance is doubled this turn.", focus.left, encounter.BaseSpeed())
 				if request.TargetID != uuid.Nil {
 					// The willing creature moves with the Monk until the turn
 					// ends; its movement provokes no Opportunity Attacks.
@@ -3167,7 +3179,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		} else if encounter.Reaction.Pending != nil && encounter.CriticalMove == nil {
 			narrative += " A visible foe is about to leave your reach. Choose an opportunity attack or decline; no reaction has been spent."
 		}
-		narrative += fmt.Sprintf(" Round %d; %s. Action: %t; bonus action: %t; movement: %d feet; encounter %s.", encounter.Round, encounter.Active().Name, encounter.Budget.Action, encounter.Budget.BonusAction, encounter.Budget.Movement, encounter.Status)
+		again := ""
+		if encounter.SecondTurn() {
+			again = ", second turn (Thief's Reflexes)"
+		}
+		narrative += fmt.Sprintf(" Round %d; %s%s. Action: %t; bonus action: %t; movement: %d feet; encounter %s.", encounter.Round, encounter.Active().Name, again, encounter.Budget.Action, encounter.Budget.BonusAction, encounter.Budget.Movement, encounter.Status)
 		if mount := encounter.Ridden(); mount != nil {
 			narrative += fmt.Sprintf(" %s has %d feet of movement left.", mount.Name, encounter.Mount.Budget.Movement)
 		}
