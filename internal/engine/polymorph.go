@@ -390,7 +390,7 @@ func confirmFormAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 		if facts.Struck, err = struck(ctx, tx, campaignID, encounter, pc.ID, target.ID); err != nil {
 			return nil, err
 		}
-		facts.AttackerBane, facts.Shaped = encounter.BaneOn(pc.ID), sheet
+		facts.AttackerBane, facts.Shaped, facts.By = encounter.BaneOn(pc.ID), sheet, playerRoller(pc)
 		// A foe without a stat block has the size its ruling gives it.
 		if facts.Struck.Size == "" {
 			if size, err := target.TargetSize(); err == nil {
@@ -441,6 +441,12 @@ func confirmFormAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 				return nil, err
 			}
 			text += fmt.Sprintf(" Primal Strike adds %d (%s) %s damage; it takes %d.", part.Damage, joinFaces(part.Dice), capitalWord(part.DamageType), part.Taken)
+		}
+		if part := srd521.ApplyOverwhelming(sheet, attack); part != nil && hp > 0 {
+			if hp, part.Taken, part.Resistance, err = damageCreature(hitCtx, tx, campaignID, target.ID, srd521.DamagePart{Type: part.DamageType, Amount: part.Damage}, encounter); err != nil {
+				return nil, err
+			}
+			text += overwhelmingNote(attack)
 		}
 		if knockOut.landed() {
 			if hp, attack.KnockOut, err = applyKnockOut(ctx, tx, campaignID, request.ActionID, target, encounter, dice); err != nil {

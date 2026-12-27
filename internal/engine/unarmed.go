@@ -69,6 +69,7 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			if facts.AttackerBless, err = game.BlessCastID(ctx, tx, campaignID, pc.ID, prepared.Clock); err != nil {
 				return nil, "", err
 			}
+			facts.By = playerRoller(pc)
 			encounter.RecklessAdvantage(&facts, &conditionSources, choice.Ability())
 			preciseHunter(&facts, &conditionSources, sheet, target.ID, prepared.Clock)
 			if encounter.Active().ID == pc.ID {
@@ -146,6 +147,7 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			if _, err := minorElementals(sheet, encounter, target.ID, prepared.Clock, attack, "", dice); err != nil {
 				return nil, "", err
 			}
+			srd521.ApplyOverwhelming(sheet, attack)
 			attack.TargetID, attack.Target = r.TargetID, r.Target
 			hpBefore := foe.HP
 			// Knocking the creature out covers every part of this hit's damage.
@@ -163,7 +165,7 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 					return nil, "", err
 				}
 			}
-			for _, part := range []*srd521.ExtraDamage{attack.Enlarge, attack.MinorElementals} {
+			for _, part := range []*srd521.ExtraDamage{attack.Enlarge, attack.MinorElementals, attack.Overwhelming} {
 				if part != nil && hp > 0 {
 					if hp, part.Taken, part.Resistance, err = damageCreature(hitCtx, tx, campaignID, target.ID, srd521.DamagePart{Type: part.DamageType, Amount: part.Damage}, encounter); err != nil {
 						return nil, "", err
@@ -215,6 +217,7 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			if me := attack.MinorElementals; me != nil {
 				text += fmt.Sprintf(" Conjure Minor Elementals adds %d (%s) %s damage; it takes %d.", me.Damage, joinFaces(me.Dice), me.DamageType, me.Taken)
 			}
+			text += overwhelmingNote(attack)
 			if note := attack.RollNote(); note != "" {
 				text += " " + note
 			}
@@ -396,7 +399,7 @@ func targetSave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, sheet *srd
 		return err
 	}
 	r.DC = srd521.UnarmedDC(sheet, choice.Ability())
-	r.Save, err = srd521.ResolveTargetSave(saves, foe.SaveConditions(), bless, r.DC, dice)
+	r.Save, err = srd521.ResolveTargetSave(saves, foe.SaveConditions(), bless, r.DC, srd521.SavedBy(dice, target.ID.String(), target.Name))
 	return err
 }
 

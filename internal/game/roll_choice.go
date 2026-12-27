@@ -11,8 +11,9 @@ import (
 
 // RollFacts reads what the failed roll window's choices need from the
 // character's stats: the Bardic Inspiration die it holds and Heroic
-// Inspiration, at campaign second now.
-func RollFacts(stats []byte, now int) (srd521.RollFacts, error) {
+// Inspiration, at campaign second now. Peerless Aim is counted in turns, so
+// only an active fight has it.
+func RollFacts(stats []byte, now int, fight *combat.Encounter) (srd521.RollFacts, error) {
 	held, err := srd521.DecodeHeldInspiration(stats)
 	if err != nil {
 		return srd521.RollFacts{}, err
@@ -21,7 +22,7 @@ func RollFacts(stats []byte, now int) (srd521.RollFacts, error) {
 	if err != nil {
 		return srd521.RollFacts{}, err
 	}
-	return srd521.RollFacts{Held: held, Now: now, Heroic: heroic}, nil
+	return srd521.RollFacts{Held: held, Now: now, Heroic: heroic, Aims: fight != nil && fight.Status == "active" && !fight.PeerlessSpent}, nil
 }
 
 // RollChoiceOptions are the choices still open on the window: those the
@@ -56,7 +57,7 @@ func prepareRollChoice(pc domain.PlayerCharacter, intent ActionIntent, encounter
 		unavailable(err.Error())
 		return
 	}
-	facts, err := RollFacts(pc.Stats, now)
+	facts, err := RollFacts(pc.Stats, now, encounter)
 	if err != nil {
 		unavailable(err.Error())
 		return
@@ -106,6 +107,10 @@ func prepareRollChoice(pc domain.PlayerCharacter, intent ActionIntent, encounter
 		p.Costs = []ActionCost{{ResourceID: srd521.FateResource, Amount: 1}}
 		p.Options = []string{failed + fmt.Sprintf(" Improve Fate rolls 2d4 and adds the total; %s. It spends your one use until you roll Initiative or finish a Short or Long Rest.", succeed)}
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/feats/boon-of-fate")
+	case srd521.RollProwess:
+		p.Costs = []ActionCost{{ResourceID: srd521.FeatBoonOfCombatProwess, Amount: 1}}
+		p.Options = []string{failed + " Peerless Aim: the attack hits instead. You can't use it again until the start of your next turn."}
+		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/feats/boon-of-combat-prowess")
 	case srd521.RollLuck:
 		p.Costs = []ActionCost{{ResourceID: srd521.FeatureStrokeOfLuck, Amount: 1}}
 		note := " Stroke of Luck turns the d20 into a 20; your modifiers stay. It spends the use until you finish a Short or Long Rest."

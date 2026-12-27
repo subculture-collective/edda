@@ -119,9 +119,9 @@ preview, like the entries of `class_actions`.
 | What waits | Page |
 |---|---|
 | Alert's Initiative Swap | [Feats](feat-selection.md#alerts-initiative-swap-385) |
-| A missed attack or a failed Hide or escape check that a feature can still change | [Failed roll window](failed-roll-window.md) |
+| A missed weapon attack or a failed Hide or escape check that a feature can still change | [Failed roll window](failed-roll-window.md) |
 | Damage dice that Empowered Spell can reroll, or a missed spell attack that Seeking Spell can | [Empowered Spell](empowered-spell.md), [Seeking Spell](seeking-spell.md) |
-| A failed saving throw that a feature can still change | [Failed save window](failed-save-window.md) |
+| A failed saving throw, another missed attack, or another creature's roll that a feature can still change | [Failed save window](failed-save-window.md) |
 | Savage Attacker's two damage rolls | [Savage Attacker](savage-attacker.md) |
 | Heroic Inspiration on the d20 just rolled | [Heroic Inspiration](heroic-inspiration.md) |
 | New Temporary Hit Points while the character still has some | [Temporary Hit Points](spell-cohort.md#temporary-hit-points) |

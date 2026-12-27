@@ -404,6 +404,11 @@ func ResolveEmanationSaves(cast *Concentration, casterID string, turn TurnIdenti
 		}
 		save := EmanationSave{CastID: cast.ID, CreatureID: creature.ID, Creature: creature.Name, Turn: turn, Trigger: trigger, SaveDC: effect.SaveDC, Die: slices.Max(faces), Luck: luck, Modifier: creature.WisdomSave, Bless: bless, DamageType: effect.DamageType, DamageDice: slices.Clone(damageDice), Rolled: rolled, Damage: rolled}
 		save.Total = save.Die + save.Modifier + bless.Bonus()
+		change, err := fateNearby(Roller{ID: creature.ID, Name: creature.Name}, savedAbility("wisdom"), save.Total, effect.SaveDC, save.Total >= effect.SaveDC, dice)
+		if err != nil {
+			return nil, err
+		}
+		save.Total += change
 		save.Success = save.Total >= effect.SaveDC
 		save.Damage = SaveForHalfDamage("wisdom", rolled, save.Success, false)
 		saves = append(saves, save)

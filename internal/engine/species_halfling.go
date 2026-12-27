@@ -23,6 +23,22 @@ func (d *luckDice) AnswerSave(f srd521.FailedSaveFacts) (*srd521.SaveChoice, err
 	return nil, nil
 }
 
+// AnswerMiss implements srd521.SaveWindow the same way.
+func (d *luckDice) AnswerMiss(m srd521.MissedAttack) (*srd521.AttackAnswer, error) {
+	if w, ok := d.Dice.(srd521.SaveWindow); ok {
+		return w.AnswerMiss(m)
+	}
+	return nil, nil
+}
+
+// AnswerNearby implements srd521.SaveWindow the same way.
+func (d *luckDice) AnswerNearby(t srd521.NearbyTest) (*srd521.SaveChoice, error) {
+	if w, ok := d.Dice.(srd521.SaveWindow); ok {
+		return w.AnswerNearby(t)
+	}
+	return nil, nil
+}
+
 // NoteLuck implements srd521.LuckNoter.
 func (d *luckDice) NoteLuck(r srd521.LuckReroll) {
 	if r.Creature == d.self {

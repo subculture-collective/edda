@@ -122,12 +122,10 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	} else if own && options.TrueStrike == "" && !options.Speed && request.Intent.Kind == srd521.MartialAttack && weapon.Has("light") {
 		encounter.Budget.LightWeapon, encounter.Budget.LightThrown = item, options.Throw
 	}
-	// Peerless Aim is asked for with the attack and spent only by a miss.
-	if options.Peerless {
-		if !active || srd521.PeerlessAimReason(sheet, encounter.PeerlessSpent) != "" {
-			return nil, "", ErrActionRefresh
-		}
-		facts.PeerlessAim = true
+	// Off the character's own turn a miss holds the attack; on it, the failed roll
+	// window below does.
+	if !own {
+		facts.By = playerRoller(pc)
 	}
 	if options.TrueStrike != "" {
 		facts.SpellAbility = sheet.Spellcasting.Ability
@@ -161,9 +159,6 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	if options.TrueStrike != "" && prepared.Scroll != nil {
 		attack.TrueStrikeLevel = prepared.TrueStrikeLevel(pc.Level)
 	}
-	if attack.PeerlessAim {
-		encounter.PeerlessSpent = true
-	}
 	attack.TargetID, attack.Target = target.ID.String(), target.Name
 	if prepared.Drawn && !options.Throw {
 		if err := holdItem(ctx, tx, campaignID, pc.ID, item); err != nil {
@@ -181,7 +176,7 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	// (roll_choice.go); nothing that follows a miss happens yet.
 	var window *combat.RollWindow
 	if roll, ok := srd521.MissedAttackRoll(attack); own && ok {
-		rollFacts, err := game.RollFacts(pc.Stats, prepared.Clock)
+		rollFacts, err := game.RollFacts(pc.Stats, prepared.Clock, encounter)
 		if err != nil {
 			return nil, "", ErrActionRefresh
 		}
@@ -379,11 +374,7 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		}
 		divineNote += note
 	}
-	if options.Overwhelming {
-		if err := srd521.ApplyOverwhelming(sheet, attack); err != nil {
-			divineNote += " " + err.Error()
-		}
-	}
+	srd521.ApplyOverwhelming(sheet, attack)
 	hpBefore := 0
 	if actor := encounterActor(encounter, target.ID); actor != nil {
 		hpBefore = actor.HP
@@ -540,9 +531,7 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	if ds := attack.DivineStrike; ds != nil {
 		text += fmt.Sprintf(" Divine Strike adds %d (%s) %s damage; it takes %d.", ds.Damage, joinFaces(ds.Dice), map[string]string{"radiant": "Radiant", "necrotic": "Necrotic"}[ds.DamageType], ds.Taken)
 	}
-	if os := attack.Overwhelming; os != nil {
-		text += fmt.Sprintf(" Overwhelming Strike adds %d %s damage; it takes %d.", os.Damage, os.DamageType, os.Taken)
-	}
+	text += overwhelmingNote(attack)
 	if es := attack.EldritchSmite; es != nil {
 		text += fmt.Sprintf(" Eldritch Smite expends a level %d Pact Magic slot and adds %d (%s) Force damage; it takes %d.", attack.EldritchSmiteSlot, es.Damage, joinFaces(es.Dice), es.Taken)
 	}
@@ -722,7 +711,7 @@ func applyMastery(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 				return err
 			}
 			m.DC = srd521.ToppleDC(sheet, weapon)
-			if m.Save, err = srd521.ResolveTargetSaveOf("constitution", con, foe.SaveConditions(), bless, m.DC, dice); err != nil {
+			if m.Save, err = srd521.ResolveTargetSaveOf("constitution", con, foe.SaveConditions(), bless, m.DC, srd521.SavedBy(dice, target.ID.String(), target.Name)); err != nil {
 				return err
 			}
 			if m.Save.Outcome == "failure" {
@@ -845,7 +834,7 @@ func cunningEffect(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 	if err != nil {
 		return err
 	}
-	if e.Save, err = srd521.ResolveTargetSaveOf(ability, modifier, foe.SaveConditions(), bless, c.DC, dice); err != nil {
+	if e.Save, err = srd521.ResolveTargetSaveOf(ability, modifier, foe.SaveConditions(), bless, c.DC, srd521.SavedBy(dice, target.ID.String(), target.Name)); err != nil {
 		return err
 	}
 	if e.Save.Outcome != "failure" {
@@ -1042,4 +1031,13 @@ func recoverWeaponGear(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, enc
 	}
 	tag, err := tx.Exec(ctx, `UPDATE items SET quantity=quantity+CASE WHEN NOT properties ? '`+srd521.AmmoEncounterKey+`' THEN COALESCE((properties->>'`+game.ExpendedKey+`')::int,0)/2 ELSE 0 END,properties=CASE WHEN NOT properties ? '`+srd521.AmmoEncounterKey+`' THEN properties-'`+game.ExpendedKey+`'-'`+game.ThrownKey+`' ELSE properties-'`+game.ThrownKey+`' END,updated_at=clock_timestamp() WHERE campaign_id=$1 AND player_character_id=ANY($2::uuid[]) AND (properties ? '`+game.ThrownKey+`' OR (properties ? '`+game.ExpendedKey+`' AND NOT properties ? '`+srd521.AmmoEncounterKey+`'))`, campaignID, actors)
 	return tag.RowsAffected() > 0, err
+}
+
+// overwhelmingNote says what Overwhelming Strike added to a hit, or "".
+func overwhelmingNote(attack *srd521.AttackReceipt) string {
+	os := attack.Overwhelming
+	if os == nil {
+		return ""
+	}
+	return fmt.Sprintf(" Overwhelming Strike adds %d %s damage; it takes %d.", os.Damage, os.DamageType, os.Taken)
 }

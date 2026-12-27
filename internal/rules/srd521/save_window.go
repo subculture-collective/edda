@@ -26,8 +26,14 @@ type HeldFace struct {
 
 // HeldSave is a failed save that holds the action it belongs to.
 type HeldSave struct {
-	Ability string `json:"ability"`
-	Total   int    `json:"total"`
+	// Roll says what waits when it isn't a save of the character's own: its
+	// missed attack (RollAttack) or another creature's roll (HeldNearby), which
+	// Text describes. Lowers says that creature succeeded.
+	Roll    string `json:"roll,omitempty"`
+	Text    string `json:"text,omitempty"`
+	Lowers  bool   `json:"lowers,omitempty"`
+	Ability string `json:"ability,omitempty"`
+	Total   int    `json:"total,omitempty"`
 	// DC is set only when the player knows it, as for Concentration.
 	DC *int `json:"dc,omitempty"`
 	// Against says what the save is for, or "".
@@ -51,18 +57,23 @@ func DecodeHeldSave(stats []byte) (*HeldSave, error) {
 	d := json.NewDecoder(bytes.NewReader(envelope[HeldSaveKey]))
 	d.DisallowUnknownFields()
 	var h HeldSave
-	if d.Decode(&h) != nil || h.Ability == "" || len(h.Options) == 0 || len(h.Request) == 0 {
+	if d.Decode(&h) != nil || (h.Ability == "") != (h.Roll != "" && h.Text != "") || len(h.Options) == 0 || len(h.Request) == 0 {
 		return nil, fmt.Errorf("unsupported failed saving throw state")
 	}
 	return &h, nil
 }
 
-// Failed describes the failed save for the player.
-func (h *HeldSave) Failed() string { return failedSaveText(h.Ability, h.Against, h.Total, h.DC) }
+// Failed describes the roll that waits for the player.
+func (h *HeldSave) Failed() string {
+	if h.Roll != "" {
+		return h.Text
+	}
+	return failedSaveText(h.Ability, h.Against, h.Total, h.DC)
+}
 
 // Waiting is what the player sees of the held save.
 func (h *HeldSave) Waiting() *WaitingFailedSave {
-	return &WaitingFailedSave{Ability: h.Ability, Total: h.Total, DC: h.DC, Text: h.Failed(), Choices: FailedSaveAnswers(h.Options, h.Ring)}
+	return &WaitingFailedSave{Ability: h.Ability, Total: h.Total, DC: h.DC, Text: h.Failed(), Choices: h.answers()}
 }
 
 func failedSaveText(ability, against string, total int, dc *int) string {
@@ -107,6 +118,10 @@ type FailedSaveFacts struct {
 type SaveWindow interface {
 	// AnswerSave returns the choice to apply; nil leaves the failure as it is.
 	AnswerSave(FailedSaveFacts) (*SaveChoice, error)
+	// AnswerMiss does the same for a missed attack roll of the character, and
+	// AnswerNearby for another creature's roll (held_rolls.go).
+	AnswerMiss(MissedAttack) (*AttackAnswer, error)
+	AnswerNearby(NearbyTest) (*SaveChoice, error)
 }
 
 // SaveChoice is a feature the character uses on its failed save.
@@ -130,13 +145,18 @@ type saveChange struct {
 
 // AnsweredSave is the account of one failed save the character acted on.
 type AnsweredSave struct {
-	Ability string `json:"ability"`
-	Against string `json:"against,omitempty"`
-	Choice  string `json:"choice"`
-	Label   string `json:"label"`
+	Ability string `json:"ability,omitempty"`
+	// Creature and Test name another creature's roll that Improve Fate changed,
+	// whose totals stay private; Lowers says that it had succeeded.
+	Creature string `json:"creature,omitempty"`
+	Test     string `json:"test,omitempty"`
+	Lowers   bool   `json:"lowers,omitempty"`
+	Against  string `json:"against,omitempty"`
+	Choice   string `json:"choice"`
+	Label    string `json:"label"`
 	// Before is the failed total and After the total that counts.
-	Before int `json:"before"`
-	After  int `json:"after"`
+	Before int `json:"before,omitempty"`
+	After  int `json:"after,omitempty"`
 	// Die is the sides of an added die and Rolls its faces.
 	Die   int   `json:"die,omitempty"`
 	Rolls []int `json:"rolls,omitempty"`
@@ -148,6 +168,9 @@ type AnsweredSave struct {
 
 // Note says what the feature did.
 func (a AnsweredSave) Note() string {
+	if a.Creature != "" {
+		return a.nearbyNote()
+	}
 	outcome := "still fails"
 	if a.Success {
 		outcome = "succeeds"
@@ -250,6 +273,10 @@ func FailedSaveCost(choice string) string {
 		return FateResource
 	case FailedSaveHeroic:
 		return "heroic-inspiration"
+	case RollPeerless:
+		return FeatureBardicInspiration
+	case RollProwess:
+		return RollProwess
 	}
 	return ""
 }

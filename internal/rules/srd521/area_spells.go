@@ -462,6 +462,11 @@ type AreaSave struct {
 	Saver   string `json:"-"`
 	Ability string `json:"-"`
 	Against string `json:"-"`
+	// Creature is another creature that rolls this save or check in a fight,
+	// which Improve Fate may reach (held_rolls.go), and Test names the roll when
+	// it isn't a saving throw with Ability.
+	Creature Roller `json:"-"`
+	Test     string `json:"-"`
 }
 
 // Resolve rolls the save.
@@ -522,6 +527,14 @@ func (s AreaSave) Roll(dice Dice) (SaveRoll, error) {
 	}
 	r.Total += r.Inspiration.Bonus()
 	r.Success = r.Total >= s.DC
+	if s.Creature.ID != "" {
+		change, err := fateNearby(s.Creature, s.test(), r.Total, s.DC, r.Success, dice)
+		if err != nil {
+			return r, err
+		}
+		r.Total += change
+		r.Success = r.Total >= s.DC
+	}
 	if r.Success || s.Saver == "" {
 		return r, nil
 	}
@@ -548,6 +561,17 @@ func (s AreaSave) Roll(dice Dice) (SaveRoll, error) {
 	})
 	r.Answered = answered
 	return r, err
+}
+
+// test names the save or check.
+func (s AreaSave) test() string {
+	switch {
+	case s.Test != "":
+		return s.Test
+	case s.Ability != "":
+		return savedAbility(s.Ability)
+	}
+	return "saving throw"
 }
 
 // AttackSpell is one spell attack's damage: a cantrip rolls one die for each

@@ -27,6 +27,6 @@ it('puts a failed save before every other choice of the fight and previews the a
 
 it('shows the choice that waited before once no save waits', () => {
   view({});
-  expect(screen.queryByRole('region', { name: 'Failed saving throw choice' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: 'Choice about a roll' })).not.toBeInTheDocument();
   expect(screen.getByRole('region', { name: 'Failed roll choice' })).toBeInTheDocument();
 });

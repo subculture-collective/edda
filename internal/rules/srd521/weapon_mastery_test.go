@@ -72,6 +72,30 @@ func TestWeaponMasteryRequiresWeaponFeatureAndChoice(t *testing.T) {
 	}
 }
 
+// #489: Cleave's second attack rolls as the first does, but its damage leaves out
+// a positive ability modifier and keeps a negative one.
+func TestCleaveAttackLeavesOutThePositiveModifier(t *testing.T) {
+	axe := mustWeapon(t, "greataxe")
+	for strength, want := range map[int]int{16: 0, 10: 0, 8: -1} {
+		b := featBuild(t, "fighter", func(b *Build) { b.Abilities["strength"] = strength })
+		sheet := mustFeatSheet(t, b, 4)
+		first, err := ResolveWeaponAttack(sheet, axe, 10, IncomingAttack{}, &attackDice{values: []int{14, 6}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		cleave, err := ResolveCleaveAttack(sheet, axe, 10, IncomingAttack{}, &attackDice{values: []int{14, 6}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cleave.Outcome != "hit" || cleave.Total != first.Total || cleave.DamageModifier != want || cleave.Damage != 7+want {
+			t.Fatalf("Strength %d: %+v after %+v", strength, cleave, first)
+		}
+	}
+	if _, err := ResolveCleaveAttack(nil, axe, 10, IncomingAttack{}, &attackDice{}); err == nil {
+		t.Fatal("no sheet accepted")
+	}
+}
+
 func TestApplySapOnlyOnAnEncounterHit(t *testing.T) {
 	for _, tc := range []struct {
 		outcome     string

@@ -7,12 +7,39 @@ import (
 	"testing"
 )
 
-// answering is dice whose character answers each failed save with one choice.
+// answering is dice whose character answers each failed save with one choice,
+// each missed attack with miss and each roll of another creature with nearby.
 type answering struct {
 	zeroFaces
 	choice  SaveChoice
 	asked   []FailedSaveFacts
 	records []AnsweredSave
+
+	miss   *AttackAnswer
+	missed []MissedAttack
+	spent  []*RollChoiceReceipt
+	nearby string
+	tests  []NearbyTest
+}
+
+var _ SaveWindow = (*answering)(nil)
+
+func (a *answering) AnswerMiss(m MissedAttack) (*AttackAnswer, error) {
+	a.missed = append(a.missed, m)
+	if a.miss == nil {
+		return nil, nil
+	}
+	answer := *a.miss
+	answer.Spend = func(r *RollChoiceReceipt) error { a.spent = append(a.spent, r); return nil }
+	return &answer, nil
+}
+
+func (a *answering) AnswerNearby(t NearbyTest) (*SaveChoice, error) {
+	a.tests = append(a.tests, t)
+	if a.nearby == "" {
+		return nil, nil
+	}
+	return &SaveChoice{Option: a.nearby, Record: func(s AnsweredSave) { a.records = append(a.records, s) }}, nil
 }
 
 func (a *answering) AnswerSave(f FailedSaveFacts) (*SaveChoice, error) {

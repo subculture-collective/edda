@@ -255,7 +255,7 @@ func (t *creatureDamageTarget) commit(ctx context.Context, tx pgx.Tx, campaignID
 	// Undead Fortitude: a creature with it that would drop to 0 Hit Points makes a
 	// Constitution saving throw and may stay at 1.
 	if knockOut == nil && t.foe.UndeadFortitude() && damage >= hp && hp > 0 {
-		if damage, err = undeadFortitude(ctx, *t.foe, hp, damage, damageType, encounter); err != nil {
+		if damage, err = undeadFortitude(ctx, creatureID, *t.foe, hp, damage, damageType, encounter); err != nil {
 			return 0, 0, err
 		}
 	}
@@ -332,7 +332,7 @@ func confirmAcidArrow(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc d
 	if err != nil {
 		return nil, err
 	}
-	cast, err := srd521.ResolveAcidArrow(sheet, request.Intent.SlotLevel, ac, srd521.IncomingAttack{Disadvantage: game.AcidArrowDisadvantage(encounter), AttackerBless: bless}, dice)
+	cast, err := srd521.ResolveAcidArrow(sheet, request.Intent.SlotLevel, ac, srd521.IncomingAttack{Disadvantage: game.AcidArrowDisadvantage(encounter), AttackerBless: bless, By: playerRoller(pc)}, dice)
 	if err != nil {
 		return nil, ErrActionRefresh
 	}

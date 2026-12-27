@@ -12,6 +12,7 @@ const labels: Record<string, string> = {
  'peerless-skill': 'Add my Bardic Inspiration die with Peerless Skill',
  'tactical-mind': 'Add 1d10 with Tactical Mind',
  'boon-of-fate': 'Add 2d4 with Improve Fate',
+ 'boon-of-combat-prowess': 'Hit instead with Peerless Aim',
  'stroke-of-luck': 'Turn the d20 into a 20 with Stroke of Luck',
  'heroic-inspiration': 'Reroll the d20 with Heroic Inspiration',
  'seeking-spell': 'Reroll the d20 with Seeking Spell (1 Sorcery Point)',

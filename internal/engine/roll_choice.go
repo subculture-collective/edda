@@ -22,7 +22,7 @@ func openCheckWindow(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, en
 	if !ok || encounter == nil || encounter.Status != "active" || encounter.Active().ID != pc.ID {
 		return false, nil
 	}
-	facts, err := game.RollFacts(pc.Stats, now)
+	facts, err := game.RollFacts(pc.Stats, now, encounter)
 	if err != nil {
 		return false, ErrActionRefresh
 	}
@@ -51,7 +51,7 @@ func resolveRollChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 	if window.Action == combat.RollSpellAttack {
 		return resolveSeekingDecision(ctx, tx, campaignID, pc, prepared, sheet, encounter, request, window, dice)
 	}
-	facts, err := game.RollFacts(pc.Stats, prepared.Clock)
+	facts, err := game.RollFacts(pc.Stats, prepared.Clock, encounter)
 	if err != nil || !slices.Contains(game.RollChoiceOptions(sheet, window, facts), request.Intent.EntryID) {
 		return nil, "", "", "", ErrActionRefresh
 	}
@@ -110,7 +110,7 @@ func resolveRollChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 	if err != nil {
 		return nil, "", "", "", ErrActionRefresh
 	}
-	if err := spendRollChoice(ctx, tx, campaignID, pc.ID, r); err != nil {
+	if err := spendRollChoice(ctx, tx, campaignID, pc.ID, encounter, r); err != nil {
 		return nil, "", "", "", err
 	}
 	encounter.CloseRoll()
@@ -188,8 +188,13 @@ const (
 )
 
 // spendRollChoice saves what the chosen feature spent.
-func spendRollChoice(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, r *srd521.RollChoiceReceipt) error {
+func spendRollChoice(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, encounter *combat.Encounter, r *srd521.RollChoiceReceipt) error {
 	if !r.Spent {
+		return nil
+	}
+	if r.Choice == srd521.RollProwess {
+		// The fight counts it, because it comes back with the next turn.
+		encounter.PeerlessSpent = true
 		return nil
 	}
 	var update string

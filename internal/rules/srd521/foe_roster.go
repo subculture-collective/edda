@@ -606,6 +606,8 @@ type FoeSaveRoll struct {
 	// Lower is the other d20 of a roll with Advantage, which From names.
 	Lower int    `json:"lower,omitempty"`
 	From  string `json:"advantage_from,omitempty"`
+	// Fate is what a character's Improve Fate added to the total.
+	Fate int `json:"fate,omitempty"`
 }
 
 // note words the caster's save against a Counterspell, or is "" without one.
@@ -620,7 +622,7 @@ func (s *FoeSaveRoll) note() string {
 	if s.From != "" {
 		from = fmt.Sprintf("; the other d20 was %d, %s", s.Lower, s.From)
 	}
-	return fmt.Sprintf(" Counterspell: its Constitution saving throw %s (d20 %d %+d = %d against DC %d%s).", word, s.Die, s.Modifier, s.Total, s.DC, from)
+	return fmt.Sprintf(" Counterspell: its Constitution saving throw %s (d20 %d %+d%s = %d against DC %d%s).", word, s.Die, s.Modifier, fateTerm(s.Fate), s.Total, s.DC, from)
 }
 
 // ResolveFoeHealingWord settles the Priest Acolyte's Healing Word after the
@@ -673,6 +675,11 @@ func (r *FoeSpellReceipt) counter(m Monster, dc int, dice Dice) error {
 	}
 	mod := m.Abilities["con"].Save
 	save := &FoeSaveRoll{Ability: "constitution", Die: die, Modifier: mod, Total: die + mod, DC: dc, Lower: lower, From: from}
+	var err error
+	if save.Fate, err = fateSaved(save.Ability, save.Total, dc, SavedBy(dice, r.CasterID, r.Caster)); err != nil {
+		return err
+	}
+	save.Total += save.Fate
 	save.Success = save.Total >= dc
 	r.Save = save
 	r.SourceIDs = append(r.SourceIDs, counterspellSource)

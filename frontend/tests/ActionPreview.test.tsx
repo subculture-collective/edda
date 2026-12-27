@@ -1101,8 +1101,9 @@ it('offers what named magic weapons do', async () => {
   expect(values.filter(value => value.endsWith('+speed'))).toEqual(['martial-attack:speed+speed']);
 });
 
-// The Epic Boons' weapon options appear only with the feat.
-it('offers the Epic Boon weapon options only to a sheet that has them', async () => {
+// Peerless Aim is chosen after a miss and Overwhelming Strike is automatic, so an
+// Epic Boon adds nothing to the weapon attacks.
+it('offers no Epic Boon as a weapon option', async () => {
   const boons = [{ id: 'feat-boon-of-combat-prowess', label: 'Boon of Combat Prowess', source_id: 's', playable: true }];
   const offense = { id: 'boon-of-irresistible-offense-ability-strength', label: 'Overwhelming Strike', source_id: 's', playable: true };
   const withBoons = { ...sheet, scope: 'fighter-19-feat-selection-isolated-fixture', capabilities: [...boons, offense] } as unknown as CharacterSheetProjection;
@@ -1115,9 +1116,8 @@ it('offers the Epic Boon weapon options only to a sheet that has them', async ()
     cleanup();
     return values;
   };
-  expect(await optionValues(withBoons)).toEqual(expect.arrayContaining(['martial-attack:sword+peerless', 'martial-attack:sword+overwhelming']));
-  const plain = await optionValues(sheet);
-  expect(plain.some(value => value.includes('peerless') || value.includes('overwhelming'))).toBe(false);
+  const attacks = async (character: CharacterSheetProjection) => (await optionValues(character)).filter(value => value.startsWith('martial-attack:'));
+  expect(await attacks(withBoons)).toEqual(await attacks({ ...withBoons, capabilities: [] }));
 });
 
 // Any equipped SRD weapon is offered, with the choices the sheet's features add.

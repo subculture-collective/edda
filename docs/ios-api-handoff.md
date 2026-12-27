@@ -431,10 +431,11 @@ The preview says what the confirmation must name: `target_choice` (`required` or
 to divide, and `choices` for other forms of the action.
 [Using class features](class-actions.md) explains each field.
 
-### A failed saving throw that waits
+### A roll that waits
 
-When the character fails a saving throw that one of its features can still change,
-the confirmed action stops there and nothing of it applies. The result's narrative
+When the character fails a saving throw or misses with an attack that one of its
+features can still change, the confirmed action stops there and nothing of it applies.
+Boon of Fate can stop it at another creature's roll too. The result's narrative
 says so, and the character sheet has `failed_save` until the player chooses:
 
 ```json
@@ -451,11 +452,12 @@ says so, and the character sheet has `failed_save` until the player chooses:
 }
 ```
 
-- `dc` is there only when the player knows it.
+- `dc` is there only when the player knows it. For a missed attack `ability` is empty;
+  for another creature's roll `total` is 0 too, so show `text` rather than the numbers.
 - Show `text` and the choices before anything else: every other action and every
   story turn is refused until one is confirmed.
 - Preview and confirm a choice with its `kind` and `entry_id`. The confirmation
-  carries out the whole action, or stops again at a later failed save.
+  carries out the whole action, or stops again at a later roll.
 - [Failed save window](failed-save-window.md) lists the choices.
 
 ### Fights and rewards from the story

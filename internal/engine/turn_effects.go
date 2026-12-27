@@ -569,7 +569,7 @@ func (r *emanationRun) cunningRepeat(ctx context.Context, encounter *combat.Enco
 		encounter.EndAffliction(t.TargetID, t.ID)
 		return nil
 	}
-	save, err := srd521.ResolveTargetSaveOf(t.Ability, t.Amount, a.SaveConditions(), "", t.DC, r.dice)
+	save, err := srd521.ResolveTargetSaveOf(t.Ability, t.Amount, a.SaveConditions(), "", t.DC, srd521.SavedBy(r.dice, a.ID.String(), a.Name))
 	if err != nil {
 		return err
 	}
@@ -593,7 +593,7 @@ func (r *emanationRun) woundRepeat(encounter *combat.Encounter, t combat.TurnEff
 		encounter.EndTurnEffect(t.ID, t.TargetID)
 		return nil
 	}
-	save := srd521.AreaSave{DC: t.DC, Modifier: t.Amount, AutoFail: a.Conditions.AutoFailsSave(t.Ability), Bane: encounter.BaneOn(t.TargetID), Disadvantage: a.TakeStaggered() || encounter.CursedSave(t.TargetID, t.Ability), Advantage: t.Choice == srd521.MagicResistanceAdvantage}
+	save := srd521.AreaSave{Creature: creatureRoller(a), Ability: t.Ability, DC: t.DC, Modifier: t.Amount, AutoFail: a.AutoFailsSave(t.Ability), Bane: encounter.BaneOn(t.TargetID), Disadvantage: a.TakeStaggered() || encounter.CursedSave(t.TargetID, t.Ability), Advantage: t.Choice == srd521.MagicResistanceAdvantage}
 	saved, err := save.Resolve(r.dice)
 	if err != nil {
 		return err

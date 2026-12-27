@@ -4,9 +4,10 @@ SRD 5.2.1 PDF pp. 31-35, 48, 63, 87-88 and Rules Glossary p. 183; adapted, see
 [SRD 5.2.1 conformance](srd-5.2.1-conformance.md).
 
 Some features act on the character's own ability check or attack roll once it
-is known to have failed. The [failed save window](failed-save-window.md) covers
-saving throws; this window covers the player's own missed weapon attack and
-failed Hide or Escape check, the rolls whose outcome the player is told.
+is known to have failed. This window covers the player's own missed weapon attack
+and failed Hide or Escape check, the rolls whose outcome the player is told. The
+[failed save window](failed-save-window.md) covers saving throws and the attack rolls
+this one doesn't reach.
 
 ## When it opens
 
@@ -27,9 +28,11 @@ made. Until the player chooses, every other action, ending the turn included,
 is unavailable with the reason that the failed roll waits. A reload or
 reconnect shows the window again.
 
-Otherwise the roll resolves at once, as before. A reaction attack (an
-Opportunity Attack or Retaliation) and a roll outside an encounter open
-nothing.
+Otherwise this window doesn't open. An Opportunity Attack, Retaliation, an Unarmed
+Strike, a spell attack, an attack in another shape and a weapon attack outside an
+encounter offer the same choices, but [hold the whole
+action](failed-save-window.md#other-rolls-that-wait). Other checks outside an
+encounter resolve at once.
 
 ## Choices
 
@@ -41,13 +44,14 @@ Action `combat-roll-choice` with `entry_id`:
 | `peerless-skill` | College of Lore Bard of level 14 with a use left | Rolls the Bard's own Bardic Inspiration die and adds it. A use is spent only if the roll then succeeds. |
 | `tactical-mind` | Fighter of level 2 with a Second Wind use (checks only) | Adds 1d10 without rerolling. Second Wind is spent only if the check then succeeds. |
 | `boon-of-fate` | Boon of Fate with its use | Adds 2d4. Spends the use until Initiative or a finished rest. |
+| `boon-of-combat-prowess` | Boon of Combat Prowess with Peerless Aim unspent (attacks only) | The attack hits, a natural 1 included. Spends Peerless Aim until the start of the player's next turn. |
 | `stroke-of-luck` | Rogue of level 20 with its use | The d20 becomes a 20. On an attack roll that is a Critical Hit; on a check it only changes the total. Spends the use until a finished rest. |
 | `heroic-inspiration` | holds Heroic Inspiration, one d20 rolled | Rerolls the d20; the new roll counts even if it is lower. Spends Heroic Inspiration. |
 | `accept` | always | The failure stands. Nothing is rolled or spent. |
 
 - A natural 1 on an attack roll misses whatever is added, so the features that
-  add a number are not offered for it. Stroke of Luck and Heroic Inspiration
-  still are.
+  add a number are not offered for it. Stroke of Luck, Heroic Inspiration and
+  Peerless Aim still are.
 - One choice closes the window. A die that leaves the roll failed does not then
   offer another feature.
 - A missed attack that becomes a hit rolls the weapon's damage dice (doubled on

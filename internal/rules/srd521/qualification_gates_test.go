@@ -448,6 +448,7 @@ func publishedGates(repo fs.FS) (map[int]publishedGate, error) {
 		{"docs/investigations/issue-328-ranger-scope.json", ""},
 		{"docs/investigations/issue-327-paladin-scope.json", ""},
 		{"docs/investigations/issue-329-rogue-scope.json", ""},
+		{"docs/investigations/issue-326-monk-scope.json", ""},
 		{"docs/investigations/issue-323-cleric-scope.json", ""},
 	} {
 		var scope struct {

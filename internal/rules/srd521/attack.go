@@ -104,9 +104,9 @@ type AttackReceipt struct {
 	// WeaponItem is what a named magic weapon did with this attack
 	// (weapon_items.go). Its damage parts are not included in Damage.
 	WeaponItem *WeaponItemReceipt `json:"weapon_item,omitempty"`
-	// PeerlessAim says the Boon of Combat Prowess turned a miss into this hit.
-	PeerlessAim       bool `json:"peerless_aim,omitempty"`
-	LifedrinkerHealed int  `json:"lifedrinker_healed,omitempty"`
+	// Answered is what a feature did to the missed roll while the action waited.
+	Answered          *RollChoiceReceipt `json:"answered,omitempty"`
+	LifedrinkerHealed int                `json:"lifedrinker_healed,omitempty"`
 	// GreatWeaponFighting records the weapon dice whose 1s and 2s counted as 3s
 	// (Raw is what was rolled); SavageAttacker the two rolls of a hit that
 	// used the feat. Both are included in Damage.
@@ -236,9 +236,9 @@ type IncomingAttack struct {
 	// Sundering is a Sundering Blow's bonus to this attack roll by another
 	// creature against the Barbarian's target.
 	Sundering int
-	// PeerlessAim turns a missed attack roll into a hit (Boon of Combat
-	// Prowess); the receipt says whether it did.
-	PeerlessAim bool
+	// By is who makes the roll. A feature of the acting character may answer its
+	// own miss, and Improve Fate another creature's roll (held_rolls.go).
+	By Roller
 	// WindWall says the missile crosses a Wind Wall and so misses.
 	WindWall bool
 	// NoCritical names what turns a Critical Hit against the target into a normal
@@ -385,12 +385,32 @@ func resolveAttackRollN(version, weapon string, modifier Value, damageModifier, 
 		r.SourceIDs = append(r.SourceIDs, WindWallSource)
 		return r, nil
 	}
-	if r.Die == 1 || (!naturalCritical && r.Total < armorClass) {
-		if !target.PeerlessAim {
-			return r, nil
+	hit := naturalCritical || r.Die != 1 && r.Total >= armorClass
+	if !hit {
+		if r.Answered, err = answerMiss(target.By, r, armorClass, dice); err != nil {
+			return nil, err
 		}
-		r.PeerlessAim = true
-		r.SourceIDs = append(r.SourceIDs, prowessSource)
+		if did := r.Answered; did != nil {
+			if did.NewDie != 0 {
+				r.Die = did.NewDie
+			}
+			if did.Luck != nil {
+				r.Luck = did.Luck
+			}
+			r.Total, hit, naturalCritical = did.After, did.Success, did.Critical
+			r.SourceIDs = append(r.SourceIDs, did.SourceIDs...)
+		}
+	}
+	if r.Die != 1 && !naturalCritical {
+		change, err := fateNearby(target.By, AttackRollTest, r.Total, armorClass, hit, dice)
+		if err != nil {
+			return nil, err
+		}
+		r.Total += change
+		hit = r.Total >= armorClass || hit && change == 0
+	}
+	if !hit {
+		return r, nil
 	}
 	r.Outcome = "hit"
 	count = damageCount
@@ -467,8 +487,8 @@ func (r *AttackReceipt) RollNote() string {
 	if r.WindWall {
 		note = strings.TrimSpace(note + " The Wind Wall throws it upward, so it misses.")
 	}
-	if r.PeerlessAim {
-		note = strings.TrimSpace(note + " Peerless Aim: the miss became a hit; it is spent until the start of your next turn.")
+	if r.Answered != nil {
+		note = strings.TrimSpace(note + " " + r.Answered.Note())
 	}
 	if r.Softened != "" {
 		note = strings.TrimSpace(fmt.Sprintf("%s %s turns the Critical Hit into a normal hit.", note, r.Softened))
