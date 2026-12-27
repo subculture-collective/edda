@@ -78,6 +78,12 @@ func encounterFoe(t game.MartialTarget) (combat.FoeStart, error) {
 		}
 		foe.Initiative = m.Initiative.Modifier
 		foe.Speed = max(m.Speeds["walk"], m.Speeds["fly"])
+		// A familiar moves with the Speed of the form that its Shape-Shift gave it.
+		if t.Summon.Familiar() && t.Foe != nil {
+			if foe.Speed, err = t.Summon.FormPace(t.Foe.Form); err != nil {
+				return combat.FoeStart{}, err
+			}
+		}
 		if t.Summon.Phantom() {
 			foe.Size, foe.MaxHP = m.Sizes[0], t.Summon.MaxHP
 		}

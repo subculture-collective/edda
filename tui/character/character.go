@@ -308,6 +308,17 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 		}
 	}
 
+	if familiar := sheet.Familiar; familiar != nil {
+		lines = section(lines, "Familiar: "+familiar.Name)
+		add("In a fight it Dodges unless you say otherwise.")
+		for _, order := range familiar.Orders {
+			add("/fight familiar %s: it %s", order.ID, order.What)
+		}
+		if len(familiar.Strikes) > 0 {
+			add("/fight familiar strike TARGET-ID: it attacks in place of one of your attacks")
+		}
+	}
+
 	if groups := sheet.LevelChoices(); len(groups) > 0 && sheet.Progression.CurrentXP >= sheet.Progression.NextLevelXP {
 		lines = section(lines, "Next level (/advance fixed or /advance roll, then each choice)")
 		for _, g := range groups {

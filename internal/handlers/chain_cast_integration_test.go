@@ -35,7 +35,7 @@ func TestIntegrationChainCastMode(t *testing.T) {
 	f.refused(familiarIntent(srd521.FindFamiliarSpell+":ritual-bat", 0), "Choose Pact")
 	f.refused(familiarIntent(srd521.FindFamiliarSpell+":bat", 1), "No level 1 spell slot")
 	f.refused(familiarIntent("hex:chain-bat", 0), "Choose one")
-	f.refused(familiarIntent(srd521.FindFamiliarSpell+":chain-imp", 0), "Choose one")
+	f.refused(familiarIntent(srd521.FindFamiliarSpell+":chain-wolf", 0), "Choose one")
 	before := campaignSnapshot(t, f.campaign)
 	slots := srd521.CastSlotsLeft(f.sheet(), 1)
 	if slots != 0 {

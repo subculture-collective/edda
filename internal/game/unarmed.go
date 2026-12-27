@@ -720,6 +720,10 @@ func SpendKind(intent ActionIntent) string {
 	if spell, _, _ := srd521.UndeadCommand(intent.EntryID); intent.Kind == combat.EncounterCommandUndead && srd521.SpokenOrder(spell) {
 		return combat.EncounterFree
 	}
+	// A familiar always obeys, whatever its caster tells it.
+	if intent.Kind == combat.EncounterOrderFamiliar {
+		return combat.EncounterFree
+	}
 	// Dismantling a clockwork device is a Utilize action; the other species
 	// actions a fight allows take a Bonus Action.
 	if verb, _ := srd521.ParseClockworkEntry(intent.EntryID); intent.Kind == srd521.SpeciesAction && verb == "dismantle" {

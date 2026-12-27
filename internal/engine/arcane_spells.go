@@ -419,11 +419,21 @@ func (r *emanationRun) afflictionRepeat(ctx context.Context, encounter *combat.E
 	if err != nil {
 		return err
 	}
-	saver, err := saverFor(ctx, r.tx, r.campaignID, a.CasterID, caster.Location, a.TargetID, a.Ability, "none", a.DC, encounter)
+	actor := encounterActor(encounter, a.TargetID)
+	var saver *areaSaver
+	if a.Source == srd521.QuasitScareSource && actor != nil && !actor.Player {
+		// The action asked for no ruling on the creature: its stat block has the save.
+		saver, err = statBlockSaver(ctx, r.tx, r.campaignID, a.CasterID, actor, a.Ability, a.DC, encounter)
+	} else {
+		saver, err = saverFor(ctx, r.tx, r.campaignID, a.CasterID, caster.Location, a.TargetID, a.Ability, "none", a.DC, encounter)
+	}
 	if err != nil {
 		return err
 	}
-	if actor := encounterActor(encounter, a.TargetID); actor != nil {
+	if saver == nil {
+		return ErrActionRefresh
+	}
+	if actor != nil {
 		for _, instance := range actor.Instances {
 			if instance.ID == a.InstanceID {
 				saver.against(instance.Condition)

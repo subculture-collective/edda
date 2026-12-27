@@ -146,11 +146,12 @@ func (e *Encounter) flies(a *EncounterActor) bool {
 	if a.Player {
 		return false
 	}
-	if block := e.RosterOf(a.ID); block != nil {
+	block, bond := e.RosterOf(a.ID), e.bond(a.ID)
+	switch {
+	case block != nil:
 		m, err := block.Record()
-		return err == nil && m.Speeds["fly"] > 0
-	}
-	if a.Foe != nil && a.Foe.Summon != nil {
+		return err == nil && srd521.CanFly(m, block, bond)
+	case a.Foe != nil && a.Foe.Summon != nil:
 		m, err := a.Foe.Summon.Record()
 		return err == nil && m.Speeds["fly"] > 0
 	}

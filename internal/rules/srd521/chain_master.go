@@ -56,6 +56,8 @@ func investedSpeeds(speeds map[string]int, movement string) map[string]int {
 type FamiliarAttackEntry struct {
 	ID, Name, DamageType string
 	Bonus                int
+	// Count is how many times the Attack action makes it: two Bites of a Pseudodragon.
+	Count int
 }
 
 // Attacks reports a command that has the creature attack.
@@ -76,22 +78,26 @@ func physicalDamage(kind string) bool {
 }
 
 // FamiliarAttack checks a command against the familiar's stat block: its first
-// melee attack, with the changed damage type only for Bludgeoning, Piercing or
-// Slashing damage.
-func FamiliarAttack(s Summon, command string) (FamiliarAttackEntry, error) {
+// attack, which is a melee one, or the one that shot names. The changed damage type is
+// only for Bludgeoning, Piercing or Slashing damage, and only with Investment of the Chain
+// Master.
+func FamiliarAttack(s Summon, command, shot string) (FamiliarAttackEntry, error) {
 	s.Command = command
-	if !s.Familiar() || s.Investment == "" || s.Dismissed || !s.Attacks() || !s.commandAllowed() {
-		return FamiliarAttackEntry{}, fmt.Errorf("choose the familiar's attack: its own damage, Necrotic or Radiant")
+	if !s.Familiar() || s.Dismissed || !s.Attacks() || changedDamage[command] != "" && s.Investment == "" {
+		return FamiliarAttackEntry{}, fmt.Errorf("choose the familiar's attack: its own damage, or Necrotic or Radiant with Investment of the Chain Master")
 	}
 	record, err := s.Record()
 	if err != nil {
 		return FamiliarAttackEntry{}, err
 	}
 	for _, a := range record.Actions {
-		if a.Attack == nil {
+		if a.Attack == nil || shot != "" && a.ID != shot {
 			continue
 		}
-		entry := FamiliarAttackEntry{ID: a.ID, Name: a.Name, DamageType: a.Attack.DamageType, Bonus: a.Attack.Bonus}
+		entry := FamiliarAttackEntry{ID: a.ID, Name: a.Name, DamageType: a.Attack.DamageType, Bonus: a.Attack.Bonus, Count: 1}
+		if block := s.familiarBlock(); block != nil {
+			entry.Count = block.AttackCount(a.ID)
+		}
 		if changed := changedDamage[command]; changed != "" {
 			if !physicalDamage(entry.DamageType) {
 				return FamiliarAttackEntry{}, fmt.Errorf("only Bludgeoning, Piercing or Slashing damage can be changed; %s deals %s damage", a.Name, entry.DamageType)
@@ -106,7 +112,7 @@ func FamiliarAttack(s Summon, command string) (FamiliarAttackEntry, error) {
 // resolveFamiliarAttack makes the commanded attack. The extra damage part a
 // stat block prints keeps its own type.
 func resolveFamiliarAttack(s Summon, armorClass int, target IncomingAttack, dice Dice) (*AttackReceipt, error) {
-	entry, err := FamiliarAttack(s, s.Command)
+	entry, err := FamiliarAttack(s, s.Command, "")
 	if err != nil {
 		return nil, err
 	}
@@ -118,6 +124,8 @@ func resolveFamiliarAttack(s Summon, armorClass int, target IncomingAttack, dice
 	if extra != nil {
 		r.FoeExtra = append(r.FoeExtra, FoeDamage{Dice: extra.Dice, Damage: extra.Damage, DamageType: extra.DamageType})
 	}
-	r.SourceIDs = append(r.SourceIDs, investmentSource)
+	if s.Investment != "" {
+		r.SourceIDs = append(r.SourceIDs, investmentSource)
+	}
 	return r, nil
 }

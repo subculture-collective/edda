@@ -139,8 +139,11 @@ func (e *Encounter) ShapeShiftFoe(form string) error {
 // had taken another.
 func (e *Encounter) Unshift(id uuid.UUID) bool {
 	a := e.actor(id)
-	if a == nil || a.Player || a.Ally {
+	if a == nil || a.Player {
 		return false
+	}
+	if a.Ally {
+		return e.bond(id) != nil && a.Foe.Foe != nil && a.Foe.Foe.Form != "" && e.ShapeShiftFamiliar(id, srd521.FoeTrueForm) == nil
 	}
 	block := &e.Foe
 	if a.Foe != nil {

@@ -22,7 +22,7 @@ none chosen or none spent:
 |---|---|
 | `pact_slots_spent` | spent Pact Magic slots |
 | `magical_cunning_spent` | 1 once Magical Cunning's rite was performed since the last Long Rest |
-| `invocations` | chosen Eldritch Invocations: `armor-of-shadows`, `agonizing-blast:<cantrip>`, `eldritch-mind`, `eldritch-spear:<cantrip>`, `repelling-blast:<cantrip>`, `fiendish-vigor`, `devils-sight`, `pact-of-the-blade`, `thirsting-blade`, `lifedrinker:<necrotic, psychic or radiant>`, `devouring-blade`, `eldritch-smite`, `witch-sight`, `one-with-shadows`, `gift-of-the-depths`, `gift-of-the-protectors`, `pact-of-the-tome:<c1>,<c2>,<c3>+<r1>,<r2>` |
+| `invocations` | chosen Eldritch Invocations: `armor-of-shadows`, `agonizing-blast:<cantrip>`, `eldritch-mind`, `eldritch-spear:<cantrip>`, `repelling-blast:<cantrip>`, `fiendish-vigor`, `devils-sight`, `pact-of-the-blade`, `thirsting-blade`, `lifedrinker:<necrotic, psychic or radiant>`, `devouring-blade`, `eldritch-smite`, `ascendant-step`, `lessons-of-the-first-ones:<feat>`, `witch-sight`, `one-with-shadows`, `gift-of-the-depths`, `gift-of-the-protectors`, `pact-of-the-tome:<c1>,<c2>,<c3>+<r1>,<r2>` |
 | `invocation_replaced_at`, `cantrip_replaced_at`, `spell_replaced_at` | the Warlock level at which it last replaced an invocation, a cantrip and a prepared spell |
 | `pact_weapon` | the weapon Pact of the Blade bonds |
 | `pact_magic` | that weapon is a magic weapon, not a conjured one |
@@ -317,9 +317,27 @@ feat:
   and the level choices list it once, without the three names; the web form asks
   for them, and in the terminal they are typed after `/choose` or `/advance`.
 
-A General feat, a feat the Warlock already has and Magic Initiate, which a
-lesson can't give yet, are refused. A feat already held may come from another
-lesson, from a level or from the background.
+- `invocation/lessons-of-the-first-ones:magic-initiate` opens a feat choice named
+  `lessons`, as a Sage's or an Acolyte's background does. The spells are chosen with
+  `lessons/magic-initiate/list=cleric+ability=charisma+cantrips=sacred-flame,guidance+spell=cure-wounds`
+  and then cast [as any other Magic Initiate](feat-selection.md). The list must be one
+  that no other Magic Initiate of the character has. Replacing the invocation takes the
+  feat and its spells away. A Wish can't replace this feat.
+
+A General feat and a feat the Warlock already has are refused. A feat already held may
+come from another lesson, from a level or from the background.
+
+## Ascendant Step (#1504)
+
+From Warlock level 5 the invocation casts Levitate on the Warlock without a slot, as often
+as they like: the entry is `levitate:ascendant-step`. The casting time, components,
+Concentration and the spell's level 2 effect stay the same. Another target needs a slot.
+
+## Pact of the Chain and its Investment
+
+The special forms, the orders to a familiar, the attack it makes in place of one of yours
+(#1535, #1536) and [Investment of the Chain Master](summons.md#investment-of-the-chain-master-15461550)
+(#1546 to #1550) are in the [summon notes](summons.md#pact-of-the-chain-special-forms-1535-1536).
 
 ## Mystic Arcanum (#1554, #1555, #1556, #1557)
 
@@ -464,20 +482,13 @@ Rituals are the saved `pact-of-the-tome:` entry.
 - Eldritch Smite on an attack outside the Warlock's own turn, such as an
   Opportunity Attack, and as a choice made after the hit is known: the
   option is part of the attack entry, and a miss expends nothing.
-- Pact of the Chain: the Imp, Pseudodragon, Quasit, Skeleton, Slaad Tadpole and
-  Sprite forms (#1535) and giving up an attack for the familiar's. The Venomous
-  Snake and Sphinx of Wonder are played ([summons](summons.md)).
 - Dark One's Blessing when someone else reduces an enemy within 10 feet of the
   Warlock; Dark One's Own Luck on an ability check or a save that isn't a
   declared one; Contact Patron; Fiend Spells; the other invocations and Fiend
   Patron features.
-- Magic Initiate from Lessons of the First Ones.
 - Hurl Through Hell outside an encounter, and the return to the nearest
   unoccupied space: an encounter declares only each creature's distance from
   the Warlock, so no one can occupy the space the target left.
-- Investment of the Chain Master's save DC (#1549): no offered familiar form
-  forces a saving throw. Its speed, damage change and Resistance are
-  [played](summons.md#investment-of-the-chain-master-1546-1548-1550).
 - Casting in the multiclass fixture: Pact Magic with Spellcasting is a rule only.
 
 ## Verification

@@ -43,6 +43,15 @@ func SummonTargetFacts(caster uuid.UUID, remains CohortTarget, foe *srd521.FoeSt
 	return json.Marshal(summonTarget{Profile: summonTargetProfile, ActorID: caster.String(), Side: "ally", Distance: remains.Distance, Sight: true, Cover: remains.Cover, Foe: foe})
 }
 
+// summonForm is the form of its Shape-Shift that a summoned creature's ruling holds, or "".
+func summonForm(facts []byte) string {
+	var ruling summonTarget
+	if json.Unmarshal(facts, &ruling) != nil || ruling.Foe == nil {
+		return ""
+	}
+	return ruling.Foe.Form
+}
+
 // controlledSummon reads a summoned creature's bond: an ally of caster's,
 // still under its control at campaign second now.
 func controlledSummon(facts, raw []byte, caster uuid.UUID, now int) (*srd521.Summon, bool) {
@@ -91,6 +100,10 @@ func keepControlledSummons(ctx context.Context, database statedb.DBTX, campaign 
 		t.Summon, t.Ally = summon, true
 		if foe := summon.Roster(); foe != nil {
 			t.Foe = foe
+			// A familiar keeps the form that its Shape-Shift gave it.
+			if summon.Familiar() {
+				t.Foe = foe.InForm(summonForm(t.targetFacts))
+			}
 		}
 		out = append(out, t)
 	}

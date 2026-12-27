@@ -3553,7 +3553,7 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 	case dragon.Free:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: srd521.FeatureDragonCompanion, Amount: 1})
 		preview.Options = append(preview.Options, "Cast at level 5 without a spell slot, once per Long Rest.")
-	case !srd521.ChainCast(choice) && !srd521.WildCompanionShapeCast(choice) && choice != srd521.ContactPatronChoice && choice != srd521.CohortWhispersGrave && choice != srd521.CohortMaskOfManyFaces && choice != srd521.CohortMistyVisions && choice != srd521.CohortDistantRealms && choice != srd521.CohortOtherworldlyLeap && (intent.SlotLevel < spell.Level || intent.SlotLevel > 9):
+	case !srd521.ChainCast(choice) && !srd521.WildCompanionShapeCast(choice) && choice != srd521.ContactPatronChoice && choice != srd521.CohortWhispersGrave && choice != srd521.CohortMaskOfManyFaces && choice != srd521.CohortMistyVisions && choice != srd521.CohortDistantRealms && choice != srd521.CohortOtherworldlyLeap && choice != srd521.CohortAscendantStep && (intent.SlotLevel < spell.Level || intent.SlotLevel > 9):
 		slotMissing = fmt.Sprintf("%s needs a level %d or higher slot.", spell.Label, spell.Level)
 	case choice == srd521.CohortSignature:
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: "signature-spells", Amount: 1})
@@ -3587,6 +3587,9 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 	case choice == srd521.CohortOtherworldlyLeap:
 		preview.SourceIDs = append(preview.SourceIDs, srd521.OtherworldlyLeapSource)
 		preview.Options = append(preview.Options, "Otherworldly Leap: cast Jump on yourself without a slot. Normal components and Bonus Action apply.")
+	case choice == srd521.CohortAscendantStep:
+		preview.SourceIDs = append(preview.SourceIDs, srd521.AscendantStepSource)
+		preview.Options = append(preview.Options, "Ascendant Step: cast Levitate on yourself without a slot. Its components and Magic action apply.")
 	case choice == srd521.CohortWhispersGrave:
 		preview.SourceIDs = append(preview.SourceIDs, srd521.WhispersGraveSource)
 		preview.Options = append(preview.Options, "Whispers of the Grave casts Speak with Dead without a spell slot. No separate undead control or action is created.")

@@ -18,8 +18,10 @@ import (
 // creatureActionReceipt is the public account of one special action. It names
 // no creature ID, immunity record or private fact about the target.
 type creatureActionReceipt struct {
-	Action  string           `json:"action"`
-	Actor   string           `json:"actor"`
+	Action string `json:"action"`
+	Actor  string `json:"actor"`
+	// Target is the foe that a familiar used it on.
+	Target  string           `json:"target,omitempty"`
 	Outcome string           `json:"outcome"`
 	Source  string           `json:"source"`
 	Save    *srd521.SaveRoll `json:"save,omitempty"`
@@ -322,18 +324,26 @@ func (r *emanationRun) foeShapeShift(ctx context.Context, e *combat.Encounter, f
 	}
 	receipt.Outcome = form
 	_, speed, _ := srd521.ShiftFormSpeed(e.Foe.Slug, form)
+	if err := saveForm(ctx, r.tx, r.campaignID, foe.ID, form); err != nil {
+		return err
+	}
 	if form == srd521.FoeTrueForm {
-		if _, err := ownForm(ctx, r.tx, r.campaignID, foe.ID); err != nil {
-			return err
-		}
 		r.areaNotes = append(r.areaNotes, foe.Name+" returns to its true form.")
 		return nil
 	}
-	if _, err := r.tx.Exec(ctx, `UPDATE npcs SET properties=jsonb_set(properties,'{srd521_target,foe,form}',to_jsonb($1::text)),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, form, foe.ID, r.campaignID); err != nil {
-		return err
-	}
 	r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s takes the form of a %s (%s).", foe.Name, form, speed))
 	return nil
+}
+
+// saveForm saves on a creature the form of its Shape-Shift that it has now, so a later
+// encounter finds it as it was left.
+func saveForm(ctx context.Context, tx pgx.Tx, campaign, id uuid.UUID, form string) error {
+	if form == srd521.FoeTrueForm {
+		_, err := ownForm(ctx, tx, campaign, id)
+		return err
+	}
+	_, err := tx.Exec(ctx, `UPDATE npcs SET properties=jsonb_set(properties,'{srd521_target,foe,form}',to_jsonb($1::text)),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, form, id, campaign)
+	return err
 }
 
 // ownForm saves that a creature has its true form, and reports whether another was saved.

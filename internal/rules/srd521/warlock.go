@@ -459,7 +459,7 @@ func projectWarlockFeatures(sheet *CharacterSheet, b *Build, level int, f *Featu
 			sheet.Capabilities = append(sheet.Capabilities, Capability{id, "Mask of Many Faces (cast Disguise Self without a spell slot)", MaskOfManyFacesSource, true})
 		case FeatureArmorOfShadows:
 			sheet.Capabilities = append(sheet.Capabilities, Capability{id, "Armor of Shadows (cast Mage Armor on yourself without a slot)", armorOfShadowsSource, true})
-		case FeatureOtherworldlyLeap, FeatureWhispersGrave, FeatureEldritchMind, FeatureEldritchSpear, FeatureFiendishVigor, FeatureDevilsSight, FeatureRepelling, FeatureThirsting, FeatureLifedrinker, FeatureDevouring, FeatureEldritchSmite, FeatureWitchSight, FeatureOneWithShadows, FeatureGiftOfTheDepths, FeatureInvestment:
+		case FeatureOtherworldlyLeap, FeatureAscendantStep, FeatureWhispersGrave, FeatureEldritchMind, FeatureEldritchSpear, FeatureFiendishVigor, FeatureDevilsSight, FeatureRepelling, FeatureThirsting, FeatureLifedrinker, FeatureDevouring, FeatureEldritchSmite, FeatureWitchSight, FeatureOneWithShadows, FeatureGiftOfTheDepths, FeatureInvestment:
 			projectMoreInvocation(sheet, b, invocation)
 		case FeatureGiftOfTheProtectors:
 			label := fmt.Sprintf("Gift of the Protectors (a page of your Book of Shadows holds up to %d names; the first named creature reduced to 0 HP but not killed outright drops to 1 HP instead, once until a Long Rest; %d now written)", BookCapacity(sheet), len(f.BookNames))
@@ -563,6 +563,9 @@ func warlockCastIDs(b *Build, level int) []string {
 	if hasInvocation(b, FeatureOtherworldlyLeap) {
 		ids = append(ids, JumpSpell)
 	}
+	if level >= AscendantStepLevel && hasInvocation(b, FeatureAscendantStep) {
+		ids = append(ids, LevitateSpell)
+	}
 	if hasInvocation(b, FeatureGiftOfTheDepths) {
 		ids = append(ids, WaterBreathingSpell)
 	}
@@ -624,6 +627,10 @@ func WarlockAccessReason(b *Build, level int, spell CohortSpell, choice string, 
 	case choice == CohortOtherworldlyLeap:
 		if spell.ID != JumpSpell || level < InvocationMinimumLevel || !hasInvocation(b, FeatureOtherworldlyLeap) || slot != 0 {
 			return "Otherworldly Leap casts only Jump for yourself with no slot."
+		}
+	case choice == CohortAscendantStep:
+		if spell.ID != LevitateSpell || level < AscendantStepLevel || !hasInvocation(b, FeatureAscendantStep) || slot != 0 {
+			return "Ascendant Step casts only Levitate on yourself, with no slot, from Warlock level 5."
 		}
 	case choice == CohortWhispersGrave:
 		if spell.ID != SpeakDeadSpell || level < WhispersGraveLevel || !hasInvocation(b, FeatureWhispersGrave) {
@@ -711,6 +718,8 @@ func WarlockAccessReason(b *Build, level int, spell CohortSpell, choice string, 
 		return "One with Shadows casts Invisibility without a slot; choose that casting."
 	case spell.ID == JumpSpell && !prepared:
 		return "Otherworldly Leap casts Jump without a slot; choose that casting."
+	case spell.ID == LevitateSpell && !prepared:
+		return "Ascendant Step casts Levitate on yourself without a slot; choose that casting."
 	case spell.ID == SpeakDeadSpell && !prepared:
 		return "Choose Whispers of the Grave to cast Speak with Dead, without a spell slot."
 	case !prepared && spell.ID == WaterBreathingSpell && !slices.Contains(b.Features.MysticArcanum, spell.ID):
@@ -736,6 +745,9 @@ func warlockChoices(b *Build, spell CohortSpell) []SpellChoice {
 	}
 	if spell.ID == JumpSpell && hasInvocation(b, FeatureOtherworldlyLeap) {
 		out = append(out, SpellChoice{ID: CohortOtherworldlyLeap, Label: "Otherworldly Leap: cast Jump on yourself without a slot", Slotless: true})
+	}
+	if spell.ID == LevitateSpell && hasInvocation(b, FeatureAscendantStep) {
+		out = append(out, SpellChoice{ID: CohortAscendantStep, Label: "Ascendant Step: rise into the air yourself, without a slot", Slotless: true})
 	}
 	if spell.ID == SpeakDeadSpell && hasInvocation(b, FeatureWhispersGrave) {
 		out = append(out, SpellChoice{ID: CohortWhispersGrave, Label: "Whispers of the Grave: cast Speak with Dead without a spell slot", Slotless: true})
@@ -837,6 +849,9 @@ func projectWarlockCasting(sheet *CharacterSheet, b *Build, level int) error {
 		}
 		if id == JumpSpell && hasInvocation(b, FeatureOtherworldlyLeap) {
 			sourceID = OtherworldlyLeapSource
+		}
+		if id == LevitateSpell && hasInvocation(b, FeatureAscendantStep) {
+			sourceID = AscendantStepSource
 		}
 		if id == SpeakDeadSpell && hasInvocation(b, FeatureWhispersGrave) {
 			sourceID = WhispersGraveSource

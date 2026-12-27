@@ -171,8 +171,8 @@ func (s Summon) Validate() error {
 }
 
 // commandAllowed reports a command this creature can follow. A raised undead or
-// an animated object attacks or dodges; a familiar follows none unless Investment of the
-// Chain Master infused it.
+// an animated object attacks or dodges. A familiar takes an action of its stat block other
+// than an attack, and attacks when Investment of the Chain Master infused it.
 func (s Summon) commandAllowed() bool {
 	switch s.Command {
 	case "":
@@ -184,7 +184,7 @@ func (s Summon) commandAllowed() bool {
 	case SummonCommandAttackNecrotic, SummonCommandAttackRadiant:
 		return s.Investment != ""
 	}
-	return false
+	return s.Order() != nil
 }
 
 // Record is the summon's validated stat block at its pinned revision.
@@ -205,14 +205,13 @@ func (s Summon) Record() (Monster, error) {
 		return phantomRecord(s)
 	}
 	if s.Source == FindFamiliarSpell {
-		c, err := SmallCreature(s.Kind)
+		m, version, err := familiarRecord(s.Kind)
 		if err != nil || (s.ChainForm && (!chainForm(s.Kind) || s.Type != "")) || (!s.ChainForm && !IsFamiliarForm(s.Kind)) {
 			return Monster{}, fmt.Errorf("unsupported summon")
 		}
-		if c.Version != s.Version {
+		if version != s.Version {
 			return Monster{}, fmt.Errorf("unsupported summon revision")
 		}
-		m := c.Record
 		if s.Investment != "" {
 			m.Speeds = investedSpeeds(m.Speeds, s.Investment)
 		}
@@ -268,7 +267,7 @@ func (s Summon) Controls(caster string, now int) bool {
 // Spirit's Rend reaches 10 feet.
 func ResolveSummonAttack(s Summon, armorClass int, target IncomingAttack, dice Dice) (*AttackReceipt, error) {
 	if s.Source == FindFamiliarSpell {
-		if s.Investment == "" {
+		if !s.Attacks() {
 			return nil, fmt.Errorf("a familiar can't attack")
 		}
 		return resolveFamiliarAttack(s, armorClass, target, dice)
@@ -296,6 +295,10 @@ func ResolveSummonAttack(s Summon, armorClass int, target IncomingAttack, dice D
 // whatever else it has (StatBlockDamage), since Resistances don't stack.
 func SummonDamage(s Summon, damageType string, amount int) int {
 	if s.Source == FindFamiliarSpell {
+		// Whoever damages a roster form reads its stat block's own defenses.
+		if s.familiarBlock() != nil {
+			return amount
+		}
 		if c, err := SmallCreature(s.Kind); err == nil {
 			return c.Damage(damageType, amount)
 		}

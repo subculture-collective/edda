@@ -49,7 +49,7 @@ func mistRefuses(actor uuid.UUID, intent ActionIntent) string {
 		return srd521.GaseousFormReason
 	}
 	switch intent.Kind {
-	case srd521.MartialAttack, combat.EncounterUnarmed, combat.EncounterReact, combat.EncounterBreathWeapon,
+	case srd521.MartialAttack, combat.EncounterUnarmed, combat.EncounterReact, combat.EncounterBreathWeapon, combat.EncounterFamiliarAttack,
 		// Quivering Palm's vibrations end on the monk's own word.
 		combat.EncounterEndPalm,
 		combat.EncounterHellishRebuke, combat.EncounterShield, combat.EncounterCounterspell, srd521.CounterspellReact, combat.EncounterDeflect,

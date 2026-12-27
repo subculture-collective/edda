@@ -11,10 +11,12 @@ import (
 // is taken again it gives a different one. The choice names the feat,
 // "lessons-of-the-first-ones:alert", and Skilled names its three
 // proficiencies, "lessons-of-the-first-ones:skilled:arcana,history,insight".
-// Magic Initiate is refused: this fixture does not cast its spells.
+// Magic Initiate opens a feat choice, as an Acolyte's or a Sage's background does: the
+// class record saves its spells under lessonsGrant (class_feats.go).
 const (
 	FeatureLessons = "lessons-of-the-first-ones"
 
+	lessonsGrant  = "lessons"
 	lessonsSource = prefix + "warlock/invocations/" + FeatureLessons
 )
 
@@ -25,6 +27,30 @@ const skilledLesson = FeatureLessons + ":" + skilledFeat
 // skilledLessonOpen reports that a Warlock of level may still take Skilled.
 func skilledLessonOpen(b *Build, level int) bool {
 	return level >= InvocationMinimumLevel && !lessonHeld(b.Features.Invocations, skilledLesson)
+}
+
+// initiateLesson is the lesson that gives Magic Initiate.
+const initiateLesson = FeatureLessons + ":" + magicInitiateFeat
+
+// lessonGrant is the open feat of a Warlock whose lesson gives Magic Initiate.
+func lessonGrant(b *Build) (FeatGrant, bool) {
+	if b == nil || b.Features == nil || !slices.Contains(b.Features.Invocations, initiateLesson) {
+		return FeatGrant{}, false
+	}
+	return FeatGrant{ID: lessonsGrant, Label: "Lessons of the First Ones", Category: FeatOrigin, Feat: magicInitiateFeat, SourceID: lessonsSource}, true
+}
+
+// endLesson forgets the spells of a Magic Initiate lesson that another invocation replaced.
+func (c *ClassFeats) endLesson(invocation string) {
+	if invocation == initiateLesson {
+		c.Feats = slices.DeleteFunc(slices.Clone(c.Feats), func(t SelectedFeat) bool { return t.Grant == lessonsGrant })
+	}
+}
+
+// initiateListLeft reports a spell list that no Magic Initiate of another source has.
+func initiateListLeft(b *Build) bool {
+	taken := slices.DeleteFunc(slices.Clone(savedFeats(b)), func(t SelectedFeat) bool { return t.Spells == nil || t.Grant == lessonsGrant })
+	return len(taken) < len(magicInitiateLists)
 }
 
 // lessonFeat is the feat a lesson names, or "" for another invocation.
@@ -58,8 +84,14 @@ func lessonReason(b *Build, level int, invocation string) string {
 		return fmt.Sprintf("Lessons of the First Ones needs Warlock level %d.", InvocationMinimumLevel)
 	case !ok || f.category != FeatOrigin:
 		return "Lessons of the First Ones gives an Origin feat."
+	case f.id == magicInitiateFeat && proficiencies != nil:
+		return "Take the lesson first. Then choose Magic Initiate's spell list, ability and spells as a feat."
+	case f.id == magicInitiateFeat && !isWarlockCaster(b):
+		return "Magic Initiate from Lessons of the First Ones needs Pact Magic."
+	case f.id == magicInitiateFeat && !initiateListLeft(b):
+		return "You already have Magic Initiate for each of its spell lists."
 	case f.id == magicInitiateFeat:
-		return "Magic Initiate from Lessons of the First Ones is not played yet."
+		return ""
 	case f.id != skilledFeat && slices.ContainsFunc(savedFeats(b), func(t SelectedFeat) bool { return t.Feat == f.id }):
 		return "You already have " + f.name + ", which can be taken only once."
 	case f.id != skilledFeat && proficiencies != nil:
@@ -84,6 +116,11 @@ func projectLesson(sheet *CharacterSheet, invocation string) {
 	id, proficiencies := lessonFeat(invocation)
 	f, _ := featByID(id)
 	name := "Lessons of the First Ones: " + f.name
+	if f.id == magicInitiateFeat {
+		// The feat's own grant lists it with its spells.
+		sheet.Capabilities = append(sheet.Capabilities, Capability{invocation, name, lessonsSource, true})
+		return
+	}
 	if len(proficiencies) > 0 {
 		name += " (" + strings.Join(proficiencies, ", ") + ")"
 	}

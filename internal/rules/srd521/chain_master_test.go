@@ -29,7 +29,7 @@ func TestInvestmentCastChoices(t *testing.T) {
 		}
 	}
 	plain, invested := chainCastChoices(false), chainCastChoices(true)
-	if strings.Contains(plain[0].ID, "@") || len(invested)-4 != 2*(len(plain)-4) || invested[0].ID != "chain-venomous-snake@fly" {
+	if strings.Contains(plain[0].ID, "@") || len(invested)-4 != 2*(len(plain)-4) || invested[0].ID != "chain-imp@fly" {
 		t.Fatalf("choices %d %d %+v", len(plain), len(invested), invested[0])
 	}
 	snake := investedFamiliar(t, "chain-venomous-snake@fly", "")
@@ -68,9 +68,9 @@ func TestFamiliarAttack(t *testing.T) {
 		"no attack": {"chain-seahorse@swim", SummonCommandAttack, "has no attack"},
 		"dodge":     {"chain-bat@fly", SummonCommandDodge, "choose the familiar's attack"},
 		"force":     {"chain-bat@fly", "attack-force", "choose the familiar's attack"},
-		"ordinary":  {"chain-bat", SummonCommandAttack, "choose the familiar's attack"},
+		"ordinary":  {"chain-bat", SummonCommandAttackRadiant, "choose the familiar's attack"},
 	} {
-		if _, err := FamiliarAttack(investedFamiliar(t, c.choice, ""), c.command); err == nil || !strings.Contains(err.Error(), c.want) {
+		if _, err := FamiliarAttack(investedFamiliar(t, c.choice, ""), c.command, ""); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}

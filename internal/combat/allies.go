@@ -1,6 +1,8 @@
 package combat
 
 import (
+	"errors"
+
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
 )
@@ -68,10 +70,11 @@ func (e *Encounter) EngagedFoe(id uuid.UUID) *EncounterActor {
 }
 
 // EngagedAlly is the first living ally, in initiative order, ruled within 5
-// feet of foe id, or nil.
+// feet of foe id, or nil. A foe that an ally Charmed can't attack that one.
 func (e *Encounter) EngagedAlly(id uuid.UUID) *EncounterActor {
+	foe := e.actor(id)
 	for i := range e.Actors {
-		if a := &e.Actors[i]; a.Ally && a.HP > 0 && !e.Away(a.ID) && e.within5(id, a.ID) {
+		if a := &e.Actors[i]; a.Ally && a.HP > 0 && !e.Away(a.ID) && e.within5(id, a.ID) && (foe == nil || !foe.HasFrom(srd521.ConditionCharmed, a.ID.String())) {
 			return a
 		}
 	}
@@ -142,6 +145,16 @@ func (e *Encounter) Command(ids []uuid.UUID, command string) {
 			a.Foe.Summon = &bond
 		}
 	}
+}
+
+// NPCAttack is what the scene and the two creatures' conditions do to an attack roll that
+// one creature besides the player makes against another, near or beyond 5 feet.
+func (e *Encounter) NPCAttack(attacker, target uuid.UUID, near bool) (srd521.AttackFacts, error) {
+	a, t := e.actor(attacker), e.actor(target)
+	if a == nil || t == nil {
+		return srd521.AttackFacts{}, errors.New("That creature is no longer in the fight.")
+	}
+	return srd521.ConditionAttack(e.seenBy(*a, *t), e.seenBy(*t, *a), near, e.Sees)
 }
 
 // AwareOfPlayer reports a creature that can see or hear the player: one that isn't

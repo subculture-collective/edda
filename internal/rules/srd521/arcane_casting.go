@@ -70,7 +70,7 @@ func CreatedSlotCost(level int) (points, minLevel int) {
 
 // FreeCast reports a choice that casts a leveled spell without a slot.
 func FreeCast(choice string) bool {
-	return choice == CohortOtherworldlyLeap || choice == CohortDistantRealms || choice == CohortMistyVisions || choice == CohortMaskOfManyFaces || ChainCast(choice) || WildCompanionShapeCast(choice) || choice == CohortWhispersGrave || choice == ContactPatronChoice || choice == CohortMastery || choice == CohortSignature || choice == CohortFavoredEnemy || choice == CohortPaladinSmite || choice == CohortNatural || choice == CohortIntervention || choice == CohortShadows || choice == CohortVigor || choice == CohortOneShadows || choice == CohortDepths || choice == CohortArcanum || isInitiateChoice(choice) || FaithfulSteedChoice(choice)
+	return choice == CohortOtherworldlyLeap || choice == CohortAscendantStep || choice == CohortDistantRealms || choice == CohortMistyVisions || choice == CohortMaskOfManyFaces || ChainCast(choice) || WildCompanionShapeCast(choice) || choice == CohortWhispersGrave || choice == ContactPatronChoice || choice == CohortMastery || choice == CohortSignature || choice == CohortFavoredEnemy || choice == CohortPaladinSmite || choice == CohortNatural || choice == CohortIntervention || choice == CohortShadows || choice == CohortVigor || choice == CohortOneShadows || choice == CohortDepths || choice == CohortArcanum || isInitiateChoice(choice) || FaithfulSteedChoice(choice)
 }
 
 // isArcaneCaster reports a class feature Sorcerer or Wizard with the cast
@@ -246,6 +246,9 @@ func CohortAccessReasonAt(b *Build, level int, spell CohortSpell, choice string,
 	}
 	if choice == CohortOtherworldlyLeap && (!isWarlockCaster(b) || level < InvocationMinimumLevel || spell.ID != JumpSpell || !hasInvocation(b, FeatureOtherworldlyLeap)) {
 		return "Otherworldly Leap is not available to this caster."
+	}
+	if choice == CohortAscendantStep && (!isWarlockCaster(b) || level < AscendantStepLevel || spell.ID != LevitateSpell || !hasInvocation(b, FeatureAscendantStep)) {
+		return "Ascendant Step is not available to this caster."
 	}
 	if choice == CohortWhispersGrave && (!isWarlockCaster(b) || level < WhispersGraveLevel || spell.ID != SpeakDeadSpell || !hasInvocation(b, FeatureWhispersGrave)) {
 		return "Whispers of the Grave requires Warlock level 7 and the chosen invocation, and casts only Speak with Dead."

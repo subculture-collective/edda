@@ -202,6 +202,9 @@ func (l *learner) held() ([]SelectedFeat, error) {
 // feat is judged by. It fails when something else needs the feat.
 func (l *learner) without(old SelectedFeat) (*Build, featState, error) {
 	f, _ := featByID(old.Feat)
+	if old.Grant == lessonsGrant {
+		return nil, featState{}, errors.New("Lessons of the First Ones gives this feat. Replace the invocation instead.")
+	}
 	for _, p := range old.Proficiencies {
 		if slices.Contains(l.build.Expertise, p) {
 			return nil, featState{}, fmt.Errorf("Your Expertise in %s needs %s.", proficiencyName(p), f.name)

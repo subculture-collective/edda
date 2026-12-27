@@ -1083,6 +1083,32 @@ it('offers Draconic Spirit orders only with Summon Dragon and sends no target', 
   expect(Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options).map(option => option.value)).not.toContain('combat-command-undead:summon-dragon:attack');
 });
 
+it('tells the familiar what to do and lets it attack in the place of the character', async () => {
+  const familiar = { name: 'Quill', orders: [{ id: 'sting', what: 'stings the nearest foe it can get to' }], strikes: ['attack'] };
+  const values = () => Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options).map(option => option.value).filter(value => value.includes('familiar'));
+  const { unmount } = render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="chain" actorId="hero" sheet={{ ...sheet, familiar }} /></QueryClientProvider>);
+  expect(values()).toEqual(['combat-order-familiar:sting', 'combat-order-familiar:dodge', 'combat-familiar-attack:attack']);
+  expect(screen.getByRole('option', { name: 'Tell your familiar: it stings the nearest foe it can get to on its next turn (no action)' })).toBeInTheDocument();
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'combat-order-familiar', entry_id: 'sting' } });
+  await userEvent.selectOptions(screen.getByLabelText('Character action'), 'combat-order-familiar:sting');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('chain', { actor_id: 'hero', kind: 'combat-order-familiar', entry_id: 'sting' });
+
+  // Its attack needs a target.
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'combat-familiar-attack', entry_id: 'attack' }, targets: [{ id: 'foe', label: 'Practice foe' }], costs: [{ resource_id: 'attack-action', amount: 1 }], cost_status: 'encounter' });
+  vi.mocked(confirmCharacterAction).mockResolvedValueOnce({ action_id: 'saved', turn_number: 2, narrative: 'Bite: hit.', state_changes: [], resolution_events: [], combat_active: true });
+  await userEvent.selectOptions(screen.getByLabelText('Character action'), 'combat-familiar-attack:attack');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(await screen.findByRole('button', { name: 'Confirm action' })).toBeDisabled();
+  await userEvent.selectOptions(screen.getByLabelText('Attack target'), 'foe');
+  await userEvent.click(screen.getByRole('button', { name: 'Confirm action' }));
+  expect(await screen.findByText('Action saved.')).toBeVisible();
+  expect(vi.mocked(confirmCharacterAction).mock.lastCall?.[1]).toMatchObject({ target_id: 'foe', intent: { kind: 'combat-familiar-attack', entry_id: 'attack' } });
+  unmount();
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="plain" actorId="hero" sheet={sheet} /></QueryClientProvider>);
+  expect(values()).toEqual([]);
+});
+
 it('hides the Rogue entries from a character without them', () => {
   render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="plain" actorId="hero" sheet={{ ...sheet, save_damage: { id: 's1', dc: 15 } } as unknown as CharacterSheetProjection} /></QueryClientProvider>);
   const values = Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options).map(option => option.value);

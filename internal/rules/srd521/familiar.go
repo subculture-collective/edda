@@ -123,11 +123,11 @@ func NewFamiliar(choice, caster, cast string) (Summon, Monster, error) {
 	if !ok || caster == "" || cast == "" {
 		return Summon{}, Monster{}, fmt.Errorf("Find Familiar requires a pinned Challenge Rating 0 Beast or an eligible Pact of the Chain form")
 	}
-	c, err := SmallCreature(form)
+	record, version, err := familiarRecord(form)
 	if err != nil {
 		return Summon{}, Monster{}, err
 	}
-	return Summon{Profile: SummonProfile, Kind: form, Version: c.Version, Source: FindFamiliarSpell, CasterID: caster, CastID: cast, Type: typ, ChainForm: chainForm(form), WildCompanion: WildCompanionCast(choice), Investment: InvestmentChoice(choice)}, c.Record, nil
+	return Summon{Profile: SummonProfile, Kind: form, Version: version, Source: FindFamiliarSpell, CasterID: caster, CastID: cast, Type: typ, ChainForm: chainForm(form), WildCompanion: WildCompanionCast(choice), Investment: InvestmentChoice(choice)}, record, nil
 }
 
 // Adopt is a recast while the caster has a familiar: the same familiar, the
@@ -193,19 +193,6 @@ func (s Summon) Reappear(space FamiliarSpace) (Summon, error) {
 	}
 	s.Dismissed = false
 	return s, nil
-}
-
-// FamiliarAction is an action a familiar takes on its own turn. It can't
-// attack, but it takes other actions as normal; only the Dodge action is
-// qualified here, so every other action stays unavailable.
-func FamiliarAction(action string) error {
-	switch action {
-	case "dodge":
-		return nil
-	case "attack", "multiattack":
-		return fmt.Errorf("a familiar can't attack")
-	}
-	return fmt.Errorf("a familiar can’t take the %s action", action)
 }
 
 // FamiliarContact is what a caster knows of its familiar.
@@ -274,13 +261,13 @@ const FeaturePactOfTheChain = "pact-of-the-chain"
 const PactOfTheChainSource = prefix + "warlock/invocations/pact-of-the-chain"
 const ChainCastPrefix = "chain-"
 
-// The Pact-only special forms qualified here (#1535 names the rest).
+// The Pact-only special forms (#1535). Those on the foe roster are in chain_forms.go.
 const (
 	VenomousSnakeForm = "venomous-snake"
 	SphinxForm        = "sphinx-of-wonder"
 )
 
-var chainForms = []string{VenomousSnakeForm, SphinxForm}
+var chainForms = []string{FoeImp, FoePseudodragon, FoeQuasit, FoeSkeleton, SphinxForm, FoeSprite, VenomousSnakeForm}
 
 func chainForm(slug string) bool { return slices.Contains(chainForms, slug) }
 

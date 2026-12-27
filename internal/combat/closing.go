@@ -199,7 +199,8 @@ func (e *Encounter) Cone(ally uuid.UUID, feet int) []uuid.UUID {
 type Closing struct {
 	// Foe is the quarry, or nil when there is none that the ally can go to.
 	Foe *EncounterActor
-	// Feet is how far the ally went, and Beside says it has the foe within its reach now.
+	// Feet is how far the ally went, and Beside says it is as near to the foe now as it
+	// meant to go.
 	Feet   int
 	Beside bool
 	// Dashed says it took the Dash action for it.
@@ -209,11 +210,18 @@ type Closing struct {
 // CloseIn moves the active ally toward its quarry, 5 feet at a time, for as long as its
 // movement lasts. With dash it takes the Dash action when it can't get there otherwise.
 func (e *Encounter) CloseIn(dash bool) Closing {
+	return e.ComeWithin(reach(e.Active()), dash)
+}
+
+// ComeWithin is CloseIn for an ally that stops as soon as its quarry is within this many
+// feet of it.
+func (e *Encounter) ComeWithin(within int, dash bool) Closing {
 	a := e.Active()
 	foe, feet := e.Quarry(a.ID)
 	if foe == nil {
 		return Closing{}
 	}
+	feet = max(0, feet-(within-reach(a)))
 	went := Closing{Foe: foe}
 	cost, err := e.moveCost()
 	if err != nil {

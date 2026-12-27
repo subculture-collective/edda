@@ -146,6 +146,8 @@ type CharacterSheet struct {
 	Concentration  *Concentration `json:"concentration,omitempty"`
 	RulesVersion   string         `json:"rules_version"`
 	Scope          string         `json:"scope"`
+	// Familiar is the familiar at the character's scene (chain_forms.go).
+	Familiar *SheetFamiliar `json:"familiar,omitempty"`
 	// HeroicInspiration reports the character holds Heroic Inspiration.
 	HeroicInspiration bool               `json:"heroic_inspiration,omitempty"`
 	Abilities         map[string]Ability `json:"abilities"`

@@ -349,6 +349,9 @@ export interface CharacterSheetProjection {
   ranger_swap?: CasterLevelChoice;
   fighter_mastery_options?: string[];
   capabilities: { id: string; label: string; source_id: string; playable: boolean }[];
+  // The familiar at the character's scene: what it does in a fight when told to, and the
+  // attacks that Pact of the Chain lets it make in the character's place.
+  familiar?: { name: string; orders?: { id: string; what: string }[]; strikes?: string[] };
   progression: { current_xp: number; level_xp: number; next_level_xp: number; source_id: string };
 }
 export interface RulesCoverage {

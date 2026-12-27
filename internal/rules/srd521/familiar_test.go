@@ -194,18 +194,13 @@ func TestFamiliarBond(t *testing.T) {
 	}
 }
 
-// A familiar can't attack; it takes other actions as normal, but only the
-// Dodge action is qualified (#1712). It takes damage by its stat block.
+// A familiar can't attack; it takes other actions as normal (#1712), which a Bat's stat
+// block has none of. It takes damage by its stat block.
 func TestFamiliarActionsAndDefenses(t *testing.T) {
-	if err := FamiliarAction("dodge"); err != nil {
-		t.Errorf("dodge: %v", err)
-	}
-	for _, a := range []string{"attack", "multiattack", "hide", "dash", ""} {
-		if FamiliarAction(a) == nil {
-			t.Errorf("%q allowed", a)
-		}
-	}
 	bat := newBat(t)
+	if orders := bat.FamiliarOrders(); len(orders) != 0 {
+		t.Errorf("a Bat's orders: %+v", orders)
+	}
 	if _, err := ResolveSummonAttack(bat, 10, IncomingAttack{}, &zombieDice{values: []int{14}}); err == nil {
 		t.Error("a familiar attacked")
 	}

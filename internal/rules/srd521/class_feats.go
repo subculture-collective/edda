@@ -108,11 +108,14 @@ func (c *ClassFeats) GrantBackgroundFeat(background string) {
 	}
 }
 
-// classRecordGrants are the feats a class record's background and levels give, and those
+// classRecordGrants are the feats a class record's background, lesson and levels give, and those
 // that a Wish put in place of another one.
 func classRecordGrants(b *Build, level int, background string) []FeatGrant {
 	var grants []FeatGrant
 	if grant, ok := backgroundFeatGrant(background); ok {
+		grants = append(grants, grant)
+	}
+	if grant, ok := lessonGrant(b); ok {
 		grants = append(grants, grant)
 	}
 	return slices.Concat(grants, classLevelFeatGrants(b.Class, level), wishedGrants(b))

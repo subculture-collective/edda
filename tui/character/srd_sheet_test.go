@@ -159,3 +159,13 @@ func TestSheetShowsWhatARevivalCosts(t *testing.T) {
 	record.Sheet.RaiseDeadPenalty, record.Sheet.Strain = 3, "Raising the long dead strained you."
 	wantInView(t, record, []string{"Back from the dead: -3 to D20 Tests, one less after each Long Rest", "Raising the long dead strained you."})
 }
+
+// #1535: the terminal names what the character's familiar can be told to do.
+func TestSheetShowsTheFamiliarsOrders(t *testing.T) {
+	record := fixtureRecord(t, "fighter1.json", 1, 12, 0)
+	wantInView(t, record, nil, "Familiar")
+	record.Sheet.Familiar = &srd521.SheetFamiliar{Name: "Twig", Orders: []srd521.FamiliarOrder{{ID: "sting", What: "stings the nearest foe it can get to"}}}
+	wantInView(t, record, []string{"Familiar: Twig", "/fight familiar sting: it stings the nearest foe it can get to"}, "familiar strike")
+	record.Sheet.Familiar.Strikes = []string{"attack"}
+	wantInView(t, record, []string{"/fight familiar strike TARGET-ID: it attacks in place of one of your attacks"})
+}
