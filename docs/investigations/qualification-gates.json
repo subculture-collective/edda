@@ -4082,7 +4082,7 @@
     },
     "1103": {
       "title": "Rogue: expertise",
-      "pr": 2599,
+      "pr": 2586,
       "outputs": [
         "a Rogue doubles the Proficiency Bonus for two proficient skills at level 1 and for two more from level 6 (+4 at PB 2, +6 at PB 3)",
         "the sheet offers the second pair until it is taken; a tool, an unproficient or repeated skill, a pair before level 6 and a third pair are refused"
@@ -4131,7 +4131,7 @@
     },
     "1105": {
       "title": "Rogue: languages",
-      "pr": 2599,
+      "pr": 2586,
       "outputs": [
         "a Rogue knows Thieves' Cant plus one language from the standard or rare table; the sheet and the storyteller read them with the languages of creation",
         "common, Thieves' Cant, a known or unknown language and a second extra one are refused"
@@ -4155,7 +4155,7 @@
     },
     "1106": {
       "title": "Rogue: mastery",
-      "pr": 2599,
+      "pr": 2586,
       "outputs": [
         "a level 1 Rogue masters exactly two different proficient weapon kinds, which the sheet names, and the Weapons table gives each its property",
         "a finished Long Rest lets the Rogue replace one kind"
@@ -4362,7 +4362,7 @@
     },
     "1116": {
       "title": "Rogue: evasion",
-      "pr": 2599,
+      "pr": 2586,
       "outputs": [
         "from level 7, a Dexterity save for half deals no damage on a success and half on a failure",
         "a Constitution save or an Incapacitated Rogue gets no Evasion"
@@ -4500,7 +4500,7 @@
     },
     "1123": {
       "title": "Rogue: elusive",
-      "pr": 2599,
+      "pr": 2586,
       "outputs": [
         "from level 18 no attack roll against the Rogue has Advantage unless it is Incapacitated"
       ],
@@ -4561,7 +4561,7 @@
     },
     "1126": {
       "title": "Rogue: fast hands check",
-      "pr": 2599,
+      "pr": 2586,
       "outputs": [
         "with Fast Hands a Thief picks a lock, disarms a trap or picks a pocket in a fight with the Bonus Action: Dexterity (Sleight of Hand) against the storyteller's DC, which defaults to 15 (14 fails, 15 succeeds)",
         "anybody else, and a Thief whose Bonus Action is spent, needs the Utilize action"
@@ -4608,7 +4608,7 @@
     },
     "1128": {
       "title": "Rogue: climber",
-      "pr": 2599,
+      "pr": 2586,
       "outputs": [
         "a Thief has a Climb Speed equal to its current Speed (30 gives 30, 0 gives 0), so 5 feet of climbing cost 5 feet of movement and not 10"
       ],
@@ -4628,7 +4628,7 @@
     },
     "1129": {
       "title": "Rogue: jumper",
-      "pr": 2599,
+      "pr": 2586,
       "outputs": [
         "a Thief uses Dexterity in place of Strength for jumps when it is higher: Dexterity 16 gives a 16-foot Long Jump and a 6-foot High Jump after a run-up, against 10 and 3 with Strength 10",
         "in a fight a Long Jump costs a foot of movement per foot, needs 10 feet walked right before it for the full distance, and risks falling Prone in Difficult Terrain (DC 10 Acrobatics)"
@@ -4752,7 +4752,7 @@
     },
     "1135": {
       "title": "Rogue: scroll detect",
-      "pr": 2599,
+      "pr": 2586,
       "outputs": [
         "Detect Magic cast from a scroll spends the scroll and no slot, and cannot be cast as a Ritual"
       ],
@@ -4771,7 +4771,7 @@
     },
     "1136": {
       "title": "Rogue: reflexes",
-      "pr": 2599,
+      "pr": 2586,
       "outputs": [
         "in round 1 only, a level 17 Thief takes a turn at its Initiative and another at that minus 10, first on a tie; each is a whole turn with its own action, Bonus Action, movement and Sneak Attack"
       ],
@@ -4793,7 +4793,7 @@
     },
     "1137": {
       "title": "Rogue: hide",
-      "pr": 2599,
+      "pr": 2586,
       "outputs": [
         "Hide is a DC 15 Dexterity (Stealth) check, out of sight and Heavily Obscured or behind Three-Quarters or Total Cover; success gives Invisible, and the total is the DC to find you",
         "it ends on an attack roll, a Verbal spell, a Signal Whistle or Countercharm, or when a foe sees you in the open or finds you with the Search action on its turn"
@@ -4822,7 +4822,7 @@
     },
     "1138": {
       "title": "Rogue: object check",
-      "pr": 2599,
+      "pr": 2586,
       "outputs": [
         "a lock, a trap or a pocket in a fight takes a Dexterity (Sleight of Hand) check; a lock and a trap need Thieves' Tools, a pocket a living foe within 5 feet",
         "the storyteller says whether it can be done and the DC, for this fight and this place only; the player never reads the DC"
@@ -4929,7 +4929,7 @@
     },
     "1143": {
       "title": "Rogue: scroll aid",
-      "pr": 2599,
+      "pr": 2586,
       "outputs": [
         "a level 2 Aid scroll needs the Thief’s Intelligence (Arcana) DC 12 and then casts the ordinary Aid effect"
       ],
@@ -5018,7 +5018,7 @@
     },
     "1148": {
       "title": "Rogue: wand dawn",
-      "pr": 2599,
+      "pr": 2586,
       "outputs": [
         "at each dawn the Wand of Magic Detection regains 1d3 charges up to 3, once for each dawn, with the player's next confirmed action; a Long Rest that passes no dawn gives nothing",
         "on a plane without a dawn it regains nothing unless the GM rules a dawn"
