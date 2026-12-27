@@ -115,6 +115,8 @@ func TestIntegrationRemarkableInitiative(t *testing.T) {
 	}
 }
 
+// A Champion's failed Easy Athletics waits for Tactical Mind like any failed
+// check whose outcome the player is told (#738).
 func TestIntegrationChampionEasyAthleticsOpensNoTacticalMind(t *testing.T) {
 	c := chosenChampion(t)
 	req := c.request(game.ActionIntent{Kind: srd521.AbilityCheck, EntryID: game.EasyAthleticsEntry}, uuid.Nil)
@@ -126,5 +128,22 @@ func TestIntegrationChampionEasyAthleticsOpensNoTacticalMind(t *testing.T) {
 	c.must(testPool.QueryRow(t.Context(), `SELECT stats ? 'srd521_tactical_mind' FROM player_characters WHERE id=$1`, c.actor).Scan(&pending))
 	if pending {
 		t.Fatal("Champion received Tactical Mind")
+	}
+}
+
+// A Champion whose class record holds Tactical Mind is asked about it when the
+// check fails, before anything of the check is told (#738).
+func TestIntegrationChampionEasyAthleticsOffersTacticalMind(t *testing.T) {
+	f := fighterProgressionTable(t, 3)
+	held := f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: srd521.AbilityCheck, EntryID: game.EasyAthleticsEntry}), uuid.Nil), 1, 2)
+	has(t, held.Narrative, "Your Strength (Athletics) check failed: total 7 against DC 10.")
+	if strings.Contains(held.Narrative, "Remarkable Athlete") {
+		t.Fatalf("held: %s", held.Narrative)
+	}
+	w := f.waits("Your Strength (Athletics) check failed", "Add 1d10 with Tactical Mind (Second Wind is spent only on a success)", "Accept the failure")
+	result := f.answers(w, []int{1}, 10)
+	has(t, result.Narrative, "Remarkable Athlete", "Tactical Mind on the failed check: 10 (1d10) added", "success")
+	if f.number(`SELECT COALESCE((stats#>>'{srd521,features,second_wind_spent}')::int,0) FROM player_characters WHERE id=$1`, f.actor) != 2 {
+		t.Fatal("the second Second Wind wasn't spent on a success")
 	}
 }

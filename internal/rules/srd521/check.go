@@ -58,6 +58,10 @@ type Check struct {
 	// feature may answer its failure (save_window.go), and SaveAgainst what the
 	// player reads that the save is for.
 	Saver, SaveAgainst string
+	// Tester is the same for an ability check: the ID of the character that
+	// makes it, when the player is told that it failed and a feature may answer
+	// that (held_rolls.go).
+	Tester string
 	// EndsGrapple marks an ability check that ends the Grappled condition.
 	EndsGrapple bool
 	// Tool names a tool the roller uses for this ability check.
@@ -132,9 +136,11 @@ type CheckReceipt struct {
 	// Luck records the 1 a Halfling's Luck rerolled; Dice hold the new face.
 	Luck *LuckReroll `json:"luck,omitempty"`
 	// Answered records what a feature did to this failed saving throw.
-	Answered  *AnsweredSave `json:"answered,omitempty"`
-	Outcome   string        `json:"outcome"`
-	SourceIDs []string      `json:"source_ids"`
+	Answered *AnsweredSave `json:"answered,omitempty"`
+	// RollChoice records the same for this failed ability check.
+	RollChoice *RollChoiceReceipt `json:"roll_choice,omitempty"`
+	Outcome    string             `json:"outcome"`
+	SourceIDs  []string           `json:"source_ids"`
 }
 
 // CheckResolution retains a private outcome for server adjudication. JSON
@@ -431,10 +437,10 @@ func ResolveCheck(sheet *CharacterSheet, check Check, difficulty Difficulty, dic
 	die := receipt.Dice[kept].Value
 	// Reliable Talent (PDF p. 63): a proficient skill check's d20 of 9 or
 	// lower counts as 10.
-	if die < 10 && reliableTalentApplies(sheet, check, modifier) {
-		receipt.ReliableTalent = &ReplacedDie{Rolled: die, Used: 10}
+	if die < reliableTalentLeast && reliableTalentApplies(sheet, check, modifier) {
+		receipt.ReliableTalent = &ReplacedDie{Rolled: die, Used: reliableTalentLeast}
 		receipt.SourceIDs = append(receipt.SourceIDs, reliableTalentSource)
-		die = 10
+		die = reliableTalentLeast
 	}
 	if check.Burst {
 		receipt.Burst = BurstBonus
@@ -479,6 +485,17 @@ func ResolveCheck(sheet *CharacterSheet, check Check, difficulty Difficulty, dic
 		}
 		if receipt.Answered = answered; answered != nil {
 			receipt.SourceIDs = append(receipt.SourceIDs, answered.SourceIDs...)
+		}
+	}
+	if check.Kind == AbilityCheck && !success && check.Tester != "" {
+		did, err := answerCheck(check.Tester, sheet, receipt, difficulty.Value, dice)
+		if err != nil {
+			return nil, err
+		}
+		if did != nil {
+			outcome := receipt.Outcome
+			receipt, success = ApplyRollChoiceToCheck(receipt, did), did.Success
+			receipt.RollChoice, receipt.Outcome = did, outcome
 		}
 	}
 	if difficulty.OutcomeKnown {

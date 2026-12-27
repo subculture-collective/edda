@@ -50,7 +50,9 @@ func confirmTravel(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain
 		if option.CheckSheet != nil {
 			sheet = option.CheckSheet
 		}
-		resolution, err := srd521.ResolveCheck(sheet, *option.Roll, srd521.Difficulty{Value: plan.CheckDC, PlayerKnown: true, OutcomeKnown: true}, dice)
+		roll := *option.Roll
+		roll.Tester = roll.Roller
+		resolution, err := srd521.ResolveCheck(sheet, roll, srd521.Difficulty{Value: plan.CheckDC, PlayerKnown: true, OutcomeKnown: true}, dice)
 		if err != nil {
 			return nil, err
 		}

@@ -579,7 +579,7 @@ func (w *wardSpring) dispels(c wardCreature) (string, error) {
 	if w.receipt != nil {
 		r.After = w.receipt.After
 	}
-	if err := confirmDispelLow(w.ctx, w.tx, w.campaign, target, links, ongoing, w.encounter, sheet, r, w.dice); err != nil {
+	if err := confirmDispelLow(w.ctx, w.tx, w.campaign, target, links, ongoing, w.encounter, "", sheet, r, w.dice); err != nil {
 		return "", err
 	}
 	if w.receipt != nil {

@@ -37,7 +37,7 @@ func resolveFirstAid(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc do
 	if err != nil {
 		return nil, "", ErrActionRefresh
 	}
-	check := srd521.Check{Kind: srd521.AbilityCheck, Ability: "wisdom", Skill: "medicine", Conditions: &conditions, Roller: pc.ID.String()}
+	check := srd521.Check{Kind: srd521.AbilityCheck, Tester: pc.ID.String(), Ability: "wisdom", Skill: "medicine", Conditions: &conditions, Roller: pc.ID.String()}
 	if activeEncounter(encounter) {
 		conditions = encounter.Active().Clone()
 		check.Sees, check.Raging = encounter.Sees, encounter.RageOf(pc.ID) != nil

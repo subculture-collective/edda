@@ -26,7 +26,7 @@ func commitSpellbookCopy(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 		return ErrActionRefresh
 	}
 	check := srd521.CopyCheck()
-	check.Conditions = &conditions
+	check.Conditions, check.Tester = &conditions, pc.ID.String()
 	if check.Guidance, err = game.GuidanceCastID(ctx, tx, campaignID, pc.ID, check.Skill, p.Now); err != nil {
 		return err
 	}

@@ -408,6 +408,8 @@ turn takes it up:
 - To roll it, prepare and confirm a sheet action with the same `kind`,
   `ability` and `skill`. Confirm a saving throw with `target_id` set to the
   character's own ID.
+- A failure that a feature can still change [waits](#a-roll-that-waits) first; `status`
+  stays `waiting` until the player has chosen.
 - `status` then becomes `success` or `failure`, with `total` unless a condition
   failed the check without a roll. Send the next action to continue the story.
 - The DC is never sent.
@@ -433,8 +435,9 @@ to divide, and `choices` for other forms of the action.
 
 ### A roll that waits
 
-When the character fails a saving throw or misses with an attack that one of its
-features can still change, the confirmed action stops there and nothing of it applies.
+When the character fails a saving throw or an ability check, or misses with an attack,
+and one of its features can still change that, the confirmed action stops there and
+nothing of it applies.
 Boon of Fate can stop it at another creature's roll too. The result's narrative
 says so, and the character sheet has `failed_save` until the player chooses:
 
@@ -452,7 +455,7 @@ says so, and the character sheet has `failed_save` until the player chooses:
 }
 ```
 
-- `dc` is there only when the player knows it. For a missed attack `ability` is empty;
+- `dc` is there only when the player knows it. For a missed attack or a failed check `ability` is empty;
   for another creature's roll `total` is 0 too, so show `text` rather than the numbers.
 - Show `text` and the choices before anything else: every other action and every
   story turn is refused until one is confirmed.

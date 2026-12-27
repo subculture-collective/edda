@@ -5291,7 +5291,7 @@
         "internal/rules/srd521/boon_prowess.go:PeerlessAimReason",
         "internal/rules/srd521/roll_window.go:ResolveRollChoice",
         "internal/rules/srd521/held_rolls.go:answerMiss",
-        "internal/engine/save_window.go:saveWindow.AnswerMiss"
+        "internal/engine/save_window.go:saveWindow.AnswerTest"
       ],
       "tests": [
         "internal/combat/peerless_test.go:TestPeerlessSpentReturnsAtThePlayersOwnTurnStart",
@@ -6968,6 +6968,705 @@
         "internal/handlers/channel_divinity_integration_test.go:TestIntegrationHolyNimbusBurnsEnemiesThatStartTheirTurnInTheAura",
         "internal/handlers/features_outside_fight_integration_test.go:TestIntegrationSacredWeaponAndHolyNimbusAroundAFight"
       ]
+    },
+    "489": {
+      "title": "Resolve shared weapon mastery Cleave with one attack receipt",
+      "pr": 2314,
+      "outputs": [
+        "Cleave: once a turn after a melee hit, one more attack with the same weapon on a second creature within 5 feet of the first and in reach, without a positive ability modifier on damage"
+      ],
+      "code": [
+        "internal/engine/cleave.go:applyCleave",
+        "internal/rules/srd521/weapon_mastery.go:ResolveCleaveAttack"
+      ],
+      "tests": [
+        "internal/rules/srd521/weapon_mastery_test.go:TestCleaveAttackLeavesOutThePositiveModifier"
+      ],
+      "integration": [
+        "internal/handlers/multi_creature_integration_test.go:TestIntegrationMultiCreatureEncounterAndCleave"
+      ]
+    },
+    "490": {
+      "title": "Resolve shared weapon mastery Graze with one attack receipt",
+      "pr": 2310,
+      "outputs": [
+        "Graze: a miss deals the attack's ability modifier in the weapon's damage type, only if the player takes it"
+      ],
+      "code": [
+        "internal/rules/srd521/weapon_mastery.go:GrazeDamage"
+      ],
+      "tests": [
+        "internal/rules/srd521/weapon_attack_test.go:TestMasteryHelpers"
+      ],
+      "integration": [
+        "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasteryGraze"
+      ]
+    },
+    "491": {
+      "title": "Resolve shared weapon mastery Nick with one attack receipt",
+      "pr": 2319,
+      "outputs": [
+        "Nick: the Light extra attack is part of the Attack action instead of the Bonus Action, once a turn, with a different Light weapon"
+      ],
+      "code": [
+        "internal/game/unarmed.go:applyUnarmed",
+        "internal/combat/encounter.go:Encounter.Spend"
+      ],
+      "tests": [
+        "internal/combat/turn_effects_test.go:TestLightExtraAttackSpend"
+      ],
+      "integration": [
+        "internal/handlers/turn_effects_integration_test.go:TestIntegrationLightExtraAttackAndNick"
+      ]
+    },
+    "492": {
+      "title": "Resolve shared weapon mastery Push with one attack receipt",
+      "pr": 2310,
+      "outputs": [
+        "Push: a hit may push a Large or smaller creature up to 10 feet straight away, stopping at a blocked path, with no save"
+      ],
+      "code": [
+        "internal/combat/weapon_mastery.go:Encounter.MasteryPush",
+        "internal/rules/srd521/weapon_mastery.go:PushSizeAllows"
+      ],
+      "tests": [
+        "internal/combat/weapon_mastery_test.go:TestMasteryPushStopsAtABlockedPath",
+        "internal/rules/srd521/weapon_attack_test.go:TestMasteryHelpers"
+      ],
+      "integration": [
+        "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex"
+      ]
+    },
+    "493": {
+      "title": "Resolve shared weapon mastery Sap with one attack receipt",
+      "pr": 2277,
+      "outputs": [
+        "Sap: a hit gives the target Disadvantage on its next attack before the attacker's next turn, consumed once"
+      ],
+      "code": [
+        "internal/rules/srd521/weapon_mastery.go:ApplySap"
+      ],
+      "tests": [
+        "internal/combat/turn_actions_test.go:TestSapIsConsumedOnceAndExpiresAtThePlayersTurn",
+        "internal/rules/srd521/weapon_mastery_test.go:TestApplySapOnlyOnAnEncounterHit"
+      ],
+      "integration": [
+        "internal/handlers/encounter_integration_test.go:TestIntegrationSapAndDodge"
+      ]
+    },
+    "494": {
+      "title": "Resolve shared weapon mastery Slow with one attack receipt",
+      "pr": 2310,
+      "outputs": [
+        "Slow: a damaging hit takes 10 feet of Speed until the attacker's next turn, never more than 10"
+      ],
+      "code": [
+        "internal/engine/weapon_attack.go:applyMastery"
+      ],
+      "tests": [
+        "internal/combat/weapon_mastery_test.go:TestSlowTakesTenFeetOnceUntilThePlayersNextTurn"
+      ],
+      "integration": [
+        "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex"
+      ]
+    },
+    "495": {
+      "title": "Resolve shared weapon mastery Topple with one attack receipt",
+      "pr": 2310,
+      "outputs": [
+        "Topple: a hit may force a Constitution save against DC 8 plus the attack's ability modifier plus Proficiency Bonus; a failure knocks the target Prone"
+      ],
+      "code": [
+        "internal/rules/srd521/weapon_mastery.go:ToppleDC",
+        "internal/engine/weapon_attack.go:applyMastery"
+      ],
+      "tests": [
+        "internal/rules/srd521/weapon_attack_test.go:TestMasteryHelpers"
+      ],
+      "integration": [
+        "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex"
+      ]
+    },
+    "496": {
+      "title": "Resolve shared weapon mastery Vex with one attack receipt",
+      "pr": 2310,
+      "outputs": [
+        "Vex: a damaging hit gives Advantage on the next attack against that creature before the end of the attacker's next turn, consumed once"
+      ],
+      "code": [
+        "internal/engine/weapon_attack.go:applyMastery"
+      ],
+      "tests": [
+        "internal/combat/weapon_mastery_test.go:TestVexGivesOneAdvantageUntilTheEndOfThePlayersNextTurn"
+      ],
+      "integration": [
+        "internal/handlers/weapon_attack_integration_test.go:TestIntegrationWeaponMasterySlowPushToppleVex"
+      ]
+    },
+    "338": {
+      "title": "Confirm one extra Fighter turn action from Action Surge",
+      "pr": 374,
+      "outputs": [
+        "the level 2 Human Soldier Fighter gets one extra Action per use that Magic cannot fund, keeping Bonus Action, Reaction and movement",
+        "a second use is refused until a Short or Long Rest restores it"
+      ],
+      "code": [
+        "internal/rules/srd521/action_surge.go:UseActionSurge",
+        "internal/rules/srd521/action_surge.go:SupportsActionSurge",
+        "internal/rules/srd521/action_surge.go:RestActionSurge"
+      ],
+      "tests": [
+        "internal/rules/srd521/action_surge_test.go:TestActionSurgeScopeAndRecovery",
+        "internal/combat/action_surge_test.go:TestActionSurgeBudget"
+      ],
+      "integration": [
+        "internal/handlers/action_surge_integration_test.go:TestIntegrationActionSurge"
+      ],
+      "clients": [
+        "frontend/tests/browser/action-surge.spec.ts",
+        "tui/action_surge_test.go"
+      ]
+    },
+    "339": {
+      "title": "Confirm Tactical Mind for one failed Fighter ability check",
+      "pr": 379,
+      "outputs": [
+        "after a failed Easy Strength (Athletics) DC 10 check, the level 2 Human Soldier Fighter may add 1d10 to the original total without rerolling",
+        "Second Wind is spent only if the new total succeeds; the difficulty is not put on the receipt"
+      ],
+      "code": [
+        "internal/rules/srd521/tactical_mind.go:ResolveTacticalMind",
+        "internal/game/tactical_mind.go:OpenTacticalMindWindow"
+      ],
+      "tests": [
+        "internal/rules/srd521/tactical_mind_test.go:TestTacticalMindSourceRule"
+      ],
+      "integration": [
+        "internal/handlers/tactical_mind_integration_test.go:TestIntegrationTacticalMind"
+      ],
+      "clients": [
+        "frontend/tests/browser/tactical-mind.spec.ts",
+        "tui/tactical_mind_test.go"
+      ]
+    },
+    "729": {
+      "title": "Fighter first-class traits and proficiency eligibility",
+      "pr": 2439,
+      "outputs": [
+        "the Fighter has a d10, Strength and Constitution saves, Simple and Martial weapons, all armor and shields",
+        "exactly two distinct skills come from the nine-skill list, none repeating the background or species"
+      ],
+      "code": [
+        "internal/rules/srd521/class_proficiencies.go:PreviewClassOrigin"
+      ],
+      "tests": [
+        "internal/rules/srd521/class_proficiencies_test.go:TestClassOriginTraitsAndProvenance",
+        "internal/rules/srd521/class_proficiencies_test.go:TestClassOriginRejectsInvalidChoices"
+      ],
+      "integration": [
+        "internal/handlers/barbarian_admission_integration_test.go:TestIntegrationFighterLevelOneAdmission"
+      ],
+      "clients": [
+        "frontend/tests/browser/martial-creation.spec.ts"
+      ]
+    },
+    "730": {
+      "title": "Fighter A/B/C starting equipment grants",
+      "pr": 2439,
+      "outputs": [
+        "exactly one package: A (Chain Mail, Greatsword, Flail, 8 Javelins, pack, 4 GP), B (Studded Leather, Scimitar, Shortsword, Longbow, 20 Arrows, Quiver, pack, 11 GP) or C (155 GP)",
+        "items and coins are added once and nothing is equipped"
+      ],
+      "code": [
+        "internal/rules/srd521/starting_equipment.go:StartingEquipmentFor"
+      ],
+      "tests": [
+        "internal/rules/srd521/creation_choices_test.go:TestStartingEquipmentMatchesCatalogue"
+      ],
+      "integration": [
+        "internal/handlers/barbarian_admission_integration_test.go:TestIntegrationFighterLevelOneAdmission"
+      ],
+      "clients": [
+        "frontend/tests/browser/creation-choices.spec.ts",
+        "tui/creation_choice_test.go"
+      ]
+    },
+    "731": {
+      "title": "Fighter D10/fixed6 advancement adapter",
+      "pr": 2439,
+      "outputs": [
+        "each Fighter level adds one d10 Hit Die and 6 or a d10 roll plus Constitution, at least 1",
+        "current HP and spent uses do not change"
+      ],
+      "code": [
+        "internal/rules/srd521/advancement.go:Advance"
+      ],
+      "tests": [
+        "internal/rules/srd521/fighter_progression_test.go:TestFighterProgressionSourceRows",
+        "internal/rules/srd521/advancement_test.go:TestFighterAdvancement"
+      ],
+      "integration": [
+        "internal/handlers/fighter_progression_integration_test.go:TestIntegrationFighterProgressionRows",
+        "internal/handlers/advancement_integration_test.go:TestIntegrationClassFixtureAdvancement"
+      ],
+      "clients": [
+        "frontend/tests/browser/advancement.spec.ts"
+      ]
+    },
+    "732": {
+      "title": "Later-class Fighter1 admission",
+      "pr": 2298,
+      "outputs": [
+        "entry needs 13 in every current class primary and Strength or Dexterity 13",
+        "it grants a d10, Martial weapons, Light and Medium armor, Shields and level 1 features, never Heavy armor, saves, skills or equipment"
+      ],
+      "code": [
+        "internal/rules/srd521/multiclass.go:validateMulticlass",
+        "internal/rules/srd521/multiclass.go:MulticlassEligible"
+      ],
+      "tests": [
+        "internal/rules/srd521/fighter_progression_test.go:TestFighterLaterClassEntryChoices",
+        "internal/rules/srd521/multiclass_test.go:TestMulticlassEntry",
+        "internal/rules/srd521/fighter_progression_test.go:TestFighterEntryActivatesOnlySelectedWeaponBenefits"
+      ],
+      "integration": [
+        "internal/handlers/advancement_integration_test.go:TestIntegrationMulticlassEntry"
+      ]
+    },
+    "733": {
+      "title": "Fighter Fighting Style selection and level replacement",
+      "pr": 2439,
+      "outputs": [
+        "the Fighter holds one of Archery, Defense, Great Weapon Fighting or Two-Weapon Fighting",
+        "each Fighter level gained may keep or replace it"
+      ],
+      "code": [
+        "internal/rules/srd521/fighter_styles.go:ValidateFighterStyleAdvance",
+        "internal/rules/srd521/fighter_styles.go:ApplyFighterStyleAdvance"
+      ],
+      "tests": [
+        "internal/rules/srd521/fighter_styles_test.go:TestFighterStyleAdvanceReplacesOrAddsAtTheCorrectLevel",
+        "internal/rules/srd521/fighter_styles_test.go:TestFighterChoicesRequireExactSavedStyles"
+      ],
+      "integration": [
+        "internal/handlers/fighter_progression_integration_test.go:TestIntegrationFighterStyleDecisions"
+      ],
+      "clients": [
+        "frontend/tests/browser/advancement.spec.ts"
+      ]
+    },
+    "734": {
+      "title": "Fighter Weapon Mastery choices and Long Rest replacement",
+      "pr": 2426,
+      "outputs": [
+        "a Fighter masters 3 weapon kinds, 4 from level 4, 5 from 10 and 6 from 16; only those kinds use their property",
+        "a completed Long Rest replaces exactly one; Short or stopped rests cannot"
+      ],
+      "code": [
+        "internal/rules/srd521/fighter_mastery.go:SelectMastery",
+        "internal/rules/srd521/fighter_mastery.go:fighterMasteryCount"
+      ],
+      "tests": [
+        "internal/rules/srd521/fighter_mastery_test.go:TestExactFighterMasteryClassLevelsAndConsumption"
+      ],
+      "integration": [
+        "internal/handlers/fighter_mastery_integration_test.go:TestIntegrationFighterMasteryTierChoices",
+        "internal/handlers/fighter_mastery_integration_test.go:TestIntegrationFighterMasteryCompletedRestAndAttack"
+      ],
+      "clients": [
+        "frontend/tests/browser/fighter-mastery.spec.ts"
+      ]
+    },
+    "736": {
+      "title": "Implement confirmed Fighter Second Wind activation beyond resource projection",
+      "pr": 2288,
+      "outputs": [
+        "Second Wind is a Bonus Action healing 1d10 plus Fighter level, capped at maximum HP, with 2, 3 (level 4) or 4 (level 10) uses",
+        "a Short Rest recovers one use, a Long Rest all; Incapacitated or no use left refuses"
+      ],
+      "code": [
+        "internal/rules/srd521/second_wind.go:UseSecondWind",
+        "internal/rules/srd521/second_wind.go:SecondWindReason",
+        "internal/rules/srd521/class_resources.go:SecondWindUses"
+      ],
+      "tests": [
+        "internal/rules/srd521/fighter_features_test.go:TestSecondWindHealsAndSpendsOneUse",
+        "internal/rules/srd521/fighter_features_test.go:TestSecondWindNegatives",
+        "internal/rules/srd521/class_resources_test.go:TestFighterRestRecovery"
+      ],
+      "integration": [
+        "internal/handlers/fighter_features_integration_test.go:TestIntegrationSecondWind",
+        "internal/handlers/class_resources_integration_test.go:TestIntegrationFighterRestsRecoverItsUses"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "737": {
+      "title": "Extend Action Surge beyond closed #338 fixture",
+      "pr": 2288,
+      "outputs": [
+        "Action Surge has 1 use at levels 2-16 and 2 from 17, once a turn, and its extra Action excludes Magic",
+        "a Short or Long Rest restores it"
+      ],
+      "code": [
+        "internal/rules/srd521/action_surge.go:UseFixtureActionSurge",
+        "internal/rules/srd521/class_resources.go:ActionSurgeCapacity"
+      ],
+      "tests": [
+        "internal/rules/srd521/fighter_features_test.go:TestFixtureActionSurgeUses",
+        "internal/rules/srd521/class_resources_test.go:TestFighterRestRecovery"
+      ],
+      "integration": [
+        "internal/handlers/fighter_features_integration_test.go:TestIntegrationFighterActionSurge",
+        "internal/handlers/fighter_features_integration_test.go:TestIntegrationActionSurgeBelowLevelTwo"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "738": {
+      "title": "Extend Tactical Mind beyond closed #339 fixture",
+      "pr": 2590,
+      "outputs": [
+        "a Fighter of level 2 or higher adds 1d10 to any failed ability check whose outcome the player is told, in a fight or outside one, without rerolling",
+        "Second Wind is spent only if the check then succeeds; accepting the failure spends nothing",
+        "an action whose check waits applies nothing until the player chooses"
+      ],
+      "code": [
+        "internal/rules/srd521/roll_window.go:RollOptions",
+        "internal/rules/srd521/roll_window.go:ResolveRollChoice",
+        "internal/rules/srd521/held_rolls.go:answerCheck",
+        "internal/engine/save_window.go:saveWindow.AnswerTest"
+      ],
+      "tests": [
+        "internal/rules/srd521/roll_window_test.go:TestTacticalMindAndAccept",
+        "internal/rules/srd521/failed_check_test.go:TestAFailedAbilityCheckIsAnswered",
+        "internal/rules/srd521/failed_check_test.go:TestAnAbilityCheckAsksOnlyItsTester",
+        "internal/rules/srd521/failed_check_test.go:TestDarkOnesOwnLuckActsOnAFailedCheck"
+      ],
+      "integration": [
+        "internal/handlers/roll_window_integration_test.go:TestIntegrationRollWindowTacticalMindOnAFailedHide",
+        "internal/handlers/failed_check_integration_test.go:TestIntegrationStoryCheckWaitsForAFeature",
+        "internal/handlers/remarkable_athlete_integration_test.go:TestIntegrationChampionEasyAthleticsOffersTacticalMind"
+      ]
+    },
+    "739": {
+      "title": "Fighter Champion subclass selection and level eligibility",
+      "pr": 2424,
+      "outputs": [
+        "a Fighter chooses Champion at level 3 and gets its features at 3, 7, 10, 15 and 18",
+        "another class, a lower level or an unknown subclass is rejected"
+      ],
+      "code": [
+        "internal/rules/srd521/creation_choices.go:ResolveCreationChoice",
+        "internal/rules/srd521/creation_choices.go:projectSubclassFeatures"
+      ],
+      "tests": [
+        "internal/rules/srd521/creation_choices_test.go:TestChampionFixtureSourceBoundaries",
+        "internal/rules/srd521/creation_choices_test.go:TestSubclassFeaturesMatchCatalogueLevels"
+      ],
+      "integration": [
+        "internal/handlers/creation_choice_integration_test.go:TestIntegrationSubclassChoice",
+        "internal/handlers/creation_choice_integration_test.go:TestIntegrationChampionCompetingChoice"
+      ],
+      "clients": [
+        "tui/creation_choice_test.go"
+      ]
+    },
+    "740": {
+      "title": "Fighter repeated improvement and complete feat eligibility",
+      "pr": 2354,
+      "outputs": [
+        "Fighter levels 4, 6, 8, 12, 14 and 16 each grant an Ability Score Improvement (max 20) or another qualified feat",
+        "unqualified and non-repeatable duplicate feats are refused"
+      ],
+      "code": [
+        "internal/rules/srd521/feats.go:classLevelFeatGrants"
+      ],
+      "tests": [
+        "internal/rules/srd521/feats_test.go:TestClassFeatGrantsAndEpicBoons",
+        "internal/rules/srd521/feats_test.go:TestFeatGrantsFollowClassLevels"
+      ],
+      "integration": [
+        "internal/handlers/feat_fate_integration_test.go:TestIntegrationClassFeatGrantsAndEpicBoon"
+      ],
+      "clients": [
+        "frontend/tests/browser/feat-selection.spec.ts"
+      ]
+    },
+    "741": {
+      "title": "Fighter Attack-action counts and multiclass nonstacking",
+      "pr": 2288,
+      "outputs": [
+        "the Attack action makes 2 attacks from Fighter level 5, 3 from 11 and 4 from 20; sources do not stack",
+        "Action Surge's extra Action makes a new set of attacks"
+      ],
+      "code": [
+        "internal/rules/srd521/monk.go:CharacterSheet.AttacksPerAction",
+        "internal/rules/srd521/monk.go:FighterAttacks"
+      ],
+      "tests": [
+        "internal/rules/srd521/fighter_features_test.go:TestFighterAttackCounts"
+      ],
+      "integration": [
+        "internal/handlers/fighter_features_integration_test.go:TestIntegrationFighterAttackActionCounts",
+        "internal/handlers/fighter_features_integration_test.go:TestIntegrationFighterActionSurge"
+      ]
+    },
+    "742": {
+      "title": "Fighter Tactical Shift optional movement",
+      "pr": 2291,
+      "outputs": [
+        "from level 5, Second Wind may also move the Fighter up to half Speed without Opportunity Attacks or spending movement",
+        "a blocked or over-length move refuses the whole Second Wind; no entry declines it"
+      ],
+      "code": [
+        "internal/rules/srd521/second_wind.go:ParseTacticalShiftEntry",
+        "internal/game/second_wind.go:prepareSecondWind"
+      ],
+      "tests": [
+        "internal/rules/srd521/barbarian_wave4_test.go:TestTacticalShiftEntries",
+        "internal/combat/barbarian_wave4_test.go:TestForcefulPushAndFreeMoves"
+      ],
+      "integration": [
+        "internal/handlers/barbarian_fighter_wave4_integration_test.go:TestIntegrationTacticalShift"
+      ]
+    },
+    "743": {
+      "title": "Fighter Indomitable failed-save reroll and recovery",
+      "pr": 2288,
+      "outputs": [
+        "after a known failed save, Indomitable rerolls with the Fighter level added and the new roll stands",
+        "uses are 1 at level 9, 2 at 13 and 3 at 17, recovered only by a Long Rest"
+      ],
+      "code": [
+        "internal/rules/srd521/failed_save.go:ResolveFailedSave",
+        "internal/rules/srd521/indomitable.go:IndomitableReason"
+      ],
+      "tests": [
+        "internal/rules/srd521/fighter_features_test.go:TestIndomitableRerollsAKnownFailureAndKeepsTheNewRoll",
+        "internal/rules/srd521/fighter_features_test.go:TestIndomitableIsNotOfferedUnlessAKnownFailureWasRolled",
+        "internal/rules/srd521/fighter_features_test.go:TestIndomitableNegatives"
+      ],
+      "integration": [
+        "internal/handlers/fighter_features_integration_test.go:TestIntegrationIndomitableRerollsAKnownFailedSave",
+        "internal/handlers/fighter_features_integration_test.go:TestIntegrationIndomitableNeedsAKnownDCAndASavingThrow"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx",
+        "tui/save_damage_test.go"
+      ]
+    },
+    "744": {
+      "title": "Fighter Tactical Master per-attack mastery substitution",
+      "pr": 2426,
+      "outputs": [
+        "from level 9, one attack with a mastered weapon may use Push, Sap or Slow instead of the weapon's property",
+        "the mastery selection does not change"
+      ],
+      "code": [
+        "internal/rules/srd521/tactical_master.go:CanTacticalMaster"
+      ],
+      "tests": [
+        "internal/rules/srd521/tactical_master_test.go:TestTacticalMasterPinnedPropertyOptions"
+      ],
+      "integration": [
+        "internal/handlers/tactical_master_integration_test.go:TestIntegrationTacticalMasterEffectiveProperties",
+        "internal/handlers/tactical_master_integration_test.go:TestIntegrationTacticalMasterRejectsAndKeepsDeferredOption"
+      ],
+      "clients": [
+        "frontend/tests/browser/tactical-master.spec.ts"
+      ]
+    },
+    "745": {
+      "title": "Fighter Studied Attacks same-creature window",
+      "pr": 2302,
+      "outputs": [
+        "from level 13, a miss gives Advantage on the next attack against that creature before the end of the Fighter's next turn",
+        "it does not stack and the next such roll spends it"
+      ],
+      "code": [
+        "internal/rules/srd521/studied_attacks.go:StudiedAttacksOpens",
+        "internal/combat/studied_attacks.go:Encounter.TakeStudied"
+      ],
+      "tests": [
+        "internal/rules/srd521/studied_attacks_test.go:TestStudiedAttacksOpensOnlyOnAMissFromFighter13",
+        "internal/combat/studied_attacks_test.go:TestStudiedAttacksExpireAtTheEndOfTheNextTurn"
+      ],
+      "integration": [
+        "internal/handlers/ready_features_integration_test.go:TestIntegrationStudiedAttacks"
+      ]
+    },
+    "746": {
+      "title": "Fighter level19 Epic Boon or qualified alternative",
+      "pr": 2497,
+      "outputs": [
+        "Fighter level 19 grants an Epic Boon or another qualified feat; a Boon raises the score cap to 30",
+        "Boon of Spell Recall is not offered without Spellcasting"
+      ],
+      "code": [
+        "internal/rules/srd521/feats.go:classLevelFeatGrants"
+      ],
+      "tests": [
+        "internal/rules/srd521/feats_test.go:TestClassFeatGrantsAndEpicBoons",
+        "internal/rules/srd521/feats_test.go:TestEpicBoonAndGrapplerIncreases"
+      ],
+      "integration": [
+        "internal/handlers/feat_fate_integration_test.go:TestIntegrationClassFeatGrantsAndEpicBoon",
+        "internal/handlers/feat_fate_integration_test.go:TestIntegrationBoonOfFateOnAClassRecord"
+      ],
+      "clients": [
+        "frontend/tests/browser/feat-selection.spec.ts"
+      ]
+    },
+    "747": {
+      "title": "Champion Improved/Superior Critical weapon and Unarmed thresholds",
+      "pr": 2424,
+      "outputs": [
+        "a Champion crits on 19-20 from level 3 and 18-20 from 15, with weapons and Unarmed Strikes, not spells"
+      ],
+      "code": [
+        "internal/rules/srd521/champion_critical.go:ChampionCriticalMinimum"
+      ],
+      "tests": [
+        "internal/rules/srd521/champion_critical_test.go:TestChampionCriticalTypedBoundaries"
+      ],
+      "integration": [
+        "internal/handlers/champion_critical_integration_test.go:TestIntegrationChampionCriticalPhysicalAttacks",
+        "internal/handlers/champion_critical_integration_test.go:TestIntegrationChampionHeroicRerollUsesSuperiorCritical"
+      ],
+      "clients": [
+        "frontend/tests/browser/champion-critical.spec.ts"
+      ]
+    },
+    "748": {
+      "title": "Champion Remarkable Athlete initiative and Athletics advantage",
+      "pr": 2424,
+      "outputs": [
+        "a Champion has Advantage on Initiative and Strength (Athletics) checks only; Disadvantage cancels it"
+      ],
+      "code": [
+        "internal/rules/srd521/remarkable_athlete.go:RemarkableAthletics",
+        "internal/rules/srd521/remarkable_athlete.go:HasRemarkableAthlete"
+      ],
+      "tests": [
+        "internal/rules/srd521/fighter_progression_test.go:TestFighterProgressionSourceRows"
+      ],
+      "integration": [
+        "internal/handlers/remarkable_athlete_integration_test.go:TestIntegrationRemarkableAthletics",
+        "internal/handlers/remarkable_athlete_integration_test.go:TestIntegrationRemarkableInitiative"
+      ],
+      "clients": [
+        "frontend/tests/browser/champion-initiative.spec.ts",
+        "tui/tactical_mind_test.go"
+      ]
+    },
+    "749": {
+      "title": "Champion immediate critical movement",
+      "pr": 2439,
+      "outputs": [
+        "after a Critical Hit a Champion may at once move up to half Speed without Opportunity Attacks or spending movement, or decline",
+        "another action closes the chance"
+      ],
+      "code": [
+        "internal/engine/champion_movement.go:offerChampionMove",
+        "internal/combat/champion_movement.go:Encounter.ConsumeChampionCriticalMove"
+      ],
+      "tests": [
+        "internal/combat/champion_movement_test.go:TestChampionCriticalMovementIsImmediateAndFree",
+        "internal/engine/champion_movement_test.go:TestChampionMovementUsesScoredCriticalIncludingSpells"
+      ],
+      "integration": [
+        "internal/handlers/champion_critical_integration_test.go:TestIntegrationChampionCriticalMovementIsBoundAndFree",
+        "internal/handlers/champion_critical_integration_test.go:TestIntegrationChampionOpportunityCriticalMovementResumesWithdrawal"
+      ],
+      "clients": [
+        "frontend/tests/browser/champion-critical.spec.ts"
+      ]
+    },
+    "750": {
+      "title": "Champion additional distinct Fighting Style",
+      "pr": 2439,
+      "outputs": [
+        "a Champion of level 7 chooses one more, distinct Fighting Style and keeps the first"
+      ],
+      "code": [
+        "internal/rules/srd521/fighter_styles.go:ValidateFighterStyleAdvance",
+        "internal/rules/srd521/fighter_styles.go:FighterStyles"
+      ],
+      "tests": [
+        "internal/rules/srd521/fighter_styles_test.go:TestFighterStyleAdvanceReplacesOrAddsAtTheCorrectLevel",
+        "internal/rules/srd521/fighter_styles_test.go:TestFighterChoicesRequireExactSavedStyles"
+      ],
+      "integration": [
+        "internal/handlers/fighter_progression_integration_test.go:TestIntegrationFighterStyleDecisions"
+      ],
+      "clients": [
+        "frontend/tests/browser/advancement.spec.ts"
+      ]
+    },
+    "751": {
+      "title": "Champion Heroic Warrior own combat turn inspiration",
+      "pr": 2425,
+      "outputs": [
+        "from level 10, a Champion without Heroic Inspiration may gain it at the start of their own combat turn, once per opening",
+        "declining, another action or already holding it gives nothing"
+      ],
+      "code": [
+        "internal/rules/srd521/heroic_warrior.go:ResolveHeroicWarrior",
+        "internal/engine/heroic_rally.go:heroicRallyOnTurnStart"
+      ],
+      "tests": [
+        "internal/rules/srd521/fighter_progression_test.go:TestFighterProgressionSourceRows"
+      ],
+      "integration": [
+        "internal/handlers/heroic_warrior_integration_test.go:TestIntegrationHeroicWarriorGainAndExistingPool",
+        "internal/handlers/heroic_warrior_integration_test.go:TestIntegrationHeroicWarriorDeclineAndExpiry"
+      ],
+      "clients": [
+        "frontend/tests/browser/heroic-warrior.spec.ts"
+      ]
+    },
+    "752": {
+      "title": "Champion Survivor Defy Death",
+      "pr": 2426,
+      "outputs": [
+        "from level 18, a Champion rolls Death Saves with Advantage and a kept natural 18-20 regains 1 HP"
+      ],
+      "code": [
+        "internal/rules/srd521/death_saves.go:resolveDeathSave",
+        "internal/rules/srd521/defy_death.go:HasDefyDeath"
+      ],
+      "tests": [
+        "internal/rules/srd521/defy_death_test.go:TestDefyDeathKeptNaturalFaceAndCancellation"
+      ],
+      "integration": [
+        "internal/handlers/defy_death_integration_test.go:TestIntegrationDefyDeathOwnedSave"
+      ],
+      "clients": [
+        "tui/death_save_test.go"
+      ]
+    },
+    "753": {
+      "title": "Champion Survivor Heroic Rally",
+      "pr": 2425,
+      "outputs": [
+        "from level 18, a Champion who starts their turn Bloodied with at least 1 HP regains 5 plus Constitution, capped at the maximum"
+      ],
+      "code": [
+        "internal/rules/srd521/heroic_rally.go:ResolveHeroicRally"
+      ],
+      "tests": [
+        "internal/rules/srd521/heroic_rally_test.go:TestHeroicRallySourceAndHealing"
+      ],
+      "integration": [
+        "internal/handlers/heroic_rally_integration_test.go:TestIntegrationHeroicRallyFirstTurnBoundaries",
+        "internal/handlers/heroic_rally_integration_test.go:TestIntegrationHeroicRallyNextTurnOnly"
+      ],
+      "clients": [
+        "frontend/tests/browser/heroic-rally.spec.ts"
+      ]
     }
   },
   "shared": [
@@ -7442,6 +8141,34 @@
       "integration": [
         "internal/handlers/paladin_levels_integration_test.go:TestIntegrationPaladinEveryLevelAdvances",
         "internal/handlers/class_levels_integration_test.go:TestIntegrationPaladinReachesEachLevel",
+        "internal/handlers/advancement_integration_test.go:TestIntegrationMulticlassEntry"
+      ],
+      "clients": [
+        "frontend/tests/AdvancementReceipt.test.tsx"
+      ]
+    },
+    {
+      "issues": [754, 755, 756, 757, 758, 759, 760, 761, 762, 763, 764, 765, 766, 767, 768, 769, 770, 771, 772, 773],
+      "title": "Apply Fighter class levels 1 to 20, first class and later class",
+      "pr": 2585,
+      "outputs": [
+        "one adjacent Fighter level at a time, once its XP is reached, with every choice the row owes",
+        "Hit Points from a d10 or the fixed 6, plus Constitution",
+        "Second Wind, Action Surge and Indomitable uses, masteries, Fighting Styles and the Champion of that level",
+        "a later-class Fighter 1 adds only what the multiclass table grants"
+      ],
+      "code": [
+        "internal/rules/srd521/fighter_progression.go:validFighterRow",
+        "internal/rules/srd521/advancement.go:Advance"
+      ],
+      "tests": [
+        "internal/rules/srd521/fighter_progression_test.go:TestFighterProgressionSourceRows",
+        "internal/rules/srd521/fighter_progression_test.go:TestFighterProgressionRefusesIncompleteRows",
+        "internal/rules/srd521/fighter_progression_test.go:TestFighterLaterClassEntryChoices"
+      ],
+      "integration": [
+        "internal/handlers/fighter_progression_integration_test.go:TestIntegrationFighterProgressionRows",
+        "internal/handlers/class_levels_integration_test.go:TestIntegrationFighterReachesEachLevel",
         "internal/handlers/advancement_integration_test.go:TestIntegrationMulticlassEntry"
       ],
       "clients": [
@@ -8592,6 +9319,14 @@
       "inputs": [851, 852, 853, 854, 855, 856, 857, 858, 859, 860, 861, 862, 863, 864, 865, 866, 867, 868, 869, 870, 871, 872, 873, 874, 875, 876, 877, 878, 879, 880, 881, 882, 883, 884, 885, 886, 887, 888, 889, 890, 891, 892, 893, 894, 895, 896, 897, 898, 899, 900, 901, 902, 903, 904],
       "consumers": 54,
       "unblocks": "the gate #845, with #847"
+    },
+    {
+      "issue": 728,
+      "tracker": 2162,
+      "title": "Qualify exact Fighter and Champion playable fixtures after decision #325",
+      "inputs": [58, 338, 339, 384, 385, 386, 387, 388, 389, 390, 391, 392, 393, 394, 395, 396, 397, 398, 399, 400, 401, 427, 428, 429, 430, 487, 488, 489, 490, 491, 492, 493, 494, 495, 496, 729, 730, 731, 732, 733, 734, 736, 737, 738, 739, 740, 741, 742, 743, 744, 745, 746, 747, 748, 749, 750, 751, 752, 753, 754, 755, 756, 757, 758, 759, 760, 761, 762, 763, 764, 765, 766, 767, 768, 769, 770, 771, 772, 773, 774],
+      "consumers": 80,
+      "unblocks": "the Fighter class tracker, whose last open item it is"
     }
   ],
   "skipped": [

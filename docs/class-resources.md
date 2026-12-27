@@ -258,18 +258,17 @@ Sorcerer](wizard-and-sorcerer.md).
 
 ## Not covered
 
-- Spending a held Bardic Inspiration die, which belongs to the recipient's own
-  roll. Giving it, Font of Inspiration, Superior Inspiration and Cutting Words
-  are in [Bardic Inspiration](bardic-inspiration.md).
+- Bardic Inspiration, Font of Inspiration, Superior Inspiration and Cutting Words
+  have [their own page](bardic-inspiration.md). A held die, Peerless Skill and Tactical
+  Mind are choices on a [failed roll](failed-roll-window.md).
 - Wild Shape: Incapacitated from condition instances that bypass the trusted
   condition adapter. Casting, Beast Spells, Elemental Fury, Wild
   Companion and the Circle of the Land are in [Druid
   features](druid-features.md).
-- Peerless Skill. [Countercharm](countercharm.md) has its own page. A Bard's, Cleric's and Druid's casting are in [Bard features](bard-features.md), [Cleric features](cleric-features.md) and [Druid features](druid-features.md).
+- [Countercharm](countercharm.md) has its own page. A Bard's, Cleric's and Druid's casting are in [Bard features](bard-features.md), [Cleric features](cleric-features.md) and [Druid features](druid-features.md).
 - Divine Strike (#570), skipped: it needs a Cleric weapon attack, and no fixture
   can make one.
-- Tactical Mind (#738), the other Fighter features, and Heroic Inspiration for
-  Second Wind's die.
+- Heroic Inspiration for Second Wind's die.
 
 ## Studied Attacks (#745)
 

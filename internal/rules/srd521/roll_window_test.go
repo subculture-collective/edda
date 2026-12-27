@@ -100,22 +100,21 @@ func TestTacticalMindAndAccept(t *testing.T) {
 
 func TestFailedCheckRollNeedsOneKnownD20(t *testing.T) {
 	failed := CheckReceipt{Kind: AbilityCheck, Outcome: "failure", Total: 7, Dice: []CheckDie{{20, 5, true}}}
-	if r, ok := FailedCheckRoll(failed); !ok || r.Die != 5 || !r.Single {
+	if r, ok := FailedCheckRoll(nil, failed); !ok || r.Die != 5 || !r.Single {
 		t.Fatalf("plain: %+v", r)
 	}
 	for name, c := range map[string]CheckReceipt{
-		"success":         {Kind: AbilityCheck, Outcome: "success", Dice: []CheckDie{{20, 5, true}}},
-		"unknown":         {Kind: AbilityCheck, Outcome: "unknown", Dice: []CheckDie{{20, 5, true}}},
-		"saving throw":    {Kind: SavingThrow, Outcome: "failure", Dice: []CheckDie{{20, 5, true}}},
-		"automatic":       {Kind: AbilityCheck, Outcome: "failure", AutomaticFailure: "blinded"},
-		"reliable talent": {Kind: AbilityCheck, Outcome: "failure", Dice: []CheckDie{{20, 5, true}}, ReliableTalent: &ReplacedDie{}},
+		"success":      {Kind: AbilityCheck, Outcome: "success", Dice: []CheckDie{{20, 5, true}}},
+		"unknown":      {Kind: AbilityCheck, Outcome: "unknown", Dice: []CheckDie{{20, 5, true}}},
+		"saving throw": {Kind: SavingThrow, Outcome: "failure", Dice: []CheckDie{{20, 5, true}}},
+		"automatic":    {Kind: AbilityCheck, Outcome: "failure", AutomaticFailure: "blinded"},
 	} {
-		if _, ok := FailedCheckRoll(c); ok {
+		if _, ok := FailedCheckRoll(nil, c); ok {
 			t.Errorf("%s opened", name)
 		}
 	}
 	twoDice := CheckReceipt{Kind: AbilityCheck, Outcome: "failure", Dice: []CheckDie{{20, 5, true}, {20, 3, false}}}
-	if r, ok := FailedCheckRoll(twoDice); !ok || r.Single || r.Die != 5 {
+	if r, ok := FailedCheckRoll(nil, twoDice); !ok || r.Single || r.Die != 5 {
 		t.Fatalf("advantage: %+v", r)
 	}
 }

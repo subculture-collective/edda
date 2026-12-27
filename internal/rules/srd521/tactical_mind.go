@@ -1,6 +1,9 @@
 package srd521
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 // TacticalMind identifies the explicit post-failure choice, not a new check.
 const TacticalMind = "tactical-mind"
@@ -44,4 +47,11 @@ func ResolveTacticalMind(base CheckReceipt, dc, uses int, choice string, dice Di
 		r.SecondWindAfter--
 	}
 	return r, nil
+}
+
+// hasTacticalMind reads the feature from a class record, or from the first
+// Fighter record that a character of level 2 still has.
+func hasTacticalMind(sheet *CharacterSheet) bool {
+	return HasFeature(sheet, FeatureTacticalMind) || sheet != nil && !IsClassFeatureFixture(sheet) && !IsCreationChoiceFixture(sheet) &&
+		slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool { return c.ID == FeatureTacticalMind })
 }

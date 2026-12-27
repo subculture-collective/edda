@@ -61,7 +61,7 @@ func confirmItemActivation(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 		if err != nil {
 			return nil, err
 		}
-		check.Enhanced = enhanced
+		check.Enhanced, check.Tester = enhanced, pc.ID.String()
 		resolution, err := srd521.ResolveCheck(sheet, check, srd521.Difficulty{Value: u.DC, PlayerKnown: true, OutcomeKnown: true}, dice)
 		if err != nil {
 			return nil, err

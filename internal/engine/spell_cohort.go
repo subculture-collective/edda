@@ -527,7 +527,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if first.DispelDepiction != nil {
 			dispelErr = confirmDispelDepiction(ctx, tx, campaignID, pc.ID, first, sheet, r, dice)
 		} else {
-			dispelErr = confirmDispelLow(ctx, tx, campaignID, first, plan.DispelLinks[first.ID], plan.Ongoing[first.ID], encounter, sheet, r, dice)
+			dispelErr = confirmDispelLow(ctx, tx, campaignID, first, plan.DispelLinks[first.ID], plan.Ongoing[first.ID], encounter, pc.ID.String(), sheet, r, dice)
 		}
 		if dispelErr != nil {
 			return nil, dispelErr

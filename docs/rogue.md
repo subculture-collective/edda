@@ -122,8 +122,9 @@ one never clears another source's Poisoned or Unconscious, and their record is a
 any damage. Declining takes the hit and spends no Reaction.
 
 **Stroke of Luck.** The player chooses it after the failure: in the [failed save
-window](failed-save-window.md) for a saving throw, in the [failed roll
-window](failed-roll-window.md) for a missed attack or a failed check in a fight.
+window](failed-save-window.md) for a saving throw or a check, in the [failed roll
+window](failed-roll-window.md) for a missed attack or a failed check on their own turn
+in a fight.
 A save that fails without a roll can't be changed. A 20 is not an automatic success:
 the save succeeds only if 20 plus the modifiers meets the DC. A Short or Long Rest gives the use back.
 

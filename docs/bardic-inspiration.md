@@ -85,9 +85,6 @@ no hearing, language or charm-immunity condition.
 
 ## Not covered
 
-- **Peerless Skill (#525)** is skipped. It needs a window on the Bard's own
-  failed ability check or attack roll with a known outcome; Edda's ordinary
-  checks keep the DC hidden and the player's attack resolves in one step.
 - Cutting Words against an ability check, or against a roll other than a foe's
   hit in the two-actor encounter.
 

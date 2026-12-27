@@ -33,7 +33,11 @@ func resolveSleight(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 	if s == nil || encounter == nil {
 		return nil, "", ErrActionRefresh
 	}
-	rolled, err := srd521.ResolveCheck(sheet, s.Check, srd521.Difficulty{Value: s.DC, OutcomeKnown: true}, dice)
+	check := s.Check
+	if !activeEncounter(encounter) {
+		check.Tester = pc.ID.String()
+	}
+	rolled, err := srd521.ResolveCheck(sheet, check, srd521.Difficulty{Value: s.DC, OutcomeKnown: true}, dice)
 	if err != nil {
 		return nil, "", ErrActionRefresh
 	}

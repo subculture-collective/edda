@@ -99,7 +99,7 @@ func (g *grip) escapes(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, locat
 			}
 		}
 		for n := 1; n <= rounds; n++ {
-			check, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Ability: "strength", Skill: "athletics", Conditions: conditions, Roller: one.ID.String()}, srd521.Difficulty{Value: g.DC, OutcomeKnown: true}, dice)
+			check, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Tester: one.ID.String(), Ability: "strength", Skill: "athletics", Conditions: conditions, Roller: one.ID.String()}, srd521.Difficulty{Value: g.DC, OutcomeKnown: true}, dice)
 			if err != nil {
 				return 0, ErrActionRefresh
 			}

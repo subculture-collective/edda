@@ -48,6 +48,7 @@ var rollAnswers = map[string]string{
 	srd521.RollInspiration: "Add your Bardic Inspiration die",
 	srd521.RollPeerless:    "Add your Bardic Inspiration die with Peerless Skill",
 	srd521.RollTactical:    "Add 1d10 with Tactical Mind",
+	srd521.RollOwnLuck:     "Add 1d10 with Dark One’s Own Luck",
 	srd521.RollFate:        "Add 2d4 with Improve Fate",
 	srd521.RollProwess:     "Hit instead with Peerless Aim",
 	srd521.RollLuck:        "Turn the d20 into a 20 with Stroke of Luck",

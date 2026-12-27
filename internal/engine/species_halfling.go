@@ -23,10 +23,10 @@ func (d *luckDice) AnswerSave(f srd521.FailedSaveFacts) (*srd521.SaveChoice, err
 	return nil, nil
 }
 
-// AnswerMiss implements srd521.SaveWindow the same way.
-func (d *luckDice) AnswerMiss(m srd521.MissedAttack) (*srd521.AttackAnswer, error) {
+// AnswerTest implements srd521.SaveWindow the same way.
+func (d *luckDice) AnswerTest(t srd521.FailedTest) (*srd521.TestAnswer, error) {
 	if w, ok := d.Dice.(srd521.SaveWindow); ok {
-		return w.AnswerMiss(m)
+		return w.AnswerTest(t)
 	}
 	return nil, nil
 }

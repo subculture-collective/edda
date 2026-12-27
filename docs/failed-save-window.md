@@ -1,11 +1,11 @@
-# Failed save window (#743, #511, #812, #1125)
+# Failed save window (#743, #511, #738, #812, #1125, #1499)
 
 SRD 5.2.1 PDF pp. 31-32 and 48; adapted, see [SRD 5.2.1
 conformance](srd-5.2.1-conformance.md).
 
 Some features act on a saving throw the character has just failed. When an
 action of the character makes it fail such a save, the action stops there, the
-player chooses, and the action goes on. [Two more kinds of roll](#other-rolls-that-wait)
+player chooses, and the action goes on. [Three more kinds of roll](#other-rolls-that-wait)
 stop an action in the same way.
 
 ## When it opens
@@ -20,7 +20,9 @@ The window opens on a failed saving throw when all of these hold:
 
 That covers saves against a creature's attack, trait, spell or area, Concentration
 saves, Death Saving Throws, Relentless Rage, Counterspell, ice, travel, deep water,
-Contact Other Plane and the [declared saving throw](declared-saving-throw.md).
+Contact Other Plane, a [save the story asks
+for](srd-5.2.1-story-turns.md#checks-the-story-asks-for) and the [declared saving
+throw](declared-saving-throw.md).
 
 A declared save whose DC the player doesn't know has no outcome the player is told,
 so no window opens for it. A save rolled in a story turn or by the owner's tools (such as the malnutrition
@@ -54,6 +56,16 @@ Action `failed-save-choice` with `entry_id`:
   save, what it is against and the total.
 
 ## Other rolls that wait
+
+**A failed ability check of the character**, when the player is told that it failed: a
+check the story asks for, first aid, reading a scroll, copying a spell, Dispel Magic,
+tools, a lock outside a fight, a swim, a fall into water, a journey, a search of an
+illusion, an escape from a zone. The choices are those of the [failed roll
+window](failed-roll-window.md#choices) with what they spend there: `bardic-inspiration`,
+`peerless-skill`, `tactical-mind`, `dark-ones-own-luck`, `boon-of-fate`,
+`stroke-of-luck`, `heroic-inspiration` and `accept`. A sheet roll that nobody asked for
+has no outcome, so it doesn't wait. The player reads the DC only where the rules show
+it, so never for a check the story asks for.
 
 **A missed attack roll of the character** that the [failed roll
 window](failed-roll-window.md) doesn't reach: an Unarmed Strike, a spell attack, an
@@ -91,8 +103,8 @@ Confirming the action rolls its dice until the roll that waits. Then the whole
 transaction is undone, and `stats.srd521_held_save` keeps the request, every die it
 rolled and the answers so far. Nothing of the action has happened: no spell slot,
 movement or damage. Clients get `failed_save` on the sheet (`ability`, `total`, `dc`
-if known, `text` and `choices`) and never the dice or the request. For another
-creature's roll `ability` is empty and `total` is 0.
+if known, `text` and `choices`) and never the dice or the request. `ability` is empty
+for a check, an attack and another creature's roll, whose `total` is also 0.
 
 Until the player chooses, every other action and every story turn is refused with
 the reason that a roll waits. A reload shows the choice again.
@@ -102,7 +114,7 @@ same rolls, the answer applies to the roll, and new dice follow. The use or die,
 action and the closed window are saved in one transaction, and a retry with the same
 action ID returns the saved receipt. The receipt lists what the features did to
 saves and other creatures' rolls under `answered_saves`; an attack's own receipt has
-`answered`. The narrative says it.
+`answered` and a check's `roll_choice`. The narrative says it.
 
 If the held action can no longer be done, for example because the owner ended the
 fight, it is dropped: nothing of it happens and nothing is spent.
@@ -125,6 +137,9 @@ recording the change.
 
 - The character's own failed Hide and Escape checks and its missed weapon attack on
   its own turn have the [failed roll window](failed-roll-window.md).
+- The checks to influence an animal under Speak with Animals and to spot a message in
+  Druidic, a Dispel Magic that a glyph casts, and a Charisma check under Glibness, whose
+  15 is a choice of its own.
 - Improve Fate on Initiative, on a roll outside a fight, and on what a creature rolls
   long after the action (a glyph's save, a repeated save days later).
 - [Countercharm](countercharm.md) is a Reaction that comes after the failure stands.
@@ -134,8 +149,10 @@ recording the change.
 ## Verification
 
 - `internal/rules/srd521/save_window_test.go`, `failed_save_test.go`,
-  `held_rolls_test.go`.
+  `held_rolls_test.go`,
+  `failed_check_test.go`.
 - `internal/handlers/held_save_integration_test.go`, `held_rolls_integration_test.go`,
+  `failed_check_integration_test.go`,
   `monk_focus_features_integration_test.go`, `rogue_integration_test.go`,
   `rings_integration_test.go` (PostgreSQL).
 - `frontend/tests/FailedSaveChoice.test.tsx`, `tui/save_damage_test.go`.

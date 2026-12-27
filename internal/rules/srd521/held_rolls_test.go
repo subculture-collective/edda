@@ -16,20 +16,20 @@ func TestAMissedAttackIsAnswered(t *testing.T) {
 	damage := 1 + fate.Abilities["strength"].Modifier.Value
 	for name, tc := range map[string]struct {
 		sheet   *CharacterSheet
-		answer  AttackAnswer
+		answer  TestAnswer
 		faces   []int
 		outcome string
 		die     int
 		total   int
 		note    string
 	}{
-		"peerless aim":           {prowess, AttackAnswer{Option: RollProwess, Facts: RollFacts{Aims: true}}, []int{5}, "hit", 5, 5 + bonus, "Peerless Aim turns the missed attack roll"},
-		"peerless aim and a 1":   {prowess, AttackAnswer{Option: RollProwess, Facts: RollFacts{Aims: true}}, []int{1}, "hit", 1, 1 + bonus, "Peerless Aim turns"},
-		"improve fate":           {fate, AttackAnswer{Option: RollFate}, []int{5, 4, 4}, "hit", 5, 13 + bonus, "it hits"},
-		"improve fate, not much": {fate, AttackAnswer{Option: RollFate}, []int{5, 1, 1}, "miss", 5, 7 + bonus, "still misses"},
-		"held die":               {fate, AttackAnswer{Option: RollInspiration, Facts: RollFacts{Held: &HeldInspiration{Die: 8, ExpiresAt: 100}}}, []int{5, 8}, "hit", 5, 13 + bonus, "it hits"},
-		"heroic":                 {fate, AttackAnswer{Option: RollHeroic, Facts: RollFacts{Heroic: true}}, []int{5, 14}, "hit", 14, 14 + bonus, "it hits"},
-		"a new natural 20":       {fate, AttackAnswer{Option: RollHeroic, Facts: RollFacts{Heroic: true}}, []int{5, 20}, "critical-hit", 20, 20 + bonus, "it is a Critical Hit"},
+		"peerless aim":           {prowess, TestAnswer{Option: RollProwess, Facts: RollFacts{Aims: true}}, []int{5}, "hit", 5, 5 + bonus, "Peerless Aim turns the missed attack roll"},
+		"peerless aim and a 1":   {prowess, TestAnswer{Option: RollProwess, Facts: RollFacts{Aims: true}}, []int{1}, "hit", 1, 1 + bonus, "Peerless Aim turns"},
+		"improve fate":           {fate, TestAnswer{Option: RollFate}, []int{5, 4, 4}, "hit", 5, 13 + bonus, "it hits"},
+		"improve fate, not much": {fate, TestAnswer{Option: RollFate}, []int{5, 1, 1}, "miss", 5, 7 + bonus, "still misses"},
+		"held die":               {fate, TestAnswer{Option: RollInspiration, Facts: RollFacts{Held: &HeldInspiration{Die: 8, ExpiresAt: 100}}}, []int{5, 8}, "hit", 5, 13 + bonus, "it hits"},
+		"heroic":                 {fate, TestAnswer{Option: RollHeroic, Facts: RollFacts{Heroic: true}}, []int{5, 14}, "hit", 14, 14 + bonus, "it hits"},
+		"a new natural 20":       {fate, TestAnswer{Option: RollHeroic, Facts: RollFacts{Heroic: true}}, []int{5, 20}, "critical-hit", 20, 20 + bonus, "it is a Critical Hit"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			tc.answer.Sheet = tc.sheet
@@ -41,7 +41,7 @@ func TestAMissedAttackIsAnswered(t *testing.T) {
 			if r.Outcome != tc.outcome || r.Die != tc.die || r.Total != tc.total || len(dice.zeroFaces) != 0 || (r.Damage == damage) != (tc.outcome != "miss") {
 				t.Errorf("attack: %+v, %d faces left", r, len(dice.zeroFaces))
 			}
-			if len(dice.missed) != 1 || dice.missed[0].Attacker != "hero" || dice.missed[0].Roll.Total != tc.faces[0]+bonus || len(dice.spent) != 1 || !dice.spent[0].Spent || r.Answered != dice.spent[0] || !strings.Contains(r.RollNote(), tc.note) {
+			if len(dice.missed) != 1 || dice.missed[0].By != "hero" || dice.missed[0].Roll.Total != tc.faces[0]+bonus || len(dice.spent) != 1 || !dice.spent[0].Spent || r.Answered != dice.spent[0] || !strings.Contains(r.RollNote(), tc.note) {
 				t.Errorf("answered: %+v %+v %q", dice.missed, dice.spent, r.RollNote())
 			}
 			if len(dice.tests) != 0 && dice.tests[0].ID != "hero" {
@@ -50,11 +50,11 @@ func TestAMissedAttackIsAnswered(t *testing.T) {
 		})
 	}
 	// Without a name, or with a hit, nothing is asked.
-	dice := &answering{zeroFaces: zeroFaces{5}, miss: &AttackAnswer{Option: RollFate, Sheet: fate}}
+	dice := &answering{zeroFaces: zeroFaces{5}, miss: &TestAnswer{Option: RollFate, Sheet: fate}}
 	if r, err := ResolveUnarmedStrike(fate, 12+bonus, IncomingAttack{}, UnarmedDamage, dice); err != nil || r.Outcome != "miss" || len(dice.missed) != 0 {
 		t.Errorf("unnamed: %+v %v", r, err)
 	}
-	dice = &answering{zeroFaces: zeroFaces{12}, miss: &AttackAnswer{Option: RollFate, Sheet: fate}}
+	dice = &answering{zeroFaces: zeroFaces{12}, miss: &TestAnswer{Option: RollFate, Sheet: fate}}
 	if r, err := ResolveUnarmedStrike(fate, 12+bonus, IncomingAttack{By: hero}, UnarmedDamage, dice); err != nil || r.Outcome != "hit" || r.Answered != nil || len(dice.missed) != 0 {
 		t.Errorf("a hit: %+v %v", r, err)
 	}
@@ -163,7 +163,7 @@ func TestImproveFateOnTraitsAndCounterspell(t *testing.T) {
 // What waits is described without the other creature's total, and only one kind of
 // roll is held at a time.
 func TestHeldRollsAreWorded(t *testing.T) {
-	miss := HoldMiss(MissedAttack{What: "Unarmed Strike", Roll: FailedRoll{Total: 11}}, []string{RollProwess, RollLuck, RollAccept})
+	miss := HoldTest(FailedTest{What: "Unarmed Strike", Roll: FailedRoll{Kind: RollAttack, Total: 11}}, []string{RollProwess, RollLuck, RollAccept})
 	if miss.Failed() != "Your Unarmed Strike attack missed: total 11." {
 		t.Errorf("miss: %q", miss.Failed())
 	}

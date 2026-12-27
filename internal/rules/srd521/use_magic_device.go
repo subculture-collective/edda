@@ -122,8 +122,10 @@ type ScrollRequest struct {
 	// higher level. A reader with neither passes 0 and "".
 	NormalMax int
 	Ability   string
-	// Conditions are the reader's, for its ability check.
+	// Conditions are the reader's, for its ability check, and Reader its ID when
+	// a feature may answer a failed one.
 	Conditions *Conditions
+	Reader     string
 	// Interrupted says the casting was interrupted before it finished.
 	Interrupted bool
 	// Scribe is what a scribed scroll saved of its scribe. Its save DC and
@@ -246,11 +248,11 @@ func UseScroll(sheet *CharacterSheet, req ScrollRequest, dice Dice) (*ScrollRece
 		r.CastAbility, r.CheckDC = "intelligence", ThiefScrollCheckDC(req.Level)
 		r.SourceIDs = append(r.SourceIDs, prefix+"rogue/thief/use-magic-device")
 		if r.CheckDC > 0 {
-			check = &Check{Kind: AbilityCheck, Ability: "intelligence", Skill: "arcana", Conditions: req.Conditions}
+			check = &Check{Kind: AbilityCheck, Ability: "intelligence", Skill: "arcana", Conditions: req.Conditions, Tester: req.Reader}
 		}
 	case req.Level > req.NormalMax:
 		r.CastAbility, r.CheckDC = req.Ability, scrollCheckBase+req.Level
-		check = &Check{Kind: AbilityCheck, Ability: req.Ability, Conditions: req.Conditions}
+		check = &Check{Kind: AbilityCheck, Ability: req.Ability, Conditions: req.Conditions, Tester: req.Reader}
 	}
 	r.Outcome, r.Cast = ScrollCast, true
 	if check != nil {

@@ -147,7 +147,7 @@ func confirmProgrammedDiscovery(ctx context.Context, tx pgx.Tx, campaign uuid.UU
 		if err != nil {
 			return nil, err
 		}
-		check, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Ability: "intelligence", Skill: "investigation", Guidance: guidance, Enhanced: enhanced, Conditions: &conditions}, srd521.Difficulty{Value: m.DiscoveryDC, OutcomeKnown: true}, dice)
+		check, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Tester: pc.ID.String(), Ability: "intelligence", Skill: "investigation", Guidance: guidance, Enhanced: enhanced, Conditions: &conditions}, srd521.Difficulty{Value: m.DiscoveryDC, OutcomeKnown: true}, dice)
 		if err != nil {
 			return nil, err
 		}

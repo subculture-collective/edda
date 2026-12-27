@@ -57,12 +57,12 @@ type saveWindow struct {
 }
 
 // answeredRoll is what a feature did about one roll: at is the choice's place
-// among the action's choices. The attack's own receipt already tells of a missed
-// attack.
+// among the action's choices. test is a failed check or a missed attack; the
+// attack's own receipt already tells of it.
 type answeredRoll struct {
-	at     int
-	save   srd521.AnsweredSave
-	attack *srd521.RollChoiceReceipt
+	at   int
+	save srd521.AnsweredSave
+	test *srd521.RollChoiceReceipt
 }
 
 // playerRoller names the character as the one who makes a roll.
@@ -144,10 +144,10 @@ func (w *saveWindow) AnswerSave(f srd521.FailedSaveFacts) (*srd521.SaveChoice, e
 	return &srd521.SaveChoice{Option: choice, Sheet: sheet, Held: facts.Held, Ring: ring, Record: w.record()}, nil
 }
 
-// AnswerMiss implements srd521.SaveWindow for the character's own missed attack
-// roll.
-func (w *saveWindow) AnswerMiss(m srd521.MissedAttack) (*srd521.AttackAnswer, error) {
-	if w.tx == nil || m.Attacker != w.actor.String() {
+// AnswerTest implements srd521.SaveWindow for the character's own failed ability
+// check or missed attack roll.
+func (w *saveWindow) AnswerTest(t srd521.FailedTest) (*srd521.TestAnswer, error) {
+	if w.tx == nil || t.By != w.actor.String() {
 		return nil, nil
 	}
 	sheet, stats, now, err := w.character()
@@ -158,17 +158,17 @@ func (w *saveWindow) AnswerMiss(m srd521.MissedAttack) (*srd521.AttackAnswer, er
 	if err != nil {
 		return nil, ErrActionRefresh
 	}
-	options := srd521.RollOptions(sheet, m.Roll, facts)
+	options := srd521.RollOptions(sheet, t.Roll, facts)
 	if options == nil {
 		return nil, nil
 	}
-	choice, err := w.ask(srd521.HoldMiss(m, options))
+	choice, err := w.ask(srd521.HoldTest(t, options))
 	if err != nil || choice == srd521.RollAccept {
 		return nil, err
 	}
 	at := w.asked
-	return &srd521.AttackAnswer{Option: choice, Sheet: sheet, Facts: facts, Spend: func(r *srd521.RollChoiceReceipt) error {
-		w.done = append(w.done, answeredRoll{at: at, attack: r})
+	return &srd521.TestAnswer{Option: choice, Sheet: sheet, Facts: facts, Spend: func(r *srd521.RollChoiceReceipt) error {
+		w.done = append(w.done, answeredRoll{at: at, test: r})
 		if !r.Spent {
 			return nil
 		}
@@ -265,6 +265,7 @@ func (w *saveWindow) noteSpent(choice string) error {
 		srd521.FailedSaveLuck:        "{srd521,features,luck_spent}",
 		srd521.FailedSaveSurvivor:    "{srd521,monk,focus_spent}",
 		srd521.RollPeerless:          "{srd521,features,inspiration_spent}",
+		srd521.RollTactical:          "{srd521,features,second_wind_spent}",
 	}[choice]
 	if path == "" {
 		return nil
@@ -303,21 +304,21 @@ func (w *saveWindow) notes() string {
 	for _, a := range w.done {
 		switch {
 		case a.at <= w.told:
-		case a.attack == nil:
+		case a.test == nil:
 			text += a.save.Note()
-		case w.waits != nil:
-			text += " " + a.attack.Note()
+		case w.waits != nil || a.test.Roll == srd521.RollCheck:
+			text += " " + a.test.Note()
 		}
 	}
 	return text
 }
 
 // saves are the accounts of the choices from the one after told on, without the
-// attacks.
+// character's checks and attacks, whose receipts hold their own.
 func (w *saveWindow) saves(told int) []srd521.AnsweredSave {
 	var out []srd521.AnsweredSave
 	for _, a := range w.done {
-		if a.at > told && a.attack == nil {
+		if a.at > told && a.test == nil {
 			out = append(out, a.save)
 		}
 	}

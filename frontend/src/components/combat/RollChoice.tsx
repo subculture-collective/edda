@@ -11,6 +11,7 @@ const labels: Record<string, string> = {
  'bardic-inspiration': 'Add my Bardic Inspiration die',
  'peerless-skill': 'Add my Bardic Inspiration die with Peerless Skill',
  'tactical-mind': 'Add 1d10 with Tactical Mind',
+ 'dark-ones-own-luck': 'Add 1d10 with Dark One’s Own Luck',
  'boon-of-fate': 'Add 2d4 with Improve Fate',
  'boon-of-combat-prowess': 'Hit instead with Peerless Aim',
  'stroke-of-luck': 'Turn the d20 into a 20 with Stroke of Luck',

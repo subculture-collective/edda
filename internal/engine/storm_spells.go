@@ -403,7 +403,7 @@ func (r *emanationRun) swims(ctx context.Context, encounter *combat.Encounter) e
 		}
 		sheet.Seared = encounter.Seared(creature.ID)
 		conditions := creature.Conditions.Clone()
-		check, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Ability: "strength", Skill: "athletics", Conditions: &conditions, Roller: creature.ID.String(), Sees: encounter.Sees, Raging: encounter.RageOf(creature.ID) != nil}, srd521.Difficulty{Value: dc, OutcomeKnown: true}, r.dice)
+		check, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Tester: creature.ID.String(), Ability: "strength", Skill: "athletics", Conditions: &conditions, Roller: creature.ID.String(), Sees: encounter.Sees, Raging: encounter.RageOf(creature.ID) != nil}, srd521.Difficulty{Value: dc, OutcomeKnown: true}, r.dice)
 		if err != nil {
 			return ErrActionRefresh
 		}

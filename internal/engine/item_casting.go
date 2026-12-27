@@ -33,7 +33,7 @@ func readCastScroll(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domai
 	if err != nil {
 		return nil, ErrActionRefresh
 	}
-	req.Conditions = &conditions
+	req.Conditions, req.Reader = &conditions, pc.ID.String()
 	scroll, err := srd521.UseScroll(sheet, req, dice)
 	if err != nil {
 		return nil, ErrActionRefresh

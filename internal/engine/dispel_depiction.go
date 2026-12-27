@@ -68,7 +68,7 @@ func confirmDispelDepiction(ctx context.Context, tx pgx.Tx, campaign, actor uuid
 		return ErrActionRefresh
 	}
 	if p.Mark.InitialSlot() > r.SlotLevel {
-		check, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Ability: sheet.Spellcasting.Ability}, srd521.Difficulty{Value: 10 + p.Mark.InitialSlot(), OutcomeKnown: true}, dice)
+		check, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Tester: actor.String(), Ability: sheet.Spellcasting.Ability}, srd521.Difficulty{Value: 10 + p.Mark.InitialSlot(), OutcomeKnown: true}, dice)
 		if err != nil {
 			return err
 		}

@@ -15,8 +15,7 @@ On the player's own turn in an encounter, when:
 
 - a weapon attack misses (the Attack action, or the Light or Nick extra
   attack), or a Hide or Escape check fails with a d20 roll (not a condition's
-  automatic failure, and not a roll Reliable Talent or Indomitable Might
-  replaced);
+  automatic failure);
 - the character has at least one feature that acts on it (below).
 
 Then the roll is held and **nothing that follows the miss or failure happens
@@ -31,8 +30,8 @@ reconnect shows the window again.
 Otherwise this window doesn't open. An Opportunity Attack, Retaliation, an Unarmed
 Strike, a spell attack, an attack in another shape and a weapon attack outside an
 encounter offer the same choices, but [hold the whole
-action](failed-save-window.md#other-rolls-that-wait). Other checks outside an
-encounter resolve at once.
+action](failed-save-window.md#other-rolls-that-wait). So does every other ability check
+whose outcome the player is told.
 
 ## Choices
 
@@ -43,6 +42,7 @@ Action `combat-roll-choice` with `entry_id`:
 | `bardic-inspiration` | holds a live Bardic Inspiration die | Rolls the die and adds it. The die is expended when rolled. |
 | `peerless-skill` | College of Lore Bard of level 14 with a use left | Rolls the Bard's own Bardic Inspiration die and adds it. A use is spent only if the roll then succeeds. |
 | `tactical-mind` | Fighter of level 2 with a Second Wind use (checks only) | Adds 1d10 without rerolling. Second Wind is spent only if the check then succeeds. |
+| `dark-ones-own-luck` | Fiend Patron Warlock of level 6 with a use left (checks only) | Adds 1d10. A use is spent when the die is rolled. |
 | `boon-of-fate` | Boon of Fate with its use | Adds 2d4. Spends the use until Initiative or a finished rest. |
 | `boon-of-combat-prowess` | Boon of Combat Prowess with Peerless Aim unspent (attacks only) | The attack hits, a natural 1 included. Spends Peerless Aim until the start of the player's next turn. |
 | `stroke-of-luck` | Rogue of level 20 with its use | The d20 becomes a 20. On an attack roll that is a Critical Hit; on a check it only changes the total. Spends the use until a finished rest. |
@@ -54,6 +54,8 @@ Action `combat-roll-choice` with `entry_id`:
   Peerless Aim still are.
 - One choice closes the window. A die that leaves the roll failed does not then
   offer another feature.
+- Reliable Talent still counts a d20 of 9 or lower as 10 after a reroll, and
+  Indomitable Might still uses the Strength score when the new total is lower.
 - A missed attack that becomes a hit rolls the weapon's damage dice (doubled on
   a Critical Hit) and then resolves as any hit: Great Weapon Fighting, Savage
   Attacker, Sneak Attack and the other riders, the damage and the mastery. A
@@ -80,6 +82,5 @@ Action `combat-roll-choice` with `entry_id`:
   covered by the rules tests only.
 - [Countercharm](countercharm.md) (#522) answers a failed save against Charmed or
   Frightened. It has its own pause, on the foe's turn.
-- Other ability checks with a known outcome (a fall into water, an object
-  check, Use Magic Device, the Easy Athletics fixture) keep their own handling;
-  the Easy Athletics fixture keeps its Tactical Mind window.
+- A level 2 Fighter without a class record keeps the [Tactical Mind
+  window](tactical-mind.md) of the Easy Athletics fixture.
