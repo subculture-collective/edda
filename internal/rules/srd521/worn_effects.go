@@ -226,10 +226,10 @@ func wornNow(stats []byte, now int, matches func(wornItem) bool) (wornItem, bool
 	return wornItem{}, false
 }
 
-// WornImmunity names the worn item, or the shape a spell gave, that makes the
+// WornImmunity names the worn item, or the shape the character has, that makes the
 // character immune to a damage type or a condition, and its source, or "".
 func WornImmunity(stats []byte, to string, now int) (name, source string) {
-	if f := PolymorphShape(readBuild(stats)); f != nil && (slices.Contains(f.Monster.Immunities, to) || slices.Contains(f.Monster.ConditionImmunities, to)) {
+	if f := ShapeForm(readBuild(stats), now); f != nil && (slices.Contains(f.Monster.Immunities, to) || slices.Contains(f.Monster.ConditionImmunities, to)) {
 		return "The shape of " + f.WithArticle(), f.Monster.ID
 	}
 	if item, on := wornNow(stats, now, func(i wornItem) bool { return slices.Contains(i.effect.immune, to) }); on {

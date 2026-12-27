@@ -88,8 +88,7 @@ test('offers the knock-out for spells, Wild Shape attacks and the separate attac
   const spell = (id: string, label: string, choices?: { id: string; label: string; slotless?: boolean }[]) => ({ id, label, prepared: true, known: true, playable: true, components: ['verbal'], components_available: true, slot_levels: [], ...(choices ? { choices } : {}) });
   const sheet = {
     ...fixture.sheet, scope: 'fighter-9-features-isolated-fixture',
-    capabilities: [{ id: 'tactical-master', label: 'Tactical Master', playable: true }, { id: 'wild-shape-active', label: 'Wild Shape', playable: true }],
-    class_actions: [{ kind: 'combat-wild-shape', entry_id: 'attack:bite', label: 'Wild Shape attack: Bite' }],
+    capabilities: [{ id: 'tactical-master', label: 'Tactical Master', playable: true }, { id: 'wild-shape-active', label: 'Wild Shape', playable: true }, { id: 'form-attack:bite', label: 'Wolf: Bite', playable: true }],
     spellcasting: { ability: 'charisma', modifier: { value: 3 }, spells: [spell('true-strike', 'True Strike'), spell('chill-touch', 'Chill Touch'), spell('fire-bolt', 'Fire Bolt'), spell('flame-blade', 'Flame Blade', [{ id: 'repeat', label: 'Strike again', slotless: true }, { id: 'release', label: 'Let go', slotless: true }])] },
   };
   Object.assign(sheet, { concentration: { spell: 'conjure-minor-elementals' } });
@@ -125,9 +124,9 @@ test('offers the knock-out for spells, Wild Shape attacks and the separate attac
   await actions.getByLabel('Spell option').selectOption('repeat');
   await box.check();
   await expectPreview(() => preview.click(), 'flame-blade:repeat+knock-out');
-  await menu.selectOption('combat-wild-shape:attack:bite');
+  await menu.selectOption('combat-wild-shape:form-attack:bite');
   await box.check();
-  await expectPreview(() => preview.click(), 'attack:bite+knock-out');
+  await expectPreview(() => preview.click(), 'form-attack:bite+knock-out');
 
   const dagger = page.getByRole('region', { name: 'Dagger attacks' });
   await dagger.getByRole('combobox', { name: 'Dagger', exact: true }).selectOption('dagger');

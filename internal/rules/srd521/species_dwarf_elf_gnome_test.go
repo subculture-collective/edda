@@ -184,7 +184,7 @@ func TestTrance(t *testing.T) {
 	for species, want := range map[string]bool{
 		`{"srd521":{"species":{"id":"elf"}}}`:   true,
 		`{"srd521":{"species":{"id":"dwarf"}}}`: false,
-		`{"srd521":{"species":{"id":"elf"},"features":{"wild_shape":{"form":"wolf","started_at":0,"until":3600}}}}`: false,
+		`{"srd521":{"species":{"id":"elf"},"features":{"wild_shape":{"form":"wolf","revision":"` + beastRevision(t, "wolf") + `","started_at":0,"until":3600}}}}`: false,
 	} {
 		if MagicCantSleep([]byte(species), 100) != want {
 			t.Errorf("magic can't put this character to sleep, want %t: %s", want, species)

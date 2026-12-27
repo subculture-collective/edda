@@ -224,9 +224,9 @@ func TestIntegrationPotentSpellcastingAddsWisdomAndRange(t *testing.T) {
 // Material component has a cost or is consumed; below 18 a form casts nothing.
 func TestIntegrationBeastSpellsCastInWildShape(t *testing.T) {
 	in := func(e *circleEnv) {
-		_, revision, err := srd521.WildShapeRecord("wolf")
+		beast, err := srd521.BeastFormRecord("wolf")
 		e.must(err)
-		e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,wild_shape}',$2::jsonb) WHERE id=$1`, e.mira, e.encode(map[string]any{"form": "wolf", "revision": revision, "started_at": 0, "until": 1000000, "equipment": srd521.EquipmentMerge}))
+		e.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,wild_shape}',$2::jsonb) WHERE id=$1`, e.mira, e.encode(map[string]any{"form": "wolf", "revision": beast.Revision, "started_at": 0, "until": 1000000, "equipment": srd521.EquipmentMerge}))
 	}
 	spells := []string{"cure-wounds", "detect-magic", "greater-restoration", "stoneskin"}
 	low := newDruidEnv(t, "Wild Shape below 18", druidOptions{level: 17, wisdom: 16, forms: []string{"wolf"}}, spells...)
@@ -299,9 +299,9 @@ func TestIntegrationPrimalStrikeOnAWeaponAndABeastHit(t *testing.T) {
 	// The Wolf form's Bite hit takes it too: d20 15, bite d4... , d8 6 Thunder.
 	f.act(combat.EncounterEndTurn, "", uuid.Nil, 1)
 	f.act(combat.EncounterWildShape, "wolf", uuid.Nil)
-	f.refused(game.ActionIntent{Kind: combat.EncounterWildShape, EntryID: "attack:bite+primal-acid"}, "")
-	bite := f.act(combat.EncounterWildShape, "attack:bite+primal-thunder", f.target, 15, 4, 6)
-	attacks := receiptAs[srd521.WildShapeAttackReceipt](t, bite)
+	f.refused(game.ActionIntent{Kind: combat.EncounterWildShape, EntryID: "form-attack:bite+primal-acid"}, "")
+	bite := f.act(combat.EncounterWildShape, "form-attack:bite+primal-thunder", f.target, 15, 4, 6)
+	attacks := receiptAs[srd521.FormActionReceipt](t, bite)
 	if len(attacks.Attacks) != 1 || attacks.Attacks[0].Outcome != "hit" || attacks.Attacks[0].PrimalStrike == nil || attacks.Attacks[0].PrimalStrike.Taken != 6 || attacks.Attacks[0].PrimalStrike.DamageType != "thunder" || f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) != 100-attacks.Attacks[0].Damage-6 || !f.encounter().Budget.PrimalStrikeUsed {
 		t.Fatalf("bite: %+v %s", attacks, bite.Narrative)
 	}

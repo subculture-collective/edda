@@ -14,10 +14,13 @@ func druidBuild(t *testing.T, level int, forms ...string) *featureBuild {
 }
 
 func TestWildShapeKnownFormsFollowTheBeastShapesTable(t *testing.T) {
-	for _, want := range []struct{ level, forms, num, den int }{{2, 4, 1, 4}, {3, 4, 1, 4}, {4, 6, 1, 2}, {7, 6, 1, 2}, {8, 8, 1, 1}, {20, 8, 1, 1}} {
-		forms, num, den, fly := WildShapeLimits(want.level)
-		if forms != want.forms || num != want.num || den != want.den || fly != (want.level >= 8) {
-			t.Errorf("level %d: %d %d/%d fly %t", want.level, forms, num, den, fly)
+	for _, want := range []struct {
+		level, forms int
+		rating       string
+	}{{1, 0, "0"}, {2, 4, "1/4"}, {3, 4, "1/4"}, {4, 6, "1/2"}, {7, 6, "1/2"}, {8, 8, "1"}, {20, 8, "1"}} {
+		forms, rating, fly := WildShapeLimits(want.level)
+		if forms != want.forms || rating != want.rating || fly != (want.level >= 8) {
+			t.Errorf("level %d: %d forms, %s, fly %t", want.level, forms, rating, fly)
 		}
 	}
 	// A Druid with no known form keeps the capacity-only row.
@@ -34,7 +37,9 @@ func TestWildShapeKnownFormsFollowTheBeastShapesTable(t *testing.T) {
 	}
 	for name, f := range map[string]*featureBuild{
 		"a Brown Bear before level 8": druidBuild(t, 4, "brown-bear"),
-		"an unknown Beast":            druidBuild(t, 8, "giant-eagle"),
+		"a creature that is no Beast": druidBuild(t, 8, "giant-eagle"),
+		"an Owl before level 8":       druidBuild(t, 7, "owl"),
+		"a Polar Bear at any level":   druidBuild(t, 20, "polar-bear"),
 		"a duplicate form":            druidBuild(t, 2, "wolf", "wolf"),
 		"another class": func() *featureBuild {
 			f := resourceBuild(t, "cleric", 2, 10)
@@ -49,13 +54,99 @@ func TestWildShapeKnownFormsFollowTheBeastShapesTable(t *testing.T) {
 	}
 	// A saved form must be a known one with a duration and an equipment choice.
 	f := druidBuild(t, 2, "wolf")
-	f.build.Features.WildShape = &WildShapeState{Form: RidingHorseForm, StartedAt: 0, Until: 3600, Equipment: EquipmentMerge}
+	f.build.Features.WildShape = &WildShapeState{Form: RidingHorseForm, Revision: beastRevision(t, RidingHorseForm), StartedAt: 0, Until: 3600, Equipment: EquipmentMerge}
 	if _, err := f.project(); err == nil {
 		t.Fatal("an unknown saved form projected")
 	}
-	f.build.Features.WildShape = &WildShapeState{Form: "wolf", StartedAt: 0, Until: 3600, Equipment: "wear"}
+	f.build.Features.WildShape = &WildShapeState{Form: "wolf", Revision: beastRevision(t, "wolf"), StartedAt: 0, Until: 3600, Equipment: "wear"}
 	if _, err := f.project(); err == nil {
 		t.Fatal("worn equipment projected")
+	}
+}
+
+func beastRevision(t *testing.T, form string) string {
+	t.Helper()
+	beast, err := BeastFormRecord(form)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return beast.Revision
+}
+
+// The sheet offers every eligible Beast that the Druid doesn't know yet, and each of them
+// can be known and taken.
+func TestWildShapeOffersEveryEligibleBeast(t *testing.T) {
+	for _, tc := range []struct {
+		level      int
+		has, lacks []string
+	}{
+		{2, []string{"rat", "riding-horse", "spider", "cat", "giant-badger"}, []string{"wolf", "ape", "owl", "brown-bear"}},
+		{4, []string{"ape", "black-bear", "crocodile", "giant-wasp"}, []string{"wolf", "giant-owl", "brown-bear"}},
+		{8, []string{"brown-bear", "dire-wolf", "giant-spider", "owl", "giant-wasp", "octopus"}, []string{"wolf", "polar-bear"}},
+	} {
+		options := druidBuild(t, tc.level, "wolf").sheet().WildShapeOptions
+		has := func(id string) bool {
+			return slices.ContainsFunc(options, func(o SpellChoice) bool { return o.ID == id })
+		}
+		for _, id := range tc.has {
+			if beast, err := BeastFormRecord(id); err != nil || has(id) != (tc.level >= 8 || beast.Monster.Speeds["fly"] == 0) {
+				t.Errorf("level %d: %s offered: %t, %v", tc.level, id, has(id), err)
+			}
+		}
+		if i := slices.IndexFunc(tc.lacks, has); i >= 0 {
+			t.Errorf("level %d offers %s", tc.level, tc.lacks[i])
+		}
+		for _, o := range options {
+			beast, err := BeastFormRecord(o.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			m := beast.Monster
+			f := druidBuild(t, tc.level, o.ID)
+			if _, _, _, err := AssumeWildShape(&f.build, f.sheet(), nil, o.ID, 100); err != nil {
+				t.Errorf("%s: %v", o.ID, err)
+				continue
+			}
+			sheet := f.sheet()
+			if o.Label != m.Name+" (CR "+m.CR+")" || sheet.Defenses["armor-class"].Value != m.AC || sheet.WalkingSpeed() != m.Speeds["walk"] || sheet.FlySpeed != m.Speeds["fly"] || sheet.ClimbSpeed != m.Speeds["climb"] || sheet.SwimSpeed != m.Speeds["swim"] || sheet.Size != m.Sizes[0] || sheet.HP.Value != f.hp {
+				t.Errorf("%s: %+v", o.ID, sheet)
+			}
+			for _, a := range beast.Actions() {
+				if !slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool { return c.ID == FormAttackPrefix+a.ID && c.Playable }) {
+					t.Errorf("%s has no %s", o.ID, a.Name)
+				}
+			}
+		}
+		t.Logf("level %d: %d forms besides the Wolf", tc.level, len(options))
+	}
+}
+
+// A form brings its senses and Resistances, and a Druid's own features stay.
+func TestWildShapeGivesTheBodyOfTheBeast(t *testing.T) {
+	for form, want := range map[string]struct {
+		sense      string
+		feet       int
+		resistance string
+	}{
+		"bat":               {BlindsightSense, 60, ""},
+		"giant-badger":      {"darkvision", 60, "poison"},
+		"giant-spider":      {"darkvision", 60, ""},
+		"giant-fire-beetle": {BlindsightSense, 30, "fire"},
+	} {
+		f := druidBuild(t, 8, form)
+		if _, _, _, err := AssumeWildShape(&f.build, f.sheet(), nil, form, 100); err != nil {
+			t.Fatalf("%s: %v", form, err)
+		}
+		sheet := f.sheet()
+		if !slices.ContainsFunc(sheet.Senses, func(s SheetSense) bool { return s.ID == want.sense && s.Feet == want.feet }) {
+			t.Errorf("%s: senses %+v", form, sheet.Senses)
+		}
+		if got := slices.ContainsFunc(sheet.Resistances, func(r ResistanceSource) bool { return r.DamageType == want.resistance }); got != (want.resistance != "") {
+			t.Errorf("%s: resistances %+v", form, sheet.Resistances)
+		}
+		if !HasFeature(sheet, FeatureWildShape) {
+			t.Errorf("%s lost the Druid's features", form)
+		}
 	}
 }
 
@@ -75,19 +166,19 @@ func TestWildShapeAssumeReplaceAndLeave(t *testing.T) {
 	}
 	// The form's Armor Class, Speed and attack replace the Druid's.
 	sheet = f.sheet()
-	ApplyWildShape(&f.build, sheet, 200)
-	if sheet.Defenses["armor-class"].Value != 12 || sheet.WalkingSpeed() != 40 || !slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool { return c.ID == "wild-shape-attack:bite" }) || sheet.HP.Value != f.hp {
+	ShowWildShapeTime(sheet, &f.build, 100+3600)
+	if active, _ := capability(sheet, wildShapeActive); !strings.Contains(active.Label, "you are a Wolf") || !strings.HasSuffix(active.Label, "; 1 hour left") {
+		t.Fatalf("active: %q", active.Label)
+	}
+	if sheet.Defenses["armor-class"].Value != 12 || sheet.WalkingSpeed() != 40 || !slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool { return c.ID == "form-attack:bite" }) || sheet.HP.Value != f.hp {
 		t.Fatalf("shaped sheet: %+v %+v", sheet.Defenses, sheet.Capabilities)
 	}
-	// An expired form projects nothing.
-	expired := f.sheet()
-	ApplyWildShape(&f.build, expired, 100+2*3600)
-	if expired.Defenses["armor-class"].Value != 14 {
-		t.Fatal("an expired form still applied")
+	if shape := WornShape(&f.build, 200); !shape.WildShaped() || shape.Label() != "Wild Shape" || shape.Source() != wildShapeSource || ShapeForm(&f.build, 200).Slug != "wolf" || WornShape(&f.build, 100+2*3600) != nil {
+		t.Fatalf("shape: %+v", shape)
 	}
-
+	// Wild Shape again takes the same form anew.
 	sheet = f.sheet()
-	if reason := WildShapeReason(&f.build, sheet, "wolf", 200); !strings.Contains(reason, "already in that form") {
+	if reason := WildShapeReason(&f.build, sheet, "wolf", 200); reason != "" {
 		t.Fatalf("same form: %q", reason)
 	}
 	// A second use replaces the form; the held pool waits for a choice.
@@ -110,6 +201,9 @@ func TestWildShapeAssumeReplaceAndLeave(t *testing.T) {
 	}
 	if _, err := LeaveWildShape(&f.build, 300); err == nil {
 		t.Fatal("left twice")
+	}
+	if own := f.sheet(); own.Defenses["armor-class"].Value == 12 || slices.ContainsFunc(own.Capabilities, func(c Capability) bool { return strings.HasPrefix(c.ID, FormAttackPrefix) }) {
+		t.Fatalf("still in the form: %+v", own.Defenses)
 	}
 }
 
@@ -136,47 +230,15 @@ func TestWildShapeRefusals(t *testing.T) {
 	}
 }
 
-func TestWildShapeAttacksUseTheStatBlock(t *testing.T) {
-	f := druidBuild(t, 8, "wolf", "brown-bear", RidingHorseForm)
-	_, _, _, err := AssumeWildShape(&f.build, f.sheet(), nil, "brown-bear", 0)
-	if err != nil {
+// A form whose stat block has changed since is over.
+func TestWildShapeOfAnotherRevisionIsOver(t *testing.T) {
+	f := druidBuild(t, 8, "brown-bear")
+	if _, _, _, err := AssumeWildShape(&f.build, f.sheet(), nil, "brown-bear", 0); err != nil {
 		t.Fatal(err)
 	}
-	s := f.build.Features.WildShape
-	action, attacks, err := WildShapeAttacks(s, "multiattack")
-	if err != nil || action.ID != "multiattack" || len(attacks) != 2 || attacks[0].ID != "bite" || attacks[1].ID != "claw" {
-		t.Fatalf("bear: %+v %+v %v", action, attacks, err)
-	}
-	if _, _, err := WildShapeAttacks(s, "bite"); err == nil {
-		t.Fatal("a Brown Bear attacked outside its Multiattack")
-	}
-	// The printed bite: a 15 + 5 hits AC 12 for 1d8 + 3.
-	r, err := ResolveWildShapeAttack(s, "multiattack", "bite", "medium", 12, IncomingAttack{}, false, &faceDice{[]int{15, 6}})
-	if err != nil || r.Outcome != "hit" || r.Damage != 9 || r.Condition != "" || !slices.Contains(r.SourceIDs, wildShapeSource) {
-		t.Fatalf("bite: %+v %v", r, err)
-	}
-	// The claw knocks a Large or smaller creature Prone, but not one already Prone.
-	if r, err = ResolveWildShapeAttack(s, "multiattack", "claw", "medium", 12, IncomingAttack{}, false, &faceDice{[]int{15, 3}}); err != nil || r.Condition != "prone-applied" {
-		t.Fatalf("claw: %+v %v", r, err)
-	}
-	if r, err = ResolveWildShapeAttack(s, "multiattack", "claw", "medium", 12, IncomingAttack{}, true, &faceDice{[]int{15, 3}}); err != nil || r.Condition != "already-prone" {
-		t.Fatalf("claw on a Prone target: %+v %v", r, err)
-	}
-	if _, err := ResolveWildShapeAttack(s, "multiattack", "claw", "", 12, IncomingAttack{}, false, &faceDice{[]int{15, 6}}); err == nil {
-		t.Fatal("an unknown target size rolled")
-	}
-	stale := *s
-	stale.Revision = "brown-bear-v1:stale"
-	if _, err := ResolveWildShapeAttack(&stale, "multiattack", "bite", "medium", 12, IncomingAttack{}, false, &faceDice{[]int{15, 6}}); err == nil {
-		t.Fatal("a stale revision rolled")
-	}
-	// The Riding Horse's Hooves need no target size.
-	if _, _, _, err := AssumeWildShape(&f.build, f.sheet(), nil, RidingHorseForm, 10); err != nil {
-		t.Fatal(err)
-	}
-	r, err = ResolveWildShapeAttack(f.build.Features.WildShape, "hooves", "hooves", "", 11, IncomingAttack{}, false, &faceDice{[]int{6, 8}})
-	if err != nil || r.Outcome != "hit" || r.Damage != 11 || r.DamageType != "bludgeoning" {
-		t.Fatalf("hooves: %+v %v", r, err)
+	f.build.Features.WildShape.Revision += "-stale"
+	if ActiveWildShape(&f.build, 10) != nil || WornShape(&f.build, 10) != nil || f.sheet().Defenses["armor-class"].Value == 11 {
+		t.Fatal("a stale form still holds")
 	}
 }
 
@@ -193,7 +255,6 @@ func TestWildShapeStatisticsReplacePhysicalScoresAndKeepMentalOnes(t *testing.T)
 		t.Fatal(err)
 	}
 	sheet := f.sheet()
-	ApplyWildShape(&f.build, sheet, 200)
 	// The Wolf: Strength 14 (+2), Dexterity 15 (+2), Constitution 12 (+1).
 	for name, want := range map[string][2]int{"strength": {14, 2}, "dexterity": {15, 2}, "constitution": {12, 1}, "intelligence": {10, 0}, "wisdom": {12, 1}, "charisma": {10, 0}} {
 		if a := sheet.Abilities[name]; a.Score != want[0] || a.Modifier.Value != want[1] {
@@ -237,7 +298,6 @@ func TestWildShapeUsesTheHigherModifierNeverBoth(t *testing.T) {
 		t.Fatal(err)
 	}
 	sheet := f.sheet()
-	ApplyWildShape(&f.build, sheet, 200)
 	if got := sheet.Skills["perception"]; got.Value != 7 || len(got.Derivation) != 2 {
 		t.Errorf("perception: %+v", got)
 	}
@@ -251,7 +311,6 @@ func TestWildShapeUsesTheHigherModifierNeverBoth(t *testing.T) {
 		t.Fatal(err)
 	}
 	sheet = f.sheet()
-	ApplyWildShape(&f.build, sheet, 200)
 	if sheet.Abilities["strength"].Score != 17 || sheet.Skills["perception"].Value != 3 || sheet.Skills["athletics"].Value != 3+3 {
 		t.Errorf("bear: strength %d perception %d athletics %d", sheet.Abilities["strength"].Score, sheet.Skills["perception"].Value, sheet.Skills["athletics"].Value)
 	}
@@ -268,10 +327,12 @@ func TestWildShapeSetsTheSpeciesTraitsAside(t *testing.T) {
 		t.Fatal(err)
 	}
 	poison := func(s ResistanceSource) bool { return s.DamageType == "poison" }
-	darkvision := func(s SheetSense) bool { return s.ID == "darkvision" }
-	shaped, ended := f.sheet(), f.sheet()
-	ApplyWildShape(&f.build, shaped, 200)
-	ApplyWildShape(&f.build, ended, 100+2*3600)
+	darkvision := func(s SheetSense) bool { return s.ID == "darkvision" && s.Feet == 120 }
+	shaped := f.sheet()
+	if _, err := LeaveWildShape(&f.build, 200); err != nil {
+		t.Fatal(err)
+	}
+	ended := f.sheet()
 	for _, tc := range []struct {
 		name  string
 		sheet *CharacterSheet

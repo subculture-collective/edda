@@ -178,7 +178,7 @@ be made after the roll. These accept it:
 - an Unarmed Strike for damage, Martial Arts strikes included, in an encounter;
 - the melee weapon attacks of an Opportunity Attack and a Berserker's
   Retaliation;
-- a Wild Shape form's attack, for example `attack:bite+knock-out`;
+- the attack of a Wild Shape or Polymorph form, for example `form-attack:bite+knock-out`;
 - the spells that attack in melee: Chill Touch, Shocking Grasp, Vampiric Touch,
   Arcane Sword and the strikes of a Flame Blade, later attacks included, for
   example `vampiric-touch:repeat+knock-out`.
@@ -240,7 +240,8 @@ location, because nothing stops you from walking to them.
   panels for Dagger, True Strike, Tactical Master and Conjure Minor Elementals
   attacks show the same choice, except for a throw.
 - TUI: `/weapon-attack ITEM-ID TARGET-ID knock-out`,
-  `/unarmed TARGET-ID knock-out` and `/first-aid [TARGET-ID]`. Each
+  `/unarmed TARGET-ID knock-out`, `/fight form bite+knock-out`,
+  `/spell shocking-grasp+knock-out 1` and `/first-aid [TARGET-ID]`. Each
   shows a preview first. Use `/confirm-first-aid` or `/cancel-first-aid`, and
   the matching pair for the attacks.
 
@@ -250,9 +251,6 @@ location, because nothing stops you from walking to them.
   (Graze, Potent Cantrip) and Superior Hunter's Prey, which makes no attack,
   can't.
 - A smite cast after a hit is its own confirmation and can't knock out.
-- The TUI has commands for weapon attacks and the Champion's Unarmed Strike only.
-  It has none for other Unarmed Strikes, Reaction attacks, Wild Shape or these
-  spells, so it can't offer the choice for them.
 - Only a player gives first aid, not an ally. Class features that change a failed
   check are not offered for it.
 - A finished rest only wakes the creature. It gives no Hit Dice and recharges

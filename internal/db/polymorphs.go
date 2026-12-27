@@ -88,6 +88,11 @@ FROM due d
 WHERE n.id = d.id AND n.campaign_id = $1
 RETURNING n.id, n.name`
 
+	// A Druid's Wild Shape form lasts for its hours.
+	endWildShapesSQL = `
+UPDATE player_characters SET stats = stats #- '{srd521,features,wild_shape}', updated_at = clock_timestamp()
+WHERE campaign_id = $1 AND (stats#>>'{srd521,features,wild_shape,until}')::bigint <= $2`
+
 	// wasObject is a creature that True Polymorph made of an object. It is that object
 	// again, out of every scene, like the ones Animate Objects animated.
 	wasObject = `COALESCE(n.properties#>'{srd521_polymorph,object}' IS NOT NULL AND n.properties#>>'{srd521_polymorph,form}' <> '', false)`
@@ -202,7 +207,8 @@ WHERE id = $1 AND campaign_id = $2 AND alive AND COALESCE(properties#>>'{srd521_
 
 // SettlePolymorphs gives every creature that its spell no longer holds at campaign
 // second now its own shape back, and returns them by name. A spell that holds nobody any
-// longer is over for its caster. It does the same for creatures that serve a caster.
+// longer is over for its caster. It does the same for creatures that serve a caster, and
+// ends the Wild Shape forms whose time is over.
 func SettlePolymorphs(ctx context.Context, database DBTX, campaignID uuid.UUID, now int) ([]EndedShape, error) {
 	var ended []EndedShape
 	for _, q := range []struct {
@@ -222,7 +228,7 @@ func SettlePolymorphs(ctx context.Context, database DBTX, campaignID uuid.UUID, 
 	slices.SortFunc(ended, func(a, b EndedShape) int {
 		return cmp.Or(strings.Compare(a.Name, b.Name), strings.Compare(a.ID.String(), b.ID.String()))
 	})
-	for _, sql := range []string{freeObjectCreaturesSQL, endServiceSQL} {
+	for _, sql := range []string{endWildShapesSQL, freeObjectCreaturesSQL, endServiceSQL} {
 		if _, err := database.Exec(ctx, sql, ToPgUUID(campaignID), now); err != nil {
 			return ended, err
 		}

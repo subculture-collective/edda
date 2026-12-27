@@ -84,7 +84,7 @@ func checkHelps(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, 
 		}
 	}
 	if slices.Contains(said.Involves, srd521.InvolvesQuarry) {
-		sheet := armoredSheet(pc, now)
+		sheet := armoredSheet(pc)
 		switch {
 		case sheet == nil || !srd521.HuntersMarkLive(sheet.Concentration, now):
 			reason = "the character has marked no quarry with Hunter's Mark"
@@ -191,7 +191,7 @@ func ruleAskedCheck(ctx context.Context, database statedb.DBTX, campaign domain.
 	if err != nil {
 		return err
 	}
-	sheet := armoredSheet(pc, now)
+	sheet := armoredSheet(pc)
 	if check.Kind == srd521.AbilityCheck {
 		modifier, sources, err := srd521.CheckModifier(sheet, check)
 		if err != nil {

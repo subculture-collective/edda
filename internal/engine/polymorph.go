@@ -40,8 +40,8 @@ func fighter(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.Pla
 	if a.LargeForm {
 		a.Size = "large"
 	}
-	if p := game.CharacterShape(pc.Stats); p != nil {
-		a.Shape, a.Size = &combat.Shape{Cast: p.Cast, Form: p.Form}, srd521.CurrentSize(pc.Stats, now)
+	if p := game.WornShape(pc.Stats, now); p != nil {
+		a.Shape, a.Size = &combat.Shape{Cast: p.Cast, Form: p.Form, Wild: p.WildShaped()}, srd521.CurrentSize(pc.Stats, now)
 	}
 	return a, nil
 }
@@ -78,6 +78,10 @@ func syncShapes(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter 
 		var live *srd521.Polymorphed
 		if at := slices.IndexFunc(saved, func(s game.Shifted) bool { return s.ID == a.ID }); at >= 0 {
 			live = &saved[at].Shape
+		} else if a.Player {
+			if live, err = wildShape(ctx, tx, campaignID, a.ID, now); err != nil {
+				return err
+			}
 		}
 		if a.Ally && a.Foe != nil && a.Foe.Summon != nil && a.Foe.Summon.Transformed() {
 			// A creature made of an object is nothing but the creature, until it is the
@@ -109,6 +113,18 @@ func syncShapes(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter 
 		encounter.Slips(a.ID)
 	}
 	return nil
+}
+
+// wildShape is the Wild Shape form a character has at campaign second now, or nil.
+func wildShape(ctx context.Context, tx pgx.Tx, campaignID, id uuid.UUID, now int) (*srd521.Polymorphed, error) {
+	var stats []byte
+	if err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2`, id, campaignID).Scan(&stats); err != nil {
+		return nil, err
+	}
+	if live := game.WornShape(stats, now); live.WildShaped() {
+		return live, nil
+	}
+	return nil, nil
 }
 
 // creatureShape is what p makes of a creature in the encounter.
@@ -294,7 +310,7 @@ func inItsShape(encounter *combat.Encounter, target *game.MartialTarget) {
 	}
 }
 
-// confirmFormAttack makes an action of the player's Beast shape: each of its attacks in
+// confirmFormAttack makes an action of the shape the player has: each of its attacks in
 // order, and a snake's Constrict. An attack that can't reach the target is not made, nor
 // one at a creature that is down.
 func confirmFormAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, prepared *game.StoredAction, encounter *combat.Encounter, request PreparedAction, dice srd521.Dice) (*srd521.FormActionReceipt, error) {
@@ -302,11 +318,16 @@ func confirmFormAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 	if target == nil || !activeEncounter(encounter) {
 		return nil, ErrActionRefresh
 	}
-	form, action, knocks, err := game.FormAttack(pc.Stats, request.Intent)
+	strike, err := game.FormAttack(pc.Stats, prepared.Clock, request.Intent)
 	if err != nil {
 		return nil, ErrActionRefresh
 	}
-	block, err := game.CharacterShape(pc.Stats).Block(srd521.Monster{Type: "humanoid", HP: form.Monster.HP})
+	form, action := strike.Form, strike.Action
+	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+	if err != nil {
+		return nil, ErrActionRefresh
+	}
+	block, err := strike.Shape.Block(srd521.Monster{Type: "humanoid", HP: form.Monster.HP})
 	if err != nil {
 		return nil, ErrActionRefresh
 	}
@@ -318,7 +339,7 @@ func confirmFormAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 		return nil, ErrActionRefresh
 	}
 	m := form.Monster
-	r := &srd521.FormActionReceipt{RulesVersion: "srd-5.2.1", Kind: "form-attack", Form: form.Slug, Action: action.Name, Target: target.Name, TargetID: target.ID.String(), Attacks: []*srd521.AttackReceipt{}, SourceIDs: []string{game.CharacterShape(pc.Stats).Source(), m.ID}}
+	r := &srd521.FormActionReceipt{RulesVersion: "srd-5.2.1", Kind: "form-attack", Form: form.Slug, Action: action.Name, Target: target.Name, TargetID: target.ID.String(), Attacks: []*srd521.AttackReceipt{}, SourceIDs: []string{strike.Shape.Source(), m.ID}}
 	var texts []string
 	knockedOut := false
 	attacks := slices.Clone(action.Attacks)
@@ -369,6 +390,13 @@ func confirmFormAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 		if facts.Struck, err = struck(ctx, tx, campaignID, encounter, pc.ID, target.ID); err != nil {
 			return nil, err
 		}
+		facts.AttackerBane, facts.Shaped = encounter.BaneOn(pc.ID), sheet
+		// A foe without a stat block has the size its ruling gives it.
+		if facts.Struck.Size == "" {
+			if size, err := target.TargetSize(); err == nil {
+				facts.Struck.Size = encounter.SizeNow(target.ID, size)
+			}
+		}
 		waterHinders(encounter, pc.ID, nil, block, id, &facts)
 		attack, err := srd521.ResolveFoeAttack(*block, id, ac, *encounter.Space.DistanceFeet, facts, dice)
 		if err != nil {
@@ -394,7 +422,7 @@ func confirmFormAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 			continue
 		}
 		hitCtx, knockOut := withCriticalHit(ctx, attack.Outcome == "critical-hit"), (*knockOutStrike)(nil)
-		if knocks {
+		if strike.KnockOut {
 			hitCtx, knockOut = withKnockOut(hitCtx, target.ID)
 		}
 		hp, err := settleMixedHit(hitCtx, tx, campaignID, target.ID, encounter, attack)
@@ -402,6 +430,18 @@ func confirmFormAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 			return nil, err
 		}
 		text += ", " + npcDamageNote(attack) + "." + srd521.ResistanceNote(attack.Resistance)
+		// Primal Strike: the first hit of the turn, on the Druid's own turn.
+		if strike.Primal != "" && hp > 0 && srd521.PrimalStrikeReason(sheet, true, true, encounter.Budget.PrimalStrikeUsed) == "" {
+			if err := srd521.ApplyPrimalStrike(sheet, attack, strike.Primal, dice); err != nil {
+				return nil, err
+			}
+			encounter.Budget.PrimalStrikeUsed = true
+			part := attack.PrimalStrike
+			if hp, part.Taken, part.Resistance, err = damageCreature(hitCtx, tx, campaignID, target.ID, srd521.DamagePart{Type: part.DamageType, Amount: part.Damage}, encounter); err != nil {
+				return nil, err
+			}
+			text += fmt.Sprintf(" Primal Strike adds %d (%s) %s damage; it takes %d.", part.Damage, joinFaces(part.Dice), capitalWord(part.DamageType), part.Taken)
+		}
 		if knockOut.landed() {
 			if hp, attack.KnockOut, err = applyKnockOut(ctx, tx, campaignID, request.ActionID, target, encounter, dice); err != nil {
 				return nil, err

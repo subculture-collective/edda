@@ -133,7 +133,7 @@ func TestAnAstralFormLeavesItsWildShape(t *testing.T) {
 		t.Fatal(err)
 	}
 	b := readBuild(stats)
-	b.Features.WildShape = &WildShapeState{Form: "wolf", StartedAt: 10, Until: 9999}
+	b.Features.WildShape = &WildShapeState{Form: "wolf", Revision: beastRevision(t, "wolf"), StartedAt: 10, Until: 9999}
 	if body.stats["srd521"], err = json.Marshal(b); err != nil {
 		t.Fatal(err)
 	}

@@ -280,7 +280,6 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if sheet, err = srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err != nil {
 			return nil, ErrActionRefresh
 		}
-		srd521.SetAsideArmorInForm(pc.Stats, sheet, prepared.Clock)
 		if err := game.ApplyFaithAC(ctx, tx, campaignID, pc.ID, prepared.Clock, sheet); err != nil {
 			return nil, err
 		}
@@ -808,7 +807,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			case srd521.ConjureWoodlandBeingsSpell:
 				narrative = "Conjure Woodland Beings: Disengage with a Bonus Action. Your movement provokes no Opportunity Attacks for the rest of this turn."
 			case combat.CunningActionEntry:
-				narrative = game.CunningName(pc.Stats, request.Intent) + ": Disengage with a Bonus Action. Your movement provokes no Opportunity Attacks for the rest of this turn."
+				narrative = game.CunningName(pc.Stats, prepared.Clock, request.Intent) + ": Disengage with a Bonus Action. Your movement provokes no Opportunity Attacks for the rest of this turn."
 			case srd521.PatientDefenseEntry:
 				narrative = "Patient Defense: Disengage with a Bonus Action. Your movement provokes no Opportunity Attacks for the rest of this turn."
 			case srd521.PatientDefenseFocusEntry:
@@ -889,7 +888,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				}
 			}
 			if request.Intent.EntryID == combat.CunningActionEntry {
-				narrative = game.CunningName(pc.Stats, request.Intent) + ": Hide with a Bonus Action. " + narrative
+				narrative = game.CunningName(pc.Stats, prepared.Clock, request.Intent) + ": Hide with a Bonus Action. " + narrative
 			}
 		}
 		if request.Intent.Kind == combat.EncounterMount {
@@ -1232,13 +1231,6 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				return nil, err
 			}
 		}
-	} else if request.Intent.Kind == combat.EncounterWildShape && request.TargetID != uuid.Nil {
-		attack, err := confirmWildShapeAttack(ctx, tx, campaignID, pc, prepared, encounter, request, dice)
-		if err != nil {
-			return nil, err
-		}
-		receipt, tool, label = attack, "srd_encounter", "Wild Shape attack"
-		narrative = attack.Effect
 	} else if request.Intent.Kind == combat.EncounterWildShape {
 		shape, err := resolveWildShape(ctx, tx, campaignID, pc, sheet, encounter, request.Intent.EntryID, prepared.Clock)
 		if err != nil {
@@ -3269,6 +3261,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	}
 	over, err := shapesOver(ctx, tx, campaignID, shifted)
 	if err != nil {
+		return nil, err
+	}
+	narrative += over
+	if over, err = wildShapeOver(ctx, tx, campaignID, encounter, game.WornShape(pc.Stats, prepared.Clock)); err != nil {
 		return nil, err
 	}
 	narrative += over

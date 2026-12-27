@@ -19,13 +19,18 @@ export const brutalStrikes = (capabilities: Capability[]): [string, string][] =>
   ];
 };
 
-// What a Barbarian or a Monk can add to a weapon attack, as entry options and
-// labels. The server checks each against the weapon and the turn.
+// A Druid's Primal Strike, once per turn on a hit with a weapon or a Beast form's attack.
+export const primalStrikes = (capabilities: Capability[]): [string, string][] =>
+  capabilities.some(c => c.playable && c.id === 'primal-strike') ? ['Cold', 'Fire', 'Lightning', 'Thunder'].map(type => [`+primal-${type.toLowerCase()}`, `Primal Strike (${type}, first hit of your turn)`]) : [];
+
+// What a Barbarian, a Monk or a Druid can add to a weapon attack, as entry options
+// and labels. The server checks each against the weapon and the turn.
 export const strikeChoices = (capabilities: Capability[]): [string, string][] => {
   const has = (id: string) => capabilities.some(c => c.playable && c.id === id);
   return [
     ...(has('reckless-attack') ? [['+reckless', 'Reckless Attack (your first attack roll this turn)'] as [string, string]] : []),
     ...brutalStrikes(capabilities),
     ...(has('stunning-strike') ? [['+stun', 'Stunning Strike on a hit (1 Focus Point, Monk weapon)'] as [string, string]] : []),
+    ...primalStrikes(capabilities),
   ];
 };

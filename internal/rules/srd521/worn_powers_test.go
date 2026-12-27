@@ -127,7 +127,7 @@ func TestWornPowersEndInWildShape(t *testing.T) {
 		t.Fatalf("ended: %+v", ended)
 	}
 	f.build.Features.KnownForms = []string{"wolf"}
-	f.build.Features.WildShape = &WildShapeState{Form: "wolf", StartedAt: 15, Until: 7215, Equipment: EquipmentMerge}
+	f.build.Features.WildShape = &WildShapeState{Form: "wolf", Revision: beastRevision(t, "wolf"), StartedAt: 15, Until: 7215, Equipment: EquipmentMerge}
 	record, _ := DecodeItemRecord("item-0", item, true, false)
 	record.Worn = true
 	if ended := EndedWornPowers(stats(), 20); len(ended) != 1 || !strings.Contains(WornPowerReason(f.sheet(), stats(), record, 20), "merged") {

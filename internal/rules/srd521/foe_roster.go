@@ -500,7 +500,11 @@ func ResolveFoeAttack(p FoeStatBlock, actionID string, armorClass, distanceFeet 
 	if w.Damage.Dice == 0 {
 		damage = w.Damage.Average
 	}
-	r, err := resolveAttackRollN("srd-5.2.1", a.Name, derived(term(m.Name+" "+a.Name+" attack", w.Bonus, "monsters/"+p.Slug)), damage, w.Damage.Dice, w.Damage.Sides, w.DamageType, armorClass, target, dice)
+	modifier := derived(term(m.Name+" "+a.Name+" attack", w.Bonus, "monsters/"+p.Slug))
+	if target.Shaped != nil {
+		modifier = withExhaustion(target.Shaped, modifier)
+	}
+	r, err := resolveAttackRollN("srd-5.2.1", a.Name, modifier, damage, w.Damage.Dice, w.Damage.Sides, w.DamageType, armorClass, target, dice)
 	if err != nil {
 		return nil, err
 	}

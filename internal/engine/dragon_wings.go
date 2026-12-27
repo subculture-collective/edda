@@ -120,11 +120,12 @@ func flightFeet(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, s
 	var envelope struct {
 		Build *srd521.Build `json:"srd521"`
 	}
-	if json.Unmarshal(stats, &envelope) == nil && beastShape(stats, now) == nil {
-		flight = max(flight, srd521.DragonWingsFlyAt(envelope.Build, sheet, now))
-	}
-	if shape := srd521.PolymorphShape(envelope.Build); shape != nil {
-		flight = max(flight, shape.Monster.Speeds["fly"])
+	if json.Unmarshal(stats, &envelope) == nil {
+		if shape := srd521.ShapeForm(envelope.Build, now); shape != nil {
+			flight = max(flight, shape.Monster.Speeds["fly"])
+		} else {
+			flight = max(flight, srd521.DragonWingsFlyAt(envelope.Build, sheet, now))
+		}
 	}
 	if srd521.WindWalkOn(stats, now).IsCloud(now) {
 		flight = max(flight, srd521.WindWalkFlyFeet)
@@ -194,16 +195,8 @@ func beastShape(stats []byte, now int) *srd521.Monster {
 	if json.Unmarshal(stats, &envelope) != nil {
 		return nil
 	}
-	if shape := srd521.PolymorphShape(envelope.Build); shape != nil {
+	if shape := srd521.ShapeForm(envelope.Build, now); shape != nil {
 		return &shape.Monster
 	}
-	shape := srd521.ActiveWildShape(envelope.Build, now)
-	if shape == nil {
-		return nil
-	}
-	form, _, err := srd521.WildShapeRecord(shape.Form)
-	if err != nil {
-		return nil
-	}
-	return &form
+	return nil
 }

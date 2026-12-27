@@ -237,6 +237,8 @@ type CharacterSheet struct {
 	DruidLevelChoices     []CasterLevelChoice `json:"druid_level_choices,omitempty"`
 	RangerLevelChoices    []CasterLevelChoice `json:"ranger_level_choices,omitzero"`
 	BarbarianLevelChoices []CasterLevelChoice `json:"barbarian_level_choices,omitempty"`
+	// WildShapeOptions are the Beasts a Druid can learn in place of a known form.
+	WildShapeOptions []SpellChoice `json:"wild_shape_options,omitempty"`
 	// RangerSwap is the prepared spell replacement a Long Rest has opened.
 	RangerSwap *CasterLevelChoice `json:"ranger_swap,omitempty"`
 	// FighterMasteryOptions lists unselected kinds only at a mastery increase.
@@ -512,6 +514,7 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	if err := applyPolymorph(sheet, stats); err != nil {
 		return nil, err
 	}
+	applyWildShape(sheet, readBuild(stats))
 	exhaustion, err := DecodeExhaustion(stats)
 	if err != nil {
 		return nil, err

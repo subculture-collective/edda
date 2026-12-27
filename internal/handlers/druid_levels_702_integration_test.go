@@ -3,7 +3,6 @@
 package handlers_test
 
 import (
-	"slices"
 	"strings"
 	"testing"
 
@@ -54,7 +53,7 @@ func TestIntegrationDruidLevelThreeSavesItsRow(t *testing.T) {
 		t.Fatalf("receipt: %+v %s", receipt, result.Narrative)
 	}
 	b := f.savedBuild()
-	if b.Features.Subclass != srd521.CircleOfTheLand || !slices.Contains(b.Features.KnownForms, "wolf") || len(b.Casting.SpellCohort.Spells) != len(held)+1 {
+	if b.Features.Subclass != srd521.CircleOfTheLand || len(b.Features.KnownForms) != 4 || len(b.Casting.SpellCohort.Spells) != len(held)+1 {
 		t.Fatalf("saved: %+v %v", b.Features, b.Casting.SpellCohort.Spells)
 	}
 	level := 0

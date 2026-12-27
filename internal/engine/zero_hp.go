@@ -290,9 +290,6 @@ func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID,
 		}
 		// The sheet has these and the ones the class and the species give.
 		if sheet, err := srd521.Project(stats, level, hp, maxHP, xp); err == nil {
-			if err := applyWildShape(ctx, tx, campaignID, actorID, now, sheet); err != nil {
-				return nil, err
-			}
 			resistances = sheet.Resistances
 		}
 		if bond != nil {
@@ -363,7 +360,7 @@ func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID,
 		return nil, err
 	}
 	if !shared {
-		damage, resisted = srd521.ShapeVulnerability(game.CharacterShape(stats), damage, resisted, parts)
+		damage, resisted = srd521.ShapeVulnerability(game.WornShape(stats, now), damage, resisted, parts)
 		damage, resisted = hallowed(encounter, actorID, damage, resisted, parts)
 	}
 	resisted = srd521.WithReduction(srd521.WithWarmth(resisted, warmed, damage), reduction, damage)

@@ -91,10 +91,8 @@ func trueForm(ctx context.Context, tx pgx.Tx, campaign, id uuid.UUID, encounter 
 	if err != nil {
 		return false, err
 	}
-	var actor *combat.EncounterActor
 	if activeEncounter(encounter) {
 		own = encounter.Unshift(id) || own
-		actor = encounterActor(encounter, id)
 	}
 	was = was || own
 	var stats []byte
@@ -105,7 +103,7 @@ func trueForm(ctx context.Context, tx pgx.Tx, campaign, id uuid.UUID, encounter 
 	if err != nil {
 		return false, err
 	}
-	beast, err := endWildShapeOnIncapacitated(ctx, tx, campaign, id, stats, actor)
+	beast, err := endWildShapeOnIncapacitated(ctx, tx, campaign, id, stats, encounter)
 	if err != nil {
 		return false, err
 	}

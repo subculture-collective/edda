@@ -36,7 +36,7 @@ func specialDruid(t *testing.T) (*featureTable, uuid.UUID, *srd521.WildShapeRece
 	if shape.SpeedFeet != 60 || shape.EndsAt-shape.StartedAt != 10*3600 {
 		t.Fatal("actual sustained form", shape)
 	}
-	f.act(combat.EncounterWildShape, "attack:hooves", f.target, 15, 1)
+	f.act(combat.EncounterWildShape, "form-attack:hooves", f.target, 15, 1)
 	if enc, err := game.ReadEncounter(ctx, testPool, f.campaign); err != nil || enc == nil || enc.Status == "active" {
 		t.Fatalf("encounter remains active: %+v %v", enc, err)
 	}

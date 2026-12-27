@@ -2713,8 +2713,9 @@ and `internal/db/polymorphs.go`.
 - **In a fight** an actor has a `shape`. A foe keeps its own stat block there and gets it back.
   A hold that it had on somebody ends with the change, and so do a ride and a Rage.
 - **The Beast's actions** are `combat-wild-shape` with `form-attack:<action>`, and `+knock-out`
-  to spare the creature. A Multiattack makes its attacks in order and leaves out one that
-  doesn't reach. Prone, Grappled, Restrained and Poisoned, a charge after a straight run, Pack
+  to spare the creature. A Druid's [Wild Shape form](class-resources.md)
+  uses the same ones. A Multiattack makes its attacks in order and leaves out one that doesn't
+  reach. Prone, Grappled, Restrained and Poisoned, a charge after a straight run, Pack
   Tactics, Bloodied Fury and a big cat's Nimble Escape work as the stat block says. An
   Opportunity Attack uses the form's first attack with a 5-foot reach.
 - **What a character can't do** in the shape: cast, use items or its own abilities, rest or

@@ -213,7 +213,7 @@ func applyBuffState(ctx context.Context, database statedb.DBTX, campaign, actor 
 		return err
 	}
 	// Large Form comes before Alter Self, whose Swim Speed copies the Speed.
-	large := srd521.ApplyLargeForm(stored, sheet, now)
+	srd521.ApplyLargeForm(stored, sheet, now)
 	if active := ActiveAlterSelf(stored, actor, now); active != nil {
 		switch active.Choice {
 		case srd521.AlterSelfAquatic:
@@ -241,10 +241,7 @@ func applyBuffState(ctx context.Context, database statedb.DBTX, campaign, actor 
 		sheet.Capabilities = append(sheet.Capabilities, srd521.Capability{ID: id, Label: walk.Label(now), SourceID: srd521.SourceID(srd521.WindWalkSpell), Playable: !walk.Changing(now)})
 	}
 	// A live Enlarge increases size by one category.
-	sheet.Size = srd521.CharacterSize(stored)
-	if large {
-		sheet.Size = "large"
-	}
+	sheet.Size = srd521.CurrentSize(stored, now)
 	enlarged, err := ReadCohortEffects(ctx, database, campaign, actor, srd521.EnlargeReduceSpell, now)
 	if err != nil {
 		return err

@@ -85,7 +85,7 @@ option has none, and level 15 improves only the chosen one.
 - **Primal Strike** adds 1d8 (2d8 from level 15, never 3d8) Cold, Fire,
   Lightning or Thunder damage, chosen on the hit, once on each of the Druid's
   turns. It rides a weapon attack roll (`weapon+primal-fire`) or a Wild Shape
-  Beast form's attack (`attack:bite+primal-fire`). Misses, saves, an Unarmed
+  Beast form's attack (`form-attack:bite+primal-fire`). Misses, saves, an Unarmed
   Strike and another creature's turn don't trigger it. It is a separate
   damage part, doubled on a Critical Hit.
 

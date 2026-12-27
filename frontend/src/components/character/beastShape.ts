@@ -5,7 +5,7 @@ const nimble = `${prefix}nimble-escape`;
 
 export const isFormAttack = (entry: string) => entry.startsWith(prefix);
 
-/** The actions of the Beast that Polymorph made of the character, by entry. */
+/** The actions of the Beast that the character is, by Polymorph or Wild Shape, by entry. */
 export const formAttacks = (sheet: CharacterSheetProjection) => sheet.capabilities.filter(c => isFormAttack(c.id) && c.id !== nimble && c.playable);
 
 /** A big cat's Bonus Action: Disengage or Hide. */

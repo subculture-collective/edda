@@ -395,7 +395,7 @@ func (e *Encounter) Public() *Encounter {
 			copy.Actors[i].HP, copy.Actors[i].MaxHP = 0, 0
 		}
 		if s := copy.Actors[i].Shape; s != nil {
-			copy.Actors[i].Shape = &Shape{Cast: s.Cast, Form: s.Form}
+			copy.Actors[i].Shape = &Shape{Cast: s.Cast, Form: s.Form, Wild: s.Wild}
 		}
 		if f := copy.Actors[i].Foe; f != nil {
 			parked := *f

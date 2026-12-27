@@ -246,6 +246,9 @@ type IncomingAttack struct {
 	NoCritical string
 	// Struck is what the attacker's stat block asks about the target.
 	Struck StruckCreature
+	// Shaped is the character that attacks with a Beast's stat block, whose
+	// Exhaustion lowers the roll, or nil.
+	Shaped *CharacterSheet
 }
 
 // MagicWeaponTerm is a weapon's bonus to attack and damage: from the Magic

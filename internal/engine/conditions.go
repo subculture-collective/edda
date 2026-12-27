@@ -82,7 +82,7 @@ func ApplyConditionChange(ctx context.Context, tx pgx.Tx, campaignID, actorID uu
 	}
 	// Incapacitated ends a Wild Shape form at once.
 	if receipt.After.IsIncapacitated() && !before.IsIncapacitated() {
-		if receipt.WildShapeEnded, err = endWildShapeOnIncapacitated(ctx, tx, campaignID, actorID, stats, actor); err != nil {
+		if receipt.WildShapeEnded, err = endWildShapeOnIncapacitated(ctx, tx, campaignID, actorID, stats, encounter); err != nil {
 			return nil, err
 		}
 		if receipt.WildShapeEnded != "" {

@@ -694,7 +694,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	if f.BarbarianChoices != nil {
 		projectBarbarianProgression(sheet, b, level, hp, xp)
 	}
-	projectWildShape(sheet, f)
+	projectWildShape(sheet, f, level)
 	// Every fixture level is 3 or more, so a chosen Berserker has Frenzy.
 	if f.Subclass == Berserker {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{FeatureFrenzy, "Frenzy (Path of the Berserker)", frenzySource, true})

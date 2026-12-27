@@ -45,8 +45,9 @@ the modifier, never as Disadvantage:
 
 - ability checks and saving throws, through `CheckModifier`, so previews show
   the reduced modifier;
-- attack rolls with weapons, Unarmed Strikes, spell attacks and Acid Arrow.
-  A natural 20 still hits and a natural 1 still misses;
+- attack rolls with weapons, Unarmed Strikes, spell attacks, Acid Arrow and a
+  Beast shape's attacks (Wild Shape and Polymorph). A natural 20 still hits and
+  a natural 1 still misses;
 - Initiative, through the sheet's `initiative` defense.
 
 Damage rolls, save DCs, AC and passive scores are unchanged.
@@ -67,5 +68,4 @@ The web sheet and the TUI sheet show the level and both penalties.
 ## Not covered
 
 - Death Saving Throws take no reduction.
-- Wild Shape and other borrowed stat-block attacks take no reduction.
 - Contagion-length levels and "remove all levels" effects stay unavailable.
