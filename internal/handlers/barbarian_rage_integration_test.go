@@ -36,7 +36,7 @@ func (f *featureTable) endTurn() *engine.TurnResult {
 func TestIntegrationRageEntryExtensionAndEnding(t *testing.T) {
 	f := newFeatureTable(t, "barbarian2")
 	rage := game.ActionIntent{Kind: combat.EncounterRage}
-	if p := f.previewIntent(rage); p.Available || !strings.Contains(p.Reason, "No supported encounter") {
+	if p := f.previewIntent(rage); p.Available || !strings.Contains(p.Reason, "works only in a fight") {
 		t.Fatalf("outside an encounter: %+v", p)
 	}
 	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: combat.EncounterStart}), f.target), 18, 2)
