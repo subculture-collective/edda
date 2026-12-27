@@ -241,3 +241,39 @@ func TestCommonerTraining(t *testing.T) {
 		t.Error("untrained value produced a check")
 	}
 }
+
+// The stat block of a trained Commoner lists the skill, and so does that of its copy.
+// Nothing else has a Training.
+func TestTrainedCommonerStatBlock(t *testing.T) {
+	_, version, err := FoeRecord(CommonerForm)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, p := range map[string]FoeStatBlock{
+		"commoner":       {Slug: CommonerForm, Version: version, Training: "animal-handling"},
+		"its simulacrum": {Slug: CommonerForm, Version: version, Training: "animal-handling", Copy: 2},
+	} {
+		m, err := p.Record()
+		if err != nil || len(m.Skills) != 1 || m.Skills["animal-handling"] != 2 {
+			t.Errorf("%s: %v, %v", name, m.Skills, err)
+		}
+	}
+	if m, _, _ := FoeRecord(CommonerForm); len(m.Skills) != 0 {
+		t.Errorf("the training stayed on the source record: %v", m.Skills)
+	}
+	_, wight, err := FoeRecord(FoeWight)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, p := range map[string]FoeStatBlock{
+		"a wight":       {Slug: FoeWight, Version: wight, Training: "stealth"},
+		"unknown skill": {Slug: CommonerForm, Version: version, Training: "strength"},
+	} {
+		if _, err := p.Record(); err == nil {
+			t.Errorf("%s was trained", name)
+		}
+	}
+	if m, trained, err := (CommonerTraining{"stealth"}).Trained(Monster{Name: "Frog"}); err != nil || trained || m.Skills != nil {
+		t.Errorf("a commoner that is a frog now: %+v, %v, %v", m, trained, err)
+	}
+}

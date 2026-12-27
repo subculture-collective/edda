@@ -104,12 +104,12 @@ func (r *emanationRun) studies(ctx context.Context, encounter *combat.Encounter,
 	if !encounter.Budget.Action || encounter.Budget.Turned || encounter.Budget.Commanded != "" || foe.IsIncapacitated() || foe.CantTakeActions() {
 		return false, nil
 	}
-	modifier, ok := game.FoeCheckModifier(encounter, foe.ID, "investigation", "int")
+	check, ok := game.FoeCheck(encounter, foe.ID, "investigation", "int")
 	if !ok {
 		return false, nil
 	}
 	name := foe.Name
-	rolled, err := foeStudies(ctx, r.tx, r.campaignID, encounter, modifier, dc, r.dice)
+	rolled, err := foeStudies(ctx, r.tx, r.campaignID, encounter, check, dc, r.dice)
 	if err != nil {
 		return false, err
 	}

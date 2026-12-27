@@ -22,6 +22,9 @@ func TestParseFightPlan(t *testing.T) {
 		args["allies"] = allies
 		return args
 	}
+	trained := func(block, skill string) map[string]any {
+		return map[string]any{"name": "Harl", "description": "Tall.", "stat_block": block, "training": skill}
+	}
 	water := func(value any) map[string]any {
 		args := plan(30.0, "dim", here, fresh)
 		args["underwater"] = value
@@ -33,6 +36,8 @@ func TestParseFightPlan(t *testing.T) {
 	}{
 		"underwater":                   {water("strong-current"), ""},
 		"in another water":             {water("lava"), "underwater must be calm or strong-current, or left out"},
+		"a trained wolf":               {plan(30.0, "dim", here, trained("wolf", "athletics")), "foes[1].training is only for a commoner"},
+		"two skills":                   {plan(30.0, "dim", here, trained("commoner", "athletics, stealth")), "choose one of acrobatics, animal-handling, arcana"},
 		"nobody beside the character":  {beside([]any{}, here, fresh), ""},
 		"allies that are not a list":   {beside("Bram", here), "a list of at most 1"},
 		"too many allies":              {beside([]any{fresh, fresh}, here), "a list of at most 1"},
@@ -71,9 +76,9 @@ func TestParseFightAllies(t *testing.T) {
 	id := uuid.New()
 	got, err := parseFightPlan(map[string]any{
 		"foes":   []any{map[string]any{"name": "Reed Wolf", "description": "Thin.", "stat_block": "wolf"}},
-		"allies": []any{map[string]any{"npc_id": id.String(), "stat_block": "guard"}}, "distance_feet": 30.0, "light": "dim",
+		"allies": []any{map[string]any{"npc_id": id.String(), "stat_block": "commoner", "training": "Animal Handling"}}, "distance_feet": 30.0, "light": "dim",
 	}, 2, 1)
-	if err != nil || len(got.Foes) != 1 || len(got.Allies) != 1 || got.Allies[0].NPCID != id || got.Allies[0].StatBlock != "guard" {
+	if err != nil || len(got.Foes) != 1 || len(got.Allies) != 1 || got.Allies[0].NPCID != id || got.Allies[0].StatBlock != "commoner" || got.Allies[0].Training != "animal-handling" || got.Foes[0].Training != "" {
 		t.Fatalf("plan = %+v, %v", got, err)
 	}
 }

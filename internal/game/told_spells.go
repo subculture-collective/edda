@@ -276,7 +276,7 @@ func (b *sceneBuilder) noticeFields(spell srd521.StorySpell, choice string, earl
 			continue
 		}
 		heeded := !moves && every(func(m StoryMagic) bool { return b.enc.Noticed(m.Cast, foe.ID) })
-		_, examines := FoeCheckModifier(b.enc, foe.ID, "investigation", "int")
+		_, examines := FoeCheck(b.enc, foe.ID, "investigation", "int")
 		// No check shows a double of the caster for what it is, only a touch.
 		examines = examines && spell.ID != srd521.MisleadSpell
 		out = append(out, noticeField(foe, spell, choice, heeded, examines))

@@ -82,8 +82,9 @@ func copyCreature(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 		return refused, err
 	}
 	hp, id, name := m.HP.Average, uuid.Nil, "Simulacrum of "+target.Name
-	if err := tx.QueryRow(ctx, `INSERT INTO npcs(campaign_id,name,description,disposition,hp,location_id,properties) VALUES($1,$2,$3,100,$4,$5,jsonb_build_object('`+srd521.SummonKey+`',$6::jsonb,'srd521_target',$7::jsonb)) RETURNING id`,
-		campaign, name, fmt.Sprintf("A copy of %s that %s made of ice and snow.", target.Name, pc.Name), hp, *pc.CurrentLocationID, bond, facts).Scan(&id); err != nil {
+	if err := tx.QueryRow(ctx, `INSERT INTO npcs(campaign_id,name,description,disposition,hp,location_id,properties)
+		SELECT $1,$2,$3,100,$4,$5,jsonb_build_object('`+srd521.SummonKey+`',$6::jsonb,'srd521_target',$7::jsonb)||COALESCE(jsonb_build_object('`+srd521.TrainingKey+`',NULLIF(properties->'`+srd521.TrainingKey+`','null'::jsonb)),'{}') FROM npcs WHERE id=$8 AND campaign_id=$1 RETURNING id`,
+		campaign, name, fmt.Sprintf("A copy of %s that %s made of ice and snow.", target.Name, pc.Name), hp, *pc.CurrentLocationID, bond, facts, target.ID).Scan(&id); err != nil {
 		return refused, err
 	}
 	if err := logSummoned(ctx, tx, campaign, "Simulacrum", "A copy takes shape out of the snow.", id); err != nil {

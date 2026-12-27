@@ -442,8 +442,8 @@ func (r *emanationRun) breaksFree(ctx context.Context, encounter *combat.Encount
 	if !encounter.Budget.Action {
 		return false, nil
 	}
-	modifier, known := game.FoeCheckModifier(encounter, creature.ID, "athletics", "str")
-	if !known || modifier+20 < dc {
+	check, known := game.FoeCheck(encounter, creature.ID, "athletics", "str")
+	if !known || check.Modifier+20 < dc {
 		return false, nil
 	}
 	encounter.Budget.Action = false
@@ -451,7 +451,7 @@ func (r *emanationRun) breaksFree(ctx context.Context, encounter *combat.Encount
 	if err != nil {
 		return false, err
 	}
-	free, err := srd521.AreaSave{DC: dc, Modifier: modifier, Advantage: encounter.Strengthened(creature.ID, "strength"), Disadvantage: hampered}.Resolve(r.dice)
+	free, err := srd521.AreaSave{DC: dc, Modifier: check.Modifier, Advantage: check.Advantage || encounter.Strengthened(creature.ID, "strength"), Disadvantage: hampered}.Resolve(r.dice)
 	if err != nil {
 		return false, err
 	}

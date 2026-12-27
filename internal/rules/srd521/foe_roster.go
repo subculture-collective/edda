@@ -101,6 +101,8 @@ type FoeStatBlock struct {
 	// Copy is the Hit Point maximum of a creature that Simulacrum made (service_spells.go),
 	// or 0 for any other.
 	Copy int `json:"copy,omitempty"`
+	// Training is the skill a Commoner is trained in, or "" (consumed_forms.go).
+	Training string `json:"training,omitempty"`
 }
 
 // FoeRosterSlugs lists the roster.
@@ -310,6 +312,15 @@ func (p FoeStatBlock) Record() (Monster, error) {
 	if p.Version != version || p.Slug == FoeMummy && !slices.Contains(m.Sizes, p.Size) || p.Slug != FoeMummy && p.Size != "" ||
 		p.Form != "" && (p.Form == FoeTrueForm || shiftForms[p.Slug][p.Form].walk == 0) {
 		return Monster{}, fmt.Errorf("unsupported %s revision", m.Name)
+	}
+	if p.Training != "" {
+		var trained bool
+		if m, trained, err = (CommonerTraining{p.Training}).Trained(m); err != nil {
+			return Monster{}, err
+		}
+		if !trained {
+			return Monster{}, fmt.Errorf("%s has no Training", m.Name)
+		}
 	}
 	if p.Copy != 0 {
 		return p.copyRecord(m)

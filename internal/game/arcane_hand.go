@@ -202,53 +202,58 @@ func handFits(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, pc
 	return reason, nil
 }
 
-// escapeModifiers are a creature's modifiers for Strength (Athletics) and Dexterity
-// (Acrobatics) checks. known is false when nothing says how strong it is.
-func escapeModifiers(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, facts *CreatureFacts) (athletics, acrobatics int, known bool, err error) {
-	block, err := ownBlock(ctx, database, campaign, facts.ID)
+// escapeChecks are a creature's Strength (Athletics) and Dexterity (Acrobatics) checks.
+// known is false when nothing says how strong it is.
+func escapeChecks(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, facts *CreatureFacts) (athletics, acrobatics CreatureCheck, known bool, err error) {
+	block, trained, err := ownBlock(ctx, database, campaign, facts.ID)
 	switch {
 	case err != nil:
-		return 0, 0, false, err
+		return athletics, acrobatics, false, err
 	case block != nil:
-		athletics, acrobatics = block.Abilities["str"].Modifier, block.Abilities["dex"].Modifier
-		if skill, ok := block.Skills["athletics"]; ok {
-			athletics = skill
-		}
-		if skill, ok := block.Skills["acrobatics"]; ok {
-			acrobatics = skill
-		}
+		athletics, _ = blockCheck(*block, trained, "athletics", "str")
+		acrobatics, _ = blockCheck(*block, trained, "acrobatics", "dex")
 		return athletics, acrobatics, true, nil
 	case facts.Defense != nil && facts.Defense.Strength != nil:
-		return *facts.Defense.Strength, facts.Dex, true, nil
+		return CreatureCheck{Modifier: *facts.Defense.Strength}, CreatureCheck{Modifier: facts.Dex}, true, nil
 	}
-	return 0, facts.Dex, false, nil
+	return athletics, CreatureCheck{Modifier: facts.Dex}, false, nil
 }
 
-// ownBlock is the stat block of a creature, or nil when it has none.
-func ownBlock(ctx context.Context, database statedb.DBTX, campaign, id uuid.UUID) (*srd521.Monster, error) {
+// ownBlock is the stat block of a creature, or nil when it has none, and the skill of a
+// Commoner's Training.
+func ownBlock(ctx context.Context, database statedb.DBTX, campaign, id uuid.UUID) (*srd521.Monster, string, error) {
 	var target []byte
-	if err := database.QueryRow(ctx, `SELECT properties->'srd521_target' FROM npcs WHERE id=$1 AND campaign_id=$2`, id, campaign).Scan(&target); err != nil {
-		return nil, fmt.Errorf("read the creature: %w", err)
+	var training string
+	if err := database.QueryRow(ctx, `SELECT properties->'srd521_target',COALESCE(properties->>'`+srd521.TrainingKey+`','') FROM npcs WHERE id=$1 AND campaign_id=$2`, id, campaign).Scan(&target, &training); err != nil {
+		return nil, "", fmt.Errorf("read the creature: %w", err)
 	}
-	return creatureBlock(ctx, database, campaign, id, target)
+	block, err := creatureBlock(ctx, database, campaign, id, target)
+	if err != nil || block == nil {
+		return nil, "", err
+	}
+	trained, ok, err := srd521.CommonerTraining{Skill: training}.Trained(*block)
+	if err != nil || !ok {
+		return block, "", err
+	}
+	return &trained, training, nil
 }
 
-// AthleticsCheck is a creature's modifier for a Strength (Athletics) check, when a stat
-// block or the owner's rulings say how strong it is.
-func AthleticsCheck(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, facts *CreatureFacts) (modifier int, known bool, err error) {
-	modifier, _, known, err = escapeModifiers(ctx, database, campaign, facts)
-	return modifier, known, err
+// AthleticsCheck is a creature's Strength (Athletics) check, when a stat block or the
+// owner's rulings say how strong it is.
+func AthleticsCheck(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, facts *CreatureFacts) (check CreatureCheck, known bool, err error) {
+	check, _, known, err = escapeChecks(ctx, database, campaign, facts)
+	return check, known, err
 }
 
-// EscapeCheck is a creature's better modifier for the action that escapes a grapple,
-// and what it is called: Strength (Athletics) or Dexterity (Acrobatics). A creature
-// without a stat block uses the saving throws that the owner ruled for it.
-func EscapeCheck(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, facts *CreatureFacts) (modifier int, ability, name string, err error) {
-	athletics, acrobatics, known, err := escapeModifiers(ctx, database, campaign, facts)
+// EscapeCheck is a creature's better check for the action that escapes a grapple, and
+// what it is called: Strength (Athletics) or Dexterity (Acrobatics). A creature without
+// a stat block uses the saving throws that the owner ruled for it.
+func EscapeCheck(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, facts *CreatureFacts) (check CreatureCheck, ability, name string, err error) {
+	athletics, acrobatics, known, err := escapeChecks(ctx, database, campaign, facts)
 	if err != nil {
-		return 0, "", "", err
+		return check, "", "", err
 	}
-	if !known || acrobatics > athletics {
+	if !known || acrobatics.Modifier > athletics.Modifier {
 		return acrobatics, "dexterity", "Dexterity (Acrobatics)", nil
 	}
 	return athletics, "strength", "Strength (Athletics)", nil

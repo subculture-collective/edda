@@ -230,6 +230,27 @@ type CommonerTraining struct {
 	Skill string `json:"skill"`
 }
 
+// TrainingKey is the property that keeps a Commoner's trained skill.
+const TrainingKey = "srd521_training"
+
+// TrainsIn reports a stat block whose Training is the GM's to choose.
+func TrainsIn(slug string) bool { return slug == CommonerForm }
+
+// Trained is the Commoner's stat block with the skill it is trained in. Any other
+// creature has no Training, so one that a spell turned into something else keeps it
+// for later.
+func (t CommonerTraining) Trained(m Monster) (Monster, bool, error) {
+	if t.Skill == "" || m.Name != consumedForms[CommonerForm].name {
+		return m, false, nil
+	}
+	check, _, err := t.Check(t.Skill)
+	if err != nil {
+		return Monster{}, false, err
+	}
+	m.Skills = map[string]int{t.Skill: check.Value}
+	return m, true, nil
+}
+
 // ResolveCommonerTraining records the GM's one skill. gm is set only from the
 // campaign's authoritative GM actor, never from a request body: a player's
 // choice, no choice (the GM's decision is never inferred), a second skill or

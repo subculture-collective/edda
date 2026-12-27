@@ -129,26 +129,24 @@ func (s *StormRuling) walks(v SceneAnswers, inside []uuid.UUID) {
 	}
 }
 
-// NoticeCheck is a creature's better modifier for the Wisdom (Perception) and the Wisdom
+// NoticeCheck is a creature's better one of the Wisdom (Perception) and the Wisdom
 // (Survival) check that shows it camouflaged ground: that of its stat block, or the Wisdom
 // that the owner ruled for it. known is false when nothing says how wise it is.
-func NoticeCheck(ctx context.Context, database statedb.DBTX, campaign, id uuid.UUID) (modifier int, known bool, err error) {
-	block, err := ownBlock(ctx, database, campaign, id)
+func NoticeCheck(ctx context.Context, database statedb.DBTX, campaign, id uuid.UUID) (check CreatureCheck, known bool, err error) {
+	block, trained, err := ownBlock(ctx, database, campaign, id)
 	if err != nil {
-		return 0, false, err
+		return check, false, err
 	}
 	if block != nil {
-		modifier = block.Abilities["wis"].Modifier
-		for _, skill := range []string{"perception", "survival"} {
-			if m, ok := block.Skills[skill]; ok {
-				modifier = max(modifier, m)
-			}
+		check, _ = blockCheck(*block, trained, "perception", "wis")
+		if survival, _ := blockCheck(*block, trained, "survival", "wis"); survival.Modifier > check.Modifier {
+			check = survival
 		}
-		return modifier, true, nil
+		return check, true, nil
 	}
 	t := CohortTarget{ID: id}
 	if ok, err := attachDefense(ctx, database, campaign, &t, false); err != nil || !ok {
-		return 0, false, err
+		return check, false, err
 	}
-	return t.Defense.Wisdom, true, nil
+	return CreatureCheck{Modifier: t.Defense.Wisdom}, true, nil
 }

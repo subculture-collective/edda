@@ -101,6 +101,9 @@ What the server checks (`internal/game/story_fight.go`):
   give it any name and look, and is told what the fight
   [leaves out](foe-roster.md#every-other-stat-block) of the stat block, such as a
   dragon's breath.
+- A Commoner can be given the one skill it is trained in (`training`). It adds its
+  Proficiency Bonus and has Advantage on checks with that skill, and keeps the skill: a
+  different one is refused later. You aren't told.
 - Together the creatures are worth no more XP than the high
   [budget](encounter-budgets.md) of one character of your level, with companions or
   without. A Mummy always stands alone.
