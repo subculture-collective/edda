@@ -554,6 +554,14 @@ func serializeState(state *game.GameState) string {
 		sb.WriteString("\n")
 	}
 
+	if srdState(state) && len(state.SceneObjects) > 0 {
+		sb.WriteString("### Things Here\n")
+		for _, line := range state.SceneObjects {
+			fmt.Fprintf(&sb, "- %s\n", line)
+		}
+		sb.WriteString("\n")
+	}
+
 	// Active quests
 	if len(state.ActiveQuests) > 0 {
 		sb.WriteString("### Active Quests\n")

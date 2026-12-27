@@ -24,7 +24,7 @@ func confirmOilDouse(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc doma
 	var save srd521.SaveRoll
 	targetName := ""
 	if target.Object != nil {
-		if target.Object.GlassBottle == nil {
+		if target.Object.Body == nil {
 			return nil, ErrActionRefresh
 		}
 		targetName = target.Object.Name
@@ -71,7 +71,7 @@ func confirmOilDouse(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc doma
 			return nil, err
 		}
 		if target.Object != nil {
-			tag, err = tx.Exec(ctx, `UPDATE npcs SET properties=jsonb_set(properties,'{srd521_oil_coating}',$3::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND properties#>>'{srd521_agreed_glass_bottle,profile}'=$4 AND (properties#>>'{srd521_agreed_glass_bottle,hp}')::int=$5`, target.ID, campaign, raw, game.GlassBottleProfile, target.Object.GlassBottle.HP)
+			tag, err = tx.Exec(ctx, `UPDATE npcs SET properties=jsonb_set(properties,'{srd521_oil_coating}',$3::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND (properties->$4::text->>'hp')::int=$5`, target.ID, campaign, raw, srd521.ObjectBodyKey, target.Object.Body.HP)
 		} else {
 			tag, err = tx.Exec(ctx, `UPDATE npcs SET properties=jsonb_set(properties,'{srd521_oil_coating}',$3::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND alive AND hp>0`, target.ID, campaign, raw)
 		}
@@ -85,7 +85,7 @@ func confirmOilDouse(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc doma
 		r.ExpiresAt = coat.ExpiresAt
 		r.Reason = fmt.Sprintf("One Oil flask and one attack spent: %s fails the DC %d Dexterity save and is coated for 1 minute.", r.Target, plan.DC)
 		if target.Object != nil {
-			r.SourceIDs = append(r.SourceIDs, "srd-5.2.1:content/rules-glossary/breaking-objects")
+			r.SourceIDs = append(r.SourceIDs, srd521.ObjectBreakSource)
 			r.Reason = fmt.Sprintf("One Oil flask and one attack spent: %s automatically fails the DC %d Dexterity save because the object has no ability scores; coated for 1 minute.", r.Target, plan.DC)
 		}
 	}

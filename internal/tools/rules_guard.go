@@ -28,6 +28,7 @@ var srdStoryTools = map[string]bool{
 	domain.StageFightTool: true, domain.AwardExperienceTool: true, domain.GiveCoinsTool: true,
 	domain.AskPaymentTool: true, domain.OfferGoodsTool: true, domain.GiveItemTool: true, domain.TakeItemTool: true,
 	domain.EndMagicTool: true, domain.SpringWardTool: true, domain.HarmWallTool: true,
+	domain.PlaceObjectTool: true,
 
 	// The scene and its people.
 	"describe_scene": true, "present_choices": true, "generate_name": true,
@@ -53,7 +54,7 @@ var srdStoryTools = map[string]bool{
 var SRDOnlyTools = []string{
 	domain.RequestCheckTool, domain.StageFightTool, domain.AwardExperienceTool, domain.GiveCoinsTool,
 	domain.AskPaymentTool, domain.OfferGoodsTool, domain.GiveItemTool, domain.TakeItemTool, domain.EndMagicTool,
-	domain.SpringWardTool, domain.HarmWallTool,
+	domain.SpringWardTool, domain.HarmWallTool, domain.PlaceObjectTool,
 }
 
 // SRDStoryTool says whether the storyteller may use the named tool in an

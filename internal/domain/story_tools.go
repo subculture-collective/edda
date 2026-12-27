@@ -40,6 +40,9 @@ const (
 	// HarmWallTool damages a section of a wall that the character cast, or has
 	// creatures go through the place where one was destroyed.
 	HarmWallTool = "harm_wall"
+
+	// PlaceObjectTool puts things in the scene that a spell can hit, or changes them.
+	PlaceObjectTool = "place_object"
 )
 
 // AskedCheckTool is the history record a story turn leaves when it takes up a

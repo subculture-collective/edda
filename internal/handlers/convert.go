@@ -274,7 +274,7 @@ func npcToResponse(n statedb.Npc) api.NPCResponse {
 	delete(properties, srd521.HeartSightKey)
 	delete(properties, srd521.InkKey)
 	delete(properties, srd521.CreatureLongRestKey)
-	delete(properties, game.GlassBottleKey)
+	delete(properties, srd521.ObjectBodyKey)
 	if target, ok := properties["srd521_target"].(map[string]any); ok {
 		delete(target, "eyebite_flight_route")
 	}
@@ -521,6 +521,8 @@ func storyRewardEvent(call engine.AppliedToolCall) (api.ResolutionEvent, bool) {
 		event.Label, event.Outcome, event.Details["reason"], event.Details["results"] = "Spell took effect", result.Name, result.Reason, result.Results
 	case domain.HarmWallTool:
 		event.Label, event.Outcome, event.Details["reason"], event.Details["results"] = "Your wall", result.Name, result.Reason, result.Results
+	case domain.PlaceObjectTool:
+		event.Label, event.Outcome = "In the scene", game.PlacedObjectsText(call.Result)
 	}
 	return event, event.Outcome != ""
 }
@@ -584,7 +586,7 @@ func engineResolutionEventsToAPI(applied []engine.AppliedToolCall) []api.Resolut
 			if event, ok := askedCheckEvent(call); ok {
 				out = append(out, event)
 			}
-		case domain.StageFightTool, domain.AwardExperienceTool, domain.GiveCoinsTool, domain.AskPaymentTool, domain.OfferGoodsTool, domain.GiveItemTool, domain.TakeItemTool, domain.EndMagicTool, domain.SpringWardTool, domain.HarmWallTool:
+		case domain.StageFightTool, domain.AwardExperienceTool, domain.GiveCoinsTool, domain.AskPaymentTool, domain.OfferGoodsTool, domain.GiveItemTool, domain.TakeItemTool, domain.EndMagicTool, domain.SpringWardTool, domain.HarmWallTool, domain.PlaceObjectTool:
 			if event, ok := storyRewardEvent(call); ok {
 				out = append(out, event)
 			}

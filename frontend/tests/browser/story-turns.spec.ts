@@ -204,6 +204,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
             { type: 'give_item', label: 'Received', outcome: 'Sealed letter', details: { reason: 'Pressed into your hand' } },
             { type: 'take_item', label: 'Gave up', outcome: 'Torch × 2', details: { reason: 'Left with the ferryman' } },
             { type: 'spring_ward', label: 'Spell took effect', outcome: 'Glyph of Warding', details: { reason: 'The lid opens', results: ['Bram fails the Dexterity save and takes 9 Fire damage (73 Hit Points left).'] } },
+            { type: 'place_object', label: 'In the scene', outcome: 'Glass Bottle, 20 feet away; Lamp, gone', details: {} },
           ]) }));
       });
     });
@@ -234,6 +235,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     await expect(last.getByText('Received: Sealed letter · Pressed into your hand')).toBeVisible();
     await expect(last.getByText('Gave up: Torch × 2 · Left with the ferryman')).toBeVisible();
     await expect(last.getByText('Spell took effect: Glyph of Warding · The lid opens · Bram fails the Dexterity save and takes 9 Fire damage (73 Hit Points left).')).toBeVisible();
+    await expect(last.getByText('In the scene: Glass Bottle, 20 feet away; Lamp, gone')).toBeVisible();
     await last.getByText('Turn details').click();
     await expect(last.getByText('For sale here: Rope, Torch · they buy from you')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Send action', exact: true })).toBeInViewport({ ratio: 1 });

@@ -174,20 +174,20 @@ func prepareOilDouse(ctx context.Context, db statedb.DBTX, campaign domain.Campa
 		plan.Targets = append(plan.Targets, OilDouseTarget{ID: actor.ID, Facts: facts, Cover: space.Cover, Coating: coating})
 		p.Targets = append(p.Targets, ActionTarget{ID: actor.ID, Label: facts.Name, DistanceFeet: space.DistanceFeet})
 	}
-	// The agreed Glass Bottle is a distinct scene object without ability
-	// scores, so the pinned Breaking Objects rule makes the save fail.
+	// An object has no ability scores, so the pinned Breaking Objects rule makes the
+	// save fail.
 	objects, err := readCohortObjects(ctx, db, campaign, pc, nil, cohortNeeds{rangeFeet: srd521.OilDouseRange}, lock)
 	if err != nil {
 		return nil, err
 	}
 	for _, t := range objects {
-		if t.GlassBottle == nil || t.OilCoating.Live(now) {
+		if t.Body == nil || t.OilCoating.Live(now) {
 			continue
 		}
 		object := t
 		distance := t.Distance
 		plan.Targets = append(plan.Targets, OilDouseTarget{ID: t.ID, Object: &object, Coating: t.OilCoating})
-		p.Targets = append(p.Targets, ActionTarget{ID: t.ID, Label: t.Name + " (agreed object)", DistanceFeet: &distance})
+		p.Targets = append(p.Targets, ActionTarget{ID: t.ID, Label: t.Name + " (object)", DistanceFeet: &distance})
 	}
 	if len(plan.Targets) == 0 {
 		p.Reason = "No known eligible creature or agreed object within 20 feet and a clear path; unqualified objects and overlapping Oil are unavailable."

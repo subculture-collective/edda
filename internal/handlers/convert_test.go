@@ -269,11 +269,11 @@ func TestBanditReceiptsUseSharedResolutionContract(t *testing.T) {
 }
 
 func TestNPCRawOilAndGlassRedacted(t *testing.T) {
-	r := npcToResponse(statedb.Npc{Properties: mustJSON(t, map[string]any{"srd521_oil_coating": map[string]any{"action_id": "private", "expires_at": 60}, "srd521_agreed_glass_bottle": map[string]any{"hp": 2}, "visible": "known"})})
+	r := npcToResponse(statedb.Npc{Properties: mustJSON(t, map[string]any{"srd521_oil_coating": map[string]any{"action_id": "private", "expires_at": 60}, "srd521_object_body": map[string]any{"hp": 2}, "visible": "known"})})
 	if _, ok := r.Properties["srd521_oil_coating"]; ok {
 		t.Fatal("raw coating leaked")
 	}
-	if _, ok := r.Properties["srd521_agreed_glass_bottle"]; ok {
+	if _, ok := r.Properties["srd521_object_body"]; ok {
 		t.Fatal("raw HP leaked")
 	}
 	if r.Properties["visible"] != "known" {

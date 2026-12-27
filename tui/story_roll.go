@@ -166,6 +166,12 @@ func rewardNotices(applied []engine.AppliedToolCall) []string {
 		notices = append(notices, fmt.Sprintf("You receive %s: %s.", given.Coins, strings.TrimRight(given.Reason, ".")))
 	}
 	for _, call := range applied {
+		if call.Tool == domain.PlaceObjectTool {
+			if text := game.PlacedObjectsText(call.Result); text != "" {
+				notices = append(notices, fmt.Sprintf("In the scene: %s.", text))
+			}
+			continue
+		}
 		verb := map[string]string{domain.GiveItemTool: "You receive", domain.TakeItemTool: "You give up", domain.EndMagicTool: "Your spell ends:", domain.SpringWardTool: "Your spell takes effect:", domain.HarmWallTool: "Something happens to your wall:"}[call.Tool]
 		var item struct {
 			Name     string `json:"name"`

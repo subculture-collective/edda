@@ -31,7 +31,7 @@ func TestIntegrationAgreedGlassBottleShatter(t *testing.T) {
 	before := e.request(e.spell("shatter", 2), e.mira)
 	e.must(en.DeclareGlassBottle(t.Context(), e.campaign, testUserID, declaration))
 	hp := func() string {
-		return e.scalar(`SELECT properties#>>'{srd521_agreed_glass_bottle,hp}' FROM npcs WHERE id=$1`, bottle)
+		return e.scalar(`SELECT properties#>>'{srd521_object_body,hp}' FROM npcs WHERE id=$1`, bottle)
 	}
 	if hp() != "2" {
 		t.Fatalf("new profile HP %s", hp())
@@ -79,11 +79,11 @@ func TestIntegrationAgreedGlassBottleShatter(t *testing.T) {
 	}
 	req = one.request
 	r := receiptAs[srd521.CohortCastReceipt](t, one.result)
-	if len(r.Results) != 1 || !strings.Contains(r.Results[0].Outcome, "Glass Bottle breaks") || hp() != "0" {
+	if len(r.Results) != 1 || !strings.Contains(r.Results[0].Outcome, "it breaks") || hp() != "0" {
 		t.Fatalf("persistent damage: %+v HP=%s", r, hp())
 	}
 	r = receiptAs[srd521.CohortCastReceipt](t, e.confirm(req))
-	if len(r.Results) != 1 || !strings.Contains(r.Results[0].Outcome, "Glass Bottle breaks") || hp() != "0" {
+	if len(r.Results) != 1 || !strings.Contains(r.Results[0].Outcome, "it breaks") || hp() != "0" {
 		t.Fatalf("replay: %+v HP=%s", r, hp())
 	}
 	if e.prepare(e.spell("shatter", 2)).Available {

@@ -42,6 +42,9 @@ type GameState struct {
 	// SceneEffects are the magical effects on an SRD 5.2.1 character that the
 	// scene has to show, such as Invisibility.
 	SceneEffects []string
+	// SceneObjects are the things at an SRD 5.2.1 character's place that spells can
+	// aim at (docs/scene-objects.md).
+	SceneObjects []string
 }
 
 // CreateCampaignParams holds parameters for creating a new campaign.

@@ -724,18 +724,14 @@ damage is created for a miss, zero damage, or an expired coating.
 Only an ordinary attack is spent: no Bonus Action, Haste-only attack or
 Pact-weapon-only extra attack. Choose the target in the Oil dousing panel,
 or use `/oil-douse OIL-ID [KNOWN-TARGET-ID]`, then confirm or cancel.
-The same confirmed action accepts one actual nearby agreed Tiny fragile
-Glass Bottle with a known clear path. SRD 5.2.1 p. 178 specifies that
-objects without ability scores fail all saves; this source has no score,
-so the DC is recorded and no save die is rolled. The approved AC 13/HP 2
-profile comes from the existing GM declaration. A hit from the existing
-Fire Bolt resolver applies actual Fire damage to this profile and adds
-5 Fire before the coating dries, with no added roll, even if the bottle
-itself is not flammable. A miss or a hit at the exact 60-second boundary
-does not add damage. Destroyed objects are not targetable. Overlapping
-coatings and unqualified objects remain unavailable; no generic object
-geometry, ability score or alternate effect is invented. Oil-space
-dousing (#1729) is separate.
+The same confirmed action accepts one [thing of the scene](scene-objects.md)
+that has Hit Points, within reach of the throw and with a clear path. SRD 5.2.1
+p. 178 specifies that objects without ability scores fail all saves; this
+source has no score, so the DC is recorded and no save die is rolled. Fire
+damage from a spell then adds 5 Fire before the coating dries, with no added
+roll, even if the thing itself is not flammable. A miss or a hit at the exact
+60-second boundary does not add damage. Broken things are not targetable, and
+a coated one takes no second coating. Oil-space dousing (#1729) is separate.
 
 ### Ground Oil (bounded encounter fixture)
 

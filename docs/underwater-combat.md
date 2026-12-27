@@ -32,7 +32,8 @@ as `water` on the encounter.
 - **Ranged weapons**, thrown ones too, have Disadvantage. Beyond the normal range they
   always miss. Edda doesn't let the character make such an attack and says why, so
   no ammunition or attack is lost. Creatures don't make one either.
-- **Fire.** Everything in the fight has Resistance to Fire damage.
+- **Fire.** Everything in the fight has Resistance to Fire damage, and so have the
+  [things in the scene](scene-objects.md). Nothing starts burning.
 
 The two attack rules are for weapons only. A bite, a claw, a tentacle, an Unarmed Strike
 or a spell attack isn't affected. A stat block doesn't say which attacks use a weapon, so

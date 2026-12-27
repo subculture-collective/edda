@@ -83,7 +83,7 @@ func (b slainBody) risen(ctx context.Context, tx pgx.Tx, campaign uuid.UUID) err
 }
 
 // logRisen makes the new creatures known to the scene, whose characters saw them rise.
-// A story turn's own log names whoever rose during it (whoRose).
+// A story turn's own log names whoever rose during it (newcomers).
 func logRisen(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, why string, risen []uuid.UUID, note string) error {
 	if ctx.Value(toolTxKey{}) != nil {
 		return nil
@@ -92,18 +92,18 @@ func logRisen(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, why string, ri
 	return err
 }
 
-// whoRose adds the Zombies that rose beside a character during a story turn to those the
-// turn met.
-func whoRose(ctx context.Context, tx pgx.Tx, campaign, attempt uuid.UUID, met []uuid.UUID) ([]uuid.UUID, error) {
+// newcomers adds the Zombies that rose beside a character during a story turn, and the
+// things that the storyteller put there, to those the turn met.
+func newcomers(ctx context.Context, tx pgx.Tx, campaign, attempt uuid.UUID, met []uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := tx.Query(ctx, `SELECT n.id FROM npcs n JOIN turn_attempts a ON a.id=$2 AND a.campaign_id=n.campaign_id
-		WHERE n.campaign_id=$1 AND n.created_at>=a.created_at AND n.properties ?| ARRAY['`+srd521.SummonKey+`','`+srd521.WightZombieKey+`']
+		WHERE n.campaign_id=$1 AND n.created_at>=a.created_at AND n.properties ?| ARRAY['`+srd521.SummonKey+`','`+srd521.WightZombieKey+`','`+srd521.ObjectBodyKey+`']
 		AND EXISTS(SELECT 1 FROM player_characters p WHERE p.campaign_id=n.campaign_id AND p.current_location_id=n.location_id) ORDER BY n.name,n.id`, campaign, attempt)
 	if err != nil {
-		return nil, fmt.Errorf("read who rose: %w", err)
+		return nil, fmt.Errorf("read who is new here: %w", err)
 	}
 	rose, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
 	if err != nil {
-		return nil, fmt.Errorf("read who rose: %w", err)
+		return nil, fmt.Errorf("read who is new here: %w", err)
 	}
 	for _, id := range rose {
 		if !slices.Contains(met, id) {

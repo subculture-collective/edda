@@ -16,6 +16,7 @@ character sheet and never by the storyteller.
 | Ask for one ability check or saving throw | Roll a die or tell you the DC |
 | Put a fight in front of you | Start or play the fight |
 | Give experience, coins, items and magic items, within limits | Take coins, or an item you didn't part with |
+| Put things in the scene that you can aim a spell at | Decide what a spell does to them |
 | Name a price and open a shop | Pay, buy or sell for you |
 
 `internal/tools/rules_guard.go` lists the tools it may call. The registry
@@ -923,6 +924,14 @@ Four spells put a barrier 10 feet around a point instead:
   again when the field ends, if it has time left. End your Concentration to cast again.
 
 The rules are in [the spell notes](spell-cohort.md#walls-and-cages).
+
+## Things you can aim at
+
+The storyteller can put a bottle, a rope or a stack of papers in the scene. The turn then
+shows **In the scene: Glass Bottle, 20 feet away**, and your spells offer it as a target.
+Edda keeps its Hit Points, and a thing that catches fire burns until somebody puts it out.
+If something you want to break isn't offered, ask about it in the story first. The rules
+are in [things in the scene](scene-objects.md).
 
 ## Questions about the scene
 

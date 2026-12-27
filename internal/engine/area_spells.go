@@ -842,22 +842,17 @@ func finishResolvedSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.U
 		}
 	}
 	if t.Kind == "object" {
-		outcome += fmt.Sprintf(": takes %d %s damage", attack.Damage, cantrip.Type)
-		if spell.ID == srd521.StarryWispSpell {
+		harm, err := damageObject(ctx, tx, campaignID, t, []srd521.DamagePart{{Type: cantrip.Type, Amount: attack.Damage}}, encounter, now)
+		if err != nil {
+			return nil, err
+		}
+		citeOil(r, harm)
+		outcome += ": " + harm.Outcome
+		if spell.ID == srd521.StarryWispSpell && !harm.Broken {
 			outcome += "; it sheds Dim Light in a 10-foot radius until the end of your next turn"
 		}
-		if spell.ID == srd521.FireBoltSpell {
-			if t.GlassBottle != nil {
-				resolved, oil, err := applyAgreedGlassBottleDamage(ctx, tx, campaignID, t, []srd521.DamageRoll{{Type: cantrip.Type, Total: attack.Damage, Dice: attack.DamageDice}}, now)
-				if err != nil {
-					return nil, err
-				}
-				if oil {
-					r.SourceIDs = append(r.SourceIDs, srd521.OilDouseIdentity)
-				}
-				outcome += "; " + resolved
-			}
-			ignited, err := ignite(ctx, tx, campaignID, request, []game.CohortTarget{t})
+		if spell.ID == srd521.FireBoltSpell && !harm.Broken {
+			ignited, err := ignite(ctx, tx, campaignID, request, encounter, []game.CohortTarget{t})
 			if err != nil {
 				return nil, err
 			}
@@ -1034,8 +1029,11 @@ func finishResolvedSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.U
 }
 
 // ignite sets each flammable, unworn and uncarried object burning, once, and
-// returns those that started.
-func ignite(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, request PreparedAction, objects []game.CohortTarget) ([]game.CohortTarget, error) {
+// returns those that started. Nothing burns underwater.
+func ignite(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, request PreparedAction, encounter *combat.Encounter, objects []game.CohortTarget) ([]game.CohortTarget, error) {
+	if submerged(encounter) {
+		return nil, nil
+	}
 	var started []game.CohortTarget
 	for _, o := range objects {
 		if !o.Object.Ignites() || o.Burning {
@@ -1339,7 +1337,7 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		}
 	}
 	if area.Ignites {
-		started, err := ignite(ctx, tx, campaignID, request, ruled.Objects)
+		started, err := ignite(ctx, tx, campaignID, request, encounter, ruled.Objects)
 		if err != nil {
 			return err
 		}
@@ -1368,18 +1366,16 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			if silenced {
 				outcome = "takes no Thunder damage: it is entirely inside a Silence"
 			} else if !*o.Object.Attended && !*o.Object.Magical {
-				var taken []string
+				var parts []srd521.DamagePart
 				for _, roll := range rolls {
-					taken = append(taken, fmt.Sprintf("%d %s", roll.Total, roll.Type))
+					parts = append(parts, srd521.DamagePart{Type: roll.Type, Amount: roll.Total})
 				}
-				outcome = "takes " + strings.Join(taken, " and ") + " damage"
-				if spell.ID == srd521.ShatterSpell && o.GlassBottle != nil {
-					resolved, _, err := applyAgreedGlassBottleDamage(ctx, tx, campaignID, o, rolls, r.TimeAfter)
-					if err != nil {
-						return err
-					}
-					outcome += "; " + resolved
+				harm, err := damageObject(ctx, tx, campaignID, o, parts, encounter, r.TimeAfter)
+				if err != nil {
+					return err
 				}
+				citeOil(r, harm)
+				outcome = harm.Outcome
 			}
 			r.Results = append(r.Results, srd521.CohortResult{TargetID: o.ID.String(), Target: o.Name, Outcome: outcome})
 		}
