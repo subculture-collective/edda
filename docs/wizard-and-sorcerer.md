@@ -537,10 +537,17 @@ another trait or size is refused.
   choice (a default is never inferred), a second skill and an unknown skill are refused.
   `CommonerTraining.Check` adds the Proficiency Bonus and Advantage to that skill only.
 
-These are rule functions with unit tests. No Wizard spell calls them yet: casting the
-spells that conjure or transform into a form is a separate item, so nothing here
-creates a creature, runs a spell or grants the Riding Horse's or Commoner's other
-mechanics to the catalogue (`Monster.Available` stays false).
+Phantom Steed and mounted combat use the Riding Horse. A Commoner fights with its stat
+block like [any other creature](foe-roster.md#every-other-stat-block), and Simulacrum
+copies it.
+
+In play the storyteller chooses the Training when it stages a Commoner
+([Fights the story brings](srd-5.2.1-story-turns.md#fights-the-story-brings)). The
+creature keeps the skill in `srd521_training`, which the API doesn't send to players. The
+skill then counts for the ability checks that Edda rolls for a creature: Study actions
+against an illusion, a phantasm or Detect Thoughts, Strength (Athletics) or Dexterity
+(Acrobatics) to get free, and the search for the thorns of a Spike Growth. A Simulacrum of
+the Commoner has the same Training. A Commoner that the owner adds to a fight has none.
 
 ## Feat offers (#1193, #1198)
 

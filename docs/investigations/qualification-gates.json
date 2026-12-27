@@ -1245,6 +1245,1241 @@
         "frontend/tests/browser/monk-advancement.spec.ts",
         "tui/packs_test.go"
       ]
+    },
+    "1688": {
+      "title": "Resolve the Sphinx of Wonder's Burst of Ingenuity",
+      "pr": 2495,
+      "outputs": [
+        "a Reaction adds 2 to an ability check or saving throw of the Sphinx or a creature within 30 feet; an attack roll has none",
+        "two uses, and both come back only with a Long Rest that the Sphinx completes"
+      ],
+      "code": [
+        "internal/rules/srd521/burst.go:BurstOutstanding",
+        "internal/rules/srd521/burst.go:SpendBurst",
+        "internal/game/burst.go:prepareBurst"
+      ],
+      "tests": [
+        "internal/rules/srd521/burst_test.go:TestBurstOfIngenuityUses",
+        "internal/rules/srd521/burst_test.go:TestBurstOfIngenuityCheck"
+      ],
+      "integration": [
+        "internal/handlers/burst_of_ingenuity_integration_test.go:TestIntegrationBurstOfIngenuity"
+      ]
+    },
+    "1691": {
+      "title": "Resolve the Sprite's Enchanting Bow",
+      "pr": 2492,
+      "outputs": [
+        "+6 at 40 feet, with Disadvantage up to 160 feet, for 1 Piercing damage",
+        "a hit leaves the target Charmed until the start of the next turn of the Sprite, without a save"
+      ],
+      "code": [
+        "internal/engine/creature_actions.go:applySpriteBow",
+        "internal/rules/srd521/foe_roster.go:FoeStatBlock.FoeAttack"
+      ],
+      "tests": [
+        "internal/rules/srd521/creature_actions_test.go:TestSpriteEnchantingBowRanges"
+      ],
+      "integration": [
+        "internal/handlers/familiar_creature_actions_integration_test.go:TestIntegrationSpriteEnchantingBow"
+      ],
+      "documents": [
+        "docs/familiar-creature-actions.md"
+      ]
+    },
+    "1692": {
+      "title": "Resolve the Sprite's Heart Sight",
+      "pr": 2492,
+      "outputs": [
+        "one creature within 5 feet that it sees makes a DC 10 Charisma save; a Celestial, a Fiend and an Undead fail",
+        "on a failure the Sprite knows its emotions and alignment, which stay private to the Sprite"
+      ],
+      "code": [
+        "internal/rules/srd521/creature_actions.go:HeartSightSave",
+        "internal/rules/srd521/creature_actions.go:HeartSightAutoFails",
+        "internal/engine/creature_actions.go:emanationRun.foeHeartSight"
+      ],
+      "tests": [
+        "internal/rules/srd521/creature_actions_test.go:TestSpriteHeartSight",
+        "internal/combat/creature_actions_test.go:TestSpriteHeartSightRangeAndUse"
+      ],
+      "integration": [
+        "internal/handlers/familiar_creature_actions_integration_test.go:TestIntegrationSpriteHeartSight"
+      ],
+      "documents": [
+        "docs/familiar-creature-actions.md"
+      ]
+    },
+    "1699": {
+      "title": "Resolve the Ghast's statistics",
+      "pr": 2448,
+      "outputs": [
+        "the pinned statistics: Necrotic Resistance, Poison Immunity, a Wisdom save of +2, and the immunities to Charmed, Exhaustion and Poisoned"
+      ],
+      "code": [
+        "internal/rules/srd521/foe_traits.go:ghastShape"
+      ],
+      "tests": [
+        "internal/rules/srd521/ghast_test.go:TestRosterGhastStatistics"
+      ],
+      "integration": [
+        "internal/handlers/ghast_integration_test.go:TestIntegrationGhastStatisticsAndBite"
+      ],
+      "documents": [
+        "docs/foe-roster.md"
+      ]
+    },
+    "1700": {
+      "title": "Resolve the Ghast's Stench",
+      "pr": 2451,
+      "outputs": [
+        "a creature that starts its turn within 5 feet makes a DC 10 Constitution save or is Poisoned until the start of its next turn",
+        "a success makes it immune to the Stench of this Ghast for 24 hours, into the next fight; a failure gives no immunity"
+      ],
+      "code": [
+        "internal/engine/ghast_stench.go:emanationRun.ghastStenchTurnStart",
+        "internal/engine/ghast_stench.go:closeGhastStench"
+      ],
+      "tests": [
+        "internal/combat/ghast_stench_test.go:TestGhastStenchMovementInvalidatesOnlyUnmeasuredPairs"
+      ],
+      "integration": [
+        "internal/handlers/ghast_stench_integration_test.go:TestIntegrationGhastStenchFirstTurnAndSources",
+        "internal/handlers/ghast_stench_integration_test.go:TestIntegrationGhastStenchDistanceAndExactImmunityBoundary",
+        "internal/handlers/ghast_stench_integration_test.go:TestIntegrationGhastStenchOnOtherCreatureOwnTurn",
+        "internal/handlers/ghast_stench_integration_test.go:TestIntegrationGhastStenchImmunitySurvivesNextEncounter"
+      ],
+      "documents": [
+        "docs/foe-roster.md"
+      ]
+    },
+    "1701": {
+      "title": "Resolve the Ghast's Bite",
+      "pr": 2448,
+      "outputs": [
+        "+5 for 1d8+3 Piercing and 2d8 Necrotic damage, once; the Ghast has no Multiattack"
+      ],
+      "code": [
+        "internal/rules/srd521/foe_traits.go:FoeStatBlock.FoeExtraDamage",
+        "internal/rules/srd521/foe_roster.go:FoeStatBlock.AttackCount"
+      ],
+      "tests": [
+        "internal/rules/srd521/ghast_test.go:TestRosterGhastBite"
+      ],
+      "integration": [
+        "internal/handlers/ghast_integration_test.go:TestIntegrationGhastStatisticsAndBite"
+      ],
+      "documents": [
+        "docs/foe-roster.md"
+      ]
+    },
+    "1702": {
+      "title": "Resolve the Ghast's Claw",
+      "pr": 2492,
+      "outputs": [
+        "+5 for 2d6+3 Slashing damage, and a DC 10 Constitution save or Paralyzed until the end of the next turn of the target",
+        "an Undead is spared, and an elf is not"
+      ],
+      "code": [
+        "internal/rules/srd521/foe_traits.go:FoeStatBlock.Rider",
+        "internal/rules/srd521/foe_traits.go:FoeStatBlock.RiderSpares"
+      ],
+      "tests": [
+        "internal/rules/srd521/wight_test.go:TestRosterClawSaveExemptions"
+      ],
+      "integration": [
+        "internal/handlers/undead_actions_integration_test.go:TestIntegrationGhastClawParalyzes"
+      ],
+      "documents": [
+        "docs/foe-roster.md"
+      ]
+    },
+    "1703": {
+      "title": "Resolve the Wight's statistics and Sunlight Sensitivity",
+      "pr": 2492,
+      "outputs": [
+        "the pinned statistics: Necrotic Resistance and Poison, Exhaustion and Poisoned Immunity",
+        "Disadvantage on ability checks and attack rolls in sunlight, and never on saves"
+      ],
+      "code": [
+        "internal/rules/srd521/wight.go:wightShape",
+        "internal/rules/srd521/wight.go:FoeStatBlock.SunlightSensitive"
+      ],
+      "tests": [
+        "internal/rules/srd521/wight_test.go:TestRosterWightStatistics",
+        "internal/combat/foe_traits_test.go:TestSunlightGivesInitiativeDisadvantage"
+      ],
+      "integration": [
+        "internal/handlers/undead_actions_integration_test.go:TestIntegrationWightBowAndSunlight",
+        "internal/handlers/undead_actions_integration_test.go:TestIntegrationDaylightWeakensAWight"
+      ],
+      "documents": [
+        "docs/wight.md"
+      ]
+    },
+    "1704": {
+      "title": "Resolve the Wight's Sword, Bow and Multiattack",
+      "pr": 2492,
+      "outputs": [
+        "Necrotic Sword: +4 for 1d8+2 Slashing and 1d8 Necrotic damage; Necrotic Bow: the same as Piercing out to 150 feet, with Disadvantage up to 600",
+        "two attacks in any combination, of which Life Drain can replace one"
+      ],
+      "code": [
+        "internal/rules/srd521/wight.go:FoeStatBlock.ActionSequence"
+      ],
+      "tests": [
+        "internal/rules/srd521/wight_test.go:TestRosterWightMultiattack"
+      ],
+      "integration": [
+        "internal/handlers/undead_actions_integration_test.go:TestIntegrationWightSwordAndLifeDrain",
+        "internal/handlers/undead_actions_integration_test.go:TestIntegrationWightBowAndSunlight"
+      ],
+      "documents": [
+        "docs/wight.md"
+      ]
+    },
+    "1705": {
+      "title": "Resolve the Wight's Life Drain",
+      "pr": 2492,
+      "outputs": [
+        "a DC 13 Constitution save within 5 feet, or 1d8+2 Necrotic damage",
+        "the Hit Point maximum falls by the damage taken after Resistance; at a maximum of 0 the target dies"
+      ],
+      "code": [
+        "internal/rules/srd521/wight.go:ResolveLifeDrain",
+        "internal/rules/srd521/wight.go:FoeStatBlock.DrainsLife"
+      ],
+      "tests": [
+        "internal/rules/srd521/wight_test.go:TestRosterWightLifeDrain"
+      ],
+      "integration": [
+        "internal/handlers/undead_actions_integration_test.go:TestIntegrationWightLifeDrainAgainstResistance",
+        "internal/handlers/undead_actions_integration_test.go:TestIntegrationWightLifeDrainTakesMaximumToZero"
+      ],
+      "documents": [
+        "docs/wight.md"
+      ]
+    },
+    "1706": {
+      "title": "Resolve the Zombies of a Wight's Life Drain",
+      "pr": 2577,
+      "outputs": [
+        "a Humanoid that Life Drain slays rises 24 hours later as a Zombie under the control of the Wight, unless it lives again or its body is destroyed",
+        "at most twelve at a time"
+      ],
+      "code": [
+        "internal/rules/srd521/wight.go:NewWightZombie",
+        "internal/engine/wight_zombies.go:emanationRun.markDrained",
+        "internal/engine/wight_zombies.go:riseForWight",
+        "internal/engine/wight_zombies.go:freeWightZombies"
+      ],
+      "tests": [
+        "internal/rules/srd521/wight_test.go:TestWightZombies"
+      ],
+      "integration": [
+        "internal/handlers/wight_zombies_integration_test.go:TestIntegrationWightRaisesWhomItDrains",
+        "internal/handlers/wight_zombies_integration_test.go:TestIntegrationWightZombieLimits",
+        "internal/handlers/wight_zombies_integration_test.go:TestIntegrationWightRaisesACharacter"
+      ],
+      "documents": [
+        "docs/wight.md"
+      ]
+    },
+    "1707": {
+      "title": "Resolve the Mummy's statistics",
+      "pr": 2451,
+      "outputs": [
+        "the pinned statistics of a Medium or Small Mummy: Fire Vulnerability, Necrotic and Poison Immunity, and five condition immunities"
+      ],
+      "code": [
+        "internal/rules/srd521/mummy.go:mummyShape"
+      ],
+      "tests": [
+        "internal/rules/srd521/mummy_test.go:TestMummyRottingFist"
+      ],
+      "integration": [
+        "internal/handlers/mummy_glare_integration_test.go:TestIntegrationMummyStatsGlareAndCasterNextTurn"
+      ],
+      "clients": [
+        "frontend/tests/browser/mummy-glare.spec.ts"
+      ],
+      "documents": [
+        "docs/mummy-glare.md"
+      ]
+    },
+    "1708": {
+      "title": "Resolve the Mummy's Rotting Fists and Multiattack",
+      "pr": 2494,
+      "outputs": [
+        "Rotting Fist: +5 for 1d10+3 Bludgeoning and 3d6 Necrotic damage",
+        "one turn makes two fist attacks and uses Dreadful Glare",
+        "a creature that a fist takes to 0 Hit Points dies and turns to dust"
+      ],
+      "code": [
+        "internal/rules/srd521/mummy.go:FoeStatBlock.TurnsToDust",
+        "internal/engine/mummy_glare.go:applyRottingFist"
+      ],
+      "tests": [
+        "internal/rules/srd521/mummy_test.go:TestMummyRottingFist",
+        "internal/rules/srd521/mummy_test.go:TestDustDeath",
+        "internal/combat/mummy_test.go:TestMummyApproachesAndUsesItsFists"
+      ],
+      "integration": [
+        "internal/handlers/rotting_fist_integration_test.go:TestIntegrationMummyMultiattack",
+        "internal/handlers/rotting_fist_integration_test.go:TestIntegrationMummyFistTurnsToDust",
+        "internal/handlers/rotting_fist_integration_test.go:TestIntegrationMummyOpportunityAttack"
+      ],
+      "documents": [
+        "docs/mummy-glare.md"
+      ]
+    },
+    "1709": {
+      "title": "Resolve the Mummy's rotting curse",
+      "pr": 2577,
+      "outputs": [
+        "a cursed creature regains no Hit Points, and a Long Rest does not bring its maximum back",
+        "every 24 hours the maximum falls by 3d6; at 0 the creature dies and turns to dust",
+        "the curse ends as any curse does"
+      ],
+      "code": [
+        "internal/rules/srd521/rotting_fist.go:Curse.DaysDue",
+        "internal/rules/srd521/rotting_fist.go:RollRottingLoss",
+        "internal/rules/srd521/rotting_fist.go:RottingToll.Take",
+        "internal/engine/rotting_fist.go:payCurses"
+      ],
+      "tests": [
+        "internal/rules/srd521/rotting_fist_test.go:TestRottingFistDays",
+        "internal/rules/srd521/rotting_fist_test.go:TestRottingFistLoss",
+        "internal/rules/srd521/rotting_fist_test.go:TestRottingFistStopsHealing",
+        "internal/rules/srd521/rotting_fist_test.go:TestLongRestRestores",
+        "internal/combat/mummy_test.go:TestCurseRottingStopsHealing"
+      ],
+      "integration": [
+        "internal/handlers/rotting_curse_integration_test.go:TestIntegrationRottingCurseTakesItsToll",
+        "internal/handlers/rotting_curse_integration_test.go:TestIntegrationRottingCurseKills",
+        "internal/handlers/rotting_curse_integration_test.go:TestIntegrationRottingCurseOnACreature"
+      ],
+      "documents": [
+        "docs/mummy-glare.md"
+      ]
+    },
+    "1710": {
+      "title": "Resolve the Mummy's Dreadful Glare",
+      "pr": 2451,
+      "outputs": [
+        "one creature within 60 feet that the Mummy sees makes a DC 11 Wisdom save or is Frightened until the end of the next turn of the Mummy",
+        "a success makes it immune to the Glare of this Mummy for 24 hours"
+      ],
+      "code": [
+        "internal/engine/mummy_glare.go:emanationRun.mummyGlare",
+        "internal/engine/mummy_glare.go:emanationRun.settleGlare",
+        "internal/engine/mummy_glare.go:immuneToGlare",
+        "internal/combat/mummy.go:Encounter.MummyGlareTarget"
+      ],
+      "tests": [
+        "internal/combat/mummy_test.go:TestMummyGlareRequiresLiveSightAndOneNormalAction"
+      ],
+      "integration": [
+        "internal/handlers/mummy_glare_integration_test.go:TestIntegrationMummyStatsGlareAndCasterNextTurn",
+        "internal/handlers/mummy_glare_integration_test.go:TestIntegrationMummyGlareSightRangeAndImmunityBoundary",
+        "internal/handlers/mummy_glare_integration_test.go:TestIntegrationMummyGlareImmunityIsNotShared",
+        "internal/handlers/mummy_glare_integration_test.go:TestIntegrationBraveAgainstDreadfulGlare"
+      ],
+      "clients": [
+        "frontend/tests/browser/mummy-glare.spec.ts"
+      ],
+      "documents": [
+        "docs/mummy-glare.md"
+      ]
+    },
+    "1717": {
+      "title": "Resolve the Octopus's Ink Cloud",
+      "pr": 2578,
+      "outputs": [
+        "a Reaction underwater when another creature ends its turn within 5 feet: a 5-foot Cube of ink around the Octopus, which swims off up to its Swim Speed",
+        "the ink is Heavily Obscured for 1 minute; a strong current sweeps it away",
+        "once until its Long Rest"
+      ],
+      "code": [
+        "internal/combat/ink.go:Encounter.InkDue",
+        "internal/combat/ink.go:Encounter.ReleaseInk",
+        "internal/engine/creature_actions.go:emanationRun.releaseInk"
+      ],
+      "tests": [
+        "internal/combat/ink_test.go:TestAnOctopusInksAndSwimsAway",
+        "internal/combat/ink_test.go:TestWhenAnOctopusKeepsItsInk",
+        "internal/combat/ink_test.go:TestAnAllysInk",
+        "internal/combat/ink_test.go:TestAnOctopusAmongOthers"
+      ],
+      "integration": [
+        "internal/handlers/underwater_integration_test.go:TestIntegrationInkCloud",
+        "internal/handlers/underwater_integration_test.go:TestIntegrationInkOfACompanion"
+      ],
+      "documents": [
+        "docs/underwater-combat.md"
+      ]
+    },
+    "1718": {
+      "title": "Resolve the Leather Armor",
+      "pr": 2419,
+      "outputs": [
+        "Leather Armor gives AC 11 + Dexterity modifier, takes 1 minute to don or doff, and only one suit can be worn",
+        "Without Light armor training it still gives its AC but brings the untrained-armor penalties and stops casting"
+      ],
+      "code": [
+        "internal/rules/srd521/equipment.go:ChangeEquipment"
+      ],
+      "tests": [
+        "internal/rules/srd521/worn_armor_test.go:TestWornArmorClassFormulas",
+        "internal/rules/srd521/worn_armor_test.go:TestWornArmorClass"
+      ],
+      "integration": [
+        "internal/handlers/warlock_leather_integration_test.go:TestIntegrationWarlockLeather"
+      ],
+      "clients": [
+        "frontend/tests/browser/equipment.spec.ts"
+      ]
+    },
+    "1719": {
+      "title": "Resolve the Dagger",
+      "pr": 2419,
+      "outputs": [
+        "A Dagger deals 1d4 piercing with Strength or Dexterity, the same for attack and damage",
+        "It can be drawn and thrown to 60 feet, with Disadvantage beyond 20; Nick is not automatic"
+      ],
+      "code": [
+        "internal/rules/srd521/weapon_attack.go:LookupWeapon",
+        "internal/rules/srd521/weapon_attack.go:AttackWeapon",
+        "internal/rules/srd521/weapon_attack.go:WeaponRangeAt"
+      ],
+      "tests": [
+        "internal/rules/srd521/weapon_attack_test.go:TestLookupWeaponReadsThePinnedTable",
+        "internal/rules/srd521/weapon_attack_test.go:TestThrownWeaponAttacksAtItsThrownRange"
+      ],
+      "integration": [
+        "internal/handlers/dagger_source_integration_test.go:TestIntegrationExplicitDaggerDrawThrow"
+      ],
+      "clients": [
+        "frontend/tests/browser/dagger-choice.spec.ts",
+        "tui/packs_test.go"
+      ]
+    },
+    "1720": {
+      "title": "Resolve the Sickle",
+      "pr": 2417,
+      "outputs": [
+        "A Sickle deals 1d4 slashing with Strength only; it is Light, cannot be thrown, and grants no mastery or proficiency by being owned"
+      ],
+      "code": [
+        "internal/rules/srd521/weapon_attack.go:LookupWeapon"
+      ],
+      "tests": [
+        "internal/rules/srd521/weapon_attack_test.go:TestSickle"
+      ],
+      "integration": [
+        "internal/handlers/warlock_light_gear_integration_test.go:TestIntegrationWarlockLightGear"
+      ],
+      "clients": [
+        "frontend/tests/browser/warlock-light-gear.spec.ts"
+      ]
+    },
+    "1721": {
+      "title": "Resolve the Dagger and Sickle Light property",
+      "pr": 2319,
+      "outputs": [
+        "After an attack with a Light weapon, one Bonus Action attack with a different Light weapon on the same turn adds no ability modifier to damage unless it is negative",
+        "A chosen Nick mastery moves that extra attack into the Attack action, still once per turn"
+      ],
+      "code": [
+        "internal/rules/srd521/light_attack.go:LightAttackReason",
+        "internal/rules/srd521/light_attack.go:ResolveLightAttack"
+      ],
+      "tests": [
+        "internal/rules/srd521/paladin_spells_test.go:TestLightAttackReason",
+        "internal/combat/turn_effects_test.go:TestLightExtraAttackSpend"
+      ],
+      "integration": [
+        "internal/handlers/warlock_light_gear_integration_test.go:TestIntegrationWarlockLightGear",
+        "internal/handlers/turn_effects_integration_test.go:TestIntegrationLightExtraAttackAndNick"
+      ],
+      "clients": [
+        "frontend/tests/browser/warlock-light-gear.spec.ts",
+        "tui/packs_test.go"
+      ]
+    },
+    "1722": {
+      "title": "Resolve the Arcane Focus (Orb)",
+      "pr": 2417,
+      "outputs": [
+        "A held Arcane Focus (Orb) replaces only a Material component with no price that is not consumed, for a class that casts through an Arcane Focus; the hand must be able to hold it"
+      ],
+      "code": [
+        "internal/game/held_focus.go:focusCanSupply",
+        "internal/game/held_focus.go:heldFocus"
+      ],
+      "tests": [
+        "internal/game/held_focus_test.go:TestFocusMaterialBoundary"
+      ],
+      "integration": [
+        "internal/handlers/warlock_spells_integration_test.go:TestIntegrationHeldArcaneOrbSuppliesOnlyHexMaterial"
+      ]
+    },
+    "1723": {
+      "title": "Resolve the Book",
+      "pr": 2418,
+      "outputs": [
+        "Consulting a Book the GM has ruled accurate nonfiction on the topic gives +5 to an Intelligence (Arcana, History, Nature or Religion) check about it"
+      ],
+      "code": [
+        "internal/rules/srd521/book_check.go:BookStudy.Roll",
+        "internal/game/book_check.go:prepareBook"
+      ],
+      "tests": [
+        "internal/rules/srd521/book_check_test.go:TestBookStudy"
+      ],
+      "integration": [
+        "internal/handlers/book_check_integration_test.go:TestIntegrationBookCheck"
+      ],
+      "clients": [
+        "frontend/tests/browser/book-study-ruling.spec.ts",
+        "tui/book_study_test.go"
+      ]
+    },
+    "1724": {
+      "title": "Resolve the Scholar's Pack",
+      "pr": 2417,
+      "outputs": [
+        "Unpacking a Scholar's Pack gives a Backpack, Book, Ink, Ink Pen, Lamp, 10 Oil flasks, 10 Parchment sheets and a Tinderbox once, without charging 40 GP"
+      ],
+      "code": [
+        "internal/rules/srd521/packs.go:PackFor"
+      ],
+      "tests": [
+        "internal/rules/srd521/packs_test.go:TestEquipmentPackCatalogue"
+      ],
+      "integration": [
+        "internal/handlers/packs_integration_test.go:TestIntegrationWarlockScholarsPack"
+      ],
+      "clients": [
+        "frontend/tests/browser/packs.spec.ts",
+        "tui/packs_test.go"
+      ]
+    },
+    "1725": {
+      "title": "Resolve the Backpack",
+      "pr": 2430,
+      "outputs": [
+        "A Backpack holds up to 30 lb and 1 cubic foot of contents with known weight and measured volume; unknown values are refused"
+      ],
+      "code": [
+        "internal/rules/srd521/backpack.go:BackpackCapacity",
+        "internal/game/backpack.go:prepareBackpack"
+      ],
+      "tests": [
+        "internal/rules/srd521/backpack_test.go:TestBackpackExactDualCapacity"
+      ],
+      "integration": [
+        "internal/handlers/backpack_integration_test.go:TestIntegrationBackpackCapacity1725",
+        "internal/handlers/backpack_integration_test.go:TestIntegrationBackpackStaleVolume"
+      ],
+      "clients": [
+        "frontend/tests/browser/backpack-capacity.spec.ts",
+        "tui/mounts_test.go"
+      ]
+    },
+    "1726": {
+      "title": "Resolve the Ink, Ink Pen, Parchment",
+      "pr": 2417,
+      "outputs": [
+        "Writing needs Parchment, an Ink Pen and Ink: each sheet holds about 250 words and is used up, and a bottle's use is tracked against about 500 pages"
+      ],
+      "code": [
+        "internal/game/writing.go:writingSupply",
+        "internal/game/writing.go:WritingPlan.preview"
+      ],
+      "tests": [
+        "internal/game/writing_test.go:TestWritingSupply"
+      ],
+      "integration": [
+        "internal/handlers/writing_integration_test.go:TestIntegrationWriting"
+      ],
+      "clients": [
+        "frontend/tests/browser/packs.spec.ts",
+        "tui/packs_test.go"
+      ]
+    },
+    "1727": {
+      "title": "Resolve the Lamp and Oil fuel",
+      "pr": 2429,
+      "outputs": [
+        "A Lamp sheds Bright Light 15 feet and Dim Light 30 feet farther; a flask of Oil fuels 6 cumulative hours that extinguishing does not reset",
+        "Lighting takes a Bonus Action with a Tinderbox and extinguishing a Utilize action"
+      ],
+      "code": [
+        "internal/rules/srd521/lamp.go:ChangeLampFuel",
+        "internal/game/lamp.go:prepareLamp"
+      ],
+      "tests": [
+        "internal/rules/srd521/lamp_test.go:TestLampFuelCumulative"
+      ],
+      "integration": [
+        "internal/handlers/lamp_integration_test.go:TestIntegrationLampFuel",
+        "internal/handlers/lamp_integration_test.go:TestIntegrationLampEncounterBudget"
+      ],
+      "clients": [
+        "frontend/tests/browser/lamp.spec.ts",
+        "tui/packs_test.go"
+      ]
+    },
+    "1728": {
+      "title": "Resolve the Oil target dousing",
+      "pr": 2434,
+      "outputs": [
+        "One Attack-action attack throws an Oil flask at a target within 20 feet: Dexterity save against 8 + Dexterity modifier + PB or be coated for 1 minute",
+        "Fire damage before it dries adds 5 Fire"
+      ],
+      "code": [
+        "internal/rules/srd521/oil_douse.go:OilDouseDC",
+        "internal/game/oil_douse.go:prepareOilDouse"
+      ],
+      "tests": [
+        "internal/rules/srd521/oil_douse_test.go:TestOilDouseExactSource",
+        "internal/game/oil_douse_test.go:TestOilDouseOrdinaryAttackOnly"
+      ],
+      "integration": [
+        "internal/handlers/oil_douse_integration_test.go:TestIntegrationOilDouseCreature",
+        "internal/handlers/oil_douse_integration_test.go:TestIntegrationOilDouseRangeAndExtraAttack"
+      ],
+      "clients": [
+        "frontend/tests/browser/oil-douse.spec.ts",
+        "tui/packs_test.go"
+      ]
+    },
+    "1729": {
+      "title": "Resolve the Oil space dousing",
+      "pr": 2434,
+      "outputs": [
+        "A Utilize action pours a flask on a level 5-foot square within 5 feet; once lit it deals 5 Fire on entry or end of turn, once per creature per turn",
+        "It lasts until the end of the igniter's turn two rounds later"
+      ],
+      "code": [
+        "internal/game/oil_square.go:prepareOilSquare",
+        "internal/game/oil_square.go:OilSquareRuling.Validate"
+      ],
+      "tests": [
+        "internal/combat/oil_square_test.go:TestOilSquareMembership"
+      ],
+      "integration": [
+        "internal/handlers/oil_square_integration_test.go:TestIntegrationOilSquare"
+      ],
+      "clients": [
+        "frontend/tests/browser/oil-space.spec.ts",
+        "tui/packs_test.go"
+      ]
+    },
+    "1730": {
+      "title": "Resolve the Tinderbox",
+      "pr": 2449,
+      "outputs": [
+        "A carried Tinderbox lights exposed fuel as a Bonus Action, or another ready fire over 1 minute"
+      ],
+      "code": [
+        "internal/game/tinderbox_fire.go:prepareTinderboxFire",
+        "internal/game/lamp.go:prepareLamp"
+      ],
+      "tests": [
+        "internal/game/tinderbox_fire_test.go:TestTinderboxFire"
+      ],
+      "integration": [
+        "internal/handlers/tinderbox_fire_integration_test.go:TestIntegrationTinderboxFire",
+        "internal/handlers/lamp_integration_test.go:TestIntegrationTinderboxExposedCandleAndTorch"
+      ],
+      "clients": [
+        "frontend/tests/browser/tinderbox-fire.spec.ts",
+        "tui/packs_test.go"
+      ]
+    },
+    "1731": {
+      "title": "Resolve the Glass Bottle and agreed object profiles",
+      "pr": 2579,
+      "outputs": [
+        "a Tiny fragile glass object has Armor Class 13 and 2 Hit Points; the GM agrees to a rolled or fixed number, material and size",
+        "Poison and Psychic damage do nothing to an object, and 0 Hit Points break it",
+        "a magic item resists all damage, except a Potion or a Scroll"
+      ],
+      "code": [
+        "internal/game/scene_objects.go:StoryService.PlaceObjects",
+        "internal/game/scene_objects.go:ReadSceneObjects",
+        "internal/game/glass_bottle.go:GlassBottleBody",
+        "internal/game/glass_bottle.go:ReadGlassBottleCandidate",
+        "internal/engine/scene_objects.go:damageObject"
+      ],
+      "tests": [
+        "internal/rules/srd521/breaking_objects_test.go:TestObjectsHaveThePrintedArmorAndHitPoints",
+        "internal/rules/srd521/breaking_objects_test.go:TestObjectBodyIsAgreedRolledAndDamaged",
+        "internal/rules/srd521/breaking_objects_test.go:TestObjectBodyTellsWhatIsLeft"
+      ],
+      "integration": [
+        "internal/handlers/scene_objects_integration_test.go:TestIntegrationStoryPlacesThings",
+        "internal/handlers/scene_objects_integration_test.go:TestIntegrationSpellsBreakPlacedThings",
+        "internal/handlers/scene_objects_integration_test.go:TestIntegrationAreasBreakPlacedThings",
+        "internal/handlers/glass_bottle_integration_test.go:TestIntegrationAgreedGlassBottleShatter"
+      ],
+      "documents": [
+        "docs/scene-objects.md"
+      ]
+    },
+    "1999": {
+      "title": "Resolve the Riding Horse's statistics",
+      "pr": 2402,
+      "outputs": [
+        "a Large Beast with AC 11, 13 Hit Points and a Speed of 60 feet; a changed record is refused"
+      ],
+      "code": [
+        "internal/rules/srd521/consumed_forms.go:FormRecord",
+        "internal/rules/srd521/consumed_forms.go:NewFormSnapshot"
+      ],
+      "tests": [
+        "internal/rules/srd521/consumed_forms_test.go:TestConsumedFormStatistics",
+        "internal/rules/srd521/consumed_forms_test.go:TestConsumedFormSnapshot"
+      ],
+      "integration": [
+        "internal/handlers/mounted_integration_test.go:TestIntegrationRidingHorse",
+        "internal/handlers/mounted_integration_test.go:TestIntegrationRidingHorseTurns"
+      ],
+      "clients": [
+        "frontend/tests/browser/mounted.spec.ts"
+      ],
+      "documents": [
+        "docs/wizard-and-sorcerer.md"
+      ]
+    },
+    "2000": {
+      "title": "Resolve the Riding Horse's Hooves",
+      "pr": 2402,
+      "outputs": [
+        "+5 within 5 feet for 1d8+3 Bludgeoning damage, one attack"
+      ],
+      "code": [
+        "internal/rules/srd521/consumed_forms.go:ResolveFormAttack"
+      ],
+      "tests": [
+        "internal/rules/srd521/consumed_forms_test.go:TestConsumedFormAttacks"
+      ],
+      "integration": [
+        "internal/handlers/mounted_integration_test.go:TestIntegrationRidingHorse",
+        "internal/handlers/mounted_integration_test.go:TestIntegrationRidingHorseTurns"
+      ],
+      "clients": [
+        "frontend/tests/browser/mounted.spec.ts"
+      ],
+      "documents": [
+        "docs/wizard-and-sorcerer.md"
+      ]
+    },
+    "2001": {
+      "title": "Resolve the Commoner's statistics",
+      "pr": 2552,
+      "outputs": [
+        "a Medium or Small Humanoid with AC 10, 4 Hit Points, a Speed of 30 feet and every score 10; a changed record is refused"
+      ],
+      "code": [
+        "internal/rules/srd521/consumed_forms.go:FormRecord",
+        "internal/rules/srd521/consumed_forms.go:NewFormSnapshot"
+      ],
+      "tests": [
+        "internal/rules/srd521/consumed_forms_test.go:TestConsumedFormStatistics",
+        "internal/rules/srd521/consumed_forms_test.go:TestConsumedFormSnapshot"
+      ],
+      "integration": [
+        "internal/handlers/service_spells_integration_test.go:TestIntegrationSimulacrumCopiesACreature",
+        "internal/handlers/ruled_foes_integration_test.go:TestIntegrationRuledFoeEveryStatBlockStartsAFight"
+      ],
+      "documents": [
+        "docs/wizard-and-sorcerer.md"
+      ]
+    },
+    "2002": {
+      "title": "Resolve the Commoner's Training",
+      "pr": 2580,
+      "outputs": [
+        "the storyteller names one skill, once; a player, a second skill and an unknown skill are refused",
+        "that skill adds the Proficiency Bonus and has Advantage in every check that Edda rolls for the creature, and no other does",
+        "a Simulacrum of the Commoner has the same Training"
+      ],
+      "code": [
+        "internal/rules/srd521/consumed_forms.go:ResolveCommonerTraining",
+        "internal/rules/srd521/consumed_forms.go:CommonerTraining.Check",
+        "internal/rules/srd521/consumed_forms.go:CommonerTraining.Trained",
+        "internal/game/surface_thoughts.go:FoeCheck",
+        "internal/game/commoner_training.go:StoryService.train",
+        "internal/game/commoner_training.go:trainTargets"
+      ],
+      "tests": [
+        "internal/rules/srd521/consumed_forms_test.go:TestCommonerTraining",
+        "internal/rules/srd521/consumed_forms_test.go:TestTrainedCommonerStatBlock",
+        "internal/tools/story_tools_test.go:TestParseFightAllies"
+      ],
+      "integration": [
+        "internal/handlers/commoner_training_integration_test.go:TestIntegrationStorytellerTrainsACommoner",
+        "internal/handlers/commoner_training_integration_test.go:TestIntegrationCommonerTrainingInAFight",
+        "internal/handlers/service_spells_integration_test.go:TestIntegrationSimulacrumCopiesACreature"
+      ],
+      "documents": [
+        "docs/wizard-and-sorcerer.md"
+      ]
+    },
+    "2003": {
+      "title": "Resolve the Commoner's Club",
+      "pr": 2552,
+      "outputs": [
+        "+2 within 5 feet for 1d4 Bludgeoning damage, without a Strength bonus, one attack"
+      ],
+      "code": [
+        "internal/rules/srd521/consumed_forms.go:ResolveFormAttack",
+        "internal/rules/srd521/foe_roster.go:FoeStatBlock.FoeAttack"
+      ],
+      "tests": [
+        "internal/rules/srd521/consumed_forms_test.go:TestConsumedFormAttacks",
+        "internal/rules/srd521/creature_forms_test.go:TestEveryStatBlockCanFight"
+      ],
+      "integration": [
+        "internal/handlers/ruled_foes_integration_test.go:TestIntegrationRuledFoeEveryStatBlockStartsAFight"
+      ],
+      "documents": [
+        "docs/wizard-and-sorcerer.md"
+      ]
+    },
+    "2004": {
+      "title": "Resolve the statistics that a Simulacrum copies",
+      "pr": 2552,
+      "outputs": [
+        "a Beast or Humanoid as it is when the casting ends: a Construct with half its Hit Point maximum",
+        "what later happens to the original changes nothing about the copy",
+        "no copy of a Construct, no Simulacrum of its own, no levels and no rests"
+      ],
+      "code": [
+        "internal/rules/srd521/service_spells.go:NewSimulacrum",
+        "internal/rules/srd521/service_spells.go:FoeStatBlock.copyRecord",
+        "internal/engine/service_spells.go:copyCreature"
+      ],
+      "tests": [
+        "internal/rules/srd521/service_spells_test.go:TestSimulacrumOfACreature",
+        "internal/rules/srd521/consumed_forms_test.go:TestTrainedCommonerStatBlock"
+      ],
+      "integration": [
+        "internal/handlers/service_spells_integration_test.go:TestIntegrationSimulacrumCopiesACreature"
+      ],
+      "documents": [
+        "docs/wizard-and-sorcerer.md"
+      ]
+    },
+    "1711": {
+      "title": "Resolve Find Familiar's cast and forms",
+      "pr": 2331,
+      "outputs": [
+        "one hour, or a Ritual, and 10 GP of incense that the casting consumes",
+        "24 Beasts of Challenge Rating 0 as a Celestial, a Fey or a Fiend, in a free space within 10 feet; a Snake and any other form are refused"
+      ],
+      "code": [
+        "internal/rules/srd521/familiar.go:FamiliarForms",
+        "internal/rules/srd521/familiar.go:ParseFamiliarChoice",
+        "internal/rules/srd521/familiar.go:NewFamiliar",
+        "internal/engine/familiar.go:castFamiliar"
+      ],
+      "tests": [
+        "internal/rules/srd521/familiar_test.go:TestFamiliarChoices",
+        "internal/rules/srd521/familiar_test.go:TestFamiliarBond"
+      ],
+      "integration": [
+        "internal/handlers/familiar_integration_test.go:TestIntegrationFindFamiliarCastAndReform"
+      ],
+      "documents": [
+        "docs/summons.md"
+      ]
+    },
+    "1712": {
+      "title": "Resolve the familiar's Initiative and obedience",
+      "pr": 2331,
+      "outputs": [
+        "the familiar has its own Initiative and its own turn, on which it Dodges",
+        "it obeys its caster and cannot attack"
+      ],
+      "code": [
+        "internal/rules/srd521/familiar.go:Summon.Familiar",
+        "internal/rules/srd521/chain_forms.go:Summon.FamiliarOrders",
+        "internal/engine/familiar_actions.go:emanationRun.familiarObeys"
+      ],
+      "tests": [
+        "internal/rules/srd521/familiar_test.go:TestFamiliarActionsAndDefenses"
+      ],
+      "integration": [
+        "internal/handlers/familiar_integration_test.go:TestIntegrationFamiliarSensesDismissalAndEncounter"
+      ],
+      "documents": [
+        "docs/summons.md"
+      ]
+    },
+    "1713": {
+      "title": "Resolve the familiar's telepathy and shared senses",
+      "pr": 2331,
+      "outputs": [
+        "telepathy within 100 feet, and none at 101",
+        "a Bonus Action shares its senses, special senses included, until the start of the next turn of the caster"
+      ],
+      "code": [
+        "internal/rules/srd521/familiar.go:FamiliarTelepathy",
+        "internal/rules/srd521/familiar.go:Summon.ShareSenses",
+        "internal/engine/familiar.go:senseOutcome"
+      ],
+      "tests": [
+        "internal/rules/srd521/familiar_test.go:TestFamiliarTelepathySensesAndTouch"
+      ],
+      "integration": [
+        "internal/handlers/familiar_integration_test.go:TestIntegrationFamiliarSensesDismissalAndEncounter"
+      ],
+      "documents": [
+        "docs/summons.md"
+      ]
+    },
+    "1714": {
+      "title": "Resolve the familiar's touch delivery",
+      "pr": 2432,
+      "outputs": [
+        "a familiar within 100 feet delivers a spell with a range of touch with its own Reaction",
+        "101 feet, a spent Reaction and any other range are refused"
+      ],
+      "code": [
+        "internal/rules/srd521/familiar.go:DeliverTouch",
+        "internal/game/familiar_touch.go:prepareFamiliarTouch"
+      ],
+      "tests": [
+        "internal/rules/srd521/familiar_test.go:TestFamiliarTelepathySensesAndTouch",
+        "internal/rules/srd521/familiar_touch_test.go:TestFamiliarTouchEntryPreservesNormalSpellChoice"
+      ],
+      "integration": [
+        "internal/handlers/familiar_touch_integration_test.go:TestIntegrationFamiliarTouchDelivery"
+      ],
+      "clients": [
+        "frontend/tests/browser/familiar-touch.spec.ts"
+      ],
+      "documents": [
+        "docs/summons.md"
+      ]
+    },
+    "1715": {
+      "title": "Resolve the familiar's dismissal and return",
+      "pr": 2331,
+      "outputs": [
+        "at 0 Hit Points it disappears, and only a new casting brings it back",
+        "a Magic action dismisses it for a time or for good; another brings it back within 30 feet"
+      ],
+      "code": [
+        "internal/rules/srd521/familiar.go:Summon.Dismiss",
+        "internal/rules/srd521/familiar.go:Summon.Reappear"
+      ],
+      "tests": [
+        "internal/rules/srd521/familiar_test.go:TestFamiliarDismissAndReappear"
+      ],
+      "integration": [
+        "internal/handlers/familiar_integration_test.go:TestIntegrationFamiliarDisappearsAndReturns",
+        "internal/handlers/familiar_integration_test.go:TestIntegrationFamiliarSensesDismissalAndEncounter"
+      ],
+      "documents": [
+        "docs/summons.md"
+      ]
+    },
+    "1716": {
+      "title": "Resolve the familiar's change of form",
+      "pr": 2331,
+      "outputs": [
+        "a caster has one familiar; a new casting gives the same one a new form, with nothing left of the old one"
+      ],
+      "code": [
+        "internal/rules/srd521/familiar.go:Summon.Adopt"
+      ],
+      "tests": [
+        "internal/rules/srd521/familiar_test.go:TestFamiliarBond"
+      ],
+      "integration": [
+        "internal/handlers/familiar_integration_test.go:TestIntegrationFindFamiliarCastAndReform"
+      ],
+      "clients": [
+        "frontend/tests/browser/familiar-reform.spec.ts"
+      ],
+      "documents": [
+        "docs/summons.md"
+      ]
+    },
+    "1531": {
+      "title": "Implement Warlock blade combat",
+      "pr": 2337,
+      "outputs": [
+        "attack and damage rolls with the bonded weapon use Charisma when that is better; other weapons never do",
+        "each attack deals its normal damage, or Necrotic, Psychic or Radiant damage instead"
+      ],
+      "code": [
+        "internal/rules/srd521/pact_blade.go:PactWeaponAbility",
+        "internal/rules/srd521/pact_blade.go:PactWeaponModifier"
+      ],
+      "tests": [
+        "internal/rules/srd521/warlock_grants_test.go:TestPactOfTheBladeBond"
+      ],
+      "integration": [
+        "internal/handlers/warlock_grants_integration_test.go:TestIntegrationPactOfTheBladeConjuresAttacksAndEnds",
+        "internal/handlers/warlock_grants_integration_test.go:TestIntegrationPactWeaponAttackChoosesItsDamageType"
+      ],
+      "documents": [
+        "docs/warlock-features.md"
+      ]
+    },
+    "1532": {
+      "title": "Implement Warlock blade proficiency focus",
+      "pr": 2337,
+      "outputs": [
+        "the Warlock is proficient with the pact weapon and may use it as a Spellcasting Focus"
+      ],
+      "code": [
+        "internal/rules/srd521/pact_blade.go:PactWeaponModifier",
+        "internal/rules/srd521/warlock_invocations.go:WarlockFocus"
+      ],
+      "tests": [
+        "internal/rules/srd521/warlock_grants_test.go:TestPactOfTheBladeBond",
+        "internal/rules/srd521/warlock_invocations_test.go:TestPactWeaponAndBookOfShadowsAreSpellcastingFoci"
+      ],
+      "integration": [
+        "internal/handlers/warlock_grants_integration_test.go:TestIntegrationPactOfTheBladeConjuresAttacksAndEnds"
+      ],
+      "documents": [
+        "docs/warlock-features.md"
+      ]
+    },
+    "1533": {
+      "title": "Implement Warlock blade ending",
+      "pr": 2337,
+      "outputs": [
+        "the bond ends with a new bond, after 1 minute more than 5 feet away, and when the Warlock dies",
+        "a conjured weapon then disappears and a magic weapon stays"
+      ],
+      "code": [
+        "internal/rules/srd521/pact_blade.go:BondPactWeapon",
+        "internal/rules/srd521/pact_blade.go:PactAway.Lapsed",
+        "internal/engine/pact_blade.go:endPactBondAtDeath"
+      ],
+      "tests": [
+        "internal/rules/srd521/warlock_invocations_test.go:TestPactAwayRuling",
+        "internal/rules/srd521/warlock_grants_test.go:TestPactOfTheBladeBond"
+      ],
+      "integration": [
+        "internal/handlers/warlock_grants_integration_test.go:TestIntegrationReplacingPactOfTheBladeEndsTheBond",
+        "internal/handlers/warlock_grants_integration_test.go:TestIntegrationPactBondEndsAtDistanceAndDeath",
+        "internal/handlers/warlock_grants_integration_test.go:TestIntegrationPactOfTheBladeBondsAMagicWeapon"
+      ],
+      "documents": [
+        "docs/warlock-features.md"
+      ]
+    },
+    "1534": {
+      "title": "Implement Warlock chain cast mode",
+      "pr": 2429,
+      "outputs": [
+        "Pact of the Chain casts Find Familiar as a Magic action without a spell slot, and the casting consumes the incense"
+      ],
+      "code": [
+        "internal/rules/srd521/familiar.go:ChainCast"
+      ],
+      "tests": [
+        "internal/rules/srd521/chain_master_test.go:TestInvestmentCastChoices"
+      ],
+      "integration": [
+        "internal/handlers/chain_cast_integration_test.go:TestIntegrationChainCastMode"
+      ],
+      "clients": [
+        "frontend/tests/browser/chain-cast.spec.ts"
+      ],
+      "documents": [
+        "docs/warlock-features.md",
+        "docs/summons.md",
+        "docs/familiar-creature-actions.md"
+      ]
+    },
+    "1535": {
+      "title": "Implement Warlock chain form choice",
+      "pr": 2580,
+      "outputs": [
+        "the pact adds the Imp, Pseudodragon, Quasit, Skeleton, Sphinx of Wonder, Sprite and Venomous Snake to the ordinary forms",
+        "each special form has the actions of its stat block, taken on its own turn at the order of the Warlock"
+      ],
+      "code": [
+        "internal/rules/srd521/familiar.go:ParseFamiliarChoice",
+        "internal/rules/srd521/familiar.go:NewFamiliar",
+        "internal/rules/srd521/chain_forms.go:Summon.FamiliarOrders",
+        "internal/rules/srd521/chain_forms.go:ShiftFormNames"
+      ],
+      "tests": [
+        "internal/rules/srd521/chain_forms_test.go:TestChainFormsAndTheirOrders",
+        "internal/rules/srd521/chain_forms_test.go:TestFamiliarFormPace",
+        "internal/combat/familiar_test.go:TestOrdersOfAFamiliar",
+        "internal/combat/familiar_test.go:TestAFamiliarShiftsItsShape"
+      ],
+      "integration": [
+        "internal/handlers/chain_forms_integration_test.go:TestIntegrationPseudodragonFamiliar",
+        "internal/handlers/chain_forms_integration_test.go:TestIntegrationQuasitFamiliar",
+        "internal/handlers/chain_forms_integration_test.go:TestIntegrationSpriteFamiliar",
+        "internal/handlers/chain_forms_integration_test.go:TestIntegrationImpFamiliar",
+        "internal/handlers/chain_snake_integration_test.go:TestIntegrationChainVenomousSnake"
+      ],
+      "clients": [
+        "frontend/tests/browser/sphinx-familiar.spec.ts"
+      ],
+      "documents": [
+        "docs/warlock-features.md",
+        "docs/summons.md",
+        "docs/familiar-creature-actions.md"
+      ]
+    },
+    "1536": {
+      "title": "Implement Warlock chain attack exchange",
+      "pr": 2580,
+      "outputs": [
+        "taking the Attack action, the Warlock gives up one attack and the familiar makes one with its Reaction",
+        "a familiar whose Reaction is spent, or that cannot attack, is refused"
+      ],
+      "code": [
+        "internal/game/chain_master.go:FamiliarExchange",
+        "internal/game/chain_master.go:prepareFamiliarStrike",
+        "internal/engine/familiar_actions.go:familiarExchange"
+      ],
+      "tests": [
+        "internal/rules/srd521/chain_forms_test.go:TestFamiliarStrikesAndCounts",
+        "internal/combat/familiar_test.go:TestAFamiliarSpendsItsAction"
+      ],
+      "integration": [
+        "internal/handlers/chain_forms_integration_test.go:TestIntegrationFamiliarExchange"
+      ],
+      "documents": [
+        "docs/warlock-features.md",
+        "docs/summons.md",
+        "docs/familiar-creature-actions.md"
+      ]
+    },
+    "1546": {
+      "title": "Implement Warlock investment movement",
+      "pr": 2495,
+      "outputs": [
+        "a familiar cast with the invocation gains a Fly Speed or a Swim Speed of 40 feet, as the Warlock chooses"
+      ],
+      "code": [
+        "internal/rules/srd521/chain_master.go:cutInvestment",
+        "internal/rules/srd521/chain_master.go:investedSpeeds"
+      ],
+      "tests": [
+        "internal/rules/srd521/chain_master_test.go:TestInvestmentCastChoices"
+      ],
+      "integration": [
+        "internal/handlers/chain_master_integration_test.go:TestIntegrationInvestmentOfTheChainMaster"
+      ],
+      "documents": [
+        "docs/warlock-features.md",
+        "docs/summons.md",
+        "docs/familiar-creature-actions.md"
+      ]
+    },
+    "1547": {
+      "title": "Implement Warlock investment command",
+      "pr": 2580,
+      "outputs": [
+        "a Bonus Action commands the familiar to take the Attack action, with all the attacks its action has",
+        "without the invocation there is no command"
+      ],
+      "code": [
+        "internal/game/chain_master.go:prepareFamiliarCommand",
+        "internal/game/chain_master.go:CommandedAttack",
+        "internal/game/chain_master.go:AttackCount"
+      ],
+      "tests": [
+        "internal/rules/srd521/chain_master_test.go:TestFamiliarAttack",
+        "internal/rules/srd521/chain_forms_test.go:TestFamiliarStrikesAndCounts"
+      ],
+      "integration": [
+        "internal/handlers/chain_master_integration_test.go:TestIntegrationInvestmentOfTheChainMaster",
+        "internal/handlers/chain_master_integration_test.go:TestIntegrationChainFamiliarWithoutInvestment",
+        "internal/handlers/chain_forms_integration_test.go:TestIntegrationPseudodragonFamiliar"
+      ],
+      "documents": [
+        "docs/warlock-features.md",
+        "docs/summons.md",
+        "docs/familiar-creature-actions.md"
+      ]
+    },
+    "1548": {
+      "title": "Implement Warlock investment damage",
+      "pr": 2495,
+      "outputs": [
+        "the Bludgeoning, Piercing or Slashing damage of the familiar becomes Necrotic or Radiant when the Warlock chooses it"
+      ],
+      "code": [
+        "internal/rules/srd521/chain_master.go:resolveFamiliarAttack",
+        "internal/rules/srd521/chain_master.go:physicalDamage"
+      ],
+      "tests": [
+        "internal/rules/srd521/chain_master_test.go:TestFamiliarAttack",
+        "internal/rules/srd521/chain_forms_test.go:TestFamiliarTurnsDamage"
+      ],
+      "integration": [
+        "internal/handlers/chain_master_integration_test.go:TestIntegrationInvestmentOfTheChainMaster"
+      ],
+      "documents": [
+        "docs/warlock-features.md",
+        "docs/summons.md",
+        "docs/familiar-creature-actions.md"
+      ]
+    },
+    "1549": {
+      "title": "Implement Warlock investment save DC",
+      "pr": 2580,
+      "outputs": [
+        "a save that the familiar forces uses the spell save DC of the Warlock when the invocation holds, and its printed DC otherwise"
+      ],
+      "code": [
+        "internal/rules/srd521/chain_forms.go:FamiliarSaveDC",
+        "internal/engine/familiar_actions.go:emanationRun.familiarSave"
+      ],
+      "tests": [
+        "internal/rules/srd521/chain_forms_test.go:TestFamiliarSaveDC"
+      ],
+      "integration": [
+        "internal/handlers/chain_forms_integration_test.go:TestIntegrationPseudodragonFamiliar",
+        "internal/handlers/chain_forms_integration_test.go:TestIntegrationQuasitFamiliar"
+      ],
+      "documents": [
+        "docs/warlock-features.md",
+        "docs/summons.md",
+        "docs/familiar-creature-actions.md"
+      ]
+    },
+    "1550": {
+      "title": "Implement Warlock investment resistance",
+      "pr": 2495,
+      "outputs": [
+        "when the familiar takes damage, the Reaction of the Warlock gives it Resistance against that damage"
+      ],
+      "code": [
+        "internal/game/chain_master.go:applyFamiliarWard",
+        "internal/engine/allies.go:wardResistance"
+      ],
+      "tests": [
+        "internal/engine/familiar_ward_test.go:TestWardResistanceHalvesOneHit",
+        "internal/rules/srd521/chain_forms_test.go:TestFamiliarTakes"
+      ],
+      "integration": [
+        "internal/handlers/chain_master_integration_test.go:TestIntegrationInvestmentOfTheChainMaster"
+      ],
+      "documents": [
+        "docs/warlock-features.md",
+        "docs/summons.md",
+        "docs/familiar-creature-actions.md"
+      ]
     }
   },
   "shared": [
@@ -1577,6 +2812,37 @@
         "internal/handlers/foe_roster_traits_integration_test.go:TestIntegrationZombieUndeadFortitude",
         "internal/handlers/foe_roster_traits_integration_test.go:TestIntegrationZombieUndeadFortitudeFails",
         "internal/handlers/finger_zombie_integration_test.go:TestIntegrationFingerOfDeathRaisesAZombie"
+      ]
+    },
+    {
+      "issues": [1696, 1697, 1698],
+      "title": "Resolve the Ghoul",
+      "pr": 2353,
+      "outputs": [
+        "the pinned statistics, Poison, Charmed, Exhaustion and Poisoned Immunity",
+        "Multiattack: two Bites, +4 for 1d6+2 Piercing and 1d6 Necrotic damage each",
+        "Claw: +4 for 1d4+2 Slashing damage, and a DC 10 Constitution save or Paralyzed until the end of the next turn of the target; an Undead and an elf are spared"
+      ],
+      "code": [
+        "internal/rules/srd521/foe_traits.go:ghoulClaw",
+        "internal/rules/srd521/foe_traits.go:FoeStatBlock.FoeExtraDamage",
+        "internal/rules/srd521/foe_traits.go:FoeStatBlock.Rider",
+        "internal/rules/srd521/foe_traits.go:FoeStatBlock.RiderSpares"
+      ],
+      "tests": [
+        "internal/rules/srd521/foe_traits_test.go:TestRosterGhoulStatistics",
+        "internal/rules/srd521/foe_traits_test.go:TestRosterGhoulBiteMultiattack",
+        "internal/rules/srd521/foe_traits_test.go:TestRosterGhoulBiteAndClaw",
+        "internal/combat/foe_traits_test.go:TestFoeAttackNowClawsUnlessTheTargetIsParalyzed"
+      ],
+      "integration": [
+        "internal/handlers/foe_roster_traits_integration_test.go:TestIntegrationGhoulClawParalyzes",
+        "internal/handlers/foe_roster_traits_integration_test.go:TestIntegrationHolyWardAgainstAGhoulsClaw",
+        "internal/handlers/undead_actions_integration_test.go:TestIntegrationAlliedGhoulClawParalyzesAnotherCreature",
+        "internal/handlers/create_undead_integration_test.go:TestIntegrationCreateUndeadRaisesGhouls"
+      ],
+      "documents": [
+        "docs/foe-roster.md"
       ]
     }
   ],
@@ -2577,6 +3843,96 @@
       "inputs": [614, 615, 616, 617, 618, 619, 620, 621, 622, 623, 624, 625, 626, 627],
       "consumers": 14,
       "unblocks": "the gate #551"
+    },
+    {
+      "issue": 1745,
+      "tracker": 2154,
+      "title": "Qualify Warlock shared creature cohort 3",
+      "inputs": [1688, 1689, 1690, 1691, 1692, 1693, 1694, 1695, 1696, 1697, 1698, 1699, 1700, 1701, 1702, 1703, 1704, 1705, 1706, 1707],
+      "consumers": 20,
+      "unblocks": "the gate #1757"
+    },
+    {
+      "issue": 1746,
+      "tracker": 2154,
+      "title": "Qualify Warlock shared creature cohort 4",
+      "inputs": [1708, 1709, 1710, 1711, 1712, 1713, 1714, 1715, 1716, 1717],
+      "consumers": 10,
+      "unblocks": "the gate #1757"
+    },
+    {
+      "issue": 1747,
+      "tracker": 2154,
+      "title": "Qualify Warlock shared gear cohort",
+      "inputs": [1718, 1719, 1720, 1721, 1722, 1723, 1724, 1725, 1726, 1727, 1728, 1729, 1730, 1731],
+      "consumers": 14,
+      "unblocks": "the gate #1757"
+    },
+    {
+      "issue": 1751,
+      "tracker": 2154,
+      "title": "Qualify Warlock consumed source cohort 2-1",
+      "inputs": [355, 906, 909, 965, 966, 1049, 1050, 1051, 1052, 1053, 1282, 1286, 1287, 1291, 1292, 1293, 1296, 1297, 1298, 1310, 1311, 1312, 1313, 1314, 1315, 1316, 1317, 1318, 1319, 1320, 1322, 1323, 1648, 1649, 1650, 1651, 1652, 1653, 1654, 1655, 1656, 1657, 1658, 1659, 1660, 1661, 1662, 1663, 1664, 1665, 1666, 1667, 1668, 1669, 1672, 1673, 1674, 1675, 1676, 1677, 1678, 1679, 1680, 1681, 1682, 1683, 1684, 1685, 1686, 1687, 1688, 1691, 1692, 1711, 1712, 1713, 1714, 1715, 1716, 1717],
+      "consumers": 80,
+      "unblocks": "the gate #1757"
+    },
+    {
+      "issue": 1757,
+      "tracker": 2154,
+      "title": "Qualify the finite Warlock consumed shared execution outputs",
+      "inputs": [],
+      "requires": [1739, 1740, 1741, 1742, 1743, 1744, 1745, 1746, 1747, 1750, 1751, 1752, 1753, 1754, 1755, 1756],
+      "consumers": 117,
+      "unblocks": "the gate #1477 and the Warlock features cohort, which read the 117 spells that a Warlock casts and the creatures, gear and conditions behind them"
+    },
+    {
+      "issue": 2006,
+      "tracker": 2153,
+      "title": "Qualify Wizard qualified-form-output",
+      "inputs": [1648, 1649, 1650, 1651, 1652, 1653, 1654, 1655, 1656, 1657, 1658, 1659, 1660, 1661, 1662, 1663, 1664, 1665, 1666, 1667, 1668, 1669, 1670, 1671, 1717, 1999, 2000, 2001, 2002, 2003],
+      "consumers": 26,
+      "unblocks": "Find Familiar, Polymorph, Shapechange and Simulacrum, which read the 25 Beasts and the Commoner"
+    },
+    {
+      "issue": 2007,
+      "tracker": 2153,
+      "title": "Qualify Wizard form-cohort",
+      "inputs": [1999, 2000, 2001, 2002, 2003, 2004],
+      "consumers": 6,
+      "unblocks": "the gate #2033"
+    },
+    {
+      "issue": 1522,
+      "tracker": 2154,
+      "title": "Qualify Warlock pact of the blade",
+      "inputs": [1530, 1531, 1532, 1533],
+      "consumers": 1,
+      "unblocks": "the Warlock features cohort #1748: the bond, the attacks with the pact weapon and the end of the bond"
+    },
+    {
+      "issue": 1514,
+      "tracker": 2154,
+      "title": "Qualify Warlock investment of the chain master",
+      "inputs": [1546, 1547, 1548, 1549, 1550],
+      "consumers": 1,
+      "unblocks": "the Warlock features cohort #1748: the five parts of Investment of the Chain Master"
+    },
+    {
+      "issue": 1523,
+      "tracker": 2154,
+      "title": "Qualify Warlock pact of the chain",
+      "inputs": [1534, 1535, 1536],
+      "consumers": 1,
+      "unblocks": "the Warlock features cohort #1748: the casting, the forms and the attack of a Pact of the Chain familiar"
+    },
+    {
+      "issue": 1474,
+      "tracker": 2151,
+      "title": "Qualify the finite Sorcerer consumed shared execution outputs",
+      "inputs": [],
+      "requires": [1459, 1460, 1461, 1462, 1463, 1464, 1465, 1466, 1467, 1468, 1469, 1470, 1471, 1476],
+      "consumers": 142,
+      "unblocks": "the gate #1477 and the Sorcerer casting of its 142 consumed spells"
     }
   ],
   "skipped": [
@@ -2627,14 +3983,6 @@
       "title": "Qualify finite Rogue shared contracts",
       "missing": [
         "evidence rows for its shared rules"
-      ]
-    },
-    {
-      "issue": 2007,
-      "tracker": 2153,
-      "title": "Qualify Wizard form-cohort",
-      "missing": [
-        "#2002: the skill the storyteller picks for a Commoner's Training is a rule no check in play reads"
       ]
     }
   ]

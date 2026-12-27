@@ -180,14 +180,14 @@ func (z *zoneTurn) pricks(ctx context.Context, v *quakeVictim) error {
 	}
 	says := ""
 	if slices.Contains(z.walks.Searches, v.id) {
-		modifier, known, err := game.NoticeCheck(ctx, z.tx, z.campaign, v.id)
+		check, known, err := game.NoticeCheck(ctx, z.tx, z.campaign, v.id)
 		if err != nil {
 			return err
 		}
 		if !known {
 			return ErrActionRefresh
 		}
-		notices, err := (srd521.AreaSave{DC: z.dc, Modifier: modifier}).Resolve(z.dice)
+		notices, err := (srd521.AreaSave{DC: z.dc, Modifier: check.Modifier, Advantage: check.Advantage}).Resolve(z.dice)
 		if err != nil {
 			return err
 		}

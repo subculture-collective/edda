@@ -905,6 +905,9 @@ func readMartialTargets(ctx context.Context, database statedb.DBTX, campaign dom
 	if result, err = keepControlledSummons(ctx, database, campaign, pc, result); err != nil {
 		return nil, err
 	}
+	if err := trainTargets(ctx, database, campaign.ID, result); err != nil {
+		return nil, err
+	}
 	if err := applyDoors(ctx, database, campaign, pc, result, lock); err != nil {
 		return nil, err
 	}

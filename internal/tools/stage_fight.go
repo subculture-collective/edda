@@ -43,6 +43,8 @@ type PlannedFoe struct {
 	Name, Description string
 	// StatBlock is the slug of its stat block.
 	StatBlock string
+	// Training is the skill a commoner is trained in, or "".
+	Training string
 }
 
 // FightStager keeps the fight ready for the player's sheet.
@@ -60,6 +62,7 @@ func StageFightTool(blocks []FightStatBlock, maxFoes, maxAllies int) llm.Tool {
 				"name":        map[string]any{"type": "string", "description": "What the player sees it called, in letters, digits, spaces, hyphens and apostrophes. Creatures that share a name are numbered."},
 				"description": map[string]any{"type": "string", "description": "What a new creature looks like and wants."},
 				"stat_block":  map[string]any{"type": "string", "description": statBlock},
+				"training":    map[string]any{"type": "string", "description": "Only for a commoner: the one skill that its work or life has trained it in, such as athletics or animal-handling. It keeps that skill."},
 			},
 			"required":             []string{"stat_block"},
 			"additionalProperties": false,
@@ -209,6 +212,16 @@ func parsePlanned(list string, raw []any, named map[uuid.UUID]bool) ([]PlannedFo
 			return nil, fmt.Errorf("%s[%d].stat_block: %w", list, i, err)
 		}
 		foe.StatBlock = block.Slug
+		if skill := strings.ReplaceAll(strings.ToLower(strings.TrimSpace(optionalText(fields, "training"))), " ", "-"); skill != "" {
+			if !srd521.TrainsIn(block.Slug) {
+				return nil, fmt.Errorf("%s[%d].training is only for a commoner", list, i)
+			}
+			training, err := srd521.ResolveCommonerTraining([]string{skill}, true)
+			if err != nil {
+				return nil, fmt.Errorf("%s[%d].training: %w; choose one of %s", list, i, err, strings.Join(srd521.SkillNames(), ", "))
+			}
+			foe.Training = training.Skill
+		}
 		if id := optionalText(fields, "npc_id"); id != "" {
 			parsed, err := uuid.Parse(id)
 			if err != nil || parsed == uuid.Nil {

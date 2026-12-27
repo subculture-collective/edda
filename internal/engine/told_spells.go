@@ -310,12 +310,12 @@ func (r *emanationRun) noticed(ctx context.Context, encounter *combat.Encounter)
 		r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s spends its turn on your %s, finds nothing solid there and knows it for an illusion.", name, spell.Label))
 		return true, known()
 	case srd521.NoticeStudies:
-		modifier, ok := game.FoeCheckModifier(encounter, foe.ID, "investigation", "int")
+		check, ok := game.FoeCheck(encounter, foe.ID, "investigation", "int")
 		if !ok {
 			n.Does = ""
 			return false, nil
 		}
-		rolled, err := foeStudies(ctx, r.tx, r.campaignID, encounter, modifier, dc, r.dice)
+		rolled, err := foeStudies(ctx, r.tx, r.campaignID, encounter, check, dc, r.dice)
 		if err != nil {
 			return false, err
 		}

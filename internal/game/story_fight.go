@@ -167,10 +167,18 @@ func (s *StoryService) StageFight(ctx context.Context, campaign, actor uuid.UUID
 			return nil, err
 		}
 		used = append(used, id)
+		if foe.Training != "" {
+			if err := s.train(ctx, campaign, id, name, foe.Training); err != nil {
+				return nil, err
+			}
+		}
 		if err := s.admitStaged(ctx, campaign, actor, location, id, name, foe.StatBlock, blocks[i].version, ally, plan); err != nil {
 			return nil, err
 		}
 		staged[i] = map[string]any{"npc_id": id.String(), "name": name, "stat_block": foe.StatBlock}
+		if foe.Training != "" {
+			staged[i]["training"] = foe.Training
+		}
 		if !ally {
 			staged[i]["xp"] = blocks[i].monster.XP
 		}

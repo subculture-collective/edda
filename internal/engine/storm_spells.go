@@ -409,7 +409,7 @@ func (r *emanationRun) swims(ctx context.Context, encounter *combat.Encounter) e
 		}
 		free, rolled = check.Success(), fmt.Sprintf(" (%d against DC %d)", check.PlayerReceipt().Total, dc)
 	} else {
-		modifier, known := game.FoeCheckModifier(encounter, creature.ID, "athletics", "str")
+		check, known := game.FoeCheck(encounter, creature.ID, "athletics", "str")
 		if !known {
 			return nil
 		}
@@ -417,7 +417,7 @@ func (r *emanationRun) swims(ctx context.Context, encounter *combat.Encounter) e
 		if err != nil {
 			return err
 		}
-		if free, err = (srd521.AreaSave{DC: dc, Modifier: modifier, Advantage: encounter.Strengthened(creature.ID, "strength"), Disadvantage: hampered}).Resolve(r.dice); err != nil {
+		if free, err = (srd521.AreaSave{DC: dc, Modifier: check.Modifier, Advantage: check.Advantage || encounter.Strengthened(creature.ID, "strength"), Disadvantage: hampered}).Resolve(r.dice); err != nil {
 			return err
 		}
 	}

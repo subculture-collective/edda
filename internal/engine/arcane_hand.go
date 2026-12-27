@@ -191,11 +191,11 @@ func (r *emanationRun) heldByHand(ctx context.Context, encounter *combat.Encount
 		return nil, false, nil
 	}
 	grapple := foe.Instances[i]
-	modifier, ability, check, err := game.EscapeCheck(ctx, r.tx, r.campaignID, facts)
+	brings, ability, check, err := game.EscapeCheck(ctx, r.tx, r.campaignID, facts)
 	if err != nil {
 		return nil, false, err
 	}
-	if blows := wallBlows(encounter); len(blows) > 0 && !encounter.NPCCharmed() && (hand.Hand.HP <= handWorn || modifier+20 < grapple.EscapeDC) {
+	if blows := wallBlows(encounter); len(blows) > 0 && !encounter.NPCCharmed() && (hand.Hand.HP <= handWorn || brings.Modifier+20 < grapple.EscapeDC) {
 		attacks, err := r.strikeHand(ctx, encounter, caster.ID, hand, blows, now)
 		return attacks, encounter.Hand == nil, err
 	}
@@ -204,7 +204,7 @@ func (r *emanationRun) heldByHand(ctx context.Context, encounter *combat.Encount
 	if err != nil {
 		return nil, false, err
 	}
-	free, err := srd521.AreaSave{DC: grapple.EscapeDC, Modifier: modifier, Advantage: encounter.Strengthened(foe.ID, ability), Disadvantage: hampered}.Resolve(r.dice)
+	free, err := srd521.AreaSave{DC: grapple.EscapeDC, Modifier: brings.Modifier, Advantage: brings.Advantage || encounter.Strengthened(foe.ID, ability), Disadvantage: hampered}.Resolve(r.dice)
 	if err != nil {
 		return nil, false, err
 	}

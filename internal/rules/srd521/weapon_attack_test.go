@@ -263,6 +263,35 @@ func TestThrownWeaponAttacksAtItsThrownRange(t *testing.T) {
 	}
 }
 
+// #1720: the Sickle is Light, and neither Finesse nor Thrown. Owning one trains nobody.
+func TestSickle(t *testing.T) {
+	sickle := mustWeapon(t, "sickle")
+	if sickle.Damage.Dice != 1 || sickle.Damage.Sides != 4 || sickle.Damage.Type != "slashing" || sickle.Mastery != "nick" || !slices.Equal(sickle.Properties, []string{"light"}) || sickle.ReachFeet() != 5 {
+		t.Fatalf("%+v", sickle)
+	}
+	_, thrown, _ := ParseWeaponEntry("id+throw")
+	if WeaponChoiceReason(sickle, thrown) == "" || AttackWeapon(sickle, thrown).Thrown || WeaponRangeAt(sickle, 10, false).Reason == "" {
+		t.Error("a Sickle was thrown")
+	}
+	build := resourceBuild(t, "fighter", 5, 10)
+	build.build.Abilities["dexterity"] = 18
+	sheet := build.sheet()
+	if got := WeaponAbility(sheet, sickle); got != "strength" {
+		t.Errorf("it attacks with %s", got)
+	}
+	if got := WeaponAbility(sheet, mustWeapon(t, "dagger")); got != "dexterity" {
+		t.Errorf("a Dagger attacks with %s", got)
+	}
+	// Strength 16 and a Proficiency Bonus of 3.
+	if r, err := ResolveWeaponAttack(sheet, sickle, 15, IncomingAttack{}, &zeroFaces{10, 4}); err != nil || r.Total != 16 || r.Damage != 4+3 {
+		t.Errorf("%+v, %v", r, err)
+	}
+	wizard := resourceBuild(t, "wizard", 1, 10).sheet()
+	if mastery, err := WeaponMastery(wizard, []byte(`{}`), "sickle"); !WeaponProficient("wizard", sickle.ItemWeapon) || err != nil || mastery != "" {
+		t.Error("a Wizard with a Sickle has its mastery")
+	}
+}
+
 func TestAmmunitionAndLoading(t *testing.T) {
 	for id, want := range map[string][]string{
 		"shortbow": {"arrows"}, "longbow": {"arrows"}, "light-crossbow": {"bolts"}, "hand-crossbow": {"bolts"}, "heavy-crossbow": {"bolts"},

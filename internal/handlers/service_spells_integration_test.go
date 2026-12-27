@@ -317,6 +317,7 @@ func TestIntegrationSimulacrumCopiesACreature(t *testing.T) {
 	s.here("Skeleton", 5, "Bram")
 	s.refused(cast, "Bram is no Beast or Humanoid, and Simulacrum copies only those.")
 	s.exec(`UPDATE npcs SET hp=4 WHERE id=$1`, s.names["Bram"])
+	s.trains("Bram", "athletics")
 	s.here("Commoner", 10, "Bram")
 	form := s.shown(cast).SceneForm
 	if form == nil || !form.Needed || len(form.Fields) != 6 || len(form.Fields[0].Options) != 1 {
@@ -336,6 +337,9 @@ func TestIntegrationSimulacrumCopiesACreature(t *testing.T) {
 	copied := s.made("Simulacrum of Bram")
 	if s.hp(s.names[copied]) != 2 || !s.serves(copied, simulacrum) || s.number(`SELECT disposition FROM npcs WHERE id=$1`, s.names[copied]) != 100 {
 		t.Fatalf("%d Hit Points", s.hp(s.names[copied]))
+	}
+	if n := s.number(`SELECT count(*) FROM npcs WHERE id=$1 AND properties->>'`+srd521.TrainingKey+`'='athletics'`, s.names[copied]); n != 1 {
+		t.Fatal("the copy lost Bram's Training")
 	}
 	s.mustBe(s.whereabouts("Bram", copied), "Bram", copied)
 	has(t, s.shownMagic(simulacrum), "Mind the shop", "of Bram, 2 of 2 Hit Points")

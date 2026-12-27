@@ -461,7 +461,14 @@ func publishedGates(repo fs.FS) (map[int]publishedGate, error) {
 		for _, g := range slices.Concat(scope.Gates, scope.Tasks) {
 			own[g.Key] = g.Issue
 		}
-		for _, g := range slices.Concat(scope.Gates, scope.Published, scope.Subordinate) {
+		all := slices.Concat(scope.Gates, scope.Published, scope.Subordinate)
+		// The Warlock scope lists the gates of single features among its tasks.
+		for _, task := range scope.Tasks {
+			if file.scope != "" && strings.HasPrefix(task.Title, "Qualify ") {
+				all = append(all, task)
+			}
+		}
+		for _, g := range all {
 			issue := g.Issue
 			if file.scope != "" {
 				issue = keys[file.scope+":"+g.Key]

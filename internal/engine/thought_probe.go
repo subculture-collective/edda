@@ -100,7 +100,7 @@ func thoughtArcana(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, e *combat
 	if c == nil || c.Spell != srd521.DetectThoughtsSpell || c.ID != a.Cast || c.ExpiresAt <= now || !a.Aware || !a.TryArcana || a.Target != e.Active().ID || a.Encounter != e.ID || caster.Location == nil || a.Scene != *caster.Location {
 		return false, nil
 	}
-	modifier, ok := game.ThoughtArcanaModifier(e, a.Target)
+	check, ok := game.ThoughtArcanaCheck(e, a.Target)
 	if !ok {
 		return false, nil
 	}
@@ -108,7 +108,7 @@ func thoughtArcana(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, e *combat
 	if err != nil {
 		return false, err
 	}
-	rolled, err := foeStudies(ctx, tx, campaign, e, modifier, dc, run.dice)
+	rolled, err := foeStudies(ctx, tx, campaign, e, check, dc, run.dice)
 	if err != nil {
 		return false, err
 	}
@@ -134,14 +134,14 @@ func thoughtArcana(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, e *combat
 
 // foeStudies is the Intelligence check of the active foe's Study action. It
 // spends the creature's action: no attack, spell or extra action goes with it.
-func foeStudies(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, e *combat.Encounter, modifier, dc int, dice srd521.Dice) (srd521.SaveRoll, error) {
+func foeStudies(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, e *combat.Encounter, brings game.CreatureCheck, dc int, dice srd521.Dice) (srd521.SaveRoll, error) {
 	foe := e.Active()
 	// A checked Hex or curse modifies the actual Intelligence check, not a save.
 	hex, err := hexedAbility(ctx, tx, campaign, e, foe.ID, "intelligence")
 	if err != nil {
 		return srd521.SaveRoll{}, err
 	}
-	check := srd521.AreaSave{DC: dc, Modifier: modifier, Disadvantage: hex || e.Cursed(foe.ID) == "intelligence" || e.Seared(foe.ID) || foe.Has(srd521.ConditionPoisoned) || e.SunlightSensitive(foe.ID)}
+	check := srd521.AreaSave{DC: dc, Modifier: brings.Modifier, Advantage: brings.Advantage, Disadvantage: hex || e.Cursed(foe.ID) == "intelligence" || e.Seared(foe.ID) || foe.Has(srd521.ConditionPoisoned) || e.SunlightSensitive(foe.ID)}
 	rolled, err := check.Roll(dice)
 	if err != nil {
 		return rolled, err

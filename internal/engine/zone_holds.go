@@ -113,12 +113,12 @@ func (g *grip) escapes(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, locat
 	if err != nil || facts == nil {
 		return 0, err
 	}
-	modifier, known, err := game.AthleticsCheck(ctx, tx, campaign, facts)
+	check, known, err := game.AthleticsCheck(ctx, tx, campaign, facts)
 	// A creature whose strength nobody has ruled stays where it is, as in a fight.
-	if err != nil || !known || modifier+20 < g.DC {
+	if err != nil || !known || check.Modifier+20 < g.DC {
 		return 0, err
 	}
-	after, err := srd521.RepeatedSaves(srd521.AreaSave{DC: g.DC, Modifier: modifier}, rounds, dice)
+	after, err := srd521.RepeatedSaves(srd521.AreaSave{DC: g.DC, Modifier: check.Modifier, Advantage: check.Advantage}, rounds, dice)
 	if err != nil || after == 0 {
 		return 0, err
 	}
