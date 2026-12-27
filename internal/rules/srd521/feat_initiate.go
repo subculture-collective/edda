@@ -75,6 +75,12 @@ func (g spellGrant) resourceRow() Resource {
 // that doesn't know the level passes 0 and gets the level 1 grants.
 func spellGrants(b *Build, level int) []spellGrant {
 	var grants []spellGrant
+	if b != nil && b.part != nil {
+		if b.part.later {
+			return nil
+		}
+		level = b.part.total
+	}
 	for _, m := range initiateSelections(b) {
 		label := "Magic Initiate (" + titleWord(m.List) + ")"
 		for _, id := range m.Cantrips {

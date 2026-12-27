@@ -109,7 +109,7 @@ func ChooseDeftExplorerExpertise(b *Build, level int, skill string) error {
 		return fmt.Errorf("Deft Explorer needs Ranger level %d", deftExplorerLevelMin)
 	case len(b.Expertise) != 0:
 		return fmt.Errorf("Deft Explorer's Expertise was already chosen")
-	case !slices.Contains(b.Skills, skill):
+	case !slices.Contains(b.Skills, skill) || b.expert(skill):
 		return fmt.Errorf("Expertise needs a skill you are proficient in")
 	}
 	b.Expertise = []string{skill}
@@ -133,7 +133,7 @@ func ChooseRangerExpertise(b *Build, level int, skills []string) error {
 		return fmt.Errorf("choose two distinct skills for Expertise")
 	}
 	for _, skill := range skills {
-		if !slices.Contains(b.Skills, skill) || slices.Contains(b.Expertise, skill) {
+		if !slices.Contains(b.Skills, skill) || b.expert(skill) {
 			return fmt.Errorf("Expertise needs a proficient skill you have no Expertise in")
 		}
 	}

@@ -240,7 +240,7 @@ func hitDiceResource(sheet *CharacterSheet) (current, level int) {
 }
 
 // CharacterLevel is the level that a sheet's features go by.
-func CharacterLevel(sheet *CharacterSheet) int { return hitDiceLevel(sheet) }
+func CharacterLevel(sheet *CharacterSheet) int { return cmp.Or(sheet.total, hitDiceLevel(sheet)) }
 
 // mostHitDice is how many Hit Dice a Long Rest leaves the character with.
 func mostHitDice(sheet *CharacterSheet) int {

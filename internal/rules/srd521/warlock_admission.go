@@ -27,13 +27,18 @@ func (a *WarlockAdmission) native(scores map[string]int) (*FeatureFixture, *Cast
 	if _, err := WarlockCreationGrants(a.Origin); err != nil {
 		return nil, nil, err
 	}
+	return warlockFirstLevel(scores, a.Invocation, a.Cantrips, a.Prepared)
+}
+
+// warlockFirstLevel is the record of a level 1 Warlock with these choices.
+func warlockFirstLevel(scores map[string]int, invocation string, cantrips, prepared []string) (*FeatureFixture, *CastingBuild, error) {
 	f := &FeatureFixture{Profile: FeatureFixtureProfile, Entitled: true}
 	c := &CastingBuild{Verbal: true, Somatic: true, SpellCohort: &SpellCohortFixture{Profile: WarlockCastProfile, Entitled: true}}
 	candidate := &Build{Class: "warlock", Armor: "none", Abilities: scores, HitDice: 1, Features: f, Casting: c}
 	for _, group := range []struct {
 		verb string
 		ids  []string
-	}{{"invocation", []string{a.Invocation}}, {"cantrip", a.Cantrips}, {"spell", a.Prepared}} {
+	}{{"invocation", []string{invocation}}, {"cantrip", cantrips}, {"spell", prepared}} {
 		for _, id := range group.ids {
 			next, _, err := ApplyWarlockChoice(candidate, 1, group.verb+"/"+id)
 			if err != nil {

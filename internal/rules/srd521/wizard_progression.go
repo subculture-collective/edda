@@ -101,7 +101,7 @@ func wizardLevelChoices(b *Build, level int) []CasterLevelChoice {
 	if level == scholarLevelMin {
 		var skills []string
 		for _, skill := range ScholarSkills {
-			if slices.Contains(b.Skills, skill) && !slices.Contains(b.Expertise, skill) {
+			if slices.Contains(b.Skills, skill) && !b.expert(skill) {
 				skills = append(skills, skill)
 			}
 		}

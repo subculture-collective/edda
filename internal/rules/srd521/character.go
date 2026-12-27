@@ -13,7 +13,11 @@ import (
 // Build is an explicit read-only fixture contract, not a character creator.
 // Stored beneath stats.srd521, it never interprets legacy free-form stats.
 type Build struct {
-	casterStep          *casterStep
+	casterStep *casterStep
+	part       *classPart
+	// Classes are the character's classes when it has levels in more than one,
+	// its first class first (class_levels.go). Class is then the first class.
+	Classes             []ClassShare `json:"classes,omitempty"`
 	ActionSurgeSpent    bool         `json:"action_surge_spent,omitempty"`
 	LastFighterLongRest *int         `json:"last_fighter_long_rest,omitempty"`
 	Advancement         *Advancement `json:"advancement,omitempty"`
@@ -92,7 +96,39 @@ type Progression struct {
 
 // LevelChoices are the choices of the class's next level, in order.
 func (s *CharacterSheet) LevelChoices() []CasterLevelChoice {
-	return slices.Concat(s.BarbarianLevelChoices, s.BardLevelChoices, s.ClericLevelChoices, s.DruidLevelChoices, s.RangerLevelChoices, s.SorcererLevelChoices, s.WarlockLevelChoices, s.WizardLevelChoices)
+	all := []CasterLevelChoice{}
+	for _, class := range classLevelOrder {
+		if groups := s.choicesFor(class); groups != nil {
+			all = append(all, *groups...)
+		}
+	}
+	return all
+}
+
+var classLevelOrder = []string{"barbarian", "bard", "cleric", "druid", "ranger", "sorcerer", "warlock", "wizard"}
+
+// choicesFor is where the sheet lists the choices of a class's next level, or
+// nil for a class that has none or, like the Fighter, asks in another way.
+func (s *CharacterSheet) choicesFor(class string) *[]CasterLevelChoice {
+	switch class {
+	case "barbarian":
+		return &s.BarbarianLevelChoices
+	case "bard":
+		return &s.BardLevelChoices
+	case "cleric":
+		return &s.ClericLevelChoices
+	case "druid":
+		return &s.DruidLevelChoices
+	case "ranger":
+		return &s.RangerLevelChoices
+	case "sorcerer":
+		return &s.SorcererLevelChoices
+	case "warlock":
+		return &s.WarlockLevelChoices
+	case "wizard":
+		return &s.WizardLevelChoices
+	}
+	return nil
 }
 
 // CharacterSheet is derived on the server; clients display values and sources.
@@ -115,6 +151,9 @@ type CharacterSheet struct {
 	// levels is the character's level where the "hit-dice" resource is not about it: in
 	// a host, whose Hit Point Dice it has (magic_jar.go).
 	levels int
+	// total is the character's level on a sheet that shows one of its classes
+	// (class_sheets.go).
+	total int
 	// spellAttack are the bonuses held magic items add to spell attack rolls, and
 	// pastHalfCover says those rolls ignore Half Cover.
 	spellAttack   []Term
@@ -139,7 +178,9 @@ type CharacterSheet struct {
 	// (armor_penalties.go).
 	armor wornArmor
 	// Species is the species with its lineage, for example "Elf (Wood Elf)".
-	Species        string         `json:"species,omitempty"`
+	Species string `json:"species,omitempty"`
+	// Classes are the classes of a character with levels in more than one.
+	Classes        []SheetClass   `json:"classes,omitempty"`
 	StartingScores string         `json:"starting_scores,omitempty"`
 	OriginResults  []string       `json:"origin_results,omitempty"`
 	Coverage       CoverageReport `json:"coverage"`
@@ -590,6 +631,9 @@ func projectBuild(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, erro
 		return nil, fmt.Errorf("invalid SRD build data")
 	}
 	b := envelope.Build
+	if b.Multi() {
+		return projectClasses(stats, b, level, hp, maxHP, xp)
+	}
 	// A multiclass entitlement is projected only as the isolated fixture.
 	if b != nil && b.Multiclass != nil {
 		sheet, err := newSheet(b)

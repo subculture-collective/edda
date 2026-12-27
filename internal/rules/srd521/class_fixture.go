@@ -33,8 +33,8 @@ func (f classFixture) project(sheet *CharacterSheet, b *Build, level, hp, maxHP,
 	if !ok {
 		return fmt.Errorf("supported %s projection: the isolated fixture levels only", f.label)
 	}
-	sheet.Proficiency = derived(term(fmt.Sprintf("Level %d proficiency", level), table.proficiency, "character/proficiency"))
-	if err := projectAbilitiesWith(sheet, b, f.raise, f.label, f.class+"/core-traits", f.saves...); err != nil {
+	sheet.Proficiency = b.proficiency(level, table.proficiency)
+	if err := projectAbilitiesWith(sheet, b, f.raise, f.label, f.class+"/core-traits", b.saves(f.saves)...); err != nil {
 		return err
 	}
 	maximum, err := f.maxHP(b, level, sheet.Abilities["constitution"].Modifier.Value)
@@ -57,6 +57,12 @@ func (f classFixture) project(sheet *CharacterSheet, b *Build, level, hp, maxHP,
 // value for each later level, except the levels gained by saved advancements,
 // which take their saved dice. Constitution applies to every level.
 func (f classFixture) maxHP(b *Build, level, constitution int) (Value, error) {
+	if b.part != nil {
+		return b.part.whole.classesMaxHP(b.part.total, constitution)
+	}
+	if b.Multi() {
+		return b.classesMaxHP(level, constitution)
+	}
 	terms := []Term{term(f.label+" first-level Hit Die", f.hitDie, f.class+"/core-traits"), term("constitution", constitution, "character/hit-points")}
 	history, err := advancementHistory(b, level)
 	if err != nil {

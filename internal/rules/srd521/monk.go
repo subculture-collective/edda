@@ -270,6 +270,14 @@ func fixtureClassLevel(s *CharacterSheet, class string) int {
 	if !IsClassFeatureFixture(s) {
 		return 0
 	}
+	if len(s.Classes) > 0 {
+		for _, c := range s.Classes {
+			if c.Class == class {
+				return c.Level
+			}
+		}
+		return 0
+	}
 	var level int
 	var name string
 	if _, err := fmt.Sscanf(s.Scope, class+"-%d-%s", &level, &name); err != nil && level == 0 {

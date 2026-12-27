@@ -71,6 +71,14 @@ func (t SelectedFeat) title() string {
 // heldStyles are the Fighting Style feats that the class's own feature gives now, without
 // those a Wish replaced.
 func heldStyles(b *Build, level int) []SelectedFeat {
+	if b.Multi() {
+		var out []SelectedFeat
+		for _, s := range b.Classes {
+			part, classLevel := b.Part(s.Class, level)
+			out = append(out, heldStyles(part, classLevel)...)
+		}
+		return out
+	}
 	var styles []string
 	switch {
 	case b.Features == nil:

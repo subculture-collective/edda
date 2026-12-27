@@ -233,15 +233,23 @@ func classLevelFeatGrants(class string, level int) []FeatGrant {
 // featState is what the prerequisites read: the character's class and level
 // and its scores after every feat already saved.
 type featState struct {
-	class  string
-	level  int
-	scores map[string]int
-	taken  []SelectedFeat
+	class string
+	level int
+	// classes are the character's classes and the level in each. Without them
+	// class is its only one.
+	classes []ClassLevel
+	scores  map[string]int
+	taken   []SelectedFeat
 	// proficient holds every skill and tool the character is already
 	// proficient in, so Skilled never adds one twice.
 	proficient map[string]bool
 	// classRecord marks a class record's own levels (class_feats.go).
 	classRecord bool
+}
+
+// any reports a class of the character that met holds for.
+func (s featState) any(met func(ClassLevel) bool) bool {
+	return len(s.classes) == 0 && met(ClassLevel{s.class, s.level}) || slices.ContainsFunc(s.classes, met)
 }
 
 // eligible returns why f can't be taken for grant, or "".
@@ -257,9 +265,11 @@ func (s featState) eligible(grant FeatGrant, f feat) string {
 		return fmt.Sprintf("%s requires level %d.", f.name, f.minLevel)
 	case f.strOrDex13 && s.scores["strength"] < 13 && s.scores["dexterity"] < 13:
 		return f.name + " requires Strength or Dexterity 13."
-	case f.fightingStyle && (fightingStyleLevel[s.class] == 0 || s.level < fightingStyleLevel[s.class]):
+	case f.fightingStyle && !s.any(func(l ClassLevel) bool {
+		return fightingStyleLevel[l.Class] > 0 && l.Level >= fightingStyleLevel[l.Class]
+	}):
 		return f.name + " requires the Fighting Style feature."
-	case f.spellcasting && !slices.Contains(spellcastingClasses, s.class):
+	case f.spellcasting && !s.any(func(l ClassLevel) bool { return slices.Contains(spellcastingClasses, l.Class) }):
 		return f.name + " requires the Spellcasting feature."
 	case !f.repeatable && slices.ContainsFunc(s.taken, func(t SelectedFeat) bool { return t.Feat == f.id }):
 		return f.name + " can be taken only once."

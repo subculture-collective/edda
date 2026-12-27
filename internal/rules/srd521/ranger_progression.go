@@ -77,7 +77,7 @@ func rangerLevelChoices(b *Build, level int) []CasterLevelChoice {
 	case DefensiveTacticsLevel:
 		add("tactics", defensiveTacticsLabel, 1, DefensiveTacticsOptions())
 	case expertiseLevelMin:
-		add("expertise", "Expertise", 2, slices.DeleteFunc(slices.Clone(b.Skills), func(skill string) bool { return slices.Contains(b.Expertise, skill) }))
+		add("expertise", "Expertise", 2, slices.DeleteFunc(slices.Clone(b.Skills), b.expert))
 	}
 	add("spell", "New prepared spell", RangerPreparedCount(level)-len(rangerHeld(b.Casting.SpellCohort.Spells)), rangerSpellOptions(b, level))
 	return groups

@@ -111,6 +111,7 @@ func (c *ClassFeats) GrantBackgroundFeat(background string) {
 // classRecordGrants are the feats a class record's background, lesson and levels give, and those
 // that a Wish put in place of another one.
 func classRecordGrants(b *Build, level int, background string) []FeatGrant {
+	b, level = b.entire(level)
 	var grants []FeatGrant
 	if grant, ok := backgroundFeatGrant(background); ok {
 		grants = append(grants, grant)
@@ -118,22 +119,31 @@ func classRecordGrants(b *Build, level int, background string) []FeatGrant {
 	if grant, ok := lessonGrant(b); ok {
 		grants = append(grants, grant)
 	}
-	return slices.Concat(grants, classLevelFeatGrants(b.Class, level), wishedGrants(b))
+	for i, l := range b.Levels(level) {
+		for _, grant := range classLevelFeatGrants(l.Class, l.Level) {
+			if i > 0 {
+				grant.ID = l.Class + "-" + grant.ID
+			}
+			grants = append(grants, grant)
+		}
+	}
+	return append(grants, wishedGrants(b)...)
 }
 
 // classFeatState validates the saved feats in the order they were chosen and
 // returns the state the next choice reads. A background feat that needs no
 // choice counts as taken when an older record doesn't save it.
 func classFeatState(b *Build, level int, grants []FeatGrant) (featState, error) {
+	b, level = b.entire(level)
 	record := classFeats(b)
-	s := featState{class: b.Class, level: level, scores: maps.Clone(b.Abilities), proficient: map[string]bool{}, classRecord: true}
+	s := featState{class: b.Class, level: level, classes: b.Levels(level), scores: maps.Clone(b.Abilities), proficient: map[string]bool{}, classRecord: true}
 	if s.scores == nil {
 		s.scores = map[string]int{}
 	}
 	for _, skill := range b.Skills {
 		s.proficient[skill] = true
 	}
-	for _, tool := range classTraitTable[b.Class].tools {
+	for _, tool := range b.traits().tools {
 		s.proficient[tool] = true
 	}
 	if b.Features != nil {
@@ -183,7 +193,7 @@ func classFeatState(b *Build, level int, grants []FeatGrant) (featState, error) 
 // adds their effects.
 func projectClassFeats(sheet *CharacterSheet, b *Build, level int) error {
 	record := classFeats(b)
-	if record == nil {
+	if record == nil || b.part != nil && b.part.later {
 		return nil
 	}
 	grants := classRecordGrants(b, level, sheet.background)
@@ -236,7 +246,7 @@ func SaveClassFeat(b *Build, chosen SelectedFeat) error {
 
 // featHitPoints is the maximum Hit Points of b at a Constitution score.
 func featHitPoints(b *Build, level, constitution int) (int, error) {
-	if b.Features != nil && b.Features.BarbarianChoices != nil && level == 20 {
+	if b.Features != nil && b.Features.BarbarianChoices != nil && b.LevelIn("barbarian", level) == 20 {
 		constitution = primalChampion("constitution", constitution)
 	}
 	class := featClasses(b.Class)

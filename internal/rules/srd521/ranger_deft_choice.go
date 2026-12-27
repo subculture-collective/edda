@@ -20,7 +20,7 @@ func DeftChoiceOptions(b *Build, sheet *CharacterSheet) []string {
 	}
 	var options []string
 	for _, skill := range b.Skills {
-		if _, ok := skillAbilities[skill]; ok {
+		if _, ok := skillAbilities[skill]; ok && !b.expert(skill) {
 			options = append(options, "skill/"+skill)
 		}
 	}

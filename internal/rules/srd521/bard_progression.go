@@ -105,7 +105,7 @@ func bardLevelChoices(b *Build, level int) []CasterLevelChoice {
 	if level == bardExpertiseLevel || level == bardMoreExpertiseLevel || level == subclassLevel {
 		var skills []string
 		for skill := range skillAbilities {
-			if bardProficient(b, skill) == (level != subclassLevel) && !slices.Contains(b.Expertise, skill) {
+			if bardProficient(b, skill) == (level != subclassLevel) && !b.expert(skill) {
 				skills = append(skills, skill)
 			}
 		}

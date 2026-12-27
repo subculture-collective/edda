@@ -211,7 +211,7 @@ func bardSecretsCap(level int) int {
 // replacement level or Magical Discoveries spell the Bard can't have reached.
 func validateBardFields(b *Build, level int) error {
 	f := b.Features
-	if len(f.BardInstruments) > 0 && (!isBardCaster(b) || !correctMasteryKinds(f.BardInstruments, bardInstruments, 3)) {
+	if len(f.BardInstruments) > 0 && (!isBardCaster(b) || !correctMasteryKinds(f.BardInstruments, bardInstruments, b.instruments())) {
 		return fmt.Errorf("invalid Bard instrument proficiencies")
 	}
 	if b.Class != "bard" {

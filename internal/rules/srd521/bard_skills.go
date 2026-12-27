@@ -101,7 +101,7 @@ func ChooseBardExpertise(b *Build, level int, skills []string) error {
 		return fmt.Errorf("choose two distinct skills for Expertise")
 	}
 	for _, skill := range skills {
-		if !bardProficient(b, skill) || slices.Contains(b.Expertise, skill) {
+		if !bardProficient(b, skill) || b.expert(skill) {
 			return fmt.Errorf("Expertise needs a proficient skill you have no Expertise in")
 		}
 	}

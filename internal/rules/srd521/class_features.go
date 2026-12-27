@@ -78,6 +78,9 @@ type FeatureFixture struct {
 	// ChannelDivinitySpent counts the spent Channel Divinity uses of the Paladin
 	// and the Cleric.
 	ChannelDivinitySpent int `json:"channel_divinity_spent,omitempty"`
+	// OathChannelSpent counts the Paladin's uses for a character that is also a
+	// Cleric, whose own uses ChannelDivinitySpent then counts.
+	OathChannelSpent int `json:"oath_channel_spent,omitempty"`
 	// PaladinSmiteSpent and FaithfulSteedSpent are 1 once that slot-free cast
 	// is used, until a Long Rest.
 	PaladinSmiteSpent  int `json:"paladins_smite_spent,omitempty"`
@@ -609,14 +612,14 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 	}
 	label := featureClassLabels[b.Class]
 	sheet.Scope = fmt.Sprintf("%s-%d%s", b.Class, level, featureScopeSuffix)
-	sheet.Proficiency = derived(term(fmt.Sprintf("Level %d proficiency", level), table.proficiency, "character/proficiency"))
+	sheet.Proficiency = b.proficiency(level, table.proficiency)
 	// A Lore Bard's Bonus Proficiencies are proficiencies like its own skills,
 	// each with its own source.
 	var raise func(string, int) int
 	if f.BarbarianChoices != nil && level == 20 {
 		raise = primalChampion
 	}
-	if err := projectAbilitiesWith(sheet, withLoreSkills(b), raise, label, b.Class+"/core-traits", table.saves...); err != nil {
+	if err := projectAbilitiesWith(sheet, withLoreSkills(b), raise, label, b.Class+"/core-traits", b.saves(table.saves)...); err != nil {
 		return nil, err
 	}
 	labelLoreSkills(sheet, b)

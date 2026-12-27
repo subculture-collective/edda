@@ -111,7 +111,7 @@ func ChooseRogueExpertise(b *Build, level int, skills []string) error {
 		return fmt.Errorf("choose two distinct skills for Expertise")
 	}
 	for _, skill := range skills {
-		if _, ok := skillAbilities[skill]; !ok || !slices.Contains(b.Skills, skill) || slices.Contains(b.Expertise, skill) {
+		if _, ok := skillAbilities[skill]; !ok || !slices.Contains(b.Skills, skill) || b.expert(skill) {
 			return fmt.Errorf("Expertise needs a proficient skill you have no Expertise in")
 		}
 	}
@@ -216,7 +216,7 @@ func projectRogueChoices(sheet *CharacterSheet, b *Build, level int) {
 	if len(b.Expertise) != rogueExpertisePerLevel || level < rogueMoreExpertiseLevel {
 		return
 	}
-	open := slices.DeleteFunc(slices.Sorted(slices.Values(b.Skills)), func(skill string) bool { return slices.Contains(b.Expertise, skill) })
+	open := slices.DeleteFunc(slices.Sorted(slices.Values(b.Skills)), b.expert)
 	for i, first := range open {
 		for _, second := range open[i+1:] {
 			sheet.CreationChoices = append(sheet.CreationChoices, CreationChoice{Kind: ChooseRogueExpert, EntryID: rogueExpertiseEntryPrefix + first + "/" + second, Label: "Expertise in " + proficiencyName(first) + " and " + proficiencyName(second)})

@@ -18,17 +18,16 @@ func ArmorTraining(b *Build) []string {
 	if b == nil {
 		return nil
 	}
-	traits := classTraitTable[b.Class]
-	orders := []string{}
+	trained := slices.Clone(b.traits().armor)
+	order := func(class, chosen string) {
+		trained = append(trained, classTraitTable[class].orders[strings.ToLower(chosen)].armor...)
+	}
 	if f := b.Features; f != nil {
-		orders = append(orders, f.DivineOrder, f.PrimalOrder)
+		order("cleric", f.DivineOrder)
+		order("druid", f.PrimalOrder)
 	}
 	if b.Casting != nil && b.Casting.Choices != nil {
-		orders = append(orders, b.Casting.Choices.DivineOrder)
-	}
-	trained := slices.Clone(traits.armor)
-	for _, order := range orders {
-		trained = append(trained, traits.orders[strings.ToLower(order)].armor...)
+		order("cleric", b.Casting.Choices.DivineOrder)
 	}
 	return trained
 }
