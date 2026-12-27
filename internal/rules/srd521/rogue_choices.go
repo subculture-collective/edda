@@ -3,6 +3,7 @@ package srd521
 import (
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // The Rogue's first-level choices (SRD 5.2.1 PDF pp. 61-62 and 18; adapted, see
@@ -186,4 +187,57 @@ func ValidateRogueMastery(choices []string) error {
 		}
 	}
 	return nil
+}
+
+// ChooseRogueExpert is the level 6 choice of two more Expertise skills.
+const ChooseRogueExpert = "rogue-expertise-choice"
+
+const rogueExpertiseEntryPrefix = "rogue-expertise/"
+
+// projectRogueChoices names what the Rogue chose at level 1 and offers the two
+// further Expertise skills from level 6.
+func projectRogueChoices(sheet *CharacterSheet, b *Build, level int) {
+	name := func(id, label string) {
+		if i := slices.IndexFunc(sheet.Capabilities, func(c Capability) bool { return c.ID == id }); i >= 0 {
+			sheet.Capabilities[i].Label = label
+		}
+	}
+	if b.Features.Language != "" {
+		name(FeatureThievesCant, ThievesCant+" and "+b.Features.Language)
+	}
+	if len(b.Expertise) == 0 {
+		return
+	}
+	chosen := make([]string, len(b.Expertise))
+	for i, skill := range b.Expertise {
+		chosen[i] = proficiencyName(skill)
+	}
+	name(FeatureRogueExpertise, "Expertise ("+strings.Join(chosen, ", ")+")")
+	if len(b.Expertise) != rogueExpertisePerLevel || level < rogueMoreExpertiseLevel {
+		return
+	}
+	open := slices.DeleteFunc(slices.Sorted(slices.Values(b.Skills)), func(skill string) bool { return slices.Contains(b.Expertise, skill) })
+	for i, first := range open {
+		for _, second := range open[i+1:] {
+			sheet.CreationChoices = append(sheet.CreationChoices, CreationChoice{Kind: ChooseRogueExpert, EntryID: rogueExpertiseEntryPrefix + first + "/" + second, Label: "Expertise in " + proficiencyName(first) + " and " + proficiencyName(second)})
+		}
+	}
+}
+
+// ResolveRogueExpertise previews the level 6 choice
+// rogue-expertise/<skill>/<skill> without writing it, and returns the build it
+// would save.
+func ResolveRogueExpertise(b *Build, sheet *CharacterSheet, entry string) (*CreationChoiceReceipt, *Build, error) {
+	level := fixtureClassLevel(sheet, "rogue")
+	rest, ok := strings.CutPrefix(entry, rogueExpertiseEntryPrefix)
+	if !ok || b == nil || b.Class != "rogue" || b.Features == nil || !b.Features.Entitled || len(b.Expertise) != rogueExpertisePerLevel || level < rogueMoreExpertiseLevel {
+		return nil, nil, playerError("No Rogue Expertise choice is open.")
+	}
+	next := *b
+	skills := strings.Split(rest, "/")
+	if err := ChooseRogueExpertise(&next, level, skills); err != nil {
+		return nil, nil, playerError("Choose two different skills you are proficient in and have no Expertise in.")
+	}
+	reason := "Expertise in " + proficiencyName(skills[0]) + " and " + proficiencyName(skills[1]) + ": your Proficiency Bonus counts twice for them. The choice cannot be changed."
+	return &CreationChoiceReceipt{RulesVersion: "srd-5.2.1", Kind: ChooseRogueExpert, Class: "rogue", ClassLevel: level, Choice: entry, Name: "Rogue Expertise", SourceIDs: []string{rogueExpertiseSource}, Reason: reason}, &next, nil
 }

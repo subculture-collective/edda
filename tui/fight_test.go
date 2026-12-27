@@ -130,6 +130,9 @@ func TestTUIFight(t *testing.T) {
 		"/fight familiar ward":                                 {Kind: combat.EncounterFamiliarWard},
 		"/fight familiar strike " + m.target.String():          {Kind: combat.EncounterFamiliarAttack, EntryID: "attack"},
 		"/fight familiar strike necrotic " + m.target.String(): {Kind: combat.EncounterFamiliarAttack, EntryID: "attack-necrotic"},
+		"/fight pick-lock":                                     {Kind: combat.EncounterSleight, EntryID: "pick-lock"},
+		"/fight disarm-trap fast":                              {Kind: combat.EncounterSleight, EntryID: "disarm-trap:fast-hands"},
+		"/fight pick-pocket fast":                              {Kind: combat.EncounterSleight, EntryID: "pick-pocket:fast-hands"},
 		"/fight nimble hide":                                   {Kind: combat.EncounterHide, EntryID: "cunning-action"},
 		"/fight form bite+knock-out " + m.target.String():      {Kind: combat.EncounterWildShape, EntryID: "form-attack:bite+knock-out"},
 	} {

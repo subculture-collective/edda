@@ -319,6 +319,9 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 	if sheet.Jumps != nil {
 		add("%s", sheet.Jumps.Text())
 	}
+	if len(sheet.Languages) > 0 {
+		add("Languages: %s", strings.Join(sheet.Languages, ", "))
+	}
 	if n := sheet.Exhaustion; n > 0 {
 		add("Exhaustion %d: -%d to D20 Tests, -%d feet Speed", n, 2*n, srd521.ExhaustionSpeedFeet(n))
 	}

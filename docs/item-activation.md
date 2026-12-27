@@ -427,26 +427,23 @@ pp. 77, 244). It costs coins, so it is one of the
   happens to the time and the coins on a failure, so Edda spends them too. The
   preview says so before anything is rolled.
 - **Time.** The hours pass on the campaign clock. A Concentration spell that runs
-  out meanwhile ends, and a dawn recharges wands.
+  out meanwhile ends, and a dawn recharges items.
 
 It is refused in an encounter and while the Wizard is Blinded. The inventory
 response lists what a copy takes under `spellbook_copy`.
 
 ## Dawn
 
-Dawn is 06:00 campaign time. When a rest, an attunement hour or copying a scroll
-passes a dawn, each owned Wand of Magic Detection below 3 charges regains 1d3, once per dawn
-event. The receipt lists its recharges (`item_recharges` or `recharges`).
-
-Every other item that a dawn changes gets its dawns with your next confirmed action:
-the [wands, staffs and other items that cast](#casting-from-an-item), the periapt, the
+Dawn is 06:00 campaign time. Every item that a dawn changes gets its dawns with your
+next confirmed action: the Wand of Magic Detection, the [wands, staffs and other items that cast](#casting-from-an-item), the periapt, the
 pearl, the Winged Boots, the Cloak of Invisibility and the Belt of Dwarvenkind. That
 includes the dawns the storyteller passes while you travel or wait. Each item
 saves the time up to which it has had them (`srd521_dawns_at`), and an item that is new
 to you starts with the action in which you first carry it. `passDawns`
 (`internal/engine/missile_recharge.go`) does this. The turn's payload lists
 `missile_recharges` and `beards`, and the turn's text tells you when the belt has grown
-a beard.
+a beard, and what a Wand of Magic Detection regains. On a plane without a dawn no
+item regains anything, unless the GM rules that it has one.
 
 ## Rings that act by themselves
 

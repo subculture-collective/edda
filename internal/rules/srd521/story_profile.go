@@ -32,6 +32,7 @@ func StoryLines(stats []byte, level, hp, maxHP, xp int) []string {
 	if background := recordBackground(stats, saved.Build.Class); background != "" {
 		add("Background", proficiencyName(background))
 	}
+	add("Languages", strings.Join(sheet.Languages, ", "))
 	if sheet.PassivePerception.Value.Value > 0 {
 		add("Passive Perception", strconv.Itoa(sheet.PassivePerception.Value.Value))
 	}

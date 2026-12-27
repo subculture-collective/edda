@@ -14531,8 +14531,8 @@
      "internal/engine/item_activation.go:confirmItemActivation"
     ],
     "tests": [
-     "internal/rules/srd521/thief_test.go:TestFastHandsObjectCheckAgainstTheTrustedDC",
-     "internal/rules/srd521/thief_test.go:TestObjectChecksRefuseUnknownForeignAndWrongObjects",
+     "internal/rules/srd521/sleight_test.go:TestSleightCheck",
+     "internal/rules/srd521/sleight_test.go:TestSleightResult",
      "internal/rules/srd521/utilize_test.go:TestToolUtilizeCatalogue",
      "internal/rules/srd521/utilize_test.go:TestToolUtilizeGrants",
      "internal/rules/srd521/utilize_test.go:TestToolUtilizeExactSource"

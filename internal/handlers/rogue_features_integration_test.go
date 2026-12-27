@@ -89,12 +89,11 @@ func TestIntegrationThiefClimbs(t *testing.T) {
 	for thief, cost := range map[bool]int{true: 5, false: 10} {
 		f := newThiefTable(t, 3, thief)
 		sheet := f.sheet()
-		if (sheet.ClimbSpeed == sheet.Speed.Value) != thief {
+		if thief != (sheet.ClimbSpeed == 30) || !thief && sheet.ClimbSpeed != 0 {
 			t.Fatalf("thief %t: Climb Speed %d", thief, sheet.ClimbSpeed)
 		}
 		f.act(combat.EncounterStart, "", f.target, 18, 1)
 		eng := f.featureEngine()
-		f.location()
 		scene, err := eng.RulingScene(t.Context(), f.campaign, testUserID, f.actor)
 		f.must(err)
 		f.must(eng.DeclareMovementStep(t.Context(), f.campaign, testUserID, game.MovementRuling{Actor: f.actor, Location: *scene.Location, Revision: scene.MovementRevision, Mode: "climb", Check: "not-required"}))
@@ -139,4 +138,41 @@ func TestIntegrationThiefReadsDetectMagicAndAid(t *testing.T) {
 			t.Errorf("a d20 of %d: %+v, maximum %d after %d", face, receipt.Scroll, most(), before)
 		}
 	}
+}
+
+// TestIntegrationRogueLevelSixExpertise takes the two further Expertise skills
+// once, whole or not at all (#1103).
+func TestIntegrationRogueLevelSixExpertise(t *testing.T) {
+	skills := `UPDATE player_characters SET stats=jsonb_set(jsonb_set(stats,'{srd521,skills}','["acrobatics","perception","stealth","insight"]'),'{srd521,expertise}','["stealth","insight"]') WHERE id=$1`
+	early, _ := newRogueTable(t, 5)
+	early.exec(skills, early.actor)
+	entry := game.ActionIntent{Kind: srd521.ChooseRogueExpert, EntryID: "rogue-expertise/acrobatics/perception"}
+	open := func(f *featureTable) []srd521.CreationChoice {
+		return slices.DeleteFunc(slices.Clone(f.sheet().CreationChoices), func(c srd521.CreationChoice) bool { return c.Kind != srd521.ChooseRogueExpert })
+	}
+	if c := open(early); len(c) != 0 {
+		t.Fatalf("offered at level 5: %+v", c)
+	}
+	early.refused(entry, "No Rogue Expertise choice is open.")
+
+	f, _ := newRogueTable(t, 6)
+	f.exec(skills, f.actor)
+	sheet := f.sheet()
+	if c := open(f); len(c) != 1 || c[0].EntryID != entry.EntryID || c[0].Label != "Expertise in Acrobatics and Perception" {
+		t.Fatalf("offered: %+v", c)
+	}
+	for _, id := range []string{"rogue-expertise/acrobatics/acrobatics", "rogue-expertise/stealth/perception", "rogue-expertise/acrobatics/athletics", "rogue-expertise/perception"} {
+		f.refused(game.ActionIntent{Kind: entry.Kind, EntryID: id}, "Choose two different skills")
+	}
+	before := sheet.Skills["perception"].Value
+	request := f.request(f.previewIntent(entry), uuid.Nil)
+	f.rollsBack(request, nil, actionStages...)
+	request, result := f.races(request)
+	f.replays(request, result)
+	if after := f.sheet(); after.Skills["perception"].Value != before+3 || len(open(f)) != 0 || !slices.ContainsFunc(after.Capabilities, func(c srd521.Capability) bool {
+		return c.Label == "Expertise (Stealth, Insight, Acrobatics, Perception)"
+	}) {
+		t.Fatalf("after: %d from %d, %+v", after.Skills["perception"].Value, before, after.CreationChoices)
+	}
+	f.refused(entry, "No Rogue Expertise choice is open.")
 }

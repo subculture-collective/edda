@@ -170,6 +170,8 @@ type CharacterSheet struct {
 	FlySpeed int `json:"fly_speed,omitempty"`
 	// Jumps are how far and how high the character jumps now.
 	Jumps *Jumps `json:"jumps,omitempty"`
+	// Languages are the languages the character knows.
+	Languages []string `json:"languages,omitempty"`
 	// Size is the character's trusted size (SizeKey), one category larger while
 	// an Enlarge lasts; empty when no size is stated. EnlargedBy names the live
 	// Enlarge cast, empty without one.
@@ -458,6 +460,9 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 			return nil, err
 		}
 	}
+	build := readBuild(stats)
+	sheet.Languages = languagesOf(sheet, stats, build)
+	nameMasteries(sheet, stats, build)
 	// The held flag is shown only; an unreadable one shows as not held, and the
 	// Heroic Inspiration action refuses it.
 	sheet.HeroicInspiration, _ = DecodeHeroicInspiration(stats)

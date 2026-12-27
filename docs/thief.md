@@ -9,10 +9,10 @@ choice, in the [creation choice fixture](creation-choices.md). Rogues
 
 **What this is.** These are rules: functions in `internal/rules/srd521` that
 take the sheet, trusted facts the caller states from durable server state, and
-an injectable `Dice`, and return a receipt-shaped value. Nothing here is an
-action, except Supreme Sneak's Stealth Attack and the
-[item actions](item-activation.md), which use, attune to and recharge items
-stored on real item rows.
+an injectable `Dice`, and return a receipt-shaped value. The actions that use
+them are Stealth Attack, [Fast Hands](jumps-and-sleight-of-hand.md), the Long
+Jump, the second turn of the first round and the [item actions](item-activation.md),
+which use and attune to items stored on real item rows.
 
 ## Subclass (#1108)
 
@@ -29,23 +29,19 @@ sheet; the rules below read them from it.
 - **Climber.** The sheet's Climb Speed equals its Speed: 30 gives 30, 0 gives 0
   (at 0 Hit Points). `ClimbSpeedFeet` follows a later change to Speed. The
   Thief's Speed is the 30-foot fixture Speed; no Swim Speed is granted.
-- **Jumper.** `JumpDistance` gives Long Jump (the ability score) and High Jump
-  (3 + the modifier), halved without a running start, from Strength or, for a
-  Thief, Dexterity. They are never added. Edda has no movement or map model, so
-  the distance, run-up and path are for the caller (or a ruling) to check.
+- **Jumper.** A Thief jumps by Dexterity when that score is higher than
+  Strength; the two are never added. The sheet shows both jumps, and
+  [a Long Jump in a fight](jumps-and-sleight-of-hand.md#jumps) uses them.
 
 ## Fast Hands (#1126, #1127, #1138, #1139, #1140)
 
 `FastHandsReason` needs the feature and an unspent Bonus Action. Two options:
 
-- **Sleight of Hand.** `ResolveObjectCheck` rolls Dexterity (Sleight of Hand)
-  against the trusted fixture's DC (15 for the fixtures here: 14 fails, 15
-  succeeds) for a lock, a mechanical trap or a pocket. A lock or a trap needs
-  Thieves' Tools; a pocket does not. An unknown DC, a fixture the server does
-  not own in the actor's campaign, a spell (Knock) and a missing tool are
-  refused before any die is rolled. Expertise and Reliable Talent apply as to
-  any skill check. Without Fast Hands the same lock or trap check is a
-  Dexterity check with Thieves' Tools, adding the Proficiency Bonus for a Rogue.
+- **Sleight of Hand.** Pick a lock, disarm a trap or pick a pocket in a fight, with
+  the Bonus Action in place of the Utilize action everybody else spends. The check,
+  the tools and the storyteller's ruling are the same for both; see
+  [locks, traps and pockets](jumps-and-sleight-of-hand.md#locks-traps-and-pockets).
+  Expertise and Reliable Talent apply as to any skill check.
 - **Use an Object.** `FastHandsObjectReason` accepts only the Utilize action for
   a Signal Whistle and the Magic action for a Wand of Magic Detection
   (`ItemActivation`); a wrong action, an unsupported item and a spent Bonus
@@ -55,10 +51,8 @@ sheet; the rules below read them from it.
   is not consumed.
 - **Wand of Magic Detection** (`UseWand`): held, with a known charge, the Magic
   action spends 1 of 3 charges and casts Detect Magic with no slot, no
-  component, no attunement; the last charge does not destroy it. `RechargeWand`
-  regains 1d3 at an authoritative dawn, never above 3. A rest, a client clock, an
-  event already applied and a plane with no dawn are refused; a plane without a
-  dawn takes only a trusted GM recharge event.
+  component, no attunement; the last charge does not destroy it. It regains 1d3
+  at dawn, never above 3, [as every item does](item-activation.md#dawn).
 
 ## Supreme Sneak (#1130)
 
@@ -113,11 +107,11 @@ becomes 4d6). It needs a hidden Rogue to mean anything:
 
 ## Items worn while attuned (#1144–#1147)
 
-- `WithProtectionItems` adds +1 to Armor Class and every saving throw for each
+- The Cloak and the Ring of Protection: `applyWornItems` adds +1 to Armor Class and every saving throw for each
   distinct owned, attuned, worn Cloak of Protection and Ring of Protection. A
   held, unattuned, foreign or second item of a kind adds nothing. It changes no
   attack roll or check and writes no base stat.
-- `WithGauntlets` makes Strength 19 (modifier +4) when it is lower, with the
+- The Gauntlets of Ogre Power make Strength 19 (modifier +4) when it is lower, with the
   Strength save and Strength skills following, for an owned, attuned, worn pair.
   19 and 20 are kept; the base score is never written.
 - **Ring of Jumping** (#1146): `CastRingOfJumping` casts the Jump spell's own
@@ -130,11 +124,15 @@ becomes 4d6). It needs a hidden Rogue to mean anything:
 
 ## Thief's Reflexes (#1136)
 
-`ReflexTurns` gives the turns of a round: in round 1 of a combat, the Thief's
-Initiative and that minus 10 (15 and 5), once per combat (`granted`); round 2
-and a reload give no third. `OrderTurns` sorts by Initiative and puts a player
-first on a tie. **Not done:** the encounter keeps one player turn, so the extra
-turn is not played.
+A Thief of level 17 takes two turns in the first round of every fight: the first
+at their Initiative, the second at that minus 10 (`internal/combat/reflexes.go`).
+
+- The encounter remembers the turn it owes and gives it at the player's Initiative
+  at that moment, so an Alert swap moves both turns. On a tie the player goes
+  first. When everybody else is faster, the second turn closes the round.
+- It is a whole turn with its own action, Bonus Action, movement and Reaction.
+  What lasts until the start or the end of the next turn ends with it.
+- Later rounds give no second turn, and a reload doesn't give it again.
 
 ## Controls and verification
 
@@ -144,7 +142,9 @@ action menu or use `/jump FEET` in the terminal. Review the cost before
 confirming. The other features are read only on the sheet.
 
 Tests: `thief_test.go`, `thief_items_test.go`, `use_magic_device_test.go`,
-`rogue_progression_test.go`, `combat/hide_test.go`, `frontend/tests/ActionPreview.test.tsx`;
+`rogue_progression_test.go`, `combat/hide_test.go`, `combat/reflexes_test.go`, `frontend/tests/ActionPreview.test.tsx`;
 PostgreSQL `TestIntegrationSubclassChoice` (Thief), the class and multiclass
 advancement tables (Rogue), `TestIntegrationSpellScrollsForAThief`, `TestIntegrationLastingScrollsForAThief`,
-`TestIntegrationRingJumpMovement` and `TestIntegrationThiefStealthAttackHoldsHideThroughTheTurn`.
+`TestIntegrationRingJumpMovement`, `TestIntegrationThiefStealthAttackHoldsHideThroughTheTurn`,
+`TestIntegrationThiefsReflexes`, `TestIntegrationThiefClimbs` and
+`TestIntegrationThiefReadsDetectMagicAndAid`.

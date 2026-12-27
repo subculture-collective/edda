@@ -43,14 +43,17 @@ Intelligence. The one saved counter is `luck_spent` (Stroke of Luck, level 20).
   unproficient skill, a repeat, a second pair before level 6 and a third pair
   are refused; the saved count must fit the level. Each doubles the Proficiency
   Bonus once (+4 at PB 2, +6 at PB 3). Sleight of Hand and Stealth are the
-  source's suggestion, not a requirement.
+  source's suggestion, not a requirement. From level 6 the sheet offers the second
+  pair among the open choices, as `rogue-expertise/<skill>/<skill>`, until the
+  Rogue takes it: in the web action menu, or with `/choices` and `/choose` in the
+  terminal. A skill that a later feat gives isn't offered.
 - **Languages (#1105).** `ChooseRogueLanguage` records one language from the
   standard or rare table in `features.language`. The Rogue always has Thieves'
   Cant; Common, Thieves' Cant, a language the character already knows and a
   second extra language are refused. `RogueLanguages` returns both with the
-  class as their source. The sheet has no language list yet, so nothing else
-  reads it.
-- **Weapon Mastery (#1106).** The sheet lists `weapon-mastery`.
+  class as their source. The sheet lists every language the character knows
+  (`languagesOf`), and the storyteller reads the same line.
+- **Weapon Mastery (#1106).** The sheet names the two mastered weapons.
   `ValidateRogueMastery` checks two different weapons by their Weapons table
   name, each one the Rogue is proficient with and whose mastery property Edda
   plays; the shared `WeaponMastery` lookup then applies that property from the
@@ -130,7 +133,6 @@ the modifiers meets the DC. A Short or Long Rest gives the use back.
   is shown only in rule tests.
 - Standing up from Prone spends movement but does not count as moving for Steady
   Aim.
-- Reliable Talent applies to skill checks only; Edda rolls no tool checks.
 - Stroke of Luck applies only to the declared saving throw, not to ability
   checks or attack rolls.
 - The Thief is in [Thief](thief.md). Ability Score Improvement (#1110) and the

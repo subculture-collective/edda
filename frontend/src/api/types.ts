@@ -323,6 +323,7 @@ export interface CharacterSheetProjection {
   swim_speed?: number;
   // How far and how high the character jumps, in feet.
   jumps?: { ability: string; long: number; high: number; standing_long: number; standing_high: number };
+  languages?: string[];
   // Trusted size, one category larger while an Enlarge lasts; the live Enlarge cast.
   size?: string;
   enlarged_by?: string;

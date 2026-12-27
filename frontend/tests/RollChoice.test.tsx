@@ -26,3 +26,11 @@ it('names a failed Hide check and never a hidden number', () => {
   expect(screen.getByRole('status')).toHaveTextContent('Your Hide check failed (total 7).');
   expect(screen.getByRole('button', { name: 'Add 1d10 with Tactical Mind' })).toBeInTheDocument();
 });
+
+it('names a failed Sleight of Hand check and a failed landing', () => {
+  const failed = (action: RollWindow['action']): RollWindow => ({ action, options: ['tactical-mind', 'accept'], check: { total: 9, outcome: 'failure' } });
+  const { rerender } = render(<RollChoice campaignId="c" actorId="a" sheet={{} as CharacterSheetProjection} encounter={encounter} roll={failed('sleight')} />);
+  expect(screen.getByRole('status')).toHaveTextContent('Your Sleight of Hand check failed (total 9).');
+  rerender(<RollChoice campaignId="c" actorId="a" sheet={{} as CharacterSheetProjection} encounter={encounter} roll={failed('landing')} />);
+  expect(screen.getByRole('status')).toHaveTextContent('Your landing check failed (total 9).');
+});

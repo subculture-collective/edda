@@ -319,6 +319,15 @@ func TestRogueEvasionAndReliableTalent(t *testing.T) {
 			t.Errorf("%s: %+v", name, r)
 		}
 	}
+	// Thieves' Tools without a skill: a 3 counts as 10, plus Dexterity 3 and proficiency 3.
+	tools := Check{Kind: AbilityCheck, Ability: "dexterity", Tool: "thieves-tools", trainedTool: true}
+	if r := check(rogue7, tools, 3); r.ReliableTalent == nil || r.ReliableTalent.Rolled != 3 || r.Total != 16 {
+		t.Fatalf("a tool check: %+v", r)
+	}
+	tools.trainedTool = false
+	if r := check(rogue7, tools, 3); r.ReliableTalent != nil || r.Total != 6 {
+		t.Fatalf("a tool without proficiency: %+v", r)
+	}
 	if r := check(rogueBuild(t, 6).sheet(), stealth, 3); r.ReliableTalent != nil {
 		t.Fatal("level 6 Reliable Talent")
 	}

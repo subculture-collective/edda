@@ -82,6 +82,29 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 		}
 		return again, nil
 	}
+	if receipt.Kind == srd521.ChooseRogueExpert {
+		sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
+		if err != nil {
+			return nil, ErrActionRefresh
+		}
+		again, next, err := srd521.ResolveRogueExpertise(&envelope.Build, sheet, receipt.Choice)
+		if err != nil || again.Reason != receipt.Reason {
+			return nil, ErrActionRefresh
+		}
+		expertise, err := json.Marshal(next.Expertise)
+		if err != nil {
+			return nil, err
+		}
+		var updated []byte
+		err = tx.QueryRow(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,expertise}',$3::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 RETURNING stats`, pc.ID, campaignID, expertise).Scan(&updated)
+		if err != nil {
+			return nil, err
+		}
+		if _, err = srd521.Project(updated, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err != nil {
+			return nil, ErrActionRefresh
+		}
+		return again, nil
+	}
 	if receipt.Kind == srd521.ChooseRangerDeft {
 		sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 		if err != nil {
