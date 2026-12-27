@@ -38,7 +38,7 @@ func resolveLongJump(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, en
 	check := landing.PlayerReceipt()
 	r.Check = &check
 	if !landing.Success() {
-		waits, err := openCheckWindow(pc, sheet, encounter, combat.RollLanding, "", check, prepared.Clock)
+		waits, err := openCheckWindow(pc, sheet, encounter, combat.RollWindow{Action: combat.RollLanding}, check, prepared.Clock)
 		if err != nil {
 			return nil, "", err
 		}

@@ -72,7 +72,7 @@ func prepareRollChoice(pc domain.PlayerCharacter, intent ActionIntent, encounter
 		return
 	}
 	roll := window.Roll()
-	failed := fmt.Sprintf("Your %s failed: total %d.", map[string]string{combat.RollWeaponAttack: "attack roll", combat.RollHide: "Hide check", combat.RollEscape: "escape check", combat.RollLanding: "landing check"}[window.Action], roll.Total)
+	failed := fmt.Sprintf("Your %s failed: total %d.", map[string]string{combat.RollWeaponAttack: "attack roll", combat.RollHide: "Hide check", combat.RollEscape: "escape check", combat.RollLanding: "landing check", combat.RollSleight: "Sleight of Hand check"}[window.Action], roll.Total)
 	if window.Action == combat.RollWeaponAttack {
 		failed = fmt.Sprintf("Your %s attack missed: total %d.", window.Attack.Weapon, roll.Total)
 	}

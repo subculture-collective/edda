@@ -78,6 +78,9 @@ const (
 	// Haste's extra action first, otherwise the action. It is never an intent's
 	// kind.
 	EncounterUtilize = "utilize-action"
+	// EncounterSleight picks a lock or a pocket, or disarms a trap (srd521.ParseSleight), with
+	// the Utilize action or a Thief's Bonus Action.
+	EncounterSleight = "combat-sleight-of-hand"
 	// EncounterHandWeapon and EncounterHandObject take a weapon or another
 	// object in hand, or put it away (HandCost).
 	EncounterHandWeapon = "hand-weapon"

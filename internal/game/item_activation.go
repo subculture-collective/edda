@@ -389,7 +389,7 @@ func prepareItemUse(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, pla
 		p.Costs = append([]ActionCost{{ResourceID: resource, Amount: 1}}, p.Costs...)
 		if plan.FastHands {
 			p.Options = append(p.Options, "Fast Hands: Use an Object with your Bonus Action instead of an action.")
-			p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rogue/thief/fast-hands")
+			p.SourceIDs = append(p.SourceIDs, srd521.FastHandsSource)
 		}
 	}
 	if book, ok := srd521.ReadAbilityBook(plan.Properties); ok {

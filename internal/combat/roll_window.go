@@ -20,6 +20,8 @@ const (
 	RollEscape       = "escape"
 	// RollLanding is the Acrobatics check of a Long Jump that ends in Difficult Terrain.
 	RollLanding = "landing"
+	// RollSleight is the check on a lock, a trap or a pocket. Entry says which.
+	RollSleight = "sleight"
 )
 
 // RollWindow is the player's open choice on its own failed roll (SRD 5.2.1;
@@ -47,7 +49,7 @@ type EmpoweredSpellWindow struct {
 type RollWindow struct {
 	Empowered *EmpoweredSpellWindow `json:"empowered,omitempty"`
 	Seeking   *SeekingSpellWindow   `json:"seeking,omitempty"`
-	// Action is RollWeaponAttack, RollHide, RollEscape or RollLanding.
+	// Action is RollWeaponAttack, RollHide, RollEscape, RollLanding or RollSleight.
 	Action string `json:"action"`
 	// Options are the choices the character had when the roll failed.
 	Options []string `json:"options"`
@@ -110,8 +112,8 @@ func (w RollWindow) valid() bool {
 	case RollWeaponAttack:
 		_, ok := srd521.MissedAttackRoll(w.Attack)
 		return ok && w.Check == nil && w.TargetID != uuid.Nil && w.Weapon != "" && w.Entry != ""
-	case RollHide, RollEscape, RollLanding:
-		if w.Check == nil || w.Attack != nil || (w.Action == RollEscape) != (w.Grapple != "") {
+	case RollHide, RollEscape, RollLanding, RollSleight:
+		if w.Check == nil || w.Attack != nil || (w.Action == RollEscape) != (w.Grapple != "") || (w.Action == RollSleight) != (w.Entry != "") {
 			return false
 		}
 		_, ok := srd521.FailedCheckRoll(*w.Check)

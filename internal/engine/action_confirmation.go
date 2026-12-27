@@ -891,7 +891,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			}
 			receipt, label, narrative = hide, "Hide", hide.narrative()
 			if !hide.Hidden {
-				opened, err := openCheckWindow(pc, sheet, encounter, combat.RollHide, "", hide.Check, prepared.Clock)
+				opened, err := openCheckWindow(pc, sheet, encounter, combat.RollWindow{Action: combat.RollHide}, hide.Check, prepared.Clock)
 				if err != nil {
 					return nil, err
 				}
@@ -924,7 +924,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			narrative = escapeNarrative(escape.Grapple, escape.Escaped)
 			waiting := false
 			if !escape.Escaped && request.Intent.Skill != srd521.FreeEscapeSkill {
-				if waiting, err = openCheckWindow(pc, sheet, encounter, combat.RollEscape, escape.Grapple, escape.Check, prepared.Clock); err != nil {
+				if waiting, err = openCheckWindow(pc, sheet, encounter, combat.RollWindow{Action: combat.RollEscape, Grapple: escape.Grapple}, escape.Check, prepared.Clock); err != nil {
 					return nil, err
 				}
 			}
@@ -1066,6 +1066,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, err
 		}
 		receipt, tool, label, narrative = channel, "srd_encounter", "Channel Divinity", narration
+	} else if request.Intent.Kind == combat.EncounterSleight {
+		sleight, narration, err := resolveSleight(ctx, tx, campaignID, pc, sheet, encounter, prepared, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label, narrative = sleight, "srd_encounter", prepared.Sleight.Task.Label, narration
 	} else if request.Intent.Kind == combat.EncounterLandsAid {
 		aid, narration, err := resolveLandsAid(ctx, tx, campaignID, pc, sheet, prepared, encounter, request, dice)
 		if err != nil {

@@ -21,6 +21,7 @@ func TestMistRefuses(t *testing.T) {
 		"Unarmed Strike":        {ActionIntent{Kind: combat.EncounterUnarmed}, srd521.GaseousFormReason},
 		"cast a spell":          {ActionIntent{Kind: srd521.SpellCast, EntryID: srd521.FireBoltSpell}, srd521.GaseousFormReason},
 		"buy something":         {ActionIntent{Kind: srd521.TradeBuy}, srd521.GaseousFormReason},
+		"pick a lock":           {ActionIntent{Kind: combat.EncounterSleight, EntryID: srd521.PickLock}, srd521.GaseousFormReason},
 		"open a door":           {ActionIntent{Kind: srd521.OpenDoor}, srd521.GaseousFormReason},
 		"encourage a friend":    {ActionIntent{Kind: srd521.BardicInspirationGive}, srd521.GaseousFormReason},
 		"walk for an hour":      {ActionIntent{Kind: srd521.TravelHour}, srd521.GaseousFormMoveReason},

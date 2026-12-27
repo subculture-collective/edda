@@ -80,7 +80,9 @@ type StoredAction struct {
 	MovementRuling   *MovementRuling       `json:"-"`
 	Passage          *combat.Passage       `json:"-"`
 	// LongJump is an ordinary Long Jump; farthestJump is how far the character gets now.
-	LongJump             *LongJump `json:"-"`
+	LongJump *LongJump `json:"-"`
+	// Sleight is a lock, a trap or a pocket worked on in a fight.
+	Sleight              *Sleight `json:"-"`
 	farthestJump         int
 	SceneWeather         *ScenePrecipitation `json:"-"`
 	OilMembership        *OilSquareRuling

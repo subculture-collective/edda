@@ -14525,7 +14525,7 @@
    "resolver": "item-action",
    "evidence": {
     "code": [
-     "internal/rules/srd521/thief.go:ResolveObjectCheck",
+     "internal/rules/srd521/sleight.go:SleightCheck",
      "internal/rules/srd521/utilize.go:PrepareToolRoll",
      "internal/rules/srd521/check.go:ResolveCheck",
      "internal/engine/item_activation.go:confirmItemActivation"

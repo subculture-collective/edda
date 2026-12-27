@@ -196,7 +196,7 @@ func (c Circumstances) Rule(check Check, gear *CheckGear, helps []Term) Check {
 	check.Senses.Hearing = check.Senses.Hearing || slices.Contains(c.Involves, InvolvesHearing)
 	if gear != nil && gear.Refusal(check) == "" {
 		if l := toolListing(gear.Identity); l.tool != nil {
-			check.Tool, check.catalogueTool, check.trainedTool = strings.TrimSuffix(strings.TrimPrefix(l.Identity, toolPrefix), "/variant/standard"), true, gear.Proficient
+			check.Tool, check.trainedTool = strings.TrimSuffix(strings.TrimPrefix(l.Identity, toolPrefix), "/variant/standard"), gear.Proficient
 		} else if r := checkGear[strings.TrimPrefix(gear.Identity, toolPrefix)]; r.bonus > 0 {
 			ruling.Bonus = append(ruling.Bonus, Term{Label: gear.Name, Value: r.bonus, SourceID: gear.Identity})
 		} else {
