@@ -1280,7 +1280,7 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 	case WildCompanionShapeCast(choice):
 		b.Features.WildShapeSpent++
 		r.SlotLevel = spell.Level
-	case MyriadFormsCast(b, CasterClassLevel(sheet), spell, choice) || choice == CohortDistantRealms || choice == CohortMistyVisions || choice == CohortMaskOfManyFaces || choice == CohortWhispersGrave || choice == CohortOtherworldlyLeap:
+	case MyriadFormsCast(b, CasterClassLevel(sheet), spell, choice) || choice == CohortDistantRealms || choice == CohortMistyVisions || choice == CohortMaskOfManyFaces || choice == CohortWhispersGrave || choice == CohortOtherworldlyLeap || choice == CohortAscendantStep:
 		r.SlotLevel = spell.Level
 	case choice == ContactPatronChoice:
 		b.Features.ContactPatronSpent = 1
@@ -1386,6 +1386,9 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 	case choice == CohortOtherworldlyLeap:
 		cost += "; Otherworldly Leap, on yourself, no spell slot"
 		r.SourceIDs = append(r.SourceIDs, OtherworldlyLeapSource)
+	case choice == CohortAscendantStep:
+		cost += "; Ascendant Step, on yourself, no spell slot"
+		r.SourceIDs = append(r.SourceIDs, AscendantStepSource)
 	case choice == CohortShadows:
 		cost += "; Armor of Shadows, on yourself, no spell slot"
 		r.SourceIDs = append(r.SourceIDs, armorOfShadowsSource)

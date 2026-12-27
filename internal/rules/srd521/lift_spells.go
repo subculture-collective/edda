@@ -63,8 +63,11 @@ func liftChoices(id string) []SpellChoice { return slices.Clone(liftWays[id]) }
 // LiftChoice reads a choice of a lift spell: what it does, and whether a later turn asks
 // for it.
 func LiftChoice(choice string) (does string, later, ok bool) {
-	if choice == FloatRise || choice == FloatShift {
+	switch choice {
+	case FloatRise, FloatShift:
 		return choice, true, true
+	case CohortAscendantStep:
+		return FloatSelf, false, true
 	}
 	does, later = strings.CutPrefix(choice, liftAgain)
 	if later && (does == FloatSelf || does == FloatCreature) {

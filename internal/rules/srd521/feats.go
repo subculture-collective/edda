@@ -73,6 +73,9 @@ type SelectedFeat struct {
 	// Wished is the character level at which a Wish gave the feat in place of the one
 	// that the grant gave (wish_learning.go), or 0.
 	Wished int `json:"wished_at_level,omitempty"`
+	// Taken is the character level at which the spells of a Magic Initiate lesson were
+	// chosen (warlock_lessons.go), or 0 for a grant that names its own level.
+	Taken int `json:"taken_at_level,omitempty"`
 }
 
 // feat is one catalogue feat. Repeatable feats may be taken more than once;
@@ -329,7 +332,7 @@ func (s featState) choose(grants []FeatGrant, chosen SelectedFeat) (FeatGrant, f
 	if !ok {
 		return FeatGrant{}, feat{}, fmt.Errorf("unknown feat %q", chosen.Feat)
 	}
-	if chosen.Wished < 0 || chosen.Wished > s.level {
+	if min(chosen.Wished, chosen.Taken) < 0 || max(chosen.Wished, chosen.Taken) > s.level {
 		return FeatGrant{}, feat{}, fmt.Errorf("invalid level of a wished feat")
 	}
 	grant := grants[gi]
@@ -769,7 +772,12 @@ func ResolveFeatSelection(b *Build, sheet *CharacterSheet, level int, entry stri
 	default:
 		reason += " Its benefits are recorded on the sheet and aren't playable yet."
 	}
-	reason += " The feat is saved with its grant and can't be changed."
+	if grant.ID == lessonsGrant {
+		chosen.Taken = level
+		reason += " You keep the feat for as long as you have the invocation."
+	} else {
+		reason += " The feat is saved with its grant and can't be changed."
+	}
 	receipt := &CreationChoiceReceipt{RulesVersion: "srd-5.2.1", Kind: SelectFeat, Class: b.Class, ClassLevel: level, Choice: entry, Name: label + " feat: " + f.name, SourceIDs: []string{grant.SourceID, f.SourceID()}, Reason: reason, Feat: selection}
 	return receipt, &chosen, nil
 }

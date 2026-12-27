@@ -649,7 +649,7 @@ func grantLevel(grant string) int {
 // and than its last replacement.
 func initiateReplaceReason(saved SelectedFeat, level int) string {
 	m := saved.Spells
-	if level <= max(grantLevel(saved.Grant), saved.Wished) {
+	if level <= max(grantLevel(saved.Grant), saved.Wished, saved.Taken) {
 		return "Magic Initiate changes a spell only when you gain a new level after taking the feat."
 	}
 	if level <= m.ReplacedAt {

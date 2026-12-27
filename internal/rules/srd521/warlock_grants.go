@@ -299,7 +299,7 @@ func WarlockGrants(b *Build, level int) []WarlockGrant {
 			}
 		case FeatureOtherworldlyLeap:
 			add(GrantInvocation, instance, "spell", JumpSpell, OtherworldlyLeapSource)
-		case FeatureWhispersGrave, FeatureEldritchSpear, FeatureRepelling, FeatureFiendishVigor, FeatureLifedrinker:
+		case FeatureAscendantStep, FeatureWhispersGrave, FeatureEldritchSpear, FeatureRepelling, FeatureFiendishVigor, FeatureLifedrinker:
 			moreInvocationGrants(func(kind, id string) { add(GrantInvocation, instance, kind, id, source) }, invocation)
 		case FeaturePactOfTheTome:
 			t, _ := parseTome(invocation)
@@ -453,6 +453,7 @@ func ApplyWarlockChoice(b *Build, level int, entry string) (*Build, *WarlockChoi
 			}
 			f.Invocations = slices.Delete(f.Invocations, i, i+1)
 			f.InvocationReplacedAt = level
+			f.endLesson(old)
 			removed = GrantInvocation + "/" + old
 			if invocationID(old) == FeaturePactOfTheBlade {
 				f.endPactBond()
@@ -581,11 +582,12 @@ func warlockOpenChoices(b *Build, level int) []CreationChoice {
 		try("invocation/"+FeatureArmorOfShadows, "Eldritch Invocation: Armor of Shadows")
 		try("invocation/"+FeaturePactOfTheBlade, "Eldritch Invocation: Pact of the Blade")
 		try("invocation/"+FeaturePactOfTheChain, "Eldritch Invocation: Pact of the Chain")
-		for _, id := range []string{FeatureOtherworldlyLeap, FeatureWhispersGrave, FeatureEldritchMind, FeatureDevilsSight, FeatureFiendishVigor, FeatureThirsting, FeatureDevouring, FeatureEldritchSmite, FeatureWitchSight, FeatureOneWithShadows, FeatureGiftOfTheDepths, FeatureGiftOfTheProtectors, FeatureInvestment} {
+		for _, id := range []string{FeatureOtherworldlyLeap, FeatureAscendantStep, FeatureWhispersGrave, FeatureEldritchMind, FeatureDevilsSight, FeatureFiendishVigor, FeatureThirsting, FeatureDevouring, FeatureEldritchSmite, FeatureWitchSight, FeatureOneWithShadows, FeatureGiftOfTheDepths, FeatureGiftOfTheProtectors, FeatureInvestment} {
 			try("invocation/"+id, "Eldritch Invocation: "+invocationName(id))
 		}
 		try("invocation/"+FeatureLessons+":"+FeatAlert, "Eldritch Invocation: Lessons of the First Ones (Alert)")
 		try("invocation/"+FeatureLessons+":"+FeatSavageAttacker, "Eldritch Invocation: Lessons of the First Ones (Savage Attacker)")
+		try("invocation/"+initiateLesson, "Eldritch Invocation: Lessons of the First Ones (Magic Initiate: then choose its spells as a feat)")
 		if skilledLessonOpen(b, level) {
 			out = append(out, CreationChoice{ChooseWarlock, "invocation/" + skilledLesson, "Eldritch Invocation: Lessons of the First Ones (Skilled: add three skills or tools)", ""})
 		}

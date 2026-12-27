@@ -427,15 +427,49 @@ hour. Code: `phantom_steed.go` in `internal/rules/srd521` and `internal/engine`.
   ride it in the story, and says how far it goes (13 miles in an hour) and that its
   saddle, bit and bridle vanish more than 10 feet away from it.
 
-## Pact of the Chain special forms
+## Pact of the Chain special forms (#1535, #1536)
 
-Pact of the Chain casts Find Familiar as a Magic action with no slot. Two
-special forms are offered besides the Beasts: the Venomous Snake and the Sphinx
-of Wonder (`chain-sphinx-of-wonder`; #1686, #1687), a Tiny Celestial with AC 13,
-24 Hit Points, Resistance to Necrotic, Psychic and Radiant damage, and Rend
-(+5, 1d4+3 Slashing plus 2d6 Radiant).
+Pact of the Chain casts Find Familiar as a Magic action with no slot. Besides the
+Beasts it offers the seven special forms of the SRD:
 
-## Investment of the Chain Master (#1546, #1548, #1550)
+- the Venomous Snake and the Sphinx of Wonder (`chain-sphinx-of-wonder`; #1686,
+  #1687), a Tiny Celestial with AC 13, 24 Hit Points, Resistance to Necrotic,
+  Psychic and Radiant damage, and Rend (+5, 1d4+3 Slashing plus 2d6 Radiant);
+- the Imp, Pseudodragon, Quasit, Skeleton and Sprite (`chain-imp` and so on), with
+  their stat blocks from the [foe roster](foe-roster.md): Armor Class, Hit Points,
+  Resistances, Immunities, saving throws and traits such as Magic Resistance.
+
+Code: `chain_forms.go` in `internal/rules/srd521`, `familiar.go` in
+`internal/combat`, `chain_master.go` in `internal/game` and
+`familiar_actions.go` in `internal/engine`.
+
+**Orders.** A familiar can't attack, but it takes other actions and always obeys.
+`combat-order-familiar` tells it what to do on its next turn and costs nothing. Its
+turn takes the action once, then it Dodges again. The entry is one of these, or `dodge`
+to take an order back:
+
+| Entry | Familiar | On its turn |
+|---|---|---|
+| `sting` | Pseudodragon | goes to the nearest foe it can reach in one turn and stings it |
+| `scare` | Quasit | goes within 20 feet of the nearest foe it sees and uses Scare, once until its Long Rest |
+| `heart-sight` | Sprite | goes to the nearest foe it can reach, once in a fight, and tells you its alignment |
+| `invisibility` | Imp, Quasit, Sprite | casts Invisibility on itself |
+| `shape-shift-…` | Imp, Quasit | takes that form, or its true one, with the form's Speed |
+
+[Familiar creature actions](familiar-creature-actions.md) has the rules of each
+action. An order that can't be carried out yet is refused with the reason. One that
+became impossible by the familiar's turn is told, and the familiar Dodges.
+
+**The exchange.** When you take the Attack action, `combat-familiar-attack` forgoes
+one of your attacks, and the familiar makes one attack with its Reaction at a foe
+you choose. Any familiar of a Warlock with Pact of the Chain can do it. The foe is one
+beside the familiar. With nobody beside it, a familiar with a ranged attack may shoot.
+It is refused when the familiar's Reaction is spent, when you have no attack left and
+when the familiar can reach nobody from where it is. It never gives two attacks.
+
+Outside a fight the storyteller tells what the familiar does.
+
+## Investment of the Chain Master (#1546–#1550)
 
 A level 5 invocation that needs Pact of the Chain. With it, every Chain casting
 names a movement (`chain-bat@fly` or `@swim`) and the familiar has that Speed at
@@ -443,34 +477,46 @@ names a movement (`chain-bat@fly` or `@swim`) and the familiar has that Speed at
 the invocation gets nothing until it is cast again.
 
 - **Command.** `combat-command-familiar` with entry `attack`, `attack-necrotic`
-  or `attack-radiant` is a Bonus Action on the player's turn. It needs a foe
-  that the familiar can get to in one turn. The familiar goes there and makes one
-  attack on its turn, and the command is then over. The two changed entries replace only
-  Bludgeoning, Piercing or Slashing damage; a second damage part, such as
-  Rend's Radiant damage, keeps its type. A Seahorse has no attack. Pack Tactics
-  and other attack traits of the Beast forms are not applied.
+  or `attack-radiant` is a Bonus Action on the player's turn. The familiar takes the
+  Attack action of its stat block on its turn, so a Pseudodragon bites twice, and the
+  command is then over. It goes to a foe it can get to in one turn. Only when there is
+  none does it shoot from where it is. The command replaces an order; after it, an order
+  is refused until the familiar has attacked. A Seahorse has no attack. Pack Tactics and
+  other attack traits of the Beast forms are not applied.
+- **Damage type.** The two changed entries replace only Bludgeoning, Piercing or
+  Slashing damage, for the command and for the exchange. A second damage part, such as
+  Rend's Radiant damage, keeps its type.
+- **Save DC.** Sting, Scare and Heart Sight use your spell save DC in place of the
+  printed one.
 - **Resistance.** When a foe's attack hits the familiar, the hit waits before
   its damage. `combat-familiar-ward` spends the player's Reaction and halves
   each part the stat block doesn't already resist; `combat-decline-reaction`
   keeps the Reaction. Damage from areas, saving throws and lasting effects does
   not open this choice.
 
-The SRD also gives such a familiar the Warlock's spell save DC (#1549). Nothing
-uses it: no offered form forces a saving throw.
+## Clients
+
+The sheet's `familiar` lists the name, the `orders` (`id` and `what`) and the `strikes` of
+the familiar at the character's scene. The web's action list offers them during a fight.
+In the terminal:
+
+- `/fight familiar ORDER` or `/fight familiar dodge`;
+- `/fight familiar attack [necrotic|radiant]` and `/fight familiar ward`, with Investment
+  of the Chain Master;
+- `/fight familiar strike [necrotic|radiant] [TARGET-ID]` for the exchange.
+
+Both clients also command raised undead and animated objects: the web's action list,
+and `/fight animate-dead attack|dodge`, `/fight create-undead attack|dodge`,
+`/fight animate-objects attack|dodge`, `/fight giant-insect attack|dodge`,
+`/fight summon-dragon attack|dodge`, `/fight true-polymorph attack|dodge`, `/fight planar-ally attack|dodge`,
+`/fight planar-binding attack|dodge` and `/fight simulacrum attack|dodge`.
 
 ## Not done
 
-- The other Pact of the Chain forms (Imp, Pseudodragon, Quasit, Skeleton,
-  Slaad Tadpole and Sprite, #1535) and giving up an attack for the familiar's.
-  The Imp's Invisibility and the Pseudodragon's Sting run only for a
-  [roster foe](familiar-creature-actions.md), not for a familiar.
-- The Skeleton's Shortbow is a rule function only: allies make no ranged attack.
-- The TUI has no command entry for a familiar's attack. The web offers it to a Warlock with
-  the invocation. Both command raised undead and animated objects: the web's action list,
-  and `/fight animate-dead attack|dodge`, `/fight create-undead attack|dodge`,
-  `/fight animate-objects attack|dodge`, `/fight giant-insect attack|dodge`,
-  `/fight summon-dragon attack|dodge`, `/fight true-polymorph attack|dodge`, `/fight planar-ally attack|dodge`,
-  `/fight planar-binding attack|dodge` and `/fight simulacrum attack|dodge`.
+- The player doesn't choose the target of an order or of a commanded attack. The familiar
+  takes the nearest foe.
+- An animated Skeleton makes no ranged attack: only a familiar shoots.
+- Heart Sight tells the alignment. The emotions are left to the story.
 
 ## Offline spell-created creature catalogue (#184)
 

@@ -61,7 +61,7 @@ func TestLessonsOfTheFirstOnes(t *testing.T) {
 		"invocation/lessons-of-the-first-ones:grappler":                            "Origin feat",
 		"invocation/lessons-of-the-first-ones:ability-score-improvement":           "Origin feat",
 		"invocation/lessons-of-the-first-ones":                                     "Origin feat",
-		"invocation/lessons-of-the-first-ones:magic-initiate":                      "not played",
+		"invocation/lessons-of-the-first-ones:magic-initiate:cleric":               "Take the lesson first",
 		"invocation/lessons-of-the-first-ones:savage-attacker:history":             "no further choice",
 		"invocation/lessons-of-the-first-ones:skilled":                             "exactly 3",
 		"invocation/lessons-of-the-first-ones:skilled:insight,stealth":             "exactly 3",
@@ -81,8 +81,77 @@ func TestLessonsOfTheFirstOnes(t *testing.T) {
 	if _, _, err := ApplyWarlockChoice(&skilled, 2, "invocation/lessons-of-the-first-ones:skilled:deception,medicine,nature"); err == nil || !strings.Contains(err.Error(), "different Origin feat") {
 		t.Fatal("Skilled twice:", err)
 	}
+	// Without Pact Magic nothing would cast Magic Initiate's spells.
+	mundane := resourceBuild(t, "warlock", 2, 16).build
+	if _, _, err := ApplyWarlockChoice(&mundane, 2, "invocation/"+initiateLesson); err == nil || !strings.Contains(err.Error(), "Pact Magic") {
+		t.Fatal("no Pact Magic:", err)
+	}
 	early := warlockCaster(resourceBuild(t, "warlock", 1, 16), nil, "eldritch-blast").build
 	if _, _, err := ApplyWarlockChoice(&early, 1, "invocation/lessons-of-the-first-ones:alert"); err == nil || !strings.Contains(err.Error(), "level 2") {
 		t.Fatal("level 1:", err)
+	}
+}
+
+// #1515: the lesson opens a Magic Initiate choice beside the background's.
+// Another list is needed for it, and both end with the invocation.
+func TestMagicInitiateLesson(t *testing.T) {
+	g := warlockCaster(resourceBuild(t, "warlock", 5, 16), []string{"armor-of-shadows"}, "eldritch-blast", "chill-touch")
+	saves := func(entry string) {
+		t.Helper()
+		_, chosen, err := ResolveFeatSelection(&g.build, g.sheet(), 5, entry)
+		if err != nil {
+			t.Fatal(entry, err)
+		}
+		if err := SaveClassFeat(&g.build, *chosen); err != nil {
+			t.Fatal(entry, err)
+		}
+	}
+	refuses := func(entry, want string) {
+		t.Helper()
+		if _, _, err := ResolveFeatSelection(&g.build, g.sheet(), 5, entry); err == nil || !strings.Contains(err.Error(), want) {
+			t.Fatalf("%s: %v, want %q", entry, err, want)
+		}
+	}
+	const cleric = "lessons/magic-initiate/list=cleric+ability=charisma+cantrips=sacred-flame,guidance+spell=cure-wounds"
+	refuses(cleric, "")
+	next, _, err := ApplyWarlockChoice(&g.build, 5, "invocation/"+initiateLesson)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.build = *next
+	open := g.sheet()
+	i := slices.IndexFunc(open.FeatGrants, func(f FeatGrantStatus) bool { return f.Grant == lessonsGrant })
+	if i < 0 || open.FeatGrants[i].Feat != "" || len(open.FeatGrants[i].InitiateSpells) != 3 || !slices.ContainsFunc(open.CreationChoices, func(c CreationChoice) bool { return c.EntryID == "lessons/magic-initiate" }) {
+		t.Fatalf("open grant: %+v, %+v", open.FeatGrants, open.CreationChoices)
+	}
+	if _, _, err := ApplyWarlockChoice(&g.build, 5, "invocation/"+initiateLesson); err == nil || !strings.Contains(err.Error(), "already have") {
+		t.Fatal("twice:", err)
+	}
+	refuses("lessons/alert", "")
+	saves(cleric)
+	sheet := g.sheet()
+	freeCast := func(r Resource) bool { return r.ID == "magic-initiate-cleric" }
+	if !slices.ContainsFunc(sheet.Resources, freeCast) {
+		t.Fatalf("no free cast: %+v", sheet.Resources)
+	}
+	for _, id := range []string{"sacred-flame", "guidance", "cure-wounds"} {
+		if !slices.ContainsFunc(sheet.Spellcasting.Spells, func(s Spell) bool { return s.ID == id }) {
+			t.Errorf("%s is missing", id)
+		}
+	}
+	if reason := initiateReplaceReason(savedFeats(&g.build)[0], 5); reason == "" {
+		t.Error("a spell of the feat was replaceable without a new level")
+	}
+
+	next, choice, err := ApplyWarlockChoice(&g.build, 5, "replace-invocation/"+initiateLesson+"/devils-sight")
+	if err != nil || len(choice.Removed) == 0 {
+		t.Fatal(choice, err)
+	}
+	if len(savedFeats(next)) != 0 || len(savedFeats(&g.build)) != 1 {
+		t.Fatalf("feats %+v, before %+v", savedFeats(next), savedFeats(&g.build))
+	}
+	g.build = *next
+	if after := g.sheet(); slices.ContainsFunc(after.FeatGrants, func(f FeatGrantStatus) bool { return f.Grant == lessonsGrant }) || slices.ContainsFunc(after.Resources, freeCast) {
+		t.Fatalf("after: %+v", after.FeatGrants)
 	}
 }

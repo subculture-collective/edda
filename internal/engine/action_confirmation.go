@@ -203,6 +203,11 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if !slices.ContainsFunc(preview.Targets, func(t game.ActionTarget) bool { return t.ID == request.TargetID && t.UnavailableReason == "" }) {
 			return nil, ErrActionRefresh
 		}
+	} else if request.Intent.Kind == combat.EncounterFamiliarAttack {
+		// The target is a foe that the familiar can attack from where it is.
+		if !slices.ContainsFunc(preview.Targets, func(t game.ActionTarget) bool { return t.ID == request.TargetID }) {
+			return nil, ErrActionRefresh
+		}
 	} else if request.Intent.Kind == srd521.AllyAid {
 		// The target is the prepared ally who helps, never the player.
 		if prepared.HealingTarget(request.TargetID) == nil {
@@ -976,13 +981,35 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if familiar == nil {
 			return nil, ErrActionRefresh
 		}
-		attack, err := srd521.FamiliarAttack(*familiar.Foe.Summon, request.Intent.EntryID)
+		attack, _, err := game.CommandedAttack(encounter, familiar, request.Intent.EntryID)
 		if err != nil {
 			return nil, ErrActionRefresh
 		}
 		encounter.Command([]uuid.UUID{familiar.ID}, request.Intent.EntryID)
 		tool, label = "srd_encounter", "Familiar command"
-		narrative = fmt.Sprintf("With a Bonus Action you command %s to take the Attack action: on its next turn it makes one %s attack (%s damage).", familiar.Name, attack.Name, attack.DamageType)
+		narrative = fmt.Sprintf("With a Bonus Action you command %s to take the Attack action: on its next turn it makes %s (%s damage).", familiar.Name, game.AttackCount(attack), attack.DamageType)
+	} else if request.Intent.Kind == combat.EncounterOrderFamiliar {
+		familiar := game.PlayersFamiliar(encounter, pc.ID)
+		if familiar == nil {
+			return nil, ErrActionRefresh
+		}
+		command := game.FamiliarOrderCommand(request.Intent.EntryID)
+		encounter.Command([]uuid.UUID{familiar.ID}, command)
+		what := "takes the Dodge action"
+		if order := encounterActor(encounter, familiar.ID).Foe.Summon.Order(); order != nil {
+			what = order.What
+		} else if command != "" {
+			return nil, ErrActionRefresh
+		}
+		tool, label = "srd_encounter", "Familiar's order"
+		narrative = fmt.Sprintf("You tell %s what to do: on its next turn it %s.", familiar.Name, what)
+	} else if request.Intent.Kind == combat.EncounterFamiliarAttack {
+		// The attack of the Attack action was spent above.
+		attacks, told, err := familiarExchange(ctx, tx, campaignID, pc, sheet, encounter, request, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label, narrative = attacks[0], "srd_encounter", "Pact of the Chain", told
 	} else if request.Intent.Kind == combat.EncounterFamiliarWard {
 		if encounter == nil || encounter.SpendFamiliarWard() != nil {
 			return nil, ErrActionRefresh
@@ -1909,6 +1936,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 					"pact_weapon": f.PactWeapon, "pact_magic": f.PactMagic, "book_names": f.BookNames,
 					"invocation_replaced_at": f.InvocationReplacedAt, "cantrip_replaced_at": f.CantripReplacedAt,
 					"spell_replaced_at": f.SpellReplacedAt, "arcanum_replaced_at": f.ArcanumReplacedAt,
+				}
+				// A replaced Magic Initiate lesson takes its feat with it.
+				if f.InvocationReplacedAt == advancement.LevelAfter {
+					changes["feats"] = append([]srd521.SelectedFeat{}, f.Feats...)
 				}
 			case "druid":
 				changes = map[string]any{"subclass": f.Subclass, "druid_cantrip_replaced_at": f.DruidCantripReplacedAt}

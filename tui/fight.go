@@ -19,6 +19,7 @@ const fightUsage = "Use /fight to list creatures, or /fight TARGET-ID [WEAPON-ID
 	"When a creature gives you a reaction: /fight react [WEAPON-ID], shield SLOT, counterspell SLOT, rebuke [SLOT], deflect, uncanny-dodge, cutting-words attack|damage, countercharm, hunters-defense, stones-endurance or storms-thunder; /fight decline turns it down. To cast from a Spell Scroll, give scroll:ITEM-ID in place of SLOT.\n" +
 	"Dragonborn: /fight breath cone|line, or wings [dismiss]. Orc: /fight rush. Goliath: /fight boon [TARGET-ID] after a hit, jaunt, or large-form [end].\n" +
 	"Undead you raised: /fight animate-dead attack|dodge or create-undead attack|dodge commands them with a Bonus Action, and finger-of-death attack|dodge orders Zombies with no action. Objects you animated: /fight animate-objects attack|dodge. A giant insect: /fight giant-insect attack|dodge, and a Draconic Spirit: /fight summon-dragon attack|dodge, both with no action. An object that True Polymorph made a creature: /fight true-polymorph attack|dodge, with no action. Your servants: /fight planar-ally attack|dodge, planar-binding attack|dodge and simulacrum attack|dodge, also with no action.\n" +
+	"Your familiar: /fight familiar ORDER tells it what to do on its next turn, such as dodge. With Investment of the Chain Master, /fight familiar attack [necrotic|radiant] takes a Bonus Action and /fight familiar ward your reaction. With Pact of the Chain, /fight familiar strike [necrotic|radiant] [TARGET-ID] gives it one of your attacks.\n" +
 	"In Gaseous Form, in a fight or not: /fight mist end. In the shape that Animal Shapes gave you: /fight shape end.\n" +
 	"Under Wind Walk, to become a cloud or take your own shape again: /fight cloud turn, or outside a fight with everybody it holds: /fight cloud turn all.\n" +
 	"In a Beast's shape: /fight form ACTION [TARGET-ID] with an action of the shape, such as multiattack or bite; add +knock-out to spare the creature. /fight nimble disengage or nimble hide takes a big cat's Bonus Action, and a Rogue's. For an opportunity attack: /fight react form-attack:ACTION.\n" +
@@ -56,6 +57,7 @@ var fightMoves = map[string]game.ActionIntent{
 	"nimble disengage": {Kind: combat.EncounterDisengage, EntryID: combat.CunningActionEntry},
 	"nimble hide":      {Kind: combat.EncounterHide, EntryID: combat.CunningActionEntry},
 	"stop":             {Kind: combat.EncounterStandDown},
+	"familiar ward":    {Kind: combat.EncounterFamiliarWard},
 	// One command for every creature a spell raised or animated.
 	"animate-dead attack":    {Kind: combat.EncounterCommandUndead, EntryID: srd521.SummonCommandAttack},
 	"animate-dead dodge":     {Kind: combat.EncounterCommandUndead, EntryID: srd521.SummonCommandDodge},
@@ -102,6 +104,9 @@ func fightIntent(words []string) (intent game.ActionIntent, target uuid.UUID, ok
 		target, err := uuid.Parse(words[2])
 		return intent, target, err == nil && target != uuid.Nil
 	}
+	if words[0] == "familiar" {
+		return familiarIntent(words[1:])
+	}
 	if len(words) > 2 {
 		return intent, uuid.Nil, false
 	}
@@ -124,6 +129,31 @@ func fightIntent(words []string) (intent game.ActionIntent, target uuid.UUID, ok
 	}
 	target, err := uuid.Parse(words[0])
 	return game.ActionIntent{Kind: combat.EncounterStart, EntryID: last}, target, err == nil && target != uuid.Nil && (last == "" || uuid.Validate(last) == nil)
+}
+
+// familiarIntent reads the words after /fight familiar: an order, the command to
+// attack, or the attack it makes in place of one of the player's.
+func familiarIntent(words []string) (intent game.ActionIntent, target uuid.UUID, ok bool) {
+	if len(words) == 0 {
+		return intent, uuid.Nil, false
+	}
+	switch words[0] {
+	case "attack":
+		intent.Kind = combat.EncounterCommandFamiliar
+	case "strike":
+		intent.Kind = combat.EncounterFamiliarAttack
+	default:
+		return game.ActionIntent{Kind: combat.EncounterOrderFamiliar, EntryID: words[0]}, uuid.Nil, len(words) == 1
+	}
+	intent.EntryID, words = srd521.SummonCommandAttack, words[1:]
+	if len(words) > 0 && (words[0] == "necrotic" || words[0] == "radiant") {
+		intent.EntryID, words = intent.EntryID+"-"+words[0], words[1:]
+	}
+	if len(words) == 0 {
+		return intent, uuid.Nil, true
+	}
+	target, err := uuid.Parse(words[0])
+	return intent, target, intent.Kind == combat.EncounterFamiliarAttack && len(words) == 1 && err == nil && target != uuid.Nil
 }
 
 type fightEngine interface {
@@ -169,11 +199,11 @@ func (a *App) fightPrepared(m fightPreparedMsg) {
 	}
 	request := &packRequest{engine.PreparedAction{ActionID: uuid.New(), ExpectedRevision: m.p.ExpectedRevision, Intent: m.p.Intent}, m.campaign, "fight"}
 	label := ""
-	boon, form := m.p.Intent.Kind == combat.EncounterGiantBoon, m.p.Intent.Kind == combat.EncounterWildShape
-	if (m.p.Intent.Kind == combat.EncounterReact || (boon || form) && m.target == uuid.Nil) && len(m.p.Targets) == 1 {
+	boon, form, strike := m.p.Intent.Kind == combat.EncounterGiantBoon, m.p.Intent.Kind == combat.EncounterWildShape, m.p.Intent.Kind == combat.EncounterFamiliarAttack
+	if (m.p.Intent.Kind == combat.EncounterReact || (boon || form || strike) && m.target == uuid.Nil) && len(m.p.Targets) == 1 {
 		request.TargetID, label = m.p.Targets[0].ID, m.p.Targets[0].Label+": "
 	}
-	if m.p.Intent.Kind == combat.EncounterStart || (boon || form) && request.TargetID == uuid.Nil {
+	if m.p.Intent.Kind == combat.EncounterStart || (boon || form || strike) && request.TargetID == uuid.Nil {
 		var known []string
 		for _, target := range m.p.Targets {
 			if target.ID == m.target {
@@ -193,6 +223,9 @@ func (a *App) fightPrepared(m fightPreparedMsg) {
 			return
 		case form && m.target == uuid.Nil:
 			a.systemSay("Creatures in its reach: " + strings.Join(known, ", ") + ". Run /fight form ACTION TARGET-ID.")
+			return
+		case strike && m.target == uuid.Nil:
+			a.systemSay("Creatures your familiar can attack: " + strings.Join(known, ", ") + ". Run /fight familiar strike TARGET-ID.")
 			return
 		case m.target == uuid.Nil && len(known) == 0:
 			a.systemSay("No creature is ready to fight. The campaign owner can rule one with /gm foes.")

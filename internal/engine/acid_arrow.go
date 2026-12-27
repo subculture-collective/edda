@@ -296,6 +296,10 @@ func (t *creatureDamageTarget) commit(ctx context.Context, tx pgx.Tx, campaignID
 	// Strike Knock Out.
 	encounter.EndFriendshipOnDamage(creatureID)
 	encounter.EndKnockOutOnDamage(creatureID)
+	// It wakes a creature that a Pseudodragon's Sting left Unconscious.
+	if actor := encounterActor(encounter, creatureID); actor != nil {
+		actor.Conditions, _ = srd521.WakeStung(actor.Conditions)
+	}
 	// Hideous Laughter saves again when it takes damage.
 	encounter.MarkLaughterDamaged(creatureID)
 	encounter.MarkDamageSave(creatureID)

@@ -2,9 +2,10 @@
 
 The Imp, Quasit, Sprite and Pseudodragon play their special actions as foes in
 the [foe roster](foe-roster.md) (see [attribution](srd-5.2.1-conformance.md)).
-A familiar never uses these actions; only
-[Investment of the Chain Master](summons.md#investment-of-the-chain-master-1546-1548-1550)
-lets one attack.
+A Warlock's familiar in one of these forms takes them
+[when its caster says so](summons.md#pact-of-the-chain-special-forms-1535-1536). "You"
+below is the target. For a familiar's action that is a foe, whose saving throw and damage
+come from its stat block.
 
 A foe acts during the confirmation that reaches its turn. The preview says what
 it will do. Dice roll on confirmation, and a replay returns the saved result.
@@ -36,6 +37,7 @@ Range 5 feet. You make a DC 12 Constitution saving throw.
 - A failure by 5 or more also makes you Unconscious and Prone.
 - Damage wakes you. So does an ally within 5 feet that takes its action to do
   it. A summoned creature only follows commands, so it does not.
+- Only damage wakes a creature that a familiar stung: nobody on the foes' side does.
 - If the encounter ends while you sleep, a standing ally wakes you. With none,
   the campaign clock moves to the end of the Sting's hour.
 - Poisoned stays after the encounter. It ends when the campaign clock passes its
@@ -79,8 +81,9 @@ The effect lasts only for the encounter.
 The Imp or the Quasit takes a new form and keeps its statistics and Hit Points.
 Only its Speed changes. The Quasit has 10 feet as a bat and 40 feet as a
 centipede, toad or itself. The Imp walks 20 feet in every form. The Fly, Climb
-and Swim Speeds of the forms are not played. The form stays on the creature
-after the encounter.
+and Swim Speeds of the forms are not played, except that the Imp and the Quasit fly only
+in a form with a Fly Speed. A familiar moves at the form's faster of walking and flying.
+The form stays on the creature after the encounter.
 
 ## Enchanting Bow
 
@@ -102,6 +105,9 @@ choices, or `unknown`. Edda records no emotions, so those are `unknown`. The
 knowledge is saved on the Sprite as `srd521_heart_sight` and is never sent to
 clients. The narrative says only that the save failed and the Sprite read you.
 
+A Sprite familiar shares what it learns with its caster, so the narrative names the
+alignment in the target's stat block.
+
 ## Limits
 
 - Protection from Poison gives no Advantage on the Sting's save.
@@ -113,5 +119,5 @@ clients. The narrative says only that the save failed and the Sprite read you.
 
 - `internal/rules/srd521/creature_actions_test.go`
 - `internal/combat/creature_actions_test.go`
-- `internal/handlers/familiar_creature_actions_integration_test.go`
-  (PostgreSQL)
+- `internal/handlers/familiar_creature_actions_integration_test.go` and
+  `internal/handlers/chain_forms_integration_test.go` (PostgreSQL)

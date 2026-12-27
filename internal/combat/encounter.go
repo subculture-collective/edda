@@ -155,6 +155,12 @@ const (
 	// EncounterCommandFamiliar commands the invested familiar of Investment
 	// of the Chain Master to attack, a Bonus Action.
 	EncounterCommandFamiliar = "combat-command-familiar"
+	// EncounterOrderFamiliar tells the player's familiar which other action to take
+	// on its next turn. It always obeys, so this takes nothing from the turn.
+	EncounterOrderFamiliar = "combat-order-familiar"
+	// EncounterFamiliarAttack is Pact of the Chain's exchange: the player forgoes one
+	// attack of the Attack action, and the familiar makes one with its Reaction.
+	EncounterFamiliarAttack = "combat-familiar-attack"
 )
 
 // StunAdvantage is the label of the Advantage a successful Stunning Strike
@@ -902,7 +908,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 			return fmt.Errorf("Action Surge already used this turn")
 		}
 		e.Budget.SurgeUsed, e.Budget.SurgeAction = true, true
-	case srd521.MartialAttack, EncounterUnarmed, EncounterForgoAttack, EncounterWildShapeAttack, EncounterBreathWeapon:
+	case srd521.MartialAttack, EncounterUnarmed, EncounterForgoAttack, EncounterWildShapeAttack, EncounterBreathWeapon, EncounterFamiliarAttack:
 		// A further attack of the Attack action already taken costs nothing.
 		if e.Budget.Attacks > 0 {
 			if kind == EncounterBreathWeapon {

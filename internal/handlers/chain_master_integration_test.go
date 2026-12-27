@@ -20,10 +20,16 @@ import (
 // 30 feet from the Warlock and within 5 feet of the familiar.
 func invested(t *testing.T, invest bool) (*featureTable, uuid.UUID) {
 	t.Helper()
+	return chained(t, srd521.SphinxForm, invest)
+}
+
+// chained is invested for any form of Pact of the Chain.
+func chained(t *testing.T, form string, invest bool) (*featureTable, uuid.UUID) {
+	t.Helper()
 	f := newWarlockTable(t, 5, map[string]any{}, "eldritch-blast", "chill-touch", "hex")
 	f.openFoe()
 	entries := []string{srd521.FeaturePactOfTheChain}
-	cast := srd521.FindFamiliarSpell + ":" + srd521.ChainCastPrefix + srd521.SphinxForm
+	cast := srd521.FindFamiliarSpell + ":" + srd521.ChainCastPrefix + form
 	if invest {
 		entries = append(entries, srd521.FeatureInvestment)
 		cast += "@" + srd521.InvestmentFly
@@ -34,7 +40,7 @@ func invested(t *testing.T, invest bool) (*featureTable, uuid.UUID) {
 	f.familiarSpace(10, true)
 	f.incense(10)
 	receipt := f.confirmCast(f.previewIntent(familiarIntent(cast, 0)))
-	if invest != strings.Contains(receipt.Results[0].Outcome, "Fly Speed of 40 feet") {
+	if invest != strings.Contains(receipt.Results[0].Outcome, "feet from Investment of the Chain Master") {
 		t.Fatalf("cast: %+v", receipt.Results)
 	}
 	id := f.familiarID()

@@ -66,10 +66,10 @@ func warlockHeld(b *Build, level int) (cantrips, spells []string) {
 // its entry names its book with "+", so it is chosen from the sheet's menu.
 func warlockStepInvocations(b *Build, level int) []string {
 	ids := []string{FeatureArmorOfShadows, FeaturePactOfTheBlade, FeaturePactOfTheChain, FeatureGazeTwoMinds, FeatureDistantRealms,
-		FeatureMyriadForms, FeatureMistyVisions, FeatureMaskOfManyFaces, FeatureOtherworldlyLeap, FeatureWhispersGrave,
+		FeatureMyriadForms, FeatureMistyVisions, FeatureMaskOfManyFaces, FeatureOtherworldlyLeap, FeatureAscendantStep, FeatureWhispersGrave,
 		FeatureEldritchMind, FeatureDevilsSight, FeatureFiendishVigor, FeatureThirsting, FeatureDevouring, FeatureEldritchSmite,
 		FeatureWitchSight, FeatureOneWithShadows, FeatureGiftOfTheDepths, FeatureGiftOfTheProtectors, FeatureInvestment,
-		FeatureLessons + ":" + FeatAlert, FeatureLessons + ":" + FeatSavageAttacker}
+		FeatureLessons + ":" + FeatAlert, FeatureLessons + ":" + FeatSavageAttacker, initiateLesson}
 	for _, kind := range LifedrinkerTypes {
 		ids = append(ids, FeatureLifedrinker+":"+kind)
 	}

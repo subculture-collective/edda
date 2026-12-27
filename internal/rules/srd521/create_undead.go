@@ -107,6 +107,9 @@ func NewCreateUndeadSummon(r AnimateRemains, kind, caster, cast string, now int)
 // Polymorph of an object, and of a servant (service_spells.go). It is nil for any other
 // summon, a Wight's Zombie included.
 func (s Summon) Roster() *FoeStatBlock {
+	if s.Familiar() {
+		return s.familiarBlock()
+	}
 	if s.Wight != "" || s.Source != CreateUndeadSpell && !s.Transformed() && !s.Serves() {
 		return nil
 	}

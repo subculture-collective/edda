@@ -57,25 +57,25 @@ const HeartSightKey = "srd521_heart_sight"
 // AlignmentUnknown is what Heart Sight learns where Edda records no alignment.
 const AlignmentUnknown = "unknown"
 
-// shiftForm is the walking Speed of a form and the Speed it is described by.
+// shiftForm is the walking Speed of a form, its Fly Speed and the Speed it is described by.
 type shiftForm struct {
-	walk  int
-	speed string
+	walk, fly int
+	speed     string
 }
 
 // shiftForms are the forms each creature with Shape-Shift can take.
 var shiftForms = map[string]map[string]shiftForm{
 	FoeQuasit: {
-		"bat":       {10, "Fly 40 feet"},
-		"centipede": {40, "Climb 40 feet"},
-		"toad":      {40, "Swim 40 feet"},
-		FoeTrueForm: {40, ""},
+		"bat":       {10, 40, "Fly 40 feet"},
+		"centipede": {40, 0, "Climb 40 feet"},
+		"toad":      {40, 0, "Swim 40 feet"},
+		FoeTrueForm: {40, 0, ""},
 	},
 	FoeImp: {
-		"rat":       {20, "Speed 20 feet"},
-		"raven":     {20, "Fly 60 feet"},
-		"spider":    {20, "Climb 20 feet"},
-		FoeTrueForm: {20, ""},
+		"rat":       {20, 0, "Speed 20 feet"},
+		"raven":     {20, 60, "Fly 60 feet"},
+		"spider":    {20, 0, "Climb 20 feet"},
+		FoeTrueForm: {20, 40, ""},
 	},
 }
 
@@ -124,6 +124,15 @@ func (p FoeStatBlock) ShapeShift(form string) (FoeStatBlock, int, error) {
 		p.Form = ""
 	}
 	return p, walk, nil
+}
+
+// InForm is the block in the form of its Shape-Shift that a ruling names, or in its true
+// form when it has no such form.
+func (p FoeStatBlock) InForm(form string) *FoeStatBlock {
+	if shifted, _, err := p.ShapeShift(form); err == nil {
+		return &shifted
+	}
+	return &p
 }
 
 // FoeInvisibility is the Invisibility spell an Imp, Quasit or Sprite casts on

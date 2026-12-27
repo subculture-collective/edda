@@ -186,10 +186,10 @@ func npcRecord(facts combat.FoeFacts) (*srd521.Monster, error) {
 }
 
 // statBlockSaver is the saving throw of a non-player creature with a pinned
-// stat block, or nil for one without. ability is Constitution or Wisdom.
+// stat block, or nil for one without. ability is Constitution, Wisdom or Charisma.
 func statBlockSaver(ctx context.Context, tx pgx.Tx, campaignID, source uuid.UUID, actor *combat.EncounterActor, ability string, dc int, encounter *combat.Encounter) (*areaSaver, error) {
 	facts, ok := encounter.FactsOf(actor.ID)
-	key := map[string]string{"constitution": "con", "wisdom": "wis"}[ability]
+	key := map[string]string{"constitution": "con", "wisdom": "wis", "charisma": "cha"}[ability]
 	if !ok || key == "" {
 		return nil, nil
 	}
@@ -205,7 +205,7 @@ func statBlockSaver(ctx context.Context, tx pgx.Tx, campaignID, source uuid.UUID
 		}
 	}
 	return saverForFacts(ctx, tx, campaignID, source, actor.ID, ability, "none", dc, encounter,
-		&game.CreatureFacts{ID: actor.ID, Name: actor.Name, HP: actor.HP, Defense: &game.SpellDefense{Constitution: save.Save, Wisdom: save.Save}})
+		&game.CreatureFacts{ID: actor.ID, Name: actor.Name, HP: actor.HP, Defense: &game.SpellDefense{Constitution: save.Save, Wisdom: save.Save, Charisma: &save.Save}})
 }
 
 // riderNote words the rider for the turn's narrative.

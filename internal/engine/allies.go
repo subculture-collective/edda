@@ -138,6 +138,11 @@ func npcSequence(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter
 			attacks = facts.Foe.ActionSequence(id, ally.run != nil && drainable(encounter, *facts.Foe, target))
 		}
 	}
+	// A familiar shoots at a foe out of its reach.
+	shot, _ := familiarShot(encounter, facts, attacker, target)
+	if shot != "" {
+		attacks = facts.Foe.ActionSequence(shot, false)
+	}
 	// A giant spider has its webs for a foe out of its reach.
 	if facts.Summon != nil && facts.Summon.Insect() {
 		attacks = facts.Summon.InsectAttacks(insectAttack(encounter, attacker, target))
@@ -242,6 +247,9 @@ func npcSequence(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter
 			if err := applyQuasitRend(ctx, tx, campaignID, encounter, attacker, target, id, attack, dice); err != nil {
 				return nil, err
 			}
+			if err := applySpriteBow(ctx, tx, campaignID, encounter, attacker, target, id, attack, dice); err != nil {
+				return nil, err
+			}
 			if attack.Condition == srd521.InsectWebbed {
 				if hp > 0 {
 					encounter.Web(target, attacker)
@@ -254,8 +262,8 @@ func npcSequence(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter
 				return nil, err
 			}
 			attacks = append(attacks, follow...)
-			// A roster foe's attack was chosen as a melee one.
-			if err := holyAuraRebuke(ctx, tx, campaignID, encounter, dice, a, t, attack, npcMelee(facts, id)); err != nil {
+			// A roster foe's attack was chosen as a melee one, but for a familiar's shot.
+			if err := holyAuraRebuke(ctx, tx, campaignID, encounter, dice, a, t, attack, npcMelee(facts, id) && shot == ""); err != nil {
 				return nil, err
 			}
 			if err := watch.noteHit(ctx, tx, campaignID, encounter, attacker, attack, ac); err != nil {
@@ -275,8 +283,9 @@ func npcSequence(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter
 func rollNPCAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, attacker, target uuid.UUID, facts combat.FoeFacts, id string, ac int, body srd521.StruckCreature, dice srd521.Dice) (*srd521.AttackReceipt, error) {
 	t := encounterActor(encounter, target)
 	a := encounterActor(encounter, attacker)
-	near := facts.Summon == nil || !facts.Summon.Insect() && !facts.Summon.Draconic() || encounter.InReach(attacker, target, 5)
-	conditions, err := srd521.ConditionAttack(srd521.Combatant{ID: attacker.String(), Conditions: a.Conditions}, srd521.Combatant{ID: target.String(), Conditions: t.Conditions}, near, encounter.Sees)
+	shot, feet := familiarShot(encounter, facts, attacker, target)
+	near := shot == "" && (facts.Summon == nil || !facts.Summon.Insect() && !facts.Summon.Draconic() || encounter.InReach(attacker, target, 5))
+	conditions, err := encounter.NPCAttack(attacker, target, near)
 	if err != nil {
 		return nil, ErrActionRefresh
 	}
@@ -344,7 +353,7 @@ func rollNPCAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 		attack, err = srd521.ResolveBanditAttackAgainst(*facts.Bandit, ac, incoming, dice)
 	// A summon Create Undead made attacks with its roster stat block.
 	case facts.Foe != nil:
-		attack, err = srd521.ResolveFoeAttack(*facts.Foe, id, ac, 5, incoming, dice)
+		attack, err = srd521.ResolveFoeAttack(*facts.Foe, id, ac, feet, incoming, dice)
 	case facts.Summon != nil && facts.Summon.Insect():
 		attack, err = srd521.ResolveInsectAttack(*facts.Summon, id, ac, incoming, dice)
 	case facts.Summon != nil:
@@ -365,6 +374,9 @@ func rollNPCAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 	if err := alterDamage(encounter, attacker, attack, dice); err != nil {
 		return nil, err
 	}
+	if facts.Summon != nil {
+		facts.Summon.Turned(attack)
+	}
 	attack.SourceIDs = append(attack.SourceIDs, conditions.SourceIDs...)
 	attack.CiteWater()
 	if circled {
@@ -383,6 +395,17 @@ func rollNPCAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 	return attack, nil
 }
 
+// familiarShot is the ranged attack that a familiar makes at a foe that is not beside it,
+// and how far away that one is, or "" and 5 feet.
+func familiarShot(encounter *combat.Encounter, facts combat.FoeFacts, familiar, target uuid.UUID) (string, int) {
+	if facts.Foe != nil && facts.Summon != nil && facts.Summon.Familiar() {
+		if shot, feet := encounter.ShotAt(familiar, target); shot != "" {
+			return shot, feet
+		}
+	}
+	return "", 5
+}
+
 // wardOffered reports a hit on the player's invested familiar that the
 // player's Reaction can give Resistance against.
 func wardOffered(encounter *combat.Encounter, s *srd521.Summon, attack *srd521.AttackReceipt) bool {
@@ -395,9 +418,9 @@ func wardOffered(encounter *combat.Encounter, s *srd521.Summon, attack *srd521.A
 		return false
 	}
 	// Resistance has nothing to halve when the stat block already resists or
-	// ignores every part.
+	// ignores every part. It comes before a Vulnerability.
 	for _, part := range append([]srd521.DamagePart{{Type: attack.DamageType, Amount: attack.Damage}}, extraParts(attack)...) {
-		if part.Amount > 0 && srd521.SummonDamage(*s, part.Type, 100) == 100 {
+		if part.Amount > 0 && s.FamiliarTakes(part.Type, 100) >= 100 {
 			return true
 		}
 	}
@@ -411,7 +434,7 @@ func wardResistance(s *srd521.Summon, attack *srd521.AttackReceipt) {
 		return
 	}
 	halve := func(kind string, amount int) int {
-		if srd521.SummonDamage(*s, kind, 100) == 100 {
+		if s.FamiliarTakes(kind, 100) >= 100 {
 			return amount / 2
 		}
 		return amount
@@ -514,16 +537,29 @@ func resolveAllyTurn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encou
 	case encounter.WakeByAlly(ally.ID):
 		note = " " + ally.Name + " takes an action to wake you."
 	case ally.Foe != nil && ally.Foe.Summon != nil && !ally.IsSteed() && !ally.Foe.Summon.Attacks():
+		var acted bool
+		var err error
+		if way, note, acted, err = emanation.familiarObeys(ctx, encounter, ally); err != nil {
+			return nil, "", "", err
+		}
+		if acted || !canStillAct(encounter, ally) {
+			break
+		}
 		// A raised undead with no command, or told to, dodges, as does a
 		// familiar with none.
 		if err := encounter.Spend(ally.ID, combat.EncounterDodge); err != nil {
 			return nil, "", "", ErrActionRefresh
 		}
-		note = " " + ally.Name + " takes the Dodge action."
+		note += " " + ally.Name + " takes the Dodge action."
 	default:
 		foe := steedQuarry(encounter, ally, encounter.EngagedFoe(ally.ID))
 		if foe == nil {
 			foe = webQuarry(encounter, ally)
+		}
+		// A familiar goes to a foe that it can get to, and shoots at one only when there is
+		// none.
+		if foe == nil && ally.Foe != nil && ally.Foe.Summon != nil && ally.Foe.Summon.Familiar() && !encounter.CanReach(ally.ID) {
+			foe = encounter.Shot(ally.ID)
 		}
 		if foe == nil {
 			var err error

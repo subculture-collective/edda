@@ -75,7 +75,7 @@ func confirmFamiliar(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc do
 		if err != nil {
 			return err
 		}
-		facts, err := game.SummonTargetFacts(pc.ID, game.CohortTarget{Distance: space.DistanceFeet, Cover: "none"}, nil)
+		facts, err := game.SummonTargetFacts(pc.ID, game.CohortTarget{Distance: space.DistanceFeet, Cover: "none"}, back.Roster())
 		if err != nil {
 			return err
 		}
@@ -102,12 +102,9 @@ func castFamiliar(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 			return err
 		}
 	}
-	facts, err := game.SummonTargetFacts(pc.ID, game.CohortTarget{Distance: space.DistanceFeet, Cover: "none"}, nil)
-	if err != nil {
-		return err
-	}
 	var summon srd521.Summon
 	var m srd521.Monster
+	var err error
 	id := uuid.Nil
 	if f == nil {
 		summon, m, err = srd521.NewFamiliar(plan.Choice, pc.ID.String(), request.ActionID.String())
@@ -117,6 +114,10 @@ func castFamiliar(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 	}
 	if err != nil {
 		return ErrActionRefresh
+	}
+	facts, err := game.SummonTargetFacts(pc.ID, game.CohortTarget{Distance: space.DistanceFeet, Cover: "none"}, summon.Roster())
+	if err != nil {
+		return err
 	}
 	encoded, err := json.Marshal(summon)
 	if err != nil {
@@ -130,6 +131,9 @@ func castFamiliar(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 	outcome := fmt.Sprintf("appears as a %s with %d Hit Points in an unoccupied space %d feet from you; it acts on its own turn, can't attack, and you communicate telepathically within 100 feet", familiarWhat(m, summon), hp, space.DistanceFeet)
 	if summon.Investment != "" {
 		outcome = fmt.Sprintf("appears as a %s with %d Hit Points in an unoccupied space %d feet from you, with a %s Speed of %d feet from Investment of the Chain Master; it acts on its own turn, attacks only on your Bonus Action command, and you communicate telepathically within 100 feet", familiarWhat(m, summon), hp, space.DistanceFeet, strings.ToUpper(summon.Investment[:1])+summon.Investment[1:], m.Speeds[summon.Investment])
+	}
+	if len(summon.FamiliarOrders()) > 0 {
+		outcome += "; in a fight it takes an action of its stat block when you tell it to"
 	}
 	if f != nil {
 		if err := guarded(ctx, tx, `UPDATE npcs SET name=$1,alive=true,hp=$2,location_id=$3,properties=(properties-'`+srd521.DeathRecordKey+`'-'`+srd521.ResistancesKey+`')||jsonb_build_object('`+srd521.SummonKey+`',$4::jsonb,'srd521_target',$5::jsonb),updated_at=clock_timestamp() WHERE id=$6 AND campaign_id=$7`, name, hp, *pc.CurrentLocationID, encoded, facts, id, campaignID); err != nil {

@@ -31,6 +31,12 @@ const (
 	WhispersGraveLevel      = 7
 	CohortWhispersGrave     = "whispers"
 	WhispersGraveSource     = prefix + "warlock/invocations/whispers-of-the-grave"
+	// Ascendant Step casts Levitate on yourself without a slot. Its choice is a way to
+	// cast the spell: LiftChoice reads it as FloatSelf.
+	FeatureAscendantStep = "ascendant-step"
+	AscendantStepLevel   = 5
+	CohortAscendantStep  = FeatureAscendantStep
+	AscendantStepSource  = prefix + "warlock/invocations/ascendant-step"
 
 	// CohortVigor casts False Life on yourself without a slot (Fiendish Vigor).
 	CohortVigor = "vigor"
@@ -83,8 +89,8 @@ var LifedrinkerTypes = []string{"necrotic", "psychic", "radiant"}
 
 // invocationLevels is the Warlock level each simple invocation needs.
 var invocationLevels = map[string]int{
-	FeatureOtherworldlyLeap: InvocationMinimumLevel,
-	FeatureEldritchSpear:    InvocationMinimumLevel, FeatureFiendishVigor: InvocationMinimumLevel, FeatureDevilsSight: InvocationMinimumLevel,
+	FeatureOtherworldlyLeap: InvocationMinimumLevel, FeatureAscendantStep: AscendantStepLevel,
+	FeatureEldritchSpear: InvocationMinimumLevel, FeatureFiendishVigor: InvocationMinimumLevel, FeatureDevilsSight: InvocationMinimumLevel,
 	FeatureRepelling: InvocationMinimumLevel, FeatureThirsting: ThirstingBladeLevel, FeatureLifedrinker: LifedrinkerLevel,
 	FeatureEldritchSmite: EldritchSmiteLevel, FeatureDevouring: DevouringBladeLevel, FeatureWitchSight: WitchSightLevel,
 	FeatureWhispersGrave: WhispersGraveLevel, FeatureOneWithShadows: OneWithShadowsLevel, FeatureGiftOfTheDepths: GiftOfTheDepthsLevel, FeatureGiftOfTheProtectors: GiftOfTheProtectorsLevel, FeatureInvestment: InvestmentLevel,
@@ -96,7 +102,7 @@ var invocationLevels = map[string]int{
 func moreInvocationReason(b *Build, level int, invocation string) (reason string, ok bool) {
 	id, choice, _ := strings.Cut(invocation, ":")
 	switch id {
-	case FeatureOtherworldlyLeap, FeatureWhispersGrave, FeatureEldritchMind, FeatureDevilsSight, FeatureFiendishVigor, FeatureThirsting, FeatureDevouring, FeatureEldritchSmite, FeatureWitchSight, FeatureOneWithShadows, FeatureGiftOfTheDepths, FeatureGiftOfTheProtectors, FeatureInvestment:
+	case FeatureOtherworldlyLeap, FeatureAscendantStep, FeatureWhispersGrave, FeatureEldritchMind, FeatureDevilsSight, FeatureFiendishVigor, FeatureThirsting, FeatureDevouring, FeatureEldritchSmite, FeatureWitchSight, FeatureOneWithShadows, FeatureGiftOfTheDepths, FeatureGiftOfTheProtectors, FeatureInvestment:
 		if choice != "" {
 			return fmt.Sprintf("Eldritch Invocation %q takes no choice.", invocation), true
 		}
@@ -120,6 +126,9 @@ func moreInvocationReason(b *Build, level int, invocation string) (reason string
 	if id == FeatureOtherworldlyLeap && !isWarlockCaster(b) {
 		return "Otherworldly Leap needs Pact Magic.", true
 	}
+	if id == FeatureAscendantStep && !isWarlockCaster(b) {
+		return "Ascendant Step needs Pact Magic.", true
+	}
 	if id == FeatureWhispersGrave && !isWarlockCaster(b) {
 		return "Whispers of the Grave needs Pact Magic.", true
 	}
@@ -137,7 +146,7 @@ func moreInvocationReason(b *Build, level int, invocation string) (reason string
 
 // invocationName is an invocation's name for a refusal.
 func invocationName(id string) string {
-	return map[string]string{FeatureOtherworldlyLeap: "Otherworldly Leap", FeatureWhispersGrave: "Whispers of the Grave", FeatureEldritchSpear: "Eldritch Spear", FeatureRepelling: "Repelling Blast", FeatureFiendishVigor: "Fiendish Vigor", FeatureDevilsSight: "Devil’s Sight", FeatureThirsting: "Thirsting Blade", FeatureLifedrinker: "Lifedrinker", FeatureEldritchMind: "Eldritch Mind", FeatureDevouring: "Devouring Blade", FeatureEldritchSmite: "Eldritch Smite", FeatureWitchSight: "Witch Sight", FeatureOneWithShadows: "One with Shadows", FeatureGiftOfTheDepths: "Gift of the Depths", FeatureGiftOfTheProtectors: "Gift of the Protectors", FeatureInvestment: "Investment of the Chain Master"}[id]
+	return map[string]string{FeatureOtherworldlyLeap: "Otherworldly Leap", FeatureAscendantStep: "Ascendant Step", FeatureWhispersGrave: "Whispers of the Grave", FeatureEldritchSpear: "Eldritch Spear", FeatureRepelling: "Repelling Blast", FeatureFiendishVigor: "Fiendish Vigor", FeatureDevilsSight: "Devil’s Sight", FeatureThirsting: "Thirsting Blade", FeatureLifedrinker: "Lifedrinker", FeatureEldritchMind: "Eldritch Mind", FeatureDevouring: "Devouring Blade", FeatureEldritchSmite: "Eldritch Smite", FeatureWitchSight: "Witch Sight", FeatureOneWithShadows: "One with Shadows", FeatureGiftOfTheDepths: "Gift of the Depths", FeatureGiftOfTheProtectors: "Gift of the Protectors", FeatureInvestment: "Investment of the Chain Master"}[id]
 }
 
 // projectMoreInvocation adds the capability row of one of these invocations.
@@ -171,6 +180,8 @@ func projectMoreInvocation(sheet *CharacterSheet, b *Build, invocation string) {
 		add("Eldritch Smite (once per turn on a pact weapon hit, expend a Pact Magic slot: 1d8 Force damage plus 1d8 per slot level, and you may knock a Huge or smaller target Prone)", eldritchSmiteSource)
 	case FeatureOtherworldlyLeap:
 		add("Otherworldly Leap (cast Jump on yourself without a slot)", OtherworldlyLeapSource)
+	case FeatureAscendantStep:
+		add("Ascendant Step (cast Levitate on yourself without a slot)", AscendantStepSource)
 	case FeatureWhispersGrave:
 		add("Whispers of the Grave (cast Speak with Dead without a spell slot)", WhispersGraveSource)
 	case FeatureOneWithShadows:
@@ -196,6 +207,8 @@ func moreInvocationGrants(add func(kind, id string), invocation string) {
 	switch id {
 	case FeatureEldritchSpear, FeatureRepelling:
 		add("cantrip-rider", choice)
+	case FeatureAscendantStep:
+		add("spell", LevitateSpell)
 	case FeatureWhispersGrave:
 		add("spell", SpeakDeadSpell)
 	case FeatureFiendishVigor:
