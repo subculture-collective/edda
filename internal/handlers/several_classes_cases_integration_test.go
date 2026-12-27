@@ -239,6 +239,8 @@ func TestIntegrationPactSlotsCastAcrossClasses(t *testing.T) {
 	}
 
 	f := p.fighting()
+	// A Warlock's spells with a Material component need the focus in hand.
+	f.exec(`UPDATE items SET rarity='common' WHERE id=$1`, f.item("Orb", `{"srd521_id":"arcane-focus-orb"}`, true))
 	foe := f.ruled("knight", 30, "Bram")[0]
 	f.fight(foe)
 	turn := func(intent game.ActionIntent, resource string, want string) {

@@ -137,6 +137,8 @@ func TestIntegrationRelentlessEnduranceInAFight(t *testing.T) {
 	if !strings.Contains(text, "Relentless Rage") || e.playerHP() <= 1 || uses() != "1/1" {
 		t.Fatalf("HP %d, uses %s: %s", e.playerHP(), uses(), text)
 	}
+	// A Berserker without a weapon may still Retaliate with an Unarmed Strike.
+	e.action(combat.EncounterDecline)
 	e.action(combat.EncounterRage)
 	weaken()
 	_, text = e.turnWith(1, 19, 6)
