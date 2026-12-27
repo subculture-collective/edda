@@ -266,7 +266,7 @@ func TestIntegrationNaturesVeilRefusesWhatItCannotDo(t *testing.T) {
 	g.refused(veil, "Bonus Action is already spent")
 	// Outside an encounter there are no turns, so it is not played.
 	h := newResourceTable(t, "ranger", 14, 10)
-	h.refused(veil, "encounter")
+	h.refused(veil, "works only in a fight")
 }
 
 // #985: Favored Enemy casts Hunter's Mark at level 1 with no spell slot, a use
