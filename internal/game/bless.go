@@ -224,11 +224,16 @@ func readBlessRecipients(ctx context.Context, database statedb.DBTX, campaign do
 	return result, nil
 }
 
-// alliesToHelp lists the living allies within feet of the player in a fight.
+// alliesToHelp lists the living allies within feet of the player in a fight that
+// nothing hides completely.
 func alliesToHelp(encounter *combat.Encounter, feet int) []HealingTarget {
 	var out []HealingTarget
 	for _, a := range encounter.Allies() {
-		if distance := encounter.DistanceTo(a.ID); a.HP > 0 && distance <= feet {
+		space := encounter.SpaceOf(a.ID)
+		if a.HP <= 0 || encounter.Away(a.ID) || space == nil || space.Cover == "total" {
+			continue
+		}
+		if distance := encounter.DistanceTo(a.ID); distance >= 0 && distance <= feet {
 			out = append(out, HealingTarget{ID: a.ID, Name: a.Name, HP: a.HP, MaxHP: a.MaxHP, Space: combat.Space{DistanceFeet: &distance}})
 		}
 	}

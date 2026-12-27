@@ -25,14 +25,17 @@ affected attack roll and saving throw adds one recorded d4.
   ruling are refused. The item is not consumed.
 - **Recipients.** The caster, plus other active characters the campaign owner
   controls and living, already encountered NPCs, all in the caster's current
-  location. Each creature other than the caster needs a trusted
+  location. In a fight they are the caster and the allies within 30 feet who aren't behind
+  total cover. Outside one they are the creatures and characters that the owner or the
+  storyteller [placed around the caster](gm-rulings.md#what-a-spell-asks-about-the-scene)
+  within 30 feet and in sight; the preview asks who is there. A creature can also
+  carry its own trusted
   `srd521_bless` ruling (on a character's stats or an NPC's properties) with
   exactly seven fields: `profile` (`bless-isolated-v1`), `actor_ids` (casters it
   applies to), `location_id`, `hidden` (false), `distance_feet` (0 through 30),
   `line_of_sight` (true) and `cover` (any recognized value except total). The
-  model NPC writer already refuses every `srd521_*` property. A creature without
-  a valid ruling is never listed. In the two-actor encounter only the caster is
-  offered.
+  model NPC writer already refuses every `srd521_*` property. A creature that no
+  ruling places is never listed.
 - **Selection.** The confirmation carries `target_ids`: one to three distinct
   offered creatures. A duplicate, a fourth, an unlisted ID or a `target_id`
   beside it rejects the whole cast before any write. `target_ids` is refused on
@@ -60,7 +63,7 @@ rounds the same confirmation has already advanced.
 | Concentration Constitution save | `srd521.ResolveConcentrationEvents` |
 | Death Saving Throw | `srd521.ResolveBlessedDeathSave`: the total must reach 10; a natural 1 or 20 keeps its effect |
 | Fighter longsword attack and opportunity attack | `srd521.ResolveLongswordAgainst` |
-| NPC attack by a blessed creature | `IncomingAttack.AttackerBless` and `BeastAttack.AttackerBless` |
+| NPC attack by a blessed creature, an ally's against a foe included | `IncomingAttack.AttackerBless` and `BeastAttack.AttackerBless` |
 | [Spirit Guardians](spirit-guardians.md) Wisdom save by a blessed creature | `srd521.ResolveEmanationSaves` |
 
 Ability checks, including Initiative, Athletics and Medicine, and damage never

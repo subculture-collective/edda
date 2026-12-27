@@ -143,3 +143,14 @@ func (e *Encounter) Command(ids []uuid.UUID, command string) {
 		}
 	}
 }
+
+// AwareOfPlayer reports a creature that can see or hear the player: one that isn't
+// Unconscious, nor both Blinded and Deafened.
+func (e *Encounter) AwareOfPlayer(id uuid.UUID) bool {
+	a := e.actor(id)
+	if a == nil {
+		return false
+	}
+	c := e.conditionsOf(*a)
+	return !c.IsUnconscious() && !(c.Has(srd521.ConditionBlinded) && c.Has(srd521.ConditionDeafened))
+}

@@ -242,6 +242,10 @@ turn the storyteller can
 [put a fight in front of the character](srd-5.2.1-story-turns.md#fights-the-story-brings)
 the same way, within the high budget.
 
+A creature can also fight beside the character: choose its side when you add it. Up to
+three allies join together with the foes, and their XP doesn't count against the budget.
+Edda [plays their turns](multi-creature-encounters.md#allies).
+
 On the Web, open **Character → GM rulings → Foes for the next fight**.
 
 1. Enter **Exact existing creature name** and choose **Review name disclosure**.
@@ -249,15 +253,15 @@ On the Web, open **Character → GM rulings → Foes for the next fight**.
    Only the name is shared in the player log. This does not reveal HP or
    geometry, add the creature to a fight, or start an encounter.
 2. Choose **Refresh the list**, pick the **Stat block**, then select that
-   **Disclosed creature**. Verify its distance (0–80 feet), cover and light,
+   **Disclosed creature** and its **Side**. Verify its distance (0–80 feet), cover and light,
    that it is visible and unobscured, and that the ground path is clear. If
    prompted, attest that it is fresh and uninjured only if you know that to be
    true. Choose **Review foe details**, then **Confirm foe review**. This
    only saves the foe for the next fight; it does not roll initiative.
-3. Repeat for each other foe, up to six. Each has its own stat block, distance,
-   cover and light.
+3. Repeat for each other foe, up to six, and for up to three allies. Each has its own
+   stat block, distance, cover and light. An ally alone starts no fight.
 4. Separately, under **Character action**, choose **Start ordinary encounter**
-   and **Preview action**. Select one of these creatures in **Attack target**,
+   and **Preview action**. Select one of the foes in **Attack target**,
    then **Confirm action**. Every creature you added joins that fight.
 
 In the terminal app the owner uses:
@@ -268,7 +272,9 @@ In the terminal app the owner uses:
   what Edda doesn't play of it.
 - `/gm foe NUMBER STAT-BLOCK FEET COVER LIGHT visible-clear [fresh-uninjured]`,
   then `/confirm-gm`, to add the numbered creature.
-- `/gm foe-withdraw NUMBER`, then `/confirm-gm`.
+- `/gm ally NUMBER STAT-BLOCK FEET COVER LIGHT visible-clear [fresh-uninjured]`,
+  then `/confirm-gm`, to add it on the character's side.
+- `/gm foe-withdraw NUMBER`, then `/confirm-gm`, to remove either.
 
 Any supported character starts the fight from the terminal with
 `/fight TARGET-ID`, then `/confirm-fight`. `/fight` alone lists the creatures.
@@ -279,7 +285,8 @@ player's turn, `/fight approach`, `/fight retreat`, `/fight move` and
 Opportunity Attack, `/fight react [WEAPON-ID]` takes it and `/fight decline` lets
 it go. `/champion-initiative` still works for a Champion Fighter.
 
-To remove a foe before initiative, select it, check **Remove this foe**, then
+To remove a creature before initiative, select it, check **Remove this foe** (or
+**ally**), then
 choose **Review foe removal** and **Confirm foe review**. Removal does not undo
 the public name disclosure. If delivery is uncertain, check the player log and
 refresh the list before reviewing again. The list does not prove which request took effect,

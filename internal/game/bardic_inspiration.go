@@ -203,6 +203,9 @@ func inspirationCompany(ctx context.Context, database statedb.DBTX, campaign dom
 	var out []InspirationTarget
 	if encounter != nil {
 		for _, ally := range alliesToHelp(encounter, srd521.BardicInspirationRangeFeet) {
+			if !encounter.AwareOfPlayer(ally.ID) {
+				continue
+			}
 			out = append(out, InspirationTarget{ID: ally.ID, Name: ally.Name, Creature: true, Distance: *ally.Space.DistanceFeet})
 		}
 		return out, nil

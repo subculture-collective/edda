@@ -3,6 +3,7 @@ package combat
 import (
 	"testing"
 
+	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
 )
 
@@ -65,5 +66,25 @@ func TestSunderingBlowOncePerRollAndExpiry(t *testing.T) {
 	}
 	if e.TakeSundering(ids[0], ally) != 0 {
 		t.Fatal("Sundering Blow outlasted the Barbarian's next turn start")
+	}
+}
+
+func TestAnAllyIsAwareOfThePlayerBySightOrHearing(t *testing.T) {
+	e, ally, _ := closingFight(t, 5, 30)
+	for _, x := range []struct {
+		conditions []string
+		aware      bool
+	}{{nil, true}, {[]string{"blinded"}, true}, {[]string{"deafened"}, true}, {[]string{"blinded", "deafened"}, false}, {[]string{"unconscious"}, false}} {
+		a := e.actor(ally)
+		a.Conditions = srd521.Conditions{}
+		for _, c := range x.conditions {
+			a.Conditions.Instances = append(a.Conditions.Instances, srd521.ConditionInstance{ID: c, Condition: c, Source: srd521.StormSource})
+		}
+		if e.AwareOfPlayer(ally) != x.aware {
+			t.Errorf("%v: %v", x.conditions, !x.aware)
+		}
+	}
+	if e.AwareOfPlayer(uuid.New()) {
+		t.Error("a stranger to the fight is aware of the player")
 	}
 }

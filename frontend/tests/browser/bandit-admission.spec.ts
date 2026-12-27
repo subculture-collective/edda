@@ -16,8 +16,9 @@ const statBlocks = [
   { slug: 'troll', name: 'Troll', challenge_rating: '5', xp: 1800, not_played: ['Charge', 'Regeneration'] },
 ];
 
-for (const width of [390, 1440]) {
-  test(`reviews exact disclosure and admission separately at ${width}px`, async ({ page, game }) => {
+for (const { width, ally } of [{ width: 390, ally: false }, { width: 1440, ally: false }, { width: 390, ally: true }]) {
+  const side = ally ? 'ally' : 'foe';
+  test(`reviews exact disclosure and admission of one ${side} separately at ${width}px`, async ({ page, game }) => {
     await page.setViewportSize({ width, height: 844 });
     let disclosed = false, admitted = false, wrongActor = true, flipRevision = false, failWithdraw = false;
     let revision = revisionAt('a');
@@ -52,8 +53,8 @@ for (const width of [390, 1440]) {
       expect(['bandit', 'skeleton', 'troll']).toContain(query.stat_block);
       if (flipRevision) { revision = revisionAt('b'); flipRevision = false; }
       return r.fulfill({ json: { actor_id: actor, location_id: location, stat_blocks: statBlocks, level: 5,
-        budget: { low: 500, moderate: 750, high: 1100 }, admitted_xp: admitted ? 50 : 0,
-        candidates: disclosed ? [{ id: npc, name, revision, admitted, needs_fresh_attestation: true, ...(admitted ? { stat_block: 'skeleton' } : {}) }] : [] } });
+        budget: { low: 500, moderate: 750, high: 1100 }, admitted_xp: admitted && !ally ? 50 : 0,
+        candidates: disclosed ? [{ id: npc, name, revision, admitted, needs_fresh_attestation: true, ...(admitted ? { stat_block: 'skeleton', ...(ally ? { ally } : {}) } : {}) }] : [] } });
     });
     await page.route(root + '/rulings/bandit-admission', r => {
       auth(r.request());
@@ -64,7 +65,7 @@ for (const width of [390, 1440]) {
         expect(r.request().postDataJSON()).toEqual({ ...base, admit: false });
         return r.fulfill({ status: 409, json: { error: secret } });
       }
-      expect(r.request().postDataJSON()).toEqual({ ...base, admit: true, stat_block: 'skeleton', distance_feet: 17, cover: 'half', light: 'dim',
+      expect(r.request().postDataJSON()).toEqual({ ...base, admit: true, stat_block: 'skeleton', ...(ally ? { ally } : {}), distance_feet: 17, cover: 'half', light: 'dim',
         visible: true, obscurement: 'none', clear_ground_path: true, fresh_uninjured: true });
       admitted = true;
       return r.fulfill({ status: 204 });
@@ -113,6 +114,7 @@ for (const width of [390, 1440]) {
     await expect(panel.getByLabel('Stat block').locator('option:checked')).toHaveText('Skeleton (CR 1/4, 50 XP)');
     async function review() {
       await select.selectOption(npc);
+      await panel.getByLabel('Side').selectOption(side);
       await panel.getByLabel('Verified distance (feet)').fill('17');
       await panel.getByLabel('Verified cover').selectOption('half');
       await panel.getByLabel('Verified light').selectOption('dim');
@@ -130,12 +132,13 @@ for (const width of [390, 1440]) {
     expect(admissionWrites).toBe(0);
     await review();
     await confirm.click();
-    await expect(panel.getByText(/Foe added/)).toBeVisible();
+    await expect(panel.getByText(ally ? /Ally added/ : /Foe added/)).toBeVisible();
+    await expect(panel.getByText(ally ? 'Added: 0 of 6 foes, 0 XP, and 1 of 3 allies.' : 'Added: 1 of 6 foes, 50 XP.')).toBeVisible();
     expect(admissionWrites).toBe(1);
     expect(startReads).toBe(0);
     await expect(panel).not.toContainText(npc);
     await expect(panel).not.toContainText(revision);
-    await expect(select.locator('option[value="' + npc + '"]')).toHaveText('Harrow (added as Skeleton)');
+    await expect(select.locator('option[value="' + npc + '"]')).toHaveText(ally ? 'Harrow (ally, added as Skeleton)' : 'Harrow (added as Skeleton)');
 
     await page.getByLabel('Character action').selectOption({ label: 'Start ordinary encounter (Cleric)' });
     await page.getByRole('button', { name: 'Preview action', exact: true }).click();
@@ -145,12 +148,12 @@ for (const width of [390, 1440]) {
     expect(game.actions).toEqual([]);
 
     await select.selectOption(npc);
-    await panel.getByLabel('Remove this foe').check();
+    await panel.getByLabel('Remove this ' + side).check();
     await panel.getByRole('button', { name: 'Review foe removal' }).click();
     failWithdraw = true;
     await confirm.click();
     await expect(panel.getByText(/Delivery was not confirmed.*Nothing was sent again/)).toBeVisible();
-    await expect(select.locator('option[value="' + npc + '"]')).toHaveText('Harrow (added as Skeleton)');
+    await expect(select.locator('option[value="' + npc + '"]')).toHaveText(ally ? 'Harrow (ally, added as Skeleton)' : 'Harrow (added as Skeleton)');
     await expect(panel).not.toContainText(secret);
     expect(admissionWrites).toBe(2);
   });

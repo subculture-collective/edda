@@ -82,7 +82,7 @@ All four are Bard-list spells with a Verbal component only.
 
 - **Healing Word.** A Bonus Action: a visible creature within 60 feet regains
   2d4 plus Charisma, and 1d4 more for each slot level above 1. In an encounter
-  only the Bard is offered, as for Mass Healing Word.
+  the Bard and its allies are offered, as for Mass Healing Word.
 - **Power Word Heal (#505).** A visible character regains every Hit Point and
   loses the Charmed, Frightened, Paralyzed, Poisoned and Stunned conditions from
   every source, through the shared condition-ending adapter. Other conditions

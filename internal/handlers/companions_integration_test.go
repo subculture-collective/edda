@@ -204,6 +204,36 @@ func TestIntegrationCompanionsFightBesideTheCharacter(t *testing.T) {
 }
 
 // Bless and Bardic Inspiration reach the company outside a fight and the allies in one.
+// hides puts a creature of the fight behind total cover, or out in the open.
+func (s sceneTable) hides(name string, hidden bool) {
+	s.t.Helper()
+	s.trusted(func(_ pgx.Tx, e *combat.Encounter) error {
+		space, seen := *e.SpaceOf(s.names[name]), !hidden
+		space.Cover, space.LineOfSight = "none", &seen
+		if hidden {
+			space.Cover = "total"
+		}
+		e.SetFoeSpace(s.names[name], space)
+		return nil
+	})
+}
+
+// afflicts gives a creature of the fight exactly these conditions.
+func (s sceneTable) afflicts(name string, conditions ...string) {
+	s.t.Helper()
+	s.trusted(func(_ pgx.Tx, e *combat.Encounter) error {
+		for i := range e.Actors {
+			if e.Actors[i].ID == s.names[name] {
+				e.Actors[i].Conditions = srd521.Conditions{Prone: slices.Contains(conditions, "unconscious")}
+				for _, c := range conditions {
+					e.Actors[i].Conditions.Instances = append(e.Actors[i].Conditions.Instances, srd521.ConditionInstance{ID: c, Condition: c, Source: srd521.StormSource})
+				}
+			}
+		}
+		return nil
+	})
+}
+
 func TestIntegrationBlessReachesCompanions(t *testing.T) {
 	s := storyMagicTable(t, "cleric")
 	bless := game.ActionIntent{Kind: srd521.SpellCast, EntryID: srd521.ClericBlessEntry, SlotLevel: 1}
@@ -232,6 +262,12 @@ func TestIntegrationBlessReachesCompanions(t *testing.T) {
 	if !p.Available || !offered(p, "Mara") || offered(p, "Tom") || offered(p, "Bram") {
 		t.Fatalf("fight: %+v", p)
 	}
+	s.hides("Mara", true)
+	if p := s.previewIntent(bless); offered(p, "Mara") {
+		t.Fatalf("behind a wall: %+v", p.Targets)
+	}
+	s.hides("Mara", false)
+	p = s.previewIntent(bless)
 	request := s.request(p, uuid.Nil)
 	request.TargetIDs = []uuid.UUID{s.names["Mara"]}
 	s.confirm(request, 10)
@@ -268,6 +304,15 @@ func TestIntegrationBardicInspirationReachesCompanions(t *testing.T) {
 	s.against(30, map[string]string{"Bram": "guard"})
 	s.sturdy("Bram")
 	s.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,fate_spent}','true') WHERE id=$1`, s.actor)
+	for _, conditions := range [][]string{{"unconscious"}, {"blinded", "deafened"}} {
+		s.afflicts("Mara", conditions...)
+		s.refused(give, "Nobody else within 60 feet")
+	}
+	s.afflicts("Mara", "blinded")
+	if p := s.previewIntent(give); len(p.Targets) != 1 {
+		t.Fatalf("Mara can hear: %+v", p)
+	}
+	s.afflicts("Mara")
 	p := s.previewIntent(give)
 	if len(p.Targets) != 1 || p.Targets[0].ID != s.names["Mara"] {
 		t.Fatalf("fight: %+v", p.Targets)

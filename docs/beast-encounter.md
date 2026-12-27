@@ -11,7 +11,7 @@ resolution.
 ## Explicit instance contract
 
 The campaign owner can also rule an existing NPC to be a Wolf or Brown Bear
-through the [foe initiative ruling](gm-rulings.md#admit-foes-for-initiative).
+through the [foe initiative ruling](gm-rulings.md#add-foes-to-a-fight).
 That writes no property: the target size is the character's size, and a lone
 Wolf has no pack ally. The rest of this section is about the trusted property.
 

@@ -85,6 +85,7 @@ each, a distance from 5 to 80 feet and the light (`internal/tools/stage_fight.go
 
 1. The web app shows a card with the creatures' names, the distance and the
    light. The TUI prints them.
+   Companions who fight beside your character are named separately ("Beside you").
 2. Select **Roll Initiative** (TUI: `/fight TARGET-ID`) to prepare the start,
    then confirm it (TUI: `/confirm-fight`). Every creature on the card joins, and
    the [rules engine](gm-rulings.md#add-foes-to-a-fight) plays the fight.
@@ -99,8 +100,13 @@ What the server checks (`internal/game/story_fight.go`):
   [leaves out](foe-roster.md#every-other-stat-block) of the stat block, such as a
   dragon's breath.
 - Together the creatures are worth no more XP than the high
-  [budget](encounter-budgets.md) of one character of your level, because you
-  fight alone. A Mummy always stands alone.
+  [budget](encounter-budgets.md) of one character of your level, with companions or
+  without. A Mummy always stands alone.
+- Up to three creatures can fight beside you. They are worth no more XP together than
+  that same budget, start 5 feet from you and give no XP. Edda
+  [plays their turns](multi-creature-encounters.md#allies). The storyteller is told to
+  choose only creatures who are truly willing, and none that you summoned: those join by
+  themselves.
 - A creature who is already there needs to be alive, with no more Hit Points than
   the stat block's average. New creatures get that average.
 - A staged fight replaces foes the owner had added for the same character and

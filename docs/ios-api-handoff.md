@@ -429,6 +429,7 @@ starts it or a later story turn leaves it behind:
 {
   "staged_fight": {
     "foes": [{ "id": "<npc>", "name": "Reed Wolf" }],
+    "allies": [{ "id": "<npc>", "name": "Mara" }],
     "distance_feet": 30,
     "light": "dim"
   }
@@ -436,8 +437,10 @@ starts it or a later story turn leaves it behind:
 ```
 
 - `light` is `bright` or `dim`.
+- `allies` fight beside the character. The field is absent when there are none.
 - To start it, prepare a sheet action with `kind` `combat-start`, then confirm the
-  previewed intent with any of the foes as `target_id`. All of them join. A
+  previewed intent with any of the foes as `target_id`. All of them join, and so do
+  the allies. A
   character who needs a weapon gets the first equipped one that can start the
   fight; the preview's `intent.entry_id` names it.
 - To leave it, send the next action.
@@ -446,7 +449,7 @@ A story turn can have these resolution events:
 
 | `type` | `outcome` | `details` |
 |---|---|---|
-| `stage_fight` | the creatures' names | |
+| `stage_fight` | the foes' names | `allies` (the names of those who fight beside the character, when there are any) |
 | `award_experience` | `75 XP` | `level_ready` (enough XP for the next level), `quest` (a completed quest's title) |
 | `give_coins` | `5 GP, 3 SP` | `reason` |
 | `ask_payment` | the price, such as `5 SP` | `reason` (what it is for) |
