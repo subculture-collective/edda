@@ -127,10 +127,11 @@ func TestIntegrationSunderingBlowHelpsAnAlly(t *testing.T) {
 		t.Fatalf("sundering: %+v %s", hit.Attack, hit.Effect)
 	}
 
-	// The ally (initiative 1 + 2) acts before the foe (2). Its bite, d20 2
-	// and d6 1, has +5 from the Sundering Blow: 2 + 4 + 5 = 11 hits the
-	// foe's AC 10. The foe then misses the reckless Barbarian (two d20s of 1).
-	result := f.act(combat.EncounterEndTurn, "", uuid.Nil, 2, 1, 1, 1)
+	// The ally (initiative 1 + 2) acts before the foe (2). The Barbarian beside the
+	// foe gives it Pack Tactics. Its bite, two d20s of 2 and d6 1, has +5 from the
+	// Sundering Blow: 2 + 4 + 5 = 11 hits the foe's AC 10. The foe then misses the
+	// reckless Barbarian (two d20s of 1).
+	result := f.act(combat.EncounterEndTurn, "", uuid.Nil, 2, 2, 1, 1, 1)
 	got := npcReceipts(t, result)
 	if len(got) != 2 || got[0].TargetID != f.target.String() || got[0].Total != 11 || got[0].Outcome != "hit" || !strings.Contains(fmt.Sprint(got[0].Modifier.Derivation), "Sundering Blow") || f.actor2(f.target).SunderedBy != uuid.Nil {
 		t.Fatalf("ally roll: %+v %s", got, result.Narrative)

@@ -122,7 +122,7 @@ func TestIntegrationBardicInspirationGivesOneDieToAnotherCreature(t *testing.T) 
 	// No use remains, and a die the recipient already holds is never replaced.
 	f.refused(give, "No Bardic Inspiration use remains")
 	f.spend(map[string]any{"inspiration_spent": 0})
-	f.refused(give, "holding no Bardic Inspiration die")
+	f.refused(give, "without a Bardic Inspiration die")
 	// Once the hour passes the creature may receive another.
 	f.exec(`UPDATE campaign_time SET hour=9,minute=0 WHERE campaign_id=$1`, f.campaign)
 	if p := f.previewIntent(give); !p.Available || !slices.Equal(f.targetIDs(p), []uuid.UUID{hearer}) {
@@ -142,18 +142,18 @@ func TestIntegrationBardicInspirationNeedsTheCurrentRuling(t *testing.T) {
 	if _, err := f.featureEngine().ConfirmAction(context.Background(), f.campaign, request); err == nil || campaignSnapshot(t, f.campaign) != before {
 		t.Fatalf("stale ruling: %v", err)
 	}
-	f.refused(give, "No other creature")
+	f.refused(give, "Nobody else within 60 feet")
 	// A ruling for another Bard, another scene or a foreign character is no ruling.
 	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_inspiration_target}',$2::jsonb) WHERE id=$1`, friend, strings.Replace(f.ruling(30, "true", "true"), f.actor.String(), uuid.NewString(), 1))
-	f.refused(give, "No other creature")
+	f.refused(give, "Nobody else within 60 feet")
 	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_inspiration_target}',$2::jsonb) WHERE id=$1`, friend, f.ruling(30, "true", "true"))
 	if p := f.previewIntent(give); !p.Available {
 		t.Fatalf("restored: %+v", p)
 	}
 	f.exec(`UPDATE player_characters SET status='dead' WHERE id=$1`, friend)
-	f.refused(give, "No other creature")
+	f.refused(give, "Nobody else within 60 feet")
 	f.exec(`UPDATE player_characters SET status='active',stats=jsonb_set(stats,'{srd521_bardic_inspiration}','{"die":7}') WHERE id=$1`, friend)
-	f.refused(give, "No other creature")
+	f.refused(give, "Nobody else within 60 feet")
 }
 
 func TestIntegrationBardicInspirationIsABonusActionInAnEncounter(t *testing.T) {
