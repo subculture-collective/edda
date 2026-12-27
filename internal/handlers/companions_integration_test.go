@@ -126,14 +126,6 @@ func TestIntegrationCompanionsFightBesideTheCharacter(t *testing.T) {
 	has(t, round, "Mara attacks Bram: Spear", "Una attacks Bram: Club")
 
 	// Healing reaches an ally in the fight.
-	s.trusted(func(_ pgx.Tx, e *combat.Encounter) error {
-		for _, name := range []string{"Mara", "Tom"} {
-			s.exec(`UPDATE npcs SET hp=1 WHERE id=$1`, s.names[name])
-			e.SetHP(s.names[name], 1)
-			e.Place(s.names[name], 5)
-		}
-		return nil
-	})
 	hurt := func() {
 		s.trusted(func(_ pgx.Tx, e *combat.Encounter) error {
 			for _, name := range []string{"Mara", "Tom"} {
@@ -179,4 +171,116 @@ func TestIntegrationCompanionsFightBesideTheCharacter(t *testing.T) {
 	if allyHP("Mara") != 11 || allyHP("Tom") != 11 {
 		t.Fatalf("Mass Cure Wounds left Mara with %d and Tom with %d", allyHP("Mara"), allyHP("Tom"))
 	}
+
+	// An ally's blow can end the fight. Its foe is worth the same experience.
+	hurt()
+	s.trusted(func(_ pgx.Tx, e *combat.Encounter) error {
+		s.exec(`UPDATE npcs SET hp=1 WHERE id=$1`, s.names["Bram"])
+		e.SetHP(s.names["Bram"], 1)
+		return nil
+	})
+	s.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,fate_spent}','true') WHERE id=$1`, s.actor)
+	xp := s.number(`SELECT experience FROM player_characters WHERE id=$1`, s.actor)
+	has(t, s.round(15), "Mara attacks Bram: Spear")
+	if e := s.encounter(); e != nil && e.Status == "active" {
+		t.Fatalf("the fight goes on: %+v", e)
+	}
+	if won := s.number(`SELECT experience FROM player_characters WHERE id=$1`, s.actor) - xp; won != 25 {
+		t.Errorf("the fight gave %d XP", won)
+	}
+
+	// A Long Rest heals the company, and ends a lowered Hit Point maximum. The dead stay dead.
+	s.exec(`UPDATE npcs SET properties=properties||jsonb_build_object($2::text,jsonb_build_array(jsonb_build_object('id',$3::text,'source',$4::text,'amount',3))) WHERE id=$1`, s.names["Tom"], srd521.HPMaxReductionsKey, uuid.NewString(), srd521.HarmSource)
+	s.exec(`UPDATE npcs SET hp=0 WHERE id=$1`, s.names["Una"])
+	has(t, s.confirm(s.request(s.previewIntent(game.ActionIntent{Kind: srd521.LongRest}), uuid.Nil), 3).Narrative, "The night's rest heals Mara and Tom too.")
+	for name, want := range map[string]int{"Mara": 11, "Tom": 11, "Una": 0, "Bram": 0} {
+		if got := s.hp(s.names[name]); got != want {
+			t.Errorf("%s has %d Hit Points after the rest, not %d", name, got, want)
+		}
+	}
+	if left := s.number(`SELECT count(*) FROM npcs WHERE campaign_id=$1 AND properties ? '`+srd521.HPMaxReductionsKey+`'`, s.campaign); left != 0 {
+		t.Error("Tom's Hit Point maximum is still lowered")
+	}
+}
+
+// Bless and Bardic Inspiration reach the company outside a fight and the allies in one.
+func TestIntegrationBlessReachesCompanions(t *testing.T) {
+	s := storyMagicTable(t, "cleric")
+	bless := game.ActionIntent{Kind: srd521.SpellCast, EntryID: srd521.ClericBlessEntry, SlotLevel: 1}
+	offered := func(p *game.ActionPreview, name string) bool {
+		return slices.ContainsFunc(p.Targets, func(x game.ActionTarget) bool { return x.ID == s.names[name] })
+	}
+	s.meets("Bram", "Mara", "Tom", "Wat")
+	if p := s.shown(bless); offered(p, "Wat") || p.SceneForm == nil {
+		t.Fatalf("nobody was named yet: %+v", p)
+	}
+	s.near(25, "Wat")
+	if p := s.previewIntent(bless); !offered(p, "Wat") || offered(p, "Tom") {
+		t.Fatalf("company: %+v", p.Targets)
+	}
+
+	s.befriends(map[string]string{"Mara": "guard", "Tom": "guard"})
+	s.against(30, map[string]string{"Bram": "guard"})
+	s.sturdy("Bram")
+	s.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,fate_spent}','true') WHERE id=$1`, s.actor)
+	s.trusted(func(_ pgx.Tx, e *combat.Encounter) error {
+		e.Place(s.names["Mara"], 30)
+		e.Place(s.names["Tom"], 35)
+		return nil
+	})
+	p := s.previewIntent(bless)
+	if !p.Available || !offered(p, "Mara") || offered(p, "Tom") || offered(p, "Bram") {
+		t.Fatalf("fight: %+v", p)
+	}
+	request := s.request(p, uuid.Nil)
+	request.TargetIDs = []uuid.UUID{s.names["Mara"]}
+	s.confirm(request, 10)
+	// 11 + 3 misses the guard's Armor Class of 16. Her d4 shows 4, and Tom has none.
+	round := s.round(11)
+	has(t, round, "Mara attacks Bram: Spear: hit (d20 11 + 3 = 18)", "Bless added 4 (1d4)", "Tom attacks Bram: Spear: miss")
+}
+
+func TestIntegrationBardicInspirationReachesCompanions(t *testing.T) {
+	s := storyMagicTable(t, "bard")
+	give := game.ActionIntent{Kind: srd521.BardicInspirationGive}
+	holds := func(name string) bool {
+		return s.number(`SELECT count(*) FROM npcs WHERE id=$1 AND properties ? '`+srd521.HeldInspirationKey+`'`, s.names[name]) == 1
+	}
+	s.meets("Bram", "Mara", "Wat")
+	if p := s.shown(give); p.Available || p.SceneForm == nil {
+		t.Fatalf("nobody was named yet: %+v", p)
+	}
+	s.near(60, "Wat")
+	s.confirm(s.request(s.previewIntent(give), s.names["Wat"]), 1)
+	if !holds("Wat") {
+		t.Fatal("Wat has no die")
+	}
+	s.refused(give, "Nobody else within 60 feet")
+	// Wat fails the save by less than the die can add, and spends it.
+	s.near(30, "Wat")
+	s.hold(srd521.HoldMonsterSpell)
+	has(t, s.confirm(s.request(s.previewIntent(castIntent(srd521.HoldMonsterSpell, 5)), s.names["Wat"]), 9).Narrative, "Wat adds a Bardic Inspiration die to a failed save: 12 (1d12).")
+	if holds("Wat") {
+		t.Fatal("Wat still has the die")
+	}
+
+	s.befriends(map[string]string{"Mara": "guard"})
+	s.against(30, map[string]string{"Bram": "guard"})
+	s.sturdy("Bram")
+	s.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,fate_spent}','true') WHERE id=$1`, s.actor)
+	p := s.previewIntent(give)
+	if len(p.Targets) != 1 || p.Targets[0].ID != s.names["Mara"] {
+		t.Fatalf("fight: %+v", p.Targets)
+	}
+	s.confirm(s.request(p, s.names["Mara"]), 1)
+	s.refused(give, "Your Bonus Action is already spent this turn.")
+	has(t, s.round(1), "Mara attacks Bram: Spear: miss")
+	if !holds("Mara") {
+		t.Fatal("a natural 1 took the die")
+	}
+	has(t, s.round(6), "Mara attacks Bram: Spear: hit (d20 6 + 3 = 21)", "Bardic Inspiration added 12 (1d12)")
+	if holds("Mara") {
+		t.Fatal("Mara still has the die")
+	}
+	has(t, s.round(6), "Mara attacks Bram: Spear: miss")
 }

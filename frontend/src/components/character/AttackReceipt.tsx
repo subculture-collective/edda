@@ -5,7 +5,7 @@ import { ResistanceNote } from './ResistanceNote';
 
 export function AttackReceipt({ receipt }: { readonly receipt: Receipt }) {
  return <details className="border border-jade/20 p-3"><summary className="min-h-11 cursor-pointer py-2 text-jade">{receipt.weapon} against {receipt.target}: {receipt.outcome} · {receipt.damage} {receipt.damage_type}</summary>
- <p>Attack: d20 {receipt.die} + {receipt.modifier.value}{receipt.bless && ` + Bless ${receipt.bless.die}`} = {receipt.total}</p>
+ <p>Attack: d20 {receipt.die} + {receipt.modifier.value}{receipt.bless && ` + Bless ${receipt.bless.die}`}{receipt.inspiration && ` + Bardic Inspiration ${receipt.inspiration.die}`} = {receipt.total}</p>
  <LuckLine luck={receipt.luck} />
  <BlessDie bless={receipt.bless} />
  <p>Damage: {receipt.damage_dice.length ? receipt.damage_dice.join(' + ') : 'No damage dice'} + {receipt.damage_modifier} = {receipt.resistance?.before ?? receipt.damage}</p>

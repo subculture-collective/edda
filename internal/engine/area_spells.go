@@ -116,6 +116,10 @@ func saverForFacts(ctx context.Context, tx pgx.Tx, campaignID, caster, id uuid.U
 	actor := encounterActor(encounter, id)
 	if facts != nil {
 		s.Name, s.Defense = facts.Name, facts.Defense
+		if s.Save.Held, err = heldDie(ctx, tx, campaignID, id, encounter); err != nil {
+			return nil, err
+		}
+		notesInspiration(ctx, s.Name, s.Save.Held)
 		switch {
 		case ability == "dexterity":
 			// Slow takes 2 off its Dexterity saving throws.

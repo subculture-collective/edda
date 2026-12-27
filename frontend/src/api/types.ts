@@ -1076,6 +1076,8 @@ export interface ChapterResponse {
 
 export interface AttackReceipt {
   bless?: BlessRoll;
+  /** The Bardic Inspiration die a creature added to its missed roll, included in the total. */
+  inspiration?: { die: number; sides: number };
   luck?: LuckReroll;
  rules_version: string;
  kind: 'martial-attack';

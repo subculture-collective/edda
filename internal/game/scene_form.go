@@ -674,7 +674,12 @@ func SceneFormSubject(intent ActionIntent) SceneSubject {
 				return SceneSubject{Spell: srd521.InstantSummonsSpell, Choice: srd521.SummonsCrush, Item: id}
 			}
 		}
+	case srd521.BardicInspirationGive:
+		return SceneSubject{Spell: SceneCompany}
 	case srd521.SpellCast:
+		if srd521.IsBlessEntry(intent.EntryID) {
+			return SceneSubject{Spell: SceneCompany}
+		}
 		if spell, choice, ok := srd521.ParseCohortEntry(intent.EntryID); ok {
 			if srd521.FreeCast(choice) && choice != srd521.ContactPatronChoice {
 				choice = ""

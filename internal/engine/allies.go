@@ -183,7 +183,7 @@ func npcSequence(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter
 					return nil, err
 				}
 			}
-			if attack, err = rollNPCAttack(encounter, attacker, target, facts, id, ac, body, dice); err != nil {
+			if attack, err = rollNPCAttack(ctx, tx, campaignID, encounter, attacker, target, facts, id, ac, body, dice); err != nil {
 				return nil, err
 			}
 			if ally.offer && wardOffered(encounter, targetFacts.Summon, attack) {
@@ -272,7 +272,7 @@ func npcSequence(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter
 // rollNPCAttack rolls one attack of a creature's action against another
 // creature, spending whatever the roll uses up. ac is the target's Armor
 // Class, and body what the attacker's stat block asks about it.
-func rollNPCAttack(encounter *combat.Encounter, attacker, target uuid.UUID, facts combat.FoeFacts, id string, ac int, body srd521.StruckCreature, dice srd521.Dice) (*srd521.AttackReceipt, error) {
+func rollNPCAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, attacker, target uuid.UUID, facts combat.FoeFacts, id string, ac int, body srd521.StruckCreature, dice srd521.Dice) (*srd521.AttackReceipt, error) {
 	t := encounterActor(encounter, target)
 	a := encounterActor(encounter, attacker)
 	near := facts.Summon == nil || !facts.Summon.Insect() && !facts.Summon.Draconic() || encounter.InReach(attacker, target, 5)
@@ -281,6 +281,12 @@ func rollNPCAttack(encounter *combat.Encounter, attacker, target uuid.UUID, fact
 		return nil, ErrActionRefresh
 	}
 	incoming := srd521.IncomingAttack{Advantage: conditions.Advantage, Disadvantage: conditions.Disadvantage, CriticalOnHit: conditions.CriticalOnHit, Sundering: encounter.TakeSundering(target, attacker), Struck: body}
+	if incoming.AttackerBless, err = rollBlessCast(ctx, tx, campaignID, attacker, encounter); err != nil {
+		return nil, err
+	}
+	if incoming.Held, err = heldDie(ctx, tx, campaignID, attacker, encounter); err != nil {
+		return nil, err
+	}
 	incoming.Advantage = append(incoming.Advantage, encounter.AdvantageAgainst(target, attacker).Labels...)
 	mock := encounter.TakeMock(attacker)
 	if mock != "" {
@@ -343,7 +349,7 @@ func rollNPCAttack(encounter *combat.Encounter, attacker, target uuid.UUID, fact
 	case facts.Summon != nil:
 		attack, err = srd521.ResolveSummonAttack(*facts.Summon, ac, incoming, dice)
 	case facts.Beast != nil:
-		attack, err = srd521.ResolveBeastAttack(*facts.Beast, srd521.BeastAttack{ActionID: id, ArmorClass: ac, Advantage: incoming.Advantage, Disadvantage: incoming.Disadvantage, TargetProne: t.IsProne(), CriticalOnHit: incoming.CriticalOnHit, AttackerBane: incoming.AttackerBane, Sundering: incoming.Sundering}, dice)
+		attack, err = srd521.ResolveBeastAttack(*facts.Beast, srd521.BeastAttack{ActionID: id, ArmorClass: ac, Advantage: incoming.Advantage, Disadvantage: incoming.Disadvantage, TargetProne: t.IsProne(), CriticalOnHit: incoming.CriticalOnHit, AttackerBless: incoming.AttackerBless, AttackerBane: incoming.AttackerBane, Held: incoming.Held, Sundering: incoming.Sundering}, dice)
 	default:
 		attack, err = srd521.ResolveFixtureUnarmedAgainst(ac, incoming, dice)
 	}

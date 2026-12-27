@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"time"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
@@ -18,10 +19,13 @@ const bardicInspirationSourceID = "srd-5.2.1:content/bard/bardic-inspiration"
 const fontOfInspirationSourceID = "srd-5.2.1:content/bard/font-of-inspiration"
 
 // InspirationTarget is one server-only offered recipient of a Bardic
-// Inspiration die. Only the campaign owner's other characters are offered.
+// Inspiration die: another character of the campaign owner, a creature in the
+// Bard's company or an ally in the fight.
 type InspirationTarget struct {
-	ID        uuid.UUID
-	Name      string
+	ID   uuid.UUID
+	Name string
+	// Creature marks a recipient that is no player character.
+	Creature  bool
 	Distance  int
 	Held      *srd521.HeldInspiration
 	Facts     []byte
@@ -97,11 +101,11 @@ func prepareBardicInspiration(ctx context.Context, database statedb.DBTX, campai
 	if result.Clock, err = ReadSpellClock(ctx, database, campaign.ID); err != nil {
 		return nil, err
 	}
-	if result.Inspiration, err = readInspirationTargets(ctx, database, campaign, pc, result.Clock, lock); err != nil {
+	if result.Inspiration, err = readInspirationTargets(ctx, database, campaign, pc, result.Encounter, result.Clock, lock); err != nil {
 		return nil, err
 	}
 	if len(result.Inspiration) == 0 {
-		return refuse("No other creature of yours is within 60 feet, able to see or hear you and holding no Bardic Inspiration die.")
+		return refuse("Nobody else within 60 feet who can see or hear you is without a Bardic Inspiration die.")
 	}
 	level := srd521.CharacterLevel(sheet)
 	current, maximum := srd521.BardicInspirationUsesLeft(sheet)
@@ -126,10 +130,10 @@ func prepareBardicInspiration(ctx context.Context, database statedb.DBTX, campai
 	return result, nil
 }
 
-// readInspirationTargets offers the campaign owner's other active characters in
-// the Bard's scene whose trusted ruling names this Bard, within 60 feet and able
-// to see or hear it, that hold no live die.
-func readInspirationTargets(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, now int, lock bool) ([]InspirationTarget, error) {
+// readInspirationTargets offers the creatures within 60 feet of the Bard that can
+// see or hear it and hold no live die: characters whose trusted ruling names this
+// Bard, and the Bard's company, or its allies in a fight.
+func readInspirationTargets(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, encounter *combat.Encounter, now int, lock bool) ([]InspirationTarget, error) {
 	if pc.CurrentLocationID == nil {
 		return nil, nil
 	}
@@ -165,7 +169,59 @@ func readInspirationTargets(ctx context.Context, database statedb.DBTX, campaign
 		t.Held, t.Distance, t.Facts = held, *facts.Distance, stored[srd521.InspirationTargetKey]
 		out = append(out, t)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	company, err := inspirationCompany(ctx, database, campaign, pc, encounter, lock)
+	if err != nil {
+		return nil, err
+	}
+	for _, t := range company {
+		if slices.ContainsFunc(out, func(known InspirationTarget) bool { return known.ID == t.ID }) {
+			continue
+		}
+		sql := `SELECT stats,updated_at FROM player_characters WHERE id=$1 AND campaign_id=$2`
+		if t.Creature {
+			sql = `SELECT COALESCE(properties,'{}'::jsonb),updated_at FROM npcs WHERE id=$1 AND campaign_id=$2`
+		}
+		var stored []byte
+		if err := database.QueryRow(ctx, sql+locking, t.ID, campaign.ID).Scan(&stored, &t.UpdatedAt); err != nil {
+			return nil, err
+		}
+		if t.Held, err = srd521.DecodeHeldInspiration(stored); err != nil || t.Held.Live(now) {
+			continue
+		}
+		out = append(out, t)
+	}
+	return out, nil
+}
+
+// inspirationCompany lists who is near enough for a die by the ruling of who is with
+// the Bard, or by the fight.
+func inspirationCompany(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, encounter *combat.Encounter, lock bool) ([]InspirationTarget, error) {
+	var out []InspirationTarget
+	if encounter != nil {
+		for _, ally := range alliesToHelp(encounter, srd521.BardicInspirationRangeFeet) {
+			out = append(out, InspirationTarget{ID: ally.ID, Name: ally.Name, Creature: true, Distance: *ally.Space.DistanceFeet})
+		}
+		return out, nil
+	}
+	needs := cohortNeeds{rangeFeet: srd521.BardicInspirationRangeFeet}
+	party, err := readCohortCharacters(ctx, database, campaign, pc, needs, lock)
+	if err != nil {
+		return nil, err
+	}
+	creatures, err := readCohortCreatures(ctx, database, campaign, pc, needs, lock)
+	if err != nil {
+		return nil, err
+	}
+	for _, t := range slices.Concat(party, creatures) {
+		if t.HP > 0 {
+			out = append(out, InspirationTarget{ID: t.ID, Name: t.Name, Creature: t.Kind == "creature", Distance: t.Distance})
+		}
+	}
+	return out, nil
 }
 
 // prepareFontOfInspiration previews expending one spell slot, named by the
