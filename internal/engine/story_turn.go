@@ -34,7 +34,7 @@ func awaitsPlayer(applied []AppliedToolCall) bool {
 }
 
 // maxItemCalls is how often one turn may give items, take them, end a spell, set off
-// a ward and change a wall, each.
+// a ward, change a wall and place things, each.
 const maxItemCalls = 5
 
 // storyToolRefusal refuses a story tool that the turn has no room for after
@@ -45,7 +45,7 @@ func storyToolRefusal(name string, args map[string]any, calls []AppliedToolCall)
 		if awaitsPlayer(calls) {
 			return errors.New("the player already has a check to roll, a fight to start or a price to pay this turn; end your reply there")
 		}
-	case domain.GiveItemTool, domain.TakeItemTool, domain.EndMagicTool, domain.SpringWardTool, domain.HarmWallTool:
+	case domain.GiveItemTool, domain.TakeItemTool, domain.EndMagicTool, domain.SpringWardTool, domain.HarmWallTool, domain.PlaceObjectTool:
 		made := 0
 		for _, call := range calls {
 			if call.Tool == name {

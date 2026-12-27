@@ -460,6 +460,7 @@ A story turn can have these resolution events:
 | `end_magic` | the name of the character's spell, or of the curse on the character, that ended, or whose body was destroyed before it rose as a Wight's Zombie (`label` says which) | `reason` |
 | `spring_ward` | the name of the character's spell that took effect, such as a ward that went off | `reason`, `results` (a sentence for each creature: its save, damage and conditions) |
 | `harm_wall` | the name of the character's wall that changed | `reason`, `results` (what a section has left, or a sentence for each creature that got to its other side) |
+| `place_object` | the things that the storyteller put in the scene or changed, such as `Glass Bottle, 20 feet away; Rope, gone` ([things in the scene](scene-objects.md)) | |
 
 A turn that gives or takes coins or items also has an `inventory_item` state
 change.

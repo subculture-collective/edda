@@ -303,7 +303,7 @@ func (e *Engine) finalizeAttempt(ctx context.Context, tc *TurnContext, id uuid.U
 		if met, err = settleStagedFight(ctx, tx, tc, met); err != nil {
 			return err
 		}
-		if met, err = whoRose(ctx, tx, tc.CampaignID, id, met); err != nil {
+		if met, err = newcomers(ctx, tx, tc.CampaignID, id, met); err != nil {
 			return err
 		}
 		if err := settleAskedPayment(ctx, tx, tc); err != nil {

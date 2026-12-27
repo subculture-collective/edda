@@ -72,7 +72,11 @@ type ExportNPC struct {
 
 const listAllNPCsSQL = `
 SELECT id, name, COALESCE(description, ''), COALESCE(personality, ''), alive
-FROM npcs WHERE campaign_id = $1 ORDER BY created_at
+FROM npcs WHERE campaign_id = $1
+  -- Rows of doors and other objects are not characters (see statedb.IsSceneObject).
+  AND NOT (properties ?| ARRAY['srd521_door', 'srd521_object', 'srd521_reverted_object'])
+  AND properties->'srd521_magic'->>'bearer' IS DISTINCT FROM 'object'
+ORDER BY created_at
 `
 
 // ListAllNPCs returns every NPC in a campaign.

@@ -36,8 +36,8 @@ WHERE id = sqlc.arg(id)
 SELECT id, campaign_id, name, description, personality, disposition, location_id, faction_id, alive, hp, stats, properties, created_at, updated_at
 FROM npcs
 WHERE campaign_id = sqlc.arg(campaign_id)
-  -- Door and magic object rows are not characters (see IsSceneObject).
-  AND NOT (properties ?| ARRAY['srd521_door', 'srd521_reverted_object'])
+  -- Rows of doors and other objects are not characters (see IsSceneObject).
+  AND NOT (properties ?| ARRAY['srd521_door', 'srd521_object', 'srd521_reverted_object'])
   AND properties->'srd521_magic'->>'bearer' IS DISTINCT FROM 'object'
 ORDER BY created_at, id;
 
@@ -46,8 +46,8 @@ SELECT id, campaign_id, name, description, personality, disposition, location_id
 FROM npcs
 WHERE campaign_id = sqlc.arg(campaign_id)
   AND location_id = sqlc.arg(location_id)
-  -- Door and magic object rows are not characters (see IsSceneObject).
-  AND NOT (properties ?| ARRAY['srd521_door', 'srd521_reverted_object'])
+  -- Rows of doors and other objects are not characters (see IsSceneObject).
+  AND NOT (properties ?| ARRAY['srd521_door', 'srd521_object', 'srd521_reverted_object'])
   AND properties->'srd521_magic'->>'bearer' IS DISTINCT FROM 'object'
 ORDER BY created_at, id;
 
@@ -56,8 +56,8 @@ SELECT id, campaign_id, name, description, personality, disposition, location_id
 FROM npcs
 WHERE campaign_id = sqlc.arg(campaign_id)
   AND faction_id = sqlc.arg(faction_id)
-  -- Door and magic object rows are not characters (see IsSceneObject).
-  AND NOT (properties ?| ARRAY['srd521_door', 'srd521_reverted_object'])
+  -- Rows of doors and other objects are not characters (see IsSceneObject).
+  AND NOT (properties ?| ARRAY['srd521_door', 'srd521_object', 'srd521_reverted_object'])
   AND properties->'srd521_magic'->>'bearer' IS DISTINCT FROM 'object'
 ORDER BY created_at, id;
 
@@ -67,8 +67,8 @@ FROM npcs
 WHERE campaign_id = sqlc.arg(campaign_id)
   AND location_id = sqlc.arg(location_id)
   AND alive = TRUE
-  -- Door and magic object rows are not characters (see IsSceneObject).
-  AND NOT (properties ?| ARRAY['srd521_door', 'srd521_reverted_object'])
+  -- Rows of doors and other objects are not characters (see IsSceneObject).
+  AND NOT (properties ?| ARRAY['srd521_door', 'srd521_object', 'srd521_reverted_object'])
   AND properties->'srd521_magic'->>'bearer' IS DISTINCT FROM 'object'
 ORDER BY created_at, id;
 

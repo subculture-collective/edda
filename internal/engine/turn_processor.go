@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
+	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/llm"
 	"git.subcult.tv/subculture-collective/edda/internal/tools"
 	"git.subcult.tv/subculture-collective/edda/pkg/api"
@@ -349,6 +350,11 @@ func fallbackNarrativeForAppliedTools(applied []AppliedToolCall) string {
 			return fmt.Sprintf("Something happens to your %s.", name)
 		}
 		return "Something happens to your wall."
+	case domain.PlaceObjectTool:
+		if text := game.PlacedObjectsText(last.Result); text != "" {
+			return fmt.Sprintf("In the scene: %s.", text)
+		}
+		return "The scene changes."
 	case "move_player":
 		if name := stringFieldFromJSON(last.Result, "name"); name != "" {
 			return fmt.Sprintf("You move to %s.", name)

@@ -8,8 +8,9 @@ import (
 )
 
 // IsSceneObject reports whether an npcs row is a scene object rather than a
-// character. Doors (#146) are stored as npcs rows with server-owned
-// properties.srd521_door facts. A properties.srd521_magic fact alone does not
+// character. Doors (#146) and the things of a scene are stored as npcs rows with
+// server-owned properties.srd521_door or properties.srd521_object facts. A
+// properties.srd521_magic fact alone does not
 // make an object, because a creature can bear magic; its bearer field must say
 // "object". An object that Animate Objects animated is one again once the spell
 // is over (srd521.RevertedObjectKey). The NPC list queries apply the same tests.
@@ -18,11 +19,10 @@ func IsSceneObject(properties []byte) bool {
 	if json.Unmarshal(properties, &props) != nil {
 		return false
 	}
-	if _, door := props["srd521_door"]; door {
-		return true
-	}
-	if _, reverted := props["srd521_reverted_object"]; reverted {
-		return true
+	for _, object := range []string{"srd521_door", "srd521_object", "srd521_reverted_object"} {
+		if _, is := props[object]; is {
+			return true
+		}
 	}
 	// A map keeps the key match exact, as in SQL.
 	var magic map[string]json.RawMessage

@@ -1287,27 +1287,20 @@ after that boundary. **Review your illusion’s current phase** reports the
 caster’s saved state without replaying its performance. The game does not
 generate audio or interpret scripts as instructions. Contact-based discovery
 and Study remain separate.
-### Agreed Glass Bottle (bounded Shatter and Fire Bolt target)
+### Agreed Glass Bottle
 
-The campaign owner can POST `/rulings/glass-bottle` with `actor_id`,
-`location_id`, `object_id` and profile `tiny-fragile-glass-bottle-13-2-v1`.
-This confirms one previously known, visible, nonmagical, unattended scene
-object with explicit AC 13 as a Tiny fragile Glass Bottle (2 HP). Its printed
-capacity is 1½ pints; this adapter neither fills it nor tracks liquid. It does
-not infer material, capacity, liquid contents, or hit points for other glass
-objects. Shatter now damages this exact object persistently and a bottle at
-zero HP no longer appears among spell targets. A second ruling cannot
-replace the profile or reset HP. The damage receipt does not publish GM-only
-object properties. Ordinary Shatter spell confirmation is unchanged; no general
-object action, filling, spilled-liquid effects or alternate rolled HP selector is
-supplied. [True Polymorph](spell-cohort.md#true-polymorph) doesn't use this ruling: its own
-form asks for the object's Armor Class and Hit Points. #1731 remains open.
+The storyteller places [things in the scene](scene-objects.md) by itself. For an object
+that the campaign owner ruled, the owner can POST `/rulings/glass-bottle` with `actor_id`,
+`location_id`, `object_id` and profile `tiny-fragile-glass-bottle-13-2-v1`. It gives one
+known, visible, nonmagical, unattended object with AC 13 the Hit Points of a Tiny fragile
+thing of glass (2), and says that it is an empty Glass Bottle, which holds 1½ pints.
+Nothing is inferred for other objects.
 
-The same profile now accepts actual Fire Bolt damage and Oil target
-dousing. It has no ability scores, so Oil uses the pinned automatic
-failed-save rule; the source adds exactly 5 Fire only on actual damage
-before the saved coating expires. Generic world data does not expose raw
-object HP or coating receipts.
+Spells then damage the bottle as they damage any other thing of the scene. A second ruling
+can't replace the profile or reset the Hit Points.
+[True Polymorph](spell-cohort.md#true-polymorph) doesn't use this ruling: its own form
+asks for the object's Armor Class and Hit Points.
+
 ### Instant Summons: crushing the marked sapphire
 
 **Marked sapphires** in the web app, or `/crush-summons SAPPHIRE-ID` in the

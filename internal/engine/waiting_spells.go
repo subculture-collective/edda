@@ -206,7 +206,7 @@ func confirmBead(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 	for _, h := range hits {
 		r.Results = append(r.Results, srd521.CohortResult{TargetID: h.id.String(), Target: h.name, Outcome: h.outcome, HPBefore: h.hurt.HPBefore, HPAfter: h.hurt.HPAfter})
 	}
-	started, err := ignite(ctx, tx, campaignID, request, around.Objects)
+	started, err := ignite(ctx, tx, campaignID, request, encounter, around.Objects)
 	if err != nil {
 		return err
 	}
@@ -288,7 +288,7 @@ func (r *emanationRun) explodeBead(ctx context.Context, encounter *combat.Encoun
 		}
 		known = append(known, o)
 	}
-	started, err := ignite(ctx, r.tx, r.campaignID, PreparedAction{ActionID: r.actionID}, known)
+	started, err := ignite(ctx, r.tx, r.campaignID, PreparedAction{ActionID: r.actionID}, encounter, known)
 	if err != nil {
 		return err
 	}

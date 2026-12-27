@@ -44,7 +44,7 @@ func TestIntegrationOilDouseObject(t *testing.T) {
 		t.Fatal(p)
 	}
 	hp := func(id uuid.UUID) int {
-		return f.number(`SELECT (properties#>>'{srd521_agreed_glass_bottle,hp}')::int FROM npcs WHERE id=$1`, id)
+		return f.number(`SELECT (properties#>>'{srd521_object_body,hp}')::int FROM npcs WHERE id=$1`, id)
 	}
 	before := campaignSnapshot(t, f.campaign)
 	req := f.request(p, wet)
@@ -79,7 +79,7 @@ func TestIntegrationOilDouseObject(t *testing.T) {
 	fw, res := f.races(fire, 15, 1)
 	f.replays(fw, res)
 	cast = receiptAs[srd521.CohortCastReceipt](t, res)
-	if hp(wet) != 0 || !strings.Contains(cast.Results[0].Outcome, "Burning Oil adds 5 Fire damage") || !strings.Contains(cast.Results[0].Outcome, "Glass Bottle breaks") || !slices.Contains(cast.SourceIDs, srd521.OilDouseIdentity) {
+	if hp(wet) != 0 || !strings.Contains(cast.Results[0].Outcome, "Burning Oil adds 5 Fire damage") || !strings.Contains(cast.Results[0].Outcome, "it breaks") || !slices.Contains(cast.SourceIDs, srd521.OilDouseIdentity) {
 		t.Fatal(cast)
 	}
 	f.act(combat.EncounterEndTurn, "", uuid.Nil)

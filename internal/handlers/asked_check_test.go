@@ -52,6 +52,21 @@ func TestAskedCheckToAPI(t *testing.T) {
 	}
 }
 
+// The history names the things that the storyteller put in the scene, and not their Hit
+// Points or IDs.
+func TestPlacedObjectEvent(t *testing.T) {
+	call := func(result string) []api.ResolutionEvent {
+		return engineResolutionEventsToAPI([]engine.AppliedToolCall{{Tool: domain.PlaceObjectTool, Result: json.RawMessage(result)}})
+	}
+	want := []api.ResolutionEvent{{Type: "place_object", Label: "In the scene", Outcome: "Glass Bottle, 20 feet away; Lamp, gone", Details: map[string]any{}}}
+	if got := call(`{"objects":[{"object_id":"x","name":"Glass Bottle","state":"new","distance_feet":20,"is":"glass, AC 13"},{"name":"Lamp","state":"gone"}]}`); !reflect.DeepEqual(got, want) {
+		t.Errorf("placed: %+v", got)
+	}
+	if got := call(`{"objects":[]}`); len(got) != 0 {
+		t.Errorf("nothing placed: %+v", got)
+	}
+}
+
 // What the storyteller ends is a spell, a curse on the character or a body that would
 // have risen, and the history says which.
 func TestEndedMagicEvents(t *testing.T) {

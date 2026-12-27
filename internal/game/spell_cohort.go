@@ -71,7 +71,7 @@ type CohortTarget struct {
 	// by the spells that need them. Object holds an object's facts.
 	Defense         *SpellDefense
 	Object          *ObjectFacts
-	GlassBottle     *GlassBottle
+	Body            *srd521.ObjectBody
 	OilCoating      *srd521.OilCoating
 	Burning         bool
 	ScriptDispel    *ScriptDispel

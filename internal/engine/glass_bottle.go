@@ -41,11 +41,15 @@ func (e *Engine) DeclareGlassBottle(ctx context.Context, campaign, owner uuid.UU
 	if target == nil {
 		return ErrRulingNotFound
 	}
-	raw, err := json.Marshal(game.GlassBottle{Profile: game.GlassBottleProfile, HP: 2})
+	body, err := game.GlassBottleBody()
 	if err != nil {
 		return err
 	}
-	tag, err := tx.Exec(ctx, `UPDATE npcs SET properties=jsonb_set(properties,'{srd521_agreed_glass_bottle}',$1::jsonb),updated_at=clock_timestamp() WHERE campaign_id=$2 AND id=$3 AND NOT properties ? $4`, raw, campaign, target.ID, game.GlassBottleKey)
+	raw, err := json.Marshal(body)
+	if err != nil {
+		return err
+	}
+	tag, err := tx.Exec(ctx, `UPDATE npcs SET properties=jsonb_set(properties,ARRAY[$4::text],$1::jsonb),updated_at=clock_timestamp() WHERE campaign_id=$2 AND id=$3 AND NOT properties ? $4::text`, raw, campaign, target.ID, srd521.ObjectBodyKey)
 	if err != nil {
 		return err
 	}
@@ -53,39 +57,4 @@ func (e *Engine) DeclareGlassBottle(ctx context.Context, campaign, owner uuid.UU
 		return ErrRulingNotFound
 	}
 	return recordRuling(ctx, tx, campaign, "gm_glass_bottle", struct{}{}, "GM agreed a Glass Bottle profile for a known scene object.")
-}
-
-func applyAgreedGlassBottleDamage(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, object game.CohortTarget, rolls []srd521.DamageRoll, now int) (string, bool, error) {
-	bottle := *object.GlassBottle
-	total := 0
-	fire := false
-	for _, roll := range rolls {
-		if roll.Type != "poison" && roll.Type != "psychic" {
-			total += roll.Total
-			fire = fire || roll.Type == "fire" && roll.Total > 0
-		}
-	}
-	if total == 0 {
-		return "takes no damage", false, nil
-	}
-	oil := fire && object.OilCoating.Live(now)
-	if oil {
-		total += srd521.OilBonusFire
-	}
-	next := max(0, bottle.HP-total)
-	tag, err := tx.Exec(ctx, `UPDATE npcs SET properties=jsonb_set(properties,'{srd521_agreed_glass_bottle,hp}',to_jsonb($1::int)),updated_at=clock_timestamp() WHERE campaign_id=$2 AND id=$3 AND (properties#>>'{srd521_agreed_glass_bottle,hp}')::int=$4`, next, campaign, object.ID, bottle.HP)
-	if err != nil {
-		return "", false, err
-	}
-	if tag.RowsAffected() != 1 {
-		return "", false, ErrActionRefresh
-	}
-	outcome := "the agreed Glass Bottle is damaged"
-	if next == 0 {
-		outcome = "the agreed Glass Bottle breaks"
-	}
-	if oil {
-		outcome = "Burning Oil adds 5 Fire damage; " + outcome
-	}
-	return outcome, oil, nil
 }
