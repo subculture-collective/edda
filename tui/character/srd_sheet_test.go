@@ -135,6 +135,14 @@ func TestSheetShowsExhaustionPenalties(t *testing.T) {
 	wantInView(t, record, []string{"Exhaustion 2: -4 to D20 Tests, -10 feet Speed"})
 }
 
+// #1709: the terminal lists each curse with what it does, as the web sheet does.
+func TestSheetShowsCurses(t *testing.T) {
+	record := fixtureRecord(t, "fighter1.json", 1, 12, 0)
+	wantInView(t, record, nil, "Curse (")
+	record.Sheet.Curses = []srd521.SheetCurse{{Name: "Rotting Fist", Effect: "you can't regain Hit Points."}}
+	wantInView(t, record, []string{"Curse (Rotting Fist): you can't regain Hit Points."})
+}
+
 // The terminal names what the worn armor costs, as the web sheet does.
 func TestSheetShowsArmorPenalties(t *testing.T) {
 	record := fixtureRecord(t, "fighter1.json", 1, 12, 0)

@@ -119,6 +119,10 @@ func prepareAllyAid(ctx context.Context, database statedb.DBTX, campaign domain.
 		}
 		item = []any{itemID, properties, updated, result.Quantity}
 	}
+	if reason := srd521.NoHealing(pc.Stats); potion && reason != "" {
+		p.Reason = reason + " An ally can still make you Stable."
+		return result, nil
+	}
 	if purchasedKit {
 		exact, err := verifyKitTrade(ctx, database, campaign.ID, pc.ID, kitID, result.HealersKit.Properties)
 		if err != nil {

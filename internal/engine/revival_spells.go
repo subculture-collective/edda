@@ -47,11 +47,11 @@ func confirmMassHeal(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc do
 		if err != nil {
 			return err
 		}
-		blocked, err := cannotHeal(ctx, tx, campaignID, t.ID, encounter)
+		reason, err := cannotHeal(ctx, tx, campaignID, t.ID, encounter)
 		if err != nil {
 			return err
 		}
-		blocked = copied || t.Kind == "creature" && blocked
+		blocked := copied || reason != ""
 		share := min(missing, pool)
 		if blocked {
 			share = 0
@@ -155,6 +155,10 @@ func confirmRegenerate(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 		if entry.Outcome == onlyRepaired {
 			return nil
 		}
+		once := ""
+		if unhealed(entry.Outcome) {
+			once = ", once it can regain any,"
+		}
 		record := srd521.RegenerateRecord{CastID: request.ActionID.String(), EndsAt: r.TimeAfter + srd521.RegenerateSeconds, PaidAt: r.TimeAfter}
 		query := `UPDATE player_characters SET stats=jsonb_set(stats,'{` + srd521.RegenerateKey + `}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`
 		if t.Kind == "creature" {
@@ -168,7 +172,7 @@ func confirmRegenerate(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 		if err := guarded(ctx, tx, query, encoded, t.ID, campaignID); err != nil {
 			return err
 		}
-		entry.Outcome += "; for 1 hour it regains 1 Hit Point at the start of each of its turns in a fight, or every 6 seconds outside one, and any severed body part grows back after 2 minutes"
+		entry.Outcome += "; for 1 hour" + once + " it regains 1 Hit Point at the start of each of its turns in a fight, or every 6 seconds outside one, and any severed body part grows back after 2 minutes"
 		return nil
 	})
 }
@@ -201,7 +205,7 @@ func (r *emanationRun) regenerationTurn(ctx context.Context, encounter *combat.E
 	if !character {
 		maximum = record.MaxHP
 	}
-	if now >= record.EndsAt || actor.HP >= maximum {
+	if now >= record.EndsAt || actor.HP >= maximum || encounter.HealingBlocked(actor.ID) {
 		return nil
 	}
 	target := game.CohortTarget{ID: actor.ID, Kind: "character", Name: actorName(encounter, actor.ID)}
@@ -211,9 +215,7 @@ func (r *emanationRun) regenerationTurn(ctx context.Context, encounter *combat.E
 	if _, err := healCohortTarget(ctx, r.tx, r.campaignID, target, 1, encounter, r.dice); err != nil {
 		return err
 	}
-	if character || !encounter.HealingBlocked(actor.ID) {
-		r.areaNotes = append(r.areaNotes, fmt.Sprintf("Regenerate: %s regains 1 Hit Point.", target.Name))
-	}
+	r.areaNotes = append(r.areaNotes, fmt.Sprintf("Regenerate: %s regains 1 Hit Point.", target.Name))
 	return nil
 }
 
@@ -306,7 +308,7 @@ func confirmResurrection(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 		return err
 	}
 	if truly {
-		ended, err := endCurses(ctx, tx, campaignID, t.ID, func(srd521.Curse) bool { return true })
+		ended, err := endCurses(ctx, tx, campaignID, t.ID, nil, func(srd521.Curse) bool { return true })
 		if err != nil {
 			return err
 		}

@@ -637,6 +637,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				return nil, err
 			}
 			narrative += fmt.Sprintf(" Uncanny Metabolism: d%d rolled %d %+d (Monk level), regaining %d HP (%d to %d), and Focus Points %d to %d.", metabolism.Sides, metabolism.Die, metabolism.MonkLevel, metabolism.Healing, metabolism.HPBefore, metabolism.HPAfter, metabolism.FocusBefore, metabolism.FocusAfter)
+			if reason := sheet.NoHealing(); reason != "" {
+				narrative += " " + reason
+			}
 		}
 	} else if request.Intent.Kind == combat.EncounterStand && !startedActive {
 		standing := game.ReadConditions(pc.Stats)
@@ -1236,6 +1239,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = wind, "srd_encounter", "Second Wind"
 		narrative = fmt.Sprintf("Second Wind with a Bonus Action: rolled %d + %d, regained %d HP (%d to %d). %d Second Wind uses remain.", wind.Die, wind.FighterLevel, wind.Healing, wind.HPBefore, wind.HPAfter, wind.UsesAfter)
+		if reason := sheet.NoHealing(); reason != "" {
+			narrative += " " + reason
+		}
 		if wind.ShiftFeet > 0 {
 			narrative += fmt.Sprintf(" Tactical Shift: you moved %d feet %s your foe without provoking Opportunity Attacks; the distance is now %d feet.", wind.ShiftFeet, wind.ShiftDirection, *encounter.Space.DistanceFeet)
 		}
@@ -2297,6 +2303,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err := endWildCompanionOnLongRest(ctx, tx, campaignID, pc.ID, effect); err != nil {
 			return nil, err
 		}
+		if err := restoreAfterLongRest(ctx, tx, campaignID, pc.ID, effect); err != nil {
+			return nil, err
+		}
 		if err := restCompany(ctx, tx, campaignID, pc.ID, effect); err != nil {
 			return nil, err
 		}
@@ -3190,6 +3199,15 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if _, err := tx.Exec(ctx, `UPDATE items SET properties=properties-'`+game.ExpendedKey+`'-'`+srd521.AmmoEncounterKey+`'-'`+srd521.AmmoLocationKey+`',updated_at=clock_timestamp() WHERE campaign_id=$1 AND properties ? '`+srd521.AmmoEncounterKey+`' AND properties->>'`+srd521.AmmoEncounterKey+`'<>$2`, campaignID, encounter.ID.String()); err != nil {
 			return nil, err
 		}
+	}
+	// The day a Mummy's curse takes its toll for may be over.
+	tolls, err := payCurses(ctx, tx, campaignID, encounter, dice)
+	if err != nil {
+		return nil, err
+	}
+	if len(tolls) > 0 {
+		payload["mummy_curse"] = tolls
+		narrative += tollNotes(tolls)
 	}
 	// A body that died with another's soul in it.
 	own := uuid.Nil

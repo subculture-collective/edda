@@ -111,7 +111,7 @@ func landsAidHeal(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 			healed = 0
 		}
 		pcHP += max(0, healed)
-		result.Outcome = fmt.Sprintf("regains %d Hit Points", total)
+		result.Outcome = regainsNow(encounter, id, total)
 	} else {
 		a := encounterActor(encounter, id)
 		if a == nil || a.Player || a.HP <= 0 {
@@ -121,7 +121,7 @@ func landsAidHeal(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 			return "", 0, ErrActionRefresh
 		}
 		result.Target = a.Name
-		result.Outcome = fmt.Sprintf("regains %d Hit Points", total)
+		result.Outcome = regainsNow(encounter, id, total)
 		if hp := min(a.MaxHP, a.HP+total); !encounter.HealingBlocked(id) && hp != a.HP {
 			tag, err := tx.Exec(ctx, `UPDATE npcs SET hp=$1,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 AND alive`, hp, id, db.ToPgUUID(campaignID))
 			if err == nil && tag.RowsAffected() != 1 {

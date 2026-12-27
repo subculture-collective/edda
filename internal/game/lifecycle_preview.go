@@ -198,6 +198,10 @@ func prepareLifecycle(ctx context.Context, campaign domain.Campaign, pc domain.P
 		if intent.EntryID != "" && intent.EntryID != "hit-die" {
 			return r, nil
 		}
+		if reason := srd521.HitDiceReason(sheet, 1); reason != "" && intent.EntryID == "hit-die" {
+			p.Reason = reason
+			return r, nil
+		}
 		if intent.EntryID == "hit-die" && envelope.Build.HitDice < 1 {
 			p.Reason = "No d8 Hit Die remains."
 			return r, nil
@@ -327,6 +331,10 @@ func prepareFeatureRest(sheet *srd521.CharacterSheet, b srd521.Build, intent Act
 		p.Reason = fmt.Sprintf("Only %d Hit Dice remain.", b.HitDice)
 		return
 	}
+	if reason := srd521.HitDiceReason(sheet, spend); reason != "" {
+		p.Reason = reason
+		return
+	}
 	if sheet.HP.Value < 1 {
 		p.Reason = "A Short Rest needs at least 1 Hit Point."
 		return
@@ -400,7 +408,14 @@ func prepareFeatureLongRest(sheet *srd521.CharacterSheet, b srd521.Build, intent
 			hours += resumed
 			p.Options = append(p.Options, fmt.Sprintf("Interrupted %d times and resumed each time: each interruption adds 1 hour, so the rest takes %d hours.", resumed, hours))
 		}
-		p.Options = append(p.Options, fmt.Sprintf("On finishing after %d hours: regain all HP and all Hit Dice. The next Long Rest can start 16 hours after this one finishes.", hours))
+		regains := "regain all HP and all Hit Dice."
+		if reason := sheet.NoHealing(); reason != "" {
+			regains = "regain all Hit Dice. " + reason + " Your Hit Point maximum doesn't return to normal either."
+		}
+		p.Options = append(p.Options, fmt.Sprintf("On finishing after %d hours: %s The next Long Rest can start 16 hours after this one finishes.", hours, regains))
+		if note := sheet.RestRestores().Note(); note != "" {
+			p.Options = append(p.Options, "On finishing: "+note)
+		}
 		p.Options = append(p.Options, restRecoveryNotes(sheet, b, true)...)
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/character/hit-dice")
 		if len(choices.Prepare) > 0 && sheet.Spellbook != nil {

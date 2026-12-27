@@ -359,7 +359,7 @@ func (w *wardSpring) harmed(c wardCreature) (string, error) {
 		if c.Block != nil {
 			most = c.Block.HP.Average
 		}
-		return reduceCreatureHitPointMaximum(w.ctx, w.tx, w.campaign, game.CohortTarget{ID: c.ID, MaxHP: most}, w.encounter, uuid.New().String(), w.taken)
+		return reduceCreatureHitPointMaximum(w.ctx, w.tx, w.campaign, game.CohortTarget{ID: c.ID, MaxHP: most}, w.encounter, srd521.HPMaxReduction{ID: uuid.NewString(), Source: srd521.HarmSource, Amount: w.taken})
 	}
 	var most int
 	if err := w.tx.QueryRow(w.ctx, `SELECT max_hp FROM player_characters WHERE id=$1 AND campaign_id=$2`, c.ID, w.campaign).Scan(&most); err != nil {

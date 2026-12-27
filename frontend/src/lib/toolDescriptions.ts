@@ -25,7 +25,7 @@ const TOOL_DESCRIPTIONS: Record<string, string> = {
   offer_goods: 'Setting out goods',
   give_item: 'You received an item',
   take_item: 'An item changes hands',
-  end_magic: 'A spell ends',
+  end_magic: 'Magic ends',
   spring_ward: 'A spell takes effect',
   harm_wall: 'Something happens to a wall',
 };

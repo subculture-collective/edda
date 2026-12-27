@@ -42,7 +42,7 @@ func regenerate(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, encounter *c
 		if gives, on := srd521.Regenerators(item.Stats, now)[item.ID.String()]; on {
 			paid = &now
 			if item.Since != nil {
-				at, healed, err := gives.Pay(*item.Since, now, item.HP, item.MaxHP, encounter.HealingBlocked(item.Owner), dice)
+				at, healed, err := gives.Pay(*item.Since, now, item.HP, item.MaxHP, srd521.IsRotting(item.Stats) || encounter.HealingBlocked(item.Owner), dice)
 				if err != nil {
 					return nil, err
 				}

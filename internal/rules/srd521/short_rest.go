@@ -66,8 +66,9 @@ func LongRestWait(last *int, now int) string {
 // last one finished. A completed
 // rest restores all HP and Hit Dice and emits LongRestCompleted. A rest
 // stopped after at least one hour gives a Short Rest's benefits without
-// spending Hit Dice, and emits RestCompleted. Edda models no Exhaustion or
-// reduced maximum HP or ability scores, so there are none to restore.
+// spending Hit Dice, and emits RestCompleted. The caller restores a lowered Hit
+// Point maximum and lowered ability scores and removes a level of Exhaustion. A
+// character whose curse stops healing gets its Hit Dice and no Hit Points.
 func FeatureLongRest(b *Build, sheet *CharacterSheet, entry, actionID string, now int) (*EffectReceipt, error) {
 	if reason := RestCantripReason(sheet, LongRest, entry); reason != "" {
 		return nil, fmt.Errorf("lineage cantrip refused: %s", reason)
@@ -109,16 +110,20 @@ func FeatureLongRest(b *Build, sheet *CharacterSheet, entry, actionID string, no
 		r.SourceIDs = append(r.SourceIDs, prefix+"rules-glossary/short-rest")
 	} else {
 		r.TimeAfter = now + (LongRestHours(sheet)+resumed)*3600
-		r.HPAfter = sheet.MaxHP.Value
+		r.HPAfter = sheet.healed(sheet.MaxHP.Value)
 		b.HitDice = mostHitDice(sheet)
 		*last = &r.TimeAfter
-		r.Reason = "Completed an eight-hour Long Rest, at least six hours asleep; all HP and Hit Dice recovered."
+		recovered := "all HP and Hit Dice recovered."
+		if reason := sheet.NoHealing(); reason != "" {
+			recovered = "all Hit Dice recovered. " + reason
+		}
+		r.Reason = "Completed an eight-hour Long Rest, at least six hours asleep; " + recovered
 		if HasSpeciesTrait(sheet, TraitTrance) {
-			r.Reason = "Completed a four-hour Long Rest in a Trance, awake throughout; all HP and Hit Dice recovered."
+			r.Reason = "Completed a four-hour Long Rest in a Trance, awake throughout; " + recovered
 			r.SourceIDs = append(r.SourceIDs, sheet.species.source())
 		}
 		if resumed > 0 {
-			r.Reason = fmt.Sprintf("Completed a Long Rest resumed after %d interruptions, one extra hour each; all HP and Hit Dice recovered.", resumed)
+			r.Reason = fmt.Sprintf("Completed a Long Rest resumed after %d interruptions, one extra hour each; ", resumed) + recovered
 		}
 		r.Recharge = &RechargeEvent{Event: LongRestCompleted, ActionID: actionID, CompletedAt: r.TimeAfter}
 		r.SourceIDs = append(r.SourceIDs, prefix+"character/hit-dice")
@@ -359,6 +364,9 @@ func FeatureShortRest(b *Build, sheet *CharacterSheet, entry, actionID string, n
 	if spend > b.HitDice {
 		return nil, fmt.Errorf("only %d Hit Dice remain", b.HitDice)
 	}
+	if reason := HitDiceReason(sheet, spend); reason != "" {
+		return nil, fmt.Errorf("%s", reason)
+	}
 	if spend > 0 && dice == nil {
 		return nil, fmt.Errorf("dice source required")
 	}
@@ -417,6 +425,14 @@ func FeatureShortRest(b *Build, sheet *CharacterSheet, entry, actionID string, n
 		return nil, err
 	}
 	return r, nil
+}
+
+// HitDiceReason is why spending Hit Dice would give the character nothing, or "".
+func HitDiceReason(sheet *CharacterSheet, spend int) string {
+	if reason := sheet.NoHealing(); reason != "" && spend > 0 {
+		return reason + " Rest without spending Hit Dice."
+	}
+	return ""
 }
 
 // spendRestHitDice records only actual Hit Dice rolled, with no recovery or elapsed time.

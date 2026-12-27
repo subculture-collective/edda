@@ -102,7 +102,7 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	}
 	// A hit on the familiar settles first; the foe's action goes on against it.
 	if resume != nil && resume.ward != nil {
-		attacks, err := resumeFoeOnAlly(ctx, tx, campaignID, encounter, resume.ward, resume.resist, dice)
+		attacks, err := resumeFoeOnAlly(ctx, tx, campaignID, encounter, emanation, resume.ward, resume.resist, dice)
 		if err != nil || encounter.Reaction.Pending != nil {
 			return attacks, effects, err
 		}
@@ -170,7 +170,7 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	}
 	// A dominated creature strikes the creature its charmer named, if it can.
 	if encounter.Budget.Commanded == srd521.DominateAttack {
-		attacks, err := commandedStrike(ctx, tx, campaignID, encounter, encounter.Active().ID, encounter.Budget.CommandedAt, false, dice)
+		attacks, err := commandedStrike(ctx, tx, campaignID, encounter, emanation, encounter.Active().ID, encounter.Budget.CommandedAt, dice)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -255,7 +255,7 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	// detected: a foe turns on an ally in reach or holds.
 	if encounter.Merged != uuid.Nil || encounter.Blinked {
 		if encounter.Space != nil && encounter.Space.Validate() == nil {
-			attacks, struck, err := foeAttacksAlly(ctx, tx, campaignID, encounter, dice)
+			attacks, struck, err := foeAttacksAlly(ctx, tx, campaignID, encounter, emanation, dice)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -312,7 +312,7 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 	// A foe engaged with an ally while the player is out of its reach attacks
 	// the ally where it stands.
 	if resume == nil {
-		attacks, struck, err := foeAttacksAlly(ctx, tx, campaignID, encounter, dice)
+		attacks, struck, err := foeAttacksAlly(ctx, tx, campaignID, encounter, emanation, dice)
 		if err != nil {
 			return nil, nil, err
 		}

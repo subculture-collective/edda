@@ -70,6 +70,9 @@ func prepareConsumable(ctx context.Context, database statedb.DBTX, campaign doma
 	if err := appendHealingTargets(ctx, database, campaign, pc, result, "potion-healing-ally-v1", lock); err != nil {
 		return nil, err
 	}
+	if !preview.Available {
+		return result, nil
+	}
 	if len(result.HealingTargets) > 0 {
 		encoded, err := json.Marshal([]any{preview.ExpectedRevision, result.HealingTargets})
 		if err != nil {

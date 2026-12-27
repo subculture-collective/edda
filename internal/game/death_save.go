@@ -78,6 +78,8 @@ func ZeroHPTurnReason(stats []byte, hp int, encounter *combat.Encounter) string 
 		return "Your character is Unconscious at 0 HP and cannot act. End your turn in the encounter; the Death Saving Throw is rolled at the start of your next turn."
 	case !conditions.Unconscious:
 		return missingUnconsciousReason
+	case saves.Stable && srd521.NoHealing(stats) != "":
+		return "Your character is Stable at 0 HP but still Unconscious, and cannot act. " + srd521.RottingFistNoHealing + " Use the death-save action (web action menu, TUI /death-save) to let 1d4 hours pass."
 	case saves.Stable:
 		return "Your character is Stable at 0 HP but still Unconscious, and cannot act. Use the death-save action (web action menu, TUI /death-save) to wait 1d4 hours and regain 1 HP."
 	}
@@ -151,6 +153,9 @@ func prepareDeathSave(ctx context.Context, database statedb.DBTX, campaign domai
 	} else if aura != nil {
 		p.Options = []string{"Aura of Life: you start this turn at 0 HP in an ally's aura and regain 1 HP. No Death Saving Throw or recovery time is rolled. Campaign time advances one 6-second round."}
 		p.SourceIDs = []string{"srd-5.2.1:content/spells/aura-of-life"}
+	} else if reason := srd521.NoHealing(pc.Stats); saves.Stable && reason != "" {
+		p.Options = []string{"Stable at 0 HP and Unconscious. " + reason + " Wait 1d4 hours without recovering; campaign time advances that long. Remove Curse or Greater Restoration ends the curse."}
+		p.SourceIDs = []string{"srd-5.2.1:content/damage/stabilizing-a-character", srd521.RottingFistSource}
 	} else if saves.Stable {
 		p.Options = []string{"Stable at 0 HP and Unconscious. Wait to recover: after 1d4 hours you regain 1 HP; campaign time advances that long. Unconscious ends and Prone remains."}
 		p.SourceIDs = []string{"srd-5.2.1:content/damage/stabilizing-a-character"}
@@ -160,6 +165,10 @@ func prepareDeathSave(ctx context.Context, database statedb.DBTX, campaign domai
 		if sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err == nil && srd521.HasDefyDeath(sheet) {
 			p.Options = []string{fmt.Sprintf("Defy Death: advantage on this Death Saving Throw; a natural 18–20 on the kept die regains 1 HP. Natural 1 counts as two failures. 10 or higher succeeds. Three successes make you Stable; three failures kill you. Now %d successes, %d failures. Campaign time advances one 6-second round.", saves.Successes, saves.Failures)}
 			p.SourceIDs = append(p.SourceIDs, srd521.DefyDeathSource)
+		}
+		if reason := srd521.NoHealing(pc.Stats); reason != "" {
+			p.Options = append(p.Options, reason+" The roll that would regain 1 HP counts as one success.")
+			p.SourceIDs = append(p.SourceIDs, srd521.RottingFistSource)
 		}
 	}
 	p.Available = true

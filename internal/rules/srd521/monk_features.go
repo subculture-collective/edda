@@ -231,7 +231,10 @@ func ResolveMetabolism(b *Build, sheet *CharacterSheet, dice Dice) (*UncannyMeta
 	current := FocusLeft(sheet)
 	r := &UncannyMetabolismReceipt{RulesVersion: "srd-5.2.1", Kind: FeatureUncannyMetabolism, Sides: sides, Die: roll + 1, MonkLevel: sheet.MonkLevel, HPBefore: sheet.HP.Value, FocusBefore: current, FocusAfter: FocusPoints(sheet.MonkLevel), SourceIDs: []string{metabolismSource, martialArtsSource, monksFocusSource}}
 	r.Healing = r.Die + r.MonkLevel
-	r.HPAfter = min(sheet.MaxHP.Value, r.HPBefore+r.Healing)
+	if sheet.NoHealing() != "" {
+		r.Healing = 0
+	}
+	r.HPAfter = sheet.healed(r.Healing)
 	b.Monk.FocusSpent = 0
 	b.Monk.MetabolismSpent = true
 	return r, nil

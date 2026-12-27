@@ -155,3 +155,65 @@ func TestRosterClawSaveExemptions(t *testing.T) {
 		t.Fatal("the Bite has no requirement", err)
 	}
 }
+
+// #1706 a Humanoid slain by Life Drain rises as the Wight's Zombie: the mark on its body,
+// and the bond of a Zombie whose Wight obeys a caster.
+func TestWightZombies(t *testing.T) {
+	for mark, want := range map[string]bool{
+		`{"wight":"w","at":86400,"feet":5}`:                               true,
+		`{"caster_id":"a","cast_id":"c","feet":5}`:                        true,
+		`{"wight":"w","feet":5}`:                                          false,
+		`{"wight":"w","at":86400,"feet":-1}`:                              false,
+		`{"wight":"w","at":86400,"caster_id":"a","cast_id":"c","feet":5}`: false,
+		`{"caster_id":"a","cast_id":"c","at":9,"feet":5}`:                 false,
+		`{"at":86400,"feet":5}`:                                           false,
+	} {
+		if got := ReadRises([]byte(`{"srd521_rises":` + mark + `}`)); (got != nil) != want {
+			t.Errorf("%s: %+v", mark, got)
+		}
+	}
+
+	corpse := AnimateRemains{Profile: AnimateRemainsProfile, Remains: "corpse", Type: "humanoid", Size: "medium"}
+	wight, _, err := NewCreateUndeadSummon(corpse, FoeWight, "wizard", "cast", 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	zombie, m, err := NewWightZombie(wight, "ada")
+	if err != nil || m.Name != "Zombie" || m.HP.Average != 15 || zombie.Wight != "ada" || zombie.ControlledUntil != wight.ControlledUntil || !zombie.Controls("wizard", 101) || zombie.Roster() != nil {
+		t.Fatalf("%+v %+v %v", zombie, m, err)
+	}
+	if _, err := zombie.Reassert("wizard", 101, 101); err == nil {
+		t.Error("the spell reasserts its hold on a Zombie it didn't make")
+	}
+	if got := SummonDamage(zombie, "poison", 5); got != 0 {
+		t.Errorf("a Zombie takes %d Poison damage", got)
+	}
+	ghoul, _, err := NewCreateUndeadSummon(corpse, FoeGhoul, "wizard", "cast", 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := NewWightZombie(ghoul, "bo"); err == nil {
+		t.Error("a Ghoul raised a Zombie")
+	}
+	ghoul.Wight = "ada"
+	if ghoul.Validate() == nil {
+		t.Error("a Ghoul obeys a Wight")
+	}
+	zombie.Wight = ""
+	if zombie.Validate() == nil {
+		t.Error("Create Undead raised a Zombie")
+	}
+
+	p := foeProfile(t, FoeWight)
+	acolyte, _, err := FoeRecord(FoePriestAcolyte)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !p.DrainsLife(acolyte) || foeProfile(t, FoeGhoul).DrainsLife(acolyte) {
+		t.Error("only a Wight drains life")
+	}
+	acolyte.Immunities = []string{"necrotic"}
+	if p.DrainsLife(acolyte) {
+		t.Error("a Wight drains what Necrotic damage can't hurt")
+	}
+}

@@ -607,7 +607,7 @@ func confirmDominateOrder(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, 
 			return ErrActionRefresh
 		}
 		encounter.Reaction.Available, creature.ReactionSpent = false, true
-		attacks, err := commandedStrike(ctx, tx, campaignID, encounter, id, target.ID, true, dice)
+		attacks, err := commandedStrike(ctx, tx, campaignID, encounter, nil, id, target.ID, dice)
 		if err != nil {
 			return err
 		}

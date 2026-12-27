@@ -134,6 +134,7 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	delete(stats, game.WardDaysKey)
 	// The records of creatures that a spell holds have their saving throws.
 	delete(stats, game.StoryMagicKey)
+	delete(stats, srd521.RisesKey)
 	delete(stats, srd521.MinorIllusionRulingKey)
 	delete(stats, srd521.MinorIllusionMarkKey)
 	delete(stats, srd521.MajorImageRulingKey)
@@ -253,6 +254,12 @@ func npcToResponse(n statedb.Npc) api.NPCResponse {
 	delete(properties, srd521.MemoryKey)
 	delete(properties, srd521.PrisonImmuneKey)
 	delete(properties, srd521.NightmareKey)
+	// Its Hit Point maximum is private, and so is what lowers it.
+	delete(properties, srd521.CursesKey)
+	delete(properties, srd521.HPMaxReductionsKey)
+	// What the players know of a body that will rise, or of who controls a Zombie, was told.
+	delete(properties, srd521.RisesKey)
+	delete(properties, srd521.WightZombieKey)
 	delete(properties, srd521.OilCoatingKey)
 	delete(properties, "srd521_prismatic_indigo")
 	delete(properties, "srd521_conditions")
@@ -448,6 +455,10 @@ func storyRewardEvent(call engine.AppliedToolCall) (api.ResolutionEvent, bool) {
 		Label      string          `json:"label"`
 		Name       string          `json:"name"`
 		Quantity   int             `json:"quantity"`
+		// Curse and Body tell a curse that ended, and a body that was destroyed before it
+		// rose, from a spell that ended.
+		Curse bool   `json:"curse"`
+		Body  string `json:"body"`
 		// Results are what a ward did to each creature, or what became of a wall.
 		Results []string `json:"results"`
 		Sells   []struct {
@@ -499,6 +510,11 @@ func storyRewardEvent(call engine.AppliedToolCall) (api.ResolutionEvent, bool) {
 		}
 	case domain.EndMagicTool:
 		event.Label, event.Outcome, event.Details["reason"] = "Spell ended", result.Name, result.Reason
+		if result.Curse {
+			event.Label = "Curse ended"
+		} else if result.Body != "" {
+			event.Label, event.Outcome = "Body destroyed", result.Body
+		}
 	case domain.SpringWardTool:
 		event.Label, event.Outcome, event.Details["reason"], event.Details["results"] = "Spell took effect", result.Name, result.Reason, result.Results
 	case domain.HarmWallTool:

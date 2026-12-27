@@ -318,6 +318,8 @@ export interface CharacterSheetProjection {
   enlarged_by?: string;
   // What the worn armor and Shield cost their wearer, one line each.
   armor_penalties?: string[];
+  // The curses on the character and what each does.
+  curses?: { name: string; effect: string; source_id: string }[];
   // What a return from the dead still costs on D20 Tests, and what raising the long dead
   // costs the caster.
   raise_dead_penalty?: number;

@@ -455,7 +455,7 @@ A story turn can have these resolution events:
 | `ask_payment` | the price, such as `5 SP` | `reason` (what it is for) |
 | `offer_goods` | the names of up to six things for sale | `buys` (how many things they buy from the character) |
 | `give_item`, `take_item` | the item's name, and `× 3` when there are several | `reason` |
-| `end_magic` | the name of the character's spell that ended | `reason` |
+| `end_magic` | the name of the character's spell, or of the curse on the character, that ended, or whose body was destroyed before it rose as a Wight's Zombie (`label` says which) | `reason` |
 | `spring_ward` | the name of the character's spell that took effect, such as a ward that went off | `reason`, `results` (a sentence for each creature: its save, damage and conditions) |
 | `harm_wall` | the name of the character's wall that changed | `reason`, `results` (what a section has left, or a sentence for each creature that got to its other side) |
 

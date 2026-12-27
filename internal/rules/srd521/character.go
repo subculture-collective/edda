@@ -194,6 +194,12 @@ type CharacterSheet struct {
 	// TemporaryHP is the character's pool of Temporary Hit Points
 	// (buff_state.go). It is not part of HP.
 	TemporaryHP int `json:"temporary_hp,omitempty"`
+	// Curses are the curses on the character; rotting says that one of them keeps it
+	// from regaining Hit Points (rotting_fist.go).
+	Curses  []SheetCurse `json:"curses,omitempty"`
+	rotting bool
+	// restored is what a Long Rest would put back (rest_restores.go).
+	restored RestRestoration
 	// Exhaustion is the character's Exhaustion level (exhaustion.go). Each
 	// level takes 2 from its D20 Tests and 5 feet from its Speed.
 	Exhaustion int `json:"exhaustion,omitempty"`
@@ -393,6 +399,14 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	if err != nil {
 		return nil, err
 	}
+	curses, err := DecodeCurses(stats)
+	if err != nil {
+		return nil, err
+	}
+	restored, err := LongRestRestores(stats)
+	if err != nil {
+		return nil, err
+	}
 	studied, err := DecodeStudied(stats)
 	if err != nil {
 		return nil, err
@@ -472,6 +486,7 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 		sheet.HP = derived(term("Current hit points", hp, "character/hit-points"))
 	}
 	applyAbilityReductions(sheet, weakened)
+	sheet.Curses, sheet.rotting, sheet.restored = sheetCurses(curses), Rotting(curses), restored
 	if err := applyWishStress(sheet, stats); err != nil {
 		return nil, err
 	}

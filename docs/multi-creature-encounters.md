@@ -95,7 +95,8 @@ player's attacks and gives no XP. Without a foe there is no fight to join.
   Bardic Inspiration those within 60.
 - **Rests** (`internal/engine/rest_company.go`). When a character completes a Long
   Rest, the living creatures at its location whose stat block Edda knows regain all Hit
-  Points, and a lowered Hit Point maximum returns to normal. The stat block comes from the
+  Points, and a lowered Hit Point maximum returns to normal. A creature under a Mummy's
+  [curse](curses.md#what-rotting-fists-curse-does-1709) gets neither. The stat block comes from the
   ruling that put the creature in a fight, from who is
   [with the character](gm-rulings.md#what-a-spell-asks-about-the-scene) or from the spell
   that summoned it. The note names only creatures the character has met. A Short Rest does

@@ -58,6 +58,8 @@ type Curse struct {
 	ID        string `json:"id"`
 	Source    string `json:"source"`
 	StartedAt int    `json:"started_at"`
+	// Days is how many 24-hour periods a Rotting Fist's curse has taken its toll for.
+	Days int `json:"days,omitempty"`
 }
 
 // Name is what the curse's source calls it.
@@ -65,7 +67,7 @@ func (c Curse) Name() string { return curseNames[c.Source] }
 
 // Validate requires an identity, a source that places curses and a start.
 func (c Curse) Validate() error {
-	if c.ID == "" || curseNames[c.Source] == "" || c.StartedAt < 0 {
+	if c.ID == "" || curseNames[c.Source] == "" || c.StartedAt < 0 || c.Days < 0 || c.Days > 0 && !c.rots() {
 		return fmt.Errorf("a curse needs an ID, a source that places curses and a start")
 	}
 	return nil

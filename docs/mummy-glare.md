@@ -44,14 +44,13 @@ Necrotic damage. Both damage types are one hit.
   don't help it. Death Ward does: the character has 1 Hit Point, and the curse.
   The death's recorded cause is `dust`. Revivify, Raise Dead and Speak with Dead
   refuse it, because no body is left.
-- **Foes.** A raised Mummy's Fist turns a foe it kills to dust. One that lives can't regain
-  Hit Points until the fight ends; its curse isn't saved.
+- **Foes.** A raised Mummy's Fist turns a foe it kills to dust, and curses one that lives.
 - A Fist that hits a character already at 0 Hit Points did not reduce it to 0. It
   causes failed Death Saving Throws as usual.
 
-**Not played yet:** what the curse does while it lasts (#1709). A cursed character
-can still regain Hit Points, a Long Rest still restores its Hit Point maximum, and
-the maximum does not drop by 3d6 every 24 hours. The previews say so.
+While the curse lasts, its holder regains no Hit Points, and its Hit Point maximum drops
+by 3d6 every 24 hours, which no rest restores
+([details](curses.md#what-rotting-fists-curse-does-1709)).
 
 ## Dreadful Glare
 

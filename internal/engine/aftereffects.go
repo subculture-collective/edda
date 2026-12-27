@@ -139,20 +139,40 @@ func bringAfterEffect(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, encoun
 // stillHurt is what healing does to a creature that can't regain Hit Points.
 const stillHurt = "can't regain Hit Points until the end of the caster's next turn"
 
-// cannotHeal reports a creature that can't regain Hit Points now: because of what the
-// encounter keeps on it, or outside a fight because of a Chill Touch.
-func cannotHeal(ctx context.Context, tx pgx.Tx, campaign, id uuid.UUID, encounter *combat.Encounter) (bool, error) {
+// unhealed reports an outcome that healing had no effect on.
+func unhealed(outcome string) bool {
+	return outcome == onlyRepaired || outcome == stillHurt || outcome == srd521.RottingFistUnhealed
+}
+
+// cannotHeal says why a creature or character can't regain Hit Points now, or "": the
+// curse of a Rotting Fist, what the encounter keeps on it, or outside a fight a Chill
+// Touch.
+func cannotHeal(ctx context.Context, tx pgx.Tx, campaign, id uuid.UUID, encounter *combat.Encounter) (string, error) {
+	var cursed bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM player_characters WHERE id=$1 AND campaign_id=$2 AND stats @> $3::jsonb)
+		OR EXISTS(SELECT 1 FROM npcs WHERE id=$1 AND campaign_id=$2 AND properties @> $3::jsonb)`, id, campaign, srd521.RottingFistHolders).Scan(&cursed); err != nil {
+		return "", err
+	}
+	if cursed {
+		return srd521.RottingFistUnhealed, nil
+	}
 	if activeEncounter(encounter) {
-		return encounter.HealingBlocked(id), nil
+		if encounter.HealingBlocked(id) {
+			return stillHurt, nil
+		}
+		return "", nil
 	}
 	now, err := damageClock(ctx, tx, campaign, encounter)
 	if err != nil {
-		return false, err
+		return "", err
 	}
 	casters, err := game.ReadHeldMagic(ctx, tx, campaign)
-	return slices.ContainsFunc(casters, func(h game.HeldMagic) bool {
+	if slices.ContainsFunc(casters, func(h game.HeldMagic) bool {
 		return slices.ContainsFunc(h.Magic, func(m game.StoryMagic) bool {
 			return m.Spell == srd521.ChillTouchSpell && m.Live(h.Concentration, now) && slices.ContainsFunc(m.Held, func(one game.HeldOne) bool { return one.ID == id })
 		})
-	}), err
+	}) {
+		return stillHurt, err
+	}
+	return "", err
 }

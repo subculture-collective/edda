@@ -314,10 +314,8 @@ func channelSpark(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 			return "", ErrActionRefresh
 		}
 		result.Healing = total
-		result.Outcome = fmt.Sprintf("regains %d Hit Points", total)
-		if encounter.HealingBlocked(id) {
-			result.Outcome = "can't regain Hit Points right now"
-		} else if hp := min(a.MaxHP, a.HP+total); hp != a.HP {
+		result.Outcome = regainsNow(encounter, id, total)
+		if hp := min(a.MaxHP, a.HP+total); !encounter.HealingBlocked(id) && hp != a.HP {
 			tag, err := tx.Exec(ctx, `UPDATE npcs SET hp=$1,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 AND alive`, hp, id, db.ToPgUUID(campaignID))
 			if err == nil && tag.RowsAffected() != 1 {
 				err = ErrActionRefresh
@@ -353,6 +351,14 @@ func channelSpark(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 	return fmt.Sprintf("Divine Spark with a Magic action: %dd8 %+d, %s %s.", len(rolls), sheet.Abilities["wisdom"].Modifier.Value, a.Name, result.Outcome), nil
 }
 
+// regainsNow words what healing does to a creature in the encounter.
+func regainsNow(encounter *combat.Encounter, id uuid.UUID, amount int) string {
+	if encounter.HealingBlocked(id) {
+		return "can't regain Hit Points right now"
+	}
+	return fmt.Sprintf("regains %d Hit Points", amount)
+}
+
 // channelPreserve shares the Preserve Life pool among the Bloodied creatures
 // the entry names. It returns the Cleric's Hit Points after its own share.
 func channelPreserve(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, encounter *combat.Encounter, ids []uuid.UUID, entry string, r *srd521.ChannelReceipt) (string, int, error) {
@@ -382,7 +388,7 @@ func channelPreserve(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc do
 				healed = 0
 			}
 			pcHP += healed
-			result.Outcome = fmt.Sprintf("regains %d Hit Points", share.Amount)
+			result.Outcome = regainsNow(encounter, id, share.Amount)
 		} else {
 			a := encounterActor(encounter, id)
 			if a == nil || !a.Ally || a.HP <= 0 {
@@ -396,7 +402,7 @@ func channelPreserve(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc do
 			if encounter.HealingBlocked(id) {
 				healed = 0
 			}
-			result.Outcome = fmt.Sprintf("regains %d Hit Points", share.Amount)
+			result.Outcome = regainsNow(encounter, id, share.Amount)
 			if healed > 0 {
 				tag, err := tx.Exec(ctx, `UPDATE npcs SET hp=$1,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 AND alive`, a.HP+healed, id, db.ToPgUUID(campaignID))
 				if err == nil && tag.RowsAffected() != 1 {

@@ -20,7 +20,7 @@ import (
 // maximum there too. The creature's maximum is its ruled maximum less its
 // earlier reductions, or the encounter's own figure. The note words what
 // happened without any Hit Point figure.
-func reduceCreatureHitPointMaximum(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, t game.CohortTarget, encounter *combat.Encounter, castID string, amount int) (string, error) {
+func reduceCreatureHitPointMaximum(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, t game.CohortTarget, encounter *combat.Encounter, reduction srd521.HPMaxReduction) (string, error) {
 	var hp int
 	var properties []byte
 	if err := tx.QueryRow(ctx, `SELECT COALESCE(hp,0),properties FROM npcs WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, t.ID, campaignID).Scan(&hp, &properties); err != nil {
@@ -35,11 +35,10 @@ func reduceCreatureHitPointMaximum(ctx context.Context, tx pgx.Tx, campaignID uu
 		maxHP = actor.MaxHP
 	}
 	// A creature's maximum can't fall below 1.
-	amount = min(amount, maxHP-1)
-	if amount < 1 {
+	reduction.Amount = min(reduction.Amount, maxHP-1)
+	if reduction.Amount < 1 {
 		return "; its Hit Point maximum is already as low as it goes", nil
 	}
-	reduction := srd521.HPMaxReduction{ID: castID, Source: srd521.HarmSource, Amount: amount}
 	receipt, err := srd521.ResolveHPMaxReduction(hp, maxHP, 0, stored, reduction, "")
 	if err != nil {
 		return "", err
@@ -55,5 +54,5 @@ func reduceCreatureHitPointMaximum(ctx context.Context, tx pgx.Tx, campaignID uu
 		actor.MaxHP = receipt.MaxHPAfter
 		encounter.SetHP(t.ID, receipt.HPAfter)
 	}
-	return fmt.Sprintf("; its Hit Point maximum is reduced by %d, the Necrotic damage it took, until it finishes a Long Rest", amount), nil
+	return fmt.Sprintf("; its Hit Point maximum is reduced by %d, the Necrotic damage it took, until it finishes a Long Rest", reduction.Amount), nil
 }

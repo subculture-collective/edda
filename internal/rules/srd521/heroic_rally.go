@@ -41,7 +41,7 @@ func ResolveHeroicRally(sheet *CharacterSheet, turn TurnIdentity) *HeroicRallyRe
 		return nil
 	}
 	con := sheet.Abilities["constitution"].Modifier.Value
-	after := min(maxHP, hp+max(0, heroicRallyBase+con))
+	after := sheet.healed(max(0, heroicRallyBase+con))
 	if after <= hp {
 		return nil
 	}

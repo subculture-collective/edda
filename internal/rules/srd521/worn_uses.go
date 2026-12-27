@@ -39,6 +39,8 @@ func WornUseReason(sheet *CharacterSheet, stats []byte, item ItemRecord, now int
 		return "The " + item.Name + " is merged into your form."
 	case item.Charges == nil || *item.Charges < 1:
 		return "The " + item.Name + " can't be used again until the next dawn."
+	case item.ID == PeriaptOfHealthID && sheet.NoHealing() != "":
+		return sheet.NoHealing()
 	case item.ID == PeriaptOfHealthID && sheet.HP.Value >= sheet.MaxHP.Value:
 		return "You have all your Hit Points."
 	case item.ID == PearlOfPowerID && PearlSlot(sheet) == 0:

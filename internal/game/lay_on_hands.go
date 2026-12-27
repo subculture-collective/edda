@@ -20,11 +20,11 @@ func LayOnHandsTargetOf(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet,
 	for _, actor := range encounter.Actors {
 		switch {
 		case actor.Player && actor.ID == pc.ID && (id == uuid.Nil || id == pc.ID):
-			return srd521.LayOnHandsTarget{ID: pc.ID.String(), Self: true, HP: sheet.HP.Value, MaxHP: sheet.MaxHP.Value, Conditions: actor.Conditions.Clone()}, true
+			return srd521.LayOnHandsTarget{ID: pc.ID.String(), Self: true, HP: sheet.HP.Value, MaxHP: sheet.MaxHP.Value, Conditions: actor.Conditions.Clone(), NoHealing: sheet.NoHealing()}, true
 		case actor.Ally && actor.ID == id && actor.HP > 0:
 			target := srd521.LayOnHandsTarget{ID: id.String(), HP: actor.HP, MaxHP: actor.MaxHP, Conditions: actor.Conditions.Clone()}
 			if encounter.HealingBlocked(id) {
-				target.MaxHP = target.HP
+				target.NoHealing = "That creature can't regain Hit Points now."
 			}
 			if d := encounter.DistanceTo(id); d >= 0 {
 				target.DistanceFeet = &d

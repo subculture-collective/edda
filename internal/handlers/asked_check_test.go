@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"testing"
 
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
@@ -48,5 +49,20 @@ func TestAskedCheckToAPI(t *testing.T) {
 	asked.Note = "you are Unconscious"
 	if got := askedCheckToAPI(&asked); got.Status != api.AskedCheckFailure || got.Total != nil {
 		t.Errorf("failed without a roll: %+v", got)
+	}
+}
+
+// What the storyteller ends is a spell, a curse on the character or a body that would
+// have risen, and the history says which.
+func TestEndedMagicEvents(t *testing.T) {
+	for result, want := range map[string][2]string{
+		`{"name":"Unseen Servant","reason":"The story broke it"}`:         {"Spell ended", "Unseen Servant"},
+		`{"name":"Rotting Fist","curse":true,"reason":"The abbess"}`:      {"Curse ended", "Rotting Fist"},
+		`{"name":"Life Drain","body":"Wat","reason":"The pyre takes it"}`: {"Body destroyed", "Wat"},
+	} {
+		events := engineResolutionEventsToAPI([]engine.AppliedToolCall{{Tool: domain.EndMagicTool, Result: json.RawMessage(result)}})
+		if len(events) != 1 || events[0].Label != want[0] || events[0].Outcome != want[1] || events[0].Details["reason"] == "" {
+			t.Errorf("%s: %+v", result, events)
+		}
 	}
 }

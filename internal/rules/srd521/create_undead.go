@@ -105,9 +105,9 @@ func NewCreateUndeadSummon(r AnimateRemains, kind, caster, cast string, now int)
 
 // Roster is the foe roster's stat block of a creature that Create Undead made, or True
 // Polymorph of an object, and of a servant (service_spells.go). It is nil for any other
-// summon.
+// summon, a Wight's Zombie included.
 func (s Summon) Roster() *FoeStatBlock {
-	if s.Source != CreateUndeadSpell && !s.Transformed() && !s.Serves() {
+	if s.Wight != "" || s.Source != CreateUndeadSpell && !s.Transformed() && !s.Serves() {
 		return nil
 	}
 	p := &FoeStatBlock{Slug: s.Kind, Version: s.Version, Copy: s.MaxHP}

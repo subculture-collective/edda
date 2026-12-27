@@ -111,7 +111,9 @@ it('shows what a return from the dead still costs, and what it cost the caster',
  const sheet = structuredClone(fixture.sheet) as CharacterSheetProjection;
  const { rerender } = render(<RulesSheet sheet={sheet} />);
  expect(screen.queryByText(/Back from the dead/)).not.toBeInTheDocument();
- rerender(<RulesSheet sheet={{ ...sheet, raise_dead_penalty: 3, strain: 'Raising the long dead strained you.' }} />);
+ expect(screen.queryByText(/^Curse/)).toBeNull();
+ rerender(<RulesSheet sheet={{ ...sheet, raise_dead_penalty: 3, strain: 'Raising the long dead strained you.', curses: [{ name: 'Rotting Fist', effect: 'you can’t regain Hit Points.', source_id: 'mummy' }] }} />);
+ expect(screen.getByText('Curse (Rotting Fist): you can’t regain Hit Points.')).toBeVisible();
  expect(screen.getByText('Back from the dead: −3 to D20 Tests. Each finished Long Rest takes 1 off.')).toBeVisible();
  expect(screen.getByText('Raising the long dead strained you.')).toBeVisible();
 });

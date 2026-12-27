@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -327,7 +328,14 @@ func fallbackNarrativeForAppliedTools(applied []AppliedToolCall) string {
 		}
 		return "You part with something."
 	case domain.EndMagicTool:
-		if name := stringFieldFromJSON(last.Result, "name"); name != "" {
+		name := stringFieldFromJSON(last.Result, "name")
+		if name != "" && bytes.Contains(last.Result, []byte(`"curse":true`)) {
+			return fmt.Sprintf("A curse on you ends: %s.", name)
+		}
+		if body := stringFieldFromJSON(last.Result, "body"); body != "" {
+			return fmt.Sprintf("Nothing is left of the body of %s, which can't rise any more.", body)
+		}
+		if name != "" {
 			return fmt.Sprintf("Your spell ends: %s.", name)
 		}
 		return "Your spell ends."

@@ -255,6 +255,9 @@ func TestIntegrationCreateUndeadMummiesObeyInAFight(t *testing.T) {
 	if !e.HealingBlocked(s.names["Foe"]) || s.hp(s.names["Foe"]) != 22-14 {
 		t.Fatalf("the curse: %+v", e.TurnEffects)
 	}
+	if curses := s.word(`SELECT jsonb_path_query_array(properties,'$.srd521_curses[*].source')::text FROM npcs WHERE id=$1`, s.names["Foe"]); curses != `["`+srd521.RottingFistSource+`"]` {
+		t.Fatalf("the saved curse: %s", curses)
+	}
 	has(t, s.ends(15, 1, 1, 1, 1, 15, 1, 1, 1, 1), "Foe dies and turns to dust")
 	if e = s.encounter(); e.Status == "active" {
 		t.Fatalf("the fight goes on: %+v", e.Actors)

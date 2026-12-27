@@ -87,15 +87,20 @@ func TestMummyApproachesAndUsesItsFists(t *testing.T) {
 	}
 }
 
-// A Mummy's curse on a creature other than a character stops its healing until
-// something ends it, and a second Rotting Fist adds nothing.
+// A Mummy's curse keeps whoever has it from regaining Hit Points until it ends.
 func TestCurseRottingStopsHealing(t *testing.T) {
 	e, player, foe := meleeEncounter(t, 30)
-	mummy := uuid.New()
-	if !e.CurseRotting(foe, mummy) || e.CurseRotting(foe, mummy) {
-		t.Fatal("one curse")
-	}
+	e.Rot(foe, true)
 	if !e.HealingBlocked(foe) || e.HealingBlocked(player) {
-		t.Fatal("healing")
+		t.Fatal("the curse blocks healing for its holder alone")
+	}
+	e.Rot(foe, false)
+	if e.HealingBlocked(foe) || e.Rots(foe) {
+		t.Fatal("the curse is over")
+	}
+	var none *Encounter
+	none.Rot(foe, true)
+	if none.Rots(foe) || e.Rots(uuid.New()) {
+		t.Fatal("nobody is cursed without an encounter or outside it")
 	}
 }

@@ -71,7 +71,7 @@ func RestActionSurge(b *Build, sheet *CharacterSheet, kind, entry string, now in
 		b.SecondWind = 2
 		b.HitDice = 2
 		r.HitDiceAfter = 2
-		r.HPAfter = sheet.MaxHP.Value
+		r.HPAfter = sheet.healed(sheet.MaxHP.Value)
 	}
 	return r, nil
 }

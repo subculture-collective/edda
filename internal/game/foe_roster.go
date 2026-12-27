@@ -18,7 +18,7 @@ import (
 const (
 	mummyGlarePreview = "Dreadful Glare: a visible creature within 60 feet that isn’t immune makes a DC 11 Wisdom save. On failure it is Frightened until the end of the Mummy’s next turn. On success it is immune to that Mummy’s glare for 24 hours."
 	// The curse is recorded in play; what it does while it lasts is not.
-	rottingFistPreview = "Edda records Rotting Fist’s curse, which Remove Curse and Greater Restoration end. It does not yet stop healing or lower the Hit Point maximum."
+	rottingFistPreview = "While Rotting Fist’s curse lasts, its target regains no Hit Points, and its Hit Point maximum falls by 3d6 every 24 hours, which no rest restores. Remove Curse and Greater Restoration end it."
 )
 
 // foeStartOptions describes a roster foe joining an encounter: its record's
@@ -78,7 +78,7 @@ func foeTraitOptions(slug string) []string {
 		return []string{"Spellcasting (Hold Person, 1/Day): it casts Hold Person on you as its Action at the start of its turn if you see it within 60 feet and are not Paralyzed; you make a Wisdom saving throw against DC 12. You may answer the casting with Counterspell."}
 	case srd521.FoeWight:
 		return []string{
-			"Multiattack: two Necrotic Sword or two Necrotic Bow attacks. Within 5 feet it replaces one Sword attack with Life Drain: on a failed DC 13 Constitution saving throw you take Necrotic damage and your Hit Point maximum decreases by the damage taken.",
+			"Multiattack: two Necrotic Sword or two Necrotic Bow attacks. Within 5 feet it replaces one Sword attack with Life Drain: on a failed DC 13 Constitution saving throw you take Necrotic damage and your Hit Point maximum decreases by the damage taken. A Humanoid that Life Drain kills rises 24 hours later as a Zombie under the Wight's control, unless it is brought back to life or its body is destroyed.",
 			"Sunlight Sensitivity: in sunlight it has Disadvantage on attack rolls and ability checks, its Initiative included. It has Necrotic Resistance and Poison Immunity.",
 		}
 	case srd521.FoeMummy:
