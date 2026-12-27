@@ -715,23 +715,11 @@ it('offers Improve Fate, not a Reaction, for a hit waiting for Boon of Fate', as
   await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
   expect(vi.mocked(previewCharacterAction).mock.lastCall?.[1]).toMatchObject({ actor_id: 'hero', kind: 'combat-improve-fate', entry_id: 'penalty' });
 });
-it('offers a worn Ring of Evasion on the failed save it can answer', () => {
-  const save = (ring?: string) => ({ ...sheet, failed_save: { ability: 'dexterity', total: 9, dc: 15, ring } }) as unknown as CharacterSheetProjection;
-  const { unmount } = render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="ring-save" actorId="hero" sheet={save('Ring of Evasion')} /></QueryClientProvider>);
-  expect(screen.getByRole('option', { name: 'Succeed with my Ring of Evasion (Reaction, 1 charge)' })).toHaveValue('failed-save-choice:ring-of-evasion');
-  unmount();
-  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="no-ring-save" actorId="hero" sheet={save()} /></QueryClientProvider>);
-  expect(screen.queryByRole('option', { name: /Ring of Evasion/ })).not.toBeInTheDocument();
-});
-it('offers Improve Fate on a failed save only while its use is left', () => {
-  const failed = { failed_save: { ability: 'constitution', total: 14, dc: 19 } };
-  const left = { ...sheet, ...failed, resources: [{ id: 'improve-fate', label: 'Improve Fate', current: 1, maximum: 1, source_id: 's' }] } as unknown as CharacterSheetProjection;
-  const { unmount } = render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="fate-save" actorId="hero" sheet={left} /></QueryClientProvider>);
-  expect(screen.getByRole('option', { name: 'Add 2d4 with Improve Fate' })).toHaveValue('failed-save-choice:boon-of-fate');
-  unmount();
-  const spent = { ...left, resources: [{ id: 'improve-fate', label: 'Improve Fate', current: 0, maximum: 1, source_id: 's' }] } as unknown as CharacterSheetProjection;
-  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="fate-spent" actorId="hero" sheet={spent} /></QueryClientProvider>);
-  expect(screen.queryByRole('option', { name: 'Add 2d4 with Improve Fate' })).not.toBeInTheDocument();
+it('offers exactly the answers the server gives to a failed save', () => {
+  const save = { ability: 'dexterity', total: 9, text: 'Your Dexterity saving throw against Mara failed: total 9.', choices: [{ kind: 'failed-save-choice', entry_id: 'ring-of-evasion', label: 'Succeed with your Ring of Evasion (Reaction, 1 charge)' }, { kind: 'failed-save-choice', entry_id: 'accept', label: 'Accept the failure' }] };
+  const { container } = render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="ring-save" actorId="hero" sheet={{ ...sheet, failed_save: save } as unknown as CharacterSheetProjection} /></QueryClientProvider>);
+  const group = container.querySelector('optgroup[label="Your Dexterity saving throw against Mara failed: total 9. Everything else waits"]');
+  expect(Array.from(group!.querySelectorAll('option'), option => [option.value, option.textContent])).toEqual([['failed-save-choice:ring-of-evasion', 'Succeed with your Ring of Evasion (Reaction, 1 charge)'], ['failed-save-choice:accept', 'Accept the failure']]);
 });
 it('does not offer Monk choices to a sheet without the features', () => {
   render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="plain" actorId="hero" sheet={sheet} /></QueryClientProvider>);
@@ -758,13 +746,15 @@ it("offers a Monk the Focus choices it has and names only their entries", async 
   render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="monk" actorId="hero" sheet={monk} /></QueryClientProvider>);
   const menu = screen.getByLabelText('Character action');
   const values = Array.from((menu as HTMLSelectElement).options, option => option.value);
-  expect(values).toEqual(expect.arrayContaining(['combat-unarmed-strike:martial-arts+flurry', 'combat-unarmed-strike:martial-arts+dex+flurry+stun', 'combat-unarmed-strike:damage+stun', 'combat-unarmed-strike:martial-arts+palm', 'combat-unarmed-strike:martial-arts+flurry+hand-push+hand-push+hand-push', 'combat-unarmed-strike:damage+flurry+hand-topple+hand-topple+hand-topple', 'save-damage-resolve:survivor']));
+  expect(values).toEqual(expect.arrayContaining(['combat-unarmed-strike:martial-arts+flurry', 'combat-unarmed-strike:martial-arts+dex+flurry+stun', 'combat-unarmed-strike:damage+stun', 'combat-unarmed-strike:martial-arts+palm', 'combat-unarmed-strike:martial-arts+flurry+hand-push+hand-push+hand-push', 'combat-unarmed-strike:damage+flurry+hand-topple+hand-topple+hand-topple']));
+  // Disciplined Survivor is offered after a failed save, not before the roll.
+  expect(values.filter(value => value.startsWith('save-damage-resolve'))).toEqual(['save-damage-resolve']);
   // A strike that is not an attack roll takes no Focus choice.
   expect(values.some(value => /grapple|shove/.test(value) && /flurry|stun|palm/.test(value))).toBe(false);
   for (const [value, intent] of [
     ['combat-unarmed-strike:martial-arts+flurry+stun', { kind: 'combat-unarmed-strike', entry_id: 'martial-arts+flurry+stun' }],
     ['combat-unarmed-strike:martial-arts+flurry+hand-addle+hand-addle+hand-addle', { kind: 'combat-unarmed-strike', entry_id: 'martial-arts+flurry+hand-addle+hand-addle+hand-addle' }],
-    ['save-damage-resolve:survivor', { kind: 'save-damage-resolve', entry_id: 's1:survivor' }],
+    ['save-damage-resolve', { kind: 'save-damage-resolve', entry_id: 's1' }],
   ] as const) {
     vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', ...intent } });
     await userEvent.selectOptions(menu, value);
@@ -784,12 +774,13 @@ it('offers a Fighter rests and Indomitable after a failed save', async () => {
     ...sheet, scope: 'fighter-17-features-isolated-fixture',
     capabilities: [{ id: 'action-surge', label: 'Action Surge', source_id: 's', playable: true }, { id: 'indomitable', label: 'Indomitable', source_id: 's', playable: true }],
     resources: [{ id: 'hit-dice', label: 'Hit Dice (d10)', current: 17, maximum: 17, source_id: 's' }, { id: 'indomitable', label: 'Indomitable', current: 1, maximum: 3, source_id: 's' }],
-    failed_save: { ability: 'dexterity', total: 10, dc: 15 },
+    failed_save: { ability: 'dexterity', total: 10, dc: 15, text: 'Your Dexterity saving throw failed: total 10 against DC 15.', choices: ['indomitable', 'accept'].map(entry_id => ({ kind: 'failed-save-choice', entry_id, label: entry_id })) },
   } as unknown as CharacterSheetProjection;
   render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="fighter" actorId="hero" sheet={fighter} /></QueryClientProvider>);
   const menu = screen.getByLabelText('Character action');
   const values = Array.from((menu as HTMLSelectElement).options).map(option => option.value);
-  expect(values).toEqual(expect.arrayContaining(['rest-short', 'rest-long', 'failed-save-choice:indomitable', 'failed-save-choice:bardic-inspiration', 'failed-save-choice:accept']));
+  expect(values).toEqual(expect.arrayContaining(['rest-short', 'rest-long', 'failed-save-choice:indomitable', 'failed-save-choice:accept']));
+  expect(values).not.toContain('failed-save-choice:bardic-inspiration');
   expect(values).not.toContain('save-damage-resolve:indomitable');
   // The older level two Fighter group is not repeated for the fixture.
   expect(values.filter(value => value === 'rest-short')).toHaveLength(1);
@@ -959,23 +950,6 @@ it('asks which creature Lay On Hands touches', async () => {
   expect(vi.mocked(confirmCharacterAction).mock.calls[0][1]).toMatchObject({ target_id: 'hound', intent: { kind: 'combat-lay-on-hands', entry_id: 'heal-5' } });
 });
 
-it('offers a Rogue Stroke of Luck', async () => {
-  const rogue = {
-    ...sheet, scope: 'rogue-20-features-isolated-fixture',
-    capabilities: ['sneak-attack', 'stroke-of-luck'].map(id => ({ id, label: id, source_id: 's', playable: true })),
-    resources: [{ id: 'hit-dice', label: 'Hit Dice (d8)', current: 20, maximum: 20, source_id: 's' }, { id: 'stroke-of-luck', label: 'Stroke of Luck', current: 1, maximum: 1, source_id: 's' }],
-    save_damage: { id: 's1', ability: 'wisdom', dc: 20, damage_type: 'psychic', dice_count: 2, die_sides: 6 },
-  } as unknown as CharacterSheetProjection;
-  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="rogue" actorId="hero" sheet={rogue} /></QueryClientProvider>);
-  const menu = screen.getByLabelText('Character action');
-  const values = Array.from((menu as HTMLSelectElement).options).map(option => option.value);
-  expect(values).toEqual(expect.arrayContaining(['save-damage-resolve:stroke-of-luck']));
-  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'save-damage-resolve', entry_id: 's1:stroke-of-luck' } });
-  await userEvent.selectOptions(menu, 'save-damage-resolve:stroke-of-luck');
-  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
-  expect(previewCharacterAction).toHaveBeenLastCalledWith('rogue', { actor_id: 'hero', kind: 'save-damage-resolve', entry_id: 's1:stroke-of-luck' });
-});
-
 // A caster with Animate Dead commands its creatures with a Bonus Action.
 it('offers the Animate Dead command only to a caster with the spell', async () => {
   const necromancer = { ...sheet, capabilities: [], spellcasting: { ability: 'intelligence', modifier: { value: 3, derivation: [] }, spells: [{ id: 'animate-dead', label: 'Animate Dead', known: true, prepared: true, components: ['verbal', 'somatic', 'material'], components_available: true, slot_levels: [3], source_id: 's' }] } } as unknown as CharacterSheetProjection;
@@ -1091,7 +1065,6 @@ it('hides the Rogue entries from a character without them', () => {
   render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="plain" actorId="hero" sheet={{ ...sheet, save_damage: { id: 's1', dc: 15 } } as unknown as CharacterSheetProjection} /></QueryClientProvider>);
   const values = Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options).map(option => option.value);
   expect(values).not.toContain('combat-steady-aim');
-  expect(values).not.toContain('save-damage-resolve:stroke-of-luck');
 });
 
 // A Light weapon offers the Light property's extra attack, and with Weapon

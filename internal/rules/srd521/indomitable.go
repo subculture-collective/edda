@@ -2,6 +2,8 @@ package srd521
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 )
 
@@ -11,8 +13,9 @@ import (
 // and three from 17, and a Long Rest recovers every use; a Short Rest recovers
 // none (RecoverClassResources).
 //
-// Edda adaptation: the reroll applies to the declared saving throw
-// (save_damage.go), the only saving throw whose outcome the player is told.
+// Edda adaptation: the reroll is offered when a saving throw of the acting
+// character fails: the declared one (failed_save.go), or any other that an
+// action rolls (save_window.go).
 // The player chooses it after a known failure, in the failed save window
 // (failed_save.go), before any damage. A save with a hidden DC, a save that
 // succeeds, and a save that fails without a roll (an automatic failure from a
@@ -38,17 +41,15 @@ func IndomitableUsesLeft(sheet *CharacterSheet) (current, maximum int) {
 	return resourceUses(sheet, FeatureIndomitable)
 }
 
-// IndomitableReason names why the Fighter cannot choose Indomitable for a saving
-// throw whose DC the player knows or not, or "".
-func IndomitableReason(sheet *CharacterSheet, dcKnown bool) string {
+// IndomitableReason names why the Fighter cannot choose Indomitable for a failed
+// saving throw, or "".
+func IndomitableReason(sheet *CharacterSheet) string {
 	current, _ := IndomitableUsesLeft(sheet)
 	switch {
 	case !HasFeature(sheet, FeatureIndomitable):
 		return "Indomitable requires a Fighter of level 9 or higher."
 	case current < 1:
 		return "No Indomitable use remains."
-	case !dcKnown:
-		return "Indomitable needs a saving throw whose result you can see: this DC is hidden."
 	}
 	return ""
 }
@@ -64,27 +65,32 @@ func rerollFailedSave(sheet *CharacterSheet, effect SaveDamage, conditions Condi
 		receipt *CheckReceipt
 		success bool
 	}
-	if reason := IndomitableReason(sheet, effect.DCKnown); reason != "" {
+	if reason := IndomitableReason(sheet); reason != "" {
 		return nil, none, fmt.Errorf("%s", reason)
 	}
 	_, level := hitDiceResource(sheet)
 	current, _ := IndomitableUsesLeft(sheet)
-	// A copy of the sheet whose save carries the bonus, so ResolveCheck's usual
-	// terms, Advantage and Bless apply to the new roll.
-	bonused := *sheet
-	bonused.Saves = map[string]Value{}
-	for name, value := range sheet.Saves {
-		bonused.Saves[name] = value
-	}
-	save := sheet.Saves[effect.Ability]
-	bonused.Saves[effect.Ability] = derived(append(append([]Term(nil), save.Derivation...), Term{Label: "Indomitable (Fighter level)", Value: level, SourceID: indomitableSource})...)
-	resolution, err := ResolveCheck(&bonused, Check{Kind: SavingThrow, Ability: effect.Ability, Bless: effect.Bless, Conditions: &conditions, LuckUsed: luckUsed}, Difficulty{Value: effect.DC, PlayerKnown: effect.DCKnown, OutcomeKnown: true}, dice)
+	resolution, err := ResolveCheck(withSaveBonus(sheet, effect.Ability, level), Check{Kind: SavingThrow, Ability: effect.Ability, Bless: effect.Bless, Conditions: &conditions, LuckUsed: luckUsed}, Difficulty{Value: effect.DC, PlayerKnown: effect.DCKnown, OutcomeKnown: true}, dice)
 	if err != nil {
 		return nil, none, err
 	}
 	receipt := resolution.PlayerReceipt()
 	none.receipt, none.success = &receipt, resolution.Success()
 	return &IndomitableReroll{Bonus: level, UsesBefore: current, UsesAfter: current - 1, SourceIDs: []string{indomitableSource}}, none, nil
+}
+
+// withSaveBonus is a copy of the sheet whose save carries Indomitable's bonus, so
+// ResolveCheck's usual terms, Advantage and Bless apply to the new roll. No bonus
+// leaves the sheet as it is.
+func withSaveBonus(sheet *CharacterSheet, ability string, bonus int) *CharacterSheet {
+	if bonus == 0 {
+		return sheet
+	}
+	bonused := *sheet
+	bonused.Saves = maps.Clone(sheet.Saves)
+	save := sheet.Saves[ability]
+	bonused.Saves[ability] = derived(append(slices.Clone(save.Derivation), Term{Label: "Indomitable (Fighter level)", Value: bonus, SourceID: indomitableSource})...)
+	return &bonused
 }
 
 // IndomitableNote describes the reroll for a narrative.

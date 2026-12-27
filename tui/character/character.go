@@ -211,12 +211,12 @@ var speciesCommands = map[string]string{
 
 // What the sheet says of class features that the terminal plays in the same way.
 const (
-	byFeature    = "use /feature"
-	onItsOwn     = "applies by itself"
-	byWeapon     = "an option of /weapon-attack"
-	byStrike     = "/weapon-attack or /unarmed with "
-	byUnarmed    = "/unarmed with "
-	webSavedRoll = "supported on a declared save in the web client only"
+	byFeature  = "use /feature"
+	onItsOwn   = "applies by itself"
+	byWeapon   = "an option of /weapon-attack"
+	byStrike   = "/weapon-attack or /unarmed with "
+	byUnarmed  = "/unarmed with "
+	failedRoll = "use /answer after "
 )
 
 // classSupport says how the terminal uses each class feature. A feature that is
@@ -264,7 +264,7 @@ var classSupport = map[string]string{
 	srd521.FeatureDangerSense:    "supported on /saving-throw; roll other Dexterity saves in the web client",
 	srd521.FeatureEvasion:        "supported on /saving-throw",
 	srd521.FeatureSlowFall:       "supported on /fall slow-fall",
-	srd521.FeatureIndomitable:    "use /saving-throw indomitable after a failed save",
+	srd521.FeatureIndomitable:    failedRoll + "a failed save",
 	srd521.FeatureDeflectAttacks: "use /fight deflect when hit",
 	srd521.FeatureUncannyDodge:   "use /fight uncanny-dodge when hit",
 	srd521.FeaturePactOfTheBlade: "use /pact-blade",
@@ -281,9 +281,9 @@ var classSupport = map[string]string{
 	srd521.FeatureStunningStrike:         byStrike + "stun",
 	srd521.FeatureQuiveringPalm:          byUnarmed + "palm; use /feature to end or detonate it",
 	srd521.FeatureFleetStep:              "use /feature for Step of the Wind right after another Bonus Action",
-	srd521.FeatureDisciplinedSurvivor:    webSavedRoll,
-	srd521.FeatureStrokeOfLuck:           "use /answer after a missed attack or a failed Hide or escape check; for a declared save use the web client",
-	srd521.FeaturePeerlessSkill:          "use /answer after a failed Hide or escape check",
+	srd521.FeatureDisciplinedSurvivor:    failedRoll + "a failed save",
+	srd521.FeatureStrokeOfLuck:           failedRoll + "a missed attack, a failed save, or a failed Hide or escape check",
+	srd521.FeaturePeerlessSkill:          failedRoll + "a failed Hide or escape check",
 }
 
 // rulesLines shows the server-derived values; it computes none of them.
@@ -542,7 +542,7 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 			case capability.Playable && capability.ID == srd521.TraitRelentlessEndurance:
 				support = "applies by itself wherever you take damage"
 			case capability.ID == "tactical-mind":
-				support = "use /answer after a failed Hide or escape check"
+				support = failedRoll + "a failed Hide or escape check"
 			case capability.Playable:
 				support = "supported"
 			}

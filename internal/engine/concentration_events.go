@@ -72,7 +72,7 @@ func applyConcentrationEvents(ctx context.Context, tx pgx.Tx, campaignID, actorI
 	}
 	events = slices.Clone(events)
 	for i := range events {
-		events[i].Bless = bless
+		events[i].Bless, events[i].Saver = bless, actorID.String()
 	}
 	var before *srd521.Concentration
 	if c := envelope.Build.Casting; c != nil {

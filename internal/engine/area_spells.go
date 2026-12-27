@@ -200,6 +200,10 @@ func saverForFacts(ctx context.Context, tx pgx.Tx, campaignID, caster, id uuid.U
 		return nil, ErrActionRefresh
 	}
 	s.Character, s.sheet, s.ability = true, sheet, ability
+	s.Save.Saver, s.Save.Ability = id.String(), ability
+	if source := encounterActor(encounter, caster); source != nil && caster != id {
+		s.Save.Against = source.Name
+	}
 	s.Save.Modifier, s.Save.AutoFail = save.Value+bonus, conditions.AutoFailsSave(ability)
 	if srd521.HasLuck(sheet) {
 		s.Save.Lucky = s.Name

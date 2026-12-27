@@ -58,7 +58,7 @@ func resolveSlipperyIce(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, e *c
 	}
 	conditions := a.SaveConditions()
 	advantage := e.Hasted(a.ID) || a.Dodging && !a.IsIncapacitated() && !a.Effects().SpeedZero && e.BaseSpeed() > 0
-	resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.SavingThrow, Ability: "dexterity", Conditions: &conditions, Bless: bless, Advantage: advantage}, srd521.Difficulty{Value: 10, PlayerKnown: true, OutcomeKnown: true}, dice)
+	resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.SavingThrow, Ability: "dexterity", Conditions: &conditions, Bless: bless, Advantage: advantage, Saver: a.ID.String(), SaveAgainst: "the slippery ice"}, srd521.Difficulty{Value: 10, PlayerKnown: true, OutcomeKnown: true}, dice)
 	if err != nil {
 		return slipperyIceReceipt{}, err
 	}

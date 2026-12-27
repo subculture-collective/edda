@@ -252,45 +252,54 @@ func TestIntegrationDisciplinedSurvivorRerollsAFailedSave(t *testing.T) {
 	// Level 14: Dexterity 16 (+3) and proficiency +5 make the save +8.
 	f := newMonkTable(t, 14, experienceFor(14))
 	const declaration = `{"id":"s1","ability":"dexterity","dc":15,"dc_known":true,"on_success":"half","damage_type":"fire","dice_count":2,"die_sides":6}`
-	survivor := game.ActionIntent{Kind: srd521.SaveDamageResolve, EntryID: "s1" + srd521.SurvivorEntry}
+	save := game.ActionIntent{Kind: srd521.SaveDamageResolve, EntryID: "s1"}
+	survivor := game.ActionIntent{Kind: srd521.FailedSaveChoice, EntryID: srd521.FailedSaveSurvivor}
 	f.declare(declaration)
-	f.refused(game.ActionIntent{Kind: srd521.SaveDamageResolve, EntryID: "other" + srd521.SurvivorEntry}, "No declared effect")
-	before := campaignSnapshot(t, f.campaign)
-	p := f.previewIntent(survivor)
-	options := strings.Join(p.Options, " ")
-	if !p.Available || !strings.Contains(options, "Disciplined Survivor: if this save fails") || !strings.Contains(options, "must use the new roll, even if it is worse") || campaignSnapshot(t, f.campaign) != before {
-		t.Fatalf("preview: %+v", p)
+	f.refused(survivor, "No failed saving throw")
+	p := f.previewIntent(save)
+	if !p.Available || !strings.Contains(strings.Join(p.Options, " "), "If this save fails, no damage applies until you choose Disciplined Survivor") {
+		t.Fatalf("save preview: %+v", p)
 	}
 	hp := f.hp()
+	// 2d6 rolls 6 and 5; the save d20 4 + 8 = 12 fails and waits.
+	if r := receiptAs[srd521.SaveDamageReceipt](t, f.roll(f.request(p, uuid.Nil), 6, 5, 4)); !slices.Equal(r.Waiting, []string{srd521.FailedSaveSurvivor, srd521.FailedSaveAccept}) || f.hp() != hp || f.monkField("focus_spent") != 0 {
+		t.Fatalf("waiting: %+v hp %d", r, f.hp())
+	}
+	before := campaignSnapshot(t, f.campaign)
+	p = f.previewIntent(survivor)
+	if !p.Available || !slices.Contains(p.Costs, game.ActionCost{ResourceID: srd521.FeatureMonksFocus, Amount: 1}) || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("preview: %+v", p)
+	}
+	// The reroll d20 3 + 8 = 11 is worse and still stands. Evasion halves 11
+	// damage to 5 on a failure.
 	request := f.request(p, uuid.Nil)
-	// 2d6 rolls 6 and 5; the save d20 4 + 8 = 12 fails; the reroll d20 3 + 8 = 11
-	// is worse and still stands. Evasion halves 11 damage to 5 on failure.
-	faces := []int{6, 5, 4, 3}
-	f.rollsBack(request, faces, actionStages[1:]...)
-	request, result := f.races(request, faces...)
+	f.rollsBack(request, []int{3}, actionStages...)
+	request, result := f.races(request, 3)
 	got := receiptAs[srd521.SaveDamageReceipt](t, result)
-	if got.Outcome != "failure" || got.Check.Total != 11 || got.Survivor == nil || got.Survivor.Original.Total != 12 || got.Survivor.FocusBefore != 14 || got.Survivor.FocusAfter != 13 || !got.Evasion || got.Rolled != 11 || got.Damage != 5 || f.hp() != hp-5 || f.monkField("focus_spent") != 1 || f.declared() {
+	if got.Outcome != "failure" || got.Check.Total != 11 || got.Survivor == nil || got.Survivor.Original.Total != 12 || got.Survivor.FocusBefore != 14 || got.Survivor.FocusAfter != 13 || !got.Evasion || got.Rolled != 11 || got.Damage != 5 || f.hp() != hp-5 || f.monkField("focus_spent") != 1 || f.failedSaveWaits() {
 		t.Fatalf("receipt: %+v %+v hp %d", got, got.Survivor, f.hp())
 	}
 	f.replays(request, result)
 
-	// A success spends nothing and rolls no second d20.
+	// A success spends nothing and leaves nothing to choose; so do a hidden DC,
+	// no Focus Point left, and a level 13 Monk.
 	f.declare(declaration)
-	kept := receiptAs[srd521.SaveDamageReceipt](t, f.roll(f.request(f.previewIntent(survivor), uuid.Nil), 6, 5, 15))
+	kept := receiptAs[srd521.SaveDamageReceipt](t, f.roll(f.request(f.previewIntent(save), uuid.Nil), 6, 5, 15))
 	if kept.Outcome != "success" || kept.Survivor != nil || !kept.Evasion || kept.Damage != 0 || f.hp() != hp-5 || f.monkField("focus_spent") != 1 {
 		t.Fatalf("success: %+v", kept)
 	}
-	// A save that fails without a roll, a hidden DC and no Focus Point spend nothing.
 	f.declare(`{"id":"s1","ability":"dexterity","dc":15,"dc_known":false,"on_success":"half","damage_type":"fire","dice_count":1,"die_sides":6}`)
-	f.refused(survivor, "hidden")
-	f.declare(declaration)
+	if r := receiptAs[srd521.SaveDamageReceipt](t, f.roll(f.request(f.previewIntent(save), uuid.Nil), 2, 4)); len(r.Waiting) != 0 || f.failedSaveWaits() {
+		t.Fatalf("hidden DC: %+v", r)
+	}
 	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,monk,focus_spent}','14') WHERE id=$1`, f.actor)
-	f.refused(survivor, "needs 1 Focus Point")
-	// An ability check never qualifies, and a level 13 Monk has none.
-	f.refused(game.ActionIntent{Kind: srd521.AbilityCheck, Ability: "strength", EntryID: srd521.SurvivorEntry}, "")
 	young := newMonkTable(t, 13, experienceFor(13))
-	young.declare(declaration)
-	young.refused(game.ActionIntent{Kind: srd521.SaveDamageResolve, EntryID: "s1" + srd521.SurvivorEntry}, "level 14")
+	for _, g := range []*featureTable{f, young} {
+		g.declare(declaration)
+		if r := receiptAs[srd521.SaveDamageReceipt](t, g.roll(g.request(g.previewIntent(save), uuid.Nil), 1, 1, 4)); len(r.Waiting) != 0 || r.Outcome != "failure" || g.failedSaveWaits() {
+			t.Fatalf("nothing to choose: %+v", r)
+		}
+	}
 }
 
 func TestIntegrationSuperiorDefenseResistance(t *testing.T) {

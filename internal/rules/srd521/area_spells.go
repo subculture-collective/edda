@@ -456,6 +456,12 @@ type AreaSave struct {
 	Lucky string
 	// Held is the saving creature's Bardic Inspiration die, or nil.
 	Held *HeldDie `json:"-"`
+	// Saver is the ID of the character that rolls this save, "" for any other
+	// creature: a feature may answer its failure (save_window.go). Ability and
+	// Against are the save's ability and what the player reads that it is for.
+	Saver   string `json:"-"`
+	Ability string `json:"-"`
+	Against string `json:"-"`
 }
 
 // Resolve rolls the save.
@@ -478,6 +484,8 @@ type SaveRoll struct {
 	Luck *LuckReroll `json:"luck,omitempty"`
 	// Inspiration is the Bardic Inspiration die the creature added to its failed save.
 	Inspiration *InspirationRoll `json:"inspiration,omitempty"`
+	// Answered records what a feature did to the character's failed save.
+	Answered *AnsweredSave `json:"answered,omitempty"`
 }
 
 // Roll rolls the save and keeps its dice.
@@ -514,7 +522,32 @@ func (s AreaSave) Roll(dice Dice) (SaveRoll, error) {
 	}
 	r.Total += r.Inspiration.Bonus()
 	r.Success = r.Total >= s.DC
-	return r, nil
+	if r.Success || s.Saver == "" {
+		return r, nil
+	}
+	answered, err := answerFailedSave(FailedSaveFacts{Saver: s.Saver, Ability: s.Ability, Die: r.Die, Total: r.Total, Single: len(r.Dice) == 1, Against: s.Against}, dice, func(c saveChange) (int, bool, error) {
+		switch {
+		case c.Succeeds:
+			r.Success = true
+		case c.Natural == 0:
+			again := s
+			again.Saver, again.Modifier = "", s.Modifier+c.Bonus
+			if r.Luck != nil {
+				again.Lucky = ""
+			}
+			next, err := again.Roll(dice)
+			if err != nil {
+				return 0, false, err
+			}
+			r = next
+		default:
+			r.Total += c.Natural - r.Die + c.Bonus
+			r.Success = r.Total >= s.DC
+		}
+		return r.Total, r.Success, nil
+	})
+	r.Answered = answered
+	return r, err
 }
 
 // AttackSpell is one spell attack's damage: a cantrip rolls one die for each

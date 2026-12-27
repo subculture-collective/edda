@@ -121,11 +121,11 @@ func TestRottingFistStopsHealing(t *testing.T) {
 // A 20 on a Death Saving Throw restores 1 Hit Point, which the curse prevents: the roll
 // is a success. A Stable character stays at 0.
 func TestRottingFistDeathSaves(t *testing.T) {
-	r, err := resolveDeathSave(DeathSaves{Successes: 1}, 40, "", &faceDice{faces: []int{20}}, false, false, false, true, Wards{}, "", nil)
+	r, err := resolveDeathSave(DeathSaves{Successes: 1}, 40, "", "", &faceDice{faces: []int{20}}, false, false, false, true, Wards{}, "", nil)
 	if err != nil || r.HPAfter != 0 || r.Outcome != "success" || r.After.Successes != 2 || !strings.Contains(r.Reason, RottingFistNoHealing) || !slices.Contains(r.SourceIDs, RottingFistSource) {
 		t.Fatalf("%+v %v", r, err)
 	}
-	if r, err = resolveDeathSave(DeathSaves{Successes: 1}, 40, "", &faceDice{faces: []int{19}}, false, false, false, true, Wards{}, "", nil); err != nil || strings.Contains(r.Reason, RottingFistNoHealing) {
+	if r, err = resolveDeathSave(DeathSaves{Successes: 1}, 40, "", "", &faceDice{faces: []int{19}}, false, false, false, true, Wards{}, "", nil); err != nil || strings.Contains(r.Reason, RottingFistNoHealing) {
 		t.Fatalf("an ordinary success: %+v %v", r, err)
 	}
 }

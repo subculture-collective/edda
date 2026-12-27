@@ -41,7 +41,7 @@
         "one shared engine method serves HTTP, WebSocket and the trusted TUI"
       ],
       "code": [
-        "internal/engine/action_confirmation.go:Engine.ConfirmAction",
+        "internal/engine/action_confirmation.go:Engine.confirmAction",
         "internal/engine/action_confirmation.go:PreparedAction",
         "internal/handlers/action_confirmation.go:ActionHandlers.ConfirmAction",
         "internal/handlers/action_preview.go:CharacterHandlers.PreviewAction"

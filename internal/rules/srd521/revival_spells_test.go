@@ -102,7 +102,7 @@ func TestResurrectionStrain(t *testing.T) {
 	if got := sheet.Hindered("dexterity", "stealth"); len(got) != 3 || len(sheet.HinderedBy("dexterity", "stealth")) != 2 {
 		t.Errorf("sneaking in Chain Mail is hindered by %v", got)
 	}
-	save, err := ResolveChampionDeathSave(sheet, DeathSaves{}, 8, "", &faceDice{faces: []int{14, 3}})
+	save, err := ResolveChampionDeathSave(sheet, DeathSaves{}, 8, "", "", &faceDice{faces: []int{14, 3}})
 	if err != nil || save.Die != 3 || save.DeathSaveMode != "disadvantage" || save.Outcome != "failure" {
 		t.Errorf("death save: %+v %v", save, err)
 	}

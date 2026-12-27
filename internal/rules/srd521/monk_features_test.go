@@ -30,7 +30,7 @@ func TestFocusFeatureReasons(t *testing.T) {
 	}
 	_, one := mustMonk(t, 1, 14, MonkFixture{})
 	_, four := mustMonk(t, 4, 14, MonkFixture{})
-	if FlurryReason(one, 0) == "" || StunReason(four, 0) == "" || SuperiorDefenseReason(four) == "" || SurvivorReason(four, true) == "" {
+	if FlurryReason(one, 0) == "" || StunReason(four, 0) == "" || SuperiorDefenseReason(four) == "" || SurvivorReason(four) == "" {
 		t.Fatal("a feature before its level was offered")
 	}
 	// Superior Defense needs 3 Focus Points at level 18.
@@ -39,10 +39,11 @@ func TestFocusFeatureReasons(t *testing.T) {
 	if SuperiorDefenseReason(spent) == "" || SuperiorDefenseReason(ready) != "" {
 		t.Fatalf("Superior Defense: %q %q", SuperiorDefenseReason(spent), SuperiorDefenseReason(ready))
 	}
-	// A hidden DC refuses Disciplined Survivor.
-	_, fourteen := mustMonk(t, 14, 14, MonkFixture{})
-	if SurvivorReason(fourteen, false) == "" || SurvivorReason(fourteen, true) != "" {
-		t.Fatalf("Survivor: %q", SurvivorReason(fourteen, false))
+	// Disciplined Survivor needs a Focus Point.
+	_, fourteen := mustMonk(t, 14, 14, MonkFixture{FocusSpent: 13})
+	_, empty := mustMonk(t, 14, 14, MonkFixture{FocusSpent: 14})
+	if SurvivorReason(fourteen) != "" || SurvivorReason(empty) == "" {
+		t.Fatalf("Survivor: %q %q", SurvivorReason(fourteen), SurvivorReason(empty))
 	}
 	// Quivering Palm needs the Open Hand, level 17, 4 points and no live palm.
 	_, plain := mustMonk(t, 17, 14, MonkFixture{})

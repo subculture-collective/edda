@@ -54,6 +54,7 @@ func playerCharacterToResponse(pc statedb.PlayerCharacter) api.CharacterResponse
 	delete(stats, srd521.MisleadDraftKey)
 	delete(stats, srd521.MisleadSensesKey)
 	delete(stats, "srd521_save_damage")
+	delete(stats, srd521.HeldSaveKey)
 	delete(stats, game.OilSquareRulingKey)
 	delete(stats, game.CreatureBetweenKey)
 	delete(stats, game.TinderboxFireRulingKey)

@@ -98,17 +98,6 @@ func prepareContact(pc domain.PlayerCharacter, plan *CohortPlan, now int) (strin
 		plan.Contact.Question = &q
 		return "", nil
 	}
-	// Standing optional failed-save windows require their own complete resume
-	// path for this spell. Do not skip or spend those choices in this fixture.
-	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-	if err != nil {
-		return "Contact Other Plane has no caster here.", nil
-	}
-	held, err := srd521.DecodeHeldInspiration(pc.Stats)
-	heroic, heroicErr := srd521.DecodeHeroicInspiration(pc.Stats)
-	if err != nil || heroicErr != nil || heroic || len(srd521.FailedSaveOptions(sheet, held, now+contactCastSeconds(plan.Choice), nil)) > 0 {
-		return "Contact Other Plane is unavailable with unresolved optional failed-save features.", nil
-	}
 	return "", nil
 }
 func contactQuestionTarget(p *StoredAction, actor uuid.UUID) bool {

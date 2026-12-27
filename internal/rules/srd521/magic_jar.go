@@ -97,7 +97,7 @@ const (
 // Bardic Inspiration and Concentration go where the soul goes.
 var bodyKeys = []string{AidKey, FeastKey, HPMaxReductionsKey, AbilityReductionsKey, ItemHitPointsKey, DeathWardKey, TempHPKey, TempHPOfferKey,
 	"srd521_conditions", "srd521_death_saves", ExhaustionKey, RangerEffectsKey, PotionsKey, FreedomOfMovementKey, RegenerateKey, DisguiseMarkKey, SeemingMarkKey,
-	"srd521_magic_aura", FeatherFallKey, SizeKey, ResizedGearKey, RaiseDeadPenaltyKey, KnockOutKey, FailedSaveKey, OilCoatingKey, "srd521_suffocation",
+	"srd521_magic_aura", FeatherFallKey, SizeKey, ResizedGearKey, RaiseDeadPenaltyKey, KnockOutKey, FailedSaveKey, HeldSaveKey, OilCoatingKey, "srd521_suffocation",
 	nutritionKey, waterKey, "srd521_burning", "srd521_burning_hazard", "srd521_withered", "srd521_frozen_statue", "srd521_flame_exposure", "srd521_swim_hour", "srd521_swim_history"}
 
 // monster is the host's stat block.

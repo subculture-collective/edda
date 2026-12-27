@@ -48,24 +48,12 @@ func resolveDeclaredSaveDamage(ctx context.Context, tx pgx.Tx, campaignID, actor
 		effect.SpectralPack = cast != ""
 	}
 	effect.Burst = prepared.Burst != nil
-	effect.Survivor = strings.HasSuffix(entry, srd521.SurvivorEntry)
-	effect.StrokeOfLuck = strings.HasSuffix(entry, srd521.StrokeOfLuckEntry)
 	r, err := srd521.ResolveSaveDamage(sheet, effect, dice)
 	if err != nil {
 		return nil, err
 	}
 	if r.Check != nil && r.Check.Burst > 0 {
 		if err := spendBurst(ctx, tx, campaignID, prepared.Burst); err != nil {
-			return nil, err
-		}
-	}
-	if r.StrokeOfLuck != nil {
-		if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,luck_spent}','1'::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, actorID, campaignID); err != nil {
-			return nil, err
-		}
-	}
-	if r.Survivor != nil {
-		if err := newFocusLedger(ctx, tx, campaignID, actorID, sheet).spend(srd521.SurvivorFocus); err != nil {
 			return nil, err
 		}
 	}
@@ -78,33 +66,27 @@ func resolveDeclaredSaveDamage(ctx context.Context, tx pgx.Tx, campaignID, actor
 	if tag.RowsAffected() != 1 {
 		return nil, ErrActionRefresh
 	}
-	// A known failure with a feature that acts on it waits for the player. A
-	// standing choice already acted on the failure, so it opens no window.
-	if r.Survivor == nil && r.StrokeOfLuck == nil {
-		held, err := srd521.DecodeHeldInspiration(stats)
-		if err != nil {
-			return nil, ErrActionRefresh
-		}
-		now, err := game.ReadSpellClock(ctx, tx, campaignID)
+	// A known failure with a feature that acts on it waits for the player.
+	now, err := game.ReadSpellClock(ctx, tx, campaignID)
+	if err != nil {
+		return nil, err
+	}
+	facts, err := game.SaveFacts(ctx, tx, campaignID, actorID, stats, effect.Ability, now)
+	if err != nil {
+		return nil, ErrActionRefresh
+	}
+	facts.Single = r.Check != nil && len(r.Check.Dice) == 1
+	options := srd521.FailedSaveOptions(sheet, facts)
+	if w, ok := srd521.OpenFailedSave(r, actionID.String(), declared.ID, options); ok {
+		encoded, err := json.Marshal(w)
 		if err != nil {
 			return nil, err
 		}
-		ring, err := game.EvasionRing(ctx, tx, campaignID, actorID, stats, effect.Ability, now)
-		if err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{`+srd521.FailedSaveKey+`}',$3::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, actorID, campaignID, encoded); err != nil {
 			return nil, err
 		}
-		options := srd521.FailedSaveOptions(sheet, held, now, ring)
-		if w, ok := srd521.OpenFailedSave(r, actionID.String(), declared.ID, options); ok {
-			encoded, err := json.Marshal(w)
-			if err != nil {
-				return nil, err
-			}
-			if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{`+srd521.FailedSaveKey+`}',$3::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, actorID, campaignID, encoded); err != nil {
-				return nil, err
-			}
-			r.Waiting = options
-			return r, nil
-		}
+		r.Waiting = options
+		return r, nil
 	}
 	return r, applySaveDamage(ctx, tx, campaignID, actorID, declared.ID, r, dice)
 }
@@ -143,54 +125,23 @@ func resolveFailedSave(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.
 	if err != nil {
 		return nil, ErrActionRefresh
 	}
-	held, err := srd521.DecodeHeldInspiration(stats)
-	if err != nil {
-		return nil, ErrActionRefresh
-	}
 	bless, err := game.BlessCastID(ctx, tx, campaignID, actorID, prepared.Clock)
 	if err != nil {
 		return nil, err
 	}
-	ring, err := game.EvasionRing(ctx, tx, campaignID, actorID, stats, w.Receipt.Ability, prepared.Clock)
-	if err != nil {
-		return nil, err
-	}
-	r, err := srd521.ResolveFailedSave(sheet, *w, choice, conditions, bless, held, prepared.Clock, ring, dice)
+	facts, err := game.SaveFacts(ctx, tx, campaignID, actorID, stats, w.Receipt.Ability, prepared.Clock)
 	if err != nil {
 		return nil, ErrActionRefresh
 	}
-	if r.Ring != nil {
-		item, err := uuid.Parse(ring.ItemID)
-		if err != nil {
-			return nil, ErrActionRefresh
-		}
-		if err := setItemProperties(ctx, tx, campaignID, actorID, item, map[string]any{srd521.ItemChargesKey: r.Ring.After}); err != nil {
-			return nil, err
-		}
+	r, err := srd521.ResolveFailedSave(sheet, *w, choice, conditions, bless, facts, dice)
+	if err != nil {
+		return nil, ErrActionRefresh
 	}
-	if r.Indomitable != nil {
-		// The spent count is the maximum less what remains after this use.
-		_, maximum := srd521.IndomitableUsesLeft(sheet)
-		if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,indomitable_spent}',to_jsonb($3::int)),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, actorID, campaignID, maximum-r.Indomitable.UsesAfter); err != nil {
-			return nil, err
-		}
+	// The window closes, and what the choice spends is saved.
+	if err := guarded(ctx, tx, `UPDATE player_characters SET stats=stats-'`+srd521.FailedSaveKey+`',updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, actorID, campaignID); err != nil {
+		return nil, err
 	}
-	if r.OwnLuck != nil {
-		if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,own_luck_spent}',to_jsonb(COALESCE((stats#>>'{srd521,features,own_luck_spent}')::int,0)+1)),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, actorID, campaignID); err != nil {
-			return nil, err
-		}
-	}
-	if r.Fate != nil {
-		if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=`+spendFate+`,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, actorID, campaignID); err != nil {
-			return nil, err
-		}
-	}
-	// The window closes, and a rolled Bardic Inspiration die is expended.
-	clear := `stats-'` + srd521.FailedSaveKey + `'`
-	if r.Inspiration != nil {
-		clear = `(stats-'` + srd521.FailedSaveKey + `')-'` + srd521.HeldInspirationKey + `'`
-	}
-	if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=`+clear+`,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, actorID, campaignID); err != nil {
+	if err := spendSaveChoice(ctx, tx, campaignID, actorID, choice, facts.Ring, r.Ring); err != nil {
 		return nil, err
 	}
 	return r, applySaveDamage(ctx, tx, campaignID, actorID, w.DeclarationID, r, dice)

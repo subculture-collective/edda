@@ -92,7 +92,9 @@ func confirmSwimHour(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc doma
 		r.SourceIDs = append(r.SourceIDs, swim.Source)
 	}
 	if swim.Save != nil {
-		resolution, err := srd521.ResolveCheck(swim.Sheet, *swim.Save, srd521.Difficulty{Value: srd521.DeepWaterDC, PlayerKnown: true, OutcomeKnown: true}, dice)
+		check := *swim.Save
+		check.Saver, check.SaveAgainst = pc.ID.String(), "an hour of swimming in deep water"
+		resolution, err := srd521.ResolveCheck(swim.Sheet, check, srd521.Difficulty{Value: srd521.DeepWaterDC, PlayerKnown: true, OutcomeKnown: true}, dice)
 		if err != nil {
 			return nil, err
 		}

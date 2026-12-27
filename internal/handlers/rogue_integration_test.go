@@ -136,36 +136,42 @@ func TestIntegrationRogueStrokeOfLuck(t *testing.T) {
 	// Level 20: Wisdom +1 and Slippery Mind +6 make the save +7.
 	f := newResourceTable(t, "rogue", 20, 10)
 	const declaration = `{"id":"s1","ability":"wisdom","dc":20,"dc_known":true,"on_success":"half","damage_type":"psychic","dice_count":2,"die_sides":6}`
-	luck := game.ActionIntent{Kind: srd521.SaveDamageResolve, EntryID: "s1" + srd521.StrokeOfLuckEntry}
+	save := game.ActionIntent{Kind: srd521.SaveDamageResolve, EntryID: "s1"}
+	luck := game.ActionIntent{Kind: srd521.FailedSaveChoice, EntryID: srd521.FailedSaveLuck}
 	f.declare(declaration)
+	hp := f.hp()
+	// 2d6 rolls 6 and 4; the save d20 2 + 7 = 9 fails and waits.
+	if r := receiptAs[srd521.SaveDamageReceipt](t, f.roll(f.request(f.previewIntent(save), uuid.Nil), 6, 4, 2)); !slices.Equal(r.Waiting, []string{srd521.FailedSaveLuck, srd521.FailedSaveAccept}) || f.hp() != hp {
+		t.Fatalf("waiting: %+v", r)
+	}
 	before := campaignSnapshot(t, f.campaign)
 	p := f.previewIntent(luck)
-	if !p.Available || !strings.Contains(strings.Join(p.Options, " "), "Stroke of Luck: if this save fails") || campaignSnapshot(t, f.campaign) != before {
+	if !p.Available || !strings.Contains(strings.Join(p.Options, " "), "Stroke of Luck") || campaignSnapshot(t, f.campaign) != before {
 		t.Fatalf("preview: %+v", p)
 	}
-	hp := f.hp()
+	// It counts as 20 + 7 and rolls nothing.
 	request := f.request(p, uuid.Nil)
-	// 2d6 rolls 6 and 4; the save d20 2 + 7 = 9 fails and counts as 20 + 7.
-	faces := []int{6, 4, 2}
-	f.rollsBack(request, faces, actionStages[1:]...)
-	request, result := f.races(request, faces...)
+	f.rollsBack(request, nil, actionStages...)
+	request, result := f.races(request)
 	got := receiptAs[srd521.SaveDamageReceipt](t, result)
-	if got.Outcome != "success" || got.StrokeOfLuck == nil || got.StrokeOfLuck.Original.Total != 9 || got.Check.Total != 27 || got.Damage != 5 || f.hp() != hp-5 || f.ledger().LuckSpent != 1 || f.declared() {
+	if got.Outcome != "success" || got.StrokeOfLuck == nil || got.StrokeOfLuck.Original.Total != 9 || got.Check.Total != 27 || got.Damage != 5 || f.hp() != hp-5 || f.ledger().LuckSpent != 1 || f.failedSaveWaits() {
 		t.Fatalf("receipt: %+v hp %d ledger %+v", got, f.hp(), f.ledger())
 	}
 	f.replays(request, result)
-	// Spent until a Short or Long Rest.
+	// Spent until a Short or Long Rest: the next failure applies at once.
 	f.declare(declaration)
-	f.refused(luck, "Short or Long Rest")
+	if r := receiptAs[srd521.SaveDamageReceipt](t, f.roll(f.request(f.previewIntent(save), uuid.Nil), 1, 1, 2)); len(r.Waiting) != 0 || r.Outcome != "failure" {
+		t.Fatalf("spent: %+v", r)
+	}
 	if short := f.restOnce(game.ActionIntent{Kind: srd521.ShortRest}); len(short.Recovered) != 1 || f.ledger().LuckSpent != 0 {
 		t.Fatalf("short rest: %+v", short)
 	}
-	// A hidden DC, and a level 19 Rogue, refuse it.
-	f.declare(`{"id":"s1","ability":"wisdom","dc":20,"dc_known":false,"on_success":"half","damage_type":"psychic","dice_count":1,"die_sides":6}`)
-	f.refused(luck, "hidden")
+	// A level 19 Rogue has none.
 	young := newResourceTable(t, "rogue", 19, 10)
 	young.declare(declaration)
-	young.refused(luck, "level 20")
+	if r := receiptAs[srd521.SaveDamageReceipt](t, young.roll(young.request(young.previewIntent(save), uuid.Nil), 1, 1, 2)); len(r.Waiting) != 0 || r.Outcome != "failure" {
+		t.Fatalf("level 19: %+v", r)
+	}
 }
 
 // kit gives the Rogue a Poisoner's Kit on its person, unequipped.

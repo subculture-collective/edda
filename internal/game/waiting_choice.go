@@ -59,15 +59,27 @@ var rollAnswers = map[string]string{
 
 // ReadWaitingChoice reads the choice that waits for the character, or nil.
 func ReadWaitingChoice(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter) (*WaitingChoice, error) {
+	if h, _ := srd521.DecodeHeldSave(pc.Stats); h != nil {
+		return &WaitingChoice{Text: h.Failed() + " Nothing it belongs to has applied yet.", Answers: srd521.FailedSaveAnswers(h.Options, h.Ring)}, nil
+	}
 	encounter, err := ReadEncounter(ctx, database, campaign.ID)
 	if err != nil {
 		return nil, err
 	}
-	if encounter != nil && encounter.Status == "active" {
-		now, err := ReadSpellClock(ctx, database, campaign.ID)
+	now, err := ReadSpellClock(ctx, database, campaign.ID)
+	if err != nil {
+		return nil, err
+	}
+	if sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err == nil {
+		w, answers, err := failedSaveAnswers(ctx, database, campaign.ID, pc.ID, pc.Stats, sheet, now)
 		if err != nil {
 			return nil, err
 		}
+		if w != nil {
+			return &WaitingChoice{Text: fmt.Sprintf("Your %s saving throw failed: total %d against DC %d. No damage has applied yet.", w.Receipt.Ability, w.Receipt.Check.Total, *w.Receipt.DC), Answers: answers}, nil
+		}
+	}
+	if encounter != nil && encounter.Status == "active" {
 		if w := encounterChoice(encounter, pc, now); w != nil {
 			return w, nil
 		}

@@ -108,24 +108,24 @@ func TestRingOfEvasionOnAFailedSave(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	options := FailedSaveOptions(sheet, nil, 0, ring)
-	if !slices.Equal(options, []string{FailedSaveRing, FailedSaveAccept}) || FailedSaveOptions(sheet, nil, 0, &EvasionRing{}) != nil {
+	options := FailedSaveOptions(sheet, SaveFacts{Ring: ring})
+	if !slices.Equal(options, []string{FailedSaveRing, FailedSaveAccept}) || FailedSaveOptions(sheet, SaveFacts{Ring: &EvasionRing{}}) != nil {
 		t.Fatalf("options: %v", options)
 	}
 	w, ok := OpenFailedSave(r, "c1", "s1", options)
 	if !ok {
 		t.Fatal("no window")
 	}
-	got, err := ResolveFailedSave(sheet, *w, FailedSaveRing, Conditions{}, "", nil, 0, ring, &zeroFaces{})
+	got, err := ResolveFailedSave(sheet, *w, FailedSaveRing, Conditions{}, "", SaveFacts{Ring: ring}, &zeroFaces{})
 	if err != nil || got.Outcome != "success" || got.Check.Total != r.Check.Total || got.SaveDamage != 5 || got.Ring.Before != 1 || got.Ring.After != 0 {
 		t.Fatalf("%+v %v", got, err)
 	}
-	if _, err := ResolveFailedSave(sheet, *w, FailedSaveRing, Conditions{}, "", nil, 0, nil, &zeroFaces{}); err == nil {
+	if _, err := ResolveFailedSave(sheet, *w, FailedSaveRing, Conditions{}, "", SaveFacts{}, &zeroFaces{}); err == nil {
 		t.Error("answered without a ring")
 	}
 	wisdom := *w
 	wisdom.Receipt.Ability = "wisdom"
-	if _, err := ResolveFailedSave(sheet, wisdom, FailedSaveRing, Conditions{}, "", nil, 0, ring, &zeroFaces{}); err == nil {
+	if _, err := ResolveFailedSave(sheet, wisdom, FailedSaveRing, Conditions{}, "", SaveFacts{Ring: ring}, &zeroFaces{}); err == nil {
 		t.Error("answered a Wisdom save")
 	}
 	kept := RingSave{Item: "Ring of Evasion", Charge: ChargeSpend{Roll: 6, Conserved: true}, Before: 1, After: 1}

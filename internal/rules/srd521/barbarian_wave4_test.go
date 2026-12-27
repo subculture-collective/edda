@@ -11,26 +11,26 @@ func TestRelentlessRage(t *testing.T) {
 		t.Fatal("Relentless Rage starts at level 11")
 	}
 	// Constitution 16 (+3) and save proficiency +6: a 1 totals 10, a 5 totals 14.
-	r, err := ResolveRelentlessRage(sheet, 0, Conditions{}, &zeroFaces{1})
+	r, err := ResolveRelentlessRage(sheet, 0, Conditions{}, "", &zeroFaces{1})
 	if err != nil || r.DC != 10 || !r.Success || r.HPAfter != 36 || r.UsesAfter != 1 || r.Check.Total != 10 || r.Check.Ability != "constitution" || r.Check.Kind != SavingThrow {
 		t.Fatalf("first: %+v %v", r, err)
 	}
 	// Each later save adds 5 to the DC; a failure still counts.
-	r, err = ResolveRelentlessRage(sheet, 1, Conditions{}, &zeroFaces{5})
+	r, err = ResolveRelentlessRage(sheet, 1, Conditions{}, "", &zeroFaces{5})
 	if err != nil || r.DC != 15 || r.Success || r.HPAfter != 0 || r.UsesAfter != 2 {
 		t.Fatalf("second: %+v %v", r, err)
 	}
-	if r, _ := ResolveRelentlessRage(sheet, 2, Conditions{}, &zeroFaces{19}); r.DC != 20 || !r.Success {
+	if r, _ := ResolveRelentlessRage(sheet, 2, Conditions{}, "", &zeroFaces{19}); r.DC != 20 || !r.Success {
 		t.Fatalf("third: %+v", r)
 	}
-	if _, err := ResolveRelentlessRage(newFeatureBuild(t, "barbarian7").sheet(), 0, Conditions{}, &zeroFaces{19}); err == nil {
+	if _, err := ResolveRelentlessRage(newFeatureBuild(t, "barbarian7").sheet(), 0, Conditions{}, "", &zeroFaces{19}); err == nil {
 		t.Fatal("level 7 made the save")
 	}
-	if _, err := ResolveRelentlessRage(sheet, -1, Conditions{}, &zeroFaces{19}); err == nil {
+	if _, err := ResolveRelentlessRage(sheet, -1, Conditions{}, "", &zeroFaces{19}); err == nil {
 		t.Fatal("negative uses")
 	}
 	zero := &ZeroHPReceipt{RulesVersion: "srd-5.2.1", Event: ZeroHPDropped, HPBefore: 4, Damage: 9, MaxHP: 185, SourceIDs: []string{"x"}}
-	success, _ := ResolveRelentlessRage(sheet, 0, Conditions{}, &zeroFaces{9})
+	success, _ := ResolveRelentlessRage(sheet, 0, Conditions{}, "", &zeroFaces{9})
 	out := RelentlessDrop(zero, success)
 	if out.Event != ZeroHPRelentlessRage || out.HPAfter != 36 || out.Regained() || !slices.Contains(out.SourceIDs, relentlessRageSource) || len(zero.SourceIDs) != 1 {
 		t.Fatalf("drop: %+v", out)

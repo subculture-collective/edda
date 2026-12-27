@@ -104,7 +104,7 @@ func TestTUIFailedSaveChoice(t *testing.T) {
 			a = model.(App)
 		}
 	}
-	// Only the three choice words are accepted; nothing else reaches the engine.
+	// Only the answers' own words are accepted; nothing else reaches the engine.
 	for _, bad := range []string{"/saving-throw reroll", "/saving-throw indomitable 20", "/confirm-saving-throw indomitable"} {
 		send(bad)
 		if a.saveDamageRequest != nil || m.previews != 0 {
@@ -122,16 +122,12 @@ func TestTUIFailedSaveChoice(t *testing.T) {
 	if len(m.requests) != 1 || m.requests[0].Intent.EntryID != srd521.FailedSaveIndomitable || a.saveDamageRequest != nil {
 		t.Fatalf("confirm: %+v", m.requests)
 	}
-	// Boon of Fate's Improve Fate is one more choice word (#397).
-	send("/saving-throw boon-of-fate")
-	send("/confirm-saving-throw")
-	if len(m.requests) != 2 || m.requests[1].Intent.EntryID != srd521.FailedSaveFate {
-		t.Fatalf("improve fate: %+v", m.requests)
-	}
-	// So is a Ring of Evasion.
-	send("/saving-throw ring-of-evasion")
-	send("/confirm-saving-throw")
-	if len(m.requests) != 3 || m.requests[2].Intent.EntryID != srd521.FailedSaveRing {
-		t.Fatalf("ring of evasion: %+v", m.requests)
+	// Every other answer is a word too.
+	for i, choice := range []string{srd521.FailedSaveSurvivor, srd521.FailedSaveLuck, srd521.FailedSaveHeroic, srd521.FailedSaveInspiration, srd521.FailedSaveOwnLuck, srd521.FailedSaveFate, srd521.FailedSaveRing, srd521.FailedSaveAccept} {
+		send("/saving-throw " + choice)
+		send("/confirm-saving-throw")
+		if len(m.requests) != i+2 || m.requests[i+1].Intent.EntryID != choice {
+			t.Fatalf("%s: %+v", choice, m.requests)
+		}
 	}
 }

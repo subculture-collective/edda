@@ -387,9 +387,10 @@ func conditionReason(stats []byte, hp int, encounter *combat.Encounter, intent A
 		return "", err
 	}
 	switch intent.Kind {
-	case combat.EncounterEndTurn, combat.EncounterDecline, srd521.DeathSave, srd521.AllyAid, srd521.CounterspellDecline, srd521.HeroicWarrior:
+	case combat.EncounterEndTurn, combat.EncounterDecline, srd521.DeathSave, srd521.AllyAid, srd521.CounterspellDecline, srd521.HeroicWarrior, srd521.FailedSaveChoice:
 		// An ally's aid is the ally's action, not the player's. Declining
-		// always closes a pending cast, even one its caster cannot finish.
+		// always closes a pending cast, even one its caster cannot finish. What
+		// a character does about a failed saving throw is no action.
 		return "", nil
 	case srd521.SpellCast:
 		// Being thrown from stone is no action, whatever the caster's state.

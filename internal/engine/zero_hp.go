@@ -573,7 +573,7 @@ func relentlessRage(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUI
 			conditions = a.Conditions
 		}
 	}
-	r, err := srd521.ResolveRelentlessRage(sheet, envelope.Build.Features.RelentlessUses, conditions, dice)
+	r, err := srd521.ResolveRelentlessRage(sheet, envelope.Build.Features.RelentlessUses, conditions, actorID.String(), dice)
 	if err != nil {
 		return 0, nil, err
 	}
@@ -656,7 +656,7 @@ func rollDeathSave(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID
 		if sheet != nil {
 			sheet.BeaconOfHope, sheet.Wards = beacon != "", wards
 		}
-		if r, err = srd521.ResolveChampionDeathSave(sheet, saves, maxHP, bless, dice, bonus...); err != nil {
+		if r, err = srd521.ResolveChampionDeathSave(sheet, saves, maxHP, bless, actorID.String(), dice, bonus...); err != nil {
 			return nil, err
 		}
 	}

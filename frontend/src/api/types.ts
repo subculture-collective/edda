@@ -100,6 +100,8 @@ export interface SaveDamageReceipt {
   indomitable?: { original: CheckReceipt; bonus: number; uses_before: number; uses_after: number };
   /** A failed save the Monk rerolled with Focus; `check` is the new roll that stands. */
   survivor?: { original: CheckReceipt; focus_before: number; focus_after: number };
+  /** A failed save whose d20 Heroic Inspiration rerolled; `check` is the new total. */
+  heroic?: { original: CheckReceipt; new_d20: number };
   /** A failed save whose d20 the Rogue's Stroke of Luck turned into 20; `check` is the new total. */
   stroke_of_luck?: { original: CheckReceipt };
   /** A Bardic Inspiration die added to the failed save; `check` holds the new total. */
@@ -317,7 +319,8 @@ export interface CharacterSheetProjection {
   temporary_hp?: number;
   exhaustion?: number;
   temporary_hp_offer?: number;
-  failed_save?: { ability: string; total: number; dc: number; ring?: string };
+  /** A failed saving throw that waits for the player's answer: `text` says which, `choices` are the answers the server offers. */
+  failed_save?: { ability: string; total: number; dc?: number; text: string; choices: { kind: string; entry_id: string; label: string }[] };
   fly_speed?: number;
   climb_speed?: number;
   swim_speed?: number;

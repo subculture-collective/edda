@@ -135,7 +135,9 @@ func confirmTravel(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain
 			}
 			for _, pending := range advance.Saves {
 				b := pending.Boundary
-				resolution, err := srd521.ResolveCheck(pending.Sheet, pending.Check, srd521.Difficulty{Value: b.DC, PlayerKnown: true, OutcomeKnown: true}, dice)
+				check := pending.Check
+				check.Saver, check.SaveAgainst = m.ID.String(), "a long day of travel"
+				resolution, err := srd521.ResolveCheck(pending.Sheet, check, srd521.Difficulty{Value: b.DC, PlayerKnown: true, OutcomeKnown: true}, dice)
 				if err != nil {
 					return nil, err
 				}
