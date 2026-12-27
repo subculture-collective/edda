@@ -555,10 +555,29 @@ func TestIntegrationSpellLife(t *testing.T) {
 	for name, bad := range map[string]struct {
 		id     string
 		amount int
-	}{"duplicate": {firstDrain.String(), 1}, "to zero": {uuid.NewString(), 4}, "not a UUID": {"drain", 1}, "nothing": {uuid.NewString(), 0}} {
+	}{"duplicate": {firstDrain.String(), 1}, "not a UUID": {"drain", 1}, "nothing": {uuid.NewString(), 0}} {
 		if _, err := reduce(bram, bad.id, bad.amount); err == nil {
 			t.Fatalf("%s reduction accepted", name)
 		}
+	}
+	// One that leaves no maximum kills. The transaction is rolled back, so Bram lives on.
+	undo := errors.New("rolled back")
+	if err := inTx(func(tx pgx.Tx) error {
+		got, err := engine.ReduceHitPointMaximum(ctx, tx, campaign, bram, nil, srd521.HPMaxReduction{ID: uuid.NewString(), Source: "srd-5.2.1:monsters/fixture-drain", Amount: 4})
+		if err != nil {
+			return err
+		}
+		var maximum int
+		var dead bool
+		if err := tx.QueryRow(ctx, `SELECT max_hp,COALESCE((stats#>>'{srd521_death_saves,dead}')::bool,false) FROM player_characters WHERE id=$1`, bram).Scan(&maximum, &dead); err != nil {
+			return err
+		}
+		if got.MaxHPAfter != 0 || maximum != 0 || !dead {
+			return fmt.Errorf("no maximum left: %+v, %d, dead %t", got, maximum, dead)
+		}
+		return undo
+	}); !errors.Is(err, undo) || vitals(bram) != "4/4" {
+		t.Fatalf("a reduction to 0: %v %s", err, vitals(bram))
 	}
 	if !prepare(game.ActionIntent{ActorID: bram, Kind: srd521.SavingThrow, Ability: "wisdom"}).Available {
 		t.Fatal("a reduced sheet does not project")
