@@ -201,7 +201,7 @@ func holyAuraRebuke(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encoun
 	if !srd521.HolyAuraRebukes(kind) {
 		return nil
 	}
-	dc, err := caster.saveDC()
+	dc, err := caster.saveDC(srd521.HolyAuraSpell)
 	if err != nil {
 		return err
 	}

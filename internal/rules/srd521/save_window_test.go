@@ -18,7 +18,10 @@ type answering struct {
 	miss   *TestAnswer
 	missed []FailedTest
 	spent  []*RollChoiceReceipt
+	// nearby answers another creature's roll, for a character with Improve Fate
+	// or, when bard is set, with that Bard's Cutting Words.
 	nearby string
+	bard   *CharacterSheet
 	tests  []NearbyTest
 }
 
@@ -35,11 +38,19 @@ func (a *answering) AnswerTest(m FailedTest) (*TestAnswer, error) {
 }
 
 func (a *answering) AnswerNearby(t NearbyTest) (*SaveChoice, error) {
-	a.tests = append(a.tests, t)
-	if a.nearby == "" {
+	cut := 0
+	if a.bard != nil {
+		cut = CuttingWordsDie(a.bard)
+	}
+	options := NearbyOptions(t, a.bard == nil, cut)
+	if options == nil {
 		return nil, nil
 	}
-	return &SaveChoice{Option: a.nearby, Record: func(s AnsweredSave) { a.records = append(a.records, s) }}, nil
+	a.tests = append(a.tests, t)
+	if !slices.Contains(options, a.nearby) {
+		return nil, nil
+	}
+	return &SaveChoice{Option: a.nearby, Sheet: a.bard, Record: func(s AnsweredSave) { a.records = append(a.records, s) }}, nil
 }
 
 func (a *answering) AnswerSave(f FailedSaveFacts) (*SaveChoice, error) {

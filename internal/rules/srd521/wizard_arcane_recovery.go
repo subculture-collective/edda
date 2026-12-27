@@ -67,8 +67,8 @@ func ArcaneRecoveryRecoverReason(b *Build, sheet *CharacterSheet, levels []int) 
 	if len(levels) == 0 {
 		return ""
 	}
-	level := hitDiceLevel(sheet)
-	if b == nil || b.Features == nil || b.Class != "wizard" || b.Features.Spellbook == nil || !HasFeature(sheet, ResourceArcaneRecovery) || level < 1 {
+	level := LevelIn(sheet, "wizard")
+	if b == nil || b.Features == nil || !b.Is("wizard") || b.Features.Spellbook == nil || !HasFeature(sheet, ResourceArcaneRecovery) || level < 1 {
 		return "Arcane Recovery needs a Wizard studying its own spellbook."
 	}
 	if b.Features.Spellbook.Away {
@@ -101,10 +101,18 @@ func ArcaneRecoveryRecoverReason(b *Build, sheet *CharacterSheet, levels []int) 
 	return ""
 }
 
+// regainSlots takes n expended slots of a level back during a Short Rest.
+func regainSlots(b *Build, sheet *CharacterSheet, level, n int) ResourceChange {
+	id := fmt.Sprintf("spell-slot-%d", level)
+	_, maximum := resourceUses(sheet, id)
+	before := maximum - b.Features.SlotsSpent[level-1]
+	b.Features.SlotsSpent[level-1] -= n
+	return ResourceChange{id, fmt.Sprintf("Level %d spell slots", level), before, before + n}
+}
+
 // applyArcaneRecovery recovers the chosen slots and marks the use spent until
 // the next Long Rest. The caller validated the choice.
 func applyArcaneRecovery(b *Build, sheet *CharacterSheet, levels []int, r *EffectReceipt) {
-	maximum := FullCasterSlots(hitDiceLevel(sheet))
 	for _, l := range slices.Compact(slices.Sorted(slices.Values(levels))) {
 		n := 0
 		for _, got := range levels {
@@ -112,9 +120,7 @@ func applyArcaneRecovery(b *Build, sheet *CharacterSheet, levels []int, r *Effec
 				n++
 			}
 		}
-		spent := b.Features.SlotsSpent[l-1]
-		b.Features.SlotsSpent[l-1] -= n
-		r.Recovered = append(r.Recovered, ResourceChange{fmt.Sprintf("spell-slot-%d", l), fmt.Sprintf("Level %d spell slots", l), maximum[l-1] - spent, maximum[l-1] - spent + n})
+		r.Recovered = append(r.Recovered, regainSlots(b, sheet, l, n))
 	}
 	b.Features.ArcaneRecoverySpent = 1
 	normalizeSlotsSpent(b.Features)

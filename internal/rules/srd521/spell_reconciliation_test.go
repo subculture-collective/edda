@@ -35,6 +35,7 @@ type spellReconciliation struct {
 		BlockedByIssues  []int    `json:"blocked_by_issues"`
 		BlockedByItems   []string `json:"blocked_by_items"`
 		BlockedByTracker int      `json:"blocked_by_tracker"`
+		Title            string   `json:"title"`
 		NativeBlockedBy  []int    `json:"native_blocked_by"`
 		NativeNote       string   `json:"native_note"`
 		Note             string   `json:"note"`

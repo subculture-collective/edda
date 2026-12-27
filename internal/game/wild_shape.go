@@ -161,7 +161,7 @@ func wildShapeLine(form srd521.CreatureForm, worn []string, left int) string {
 // "": it casts no spells and fights with the form's actions, not with weapons
 // or its own Unarmed Strike.
 func wildShapeGate(ctx context.Context, database statedb.DBTX, campaignID uuid.UUID, pc domain.PlayerCharacter, intent ActionIntent) (string, error) {
-	if intent.Kind != srd521.SpellCast && intent.Kind != srd521.MartialAttack && intent.Kind != combat.EncounterUnarmed {
+	if _, unarmed := UnarmedReaction(intent); !unarmed && intent.Kind != srd521.SpellCast && intent.Kind != srd521.MartialAttack && intent.Kind != combat.EncounterUnarmed {
 		return "", nil
 	}
 	var envelope struct {
@@ -175,7 +175,7 @@ func wildShapeGate(ctx context.Context, database statedb.DBTX, campaignID uuid.U
 		return "", err
 	}
 	if intent.Kind == srd521.SpellCast {
-		return srd521.BeastSpellsReason(pc.Level, intent.EntryID), nil
+		return srd521.BeastSpellsReason(envelope.Build.LevelIn("druid", pc.Level), intent.EntryID), nil
 	}
 	return "In a Wild Shape form you attack with the form's actions, not with weapons or your own Unarmed Strike.", nil
 }

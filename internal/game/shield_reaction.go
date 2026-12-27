@@ -73,7 +73,7 @@ func applyShield(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 	if trial.Outcome == "miss" {
 		outcome = "the hit becomes a miss"
 	}
-	casting, costs := result.reactionCasting()
+	casting, costs := result.reactionCasting(sheet)
 	p.Costs = costs
 	p.Options = append(result.scrollOption(sheet), fmt.Sprintf("%s Shield (%s, Reaction): +%d Armor Class until the start of your next turn, so %d to %d against this attack; %s.", waiting, casting, srd521.ShieldArmorBonus, hit.ArmorClass, hit.ArmorClass+srd521.ShieldArmorBonus, outcome))
 	return nil

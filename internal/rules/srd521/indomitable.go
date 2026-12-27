@@ -68,7 +68,7 @@ func rerollFailedSave(sheet *CharacterSheet, effect SaveDamage, conditions Condi
 	if reason := IndomitableReason(sheet); reason != "" {
 		return nil, none, fmt.Errorf("%s", reason)
 	}
-	_, level := hitDiceResource(sheet)
+	level := LevelIn(sheet, "fighter")
 	current, _ := IndomitableUsesLeft(sheet)
 	resolution, err := ResolveCheck(withSaveBonus(sheet, effect.Ability, level), Check{Kind: SavingThrow, Ability: effect.Ability, Bless: effect.Bless, Conditions: &conditions, LuckUsed: luckUsed}, Difficulty{Value: effect.DC, PlayerKnown: effect.DCKnown, OutcomeKnown: true}, dice)
 	if err != nil {

@@ -3,8 +3,8 @@
 Part of #2156. These run on the isolated [class feature
 fixtures](class-features.md): an entitled Paladin of any level from 1 to 20,
 built like the Fighter in [class resources](class-resources.md). Characters
-[made in play](class-creation.md) use the same rules; multiclassing isn't open
-to them. Source facts are adapted from SRD 5.2.1 PDF pp. 23,
+[made in play](class-creation.md) use the same rules, also with [levels in several
+classes](multiclassing.md). Source facts are adapted from SRD 5.2.1 PDF pp. 23,
 53–56 and 92–99.
 
 ## Entry

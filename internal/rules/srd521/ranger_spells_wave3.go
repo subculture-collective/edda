@@ -131,7 +131,7 @@ func ShillelaghAttack(w Weapon, level int, force bool) Weapon {
 // Strength: the caster's spellcasting ability when its modifier is higher, or
 // "" when Strength is as good.
 func ShillelaghAbility(sheet *CharacterSheet) string {
-	if sheet == nil || sheet.Spellcasting == nil || sheet.Spellcasting.Ability == "" {
+	if sheet = sheet.Caster(ShillelaghSpell); sheet == nil || sheet.Spellcasting == nil || sheet.Spellcasting.Ability == "" {
 		return ""
 	}
 	if sheet.Spellcasting.Modifier.Value > sheet.Abilities["strength"].Modifier.Value {

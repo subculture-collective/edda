@@ -291,7 +291,7 @@ func rollNPCAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 	}
 	incoming := srd521.IncomingAttack{Advantage: conditions.Advantage, Disadvantage: conditions.Disadvantage, CriticalOnHit: conditions.CriticalOnHit, Sundering: encounter.TakeSundering(target, attacker), Struck: body}
 	if !t.Player {
-		incoming.By = srd521.Roller{ID: attacker.String(), Name: a.Name}
+		incoming.By = srd521.Roller{ID: attacker.String(), Name: a.Name, Target: t.Name}
 	}
 	if incoming.AttackerBless, err = rollBlessCast(ctx, tx, campaignID, attacker, encounter); err != nil {
 		return nil, err

@@ -93,7 +93,7 @@ func LifeDomainSpells(level int) []string {
 // clericAlwaysPrepared is the Life Domain spells a Life Domain Cleric of this
 // level has always prepared: outside the prepared count, still Cleric spells.
 func clericAlwaysPrepared(b *Build, level int) []string {
-	if b == nil || b.Features == nil || b.Features.Subclass != LifeDomain || level < subclassLevel {
+	if b == nil || b.Features == nil || b.subclassOf("cleric") != LifeDomain || level < subclassLevel {
 		return nil
 	}
 	return LifeDomainSpells(level)
@@ -224,8 +224,11 @@ func CohortEntitledFor(b *Build, level int, spell CohortSpell, choice string) bo
 	if item := itemCastingOf(b, spell.ID); item != nil {
 		return b.Casting.SpellCohort != nil && item.accessReason(spell, choice, item.slot()) == ""
 	}
+	if b.Multi() {
+		return b.anyClass(level, func(part *Build, level int) bool { return CohortEntitledFor(part, level, spell, choice) })
+	}
 	if spell.ID == IllusoryScriptSpell && choice == ScriptDismiss {
-		return b != nil && b.Casting != nil && b.Casting.SpellCohort != nil && (b.Class == "bard" || b.Class == "warlock" || b.Class == "wizard")
+		return b != nil && b.Casting != nil && b.Casting.SpellCohort != nil && (b.Is("bard") || b.Is("warlock") || b.Is("wizard"))
 	}
 	if choice == CohortIntervention {
 		_, cohort := CohortSpellByID(spell.ID)
@@ -254,7 +257,7 @@ func clericPotentCantrip(id string) bool {
 // damage of a Cleric cantrip, or 0 when the sheet does not have it or the
 // spell is not a Cleric cantrip.
 func ClericPotentBonus(sheet *CharacterSheet, spell CohortSpell) int {
-	if !HasFeature(sheet, FeatureClericPotent) || sheet.Spellcasting == nil || !clericPotentCantrip(spell.ID) {
+	if !HasFeature(sheet, FeatureClericPotent) || ClericLevel(sheet) < 1 || sheet.Spellcasting == nil || !clericPotentCantrip(spell.ID) {
 		return 0
 	}
 	return sheet.Spellcasting.Modifier.Value
@@ -278,7 +281,7 @@ func ImprovedPotentChoices(id string) []SpellChoice {
 // the Wisdom modifier, with no minimum. It is 0 when the sheet lacks the
 // feature, the spell is not a Cleric cantrip or the modifier is not positive.
 func ImprovedPotentTempHP(sheet *CharacterSheet, spell CohortSpell) int {
-	if !HasFeature(sheet, FeatureClericImprovedPotent) || sheet.Spellcasting == nil || !clericPotentCantrip(spell.ID) || spell.ID != SacredFlameSpell {
+	if !HasFeature(sheet, FeatureClericImprovedPotent) || ClericLevel(sheet) < 1 || sheet.Spellcasting == nil || !clericPotentCantrip(spell.ID) || spell.ID != SacredFlameSpell {
 		return 0
 	}
 	return max(0, ImprovedPotentMultiplier*sheet.Spellcasting.Modifier.Value)

@@ -7,12 +7,11 @@ import (
 // Cutting Words (SRD 5.2.1 PDF p. 35; adapted, see Attribution): the College of
 // Lore Bard, from level 3, may use a Reaction and one Bardic Inspiration use
 // when a creature it can see within 60 feet makes a damage roll or succeeds on
-// an attack roll. It rolls its Bardic Inspiration die and subtracts it from that
-// roll. Edda offers it on the one trigger that has a window: a foe's hit in the
-// encounter, which waits for the decision before any damage. It has no
-// hearing, language or charm-immunity condition and no saving-throw trigger.
-// Ability checks are not played: no ability check has a known outcome in an
-// encounter.
+// an ability check or attack roll. It rolls its Bardic Inspiration die and
+// subtracts it from that roll. A foe's hit on the Bard waits for the decision
+// before any damage (this file). A foe's hit on another creature and its
+// successful ability check hold the action they belong to (held_rolls.go). It has
+// no hearing, language or charm-immunity condition and no saving-throw trigger.
 const (
 	// FeatureCuttingWords is the level 3 College of Lore feature.
 	FeatureCuttingWords = "cutting-words"
@@ -80,6 +79,15 @@ func CanCuttingWords(sheet *CharacterSheet, attack *AttackReceipt) bool {
 	return HasFeature(sheet, FeatureCuttingWords) && sheet.HP.Value >= 1 && current >= 1 && attack != nil && attack.Outcome != "miss"
 }
 
+// CuttingWordsDie is the die that the sheet's Bard can subtract from another
+// creature's roll with Cutting Words, or 0 without the feature or a use left.
+func CuttingWordsDie(sheet *CharacterSheet) int {
+	if current, _ := BardicInspirationUsesLeft(sheet); !HasFeature(sheet, FeatureCuttingWords) || sheet.HP.Value < 1 || current < 1 {
+		return 0
+	}
+	return BardicInspirationDie(LevelIn(sheet, "bard"))
+}
+
 // ResolveCuttingWords rolls the Bardic Inspiration die, subtracts it from the
 // named roll of the waiting hit and spends one use (in b only). A reduced
 // attack total below armorClass turns the hit into a miss with no damage unless
@@ -91,7 +99,7 @@ func ResolveCuttingWords(b *Build, sheet *CharacterSheet, attack *AttackReceipt,
 	if (roll != CuttingWordsAttack && roll != CuttingWordsDamage) || dice == nil {
 		return nil, fmt.Errorf("Cutting Words unavailable: choose the attack roll or the damage roll")
 	}
-	_, level := hitDiceResource(sheet)
+	level := LevelIn(sheet, "bard")
 	sides := BardicInspirationDie(level)
 	face := dice.Intn(sides)
 	if face < 0 || face >= sides {

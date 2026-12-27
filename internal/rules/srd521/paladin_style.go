@@ -68,7 +68,7 @@ func validateBlessedCantrips(f *FeatureFixture, level int) error {
 // It returns the feature fixture the choice would save.
 func ResolvePaladinStyle(b *Build, sheet *CharacterSheet, entry string) (*CreationChoiceReceipt, *FeatureFixture, error) {
 	level := PaladinLevel(sheet)
-	if b == nil || b.Class != "paladin" || b.Features == nil || !b.Features.Entitled || !IsPaladinFixture(sheet) || level < 2 || level > 20 {
+	if b == nil || !b.Is("paladin") || b.Features == nil || !b.Features.Entitled || !IsPaladinFixture(sheet) || level < 2 || level > 20 {
 		return nil, nil, playerError("No Paladin level 2 Fighting Style choice is open.")
 	}
 	rest, ok := strings.CutPrefix(entry, "paladin-style/")

@@ -28,7 +28,11 @@ func StoryLines(stats []byte, level, hp, maxHP, xp int) []string {
 		}
 	}
 	add("Species", sheet.Species)
-	add("Class", featureClassLabels[saved.Build.Class])
+	class := featureClassLabels[saved.Build.Class]
+	if len(sheet.Classes) > 0 {
+		class = ClassesText(sheet)
+	}
+	add("Class", class)
 	if background := recordBackground(stats, saved.Build.Class); background != "" {
 		add("Background", proficiencyName(background))
 	}

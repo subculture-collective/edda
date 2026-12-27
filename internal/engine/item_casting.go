@@ -122,8 +122,8 @@ func castReaction(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 	slot := request.Intent.SlotLevel
 	with = fmt.Sprintf("level %d slot", slot)
 	var scroll *srd521.ScrollReceipt
+	srd521.BindClassCasting(build, sheet, entry)
 	if item != nil {
-		srd521.BindWizardCasting(build, sheet)
 		if scroll, err = readCastScroll(ctx, tx, campaign, pc, sheet, encounter, item, dice); err != nil {
 			return nil, "", false, err
 		}

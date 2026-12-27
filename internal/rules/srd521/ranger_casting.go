@@ -24,7 +24,7 @@ const (
 
 // isRangerCaster reports a class feature Ranger with the cast entitlement.
 func isRangerCaster(b *Build) bool {
-	return b != nil && b.Features != nil && b.Class == "ranger" && b.Casting != nil && b.Casting.SpellCohort != nil
+	return b != nil && b.Features != nil && b.Is("ranger") && b.Casting != nil && b.Casting.SpellCohort != nil
 }
 
 // RangerPreparedCount is the Prepared Spells column of the Ranger table

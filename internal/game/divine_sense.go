@@ -67,6 +67,7 @@ func prepareDivineSense(pc domain.PlayerCharacter, intent ActionIntent, scene *c
 		unavailable("Channel Divinity needs a Cleric or Paladin.")
 		return
 	}
+	srd521.BindChannel(nil, sheet, intent.EntryID)
 	if reason := srd521.ChannelUnavailableReason(sheet, intent.EntryID); reason != "" {
 		unavailable(reason)
 		return
@@ -95,7 +96,7 @@ func prepareDivineSense(pc domain.PlayerCharacter, intent ActionIntent, scene *c
 		p.Options = []string{"Look again with your Divine Sense at no cost. It lasts " + srd521.TimeLeft(until-result.Clock) + " longer."}
 	} else {
 		uses, maximum := resourceOf(sheet, srd521.FeatureChannelDivinity)
-		p.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}, {ResourceID: srd521.FeatureChannelDivinity, Amount: 1}}
+		p.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}, {ResourceID: sheet.ResourceID(srd521.FeatureChannelDivinity), Amount: 1}}
 		p.Options = []string{fmt.Sprintf("Spend your Bonus Action and 1 of %d Channel Divinity uses (%d of %d remain). For 10 minutes, or until you are Incapacitated, you know where each Celestial, Fiend and Undead within 60 feet is and which of them it is, and you detect any place or object there that has been consecrated or desecrated. While it lasts, look again at no cost.", uses, uses-1, maximum)}
 		if live {
 			p.Options = append(p.Options, "Your Divine Sense lasts "+srd521.TimeLeft(until-result.Clock)+" longer: looking again would cost nothing.")

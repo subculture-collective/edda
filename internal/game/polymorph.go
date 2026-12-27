@@ -81,8 +81,12 @@ func WornShape(stats []byte, now int) *srd521.Polymorphed {
 // CastsInShape reports a character who can cast spell at campaign second now in whatever
 // shape it has: its own, Shapechange's, or a Wild Shape form with Beast Spells.
 func CastsInShape(stats []byte, level int, spell string, now int) bool {
-	shape := WornShape(stats, now)
-	return shape == nil || shape.Shapechanged() || shape.WildShaped() && srd521.BeastSpellsReason(level, spell) == ""
+	var stored struct {
+		Build *srd521.Build `json:"srd521"`
+	}
+	_ = json.Unmarshal(stats, &stored)
+	shape := srd521.WornShape(stored.Build, now)
+	return shape == nil || shape.Shapechanged() || shape.WildShaped() && srd521.BeastSpellsReason(stored.Build.LevelIn("druid", level), spell) == ""
 }
 
 // Shifted is a creature in the shape that Polymorph or another shape spell gives it.
@@ -423,7 +427,7 @@ func prepareFormAttack(pc domain.PlayerCharacter, intent ActionIntent, encounter
 			unavailable("Primal Strike needs a Druid of level 7 or higher that chose it for Elemental Fury, in a Wild Shape form.")
 			return
 		}
-		p.Options = append(p.Options, fmt.Sprintf("Primal Strike: once on your turn, the first hit of this action deals an extra %dd8 %s damage, doubled on a Critical Hit.", srd521.PrimalStrikeDice(pc.Level), strike.Primal))
+		p.Options = append(p.Options, fmt.Sprintf("Primal Strike: once on your turn, the first hit of this action deals an extra %dd8 %s damage, doubled on a Critical Hit.", srd521.PrimalStrikeDice(srd521.DruidLevel(sheet)), strike.Primal))
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/druid/elemental-fury")
 	}
 	if strike.KnockOut {

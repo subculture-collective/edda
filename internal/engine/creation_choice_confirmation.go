@@ -30,6 +30,9 @@ func confirmCreationChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 	if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
 		return nil, err
 	}
+	if envelope.Build.Multi() && (srd521.ClassChoiceKind(receipt.Kind) || receipt.Kind == srd521.ChooseSubclass) {
+		return confirmClassChoice(ctx, tx, campaignID, pc, &envelope.Build, receipt)
+	}
 	if receipt.Kind == srd521.ChoosePaladinStyle {
 		sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 		if err != nil {
@@ -657,7 +660,7 @@ func confirmClassFeat(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc d
 		return ErrActionRefresh
 	}
 	record, feats := "features", []srd521.SelectedFeat(nil)
-	if b.Monk != nil {
+	if b.Monk != nil && !b.Multi() {
 		record, feats = "monk", b.Monk.Feats
 	} else {
 		feats = b.Features.Feats

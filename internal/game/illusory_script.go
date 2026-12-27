@@ -242,7 +242,7 @@ func ProjectScriptDismiss(ctx context.Context, db statedb.DBTX, campaign domain.
 	var envelope struct {
 		Build srd521.Build `json:"srd521"`
 	}
-	if json.Unmarshal(actor.Stats, &envelope) != nil || (envelope.Build.Class != "bard" && envelope.Build.Class != "warlock" && envelope.Build.Class != "wizard") {
+	if json.Unmarshal(actor.Stats, &envelope) != nil || !envelope.Build.Is("bard") && !envelope.Build.Is("warlock") && !envelope.Build.Is("wizard") {
 		return nil
 	}
 	if sheet.Spellcasting == nil || !srd521.IsSpellCohortFixture(sheet) {

@@ -24,16 +24,16 @@ type HunterChoiceChange struct {
 // completed rest. The preview calls it on a decoded copy to validate operands.
 func ApplyHunterChoice(b *Build, sheet *CharacterSheet, choice string, replacement bool) (HunterChoiceChange, error) {
 	f := b.Features
-	if !IsClassFeatureFixture(sheet) || f == nil || b.Class != "ranger" || f.Subclass != Hunter {
+	if !IsClassFeatureFixture(sheet) || f == nil || b.subclassOf("ranger") != Hunter {
 		return HunterChoiceChange{}, fmt.Errorf("This choice needs a Ranger with the Hunter subclass.")
 	}
 	level := fixtureClassLevel(sheet, "ranger")
 	var value *string
 	var src string
 	switch {
-	case slices.Contains(HuntersPreyOptions(), choice) && validateHuntersPrey(b.Class, level, f.Subclass, choice) == nil:
+	case slices.Contains(HuntersPreyOptions(), choice) && validateHuntersPrey("ranger", level, Hunter, choice) == nil:
 		value, src = &f.HuntersPrey, huntersPreySource
-	case validateDefensiveTactics(b.Class, level, f.Subclass, choice) == nil:
+	case validateDefensiveTactics("ranger", level, Hunter, choice) == nil:
 		value, src = &f.DefensiveTactics, subclassCatalogue+"choice/ranger/hunter/defensive-tactics"
 	}
 	if value == nil || choice == "" || *value == choice || replacement != (*value != "") {

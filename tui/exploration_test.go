@@ -485,6 +485,8 @@ func TestTUIRestOptions(t *testing.T) {
 	u := newExplorationTUI(t, m)
 	for _, tc := range []struct{ command, kind, entry string }{
 		{"/rest short dice=2", srd521.ShortRest, "hit-dice-2"},
+		{"/rest short dice-d6=1", srd521.ShortRest, "hit-dice-d6-1"},
+		{"/rest short arcane-recovery=1 dice-d6=1 dice=2", srd521.ShortRest, "hit-dice-2+hit-dice-d6-1+arcane-recovery=1"},
 		{"/rest short natural-recovery=1,1,2 dice=1", srd521.ShortRest, "hit-dice-1+natural-recovery=1,1,2"},
 		{"/rest long form=wolf>rat land=polar", srd521.LongRest, "+form=wolf>rat+land=polar"},
 		{"/rest long prepare=shield,sleep weapon-mastery=Dagger>Light_Hammer", srd521.LongRest, "+prepare=shield,sleep+weapon-mastery=Dagger>Light Hammer"},
@@ -504,7 +506,7 @@ func TestTUIRestOptions(t *testing.T) {
 	if len(m.requests) != sent {
 		t.Fatalf("a refused rest was confirmed: %+v", m.requests[sent:])
 	}
-	u.shows("Short Rest: dice=N (Hit Dice to spend)")
+	u.shows("Short Rest: dice=N (Hit Dice to spend; dice-d6=N")
 	u.send("/rest barbarian-mastery list")
 	u.shows("Available weapon kinds: Dagger")
 	u.send("/rest rogue-mastery Dagger Rapier")

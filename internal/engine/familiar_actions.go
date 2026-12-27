@@ -140,7 +140,7 @@ func (r *emanationRun) familiarSave(ctx context.Context, e *combat.Encounter, fa
 		if err != nil {
 			return nil, 0, err
 		}
-		dc = srd521.FamiliarSaveDC(summon, printed, srd521.SpellSaveDC(sheet))
+		dc = srd521.FamiliarSaveDC(summon, printed, srd521.SpellSaveDC(sheet.Caster(srd521.FindFamiliarSpell)))
 	}
 	saver, err := statBlockSaver(ctx, r.tx, r.campaignID, familiar.ID, target, ability, dc, e)
 	if err != nil || saver == nil {

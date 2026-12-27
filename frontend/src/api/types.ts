@@ -311,6 +311,8 @@ export interface CharacterSheetProjection {
   spellcasting?: Spellcasting;
   rules_version: string;
   scope: string;
+  /** Each class of a character that has more than one. */
+  classes?: { class: string; label: string; level: number; subclass?: string; ability?: string; modifier?: DerivedValue }[];
   abilities: Record<string, { score: number; modifier: DerivedValue }>;
   proficiency: DerivedValue;
   saves: Record<string, DerivedValue>;
@@ -353,6 +355,8 @@ export interface CharacterSheetProjection {
   defenses: Record<string, DerivedValue>;
   resources: { id: string; label: string; current: number; maximum: number; source_id: string }[];
   bard_level_choices?: CasterLevelChoice[];
+  /** The classes an earned level can be taken in, the character's own first. */
+  class_options?: ClassLevelOption[];
   // Exact, server-offered choices for a Cleric advancement fixture.
   cleric_level_choices?: CasterLevelChoice[];
   // Exact, server-offered choices for a Sorcerer advancement fixture.
@@ -1292,6 +1296,20 @@ export interface CasterLevelChoice {
   count: number;
   options: string[];
   replace?: string[];
+}
+
+/** A class for the next level. At level 1 it is new to the character. */
+export interface ClassLevelOption {
+  class: string;
+  label: string;
+  level: number;
+  hit_die: number;
+  /** The proficiencies a new class gives. */
+  gives?: string;
+  /** Why the class isn't open, such as a low ability score. */
+  reason?: string;
+  /** `needs` names another choice, such as "order/magician", that this one depends on. */
+  choices: (CasterLevelChoice & { needs?: string })[];
 }
 
 export interface AdvancementReceipt { bard_choices?: string; warlock_choices?: string; class_choices?: string; cleric_choices?: string; wizard_choices?: string; sorcerer_choices?: string; fighter_choices?: string; rules_version: string; kind: string; class?: string; level?: number; entered?: string; choice: string; die: number; hp_gain: number; level_before: number; level_after: number; max_hp_before: number; max_hp_after: number; source_ids: string[]; }

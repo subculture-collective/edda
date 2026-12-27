@@ -165,6 +165,7 @@ func OfferBook(b *Build, level int, item, character string, k OwnedBook) (*BookO
 	if err != nil || b.Multiclass != nil {
 		return nil, fmt.Errorf("only a Wizard writes a spellbook")
 	}
+	level = b.LevelIn("wizard", level)
 	price := func(ids []string, found bool) []BookSpell {
 		var out []BookSpell
 		for _, id := range ids {
@@ -337,6 +338,7 @@ func ApplyBookWork(b *Build, level int, w *BookWork, item string, k OwnedBook) (
 	if err != nil {
 		return nil, nil, err
 	}
+	level = b.LevelIn("wizard", level)
 	next := s.clone()
 	// replace puts another book in the current one's place.
 	replace := func(pages []string) {
@@ -359,7 +361,7 @@ func ApplyBookWork(b *Build, level int, w *BookWork, item string, k OwnedBook) (
 		return nil, nil, fmt.Errorf("unknown work with a book")
 	}
 	next.settle()
-	if err := validateWizardSpellbook(level, b.Features.Subclass, next); err != nil {
+	if err := validateWizardSpellbook(level, b.subclassOf("wizard"), next); err != nil {
 		return nil, nil, err
 	}
 	*s = *next

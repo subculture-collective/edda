@@ -433,12 +433,19 @@ The preview says what the confirmation must name: `target_choice` (`required` or
 to divide, and `choices` for other forms of the action.
 [Using class features](class-actions.md) explains each field.
 
+### Levels in several classes
+
+`classes` on the sheet lists the character's classes when it has more than one.
+Once the next level is earned, `class_options` lists the class levels it can be,
+with what each asks for. [Levels in several classes](multiclassing.md#records-and-the-api)
+describes the fields and the entry to send.
+
 ### A roll that waits
 
 When the character fails a saving throw or an ability check, or misses with an attack,
 and one of its features can still change that, the confirmed action stops there and
 nothing of it applies.
-Boon of Fate can stop it at another creature's roll too. The result's narrative
+Boon of Fate or Cutting Words can stop it at another creature's roll too. The result's narrative
 says so, and the character sheet has `failed_save` until the player chooses:
 
 ```json

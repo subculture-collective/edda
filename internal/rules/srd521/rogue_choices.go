@@ -87,7 +87,7 @@ func validateRogueFields(level int, b *Build) error {
 }
 
 func rogueFixture(b *Build, level int) error {
-	if b == nil || b.Features == nil || b.Class != "rogue" || level < 1 || level > 20 {
+	if b == nil || b.Features == nil || !b.Is("rogue") || level < 1 || level > 20 {
 		return fmt.Errorf("a Rogue is required")
 	}
 	return nil
@@ -111,7 +111,7 @@ func ChooseRogueExpertise(b *Build, level int, skills []string) error {
 		return fmt.Errorf("choose two distinct skills for Expertise")
 	}
 	for _, skill := range skills {
-		if _, ok := skillAbilities[skill]; !ok || !slices.Contains(b.Skills, skill) || slices.Contains(b.Expertise, skill) {
+		if _, ok := skillAbilities[skill]; !ok || !slices.Contains(b.Skills, skill) || b.expert(skill) {
 			return fmt.Errorf("Expertise needs a proficient skill you have no Expertise in")
 		}
 	}
@@ -216,7 +216,7 @@ func projectRogueChoices(sheet *CharacterSheet, b *Build, level int) {
 	if len(b.Expertise) != rogueExpertisePerLevel || level < rogueMoreExpertiseLevel {
 		return
 	}
-	open := slices.DeleteFunc(slices.Sorted(slices.Values(b.Skills)), func(skill string) bool { return slices.Contains(b.Expertise, skill) })
+	open := slices.DeleteFunc(slices.Sorted(slices.Values(b.Skills)), b.expert)
 	for i, first := range open {
 		for _, second := range open[i+1:] {
 			sheet.CreationChoices = append(sheet.CreationChoices, CreationChoice{Kind: ChooseRogueExpert, EntryID: rogueExpertiseEntryPrefix + first + "/" + second, Label: "Expertise in " + proficiencyName(first) + " and " + proficiencyName(second)})
@@ -230,7 +230,7 @@ func projectRogueChoices(sheet *CharacterSheet, b *Build, level int) {
 func ResolveRogueExpertise(b *Build, sheet *CharacterSheet, entry string) (*CreationChoiceReceipt, *Build, error) {
 	level := fixtureClassLevel(sheet, "rogue")
 	rest, ok := strings.CutPrefix(entry, rogueExpertiseEntryPrefix)
-	if !ok || b == nil || b.Class != "rogue" || b.Features == nil || !b.Features.Entitled || len(b.Expertise) != rogueExpertisePerLevel || level < rogueMoreExpertiseLevel {
+	if !ok || b == nil || !b.Is("rogue") || b.Features == nil || !b.Features.Entitled || len(b.Expertise) != rogueExpertisePerLevel || level < rogueMoreExpertiseLevel {
 		return nil, nil, playerError("No Rogue Expertise choice is open.")
 	}
 	next := *b

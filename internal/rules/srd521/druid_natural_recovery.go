@@ -78,8 +78,8 @@ func NaturalRecoveryRecoverReason(b *Build, sheet *CharacterSheet, levels []int)
 	if len(levels) == 0 {
 		return ""
 	}
-	level := hitDiceLevel(sheet)
-	if b == nil || b.Features == nil || b.Class != "druid" || b.Features.Subclass != CircleOfTheLand || level < NaturalRecoveryLevel {
+	level := LevelIn(sheet, "druid")
+	if b == nil || b.Features == nil || !b.Is("druid") || b.subclassOf("druid") != CircleOfTheLand || level < NaturalRecoveryLevel {
 		return "Natural Recovery needs a Circle of the Land Druid of level 6 or higher."
 	}
 	if b.Features.NaturalRecoverySlotsSpent > 0 {
@@ -112,7 +112,6 @@ func NaturalRecoveryRecoverReason(b *Build, sheet *CharacterSheet, levels []int)
 // applyNaturalRecovery recovers the chosen slots and marks the use spent until
 // the next Long Rest. The caller validated the choice.
 func applyNaturalRecovery(b *Build, sheet *CharacterSheet, levels []int, r *EffectReceipt) {
-	maximum := FullCasterSlots(hitDiceLevel(sheet))
 	for _, l := range slices.Compact(slices.Sorted(slices.Values(levels))) {
 		n := 0
 		for _, got := range levels {
@@ -120,9 +119,7 @@ func applyNaturalRecovery(b *Build, sheet *CharacterSheet, levels []int, r *Effe
 				n++
 			}
 		}
-		spent := b.Features.SlotsSpent[l-1]
-		b.Features.SlotsSpent[l-1] -= n
-		r.Recovered = append(r.Recovered, ResourceChange{fmt.Sprintf("spell-slot-%d", l), fmt.Sprintf("Level %d spell slots", l), maximum[l-1] - spent, maximum[l-1] - spent + n})
+		r.Recovered = append(r.Recovered, regainSlots(b, sheet, l, n))
 	}
 	b.Features.NaturalRecoverySlotsSpent = 1
 	normalizeSlotsSpent(b.Features)

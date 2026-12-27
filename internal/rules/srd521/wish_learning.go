@@ -71,11 +71,19 @@ func (t SelectedFeat) title() string {
 // heldStyles are the Fighting Style feats that the class's own feature gives now, without
 // those a Wish replaced.
 func heldStyles(b *Build, level int) []SelectedFeat {
+	if b.Multi() {
+		var out []SelectedFeat
+		for _, s := range b.Classes {
+			part, classLevel := b.Part(s.Class, level)
+			out = append(out, heldStyles(part, classLevel)...)
+		}
+		return out
+	}
 	var styles []string
 	switch {
 	case b.Features == nil:
 	case b.Class == "fighter":
-		styles = FighterStyles(b.Features.FighterChoices, level, b.Features.Subclass)
+		styles = FighterStyles(b.Features.FighterChoices, level, b.subclassOf("fighter"))
 	case b.Class == "paladin":
 		styles = []string{b.Features.PaladinStyle}
 	case b.Class == "ranger" && b.Casting != nil && b.Casting.SpellCohort != nil:
@@ -415,7 +423,8 @@ func LearnFeat(stats []byte, level, hp, maxHP, xp, now int, swap FeatSwap) (*Lea
 	changes := map[string]any{"abilities": b.Abilities, "skills": b.Skills}
 	if b.Monk != nil {
 		changes["monk"] = b.Monk
-	} else {
+	}
+	if b.Features != nil {
 		changes["features"] = b.Features
 	}
 	if b.Casting != nil {
@@ -461,6 +470,20 @@ func LearnFeat(stats []byte, level, hp, maxHP, xp, now int, swap FeatSwap) (*Lea
 
 // limitSpent takes the expended uses down to what the class has with these ability scores.
 func limitSpent(b *Build, level int) {
+	if b.Multi() {
+		// Ability scores change no number of spell slots.
+		slots := b.Features.SlotsSpent
+		for _, s := range slices.Clone(b.Classes) {
+			part, own := b.Part(s.Class, level)
+			if part.Features != nil {
+				part.Features.SlotsSpent = nil
+			}
+			limitSpent(part, own)
+			_ = b.Merge(part)
+		}
+		b.Features.SlotsSpent = slots
+		return
+	}
 	if b.Features != nil {
 		b.Features.SlotsSpent = slices.Clone(b.Features.SlotsSpent)
 		for _, r := range classResources(b.Class, level, abilityModifier(b.Abilities["charisma"]), abilityModifier(b.Abilities["wisdom"]), b.Features) {

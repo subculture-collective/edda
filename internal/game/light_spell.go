@@ -198,8 +198,8 @@ func prepareLight(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
 		return nil, err
 	}
+	srd521.BindClassCasting(&envelope.Build, sheet, srd521.LightSpell)
 	if fromItem {
-		srd521.BindWizardCasting(&envelope.Build, sheet)
 		var reason string
 		if result.Scroll, reason, err = readItemCast(ctx, database, campaign, pc, &envelope.Build, sheet, srd521.CohortSpell{ID: srd521.LightSpell, Label: "Light"}, intent.ItemID, 0, lock); err != nil {
 			return nil, err
@@ -339,7 +339,7 @@ func prepareLight(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	p.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
 	if fromItem {
 		p.Options = []string{result.Scroll.itemNote(sheet, srd521.CohortSpell{Label: "Light"}), option}
-		p.Costs = append(p.Costs, result.Scroll.cost()...)
+		p.Costs = append(p.Costs, result.Scroll.cost(sheet)...)
 	}
 	if note := strainNote(pc.Stats, result.CastLevels(intent)); note != "" {
 		p.Options = append(p.Options, note)

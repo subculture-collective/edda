@@ -56,209 +56,30 @@ func prepareCreationChoice(ctx context.Context, database statedb.DBTX, campaign 
 		p.CostStatus = "fixture-only"
 		return result, nil
 	}
-	if intent.Kind == srd521.ChoosePaladinStyle {
-		var envelope struct {
-			Build *srd521.Build `json:"srd521"`
+	var saved struct {
+		Build *srd521.Build `json:"srd521"`
+	}
+	if json.Unmarshal(pc.Stats, &saved) != nil || saved.Build == nil {
+		return result, nil
+	}
+	if intent.Kind == srd521.ChooseRangerDeft && intent.EntryID == "" {
+		ranger, own := saved.Build, *sheet
+		srd521.BindClass(ranger, &own, "ranger")
+		p.Options = append([]string{}, srd521.DeftChoiceOptions(ranger, &own)...)
+		p.Reason = "Select one proficient skill and two languages with Deft Explorer."
+		if len(p.Options) == 0 {
+			p.Reason = "No Deft Explorer choice is open."
 		}
-		if json.Unmarshal(pc.Stats, &envelope) != nil {
-			return result, nil
-		}
-		receipt, _, err := srd521.ResolvePaladinStyle(envelope.Build, sheet, intent.EntryID)
+		return result, nil
+	}
+	if srd521.ClassChoiceKind(intent.Kind) || intent.Kind == srd521.ChooseSubclass && saved.Build.Multi() {
+		receipt, _, err := srd521.ResolveClassChoice(saved.Build, sheet, pc.Level, intent.Kind, intent.EntryID)
 		if err != nil {
 			p.Reason = err.Error()
 			return result, nil
 		}
 		result.CreationChoice = receipt
 		p.Available, p.Reason, p.Options, p.SourceIDs, p.CostStatus = true, "", []string{receipt.Reason}, receipt.SourceIDs, "fixture-only"
-		return result, nil
-	}
-	if intent.Kind == srd521.ChooseRangerStyle {
-		var envelope struct {
-			Build *srd521.Build `json:"srd521"`
-		}
-		if json.Unmarshal(pc.Stats, &envelope) != nil {
-			return result, nil
-		}
-		receipt, _, err := srd521.ResolveRangerStyle(envelope.Build, sheet, intent.EntryID)
-		if err != nil {
-			p.Reason = err.Error()
-			return result, nil
-		}
-		result.CreationChoice = receipt
-		p.Available, p.Reason, p.Options, p.SourceIDs, p.CostStatus = true, "", []string{receipt.Reason}, receipt.SourceIDs, "fixture-only"
-		return result, nil
-	}
-	if intent.Kind == srd521.ChooseRogueExpert {
-		var envelope struct {
-			Build *srd521.Build `json:"srd521"`
-		}
-		if json.Unmarshal(pc.Stats, &envelope) != nil {
-			return result, nil
-		}
-		receipt, _, err := srd521.ResolveRogueExpertise(envelope.Build, sheet, intent.EntryID)
-		if err != nil {
-			p.Reason = err.Error()
-			return result, nil
-		}
-		result.CreationChoice = receipt
-		p.Available, p.Reason, p.Options, p.SourceIDs, p.CostStatus = true, "", []string{receipt.Reason}, receipt.SourceIDs, "fixture-only"
-		return result, nil
-	}
-	if intent.Kind == srd521.ChooseRangerDeft {
-		var envelope struct {
-			Build *srd521.Build `json:"srd521"`
-		}
-		if json.Unmarshal(pc.Stats, &envelope) != nil {
-			return result, nil
-		}
-		if intent.EntryID == "" {
-			p.Options = append([]string{}, srd521.DeftChoiceOptions(envelope.Build, sheet)...)
-			p.Reason = "Select one proficient skill and two languages with Deft Explorer."
-			if len(p.Options) == 0 {
-				p.Reason = "No Deft Explorer choice is open."
-			}
-			return result, nil
-		}
-		receipt, _, err := srd521.ResolveRangerDeftChoice(envelope.Build, sheet, intent.EntryID)
-		if err != nil {
-			p.Reason = err.Error()
-			return result, nil
-		}
-		result.CreationChoice = receipt
-		p.Available, p.Reason = true, ""
-		p.Options = []string{receipt.Reason}
-		p.SourceIDs = receipt.SourceIDs
-		p.CostStatus = "fixture-only"
-		return result, nil
-	}
-	if intent.Kind == srd521.ChooseRanger {
-		var envelope struct {
-			Build *srd521.Build `json:"srd521"`
-		}
-		if json.Unmarshal(pc.Stats, &envelope) != nil || envelope.Build == nil {
-			return result, nil
-		}
-		receipt, _, err := srd521.ResolveRangerChoice(envelope.Build, sheet, intent.EntryID)
-		if err != nil {
-			p.Reason = err.Error()
-			return result, nil
-		}
-		result.CreationChoice = receipt
-		p.Available, p.Reason = true, ""
-		p.Options = []string{receipt.Reason}
-		p.SourceIDs = receipt.SourceIDs
-		p.CostStatus = "fixture-only"
-		return result, nil
-	}
-	if intent.Kind == srd521.ChooseCleric {
-		var envelope struct {
-			Build *srd521.Build `json:"srd521"`
-		}
-		if json.Unmarshal(pc.Stats, &envelope) != nil || envelope.Build == nil {
-			return result, nil
-		}
-		receipt, _, err := srd521.ResolveClericChoice(envelope.Build, sheet, intent.EntryID)
-		if err != nil {
-			p.Reason = err.Error()
-			return result, nil
-		}
-		result.CreationChoice = receipt
-		p.Available, p.Reason = true, ""
-		p.Options = []string{receipt.Reason}
-		p.SourceIDs = receipt.SourceIDs
-		p.CostStatus = "fixture-only"
-		return result, nil
-	}
-	if intent.Kind == srd521.ChoosePaladinSpells {
-		var envelope struct {
-			Build *srd521.Build `json:"srd521"`
-		}
-		if json.Unmarshal(pc.Stats, &envelope) != nil || envelope.Build == nil {
-			return result, nil
-		}
-		receipt, _, err := srd521.ResolvePaladinSpellChoice(envelope.Build, sheet, intent.EntryID)
-		if err != nil {
-			p.Reason = err.Error()
-			return result, nil
-		}
-		result.CreationChoice = receipt
-		p.Available, p.Reason, p.Options, p.SourceIDs, p.CostStatus = true, "", []string{receipt.Reason}, receipt.SourceIDs, "fixture-only"
-		return result, nil
-	}
-	if intent.Kind == srd521.ChooseDruid {
-		var envelope struct {
-			Build *srd521.Build `json:"srd521"`
-		}
-		if json.Unmarshal(pc.Stats, &envelope) != nil || envelope.Build == nil {
-			return result, nil
-		}
-		receipt, _, err := srd521.ResolveDruidChoice(envelope.Build, sheet, intent.EntryID)
-		if err != nil {
-			p.Reason = err.Error()
-			return result, nil
-		}
-		result.CreationChoice = receipt
-		p.Available, p.Reason = true, ""
-		p.Options = []string{receipt.Reason}
-		p.SourceIDs = receipt.SourceIDs
-		p.CostStatus = "fixture-only"
-		return result, nil
-	}
-	if intent.Kind == srd521.ChooseSorcerer {
-		var envelope struct {
-			Build *srd521.Build `json:"srd521"`
-		}
-		if json.Unmarshal(pc.Stats, &envelope) != nil || envelope.Build == nil {
-			return result, nil
-		}
-		receipt, _, err := srd521.ResolveSorcererChoice(envelope.Build, sheet, intent.EntryID)
-		if err != nil {
-			p.Reason = err.Error()
-			return result, nil
-		}
-		result.CreationChoice = receipt
-		p.Available, p.Reason = true, ""
-		p.Options = []string{receipt.Reason}
-		p.SourceIDs = receipt.SourceIDs
-		p.CostStatus = "fixture-only"
-		return result, nil
-	}
-	if intent.Kind == srd521.ChooseBard {
-		var envelope struct {
-			Build *srd521.Build `json:"srd521"`
-		}
-		if json.Unmarshal(pc.Stats, &envelope) != nil || envelope.Build == nil {
-			return result, nil
-		}
-		receipt, _, err := srd521.ResolveBardChoice(envelope.Build, sheet, intent.EntryID)
-		if err != nil {
-			p.Reason = err.Error()
-			return result, nil
-		}
-		result.CreationChoice = receipt
-		p.Available, p.Reason = true, ""
-		p.Options = []string{receipt.Reason}
-		p.SourceIDs = receipt.SourceIDs
-		p.CostStatus = "fixture-only"
-		return result, nil
-	}
-	if intent.Kind == srd521.ChooseWarlock {
-		var envelope struct {
-			Build *srd521.Build `json:"srd521"`
-		}
-		if json.Unmarshal(pc.Stats, &envelope) != nil || envelope.Build == nil {
-			return result, nil
-		}
-		receipt, _, err := srd521.ResolveWarlockChoice(envelope.Build, sheet, intent.EntryID)
-		if err != nil {
-			p.Reason = err.Error()
-			return result, nil
-		}
-		result.CreationChoice = receipt
-		p.Available, p.Reason = true, ""
-		p.Options = []string{receipt.Reason}
-		p.SourceIDs = receipt.SourceIDs
-		p.CostStatus = "fixture-only"
 		return result, nil
 	}
 	if intent.Kind == srd521.ChooseOrigin && strings.HasPrefix(intent.EntryID, "background/gm/") {

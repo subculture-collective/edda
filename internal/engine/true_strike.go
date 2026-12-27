@@ -18,7 +18,7 @@ func readTrueStrikeScroll(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc
 	if err != nil {
 		return nil, err
 	}
-	srd521.BindWizardCasting(build, sheet)
+	srd521.BindClassCasting(build, sheet, srd521.TrueStrikeSpell)
 	scroll, err := readCastScroll(ctx, tx, campaign, pc, sheet, encounter, item, dice)
 	if err != nil {
 		return nil, err

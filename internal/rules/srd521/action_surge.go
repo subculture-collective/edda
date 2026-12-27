@@ -90,7 +90,7 @@ func FixtureActionSurgeUses(sheet *CharacterSheet) (current, maximum int) {
 // two uses still surges once a turn.
 func UseFixtureActionSurge(b *Build, sheet *CharacterSheet) (*ActionSurgeReceipt, error) {
 	current, _ := FixtureActionSurgeUses(sheet)
-	if b == nil || b.Features == nil || b.Class != "fighter" || current < 1 {
+	if b == nil || b.Features == nil || !b.Is("fighter") || current < 1 {
 		return nil, fmt.Errorf("Action Surge unavailable")
 	}
 	b.Features.ActionSurgeSpent++

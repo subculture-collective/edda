@@ -87,7 +87,46 @@ func TestIntegrationBardProgressionRows(t *testing.T) {
 				if f.previewIntent(req.Intent).Available {
 					t.Fatal("advanced twice")
 				}
+				bardSkillsSaved(t, f.savedBuild(), s, level+1)
 			})
+		}
+	}
+}
+
+// bardSkillsSaved checks #515's Expertise, two skills from level 2 and two more from
+// level 9 with a doubled bonus, and #518's three Lore proficiencies from level 3.
+func bardSkillsSaved(t *testing.T, b srd521.Build, s *srd521.CharacterSheet, level int) {
+	t.Helper()
+	expertise, lore := 0, 0
+	if level >= 2 {
+		expertise = 2
+	}
+	if level >= 3 {
+		lore = 3
+	}
+	if level >= 9 {
+		expertise = 4
+	}
+	if len(b.Expertise) != expertise || len(b.Features.LoreSkills) != lore {
+		t.Fatalf("level %d: Expertise %v, Lore skills %v", level, b.Expertise, b.Features.LoreSkills)
+	}
+	times := func(skill string) int {
+		bonus := 0
+		for _, term := range s.Skills[skill].Derivation {
+			if strings.Contains(strings.ToLower(term.Label), "proficien") || strings.Contains(term.Label, "Expertise") {
+				bonus += term.Value
+			}
+		}
+		return bonus / s.Proficiency.Value
+	}
+	for _, skill := range b.Expertise {
+		if got := times(skill); got != 2 {
+			t.Errorf("level %d: Expertise in %s adds the Proficiency Bonus %d times: %+v", level, skill, got, s.Skills[skill])
+		}
+	}
+	for _, skill := range b.Features.LoreSkills {
+		if got := times(skill); got < 1 || got == 2 != slices.Contains(b.Expertise, skill) {
+			t.Errorf("level %d: Lore's %s adds the Proficiency Bonus %d times: %+v", level, skill, got, s.Skills[skill])
 		}
 	}
 }

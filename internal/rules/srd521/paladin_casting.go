@@ -22,7 +22,7 @@ const (
 
 // isPaladinCaster reports a class feature Paladin with the cast entitlement.
 func isPaladinCaster(b *Build) bool {
-	return b != nil && b.Features != nil && b.Class == "paladin" && b.Casting != nil && b.Casting.SpellCohort != nil
+	return b != nil && b.Features != nil && b.Is("paladin") && b.Casting != nil && b.Casting.SpellCohort != nil
 }
 
 // isClassCaster reports a class feature caster that spends its slots from the

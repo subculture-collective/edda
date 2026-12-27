@@ -76,7 +76,7 @@ func FreeCast(choice string) bool {
 // isArcaneCaster reports a class feature Sorcerer or Wizard with the cast
 // entitlement.
 func isArcaneCaster(b *Build) bool {
-	return b != nil && b.Features != nil && (b.Class == "sorcerer" || b.Class == "wizard") && b.Casting != nil && b.Casting.SpellCohort != nil
+	return b != nil && b.Features != nil && (b.Is("sorcerer") || b.Is("wizard")) && b.Casting != nil && b.Casting.SpellCohort != nil
 }
 
 // arcaneAbility is the class's spellcasting ability.
@@ -107,12 +107,12 @@ func validateArcaneCasting(b *Build, level int) error {
 	if !isArcaneCaster(b) || f.Profile != ArcaneCastProfile || !f.Entitled || f.Slots != [9]int{} || f.Bond != nil || other != (CastingBuild{}) {
 		return fmt.Errorf("invalid arcane cast entitlement")
 	}
-	if b.Class == "wizard" && len(f.Spells) != 0 {
+	if b.Is("wizard") && len(f.Spells) != 0 {
 		return fmt.Errorf("a Wizard casts from its spellbook")
 	}
 	// These Wizards acquire their focus through inventory. Only the held-item
 	// check during a cast can supply it, never a saved fixture flag.
-	if b.Class == "wizard" && (b.Multiclass != nil || b.Features.WizardTraining) && c.Focus {
+	if b.Is("wizard") && (b.Multiclass != nil || b.Features.WizardTraining) && c.Focus {
 		return fmt.Errorf("a Wizard must hold an eligible focus or their own spellbook")
 	}
 	slots := FullCasterSlots(level)
@@ -152,7 +152,7 @@ func validateArcaneCasting(b *Build, level int) error {
 // arcaneAccess reports whether the caster has a cohort spell prepared (a known
 // cantrip counts) and whether a Wizard's spellbook holds it.
 func arcaneAccess(b *Build, level int, id string) (prepared, inBook bool) {
-	if b.Class == "sorcerer" {
+	if b.Is("sorcerer") {
 		return slices.Contains(b.Casting.SpellCohort.Spells, id) || slices.Contains(sorcererAlwaysPrepared(b, level), id), false
 	}
 	book := b.Features.Spellbook
@@ -176,7 +176,7 @@ func preparedOwnSpell(b *Build, id string) bool {
 		return true
 	}
 	_, other := otherListLevel(id)
-	return SpellOnClassList(b.Class, id) || (b.Class == "bard" && other) || (b.Casting.SpellCohort.DruidicWarrior && SpellOnClassList("druid", id))
+	return SpellOnClassList(b.Class, id) || (b.Is("bard") && other) || (b.Casting.SpellCohort.DruidicWarrior && SpellOnClassList("druid", id))
 }
 
 // CohortEntitled reports a cohort spell the caster can cast in some way: an
@@ -190,6 +190,9 @@ func CohortEntitledAt(b *Build, level int, id string) bool {
 	spell, ok := CohortSpellByID(id)
 	if !ok || b == nil || b.Casting == nil || b.Casting.SpellCohort == nil {
 		return false
+	}
+	if b.Multi() {
+		return b.anyClass(level, func(part *Build, level int) bool { return CohortEntitledAt(part, level, id) })
 	}
 	// Magic Initiate's and the species' spells are always prepared, for every
 	// class.
@@ -223,6 +226,19 @@ func CohortAccessReason(b *Build, spell CohortSpell, choice string, slot int) st
 func CohortAccessReasonAt(b *Build, level int, spell CohortSpell, choice string, slot int) string {
 	if item := itemCastingOf(b, spell.ID); item != nil {
 		return item.accessReason(spell, choice, slot)
+	}
+	if b.Multi() {
+		reason := ""
+		if b.anyClass(level, func(part *Build, level int) bool {
+			refused := CohortAccessReasonAt(part, level, spell, choice, slot)
+			if refused != "" && (reason == "" || CohortEntitledFor(part, level, spell, choice)) {
+				reason = refused
+			}
+			return refused == ""
+		}) {
+			return ""
+		}
+		return reason
 	}
 	if b != nil && b.Polymorph != nil && FreeCast(choice) {
 		return "In your shape you keep only your Spellcasting feature. Cast with a spell slot."
@@ -407,11 +423,12 @@ func signatureSpent(f *FeatureFixture, i int) *int {
 }
 
 // CastSlotsLeft is the caster's unexpended slots of one level, created slots
-// included, as the sheet shows them.
+// and Pact Magic slots of a character with other classes included, as the sheet
+// shows them.
 func CastSlotsLeft(sheet *CharacterSheet, level int) int {
 	slots, _ := resourceUses(sheet, fmt.Sprintf("spell-slot-%d", level))
 	created, _ := resourceUses(sheet, fmt.Sprintf("created-slot-%d", level))
-	return slots + created
+	return slots + created + pactSlotsLeft(sheet, level)
 }
 
 // totalCastSlots is the caster's unexpended slots of every level.
@@ -475,7 +492,7 @@ func projectArcaneCasting(sheet *CharacterSheet, b *Build, level int) error {
 	ability := arcaneAbility(b.Class)
 	sheet.Spellcasting = &Spellcasting{Ability: ability, Modifier: sheet.Abilities[ability].Modifier, Spells: []Spell{}}
 	var ids []string
-	if b.Class == "wizard" {
+	if b.Is("wizard") {
 		book := b.Features.Spellbook
 		ids = slices.Concat(book.Cantrips, book.Book, book.Signature, book.Mastery)
 	} else {
@@ -498,7 +515,7 @@ func projectArcaneCasting(sheet *CharacterSheet, b *Build, level int) error {
 			spell.MaterialText, spell.Costly = "", false
 			choices = dragonCompanionChoices()
 		}
-		if b.Class == "wizard" && prepared && id == ProtectionFromEnergySpell {
+		if b.Is("wizard") && prepared && id == ProtectionFromEnergySpell {
 			for _, c := range spell.Choices() {
 				choices = append(choices, SpellChoice{ID: FamiliarTouchChoicePrefix + c.ID, Label: "Deliver through your familiar: " + c.Label})
 			}
@@ -544,7 +561,7 @@ func abilityLabel(ability string) string {
 // not casting; creating a slot takes a Bonus Action (checked by the caller in
 // an encounter).
 func FlexibleCastingReason(b *Build, sheet *CharacterSheet, kind string, slot int) string {
-	if b == nil || b.Features == nil || b.Class != "sorcerer" || !HasFeature(sheet, FeatureFontOfMagic) {
+	if b == nil || b.Features == nil || !b.Is("sorcerer") || !HasFeature(sheet, FeatureFontOfMagic) {
 		return "Flexible Casting requires a Sorcerer of level 2 or higher."
 	}
 	if sheet.HP.Value < 1 {
@@ -603,7 +620,7 @@ func UseFlexibleCasting(b *Build, sheet *CharacterSheet, kind string, slot int) 
 	f := b.Features
 	if kind == FlexibleToPoints {
 		gain := min(slot, maximum-points)
-		spendFeatureSlot(f, slot)
+		spendSlot(b, sheet, slot)
 		f.SorceryPointsSpent -= gain
 		r.SlotsAfter, r.PointsAfter = slots-1, points+gain
 		return r, nil

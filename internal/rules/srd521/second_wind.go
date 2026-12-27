@@ -91,7 +91,7 @@ func resourceUses(sheet *CharacterSheet, id string) (current, maximum int) {
 func SecondWindReason(b *Build, sheet *CharacterSheet) string {
 	current, _ := SecondWindUsesLeft(sheet)
 	switch {
-	case !HasFeature(sheet, FeatureSecondWind) || b == nil || b.Features == nil || b.Class != "fighter":
+	case !HasFeature(sheet, FeatureSecondWind) || b == nil || b.Features == nil || !b.Is("fighter"):
 		return "Second Wind requires a Fighter."
 	case sheet.HP.Value < 1:
 		return "Second Wind needs at least 1 Hit Point."
@@ -114,7 +114,7 @@ func UseSecondWind(b *Build, sheet *CharacterSheet, dice Dice) (*SecondWindRecei
 	if v < 0 || v >= 10 {
 		return nil, fmt.Errorf("invalid d10")
 	}
-	_, level := hitDiceResource(sheet)
+	level := LevelIn(sheet, "fighter")
 	current, _ := SecondWindUsesLeft(sheet)
 	healing := v + 1 + level
 	hp := sheet.healed(healing)

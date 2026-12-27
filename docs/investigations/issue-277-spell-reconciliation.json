@@ -29,6 +29,7 @@
  "qualification_gate": {
   "issue": 279,
   "tracker": 2163,
+  "title": "Qualify every declared SRD spell and effect before full coverage claims",
   "blocked_by_issues": [
    184,
    359,
@@ -12044,7 +12045,7 @@
      "internal/rules/srd521/wish.go:WishedSpells",
      "internal/rules/srd521/wish.go:WishCasting",
      "internal/rules/srd521/wish.go:PayWish",
-     "internal/rules/srd521/wish.go:spendCastSlot",
+     "internal/rules/srd521/class_casts.go:spendSlot",
      "internal/rules/srd521/wish.go:CohortCastReceipt.Wished",
      "internal/rules/srd521/wish_stress.go:RollWishStress",
      "internal/rules/srd521/wish_stress.go:WishStressDamage",

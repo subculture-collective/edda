@@ -47,7 +47,7 @@ func prepareFlexibleCasting(ctx context.Context, database statedb.DBTX, campaign
 	p.SourceIDs = []string{fontOfMagicSourceID}
 	if intent.Kind == srd521.FlexibleToPoints {
 		gain := min(intent.SlotLevel, maximum-points)
-		p.Costs = []ActionCost{{ResourceID: fmt.Sprintf("spell-slot-%d", intent.SlotLevel), Amount: 1}}
+		p.Costs = []ActionCost{{ResourceID: srd521.SlotResource(sheet, intent.SlotLevel), Amount: 1}}
 		p.Options = []string{fmt.Sprintf("Expend 1 level %d spell slot (%d remain) with no action: gain %d Sorcery Points (%d of %d now), never above the maximum. This is not casting, so it does not use your one slot cast per turn.", intent.SlotLevel, slots, gain, points, maximum)}
 		p.Available, p.Reason = true, ""
 		return result, nil

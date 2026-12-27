@@ -32,7 +32,7 @@ func prepareMagicalCunning(ctx context.Context, database statedb.DBTX, campaign 
 	var envelope struct {
 		Build *srd521.Build `json:"srd521"`
 	}
-	if err != nil || json.Unmarshal(pc.Stats, &envelope) != nil || pc.UserID == uuid.Nil || pc.UserID != campaign.CreatedBy || intent.Ability != "" || intent.Skill != "" || intent.EntryID != "" || intent.SlotLevel != 0 || envelope.Build == nil || envelope.Build.Class != "warlock" || envelope.Build.Features == nil {
+	if err != nil || json.Unmarshal(pc.Stats, &envelope) != nil || pc.UserID == uuid.Nil || pc.UserID != campaign.CreatedBy || intent.Ability != "" || intent.Skill != "" || intent.EntryID != "" || intent.SlotLevel != 0 || envelope.Build == nil || !envelope.Build.Is("warlock") || envelope.Build.Features == nil {
 		return result, nil
 	}
 	if reason := srd521.MagicalCunningReason(envelope.Build, sheet); reason != "" {
@@ -49,8 +49,7 @@ func prepareMagicalCunning(ctx context.Context, database statedb.DBTX, campaign 
 	}
 	level := srd521.WarlockLevel(sheet)
 	maximum := srd521.PactSlots(level)
-	slot := fmt.Sprintf("spell-slot-%d", srd521.PactSlotLevel(level))
-	left, _ := resourceOf(sheet, slot)
+	left := srd521.PactMagicLeft(sheet)
 	master := srd521.HasFeature(sheet, srd521.FeatureEldritchMaster)
 	regain := srd521.MagicalCunningRegain(maximum, maximum-left, master)
 	limit := "at most half your maximum, rounded up"

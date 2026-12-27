@@ -52,7 +52,7 @@ func prepareEvoker(ctx context.Context, database statedb.DBTX, campaign domain.C
 		}
 	}
 	choices := &EvokerChoices{}
-	paid := slices.ContainsFunc(preview.Costs, func(c ActionCost) bool { return strings.HasPrefix(c.ResourceID, "spell-slot-") })
+	paid := slices.ContainsFunc(preview.Costs, func(c ActionCost) bool { return strings.Contains(c.ResourceID, "-slot-") })
 	if reason := srd521.SculptReason(sheet, spell, plan.Choice); reason != "" {
 		if pick.Sculpting {
 			return reason, nil

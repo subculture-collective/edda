@@ -5,6 +5,7 @@ import type { CharacterSheetProjection, Encounter } from '../../api/types';
 import { ActionPreviewPanel } from '../character/ActionPreviewPanel';
 import { isHandItem } from '../character/handItems';
 import { formAttackName } from '../character/beastShape';
+import { openSlots } from '../../lib/spellSlots';
 
 /** A saved trigger offers consent; previewing either choice never spends it. */
 export function ReactionChoice({ campaignId, actorId, sheet, encounter }: {
@@ -24,11 +25,12 @@ export function ReactionChoice({ campaignId, actorId, sheet, encounter }: {
  const stone = sheet.capabilities.some(c => c.id === 'stones-endurance' && c.playable) && (sheet.resources.find(r => r.id === 'stones-endurance')?.current ?? 0) > 0;
  const damaged = trigger.damaged;
  // Hellish Rebuke's and Shield's lowest slot level with a slot left.
- const rebukeSlot = [1, 2, 3, 4, 5, 6, 7, 8, 9].find(slot => (sheet.resources.find(r => r.id === `spell-slot-${slot}`)?.current ?? 0) > 0);
+ const slots = openSlots(sheet);
+ const rebukeSlot = slots[0];
  // An Infernal Tiefling's cast of Hellish Rebuke without a slot.
  const freeRebuke = sheet.resources.some(r => r.id === 'species-spell-hellish-rebuke' && r.current > 0);
  // Counterspell's lowest slot level, 3 or higher, with a slot left.
- const counterSlot = [3, 4, 5, 6, 7, 8, 9].find(slot => (sheet.resources.find(r => r.id === `spell-slot-${slot}`)?.current ?? 0) > 0);
+ const counterSlot = slots.find(slot => slot >= 3);
  const cast = trigger.foe_spell;
  const castWords: Record<string, string> = { 'hold-person': 'Hold Person on you', 'magic-missile': 'Magic Missile at you' };
  const ward = trigger.familiar_ward;
@@ -65,6 +67,7 @@ export function ReactionChoice({ campaignId, actorId, sheet, encounter }: {
    {damaged.hellish_rebuke && scrollButtons('combat-hellish-rebuke', 'hellish-rebuke', 'Hellish Rebuke')}
    {damaged.storms_thunder && <button type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection('combat-storms-thunder')}>Preview Storm&apos;s Thunder</button>}
    {damaged.retaliation && inventory.data?.filter(item => item.equipped && item.item_type === 'weapon' && isHandItem(item)).map(item => <button key={item.id} type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection(`combat-react:${item.id}`)}>Preview Retaliation with {item.name}</button>)}
+   {damaged.retaliation && <button type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection('combat-react:damage')}>Preview Retaliation with an Unarmed Strike</button>}
    <button type="button" className="hud-btn min-h-11" onClick={() => setSelection('combat-decline-reaction')}>Preview decline</button>
   </div>}
   {!selection && cast && <div className="flex shrink-0 flex-col gap-2">

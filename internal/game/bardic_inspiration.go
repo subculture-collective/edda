@@ -64,7 +64,7 @@ func bardBase(ctx context.Context, campaign domain.Campaign, pc domain.PlayerCha
 	var envelope struct {
 		Build *srd521.Build `json:"srd521"`
 	}
-	if err != nil || json.Unmarshal(pc.Stats, &envelope) != nil || pc.UserID == uuid.Nil || pc.UserID != campaign.CreatedBy || intent.Ability != "" || intent.Skill != "" || intent.EntryID != "" || (!slotLevel && intent.SlotLevel != 0) || envelope.Build == nil || envelope.Build.Class != "bard" || envelope.Build.Features == nil {
+	if err != nil || json.Unmarshal(pc.Stats, &envelope) != nil || pc.UserID == uuid.Nil || pc.UserID != campaign.CreatedBy || intent.Ability != "" || intent.Skill != "" || intent.EntryID != "" || (!slotLevel && intent.SlotLevel != 0) || envelope.Build == nil || !envelope.Build.Is("bard") || envelope.Build.Features == nil {
 		return result, nil, nil, nil
 	}
 	return result, envelope.Build, sheet, nil
@@ -107,7 +107,7 @@ func prepareBardicInspiration(ctx context.Context, database statedb.DBTX, campai
 	if len(result.Inspiration) == 0 {
 		return refuse("Nobody else within 60 feet who can see or hear you is without a Bardic Inspiration die.")
 	}
-	level := srd521.CharacterLevel(sheet)
+	level := srd521.LevelIn(sheet, "bard")
 	current, maximum := srd521.BardicInspirationUsesLeft(sheet)
 	for _, t := range result.Inspiration {
 		d := t.Distance
@@ -242,9 +242,9 @@ func prepareFontOfInspiration(ctx context.Context, database statedb.DBTX, campai
 		return result, nil
 	}
 	current, maximum := srd521.BardicInspirationUsesLeft(sheet)
-	slots, slotMaximum := resourceOf(sheet, fmt.Sprintf("spell-slot-%d", intent.SlotLevel))
+	slots, slotMaximum := resourceOf(sheet, srd521.SlotResource(sheet, intent.SlotLevel))
 	p.Available, p.Reason = true, ""
-	p.Costs = []ActionCost{{ResourceID: fmt.Sprintf("spell-slot-%d", intent.SlotLevel), Amount: 1}}
+	p.Costs = []ActionCost{{ResourceID: srd521.SlotResource(sheet, intent.SlotLevel), Amount: 1}}
 	p.CostStatus = "fixture-only"
 	p.SourceIDs = []string{fontOfInspirationSourceID}
 	p.Options = []string{
@@ -319,7 +319,7 @@ func applyCuttingWords(pc domain.PlayerCharacter, result *StoredAction, encounte
 		refuse(reason)
 		return
 	}
-	level := srd521.CharacterLevel(sheet)
+	level := srd521.LevelIn(sheet, "bard")
 	current, maximum := srd521.BardicInspirationUsesLeft(sheet)
 	roll := "attack roll, which can turn the hit into a miss (a natural 20 still hits)"
 	if choice == srd521.CuttingWordsDamage {

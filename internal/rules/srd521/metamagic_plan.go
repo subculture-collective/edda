@@ -148,7 +148,7 @@ func extendedConcentrationOwned(spell CohortSpell) bool {
 // metamagicLimit is how many ordinary options a casting may take now: one, or
 // two with Sorcery Incarnate while Innate Sorcery is active.
 func metamagicLimit(sheet *CharacterSheet) int {
-	if HasFeature(sheet, FeatureSorceryIncarnate) && InnateSorceryActive(sheet) {
+	if HasFeature(sheet, FeatureSorceryIncarnate) && innateSorceryOn(sheet) {
 		return 2
 	}
 	return 1
@@ -160,7 +160,8 @@ func metamagicLimit(sheet *CharacterSheet) int {
 // more ordinary options than the casting may take and too few Sorcery Points
 // each refuse the whole plan.
 func PlanMetamagic(b *Build, sheet *CharacterSheet, options []string, cast MetamagicCast) (*MetamagicPlan, error) {
-	if b == nil || b.Features == nil || b.Class != "sorcerer" || sheet == nil || !IsClassFeatureFixture(sheet) || !hasMetamagic(sheet) {
+	b = b.sorcererRecord()
+	if b == nil || b.Features == nil || !b.Is("sorcerer") || sheet == nil || !IsClassFeatureFixture(sheet) || !hasMetamagic(sheet) {
 		return nil, fmt.Errorf("Metamagic needs a Sorcerer of level 2 or more")
 	}
 	if len(options) == 0 {
@@ -236,7 +237,7 @@ func SpendMetamagicPlan(b *Build, sheet *CharacterSheet, options []string, cast 
 	if err != nil {
 		return nil, err
 	}
-	b.Features.SorceryPointsSpent += plan.Total
+	b.sorcererRecord().Features.SorceryPointsSpent += plan.Total
 	return plan, nil
 }
 

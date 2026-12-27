@@ -22,7 +22,7 @@ answer open no window, and the turn plays as before.
 | Answer | Action | Cost |
 |---|---|---|
 | Hellish Rebuke | `combat-hellish-rebuke` with `slot_level` | Reaction and one spell slot |
-| Retaliation | `combat-react` with an equipped melee weapon's item ID | Reaction |
+| Retaliation | `combat-react` with an equipped melee weapon's item ID, or `damage` for an Unarmed Strike | Reaction |
 | Superior Hunter's Defense | `combat-hunters-defense` | Reaction |
 | Decline | `combat-decline-reaction` | none |
 
@@ -48,11 +48,13 @@ refused: the spell is cast only from the window.
 
 A Path of the Berserker Barbarian of level 10 or more (the level 18 fixture)
 has the Retaliation capability. It qualifies when the creature that damaged it
-is within 5 feet on a clear melee path and the Barbarian has an equipped
-melee weapon. The attack is the ordinary weapon attack the Opportunity Attack
-uses, with the same conditions, and its receipt names
-`srd-5.2.1:character/feature/barbarian/berserker/retaliation`. Rage is not
-needed, and Retaliation does not need to see the attacker.
+is within 5 feet on a clear melee path. The attack is the ordinary weapon attack
+the Opportunity Attack uses, with the same conditions, or an Unarmed Strike that
+deals damage, which needs no weapon. Its receipt names
+`srd-5.2.1:character/feature/barbarian/berserker/retaliation`. Either can [knock the
+creature out](source-bound-conditions.md#knocking-out-a-creature-2066) (`+knock-out`). Rage is not needed, and Retaliation does
+not need to see the attacker. In the terminal: `/fight react WEAPON-ID` or
+`/fight react unarmed`. In another shape Retaliation isn't offered.
 
 ## Improve Fate first
 
@@ -62,9 +64,6 @@ windows: Improve Fate is not a Reaction and can turn the hit into a miss. See
 
 ## Not covered
 
-- An Opportunity Attack a foe makes against the player's retreat opens no
-  window, for these Reactions or for Deflect Attacks, Uncanny Dodge, Cutting
-  Words and [Shield](spell-cohort.md#shield-1399). That hit resolves inside the player's own move, which can't wait.
-- Retaliation with an Unarmed Strike is not offered.
+- A Grapple or a Shove instead of the damage of a Retaliation's Unarmed Strike.
 - Damage that is not a foe's attack roll (a spell area, a turn effect) opens
   no window.

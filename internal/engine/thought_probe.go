@@ -105,7 +105,7 @@ func thoughtArcana(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, e *combat
 	if !ok {
 		return false, nil
 	}
-	dc, err := caster.saveDC()
+	dc, err := caster.saveDC(srd521.DetectThoughtsSpell)
 	if err != nil {
 		return false, err
 	}

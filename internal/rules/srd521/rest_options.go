@@ -9,7 +9,7 @@ type restOption struct{ Name, Entry string }
 // The options of each rest, in the order its entry lists them.
 var (
 	shortRestOptions = []restOption{
-		{"dice=", "hit-dice-"}, {"restore=", "restore-"},
+		{"dice=", "hit-dice-"}, {"dice-d6=", "hit-dice-d6-"}, {"dice-d8=", "hit-dice-d8-"}, {"dice-d10=", "hit-dice-d10-"}, {"dice-d12=", "hit-dice-d12-"}, {"restore=", "restore-"},
 		{"memorize=", shortRestMemorize}, {"natural-recovery=", shortRestNaturalRecovery}, {"arcane-recovery=", shortRestArcaneRecovery},
 		{"book=", restBook}, {"resilience=", restResilience}, {"hunter=", "+hunter="},
 	}
@@ -43,7 +43,7 @@ func RestEntry(kind string, options []string) (string, bool) {
 			continue
 		}
 		delete(values, o.Name)
-		if o.Name == "restore=" && entry != "" {
+		if (o.Name == "restore=" || strings.HasPrefix(o.Name, "dice-d")) && entry != "" {
 			entry += "+"
 		}
 		if o.Name == "weapon-mastery=" {

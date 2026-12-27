@@ -83,10 +83,21 @@ Declining (`combat-decline-reaction`) spends nothing. A Bard with no use left, o
 outside the College of Lore, is not offered the hit. There is no save trigger and
 no hearing, language or charm-immunity condition.
 
+The same feature answers what a foe rolls against someone else. When a foe the Bard
+can see within 60 feet hits a companion or another creature, or succeeds on an ability
+check, and the Bard has its Reaction and a use left, the action [stops at that
+roll](failed-save-window.md#other-rolls-that-wait):
+
+- **an attack that hits**: the die comes off the attack roll, which can turn the hit
+  into a miss, or off the damage. The roll itself is offered only when the largest die
+  could change it, and never on a natural 20.
+- **an ability check that succeeds**, such as a search for a hidden character or an
+  escape from a spell: the die comes off the check, when it could change the outcome.
+
 ## Not covered
 
-- Cutting Words against an ability check, or against a roll other than a foe's
-  hit in the two-actor encounter.
+- Damage that comes without an attack roll, such as a foe's breath weapon.
+- Rolls outside a fight, and Initiative.
 
 ## Verification
 

@@ -19,7 +19,7 @@ import (
 // the cast's outcome ("" when the invocation doesn't apply). Positions exist
 // only in an encounter; elsewhere the push is only named.
 func repellingBlast(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, sheet *srd521.CharacterSheet, spell srd521.CohortSpell, creature uuid.UUID, outcome string, encounter *combat.Encounter) (string, error) {
-	if !srd521.HasFeature(sheet, srd521.FeatureRepelling+":"+spell.ID) || (outcome != "hit" && outcome != "critical-hit") {
+	if srd521.WarlockLevel(sheet) < 1 || !srd521.HasFeature(sheet, srd521.FeatureRepelling+":"+spell.ID) || (outcome != "hit" && outcome != "critical-hit") {
 		return "", nil
 	}
 	if !activeEncounter(encounter) || encounterActor(encounter, creature) == nil {
@@ -51,19 +51,15 @@ func lifedrinkerHeal(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc do
 	if srd521.HitDiceLeft(sheet) < 1 {
 		return " Lifedrinker: you have no Hit Die to spend, so nothing heals.", nil
 	}
-	sides := srd521.FeatureHitDie("warlock")
+	sides, err := spendHitDie(ctx, tx, campaignID, pc.ID)
+	if err != nil {
+		return "", err
+	}
 	roll := sheet.HitDice(dice).Intn(sides)
 	if roll < 0 || roll >= sides {
 		return "", fmt.Errorf("invalid d%d", sides)
 	}
 	amount := sheet.HitDieHeals(srd521.LifedrinkerHeal(roll+1, sheet.Abilities["constitution"].Modifier.Value))
-	tag, err := tx.Exec(ctx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,hit_dice}',to_jsonb((stats#>>'{srd521,hit_dice}')::int-1)),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND (stats#>>'{srd521,hit_dice}')::int>0`, pc.ID, campaignID)
-	if err != nil {
-		return "", err
-	}
-	if tag.RowsAffected() != 1 {
-		return "", ErrActionRefresh
-	}
 	healed, err := healCaster(ctx, tx, campaignID, pc, amount, encounter, dice)
 	if err != nil {
 		return "", err

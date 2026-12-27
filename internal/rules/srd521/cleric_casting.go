@@ -152,7 +152,7 @@ func validateClericFields(b *Build, level int) error {
 
 // isClericCaster reports a class feature Cleric with the cast entitlement.
 func isClericCaster(b *Build) bool {
-	return b != nil && b.Features != nil && b.Class == "cleric" && b.Casting != nil && b.Casting.SpellCohort != nil
+	return b != nil && b.Features != nil && b.Is("cleric") && b.Casting != nil && b.Casting.SpellCohort != nil
 }
 
 // validateClericCasting checks the cast entitlement of a class feature Cleric

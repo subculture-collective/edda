@@ -70,7 +70,7 @@ func validateBardSkills(level int, b *Build) error {
 
 // bardFixture checks that b is a Bard class feature fixture.
 func bardFixture(b *Build, level int) error {
-	if b == nil || b.Features == nil || b.Class != "bard" || level < 1 || level > 20 {
+	if b == nil || b.Features == nil || !b.Is("bard") || level < 1 || level > 20 {
 		return fmt.Errorf("a Bard is required")
 	}
 	return nil
@@ -90,18 +90,25 @@ func ChooseBardExpertise(b *Build, level int, skills []string) error {
 	if err := bardFixture(b, level); err != nil {
 		return err
 	}
+	open := 0
+	for skill := range skillAbilities {
+		if bardProficient(b, skill) && !b.expert(skill) {
+			open++
+		}
+	}
+	count := b.expertise(bardExpertisePerFeature, open)
 	switch {
 	case len(b.Expertise) == 0 && level < bardExpertiseLevel:
 		return fmt.Errorf("Expertise needs Bard level %d", bardExpertiseLevel)
 	case len(b.Expertise) == bardExpertisePerFeature && level < bardMoreExpertiseLevel:
 		return fmt.Errorf("two more Expertise skills need Bard level %d", bardMoreExpertiseLevel)
-	case len(b.Expertise) >= 2*bardExpertisePerFeature || len(b.Expertise)%bardExpertisePerFeature != 0:
+	case len(b.Expertise) >= 2*bardExpertisePerFeature || b.part == nil && len(b.Expertise)%bardExpertisePerFeature != 0:
 		return fmt.Errorf("every Bard Expertise skill was already chosen")
-	case len(skills) != bardExpertisePerFeature || skills[0] == skills[1]:
+	case len(skills) != count || count > 1 && skills[0] == skills[1]:
 		return fmt.Errorf("choose two distinct skills for Expertise")
 	}
 	for _, skill := range skills {
-		if !bardProficient(b, skill) || slices.Contains(b.Expertise, skill) {
+		if !bardProficient(b, skill) || b.expert(skill) {
 			return fmt.Errorf("Expertise needs a proficient skill you have no Expertise in")
 		}
 	}
@@ -119,7 +126,7 @@ func ChooseLoreBonusSkills(b *Build, level int, skills []string) ([]SkillProvena
 		return nil, err
 	}
 	switch {
-	case b.Features.Subclass != CollegeOfLore || level < loreProficienciesLevel:
+	case b.subclassOf("bard") != CollegeOfLore || level < loreProficienciesLevel:
 		return nil, fmt.Errorf("Bonus Proficiencies needs a College of Lore Bard of level %d", loreProficienciesLevel)
 	case len(b.Features.LoreSkills) != 0:
 		return nil, fmt.Errorf("Bonus Proficiencies was already chosen")

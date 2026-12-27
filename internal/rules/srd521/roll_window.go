@@ -211,8 +211,7 @@ func ResolveRollChoice(sheet *CharacterSheet, roll FailedRoll, target int, choic
 		r.GivenBy, r.Spent = f.Held.GivenBy, true
 		r.SourceIDs = append(r.SourceIDs, bardicInspirationUseSource)
 	case RollPeerless:
-		_, level := hitDiceResource(sheet)
-		if err := add(BardicInspirationDie(level), 1); err != nil {
+		if err := add(BardicInspirationDie(LevelIn(sheet, "bard")), 1); err != nil {
 			return nil, err
 		}
 		r.SourceIDs = append(r.SourceIDs, peerlessSkillSource, bardicInspirationSource)

@@ -310,7 +310,7 @@ func conditionImmunities(ctx context.Context, tx pgx.Tx, campaignID, creatureID 
 	}
 	// Mindless Rage: a raging Berserker with it is immune to Charmed and
 	// Frightened. An instance already held was ended as the Rage began.
-	if player && (instance.Condition == srd521.ConditionCharmed || instance.Condition == srd521.ConditionFrightened) && actor != nil && actor.Rage != nil && actor.Rage.Mindless {
+	if player && actor != nil && actor.Rage.Immune(instance.Condition) {
 		immunities = append(immunities, instance.Condition)
 	}
 	// Heroism: its creature is immune to Frightened while the spell lasts.

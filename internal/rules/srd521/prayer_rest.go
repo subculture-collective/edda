@@ -63,7 +63,11 @@ func ApplyPrayerRestBenefitWithDice(b *Build, sheet *CharacterSheet, castID stri
 		return nil, fmt.Errorf("unavailable Hit Dice choice")
 	}
 	r := &EffectReceipt{RulesVersion: "srd-5.2.1", Kind: ShortRest, TimeBefore: now, TimeAfter: now, HPBefore: sheet.HP.Value, HPAfter: sheet.HP.Value, HitDiceBefore: b.HitDice, HitDiceAfter: b.HitDice, SourceIDs: []string{prefix + "content/spells/prayer-of-healing"}}
-	if err := spendRestHitDice(b, sheet, spend, sides, r, dice); err != nil {
+	pools := b.largestHitDice(spend)
+	if len(pools) > 0 {
+		sides = pools[0].Sides
+	}
+	if err := spendRestHitDice(b, sheet, pools, r, dice); err != nil {
 		return nil, err
 	}
 	r.Recharge = &RechargeEvent{Event: RestCompleted, ActionID: castID, CompletedAt: now}
@@ -79,7 +83,7 @@ func ApplyPrayerRestBenefitWithDice(b *Build, sheet *CharacterSheet, castID stri
 	if spend > 0 {
 		out.HitDice = &PrayerHitDiceResult{Chosen: spend, Sides: sides, Rolls: r.HealingDice, Before: r.HitDiceBefore, After: r.HitDiceAfter, HPBefore: r.HPBefore, HPAfter: r.HPAfter}
 		out.SourceIDs = append(out.SourceIDs, prefix+"rules-glossary/short-rest", prefix+"character/hit-dice")
-		out.Text += fmt.Sprintf("; spent %d of %d chosen d%d Hit Dice", len(r.HealingDice), spend, sides)
+		out.Text += fmt.Sprintf("; spent %s Hit Dice", hitDiceSpent(b, len(r.HealingDice), pools))
 	}
 	return out, nil
 }

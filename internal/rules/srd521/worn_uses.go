@@ -53,11 +53,17 @@ func WornUseReason(sheet *CharacterSheet, stats []byte, item ItemRecord, now int
 // highest expended one of level 3 or lower, or 0 for none.
 func PearlSlot(sheet *CharacterSheet) int {
 	for level := PearlMaxSlot; level > 0; level-- {
-		if left, most := resourceUses(sheet, fmt.Sprintf("spell-slot-%d", level)); left < most {
+		left, most := resourceUses(sheet, fmt.Sprintf("spell-slot-%d", level))
+		pact, pactMost := resourceUses(sheet, fmt.Sprintf("pact-slot-%d", level))
+		if left+pact < most+pactMost {
 			return level
 		}
 	}
 	return 0
+}
+
+func slotSpent(f *FeatureFixture, level int) bool {
+	return level <= len(f.SlotsSpent) && f.SlotsSpent[level-1] > 0
 }
 
 // RegainSlot gives back one expended spell slot of level on the detached build.
@@ -66,9 +72,9 @@ func RegainSlot(b *Build, level int) bool {
 	switch {
 	case b == nil || level < 1 || level > 9:
 		return false
-	case b.Features != nil && b.Features.PactSlotsSpent > 0:
+	case b.Features != nil && b.Features.PactSlotsSpent > 0 && (!b.Multi() || level == PactSlotLevel(b.LevelIn("warlock", 0)) && !slotSpent(b.Features, level)):
 		b.Features.PactSlotsSpent--
-	case b.Features != nil && level <= len(b.Features.SlotsSpent) && b.Features.SlotsSpent[level-1] > 0:
+	case b.Features != nil && slotSpent(b.Features, level):
 		b.Features.SlotsSpent[level-1]--
 		normalizeSlotsSpent(b.Features)
 	case (b.Features == nil || isInitiateCaster(b)) && b.Casting != nil && b.Casting.SpellCohort != nil:

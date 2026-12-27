@@ -266,9 +266,5 @@ func ApplyDivineStrike(sheet *CharacterSheet, r *AttackReceipt, damageType strin
 
 // ClericLevel is a Cleric's level, or 0.
 func ClericLevel(sheet *CharacterSheet) int {
-	if !IsClassFeatureFixture(sheet) || !strings.HasPrefix(sheet.Scope, "cleric-") {
-		return 0
-	}
-	_, level := hitDiceResource(sheet)
-	return level
+	return fixtureClassLevel(sheet, "cleric")
 }

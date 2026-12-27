@@ -32,7 +32,9 @@ type CastingBuild struct {
 // Spell is a player-visible supported spell and its casting requirements.
 type Spell struct {
 	// GrantedAction offers only a recipient's follow-up, without teaching the spell.
-	GrantedAction       bool     `json:"granted_action,omitempty"`
+	GrantedAction bool `json:"granted_action,omitempty"`
+	// Class is the class whose spell it is, for a character with several.
+	Class               string   `json:"class,omitempty"`
 	Playable            bool     `json:"playable"`
 	ID                  string   `json:"id"`
 	Label               string   `json:"label"`

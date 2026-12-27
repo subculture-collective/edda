@@ -1,4 +1,4 @@
-import type { CasterLevelChoice, CharacterSheetProjection, InitiateOptions } from '../api/types';
+import type { CasterLevelChoice, CharacterSheetProjection, ClassLevelOption, InitiateOptions } from '../api/types';
 
 // The Hit Die and fixed Hit Points each advancing class uses.
 const hitDice: Record<string, [die: number, fixed: number]> = { fighter: [10, 6], barbarian: [12, 7], bard: [8, 5], cleric: [8, 5], druid: [8, 5], monk: [8, 5], sorcerer: [6, 4], wizard: [6, 4], paladin: [10, 6], warlock: [8, 5], rogue: [8, 5], ranger: [10, 6] };
@@ -7,6 +7,35 @@ const capitalized = (name: string) => name.charAt(0).toUpperCase() + name.slice(
 
 /** The class named by a sheet scope or receipt class, such as "Cleric". */
 export const className = (scope: string) => capitalized(scope.split('-')[0] || 'fighter');
+
+/** The classes of a character and their levels, its first class first. */
+export function classLevels(sheet: CharacterSheetProjection): { class: string; label: string; level: number }[] {
+  if (sheet.classes?.length) return sheet.classes;
+  const [, name, level] = /^([a-z]+)-(\d+)-/.exec(sheet.scope) ?? [];
+  return name ? [{ class: name, label: capitalized(name), level: Number(level) }] : [];
+}
+
+/** The character's level in one class, or 0. */
+export const classLevel = (sheet: CharacterSheetProjection | undefined, name: string) => sheet ? classLevels(sheet).find(held => held.class === name)?.level ?? 0 : 0;
+
+/** How many weapon kinds a Fighter of this level masters. */
+export const fighterMasteries = (level: number) => level >= 16 ? 6 : level >= 10 ? 5 : level >= 4 ? 4 : 3;
+
+/** The classes a level can be taken in through the class form: all of them, or the new ones when the character has one class, whose own entries stay in the menu. */
+export const formClasses = (sheet: CharacterSheetProjection) => (sheet.class_options ?? []).filter(option => sheet.classes?.length || option.level === 1);
+
+/** What a class asks for with these picks: a choice another one opens appears with it. */
+export function classGroups(option: ClassLevelOption, picks: Record<string, string[]>, sheet: CharacterSheetProjection): CasterLevelChoice[] {
+  const open = option.choices.filter(({ needs }) => !needs || picks[needs.split('/')[0]]?.includes(needs.split('/')[1]));
+  return open.map(group => group.verb === 'prepared' && picks.spellbook ? { ...group, options: group.options.filter(id => picks.spellbook.includes(id)) } : bookGroup(group, picks, sheet));
+}
+
+/** A Wizard's choice from its spellbook, which holds the spells it is learning too. */
+export function bookGroup(group: CasterLevelChoice, picks: Record<string, string[]>, sheet: CharacterSheetProjection): CasterLevelChoice {
+  if (!fromSpellbook(group.verb)) return group;
+  const book = sheet.spellbook?.away ? sheet.spellbook.unwritten : sheet.spellbook?.book;
+  return { ...group, options: group.options.filter(id => [book, picks['learn-wizard-spell'], picks['learn-savant']].some(held => held?.includes(id))) };
+}
 
 /** The Hit Die a class advances with. */
 export const advancementDie = (klass: string) => hitDice[klass]?.[0] ?? 10;
@@ -62,10 +91,12 @@ export function casterEntries(groups: CasterLevelChoice[], picks: Record<string,
   const entries: string[] = [];
   const learned = new Set<string>();
   const prepared = new Set<string>();
+  const expert = new Set<string>();
   for (const { verb, count, replace, options } of groups) {
     // A Wizard can prepare or master a spell learned on this same level. A
-    // mastered or signature spell stays outside the prepared list.
-    const selected = fromSpellbook(verb) ? prepared : learned;
+    // mastered or signature spell stays outside the prepared list. Expertise is
+    // for a skill the character has, also one learned with it.
+    const selected = verb === 'expertise' ? expert : fromSpellbook(verb) || verb === 'prepared' ? prepared : learned;
     const values = picks[verb] ?? [];
     if (replace && !values[0]) continue;
     const additions = replace ? values.slice(1) : values;

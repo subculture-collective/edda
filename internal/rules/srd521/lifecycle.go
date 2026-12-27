@@ -125,9 +125,9 @@ func endFeatureConcentration(b *Build, sheet *CharacterSheet, entry string, now 
 	case FlamingSphereSpell:
 		level = max(2, c.CastSlotLevel)
 	case EnthrallSpell:
-		level = PactSlotLevel(WarlockLevel(sheet))
+		level = max(2, c.CastSlotLevel, PactSlotLevel(WarlockLevel(sheet)))
 	}
-	left, _ := resourceUses(sheet, fmt.Sprintf("spell-slot-%d", level))
+	left, _ := resourceUses(sheet, SlotResource(sheet, level))
 	reason := ConcentrationLabel(c.Spell) + " concentration ended voluntarily; no action or slot cost."
 	if c.Spell == ClairvoyanceSpell {
 		reason = "Clairvoyance sensor concentration ended voluntarily; no action or slot cost."

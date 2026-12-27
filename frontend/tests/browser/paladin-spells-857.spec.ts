@@ -9,7 +9,7 @@ for (const width of [390, 1440]) {
     let posts = 0;
     let result: unknown;
     await page.route('**/api/v1/campaigns/alpha/character', r => r.fulfill({ json: { ...character(), level: 2, rules_version: 'srd-5.2.1', sheet: {
-      ...fixture.sheet, scope: 'paladin-class-feature-isolated-fixture',
+      ...fixture.sheet, scope: 'paladin-5-features-isolated-fixture',
       paladin_replacement: { from: [{ id: 'heroism', label: 'Heroism' }], to: [{ id: 'command', label: 'Command' }] },
     } } }));
     await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', r => r.fulfill({ json: {

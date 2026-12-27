@@ -3,6 +3,7 @@ package srd521
 import (
 	"cmp"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -99,7 +100,7 @@ func FeatureLongRest(b *Build, sheet *CharacterSheet, entry, actionID string, no
 	}
 	// The Wizard changes its spells as the rest finishes, so a refused choice
 	// refuses the whole rest before anything changes.
-	if err := applyLongRestChoices(b, hitDiceLevel(sheet), choices); err != nil {
+	if err := applyLongRestChoices(b, sheet, choices); err != nil {
 		return nil, fmt.Errorf("Long Rest spell change refused: %w", err)
 	}
 	r := &EffectReceipt{RulesVersion: "srd-5.2.1", Kind: LongRest, TimeBefore: now, HPBefore: sheet.HP.Value, HPAfter: sheet.HP.Value, HitDiceBefore: b.HitDice, Resumed: resumed, StoppedAfterHours: stopped, SourceIDs: []string{prefix + "rules-glossary/long-rest"}}
@@ -111,7 +112,7 @@ func FeatureLongRest(b *Build, sheet *CharacterSheet, entry, actionID string, no
 	} else {
 		r.TimeAfter = now + (LongRestHours(sheet)+resumed)*3600
 		r.HPAfter = sheet.healed(sheet.MaxHP.Value)
-		b.HitDice = mostHitDice(sheet)
+		b.restoreHitDice(sheet)
 		*last = &r.TimeAfter
 		recovered := "all HP and Hit Dice recovered."
 		if reason := sheet.NoHealing(); reason != "" {
@@ -240,7 +241,7 @@ func hitDiceResource(sheet *CharacterSheet) (current, level int) {
 }
 
 // CharacterLevel is the level that a sheet's features go by.
-func CharacterLevel(sheet *CharacterSheet) int { return hitDiceLevel(sheet) }
+func CharacterLevel(sheet *CharacterSheet) int { return cmp.Or(sheet.total, hitDiceLevel(sheet)) }
 
 // mostHitDice is how many Hit Dice a Long Rest leaves the character with.
 func mostHitDice(sheet *CharacterSheet) int {
@@ -276,37 +277,61 @@ func RestoreEntry(n int) string { return fmt.Sprintf("restore-%d", n) }
 
 // ParseShortRestEntry reads a Short Rest entry: "", "hit-dice-N", "restore-M"
 // or "hit-dice-N+restore-M". It returns the Hit Dice spent and the Sorcery
-// Points to regain.
+// Points to regain. A character with several classes names dice of another size
+// than its first class's as "hit-dice-d6-N", after the others.
 func ParseShortRestEntry(entry string) (spend, restore int, ok bool) {
+	pools, restore, ok := parseShortRest(entry)
+	for _, p := range pools {
+		spend += p.Dice
+	}
+	return spend, restore, ok
+}
+
+// RestHitDice are the Hit Dice that a Short Rest entry spends, by size.
+func RestHitDice(entry string) []HitDicePool {
+	pools, _, _ := parseShortRest(entry)
+	return pools
+}
+
+func parseShortRest(entry string) (pools []HitDicePool, restore int, ok bool) {
 	if entry == "" {
-		return 0, 0, true
+		return nil, 0, true
 	}
 	for _, part := range strings.Split(entry, "+") {
 		switch {
-		case strings.HasPrefix(part, "hit-dice-") && spend == 0:
+		case strings.HasPrefix(part, "hit-dice-d"):
+			size, count, _ := strings.Cut(strings.TrimPrefix(part, "hit-dice-d"), "-")
+			sides, err := strconv.Atoi(size)
+			n, bad := strconv.Atoi(count)
+			if err != nil || bad != nil || n < 1 || sides < 1 || (HitDicePool{sides, n}).entry() != part ||
+				slices.ContainsFunc(pools, func(p HitDicePool) bool { return p.Sides == sides }) {
+				return nil, 0, false
+			}
+			pools = append(pools, HitDicePool{sides, n})
+		case strings.HasPrefix(part, "hit-dice-") && len(pools) == 0:
 			n, err := strconv.Atoi(strings.TrimPrefix(part, "hit-dice-"))
 			if err != nil || n < 1 || HitDiceEntry(n) != part {
-				return 0, 0, false
+				return nil, 0, false
 			}
-			spend = n
+			pools = append(pools, HitDicePool{0, n})
 		case strings.HasPrefix(part, "restore-") && restore == 0:
 			n, err := strconv.Atoi(strings.TrimPrefix(part, "restore-"))
 			if err != nil || n < 1 || RestoreEntry(n) != part {
-				return 0, 0, false
+				return nil, 0, false
 			}
 			restore = n
 		default:
-			return 0, 0, false
+			return nil, 0, false
 		}
 	}
-	return spend, restore, entry == shortRestEntry(spend, restore)
+	return pools, restore, entry == shortRestEntry(pools, restore)
 }
 
 // shortRestEntry is the one canonical spelling of a Short Rest entry.
-func shortRestEntry(spend, restore int) string {
+func shortRestEntry(pools []HitDicePool, restore int) string {
 	var parts []string
-	if spend > 0 {
-		parts = append(parts, HitDiceEntry(spend))
+	for _, p := range pools {
+		parts = append(parts, p.entry())
 	}
 	if restore > 0 {
 		parts = append(parts, RestoreEntry(restore))
@@ -351,18 +376,15 @@ func FeatureShortRest(b *Build, sheet *CharacterSheet, entry, actionID string, n
 	base, memorize, parsed := ParseShortRestMemorize(entry)
 	spend, restore, ok := ParseShortRestEntry(base)
 	ok = ok && parsed
-	sides := 0
-	if b != nil {
-		sides = b.HitDieSides()
-	}
-	if restingLastLongRest(b) == nil || !restingFixture(sheet) || sides == 0 || !ok || actionID == "" || now < 0 {
+	if restingLastLongRest(b) == nil || !restingFixture(sheet) || b.HitDieSides() == 0 || !ok || actionID == "" || now < 0 {
 		return nil, fmt.Errorf("unsupported Short Rest")
 	}
 	if sheet.HP.Value < 1 {
 		return nil, fmt.Errorf("a Short Rest needs at least 1 Hit Point")
 	}
-	if spend > b.HitDice {
-		return nil, fmt.Errorf("only %d Hit Dice remain", b.HitDice)
+	pools, err := b.restHitDice(RestHitDice(base))
+	if err != nil {
+		return nil, err
 	}
 	if reason := HitDiceReason(sheet, spend); reason != "" {
 		return nil, fmt.Errorf("%s", reason)
@@ -387,10 +409,10 @@ func FeatureShortRest(b *Build, sheet *CharacterSheet, entry, actionID string, n
 		return nil, fmt.Errorf("Memorize Spell refused: %s", reason)
 	}
 	r := &EffectReceipt{RulesVersion: "srd-5.2.1", Kind: ShortRest, TimeBefore: now, TimeAfter: now + 3600, HPBefore: sheet.HP.Value, HPAfter: sheet.HP.Value, HitDiceBefore: b.HitDice, SourceIDs: []string{prefix + "rules-glossary/short-rest", prefix + "character/hit-dice"}}
-	if err := spendRestHitDice(b, sheet, spend, sides, r, dice); err != nil {
+	if err := spendRestHitDice(b, sheet, pools, r, dice); err != nil {
 		return nil, err
 	}
-	r.Reason = fmt.Sprintf("Completed one-hour Short Rest; spent %d of %d chosen d%d Hit Dice.", len(r.HealingDice), spend, sides)
+	r.Reason = fmt.Sprintf("Completed one-hour Short Rest; spent %s Hit Dice.", hitDiceSpent(b, len(r.HealingDice), pools))
 	if len(r.HealingDice) < spend {
 		r.Reason += " HP reached its maximum, so the rest were kept."
 	}
@@ -412,7 +434,7 @@ func FeatureShortRest(b *Build, sheet *CharacterSheet, entry, actionID string, n
 		r.Reason += fmt.Sprintf(" Arcane Recovery: studied your spellbook and recovered %d expended spell slot(s).", len(arcane))
 	}
 	if memorize != (MemorizeSwap{}) {
-		if err := MemorizeSpell(b, hitDiceLevel(sheet), memorize.Old, memorize.New); err != nil {
+		if err := MemorizeSpell(b, LevelIn(sheet, "wizard"), memorize.Old, memorize.New); err != nil {
 			return nil, fmt.Errorf("Memorize Spell refused: %w", err)
 		}
 		r.SourceIDs = append(r.SourceIDs, memorizeSpellSource)
@@ -436,19 +458,21 @@ func HitDiceReason(sheet *CharacterSheet, spend int) string {
 }
 
 // spendRestHitDice records only actual Hit Dice rolled, with no recovery or elapsed time.
-func spendRestHitDice(b *Build, sheet *CharacterSheet, spend, sides int, r *EffectReceipt, dice Dice) error {
+func spendRestHitDice(b *Build, sheet *CharacterSheet, pools []HitDicePool, r *EffectReceipt, dice Dice) error {
 	constitution := sheet.Abilities["constitution"].Modifier.Value
-	for range spend {
-		if r.HPAfter >= sheet.MaxHP.Value {
-			break
+	for _, p := range pools {
+		for range p.Dice {
+			if r.HPAfter >= sheet.MaxHP.Value {
+				break
+			}
+			v := sheet.HitDice(dice).Intn(p.Sides)
+			if v < 0 || v >= p.Sides {
+				return fmt.Errorf("invalid d%d", p.Sides)
+			}
+			r.HealingDice = append(r.HealingDice, v+1)
+			b.spendHitDie(p.Sides)
+			r.HPAfter = min(sheet.MaxHP.Value, r.HPAfter+sheet.HitDieHeals(max(1, v+1+constitution)))
 		}
-		v := sheet.HitDice(dice).Intn(sides)
-		if v < 0 || v >= sides {
-			return fmt.Errorf("invalid d%d", sides)
-		}
-		r.HealingDice = append(r.HealingDice, v+1)
-		b.HitDice--
-		r.HPAfter = min(sheet.MaxHP.Value, r.HPAfter+sheet.HitDieHeals(max(1, v+1+constitution)))
 	}
 	r.HitDiceAfter = b.HitDice
 	return nil

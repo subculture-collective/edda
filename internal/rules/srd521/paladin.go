@@ -200,7 +200,7 @@ func ResolveLayOnHands(b *Build, sheet *CharacterSheet, target LayOnHandsTarget,
 // condition stay. It changes b's spent counter and returns the new conditions
 // in ConditionsPost; nothing changes when it refuses.
 func ResolveLayOnHandsPlan(b *Build, sheet *CharacterSheet, target LayOnHandsTarget, plan LayOnHandsPlan) (*LayOnHandsReceipt, error) {
-	if reason := LayOnHandsReason(sheet); reason != "" || b == nil || b.Features == nil || b.Class != "paladin" {
+	if reason := LayOnHandsReason(sheet); reason != "" || b == nil || b.Features == nil || !b.Is("paladin") {
 		return nil, fmt.Errorf("Lay On Hands unavailable: %s", reason)
 	}
 	pool, _ := resourceUses(sheet, FeatureLayOnHands)

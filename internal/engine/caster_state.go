@@ -15,6 +15,10 @@ import (
 // saveCaster changes only the fixture's casting or Fighter recovery fields, keeping other
 // stored stats (including unknown metadata) intact. The caller owns the lock.
 func saveCaster(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, b *srd521.Build, hp int) error {
+	b, err := b.Whole()
+	if err != nil {
+		return err
+	}
 	// A spell ending or being replaced also retires its saved target history.
 	if c := b.Casting; c != nil && c.SpellCohort != nil && c.SpellCohort.Eyebite != nil {
 		if c.Concentration == nil || c.Concentration.Spell != srd521.EyebiteSpell || c.Concentration.ID != c.SpellCohort.Eyebite.CastID {
@@ -62,6 +66,9 @@ func saveCaster(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, b *sr
 		saved := map[string]any{"hit_dice": b.HitDice, "features": b.Features}
 		if b.Monk != nil {
 			saved = map[string]any{"hit_dice": b.HitDice, "monk": b.Monk}
+		}
+		if b.Multi() {
+			saved["features"], saved["classes"], saved["expertise"] = b.Features, b.Classes, b.Expertise
 		}
 		if b.Casting != nil {
 			saved["casting"] = b.Casting
@@ -217,4 +224,33 @@ func saveLinkedConcentration(ctx context.Context, tx pgx.Tx, campaign, actor uui
 		}
 	}
 	return nil
+}
+
+// spendHitDie takes away one of a character's largest unspent Hit Point Dice
+// and returns its size.
+func spendHitDie(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID) (int, error) {
+	var stats []byte
+	if err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2`, actor, campaign).Scan(&stats); err != nil {
+		return 0, err
+	}
+	var envelope struct {
+		Build srd521.Build `json:"srd521"`
+	}
+	if err := json.Unmarshal(stats, &envelope); err != nil {
+		return 0, err
+	}
+	b := &envelope.Build
+	sides := srd521.SpendLargestHitDie(b)
+	if sides == 0 {
+		return 0, ErrActionRefresh
+	}
+	saved := map[string]any{"hit_dice": b.HitDice}
+	if b.Multi() {
+		saved["classes"] = b.Classes
+	}
+	fields, err := json.Marshal(saved)
+	if err != nil {
+		return 0, err
+	}
+	return sides, guarded(ctx, tx, `UPDATE player_characters SET stats=jsonb_set(stats,'{srd521}',stats->'srd521'||$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, fields, actor, campaign)
 }

@@ -152,14 +152,15 @@ func TestWardDays(t *testing.T) {
 
 func TestSpendStoredSlot(t *testing.T) {
 	cleric := &Build{Casting: &CastingBuild{SpellCohort: &SpellCohortFixture{Slots: [9]int{4, 3, 3}}}}
+	sheet := &CharacterSheet{Resources: []Resource{{ID: "spell-slot-1", Current: 4, Maximum: 4}, {ID: "spell-slot-2", Current: 3, Maximum: 3}, {ID: "spell-slot-3", Current: 3, Maximum: 3}}}
 	r := &CohortCastReceipt{SlotLevel: 3, SlotsBefore: 4, SlotsAfter: 3}
-	if err := SpendStoredSlot(cleric, 3, r); err != nil || cleric.Casting.SpellCohort.Slots[2] != 2 || r.SlotsAfter != 2 || r.Reason == "" {
+	if err := SpendStoredSlot(cleric, sheet, 3, r); err != nil || cleric.Casting.SpellCohort.Slots[2] != 2 || r.SlotsAfter != 2 || r.Reason == "" {
 		t.Errorf("%+v, %+v, %v", cleric.Casting.SpellCohort.Slots, r, err)
 	}
-	if err := SpendStoredSlot(cleric, 2, r); err != nil || cleric.Casting.SpellCohort.Slots[1] != 2 || r.SlotsAfter != 2 {
+	if err := SpendStoredSlot(cleric, sheet, 2, r); err != nil || cleric.Casting.SpellCohort.Slots[1] != 2 || r.SlotsAfter != 2 {
 		t.Errorf("a slot of another level: %+v, %+v, %v", cleric.Casting.SpellCohort.Slots, r, err)
 	}
-	if err := SpendStoredSlot(cleric, 5, r); err == nil {
+	if err := SpendStoredSlot(cleric, sheet, 5, r); err == nil {
 		t.Error("spent a slot that isn't there")
 	}
 }

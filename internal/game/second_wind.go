@@ -45,7 +45,7 @@ func prepareSecondWind(pc domain.PlayerCharacter, intent ActionIntent, encounter
 		return
 	}
 	current, maximum := srd521.SecondWindUsesLeft(sheet)
-	level := srd521.CharacterLevel(sheet)
+	level := srd521.LevelIn(sheet, "fighter")
 	p.Modifier = nil
 	p.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}, {ResourceID: srd521.FeatureSecondWind, Amount: 1}}
 	p.SourceIDs = []string{secondWindSource}

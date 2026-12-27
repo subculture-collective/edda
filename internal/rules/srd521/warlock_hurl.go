@@ -112,7 +112,7 @@ func (r *HurlReceipt) RestoredWith(slotLevel int) {
 // "": the use must be expended and a Pact Magic slot left.
 func HurlRestoreReason(sheet *CharacterSheet) string {
 	uses, _ := resourceUses(sheet, FeatureHurlThroughHell)
-	slots, _ := resourceUses(sheet, fmt.Sprintf("spell-slot-%d", PactSlotLevel(WarlockLevel(sheet))))
+	slots := PactMagicLeft(sheet)
 	switch {
 	case uses > 0:
 		return "Hurl Through Hell's use is not expended, so a Pact Magic slot can't restore it."
@@ -153,7 +153,7 @@ func HurlChoiceReason(sheet *CharacterSheet, restore bool, castSlot int) string 
 	if reason := HurlRestoreReason(sheet); reason != "" {
 		return reason
 	}
-	if slots, _ := resourceUses(sheet, fmt.Sprintf("spell-slot-%d", PactSlotLevel(WarlockLevel(sheet)))); castSlot > 0 && slots < 2 {
+	if slots := PactMagicLeft(sheet); castSlot > 0 && slots < 2 {
 		return "Casting this spell and restoring Hurl Through Hell expend two Pact Magic slots, and only one is left."
 	}
 	return ""

@@ -14,7 +14,7 @@ func DragonCompanionSource() string {
 }
 
 func HasDragonCompanion(b *Build, level int) bool {
-	return isSorcererCaster(b) && hasDraconicFeature(level, b.Features.Subclass, FeatureDragonCompanion)
+	return isSorcererCaster(b) && hasDraconicFeature(level, b.subclassOf("sorcerer"), FeatureDragonCompanion)
 }
 
 // DragonCast keeps the slot decision independent of the duration decision.

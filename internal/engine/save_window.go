@@ -180,8 +180,9 @@ func (w *saveWindow) AnswerTest(t srd521.FailedTest) (*srd521.TestAnswer, error)
 }
 
 // AnswerNearby implements srd521.SaveWindow for another creature's roll in the
-// fight: an ally's failure or a foe's success within 60 feet of a character
-// whose Improve Fate is unspent.
+// fight, within 60 feet: an ally's failure or a foe's success for a character
+// whose Improve Fate is unspent, and a foe's success for a Bard that can take its
+// Reaction to use Cutting Words.
 func (w *saveWindow) AnswerNearby(t srd521.NearbyTest) (*srd521.SaveChoice, error) {
 	if w.tx == nil || slices.Contains(w.answers[:min(w.asked, len(w.answers))], srd521.FateIgnore) {
 		return nil, nil
@@ -199,12 +200,19 @@ func (w *saveWindow) AnswerNearby(t srd521.NearbyTest) (*srd521.SaveChoice, erro
 		return nil, nil
 	}
 	sheet, _, _, err := w.character()
-	if sheet == nil || err != nil || srd521.FateReason(sheet) != "" {
+	if sheet == nil || err != nil {
 		return nil, err
 	}
-	choice, err := w.ask(srd521.HoldNearby(t))
-	if err != nil || choice != srd521.FailedSaveFate {
+	options := srd521.NearbyOptions(t, srd521.FateReason(sheet) == "", cuttingWordsDie(fight, sheet, id))
+	if options == nil {
+		return nil, nil
+	}
+	choice, err := w.ask(srd521.HoldNearby(t, options))
+	if err != nil || choice == srd521.FailedSaveAccept || choice == srd521.FateIgnore {
 		return nil, err
+	}
+	if choice != srd521.FailedSaveFate {
+		fight.Reaction.Available = false
 	}
 	if err := spendSaveChoice(w.ctx, w.tx, w.campaign, w.actor, choice, nil, nil); err != nil {
 		return nil, err
@@ -213,6 +221,18 @@ func (w *saveWindow) AnswerNearby(t srd521.NearbyTest) (*srd521.SaveChoice, erro
 		return nil, err
 	}
 	return &srd521.SaveChoice{Option: choice, Sheet: sheet, Record: w.record()}, nil
+}
+
+// cuttingWordsDie is the die that the player's character can subtract with Cutting
+// Words from a roll that the foe just made, or 0: it takes a Reaction, a voice and
+// sight of the foe within 60 feet.
+func cuttingWordsDie(fight *combat.Encounter, sheet *srd521.CharacterSheet, foe uuid.UUID) int {
+	player := encounterPlayer(fight)
+	if player == nil || fight.Reaction == nil || !fight.Reaction.Available || player.IsIncapacitated() || player.Wards.Cloud != "" || player.Wards.Mist != "" ||
+		!fight.SpaceOf(foe).SeenWithin(srd521.CuttingWordsRangeFeet) || !fight.PlayerSees(foe) {
+		return 0
+	}
+	return srd521.CuttingWordsDie(sheet)
 }
 
 // character reads the acting character as it stands at this roll, its stats and
@@ -265,6 +285,8 @@ func (w *saveWindow) noteSpent(choice string) error {
 		srd521.FailedSaveLuck:        "{srd521,features,luck_spent}",
 		srd521.FailedSaveSurvivor:    "{srd521,monk,focus_spent}",
 		srd521.RollPeerless:          "{srd521,features,inspiration_spent}",
+		srd521.NearbyCut:             "{srd521,features,inspiration_spent}",
+		srd521.NearbyCutDamage:       "{srd521,features,inspiration_spent}",
 		srd521.RollTactical:          "{srd521,features,second_wind_spent}",
 	}[choice]
 	if path == "" {
@@ -338,6 +360,8 @@ func spendSaveChoice(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, 
 		update = counted("indomitable_spent")
 	case srd521.FailedSaveOwnLuck:
 		update = counted("own_luck_spent")
+	case srd521.NearbyCut, srd521.NearbyCutDamage:
+		update = counted("inspiration_spent")
 	case srd521.FailedSaveSurvivor:
 		update = fmt.Sprintf(`jsonb_set(stats,'{srd521,monk,focus_spent}',to_jsonb(COALESCE((stats#>>'{srd521,monk,focus_spent}')::int,0)+%d))`, srd521.SurvivorFocus)
 	case srd521.FailedSaveLuck:

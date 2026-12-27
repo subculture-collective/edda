@@ -18,17 +18,16 @@ func ArmorTraining(b *Build) []string {
 	if b == nil {
 		return nil
 	}
-	traits := classTraitTable[b.Class]
-	orders := []string{}
+	trained := slices.Clone(b.traits().armor)
+	order := func(class, chosen string) {
+		trained = append(trained, classTraitTable[class].orders[strings.ToLower(chosen)].armor...)
+	}
 	if f := b.Features; f != nil {
-		orders = append(orders, f.DivineOrder, f.PrimalOrder)
+		order("cleric", f.DivineOrder)
+		order("druid", f.PrimalOrder)
 	}
 	if b.Casting != nil && b.Casting.Choices != nil {
-		orders = append(orders, b.Casting.Choices.DivineOrder)
-	}
-	trained := slices.Clone(traits.armor)
-	for _, order := range orders {
-		trained = append(trained, traits.orders[strings.ToLower(order)].armor...)
+		order("cleric", b.Casting.Choices.DivineOrder)
 	}
 	return trained
 }
@@ -84,7 +83,7 @@ func ChangeEquipment(b *Build, kind, item string, equipped bool, now int) (*Equi
 	}
 	// A bound Armor Class can't follow what is worn. The Barbarian, Warlock and
 	// Fighter records derive theirs whatever they bind.
-	if f := b.Features; f != nil && f.ArmorClass != 0 && f.FighterChoices == nil && b.Class != "barbarian" && b.Class != "warlock" {
+	if f := b.Features; f != nil && f.ArmorClass != 0 && f.FighterChoices == nil && !b.Is("barbarian") && !b.Is("warlock") && !b.Multi() {
 		return nil, playerError("This character's saved record fixes its Armor Class, so armor and Shields can't be changed.")
 	}
 	if Shifted(b, now) {

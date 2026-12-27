@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { previewCharacterAction } from '../../api/characters';
 import type { ActionPreview, CharacterSheetProjection, CheckReceipt as Receipt, DerivedValue } from '../../api/types';
-import { advancingFixture } from '../../lib/advancement';
+import { advancingFixture, classLevels } from '../../lib/advancement';
 import { formatCampaignSeconds } from '../../lib/campaignTime';
 import { tradeAction } from '../../lib/coins';
 import { concentrationName } from '../../lib/concentrationName';
@@ -16,19 +16,20 @@ import { deathSaveText } from './deathSaveText';
 // What each supported concentration spell does; other spells show only their name.
 const concentrationEffects: Record<string, string> = { 'detect-magic': ': sensing magic within 30 feet', 'shield-of-faith': ': +2 AC', 'spirit-guardians': ': 15-foot Emanation around you' };
 
-// The server's scope starts with the class and level.
-function sheetLevel(scope: string): string {
-  return /^[a-z]+-(\d+)-/.exec(scope)?.[1] ?? '1';
+// "4 Fighter", or "5 (Fighter 4, Sorcerer 1)" with several classes.
+function levelText(classes: ReturnType<typeof classLevels>): string {
+  const total = classes.reduce((sum, held) => sum + held.level, 0);
+  return classes.length === 1 ? `${total} ${classes[0].label}` : `${total} (${classes.map(held => `${held.label} ${held.level}`).join(', ')})`;
 }
 const capitalized = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 
 export function RulesSheet({ sheet, receipts = [], campaignId, actorId, initialPreview }: { readonly campaignId?: string; readonly actorId?: string; readonly sheet: CharacterSheetProjection; readonly receipts?: readonly Receipt[]; readonly initialPreview?: ActionPreview }) {
-  const className = sheet.scope.split('-')[0];
   // Until its starting equipment is chosen, a new character has no class features.
   const isUnfinished = sheet.scope.endsWith('-creation-choices-isolated-fixture');
   const hasClassFeatures = sheet.scope.endsWith('-features-isolated-fixture');
-  const level = Number(sheetLevel(sheet.scope));
-  const levelWaiting = hasClassFeatures && level < 20 && sheet.progression.current_xp >= sheet.progression.next_level_xp && !advancingFixture(sheet);
+  const classes = classLevels(sheet);
+  const level = classes.reduce((sum, held) => sum + held.level, 0);
+  const levelWaiting = hasClassFeatures && level < 20 && sheet.progression.current_xp >= sheet.progression.next_level_xp && !advancingFixture(sheet) && !sheet.classes?.length;
   const equipmentChoice = sheet.creation_choices?.some(choice => choice.kind === 'starting-equipment');
   // A trade or payment chosen in the Coins section, prepared in the action menu.
   const actions = useRef<HTMLDivElement>(null);
@@ -50,7 +51,7 @@ export function RulesSheet({ sheet, receipts = [], campaignId, actorId, initialP
     );
   } : undefined;
   return <section aria-label="SRD character sheet" className="space-y-5 text-champagne">
-    <p className="text-sm text-pewter">SRD 5.2.1 · Level {sheetLevel(sheet.scope)} {capitalized(className)} · Sheet values and previews</p>
+    <p className="text-sm text-pewter">SRD 5.2.1 · Level {levelText(classes)} · Sheet values and previews</p>
     <section aria-label="Rules coverage" className="border border-gold/40 bg-ink/40 p-3 text-sm">
       <h3 className="font-heading text-gold">What the rules cover</h3>
       <p>{sheet.coverage.supported_scope}</p>

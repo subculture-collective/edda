@@ -161,7 +161,7 @@ func ClassActions(sheet *srd521.CharacterSheet, held []HeldWeapon, wears bool) [
 	// for a Sorcerer or a Druid, a created one.
 	slots := func(created bool) (levels []int) {
 		for level := 1; level <= 9; level++ {
-			if left(fmt.Sprintf("spell-slot-%d", level)) > 0 || created && left(fmt.Sprintf("created-slot-%d", level)) > 0 {
+			if left(fmt.Sprintf("spell-slot-%d", level)) > 0 || (created || len(sheet.Classes) > 0) && srd521.CastSlotsLeft(sheet, level) > 0 {
 				levels = append(levels, level)
 			}
 		}
@@ -237,7 +237,7 @@ func ClassActions(sheet *srd521.CharacterSheet, held []HeldWeapon, wears bool) [
 		if active("holy-nimbus-active") {
 			add(combat.EncounterHolyNimbus, srd521.HolyNimbusDismissEntry, "End your Holy Nimbus (no action)")
 		}
-		if left(srd521.FeatureHolyNimbus) < 1 && left(fmt.Sprintf("spell-slot-%d", srd521.HolyNimbusSlotLevel)) > 0 {
+		if left(srd521.FeatureHolyNimbus) < 1 && srd521.CastSlotsLeft(sheet, srd521.HolyNimbusSlotLevel) > 0 {
 			add(combat.EncounterHolyNimbus, srd521.HolyNimbusRestoreEntry, fmt.Sprintf("Restore Holy Nimbus by expending a level %d spell slot (no action)", srd521.HolyNimbusSlotLevel))
 		}
 	}

@@ -13,7 +13,7 @@ import "fmt"
 // receipt, so a retry or reload shows the same die and never rolls again. A
 // preview rolls nothing. Only a cast that expends a slot of level 1 to 4 rolls:
 // a cantrip, a Ritual, a free casting of Magic Initiate and a slot of level 5 or
-// higher do not. The entitled fixture owns its slots (feat_initiate.go).
+// higher do not.
 const (
 	// FeatBoonOfSpellRecall is the boon's ID.
 	FeatBoonOfSpellRecall = "boon-of-spell-recall"
@@ -43,7 +43,7 @@ func SpellRecallApplies(sheet *CharacterSheet, slot int) bool {
 // when the die shows its level. Any other cast is left as it was. The caller
 // saves the build in the same transaction as the cast.
 func RecallSpellSlot(b *Build, sheet *CharacterSheet, r *CohortCastReceipt, dice Dice) error {
-	if r == nil || r.Wish || !isInitiateCaster(b) || !SpellRecallApplies(sheet, r.SlotLevel) || r.SlotsAfter != r.SlotsBefore-1 {
+	if r == nil || r.Wish || !isInitiateCaster(b) && !isClassCaster(b) || !SpellRecallApplies(sheet, r.SlotLevel) || r.SlotsAfter != r.SlotsBefore-1 {
 		return nil
 	}
 	_, total, err := RollCohortDice(1, SpellRecallDie, dice)
@@ -54,7 +54,7 @@ func RecallSpellSlot(b *Build, sheet *CharacterSheet, r *CohortCastReceipt, dice
 	r.Recall = roll
 	r.SourceIDs = append(r.SourceIDs, spellRecallSource)
 	if roll.Retained {
-		b.Casting.SpellCohort.Slots[r.SlotLevel-1]++
+		keepSlot(b, sheet, r.SlotLevel)
 		r.SlotsAfter = r.SlotsBefore
 		r.Reason += fmt.Sprintf(" Boon of Spell Recall: the d4 showed %d, so the level %d slot is not expended.", roll.Die, roll.SlotLevel)
 		return nil

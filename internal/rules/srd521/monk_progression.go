@@ -73,7 +73,7 @@ func monkTransition(t LevelTransition, b *Build, sheet *CharacterSheet) (LevelTr
 	for _, grant := range t.MonkGains(b) {
 		// A different class can already supply Extra Attack or Evasion.
 		// The multiclass projection combines overlapping grants by ID.
-		if slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool {
+		if b.part == nil && slices.ContainsFunc(sheet.Capabilities, func(c Capability) bool {
 			return c.ID == grant.ID && (!t.Raise || c.SourceID == grant.SourceID)
 		}) {
 			return LevelTransition{}, false

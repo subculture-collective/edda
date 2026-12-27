@@ -312,7 +312,12 @@ func LifedrinkerHeal(die, constitution int) int { return max(1, die+constitution
 
 // HitDiceLeft is the unspent Hit Dice on a sheet.
 func HitDiceLeft(sheet *CharacterSheet) int {
-	left, _ := resourceUses(sheet, "hit-dice")
+	left := 0
+	for _, r := range sheet.Resources {
+		if r.ID == "hit-dice" || strings.HasPrefix(r.ID, "hit-dice-d") {
+			left += r.Current
+		}
+	}
 	return left
 }
 
@@ -356,7 +361,7 @@ func EldritchSmiteReason(sheet *CharacterSheet, pactWeapon bool, r *AttackReceip
 	case r == nil || r.Outcome == "miss":
 		return "Eldritch Smite needs a hit."
 	}
-	if left, _ := resourceUses(sheet, fmt.Sprintf("spell-slot-%d", PactSlotLevel(WarlockLevel(sheet)))); left < 1 {
+	if PactMagicLeft(sheet) < 1 {
 		return "Eldritch Smite expends a Pact Magic slot, and none is left."
 	}
 	return ""

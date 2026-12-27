@@ -273,7 +273,7 @@ func canDismissDepiction(b *Build, sheet *CharacterSheet, now int, id string) bo
 	}
 	c := b.Casting.Concentration
 	spell, known := CohortSpellByID(id)
-	return known && c != nil && c.Spell == id && validMajorImageID(c.ID) && c.StartedAt <= now && now < c.ExpiresAt && c.ExpiresAt-c.StartedAt == MajorImageSeconds && c.Choice == "" && (b.Class == "warlock" && id == SilentImageSpell || CohortEntitledFor(b, CasterClassLevel(sheet), spell, ""))
+	return known && c != nil && c.Spell == id && validMajorImageID(c.ID) && c.StartedAt <= now && now < c.ExpiresAt && c.ExpiresAt-c.StartedAt == MajorImageSeconds && c.Choice == "" && (b.Is("warlock") && id == SilentImageSpell || CohortEntitledFor(b, CasterClassLevel(sheet), spell, ""))
 }
 func DismissMajorImage(b *Build, sheet *CharacterSheet, now int) *EffectReceipt {
 	c := b.Casting.Concentration

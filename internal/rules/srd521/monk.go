@@ -3,7 +3,6 @@ package srd521
 import (
 	"fmt"
 	"slices"
-	"strings"
 )
 
 // The isolated Monk fixture (SRD 5.2.1 PDF pp. 49-52; adapted, see
@@ -228,7 +227,7 @@ func projectMonkFixture(sheet *CharacterSheet, b *Build, conditions Conditions, 
 
 // IsMonkFixture reports a sheet projected from a Monk.
 func IsMonkFixture(sheet *CharacterSheet) bool {
-	return IsClassFeatureFixture(sheet) && strings.HasPrefix(sheet.Scope, "monk-") && sheet.MonkLevel > 0
+	return IsClassFeatureFixture(sheet) && fixtureClassLevel(sheet, "monk") > 0
 }
 
 // AttacksPerAction is how many attacks one Attack action on the character's own
@@ -268,6 +267,14 @@ func FighterAttacks(s *CharacterSheet) int {
 // class, or 0.
 func fixtureClassLevel(s *CharacterSheet, class string) int {
 	if !IsClassFeatureFixture(s) {
+		return 0
+	}
+	if len(s.Classes) > 0 {
+		for _, c := range s.Classes {
+			if c.Class == class {
+				return c.Level
+			}
+		}
 		return 0
 	}
 	var level int

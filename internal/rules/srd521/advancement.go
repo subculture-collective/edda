@@ -22,6 +22,9 @@ type Advancement struct {
 	Entered string `json:"entered,omitempty"`
 	// Raised is a class the multiclass fixture already had and raised by one.
 	Raised string `json:"raised,omitempty"`
+	// Class is the later class of a character with several that the level is in,
+	// or empty for its first class (class_levels.go).
+	Class string `json:"class,omitempty"`
 }
 
 // AdvancementReceipt is saved with the action so a retry cannot reroll HP.

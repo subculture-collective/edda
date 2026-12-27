@@ -11,6 +11,7 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 // hitPlayer ends the player's turn with every die showing face, so the
@@ -324,6 +325,45 @@ func TestIntegrationBerserkerRetaliation(t *testing.T) {
 	if enc := f.encounter(); enc.Reaction.Pending != nil || !enc.Active().Player {
 		t.Fatalf("after: %+v", enc.Reaction)
 	}
+
+	// #464: an Unarmed Strike needs no weapon. It deals 1 + Strength.
+	f.exec(`UPDATE items SET equipped=false WHERE player_character_id=$1`, f.actor)
+	f.act(combat.EncounterEndTurn, "", uuid.Nil, 20)
+	if enc := f.encounter(); !enc.DamagedPending() || !enc.Reaction.Pending.Damaged.Retaliate {
+		t.Fatalf("empty-handed: %+v", enc.Reaction)
+	}
+	unarmed := func(entry string) game.ActionIntent {
+		return game.ActionIntent{Kind: combat.EncounterReact, EntryID: entry}
+	}
+	f.refused(unarmed("grapple"), "Choose a weapon you own")
+	f.refused(unarmed("damage+reckless"), "Choose a weapon you own")
+	f.refused(unarmed(f.weapon.String()), "Hold the")
+	p = f.previewIntent(unarmed(srd521.UnarmedDamage))
+	if !p.Available || !slices.Equal(p.Costs, []game.ActionCost{{ResourceID: "reaction", Amount: 1}}) || !strings.Contains(strings.Join(p.Options, " "), "Retaliation") || !slices.Contains(p.SourceIDs, srd521.RetaliationSource) {
+		t.Fatalf("preview: %+v", p)
+	}
+	foe = f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target)
+	request = f.request(p, f.target)
+	f.rollsBack(request, []int{15}, actionStages[1:]...)
+	request, result = f.races(request, 15)
+	f.replays(request, result)
+	strike := receiptAs[srd521.UnarmedReceipt](t, result)
+	if strike.Attack == nil || strike.Attack.Outcome != "hit" || strike.Attack.Damage < 2 || !slices.Contains(strike.SourceIDs, srd521.RetaliationSource) || f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) != foe-strike.Attack.Damage {
+		t.Fatalf("strike: %+v %s", strike, result.Narrative)
+	}
+	has(t, result.Narrative, "Retaliation.")
+	if enc := f.encounter(); enc.Reaction.Pending != nil || !enc.Active().Player || !enc.Budget.Action {
+		t.Fatalf("after the strike: %+v", enc)
+	}
+	// It can knock the creature out.
+	f.act(combat.EncounterEndTurn, "", uuid.Nil, 20)
+	f.trusted(func(_ pgx.Tx, e *combat.Encounter) error {
+		f.exec(`UPDATE npcs SET hp=1 WHERE id=$1`, f.target)
+		e.SetHP(f.target, 1)
+		return nil
+	})
+	f.roll(f.request(f.previewIntent(unarmed(srd521.UnarmedDamage+"+"+srd521.KnockOutOption)), f.target), 15)
+	f.asleep(f.target, srd521.KnockOutResting)
 
 	// A level 7 Berserker has no Retaliation: the hit opens nothing.
 	young := newFeatureTable(t, "barbarian7")

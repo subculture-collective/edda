@@ -74,7 +74,10 @@ func FavoredEnemyUses(level int) int {
 // (the spell cohort Ranger or the class feature Ranger with the cast
 // entitlement), or 0.
 func RangerCohortLevel(sheet *CharacterSheet) int {
-	if CohortClass(sheet) != "ranger" && (!IsClassFeatureFixture(sheet) || sheet.Spellcasting == nil) {
+	if IsClassFeatureFixture(sheet) && sheet.Spellcasting != nil {
+		return fixtureClassLevel(sheet, "ranger")
+	}
+	if CohortClass(sheet) != "ranger" {
 		return 0
 	}
 	var level int
@@ -86,7 +89,7 @@ func RangerCohortLevel(sheet *CharacterSheet) int {
 
 // favoredEnemyCaster reports a stored spell cohort Ranger.
 func favoredEnemyCaster(b *Build) bool {
-	return b != nil && b.Class == "ranger" && isCohortBuild(b)
+	return b != nil && b.Is("ranger") && isCohortBuild(b)
 }
 
 // FavoredEnemyReason names why the Ranger of class level can't cast spell

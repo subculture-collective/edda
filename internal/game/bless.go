@@ -293,8 +293,8 @@ func prepareBless(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	if err := json.Unmarshal(pc.Stats, &envelope); err != nil {
 		return nil, err
 	}
+	srd521.BindClassCasting(&envelope.Build, sheet, intent.EntryID)
 	if fromItem {
-		srd521.BindWizardCasting(&envelope.Build, sheet)
 		var reason string
 		if result.Scroll, reason, err = readItemCast(ctx, database, campaign, pc, &envelope.Build, sheet, blessSpell, intent.ItemID, 0, lock); err != nil {
 			return nil, err
@@ -357,12 +357,12 @@ func prepareBless(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	preview.SourceIDs = []string{"srd-5.2.1:content/spells/bless", "srd-5.2.1:content/rules-glossary/concentration", "srd-5.2.1:content/cleric/spellcasting"}
 	if record {
 		preview.Options = []string{fmt.Sprintf("Bless; one level %d %s slot and Magic action; choose one to %d known creatures within 30 feet with a clear path. Holy Symbol worth 5 GP or more, not consumed; d4 on attack rolls and saving throws while concentration lasts, up to 1 minute.", intent.SlotLevel, class.Class, limit)}
-		preview.Costs = []ActionCost{{ResourceID: fmt.Sprintf("spell-slot-%d", intent.SlotLevel), Amount: 1}, {ResourceID: "magic-action", Amount: 1}}
+		preview.Costs = []ActionCost{{ResourceID: srd521.SlotResource(sheet, intent.SlotLevel), Amount: 1}, {ResourceID: "magic-action", Amount: 1}}
 		preview.SourceIDs = []string{"srd-5.2.1:content/spells/bless", "srd-5.2.1:content/" + strings.ToLower(class.Class) + "/spellcasting", "srd-5.2.1:content/rules-glossary/concentration"}
 	}
 	if fromItem {
 		preview.Options = []string{result.Scroll.itemNote(sheet, blessSpell), fmt.Sprintf("Bless; Magic action; choose one to %d known creatures within 30 feet with a clear path; each adds 1d4 to attack rolls and saving throws while your concentration lasts, up to 1 minute. Replaces your current concentration.", limit)}
-		preview.Costs = append(result.Scroll.cost(), ActionCost{ResourceID: "magic-action", Amount: 1})
+		preview.Costs = append(result.Scroll.cost(sheet), ActionCost{ResourceID: "magic-action", Amount: 1})
 		preview.SourceIDs = []string{"srd-5.2.1:content/spells/bless", result.Scroll.Casting.Source, "srd-5.2.1:content/rules-glossary/concentration"}
 	}
 	if note := strainNote(pc.Stats, result.CastLevels(intent)); note != "" {

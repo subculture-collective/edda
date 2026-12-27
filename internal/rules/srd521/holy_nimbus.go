@@ -41,7 +41,7 @@ type HolyNimbusReceipt struct {
 
 // hasHolyNimbus reports an entitled Oath of Devotion Paladin of level 20.
 func hasHolyNimbus(b *Build, sheet *CharacterSheet) bool {
-	return b != nil && b.Features != nil && b.Class == "paladin" && b.Features.Subclass == OathOfDevotion && HasFeature(sheet, FeatureHolyNimbus) && PaladinLevel(sheet) >= HolyNimbusLevel
+	return b != nil && b.Features != nil && b.Is("paladin") && b.subclassOf("paladin") == OathOfDevotion && HasFeature(sheet, FeatureHolyNimbus) && PaladinLevel(sheet) >= HolyNimbusLevel
 }
 
 // HolyNimbusActiveUntil is the campaign second the nimbus ends, while it still
@@ -80,11 +80,10 @@ func HolyNimbusReason(b *Build, sheet *CharacterSheet, now int, entry string) st
 			return "You have no Holy Nimbus to end."
 		}
 	case HolyNimbusRestoreEntry:
-		slots, _ := resourceUses(sheet, fmt.Sprintf("spell-slot-%d", HolyNimbusSlotLevel))
 		switch {
 		case b.Features.HolyNimbusSpent != 1:
 			return "Your Holy Nimbus use is not spent."
-		case slots < 1:
+		case CastSlotsLeft(sheet, HolyNimbusSlotLevel) < 1:
 			return "Restoring Holy Nimbus expends a level 5 spell slot and you have none."
 		}
 	default:
@@ -111,10 +110,7 @@ func UseHolyNimbus(b *Build, sheet *CharacterSheet, now int, entry string) (*Hol
 	case HolyNimbusDismissEntry:
 		f.HolyNimbusUntil = nil
 	case HolyNimbusRestoreEntry:
-		for len(f.SlotsSpent) < 9 {
-			f.SlotsSpent = append(f.SlotsSpent, 0)
-		}
-		f.SlotsSpent[HolyNimbusSlotLevel-1]++
+		spendSlot(b, sheet, HolyNimbusSlotLevel)
 		f.HolyNimbusSpent = 0
 		r.SlotSpent = HolyNimbusSlotLevel
 	}

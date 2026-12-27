@@ -12,6 +12,7 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 func (f *featureTable) campaignClock() int {
@@ -125,4 +126,39 @@ func TestIntegrationInstinctivePounce(t *testing.T) {
 		t.Fatalf("pounce: %+v %+v", rage, e.Budget)
 	}
 	f.replays(request, result)
+
+	// Extending the Rage on the next turn moves nobody.
+	f.act(combat.EncounterEndTurn, "", uuid.Nil, 1)
+	f.trusted(func(_ pgx.Tx, e *combat.Encounter) error {
+		feet := 15
+		e.Space.DistanceFeet = &feet
+		return nil
+	})
+	f.refused(game.ActionIntent{Kind: combat.EncounterRage, EntryID: srd521.PounceEntry(10)}, "Instinctive Pounce comes only with entering a Rage, not extending one.")
+	if p := f.previewIntent(game.ActionIntent{Kind: combat.EncounterRage}); !p.Available {
+		t.Fatalf("extending: %+v", p)
+	}
+}
+
+// #446: from level 5 the Attack action makes two attacks, and only one.
+func TestIntegrationBarbarianAttacksTwice(t *testing.T) {
+	f := newFeatureTable(t, "barbarian7")
+	f.openFoe()
+	f.exec(`UPDATE npcs SET hp=200 WHERE id=$1`, f.target)
+	f.act(combat.EncounterStart, "", f.target, 18, 2, 1)
+	attack := game.ActionIntent{Kind: srd521.MartialAttack, EntryID: f.weapon.String()}
+	for i := range 2 {
+		before := f.foeHP()
+		hit := receiptAs[srd521.AttackReceipt](t, f.act(attack.Kind, attack.EntryID, f.target, 15, 1))
+		if hit.Outcome != "hit" || f.foeHP() >= before || f.encounter().Budget.Attacks != 1-i || f.encounter().Budget.Action {
+			t.Fatalf("attack %d: %+v %+v", i+1, hit, f.encounter().Budget)
+		}
+	}
+	f.refused(attack, "action")
+	// The next turn has two again.
+	f.act(combat.EncounterEndTurn, "", uuid.Nil, 1)
+	f.act(attack.Kind, attack.EntryID, f.target, 15, 1)
+	if got := f.encounter().Budget.Attacks; got != 1 {
+		t.Fatalf("%d attacks left on the next turn", got)
+	}
 }

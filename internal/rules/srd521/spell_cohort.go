@@ -1235,7 +1235,7 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 	}
 	spent := 0
 	pay := func(slot int) {
-		spendCastSlot(b, slot)
+		spendSlot(b, sheet, slot)
 		spent = 1
 	}
 	if item != nil && !item.Later {
@@ -1293,10 +1293,6 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 			return nil, err
 		}
 		r.SlotLevel = slot
-	case isWarlockCaster(b):
-		// Every Pact Magic slot has the slot level; CastSlotsLeft checked it.
-		b.Features.PactSlotsSpent++
-		r.SlotLevel, spent = slot, 1
 	default:
 		pay(slot)
 		r.SlotLevel = slot
@@ -1432,7 +1428,7 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 	case spell.Level == 0 && isWarlockCaster(b) && slices.Contains(b.Casting.SpellCohort.Spells, spell.ID):
 		cost += "; native Pact Magic cantrip, no spell slot"
 		r.SourceIDs = append(r.SourceIDs, pactMagicSource)
-	case r.SlotLevel > 0 && isWarlockCaster(b):
+	case r.SlotLevel > 0 && PactSlot(sheet, r.SlotLevel):
 		cost += fmt.Sprintf("; one level %d Pact Magic slot", r.SlotLevel)
 		r.SourceIDs = append(r.SourceIDs, pactMagicSource)
 	case choice == CohortFavoredEnemy:
@@ -1444,7 +1440,7 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 	case choice == CohortSignature:
 		cost += "; Signature Spells at level 3, no spell slot, until a Short or Long Rest"
 		r.SourceIDs = append(r.SourceIDs, signatureSource)
-	case (choice == CohortRitual || (spell.ID == FindFamiliarSpell && IsRitualChoice(choice))) && b.Class == "wizard":
+	case (choice == CohortRitual || (spell.ID == FindFamiliarSpell && IsRitualChoice(choice))) && b.Is("wizard"):
 		r.SourceIDs = append(r.SourceIDs, ritualAdeptSource)
 	case r.SlotLevel > 0:
 		cost += fmt.Sprintf("; one level %d slot", r.SlotLevel)

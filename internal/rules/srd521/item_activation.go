@@ -210,7 +210,7 @@ func NormalCastMax(sheet *CharacterSheet) int {
 		return 0
 	}
 	for _, r := range sheet.Resources {
-		if level, err := strconv.Atoi(strings.TrimPrefix(r.ID, "spell-slot-")); err == nil && r.Maximum > 0 {
+		if level, err := strconv.Atoi(strings.TrimPrefix(strings.TrimPrefix(r.ID, "pact-slot-"), "spell-slot-")); err == nil && r.Maximum > 0 {
 			highest = max(highest, level)
 		}
 	}

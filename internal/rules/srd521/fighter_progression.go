@@ -110,7 +110,7 @@ func projectFighterProgression(sheet *CharacterSheet, b *Build, level, hp int) e
 	if armor == "none" {
 		armor = ""
 	}
-	ac, err := featArmorClass(sheet, &FeatSelectionFixture{Armor: armor, Shield: b.Shield}, classTraitTable[b.Class].armor, hasStyle(b, level, "defense"))
+	ac, err := featArmorClass(sheet, &FeatSelectionFixture{Armor: armor, Shield: b.Shield}, ArmorTraining(b), hasStyle(b, level, "defense"))
 	if err != nil {
 		return err
 	}
@@ -155,7 +155,11 @@ func (t LevelTransition) FighterSummary(b *Build) string {
 	}
 	c := b.Features.FighterChoices
 	l := t.ClassLevel
-	text := fmt.Sprintf("Fighter level %d requires %d total XP. Capacities: Second Wind %d, Action Surge %d, Indomitable %d, Weapon Mastery %d.", l, t.XP(), SecondWindUses(l), ActionSurgeCapacity(l), IndomitableUses(l), fighterMasteryCount(l))
+	text := ""
+	if b.part == nil {
+		text = fmt.Sprintf("Fighter level %d requires %d total XP. ", l, t.XP())
+	}
+	text += fmt.Sprintf("Capacities: Second Wind %d, Action Surge %d, Indomitable %d, Weapon Mastery %d.", SecondWindUses(l), ActionSurgeCapacity(l), IndomitableUses(l), fighterMasteryCount(l))
 	if c.Replacement != "" {
 		text += " Replace " + name(c.Style) + " with " + name(c.Replacement) + "."
 	} else if !wishedAway(b, fightingStyleGrant) {

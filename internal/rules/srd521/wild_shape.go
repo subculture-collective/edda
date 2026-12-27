@@ -202,7 +202,7 @@ func WildShapeReason(b *Build, sheet *CharacterSheet, entry string, now int) str
 // WildShapeTerms are the hours a form lasts, half the Druid level rounded
 // down, and the Temporary Hit Points it gives, the Druid level.
 func WildShapeTerms(sheet *CharacterSheet) (hours, tempHP int) {
-	_, level := hitDiceResource(sheet)
+	level := LevelIn(sheet, "druid")
 	return level / 2, level
 }
 

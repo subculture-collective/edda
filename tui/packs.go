@@ -809,14 +809,18 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 		}
 		if f[0] == "/advance" {
 			advance, supported := a.engine.(advancementEngine)
-			if supported && len(f) >= 2 && len(f) <= 20 && (f[1] == "fixed" || f[1] == "roll") {
+			entry := strings.Join(f[1:], "+")
+			if len(f) >= 2 && f[1] != "fixed" && f[1] != "roll" {
+				entry = f[1] + ":" + strings.Join(f[2:], "+")
+			}
+			if supported && len(f) >= 2 && len(f) <= 40 {
 				a.turnBusy = true
 				return func() tea.Msg {
-					p, err := advance.PreviewAdvancement(ctx, campaign, strings.Join(f[1:], "+"))
+					p, err := advance.PreviewAdvancement(ctx, campaign, entry)
 					return packPreparedMsg{campaign, p, err}
 				}, true
 			}
-			a.systemSay("Use /advance fixed or /advance roll, followed by each choice this level asks for, separated by spaces. Your character sheet lists the choices and their names once you have the XP. Repeat a verb for each new spell, such as learn-spell/bless learn-spell/command. Put skills, Metamagic options and replacements in one choice, such as expertise/arcana/history or swap-cantrip/OLD/NEW. Fighters first add keep or a new Fighting Style: archery, defense, great-weapon-fighting or two-weapon-fighting. They then add champion for level 3, a new mastery weapon for levels 4, 10 and 16 (light_crossbow), or a second style for level 7. Choose feats after advancing with /choices.")
+			a.systemSay("Use /advance fixed or /advance roll, followed by each choice this level asks for, separated by spaces. Your character sheet lists the choices and their names once you have the XP. Repeat a verb for each new spell, such as learn-spell/bless learn-spell/command. Put skills, Metamagic options and replacements in one choice, such as expertise/arcana/history or swap-cantrip/OLD/NEW. Fighters first add keep or a new Fighting Style: archery, defense, great-weapon-fighting or two-weapon-fighting. They then add champion for level 3, a new mastery weapon for levels 4, 10 and 16 (light_crossbow), or a second style for level 7. Choose feats after advancing with /choices. To take the level in another class, name it first: /advance wizard lists what that class asks for, and /advance wizard fixed, followed by those choices, takes it. A character with several classes always names one.")
 			return nil, true
 		}
 		if f[0] == "/utilize" && len(f) == 3 {

@@ -42,6 +42,57 @@ func masteryClassOf(sheet *CharacterSheet) (masteryClass, bool) {
 	return masteryClasses[i], true
 }
 
+// MasteryChange is one class's mastered weapon kinds before and after a choice.
+type MasteryChange struct {
+	Class, Source string
+	Before, After []string
+}
+
+// ChangeMastery is SelectMastery on a character's saved choices. With several
+// classes, each has its own: kind names the class, and a replacement as a Long
+// Rest ends finds the one that masters the weapon it gives up.
+func ChangeMastery(stats []byte, sheet *CharacterSheet, kind, choice string, replacement bool) (MasteryChange, error) {
+	change := func(class string) (MasteryChange, error) {
+		current, err := ClassMasteries(stats, class)
+		if err != nil {
+			return MasteryChange{}, fmt.Errorf("Saved Weapon Mastery choices are invalid.")
+		}
+		next, source, err := SelectMastery(sheet.As(class), current, kind, choice, replacement)
+		return MasteryChange{class, source, current, next}, err
+	}
+	if len(sheet.Classes) == 0 {
+		return change("")
+	}
+	refused := fmt.Errorf("%s needs that class.", MasteryLabel(kind))
+	for _, c := range masteryClasses {
+		class := strings.ToLower(c.Name)
+		if kind != "" && c.Kind != kind || c.count(sheet.As(class)) == 0 || !sheet.hasClass(class) {
+			continue
+		}
+		changed, err := change(class)
+		if err == nil {
+			return changed, nil
+		}
+		refused = err
+	}
+	return MasteryChange{}, refused
+}
+
+// ListMasteries is MasteryList on a character's saved choices.
+func ListMasteries(stats []byte, sheet *CharacterSheet, kind string) (reason string, options []string, ok bool) {
+	class := ""
+	for _, c := range masteryClasses {
+		if c.Kind == kind {
+			class = strings.ToLower(c.Name)
+		}
+	}
+	current, err := ClassMasteries(stats, class)
+	if err != nil {
+		return "", nil, false
+	}
+	return MasteryList(sheet.As(class), kind, current)
+}
+
 // MasteryLabel names the class of a Weapon Mastery choice.
 func MasteryLabel(kind string) string {
 	for _, c := range masteryClasses {

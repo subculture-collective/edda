@@ -138,7 +138,7 @@ func exactKeys(raw json.RawMessage, keys ...string) bool {
 // playable feature and at least 1 Hit Point.
 func bardFeatureReason(b *Build, sheet *CharacterSheet, feature, label string) string {
 	switch {
-	case sheet == nil || b == nil || b.Features == nil || b.Class != "bard" || !HasFeature(sheet, feature):
+	case sheet == nil || b == nil || b.Features == nil || !b.Is("bard") || !HasFeature(sheet, feature):
 		return label + " requires a Bard."
 	case sheet.HP.Value < 1:
 		return label + " needs at least 1 Hit Point."
@@ -188,7 +188,7 @@ func GiveInspiration(b *Build, sheet *CharacterSheet, bardID, targetID, targetNa
 	if existing.Live(now) || targetID == "" || targetID == bardID {
 		return nil, nil, fmt.Errorf("Bardic Inspiration unavailable: choose another creature that holds no die")
 	}
-	_, level := hitDiceResource(sheet)
+	level := LevelIn(sheet, "bard")
 	held := &HeldInspiration{Die: BardicInspirationDie(level), GivenBy: bardID, GivenAt: now, ExpiresAt: now + BardicInspirationSeconds}
 	current, _ := BardicInspirationUsesLeft(sheet)
 	b.Features.InspirationSpent++
@@ -253,7 +253,7 @@ func FontOfInspirationReason(b *Build, sheet *CharacterSheet, slotLevel int) str
 	if current >= maximum {
 		return "Every Bardic Inspiration use is available; there is nothing to regain."
 	}
-	if slots, _ := resourceUses(sheet, fmt.Sprintf("spell-slot-%d", slotLevel)); slots < 1 {
+	if CastSlotsLeft(sheet, slotLevel) < 1 {
 		return fmt.Sprintf("No level %d spell slot remains.", slotLevel)
 	}
 	return ""
@@ -265,13 +265,9 @@ func UseFontOfInspiration(b *Build, sheet *CharacterSheet, slotLevel int) (*Font
 		return nil, fmt.Errorf("Font of Inspiration unavailable: %s", reason)
 	}
 	current, _ := BardicInspirationUsesLeft(sheet)
-	slots, _ := resourceUses(sheet, fmt.Sprintf("spell-slot-%d", slotLevel))
-	for len(b.Features.SlotsSpent) < 9 {
-		b.Features.SlotsSpent = append(b.Features.SlotsSpent, 0)
-	}
-	b.Features.SlotsSpent[slotLevel-1]++
+	slots := CastSlotsLeft(sheet, slotLevel)
+	spendSlot(b, sheet, slotLevel)
 	b.Features.InspirationSpent--
-	normalizeSlotsSpent(b.Features)
 	return &FontReceipt{RulesVersion: "srd-5.2.1", Kind: FontOfInspirationUse, SlotLevel: slotLevel, SlotsBefore: slots, SlotsAfter: slots - 1, UsesBefore: current, UsesAfter: current + 1, SourceIDs: []string{fontOfInspirationSource}}, nil
 }
 
@@ -293,7 +289,7 @@ type SuperiorInspirationReceipt struct {
 // start of a turn or round, and changes only b. It returns nil for any other
 // character.
 func SuperiorInspiration(b *Build, sheet *CharacterSheet) *SuperiorInspirationReceipt {
-	if b == nil || b.Features == nil || b.Class != "bard" || !HasFeature(sheet, FeatureSuperiorInspiration) {
+	if b == nil || b.Features == nil || !b.Is("bard") || !HasFeature(sheet, FeatureSuperiorInspiration) {
 		return nil
 	}
 	current, _ := BardicInspirationUsesLeft(sheet)

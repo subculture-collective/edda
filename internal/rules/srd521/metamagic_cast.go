@@ -219,7 +219,7 @@ func SpendMetamagicCast(b *Build, sheet *CharacterSheet, options []string, cast 
 	if slices.Contains(options, "seeking-spell") {
 		upfront -= plan.Cost("seeking-spell")
 	}
-	b.Features.SorceryPointsSpent += upfront
+	b.sorcererRecord().Features.SorceryPointsSpent += upfront
 	plan.PointsAfter = plan.PointsBefore - upfront
 	return plan, nil
 }

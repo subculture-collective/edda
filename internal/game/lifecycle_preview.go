@@ -52,24 +52,23 @@ func prepareLifecycle(ctx context.Context, campaign domain.Campaign, pc domain.P
 		return r, nil
 	}
 	if srd521.IsWeaponMasteryChoice(intent.Kind) {
-		choices, err := srd521.MasteryChoices(pc.Stats)
-		if err != nil {
+		if _, err := srd521.MasteryChoices(pc.Stats); err != nil {
 			p.Reason = "Saved Weapon Mastery choices are invalid."
 			return r, nil
 		}
-		if reason, options, ok := srd521.MasteryList(sheet, intent.Kind, choices); ok && intent.EntryID == "list" {
+		if reason, options, ok := srd521.ListMasteries(pc.Stats, sheet, intent.Kind); ok && intent.EntryID == "list" {
 			p.Reason, p.Options = reason, options
 			return r, nil
 		}
-		next, source, err := srd521.SelectMastery(sheet, choices, intent.Kind, intent.EntryID, false)
+		change, err := srd521.ChangeMastery(pc.Stats, sheet, intent.Kind, intent.EntryID, false)
 		if err != nil {
 			p.Reason = err.Error()
 			return r, nil
 		}
 		p.Available, p.Reason, p.Modifier = true, "", nil
-		p.SourceIDs = []string{source}
+		p.SourceIDs = []string{change.Source}
 		p.CostStatus = "fixture-only"
-		p.Options = []string{"Master " + strings.Join(next, " and ") + ". No rest or other action is spent."}
+		p.Options = []string{"Master " + strings.Join(change.After, " and ") + ". No rest or other action is spent."}
 		return r, nil
 	}
 	if intent.Kind == srd521.LongRest || intent.Kind == srd521.ShortRest {
@@ -79,12 +78,7 @@ func prepareLifecycle(ctx context.Context, campaign domain.Campaign, pc domain.P
 			return r, nil
 		}
 		if choice != "" {
-			current, err := srd521.MasteryChoices(pc.Stats)
-			if err != nil {
-				p.Reason = "Saved Weapon Mastery choices are invalid."
-				return r, nil
-			}
-			next, source, err := srd521.SelectMastery(sheet, current, "", choice, true)
+			change, err := srd521.ChangeMastery(pc.Stats, sheet, "", choice, true)
 			if err != nil {
 				p.Reason = err.Error()
 				return r, nil
@@ -92,8 +86,8 @@ func prepareLifecycle(ctx context.Context, campaign domain.Campaign, pc domain.P
 			intent.EntryID = base
 			defer func() {
 				if p.Available {
-					p.Options = append(p.Options, "After the Long Rest, your mastered weapon kinds are "+strings.Join(next, " and ")+".")
-					p.SourceIDs = append(p.SourceIDs, source)
+					p.Options = append(p.Options, "After the Long Rest, your mastered weapon kinds are "+strings.Join(change.After, " and ")+".")
+					p.SourceIDs = append(p.SourceIDs, change.Source)
 				}
 			}()
 		}
@@ -316,8 +310,9 @@ func prepareFeatureRest(sheet *srd521.CharacterSheet, b srd521.Build, intent Act
 			return
 		}
 	}
-	if spend > b.HitDice {
-		p.Reason = fmt.Sprintf("Only %d Hit Dice remain.", b.HitDice)
+	hitDice, reason := srd521.RestDice(&b, base)
+	if reason != "" {
+		p.Reason = reason
 		return
 	}
 	if reason := srd521.HitDiceReason(sheet, spend); reason != "" {
@@ -328,13 +323,14 @@ func prepareFeatureRest(sheet *srd521.CharacterSheet, b srd521.Build, intent Act
 		p.Reason = "A Short Rest needs at least 1 Hit Point."
 		return
 	}
-	sides := b.HitDieSides()
 	p.Available, p.Reason, p.Modifier = true, "", nil
 	p.Options = []string{"Confirm one completed hour of downtime no more strenuous than reading, talking or eating. Rolling Initiative, casting a spell other than a cantrip or taking damage would interrupt it, so a rest cannot start during an encounter."}
 	p.Costs = []ActionCost{}
 	if spend > 0 {
-		p.Options = append(p.Options, fmt.Sprintf("Spend up to %d d%d Hit Dice one at a time. Each heals its roll + Constitution (at least 1), capped at maximum HP; dice left once HP is full are kept.", spend, sides))
-		p.Costs = []ActionCost{{ResourceID: "hit-dice", Amount: spend}}
+		p.Options = append(p.Options, fmt.Sprintf("Spend up to %s Hit Dice one at a time. Each heals its roll + Constitution (at least 1), capped at maximum HP; dice left once HP is full are kept.", srd521.HitDiceText(hitDice)))
+		for _, d := range hitDice {
+			p.Costs = append(p.Costs, ActionCost{ResourceID: srd521.HitDiceResource(&b, d.Sides), Amount: d.Dice})
+		}
 	}
 	p.Options = append(p.Options, restRecoveryNotes(sheet, b, false)...)
 	p.CostStatus = "fixture-only"

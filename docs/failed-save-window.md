@@ -76,13 +76,17 @@ outside a fight. The choices are that window's own, with what they spend there:
 attack rolls, such as a Flurry of Blows or Eldritch Blast, asks after each miss.
 
 **A D20 Test of another creature**, for a character with Boon of Fate's Improve Fate
-unspent, when all of these hold:
+unspent, or a College of Lore Bard with [Cutting
+Words](bardic-inspiration.md#cutting-words-519), a use of Bardic Inspiration and its
+Reaction, when all of these hold:
 
 - the creature is in the fight, within 60 feet of the character, and not one the
-  character only hears;
-- it is an ally that failed or a foe that succeeded;
-- 2d4 could change the outcome. A natural 1 or a Critical Hit on an attack roll can't
-  change.
+  character only hears. Cutting Words needs a creature the character sees;
+- it is an ally that failed or a foe that succeeded. Cutting Words answers only foes,
+  and no saving throw;
+- 2d4, or the Bardic Inspiration die, could change the outcome. A natural 1 or a
+  Critical Hit on an attack roll can't change. Cutting Words can always lower the
+  damage of a foe's hit.
 
 It covers attack rolls of creatures against each other, their saving throws, and their
 checks against a DC of the character, such as a search for a hidden character or an
@@ -92,10 +96,13 @@ window](feat-selection.md#epic-boons-395-396-397-398-399-400).
 | Entry | What happens |
 | --- | --- |
 | `boon-of-fate` | Rolls 2d4 and adds it to an ally's roll or subtracts it from a foe's. Spends the use. |
+| `cutting-words` | Rolls the Bardic Inspiration die and subtracts it from a foe's roll. Spends the Reaction and a use. |
+| `cutting-words-damage` | The hit stands, and the die comes off its damage, to a minimum of 0. Spends the same. |
 | `accept` | The roll stays as it is. |
 | `accept-all` | It stays, and nothing more is asked about other creatures' rolls in this action. |
 
-The player reads that the creature succeeded or failed, never its total.
+The player reads that the creature succeeded, failed or hit whom, never its total. The
+question about a hit comes before its damage is rolled.
 
 ## How an action waits
 

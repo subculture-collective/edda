@@ -1247,9 +1247,8 @@ func offerDamaged(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounte
 		}
 		trigger.Rebuke = reason == ""
 	}
-	if trigger.Retaliate, err = game.RetaliationReady(ctx, tx, campaignID, sheet, pc.ID, encounter, attacker.ID); err != nil {
-		return false, err
-	}
+	// In another shape a character has only the shape's own attacks.
+	trigger.Retaliate = player.Shape == nil && game.RetaliationReady(sheet, encounter, attacker.ID)
 	// A cloud of mist neither casts nor attacks.
 	if player.Wards.Mist != "" {
 		trigger.Rebuke, trigger.Retaliate = false, false

@@ -75,6 +75,12 @@ func (g spellGrant) resourceRow() Resource {
 // that doesn't know the level passes 0 and gets the level 1 grants.
 func spellGrants(b *Build, level int) []spellGrant {
 	var grants []spellGrant
+	if b != nil && b.part != nil {
+		if b.part.later {
+			return nil
+		}
+		level = b.part.total
+	}
 	for _, m := range initiateSelections(b) {
 		label := "Magic Initiate (" + titleWord(m.List) + ")"
 		for _, id := range m.Cantrips {
@@ -401,7 +407,7 @@ func initiateAccessReason(b *Build, level int, spell CohortSpell, choice string,
 		if FreeCast(choice) {
 			return spell.Label + " has no free casting for this caster."
 		}
-		if isWarlockCaster(b) && slot != 0 && slot != PactSlotLevel(level) {
+		if isWarlockCaster(b) && b.part == nil && slot != 0 && slot != PactSlotLevel(level) {
 			return fmt.Sprintf("A Pact Magic slot casts %s at level %d.", spell.Label, PactSlotLevel(level))
 		}
 		return ""

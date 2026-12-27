@@ -350,6 +350,8 @@ func FailedSaveLabel(choice string) string {
 		return "Heroic Inspiration"
 	case FailedSaveRing:
 		return "the Ring of Evasion"
+	case NearbyCut, NearbyCutDamage:
+		return "Cutting Words"
 	}
 	return "accept the failure"
 }

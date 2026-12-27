@@ -401,6 +401,7 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		modifier := srd521.UnarmedModifier(sheet, ability)
 		if active := ActiveAlterSelf(pc.Stats, pc.ID, result.Clock); active != nil && srd521.AlterSelfDamageType(active.Choice) != "" && sheet.Spellcasting != nil {
 			alterSelf, castID := active.Choice, active.ID
+			sheet := sheet.Caster(srd521.AlterSelfSpell)
 			modifier = srd521.Value{Value: sheet.Spellcasting.Modifier.Value + sheet.Proficiency.Value}
 			kind := strings.ToUpper(srd521.AlterSelfDamageType(alterSelf)[:1]) + srd521.AlterSelfDamageType(alterSelf)[1:]
 			p.Modifier = &modifier
@@ -530,6 +531,8 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	} else if choice.Bonus {
 		cost = "bonus-action"
 		p.Options = append(p.Options, "Martial Arts: this Unarmed Strike takes your Bonus Action, not your Attack action.")
+	} else if intent.Kind == combat.EncounterReact {
+		cost = "reaction"
 	} else if encounter.Budget.Attacks > 0 {
 		cost = "extra-attack"
 		p.Options = append(p.Options, "Extra Attack: this is the second attack of your Attack action.")

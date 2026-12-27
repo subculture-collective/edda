@@ -16,6 +16,7 @@ BENCHMARK = re.compile(r"Benchmark[A-Za-z0-9_]*")
 # over a minute.
 SLOW = {
     "TestIntegrationWizardSpellScrollsInAFight": 336,
+    "TestIntegrationClassActionsStayWithAnotherClass": 325,
     "TestIntegrationRuledFoeEveryStatBlockStartsAFight": 274,
     "TestIntegrationWizardSpellScrolls": 254,
     "TestIntegrationWarlockSpellScrollsInAFight": 236,
@@ -25,6 +26,7 @@ SLOW = {
     "TestIntegrationDruidSpellScrollsInAFight": 138,
     "TestIntegrationDruidSpellScrolls": 123,
     "TestIntegrationSorcererSpellScrolls": 111,
+    "TestIntegrationLevelsInSeveralClasses": 100,
     "TestIntegrationWishDuplicatesSpellsInAFight": 97,
     "TestIntegrationBardSpellScrolls": 83,
     "TestIntegrationSpellImmunityShutsEverySpell": 66,

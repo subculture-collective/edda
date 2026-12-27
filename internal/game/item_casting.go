@@ -307,10 +307,10 @@ func (c *ItemCast) itemNote(sheet *srd521.CharacterSheet, spell srd521.CohortSpe
 }
 
 // cost is what casting from the item takes: a scroll itself, or its charges.
-func (c *ItemCast) cost() []ActionCost {
+func (c *ItemCast) cost(sheet *srd521.CharacterSheet) []ActionCost {
 	switch {
 	case c.slotted():
-		return []ActionCost{{ResourceID: fmt.Sprintf("spell-slot-%d", c.Casting.PaidSlot), Amount: 1}}
+		return []ActionCost{{ResourceID: srd521.SlotResource(sheet, c.Casting.PaidSlot), Amount: 1}}
 	case c.Own():
 		return []ActionCost{{ResourceID: srd521.ResourceDivineIntervention, Amount: 1}}
 	case !c.Charged():
@@ -360,7 +360,7 @@ func readReactionSpell(ctx context.Context, database statedb.DBTX, campaign doma
 	if intent.EntryID != "" {
 		return "That casting is your own. Choose the scroll's spell instead.", nil
 	}
-	srd521.BindWizardCasting(&envelope.Build, sheet)
+	srd521.BindClassCasting(&envelope.Build, sheet, spell.ID)
 	item, reason, err := readItemCast(ctx, database, campaign, pc, &envelope.Build, sheet, spell, intent.ItemID, 0, lock)
 	if err != nil || reason != "" {
 		return reason, err
@@ -384,12 +384,12 @@ func readReactionSpell(ctx context.Context, database statedb.DBTX, campaign doma
 }
 
 // reactionCasting names what a Reaction spell is cast with and what it costs.
-func (s *StoredAction) reactionCasting() (string, []ActionCost) {
+func (s *StoredAction) reactionCasting(sheet *srd521.CharacterSheet) (string, []ActionCost) {
 	slot := s.Preview.Intent.SlotLevel
 	if s.Scroll != nil {
 		return fmt.Sprintf("level %d Spell Scroll", slot), []ActionCost{{ResourceID: "reaction", Amount: 1}, {ResourceID: "item:" + s.Scroll.ID.String(), Amount: 1}}
 	}
-	return fmt.Sprintf("level %d slot", slot), []ActionCost{{ResourceID: "reaction", Amount: 1}, {ResourceID: fmt.Sprintf("spell-slot-%d", slot), Amount: 1}}
+	return fmt.Sprintf("level %d slot", slot), []ActionCost{{ResourceID: "reaction", Amount: 1}, {ResourceID: srd521.SlotResource(sheet, slot), Amount: 1}}
 }
 
 // scrollOption is the preview's line about reading the scroll, or nothing.

@@ -67,7 +67,7 @@ func validateRangerStyle(class string, level int, f *SpellCohortFixture) error {
 // It returns the cohort fixture the choice would save.
 func ResolveRangerStyle(b *Build, sheet *CharacterSheet, entry string) (*CreationChoiceReceipt, *SpellCohortFixture, error) {
 	level := RangerCohortLevel(sheet)
-	if b == nil || b.Class != "ranger" || b.Casting == nil || b.Casting.SpellCohort == nil || !b.Casting.SpellCohort.Entitled || level < 2 {
+	if b == nil || !b.Is("ranger") || b.Casting == nil || b.Casting.SpellCohort == nil || !b.Casting.SpellCohort.Entitled || level < 2 {
 		return nil, nil, playerError("No Ranger level 2 Fighting Style choice is open.")
 	}
 	rest, ok := strings.CutPrefix(entry, rangerStyleEntryPrefix)

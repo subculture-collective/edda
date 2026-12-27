@@ -99,6 +99,7 @@ func prepareChannelDivinity(pc domain.PlayerCharacter, intent ActionIntent, enco
 	}
 	entry := intent.EntryID
 	base := srd521.ChannelEntryBase(entry)
+	srd521.BindChannel(nil, sheet, entry)
 	if reason := srd521.ChannelUnavailableReason(sheet, entry); reason != "" {
 		unavailable(reason)
 		return
@@ -114,7 +115,7 @@ func prepareChannelDivinity(pc domain.PlayerCharacter, intent ActionIntent, enco
 	uses, maximum := resourceOf(sheet, srd521.FeatureChannelDivinity)
 	p.Modifier = nil
 	p.Targets = []ActionTarget{}
-	p.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}, {ResourceID: srd521.FeatureChannelDivinity, Amount: 1}}
+	p.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}, {ResourceID: sheet.ResourceID(srd521.FeatureChannelDivinity), Amount: 1}}
 	p.CostStatus = "fixture-only"
 	p.SourceIDs = []string{"srd-5.2.1:character/feature/" + srd521.ChannelEntryClass(entry) + "/channel-divinity"}
 	pool := fmt.Sprintf("Spend your Magic action and 1 of %d Channel Divinity uses (%d of %d remain).", uses, uses-1, maximum)

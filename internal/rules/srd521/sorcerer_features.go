@@ -79,7 +79,7 @@ func validMetamagic(known []string, level int) error {
 }
 
 func sorcererFixture(b *Build, level int) (*FeatureFixture, error) {
-	if b == nil || b.Features == nil || b.Class != "sorcerer" || level < 1 || level > 20 {
+	if b == nil || b.Features == nil || !b.Is("sorcerer") || level < 1 || level > 20 {
 		return nil, fmt.Errorf("a Sorcerer is required")
 	}
 	return b.Features, nil
@@ -147,7 +147,7 @@ type MetamagicSpend struct {
 // applies the option's effect to the casting; this spends only the points and
 // changes only b.
 func SpendMetamagic(b *Build, sheet *CharacterSheet, option string, used []string) (*MetamagicSpend, error) {
-	if b == nil || b.Features == nil || b.Class != "sorcerer" || sheet == nil || !IsClassFeatureFixture(sheet) {
+	if b == nil || b.Features == nil || !b.Is("sorcerer") || sheet == nil || !IsClassFeatureFixture(sheet) {
 		return nil, fmt.Errorf("a Sorcerer is required")
 	}
 	cost, printed := MetamagicCosts[option]
@@ -192,8 +192,7 @@ func sorcererFieldsEmpty(f *FeatureFixture) bool {
 
 // sorcererLevel is the Sorcerer level the sheet's Hit Dice give.
 func sorcererLevel(sheet *CharacterSheet) int {
-	_, level := hitDiceResource(sheet)
-	return level
+	return LevelIn(sheet, "sorcerer")
 }
 
 // SorcerousRestorationMax is the most Sorcery Points a Short Rest can give
@@ -208,7 +207,7 @@ func restorationReason(b *Build, sheet *CharacterSheet, points int) string {
 		spentPoints, restorations = b.Features.SorceryPointsSpent, b.Features.RestorationSpent
 	}
 	switch {
-	case b == nil || b.Class != "sorcerer" || !HasFeature(sheet, FeatureSorcerousRestoration):
+	case b == nil || !b.Is("sorcerer") || !HasFeature(sheet, FeatureSorcerousRestoration):
 		return "Sorcerous Restoration requires a Sorcerer of level 5 or more."
 	case restorations > 0:
 		return "Sorcerous Restoration was already used since your last Long Rest."
@@ -241,7 +240,7 @@ func applySorcerousRestoration(b *Build, sheet *CharacterSheet, points int, r *E
 func sorceryPointsLeft(sheet *CharacterSheet, b *Build) int {
 	for _, r := range sheet.Resources {
 		if r.ID == ResourceSorceryPoints {
-			return r.Maximum - b.Features.SorceryPointsSpent
+			return r.Maximum - b.sorcererRecord().Features.SorceryPointsSpent
 		}
 	}
 	return 0
@@ -278,10 +277,10 @@ func dragonWingsSourceID() string {
 // hasDragonWings reports a Draconic Sorcerer of level 14 or more, by the
 // catalogue's class-level predicate.
 func hasDragonWings(b *Build, sheet *CharacterSheet) bool {
-	if b == nil || b.Features == nil || b.Class != "sorcerer" || !IsClassFeatureFixture(sheet) {
+	if b == nil || b.Features == nil || !b.Is("sorcerer") || !IsClassFeatureFixture(sheet) {
 		return false
 	}
-	granted, err := DraconicGrants(ClassStanding{Class: b.Class, Level: sorcererLevel(sheet)}, b.Features.Subclass)
+	granted, err := DraconicGrants(ClassStanding{Class: "sorcerer", Level: sorcererLevel(sheet)}, b.subclassOf("sorcerer"))
 	return err == nil && slices.ContainsFunc(granted, func(f SubclassFeature) bool { return f.ID == FeatureDragonWings })
 }
 
@@ -409,7 +408,7 @@ type AffinityBonus struct {
 // returns the new rolls; the caller reads only the spell's damage, so a weapon
 // hit has no entry here.
 func ApplyElementalAffinity(b *Build, sheet *CharacterSheet, damageType string, rolls []int, index int) (*AffinityBonus, error) {
-	if b == nil || b.Features == nil || b.Class != "sorcerer" || sheet == nil || !IsClassFeatureFixture(sheet) || !hasDraconicFeature(sorcererLevel(sheet), b.Features.Subclass, "elemental-affinity") {
+	if b == nil || b.Features == nil || !b.Is("sorcerer") || sheet == nil || !IsClassFeatureFixture(sheet) || !hasDraconicFeature(sorcererLevel(sheet), b.subclassOf("sorcerer"), "elemental-affinity") {
 		return nil, fmt.Errorf("Elemental Affinity requires a Draconic Sorcerer of level %d or more", elementalAffinityLevelMin)
 	}
 	if b.Features.ElementalAffinity == "" || b.Features.ElementalAffinity != damageType {

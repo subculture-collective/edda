@@ -271,10 +271,11 @@ func EmpoweredEvocationBonus(sheet *CharacterSheet, spell CohortSpell) int {
 // affinityBonus is what Elemental Affinity adds to one damage roll of the
 // chosen type, and that type.
 func affinityBonus(b *Build, sheet *CharacterSheet) (int, string) {
+	b = b.sorcererRecord()
 	if b == nil || b.Features == nil || b.Features.ElementalAffinity == "" {
 		return 0, ""
 	}
-	applied, err := ApplyElementalAffinity(b, sheet, b.Features.ElementalAffinity, []int{0}, 0)
+	applied, err := ApplyElementalAffinity(b, sheet.all(), b.Features.ElementalAffinity, []int{0}, 0)
 	if err != nil {
 		return 0, ""
 	}

@@ -255,6 +255,9 @@ func ProjectCharacterSheet(ctx context.Context, database statedb.DBTX, pc stated
 	if c := sheet.Concentration; c != nil {
 		c.SpellLabel = srd521.ConcentrationLabel(c.Spell)
 	}
+	if err := addClassOptions(sheet, pc); err != nil {
+		return nil, err
+	}
 	actorForLore := playerCharacterToDomain(pc)
 	projectLoreChoices(sheet, pc.Stats, actorForLore.CurrentLocationID)
 	sheet.Fall = PendingFall(pc.Stats)
@@ -287,6 +290,32 @@ func ProjectCharacterSheet(ctx context.Context, database statedb.DBTX, pc stated
 		}
 	}
 	return sheet, nil
+}
+
+// addClassOptions lists the classes that an earned level can be taken in.
+func addClassOptions(sheet *srd521.CharacterSheet, pc statedb.PlayerCharacter) error {
+	if pc.Level >= 20 || sheet.Progression.CurrentXP < sheet.Progression.NextLevelXP {
+		return nil
+	}
+	// A first Fighter or Cleric record moves onto the class record with it.
+	stats, changed, err := srd521.UpgradeLegacyRecord(pc.Stats, int(pc.Level))
+	if err != nil {
+		return nil // the preview says why this record can't advance
+	}
+	view := sheet
+	if changed {
+		if view, err = srd521.Project(stats, int(pc.Level), int(pc.Hp), int(pc.MaxHp), int(pc.Experience)); err != nil {
+			return err
+		}
+	}
+	var saved struct {
+		Build *srd521.Build `json:"srd521"`
+	}
+	if err := json.Unmarshal(stats, &saved); err != nil {
+		return err
+	}
+	sheet.ClassOptions = srd521.ClassOptions(saved.Build, view, int(pc.Level))
+	return nil
 }
 
 func projectDragonBreathRecipient(ctx context.Context, database statedb.DBTX, campaign, recipient uuid.UUID, sheet *srd521.CharacterSheet, now int) error {

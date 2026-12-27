@@ -133,7 +133,7 @@ func prepareHeldComponents(ctx context.Context, database statedb.DBTX, campaign 
 		return "", err
 	}
 	build := &envelope.Build
-	srd521.BindWizardCasting(build, sheet)
+	srd521.BindClassCasting(build, sheet, spell.ID)
 	missing := srd521.CohortBuildComponentsFor(build, spell, held.Choice)
 	if missing == "" || !focusCanSupply(build, spell, held.Choice) {
 		return missing, nil

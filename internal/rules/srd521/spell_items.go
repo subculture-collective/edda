@@ -590,7 +590,7 @@ func CanAttuneTo(sheet *CharacterSheet, id string) string {
 	switch {
 	case (item.caster || wornEffects[id].caster || id == WandOfTheWarMageID) && !castsOwnSpells(sheet):
 		return "Only a spellcaster can attune to the " + itemLabel(id) + "."
-	case len(item.classes) > 0 && !slices.Contains(item.classes, scopeClass(sheet)):
+	case len(item.classes) > 0 && !slices.ContainsFunc(item.classes, func(class string) bool { return sheet.hasClass(class) }):
 		classes := titleWord(item.classes[0])
 		for i, class := range item.classes[1:] {
 			if i == len(item.classes)-2 {

@@ -283,7 +283,7 @@ Add a weapon's item ID after the target to choose it; without one, a character
 who needs a weapon to start uses the first equipped weapon that can. On the
 player's turn, `/fight approach`, `/fight retreat`, `/fight move` and
 `/fight end-turn` work the same way. When a creature gives the character an
-Opportunity Attack, `/fight react [WEAPON-ID]` takes it and `/fight decline` lets
+Opportunity Attack, `/fight react [WEAPON-ID|unarmed]` takes it and `/fight decline` lets
 it go. `/champion-initiative` still works for a Champion Fighter.
 
 To remove a creature before initiative, select it, check **Remove this foe** (or
