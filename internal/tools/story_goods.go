@@ -39,14 +39,18 @@ type ItemGift struct {
 	// spellbook.
 	Spells   []string
 	Quantity int
-	Reason   string
+	// From is the person who hands back what it carries for the character.
+	From   uuid.UUID
+	Reason string
 }
 
 // ItemLoss is something the character gives away, uses up or drops.
 type ItemLoss struct {
 	Name     string
 	Quantity int
-	Reason   string
+	// To is the person who carries it for the character from now on.
+	To     uuid.UUID
+	Reason string
 }
 
 // MagicEnd names a lasting spell of the character that the story ends. Which
@@ -100,7 +104,7 @@ func OfferGoodsTool() llm.Tool {
 func GiveItemTool() llm.Tool {
 	return llm.Tool{
 		Name:        domain.GiveItemTool,
-		Description: "Put an item in the character's inventory, when they actually take or accept it. Give either equipment, for a thing in the SRD equipment list, a spell component with its worth, a Potion of Healing or one of the magic items it names, or name and description, for an object that matters only to the story, such as a letter or a key. A story object has no effect in the rules. A text can hold Wizard spells for a Wizard to copy: name them in spells. Give the equipment Spellbook with spells for another Wizard's spellbook, and without spells to give the character's own lost spellbook back. A magic item is a rare find or a great reward: uncommon ones from level 1, rare from level 5, very rare from level 11 and legendary from level 17, and at most one lasting magic item for each character level.",
+		Description: "Put an item in the character's inventory, when they actually take or accept it. Give either equipment, for a thing in the SRD equipment list, a spell component with its worth, a Potion of Healing or one of the magic items it names, or name and description, for an object that matters only to the story, such as a letter or a key. A story object has no effect in the rules. A text can hold Wizard spells for a Wizard to copy: name them in spells. Give the equipment Spellbook with spells for another Wizard's spellbook, and without spells to give the character's own lost spellbook back. A magic item is a rare find or a great reward: uncommon ones from level 1, rare from level 5, very rare from level 11 and legendary from level 17, and at most one lasting magic item for each character level. When a person hands back something that it carries for the character, give from and the item's name alone.",
 		Parameters: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
@@ -109,6 +113,7 @@ func GiveItemTool() llm.Tool {
 				"description": map[string]any{"type": "string", "maxLength": goodsDescriptionLimit, "description": "What a story object looks like and says. The player can read it."},
 				"spells":      map[string]any{"type": "array", "maxItems": srd521.BookSpellsMax, "items": map[string]any{"type": "string"}, "description": "The Wizard spells of level 1 or higher that a story object, such as a page of notes, or a Spellbook holds."},
 				"quantity":    map[string]any{"type": "integer", "minimum": 1, "description": fmt.Sprintf("How many, 1 by default: at most %d, or %d pieces of ammunition.", MaxGivenItems, MaxGivenPieces)},
+				"from":        map[string]any{"type": "string", "description": "The id of the person present who hands back something it carries for the character, as NPCs Present lists it. Leave it out for anything else."},
 				"reason":      map[string]any{"type": "string", "description": "Where it comes from, in a few words. The player sees it."},
 			},
 			"required":             []string{"reason"},
@@ -121,12 +126,13 @@ func GiveItemTool() llm.Tool {
 func TakeItemTool() llm.Tool {
 	return llm.Tool{
 		Name:        domain.TakeItemTool,
-		Description: "Remove an item from the character's inventory, only when the player's own message gives it away, uses it up, leaves it behind or drops it. Never use it for a theft, a loss or a price that the player didn't choose, or for something the character sheet uses up itself, such as ammunition and potions.",
+		Description: "Remove an item from the character's inventory, only when the player's own message gives it away, uses it up, leaves it behind or drops it. When a companion will carry it, name that person in to: a companion with a Potion of Healing gives it to the character in a fight. Never use it for a theft, a loss or a price that the player didn't choose, or for something the character sheet uses up itself, such as ammunition and potions.",
 		Parameters: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
 				"name":     map[string]any{"type": "string", "description": "The item's name in the character's inventory."},
 				"quantity": map[string]any{"type": "integer", "minimum": 1, "description": "How many, 1 by default."},
+				"to":       map[string]any{"type": "string", "description": "The id of a person present who carries it for the character from now on. Leave it out when the item is gone for good."},
 				"reason":   map[string]any{"type": "string", "description": "Where it goes, in a few words. The player sees it."},
 			},
 			"required":             []string{"name", "reason"},
@@ -260,6 +266,15 @@ func parseItemGift(args map[string]any) (ItemGift, error) {
 	if gift.Quantity, err = parseQuantity(args); err != nil {
 		return gift, err
 	}
+	if gift.From, err = parsePerson(args, "from"); err != nil {
+		return gift, err
+	}
+	if gift.From != uuid.Nil {
+		if (gift.Equipment == "") == (gift.Name == "") || gift.Description != "" || args["spells"] != nil {
+			return gift, errors.New("give only the item's name for something that a person hands back")
+		}
+		return gift, nil
+	}
 	raw, ok := args["spells"].([]any)
 	if !ok && args["spells"] != nil || len(raw) > srd521.BookSpellsMax {
 		return gift, fmt.Errorf("spells must be a list of at most %d names", srd521.BookSpellsMax)
@@ -298,8 +313,23 @@ func parseItemLoss(args map[string]any) (ItemLoss, error) {
 	if loss.Reason, err = parseReason(args); err != nil {
 		return loss, err
 	}
+	if loss.To, err = parsePerson(args, "to"); err != nil {
+		return loss, err
+	}
 	loss.Quantity, err = parseQuantity(args)
 	return loss, err
+}
+
+// parsePerson reads the id of a person, or uuid.Nil when none is named.
+func parsePerson(args map[string]any, key string) (uuid.UUID, error) {
+	if optionalText(args, key) == "" {
+		return uuid.Nil, nil
+	}
+	id, err := parseUUIDArg(args, key)
+	if err != nil {
+		return id, fmt.Errorf("%w: the id of somebody in NPCs Present", err)
+	}
+	return id, nil
 }
 
 func parseQuantity(args map[string]any) (int, error) {

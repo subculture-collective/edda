@@ -63,6 +63,8 @@ type Summon struct {
 	// either.
 	ControlledUntil int    `json:"controlled_until"`
 	Command         string `json:"command,omitempty"`
+	// CommandFoe is the foe that a familiar was told to help against.
+	CommandFoe string `json:"command_foe,omitempty"`
 	// Type is the creature type a familiar's caster chose in place of Beast:
 	// "celestial", "fey" or "fiend". Empty keeps Beast.
 	Type string `json:"creature_type,omitempty"`

@@ -832,21 +832,21 @@ func readMartialTargets(ctx context.Context, database statedb.DBTX, campaign dom
 		return nil, err
 	}
 	// A caster knows its own summons, even one it made of a creature no turn named.
-	targets, err := database.Query(ctx, `SELECT n.id,n.name,n.hp,n.properties->'srd521_target',n.properties->'srd521_wisdom_save',n.properties->'srd521_physical_saves',n.properties->'`+srd521.SummonKey+`',n.properties->'`+srd521.ScareKey+`',n.properties->'`+srd521.CreatureLongRestKey+`',n.properties->'`+srd521.KnockOutKey+`',n.properties->'`+srd521.InkKey+`' FROM npcs n WHERE n.campaign_id=$1 AND n.alive AND n.hp>0 AND n.location_id=$2 AND n.properties->'srd521_target'->>'profile' IN ('unarmored-fixture-v1','ordinary-spatial-fixture-v1','bandit-v1','wolf-v1','brown-bear-v1','`+srd521.FoeProfile+`','`+summonTargetProfile+`') AND n.properties->'srd521_target'->>'actor_id'=$3::text AND COALESCE(n.properties->'srd521_target'->>'hidden','false')='false' AND (n.properties->'srd521_target'->>'profile'='`+summonTargetProfile+`' OR EXISTS(SELECT 1 FROM session_logs l WHERE l.campaign_id=n.campaign_id AND n.id=ANY(l.npcs_involved))) ORDER BY n.id`+locking, db.ToPgUUID(campaign.ID), pc.CurrentLocationID, pc.ID.String())
+	targets, err := database.Query(ctx, `SELECT n.id,n.name,n.hp,n.properties->'srd521_target',n.properties->'srd521_wisdom_save',n.properties->'srd521_physical_saves',n.properties->'`+srd521.SummonKey+`',n.properties->'`+srd521.ScareKey+`',n.properties->'`+srd521.CreatureLongRestKey+`',n.properties->'`+srd521.KnockOutKey+`',n.properties->'`+srd521.InkKey+`',n.properties->'`+srd521.DivineAidKey+`' FROM npcs n WHERE n.campaign_id=$1 AND n.alive AND n.hp>0 AND n.location_id=$2 AND n.properties->'srd521_target'->>'profile' IN ('unarmored-fixture-v1','ordinary-spatial-fixture-v1','bandit-v1','wolf-v1','brown-bear-v1','`+srd521.FoeProfile+`','`+summonTargetProfile+`') AND n.properties->'srd521_target'->>'actor_id'=$3::text AND COALESCE(n.properties->'srd521_target'->>'hidden','false')='false' AND (n.properties->'srd521_target'->>'profile'='`+summonTargetProfile+`' OR EXISTS(SELECT 1 FROM session_logs l WHERE l.campaign_id=n.campaign_id AND n.id=ANY(l.npcs_involved))) ORDER BY n.id`+locking, db.ToPgUUID(campaign.ID), pc.CurrentLocationID, pc.ID.String())
 	if err != nil {
 		return nil, err
 	}
 	defer targets.Close()
 	for targets.Next() {
 		var target MartialTarget
-		var facts, wisdom, physical, summoned, scare, rest, knockOut, ink []byte
-		if err := targets.Scan(&target.ID, &target.Name, &target.HP, &facts, &wisdom, &physical, &summoned, &scare, &rest, &knockOut, &ink); err != nil {
+		var facts, wisdom, physical, summoned, scare, rest, knockOut, ink, aid []byte
+		if err := targets.Scan(&target.ID, &target.Name, &target.HP, &facts, &wisdom, &physical, &summoned, &scare, &rest, &knockOut, &ink, &aid); err != nil {
 			return nil, err
 		}
 		if target.KnockOut, err = srd521.DecodeKnockOut(knockOut); err != nil {
 			continue
 		}
-		target.SpentUses = spentUses(map[string]json.RawMessage{srd521.ScareKey: scare, srd521.InkKey: ink, srd521.CreatureLongRestKey: rest}, now)
+		target.SpentUses = spentUses(map[string]json.RawMessage{srd521.ScareKey: scare, srd521.InkKey: ink, srd521.DivineAidKey: aid, srd521.CreatureLongRestKey: rest}, now)
 		// A summon is checked against the clock once the rows are read.
 		target.summoned = summoned
 		target.Space = fixtureSpace(facts)

@@ -128,6 +128,21 @@ func TestFoeHealingWord(t *testing.T) {
 	}
 }
 
+// A companion's Divine Aid is Healing Word on anyone: 2d4 + 2, never above the maximum.
+func TestDivineAidOnAnother(t *testing.T) {
+	priest := foeProfile(t, FoePriestAcolyte)
+	r, err := ResolveDivineAid(priest, "Sister Ode", "id", "Mira", "pc", 0, 40, &attackDice{values: []int{2, 3}})
+	if err != nil || r.Healing != 9 || r.HPBefore != 0 || r.HPAfter != 9 || r.Target != "Mira" || r.TargetID != "pc" || r.Countered || r.Save != nil {
+		t.Fatalf("%+v %v", r, err)
+	}
+	if r, err := ResolveDivineAid(priest, "Sister Ode", "id", "Mira", "pc", 0, 5, &attackDice{values: []int{2, 3}}); err != nil || r.HPAfter != 5 || r.Healing != 5 {
+		t.Fatalf("over the maximum: %+v %v", r, err)
+	}
+	if _, err := ResolveDivineAid(foeProfile(t, FoeSkeleton), "Bones", "id", "Mira", "pc", 0, 40, &attackDice{values: []int{2, 3}}); err == nil {
+		t.Fatal("a Skeleton cast Healing Word")
+	}
+}
+
 func TestVenomousSnakeBiteBounds(t *testing.T) {
 	p := foeProfile(t, FoeVenomousSnake)
 	if reach, err := p.FoeReach(); err != nil || reach != 5 {

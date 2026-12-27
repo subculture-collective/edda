@@ -52,7 +52,7 @@ for (const width of [1440, 390]) {
     saves = { stable: true };
     await page.reload(); await openSheet();
     await expect(status).toContainText('Stable at 0 HP; still Unconscious.');
-    await expect(actions.locator('optgroup[label="At 0 HP"] option')).toHaveText(['Wait to recover from Stable (1d4 hours)']);
+    await expect(actions.locator('optgroup[label="At 0 HP"] option')).toHaveText(['Wait to recover from Stable (1d4 hours)', 'A companion gives you a Potion of Healing of its own']);
     saves = { failures: 3, dead: true };
     await page.reload(); await openSheet();
     await expect(status.getByRole('heading')).toHaveText('Dead');
@@ -85,7 +85,7 @@ for (const width of [1440, 390]) {
     });
     const actions = page.getByLabel('Character action');
     await signIn(page); await page.goto('/play/alpha'); await page.getByRole('tab', { name: 'Character', exact: true }).click();
-    await expect(actions.locator('optgroup[label="At 0 HP"] option')).toHaveText(['Roll a Death Saving Throw (outside encounters)', 'An ally tries to stabilize you (Medicine, DC 10)', 'An ally gives you Potion of Healing (quantity 2)']);
+    await expect(actions.locator('optgroup[label="At 0 HP"] option')).toHaveText(['Roll a Death Saving Throw (outside encounters)', 'An ally tries to stabilize you (Medicine, DC 10)', 'A companion gives you a Potion of Healing of its own', 'An ally gives you Potion of Healing (quantity 2)']);
 
     await actions.selectOption('ally-aid:potion-1');
     await page.getByRole('button', { name: 'Preview action', exact: true }).click();

@@ -114,6 +114,7 @@ type ZeroHPReceipt struct {
 	Helper     string           `json:"helper,omitempty"`
 	Modifier   *int             `json:"modifier,omitempty"`
 	Total      int              `json:"total,omitempty"`
+	Lower      int              `json:"lower,omitempty"`
 	DC         int              `json:"dc,omitempty"`
 	Healing    *HealingReceipt  `json:"healing,omitempty"`
 	DeathSave  *ZeroHPReceipt   `json:"death_save,omitempty"`

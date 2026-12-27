@@ -30,6 +30,9 @@ type creatureActionReceipt struct {
 	DamageDice []int                     `json:"damage_dice,omitempty"`
 	Resistance *srd521.ResistanceReceipt `json:"resistance,omitempty"`
 	ZeroHP     *srd521.ZeroHPReceipt     `json:"zero_hp,omitempty"`
+	// Healing is the potion a companion drank, and Spell the Healing Word it cast.
+	Healing *srd521.HealingReceipt  `json:"healing,omitempty"`
+	Spell   *srd521.FoeSpellReceipt `json:"spell,omitempty"`
 }
 
 // foeSpecial takes the focused roster foe's special action when it has one

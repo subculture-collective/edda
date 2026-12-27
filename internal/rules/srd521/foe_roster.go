@@ -545,6 +545,9 @@ func StatBlockDamage(m Monster, damageType string, amount int) (int, []Resistanc
 // Hit Points. The spell's Verbal component is what a Counterspell sees.
 const FoeHealingWord = "divine-aid-healing-word"
 
+// DivineAidKey records on a creature when it spent that use.
+const DivineAidKey = "srd521_divine_aid"
+
 // FoeCastsHealingWord reports a roster foe that casts Healing Word on itself
 // this turn: a Priest Acolyte below its Hit Point maximum with Divine Aid
 // unspent.
@@ -644,19 +647,39 @@ func ResolveFoeHealingWord(p FoeStatBlock, name, id string, hp, maxHP, dc int, d
 	if err := r.counter(m, dc, dice); err != nil || r.Countered {
 		return r, err
 	}
+	return r, r.heal(m, maxHP, dice)
+}
+
+// heal rolls Healing Word's 2d4 plus the caster's Wisdom modifier.
+func (r *FoeSpellReceipt) heal(m Monster, maxHP int, dice Dice) error {
 	r.Modifier = m.Abilities["wis"].Modifier
 	total := r.Modifier
 	for range 2 {
 		v := dice.Intn(4)
 		if v < 0 || v > 3 {
-			return nil, fmt.Errorf("invalid healing die")
+			return fmt.Errorf("invalid healing die")
 		}
 		r.Dice = append(r.Dice, v+1)
 		total += v + 1
 	}
-	r.HPAfter = min(maxHP, hp+total)
-	r.Healing = r.HPAfter - hp
-	return r, nil
+	r.HPAfter = min(maxHP, r.HPBefore+total)
+	r.Healing = r.HPAfter - r.HPBefore
+	return nil
+}
+
+// ResolveDivineAid is the Healing Word that a companion Priest Acolyte casts on a creature
+// that needs it, which may have 0 Hit Points.
+func ResolveDivineAid(p FoeStatBlock, name, id, target, targetID string, hp, maxHP int, dice Dice) (*FoeSpellReceipt, error) {
+	m, err := p.Record()
+	if err != nil {
+		return nil, err
+	}
+	if p.Slug != FoePriestAcolyte || dice == nil || hp < 0 || maxHP < hp || maxHP < 1 {
+		return nil, fmt.Errorf("unsupported companion spell")
+	}
+	r := &FoeSpellReceipt{RulesVersion: "srd-5.2.1", Kind: FoeHealingWord, Caster: name, CasterID: id, Spell: HealingWordSpell, Target: target, TargetID: targetID, HPBefore: hp, HPAfter: hp,
+		SourceIDs: []string{m.ID, SourceID(HealingWordSpell)}}
+	return r, r.heal(m, maxHP, dice)
 }
 
 // counter rolls the caster's Constitution saving throw against a Counterspell

@@ -177,7 +177,9 @@ func rewardNotices(applied []engine.AppliedToolCall) []string {
 			Name     string `json:"name"`
 			Quantity int    `json:"quantity"`
 			Reason   string `json:"reason"`
-			Curse    bool   `json:"curse"`
+			// Person is who carries it for the character, or did.
+			Person string `json:"person"`
+			Curse  bool   `json:"curse"`
 			// Body is one that was destroyed before it could rise.
 			Body string `json:"body"`
 			// Results are what a ward did to each creature, or what became of a wall.
@@ -187,6 +189,9 @@ func rewardNotices(applied []engine.AppliedToolCall) []string {
 			continue
 		}
 		name := item.Name
+		if item.Person != "" {
+			verb = map[string]string{domain.GiveItemTool: item.Person + " hands back", domain.TakeItemTool: "You hand " + item.Person}[call.Tool]
+		}
 		if item.Curse {
 			verb = "A curse on you ends:"
 		} else if item.Body != "" {

@@ -64,7 +64,8 @@ player's attacks and gives no XP. Without a foe there is no fight to join.
 - On its turn an ally attacks the first living foe, in initiative order,
   within 5 feet of it, with its stat block's whole action against that foe's
   Armor Class. With no foe that close it goes to one first (below). When it
-  can't act it holds its turn.
+  can't act it holds its turn. A Humanoid companion first tends you when you are at 0 Hit
+  Points, and then itself: see [Help in a fight](help-in-fights.md#companions-and-the-wounded).
 - A foe whose ruled distance to the player is more than 5 feet attacks the
   first living ally within 5 feet of it, where it stands, instead of
   approaching the player. Otherwise it acts as before.
@@ -98,7 +99,7 @@ player's attacks and gives no XP. Without a foe there is no fight to join.
   Points, and a lowered Hit Point maximum returns to normal. A creature under a Mummy's
   [curse](curses.md#what-rotting-fists-curse-does-1709) gets neither. All of them, cursed
   or not, get back what their stat block can do once or twice a day: an Octopus's ink, a
-  Quasit's Scare and a Sphinx of Wonder's Burst of Ingenuity. The stat block comes from the
+  Priest Acolyte's Healing Word, a Quasit's Scare and a Sphinx of Wonder's Burst of Ingenuity. The stat block comes from the
   ruling that put the creature in a fight, from who is
   [with the character](gm-rulings.md#what-a-spell-asks-about-the-scene) or from the spell
   that summoned it. The note names only creatures the character has met. A Short Rest does

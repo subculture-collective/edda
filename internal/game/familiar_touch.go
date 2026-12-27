@@ -3,14 +3,73 @@ package game
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"strings"
+
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
+	"github.com/google/uuid"
 )
 
 type FamiliarTouchPlan struct {
 	Ruling   srd521.FamiliarTouchRuling
 	Familiar CohortTarget
+}
+
+// touchedBy is the familiar that can deliver plan's spell to target in a fight, or nil when
+// the spell isn't one that it delivers or its caster is near enough.
+func (p *CohortPlan) touchedBy(encounter *combat.Encounter, target uuid.UUID) *combat.EncounterActor {
+	if encounter == nil || encounter.Status != "active" || !srd521.FamiliarDelivers(p.Spell) {
+		return nil
+	}
+	return encounter.TouchedBy(target)
+}
+
+// deliverTouches has the familiar deliver the touch to each target that only it is beside.
+// The touch, and its attack roll, comes from there.
+func (p *CohortPlan) deliverTouches(encounter *combat.Encounter, preview *ActionPreview) {
+	if !srd521.FamiliarDelivers(p.Spell) {
+		return
+	}
+	var by *combat.EncounterActor
+	for i := range p.Targets {
+		t := &p.Targets[i]
+		familiar := p.touchedBy(encounter, t.ID)
+		if familiar != nil {
+			by = familiar
+			t.Distance, t.Cover, t.SwordOrigin = weaponAttackFeet, "none", true
+		}
+		for j := range preview.Targets {
+			if o := &preview.Targets[j]; o.ID == t.ID && o.ReachFeet > 0 {
+				o.ReachFeet = p.Spell.RangeFeet
+				if familiar != nil {
+					label, told := strings.CutSuffix(o.Label, ")")
+					if o.ReachFeet = 0; told {
+						o.Label = label + ", touched by your familiar)"
+					} else {
+						o.Label += " (touched by your familiar)"
+					}
+				}
+			}
+		}
+	}
+	if by != nil {
+		preview.SourceIDs = append(preview.SourceIDs, srd521.FamiliarTouchSource)
+		preview.Options = append(preview.Options, by.Name+" can deliver the touch to a creature beside it. That takes its Reaction, not yours.")
+	}
+}
+
+// DeliverTouch spends the Reaction of the familiar that delivers plan's spell to target, and
+// returns what it did, or "" when the caster touches the target.
+func (p *CohortPlan) DeliverTouch(encounter *combat.Encounter, target CohortTarget) string {
+	familiar := p.touchedBy(encounter, target.ID)
+	if familiar == nil {
+		return ""
+	}
+	familiar.ReactionSpent = true
+	return fmt.Sprintf(" %s delivers the touch to %s with its Reaction.", familiar.Name, target.Name)
 }
 
 func ReadFamiliarTouchRuling(stats []byte) *srd521.FamiliarTouchRuling {

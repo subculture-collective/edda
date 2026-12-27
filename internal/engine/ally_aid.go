@@ -45,7 +45,7 @@ func resolveAllyAid(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			return nil, err
 		}
 	} else if request.Intent.EntryID == srd521.AllyAidMedicine {
-		if r, err = srd521.ResolveAllyStabilize(saves, pc.MaxHP, helper.Medicine, dice); err != nil {
+		if r, err = srd521.ResolveAllyStabilize(saves, pc.MaxHP, helper.Medicine, dice, training(helper.Trained)...); err != nil {
 			return nil, err
 		}
 		r.Reason = helper.Name + " takes the Help action. " + r.Reason
@@ -54,6 +54,11 @@ func resolveAllyAid(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 		}
 	} else {
 		itemID, err := uuid.Parse(request.Intent.EntryID)
+		potion, quantity, owner := prepared.Potion, prepared.Quantity, &pc.ID
+		if own := helper.Carries; own != nil {
+			// The helper carries it: no character owns it.
+			itemID, potion, quantity, owner, err = own.ID, own.Potion, own.Quantity, nil, nil
+		}
 		if err != nil {
 			return nil, ErrActionRefresh
 		}
@@ -70,11 +75,11 @@ func resolveAllyAid(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 		if err != nil {
 			return nil, err
 		}
-		healing, err := srd521.ResolveAdministeredPotion(prepared.Potion, 0, pc.MaxHP, healDice)
+		healing, err := srd521.ResolveAdministeredPotion(potion, 0, pc.MaxHP, healDice)
 		if err != nil {
 			return nil, err
 		}
-		tag, err := tx.Exec(ctx, `UPDATE items SET quantity=quantity-1,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND player_character_id=$3 AND quantity=$4 AND quantity>0`, db.ToPgUUID(itemID), db.ToPgUUID(campaignID), db.ToPgUUID(pc.ID), prepared.Quantity)
+		tag, err := tx.Exec(ctx, `UPDATE items SET quantity=quantity-1,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND player_character_id IS NOT DISTINCT FROM $3 AND quantity=$4 AND quantity>0`, db.ToPgUUID(itemID), db.ToPgUUID(campaignID), owner, quantity)
 		if err != nil {
 			return nil, err
 		}
@@ -82,14 +87,14 @@ func resolveAllyAid(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			return nil, ErrActionRefresh
 		}
 		healing.ItemID, healing.TargetID, healing.Target = itemID.String(), pc.ID.String(), pc.Name
-		healing.QuantityBefore, healing.QuantityAfter = prepared.Quantity, prepared.Quantity-1
+		healing.QuantityBefore, healing.QuantityAfter = quantity, quantity-1
 		if _, err := tx.Exec(ctx, `UPDATE player_characters SET hp=$1,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, healing.HPAfter, pc.ID, campaignID); err != nil {
 			return nil, err
 		}
 		if err := saveDeathSaves(ctx, tx, campaignID, pc.ID, srd521.DeathSaves{}); err != nil {
 			return nil, err
 		}
-		r = &srd521.ZeroHPReceipt{RulesVersion: "srd-5.2.1", Event: srd521.ZeroHPAllyHealing, Outcome: "healed", HPAfter: healing.HPAfter, MaxHP: pc.MaxHP, Before: saves, Healing: healing, SourceIDs: []string{"srd-5.2.1:content/items/potion-of-healing", "srd-5.2.1:content/damage/healing", "srd-5.2.1:content/damage/falling-unconscious"}}
+		r = srd521.AllyHealing(saves, pc.MaxHP, healing.HPAfter, healing, healing.SourceIDs)
 		r.Reason = fmt.Sprintf("%s administers a %s: %s regains %d HP (0 to %d). Unconscious ends and Prone remains. One potion consumed; %d remain.", helper.Name, healing.Item, pc.Name, healing.Healing, healing.HPAfter, healing.QuantityAfter)
 		if r.Condition, err = ApplyConditionChange(ctx, tx, campaignID, pc.ID, nil, srd521.ConditionChange{Condition: srd521.ConditionUnconscious, Apply: false}, dice); err != nil {
 			return nil, err
@@ -133,7 +138,7 @@ func (e *Engine) PreviewHealersKitAid(ctx context.Context, campaign, kit uuid.UU
 // PreviewAllyAid prepares existing Medicine or basic Potion aid for the trusted TUI.
 // The acting character and allowed helpers are resolved by the shared action owner.
 func (e *Engine) PreviewAllyAid(ctx context.Context, campaign uuid.UUID, entry string) (*game.ActionPreview, error) {
-	if entry != srd521.AllyAidMedicine {
+	if entry != srd521.AllyAidMedicine && entry != srd521.AllyAidOwnPotion {
 		id, err := uuid.Parse(entry)
 		if err != nil || id == uuid.Nil || entry != id.String() {
 			return nil, ErrActionRefresh

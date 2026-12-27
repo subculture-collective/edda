@@ -80,7 +80,7 @@ func targetChoice(prepared *StoredAction) string {
 	case srd521.FirstAid, srd521.ConsumableUse, srd521.MartialAttack, srd521.TravelHour, srd521.AllyAid, srd521.TradeSell,
 		srd521.BardicInspirationGive, DismissJump, srd521.OilDouse,
 		combat.EncounterStart, combat.EncounterLayOnHands, combat.EncounterUnarmed, combat.EncounterFamiliarAttack, combat.EncounterGiantBoon,
-		combat.EncounterPresence, combat.EncounterEndPalm:
+		combat.EncounterPresence, combat.EncounterEndPalm, combat.EncounterHelp:
 		return TargetRequired
 	case srd521.ItemUse:
 		if p.MaxTargets > 0 || prepared.Item.NamesTarget() {
@@ -99,7 +99,7 @@ func targetChoice(prepared *StoredAction) string {
 			return TargetOptional
 		}
 		return TargetRequired
-	case combat.EncounterDash, combat.EncounterApproach, combat.EncounterRetreat:
+	case combat.EncounterDash, combat.EncounterApproach, combat.EncounterRetreat, combat.EncounterOrderFamiliar:
 		return TargetOptional
 	}
 	return ""

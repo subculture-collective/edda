@@ -27,6 +27,12 @@ type HealingTarget struct {
 	UpdatedAt time.Time
 	// Medicine is an aid-player-v1 helper's Wisdom (Medicine) modifier.
 	Medicine int
+	// Trained is a Commoner's Training in Medicine, which gives the check Advantage.
+	Trained bool
+	// Fought says that it fought at the character's side in the fight that just ended.
+	Fought bool
+	// Carries is the Potion of Healing it has on it for srd521.AllyAidOwnPotion.
+	Carries *CarriedPotion
 }
 
 // HealingTarget returns only a target revalidated in this preparation snapshot.

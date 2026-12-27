@@ -39,6 +39,8 @@ type GameState struct {
 	AskedPayment *AskedPayment
 	// GoodsOnOffer is what the storyteller put on offer at this location.
 	GoodsOnOffer *GoodsOnOffer
+	// HeldItems lists by person what each carries for the character.
+	HeldItems map[uuid.UUID][]string
 	// SceneEffects are the magical effects on an SRD 5.2.1 character that the
 	// scene has to show, such as Invisibility.
 	SceneEffects []string

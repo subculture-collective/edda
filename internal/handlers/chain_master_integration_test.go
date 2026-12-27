@@ -26,6 +26,23 @@ func invested(t *testing.T, invest bool) (*featureTable, uuid.UUID) {
 // chained is invested for any form of Pact of the Chain.
 func chained(t *testing.T, form string, invest bool) (*featureTable, uuid.UUID) {
 	t.Helper()
+	f, id := chainCaster(t, form, invest)
+	_, version, err := srd521.BanditRecord()
+	f.must(err)
+	f.exec(`UPDATE npcs SET hp=40,properties=$2 WHERE id=$1`, f.target, fmt.Sprintf(`{"srd521_target":{"profile":"bandit-v1","actor_id":"%s","distance_feet":5,"line_of_sight":true,"cover":"none","bandit":{"version":"%s","action_id":"scimitar"}}}`, f.actor, version))
+	f.act(combat.EncounterStart, "", f.target, 18, 1, 10)
+	f.trusted(func(_ pgx.Tx, e *combat.Encounter) error {
+		d := 30
+		e.Space.DistanceFeet, e.Space.Near = &d, []uuid.UUID{id}
+		return nil
+	})
+	return f, id
+}
+
+// chainCaster is a level 5 Warlock with Pact of the Chain whose familiar is 10 feet away,
+// before a fight.
+func chainCaster(t *testing.T, form string, invest bool) (*featureTable, uuid.UUID) {
+	t.Helper()
 	f := newWarlockTable(t, 5, map[string]any{}, "eldritch-blast", "chill-touch", "hex")
 	f.openFoe()
 	entries := []string{srd521.FeaturePactOfTheChain}
@@ -43,17 +60,7 @@ func chained(t *testing.T, form string, invest bool) (*featureTable, uuid.UUID) 
 	if invest != strings.Contains(receipt.Results[0].Outcome, "feet from Investment of the Chain Master") {
 		t.Fatalf("cast: %+v", receipt.Results)
 	}
-	id := f.familiarID()
-	_, version, err := srd521.BanditRecord()
-	f.must(err)
-	f.exec(`UPDATE npcs SET hp=40,properties=$2 WHERE id=$1`, f.target, fmt.Sprintf(`{"srd521_target":{"profile":"bandit-v1","actor_id":"%s","distance_feet":5,"line_of_sight":true,"cover":"none","bandit":{"version":"%s","action_id":"scimitar"}}}`, f.actor, version))
-	f.act(combat.EncounterStart, "", f.target, 18, 1, 10)
-	f.trusted(func(_ pgx.Tx, e *combat.Encounter) error {
-		d := 30
-		e.Space.DistanceFeet, e.Space.Near = &d, []uuid.UUID{id}
-		return nil
-	})
-	return f, id
+	return f, f.familiarID()
 }
 
 func familiarCommand(entry string) game.ActionIntent {

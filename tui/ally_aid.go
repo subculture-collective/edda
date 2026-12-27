@@ -12,15 +12,15 @@ import (
 	"github.com/google/uuid"
 )
 
-const allyAidUsage = "Use /ally-aid medicine [ALLY-ID] or /ally-aid potion POTION-ID [ALLY-ID]. Use /ally-aid potion alone to list your purchased potions. Omit ally to list known helping allies."
+const allyAidUsage = "Use /ally-aid medicine [ALLY-ID], /ally-aid own-potion [ALLY-ID] for a potion that a companion carries, or /ally-aid potion POTION-ID [ALLY-ID]. Use /ally-aid potion alone to list your purchased potions. Omit ally to list known helping allies."
 
 func parseAllyAid(args []string) (entry string, target uuid.UUID, valid bool) {
 	if len(args) == 0 {
 		return "", uuid.Nil, false
 	}
 	switch args[0] {
-	case srd521.AllyAidMedicine:
-		entry, args = srd521.AllyAidMedicine, args[1:]
+	case srd521.AllyAidMedicine, srd521.AllyAidOwnPotion:
+		entry, args = args[0], args[1:]
 	case "potion":
 		if len(args) < 2 {
 			return "", uuid.Nil, false

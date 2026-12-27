@@ -32,6 +32,14 @@ func (r *emanationRun) familiarObeys(ctx context.Context, e *combat.Encounter, f
 	}
 	var target *combat.EncounterActor
 	switch order.ID {
+	case srd521.FamiliarHelp:
+		way, note, acted, err = r.familiarHelps(ctx, e, familiar)
+		return way, note, acted, err
+	case srd521.FamiliarStay:
+		if e.Distracted(familiar.ID) == nil {
+			_, way, _, err = allyClosesIn(ctx, e, familiar, r)
+		}
+		return way, "", false, err
 	case srd521.FoeSting, srd521.FoeTacticHeartSight:
 		if target = e.Faced(familiar.ID); target == nil {
 			if target, way, _, err = allyClosesIn(ctx, e, familiar, r); err != nil || target == nil {
@@ -74,6 +82,29 @@ func (r *emanationRun) familiarObeys(ctx context.Context, e *combat.Encounter, f
 	return way, note, true, nil
 }
 
+// familiarHelps has the active familiar go to the foe it helps against and take the Help
+// action. One with Flyby then flies back toward its caster.
+func (r *emanationRun) familiarHelps(ctx context.Context, e *combat.Encounter, familiar *combat.EncounterActor) (way, note string, acted bool, err error) {
+	foe := e.Distracted(familiar.ID)
+	if foe == nil {
+		if foe, way, _, err = allyClosesIn(ctx, e, familiar, r); err != nil || foe == nil {
+			return way, "", false, err
+		}
+	}
+	name := foe.Name
+	back, err := e.FamiliarHelps(foe.ID)
+	if err != nil {
+		return "", "", false, ErrActionRefresh
+	}
+	r.creatureActions = append(r.creatureActions, creatureActionReceipt{Actor: familiar.Name, Action: srd521.FamiliarHelp, Target: name, Source: combat.HelpSource, Outcome: "distracted"})
+	note = fmt.Sprintf(" %s distracts %s: the next attack roll against it by you or an ally has Advantage.", familiar.Name, name)
+	if back > 0 {
+		note += fmt.Sprintf(" It flies back %d feet.", back)
+		err = r.thorns(ctx, e)
+	}
+	return way, note, true, err
+}
+
 // canStillAct reports an ally that came through its own movement able to act.
 func canStillAct(e *combat.Encounter, ally *combat.EncounterActor) bool {
 	return activeEncounter(e) && ally.HP > 0 && !ally.IsIncapacitated()
@@ -85,7 +116,7 @@ func (r *emanationRun) familiarNears(ctx context.Context, e *combat.Encounter, f
 	if e.Budget.Dazed {
 		return "", nil
 	}
-	if familiar.Has(srd521.ConditionProne) {
+	if familiar.IsProne() {
 		_ = e.Spend(familiar.ID, combat.EncounterStand)
 	}
 	went := e.ComeWithin(feet, false)

@@ -79,11 +79,17 @@ func TestIntegrationPeerlessAimBeyondWeaponAttacks(t *testing.T) {
 // spellWolf starts a fight with a Wolf (AC 13) that spells can aim at.
 func (f *featureTable) spellWolf(feet int) {
 	f.t.Helper()
+	f.aimWolf(feet)
+	f.act(combat.EncounterStart, "", f.target, 18, 1)
+}
+
+// aimWolf makes the target a wolf that spells can aim at, before a fight.
+func (f *featureTable) aimWolf(feet int) {
+	f.t.Helper()
 	f.monkWolfFoe(feet)
 	f.exec(`UPDATE npcs SET properties=properties||jsonb_build_object(
  'srd521_spell_target',jsonb_build_object('profile','spell-target-v1','actor_ids',jsonb_build_array($2::text),'location_id',location_id,'hidden',false,'distance_feet',$3::int,'line_of_sight',true,'cover','none','willing',false,'max_hp',200,'dexterity_save_modifier',2),
  'srd521_spell_defense',jsonb_build_object('profile','spell-defense-v1','armor_class',13,'constitution_save_modifier',2,'wisdom_save_modifier',1,'plant',false,'sleeps',true,'exhaustion_immune',false)) WHERE id=$1`, f.target, f.actor.String(), feet)
-	f.act(combat.EncounterStart, "", f.target, 18, 1)
 }
 
 // The class features that answer a missed weapon attack answer a missed Unarmed

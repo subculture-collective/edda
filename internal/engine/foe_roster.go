@@ -40,6 +40,13 @@ func (e *emanationRun) foeCasts(ctx context.Context, encounter *combat.Encounter
 		spell = srd521.HealingWordSpell
 		encounter.Budget.BonusAction = false
 		foe.SpentUses = append(foe.SpentUses, srd521.FoeHealingWord)
+		now, err := e.now(ctx, encounter)
+		if err != nil {
+			return false, err
+		}
+		if err := e.spendDaily(ctx, foe.ID, srd521.DivineAidKey, now); err != nil {
+			return false, err
+		}
 	case encounter.FoeHoldPersonNow():
 		spell = srd521.HoldPersonSpell
 		encounter.Budget.Action = false

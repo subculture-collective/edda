@@ -45,6 +45,18 @@ func (m *allyAidPackMock) PreviewAllyAid(ctx context.Context, _ uuid.UUID, entry
 	return p, nil
 }
 
+func TestParseAllyAidOwnPotion(t *testing.T) {
+	ally := uuid.New()
+	for _, tc := range []struct {
+		args   []string
+		target uuid.UUID
+	}{{[]string{"own-potion"}, uuid.Nil}, {[]string{"own-potion", ally.String()}, ally}} {
+		if entry, target, ok := parseAllyAid(tc.args); !ok || entry != srd521.AllyAidOwnPotion || target != tc.target {
+			t.Errorf("%v: %q, %s, %v", tc.args, entry, target, ok)
+		}
+	}
+}
+
 func TestTUIAllyAidDiscoveryCancelAndExactRetry(t *testing.T) {
 	m := &allyAidPackMock{newest: uuid.New(), named: uuid.New(), ally: uuid.New(), unavailable: uuid.New(), potion: uuid.New()}
 	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
@@ -66,7 +78,7 @@ func TestTUIAllyAidDiscoveryCancelAndExactRetry(t *testing.T) {
 		}
 	}
 
-	for _, bad := range []string{"/ally-aid", "/ally-aid kit", "/ally-aid potion malformed", "/ally-aid medicine " + uuid.Nil.String(), "/ally-aid potion " + m.potion.String() + ":healers-kit"} {
+	for _, bad := range []string{"/ally-aid", "/ally-aid kit", "/ally-aid potion malformed", "/ally-aid medicine " + uuid.Nil.String(), "/ally-aid own-potion " + m.potion.String() + ":kit", "/ally-aid potion " + m.potion.String() + ":healers-kit"} {
 		send(bad)
 	}
 	if m.previews != 0 {

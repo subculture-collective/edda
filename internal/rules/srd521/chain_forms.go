@@ -6,6 +6,18 @@ import (
 	"strings"
 )
 
+// FamiliarHelp is the order to take the Help action, which any familiar can: its opening
+// gives the next attack roll of an ally against the foe Advantage.
+const FamiliarHelp = "help"
+
+// FamiliarStay is the order to go beside a foe and stay there with the Dodge action, from
+// where the familiar can deliver a touch spell.
+const FamiliarStay = "stay"
+
+// FamiliarStands reports an order that lasts until the familiar is told something else. Any
+// other is one action.
+func FamiliarStands(order string) bool { return order == FamiliarHelp || order == FamiliarStay }
+
 // The special forms of Pact of the Chain that fight with a roster stat block (#1535), and
 // what a familiar does on its own turn. A familiar can't attack, but it takes other
 // actions as normal and always obeys, so an order costs its caster nothing: the
@@ -39,9 +51,9 @@ type FamiliarOrder struct {
 	What string `json:"what"`
 }
 
-// FamiliarOrders lists the actions other than an attack that a familiar's stat block has.
-func (s Summon) FamiliarOrders() []FamiliarOrder {
-	if !s.Familiar() || s.familiarBlock() == nil {
+// BlockOrders lists the actions other than an attack that a familiar's stat block has.
+func (s Summon) BlockOrders() []FamiliarOrder {
+	if !s.Familiar() {
 		return nil
 	}
 	var out []FamiliarOrder
@@ -66,6 +78,17 @@ func (s Summon) FamiliarOrders() []FamiliarOrder {
 		add(FoeShapeShiftPrefix+form, what)
 	}
 	return out
+}
+
+// FamiliarOrders lists what a familiar can be told to do on its turns besides an attack and
+// the Dodge action.
+func (s Summon) FamiliarOrders() []FamiliarOrder {
+	if !s.Familiar() {
+		return nil
+	}
+	return append(s.BlockOrders(),
+		FamiliarOrder{ID: FamiliarHelp, What: "takes the Help action against a foe"},
+		FamiliarOrder{ID: FamiliarStay, What: "stays beside a foe and takes the Dodge action"})
 }
 
 // Order is the action its caster told a familiar to take, or nil for an attack, the Dodge

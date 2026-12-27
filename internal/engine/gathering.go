@@ -25,13 +25,24 @@ func mendAlly(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, prepared *game
 		healed, err := healCohortTarget(ctx, tx, campaign, *target, total, nil, dice)
 		return healed.Outcome, err
 	}
-	if hp := min(a.MaxHP, a.HP+total); !scene.HealingBlocked(id) && hp != a.HP {
-		if err := guarded(ctx, tx, `UPDATE npcs SET hp=$1,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 AND alive`, hp, id, campaign); err != nil {
-			return "", err
-		}
-		scene.SetHP(id, hp)
+	if err := mendInFight(ctx, tx, campaign, scene, a, total); err != nil {
+		return "", err
 	}
 	return regainsNow(scene, id, total), nil
+}
+
+// mendInFight gives a creature of the fight Hit Points, unless something keeps it from
+// regaining any.
+func mendInFight(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, scene *combat.Encounter, a *combat.EncounterActor, total int) error {
+	hp := min(a.MaxHP, a.HP+total)
+	if scene.HealingBlocked(a.ID) || hp == a.HP {
+		return nil
+	}
+	if err := guarded(ctx, tx, `UPDATE npcs SET hp=$1,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 AND alive`, hp, a.ID, campaign); err != nil {
+		return err
+	}
+	scene.SetHP(a.ID, hp)
+	return nil
 }
 
 // saveTouched keeps the conditions that a Lay On Hands left on its creature: on its actor

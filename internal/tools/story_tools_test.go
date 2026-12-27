@@ -6,9 +6,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
-	"github.com/google/uuid"
 )
 
 func TestParseFightPlan(t *testing.T) {
@@ -195,8 +196,28 @@ func TestParseGoods(t *testing.T) {
 	if err != nil || loss != (ItemLoss{Name: "Torch", Quantity: 2, Reason: "Left for the ferryman"}) {
 		t.Errorf("take: %+v, %v", loss, err)
 	}
+	// A companion carries a thing, and hands it back by its name alone.
+	mara := uuid.New()
+	if loss, err := parseItemLoss(map[string]any{"name": "Torch", "to": " " + mara.String() + " ", "reason": "She lights the way"}); err != nil || loss.To != mara {
+		t.Errorf("hand over: %+v, %v", loss, err)
+	}
+	if gift, err := parseItemGift(map[string]any{"name": "Torch", "from": mara.String(), "reason": "She hands it back"}); err != nil || gift.From != mara || gift.Name != "Torch" {
+		t.Errorf("take back: %+v, %v", gift, err)
+	}
 	for name, args := range map[string]map[string]any{
-		"nothing": {"reason": "Lost"}, "no reason": {"name": "Torch"}, "a negative number": {"name": "Torch", "quantity": -1.0, "reason": "Lost"},
+		"a name for a person":  {"name": "Torch", "from": "Mara", "reason": "Back"},
+		"nobody":               {"name": "Torch", "from": uuid.Nil.String(), "reason": "Back"},
+		"both names":           {"equipment": "Torch", "name": "Torch", "from": mara.String(), "reason": "Back"},
+		"with a description":   {"name": "Torch", "description": "Lit.", "from": mara.String(), "reason": "Back"},
+		"with spells and from": {"name": "Page", "spells": []any{"Web"}, "from": mara.String(), "reason": "Back"},
+	} {
+		if gift, err := parseItemGift(args); err == nil {
+			t.Errorf("take back %s was accepted: %+v", name, gift)
+		}
+	}
+	for name, args := range map[string]map[string]any{
+		"a name for a person": {"name": "Torch", "to": "Mara", "reason": "Hers"},
+		"nothing":             {"reason": "Lost"}, "no reason": {"name": "Torch"}, "a negative number": {"name": "Torch", "quantity": -1.0, "reason": "Lost"},
 	} {
 		if _, err := parseItemLoss(args); err == nil {
 			t.Errorf("take %s was accepted", name)

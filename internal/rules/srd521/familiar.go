@@ -235,6 +235,14 @@ func (s Summon) ShareSenses() (FamiliarSenses, error) {
 	return FamiliarSenses{Form: record.Name, Special: special, PassivePerception: record.Senses.PassivePerception, UntilStartOf: "your next turn"}, nil
 }
 
+// FamiliarDelivers reports a spell that a familiar can deliver to a creature in a fight: one
+// that its caster touches a foe or a companion with. Distant Spell makes it no touch.
+func FamiliarDelivers(spell CohortSpell) bool {
+	return spell.RangeFeet == 5 && slices.Contains([]string{
+		BestowCurseSpell, ChillTouchSpell, ContagionSpell, CureWoundsSpell, InflictWoundsSpell, RemoveCurseSpell, ShockingGraspSpell,
+	}, spell.ID)
+}
+
 // TouchDelivery is the familiar delivering a spell with a range of Touch.
 type TouchDelivery struct {
 	// Reaction is whose Reaction the delivery takes: the familiar's.
@@ -309,4 +317,13 @@ func chainCastChoices(investment bool) []SpellChoice {
 		SpellChoice{ID: CohortFamiliarDismissForever, Label: "Dismiss your familiar forever (Magic action; no cost)", Slotless: true},
 		SpellChoice{ID: CohortFamiliarReappear, Label: "Have your dismissed familiar reappear within 30 feet (Magic action; no cost)", Slotless: true},
 	)
+}
+
+// Flyby reports a familiar that can fly out of an enemy's reach unharmed, such as an Owl.
+func (s Summon) Flyby() bool {
+	if s.familiarBlock() != nil {
+		return false
+	}
+	c, err := SmallCreature(s.Kind)
+	return err == nil && c.hasTrait("trait/flyby")
 }
