@@ -19,8 +19,10 @@ import { preparedActionKey } from '../../lib/preparedAction';
 import { CoinFields } from './CoinFields';
 import { formAttackName, formAttacks, hasNimbleEscape, isFormAttack } from './beastShape';
 import { LoadFields } from './LoadFields';
+import { brutalStrikes, strikeChoices } from '../../lib/strikeChoices';
 import { currentLoad, isLoadAction, vesselStatus } from '../../lib/transports';
 import { KnockOutChoice, knockOutOption } from './KnockOutChoice';
+import { StrikeChoice } from './StrikeChoice';
 import { CraftAssistantFields, CraftDayField } from './CraftFields';
 import { craftOptionLabel, isCraftWork, projectProgress } from '../../lib/crafting';
 import type { TurnResponse } from '../../api/types';
@@ -61,12 +63,7 @@ const unarmedMenu = (capabilities: { id: string; playable: boolean }[], monkLeve
     ...unarmedChoices.slice(1),
   ];
   const martialArts = has('martial-arts') ? base.filter(([id]) => id !== 'damage-reckless').flatMap(([id, label]) => [[`${id}+dex`, `${label}, using Dexterity`], [`${id}+bonus`, `${label} (Bonus Action)`], [`${id}+dex+bonus`, `${label}, using Dexterity (Bonus Action)`]]) : [];
-  const effects = [['forceful-blow', 'Forceful Blow'], ['hamstring-blow', 'Hamstring Blow'], ...(has('improved-brutal-strike') ? [['staggering-blow', 'Staggering Blow'], ['sundering-blow', 'Sundering Blow']] : [])];
-  const brutal = has('brutal-strike') ? effects.flatMap(([effect, label]) => [[`damage-reckless+brutal-${effect}`, `damage with Reckless Attack and Brutal Strike (${label})`], [`damage+brutal-${effect}`, `damage with Brutal Strike (${label}) after a Reckless Attack`]]) : [];
-  // Level 17 (Improved Brutal Strike): two different effects on one attack, for the same 2d10.
-  const pairs = has('improved-brutal-strike-17') ? effects.flatMap(([first, firstLabel], i) => effects.slice(i + 1).map(([second, secondLabel]) => [`damage-reckless+brutal-${first}+brutal-${second}`, `damage with Reckless Attack and Brutal Strike (${firstLabel} and ${secondLabel})`])) : [];
-  // Forceful Blow may follow the pushed target by up to half the Speed.
-  const follow = has('brutal-strike') ? [5, 10, 15, 20].map(feet => [`damage-reckless+brutal-forceful-blow+follow-${feet}`, `damage with Reckless Attack and Brutal Strike (Forceful Blow), then follow ${feet} feet`]) : [];
+  const brutal = brutalStrikes(capabilities).map(([options, label]) => [`damage${options.replace('+reckless', '-reckless')}`, `damage with ${label}`]);
   // The Monk's Focus choices add to an Unarmed Strike that makes an attack roll.
   const focus = [['damage', 'damage'], ...(has('martial-arts') ? [['martial-arts', 'Martial Arts damage'], ['martial-arts+dex', 'Martial Arts damage, using Dexterity']] : [])].flatMap(([id, label]) => [
     ...(has('flurry-of-blows') ? [[`${id}+flurry`, `${label}, Flurry of Blows (Bonus Action, 1 Focus Point, two strikes; three from Monk level 10)`]] : []),
@@ -78,13 +75,15 @@ const unarmedMenu = (capabilities: { id: string; playable: boolean }[], monkLeve
   ]);
   // Grappler's Punch and Grab: a hit also grapples, once per turn.
   const grab = has('feat-grappler') ? [['damage+grab', 'damage with Punch and Grab (Grappler)']] : [];
-  return [...base, ...martialArts, ...brutal, ...pairs, ...follow, ...focus, ...grab];
+  return [...base, ...martialArts, ...brutal, ...focus, ...grab];
 };
 // The SRD Light weapons, and those whose mastery property is Nick.
 const lightWeapons = ['club', 'dagger', 'handaxe', 'light-hammer', 'sickle', 'scimitar', 'shortsword', 'hand-crossbow'];
 const nickWeapons = ['dagger', 'light-hammer', 'sickle', 'scimitar'];
-// The SRD Versatile weapons (two-handed die) and Thrown weapons (ranged throw).
+// The SRD Versatile weapons (two-handed die), Finesse weapons other than the
+// Dagger, which has its own panel, and Thrown weapons (ranged throw).
 const versatileWeapons = ['battleaxe', 'longsword', 'quarterstaff', 'spear', 'trident', 'war-pick', 'warhammer'];
+const finesseWeapons = ['dart', 'rapier', 'scimitar', 'shortsword', 'whip'];
 const thrownWeapons = ['dagger', 'dart', 'handaxe', 'javelin', 'light-hammer', 'spear', 'trident'];
 // The Cunning Strike effects the sheet's features allow, one or, with Improved
 // Cunning Strike, two. Poison also needs a Poisoner's Kit and the Devious
@@ -101,6 +100,7 @@ const cunningChoices = (has: (id: string, playable?: boolean) => boolean) => {
 // Force damage from a Shillelagh the sheet can cast, Radiant damage from a live
 // Sacred Weapon, the Boon of Irresistible
 // Offense's Overwhelming Strike, the Boon of Combat Prowess's Peerless Aim, a
+// Finesse weapon's ability, a
 // Versatile weapon in two hands, a Thrown weapon thrown and, with a Light weapon,
 // the Light property's extra attack (with Nick, part of the Attack action), and a
 // Scimitar of Speed's Bonus Action attack.
@@ -115,6 +115,7 @@ const weaponChoices = (capabilities: { id: string; playable: boolean }[], weapon
     ...(capabilities.some(c => c.id.startsWith('boon-of-irresistible-offense-ability-') && c.playable) ? [['+overwhelming', ', Overwhelming Strike (on a natural 20)']] : []),
     ...cunningChoices(has),
     ...(['club', 'quarterstaff'].includes(weapon) && shillelagh ? [['+shillelagh-force', ', Force damage (live Shillelagh)']] : []),
+    ...(finesseWeapons.includes(weapon) ? [['+finesse-strength', ', using Strength'], ['+finesse-dexterity', ', using Dexterity']] : []),
     ...(versatileWeapons.includes(weapon) ? [['+two-hands', ', held in two hands (its two-handed die)']] : []),
     ...(thrownWeapons.includes(weapon) ? [['+throw', ', thrown at its Thrown range']] : []),
     ...(lightWeapons.includes(weapon) ? [['+light', ', the Light extra attack (Bonus Action)']] : []),
@@ -284,6 +285,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
   const [style, setStyle] = useState('keep');
   const [burst, setBurst] = useState(false);
   const [knockOut, setKnockOut] = useState(false);
+  const [strike, setStrike] = useState('');
   // Evoker options ticked since the preview they belong to.
   const [evokerDraft, setEvokerDraft] = useState<{ from: string; entry: string } | null>(null);
   // The shares of Preserve Life written since the preview they belong to.
@@ -310,6 +312,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
   const weapons = inventory.data?.filter(item => item.item_type === 'weapon' && isHandItem(item)) ?? [];
   const equippedWeapons = weapons.filter(item => item.equipped);
   const canShillelagh = !!sheet.spellcasting?.spells.some(spell => spell.id === 'shillelagh');
+  const strikes = strikeChoices(sheet.capabilities);
   const attackOptions = (item: ItemResponse) => weaponChoices(sheet.capabilities, weaponSlug(item.properties), canShillelagh, item.magic_item?.id, !!item.properties.srd521_sacred_weapon).map(([suffix, label]) => <option key={item.id + suffix} value={`martial-attack:${item.id}${suffix}`}>{item.name}{label}</option>);
   // The slot levels that have a slot left, for a Reaction spell.
   const rebukeSlots = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(slot => (sheet.resources.find(r => r.id === `spell-slot-${slot}`)?.current ?? 0) > 0);
@@ -357,7 +360,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
   const previewRequest = (chosen: string) => {
     const value = duplicate && chosen === selection ? `spell-cast:${duplicate}` : chosen;
     const [kind, name] = value.split(':');
-    const spared = knockOut && mayKnockOut(value.split('@')[0], chosenOption(name)?.id) ? knockOutOption : '';
+    const spared = (kind === 'martial-attack' ? strike : '') + (knockOut && mayKnockOut(value.split('@')[0], chosenOption(name)?.id) ? knockOutOption : '');
     const classAction = sheet.class_actions?.find(action => classActionValue(action) === value);
     if (classAction) {
       const { entry_id, slot_level } = classAction;
@@ -470,7 +473,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
     <h3 className="font-heading text-gold">Preview a character action</h3>
     <p className="text-sm text-pewter">Inspect an action without rolling dice or changing resources, time or history.</p>
     <label className="block text-sm">Character action
-      <select ref={selectRef} value={selection} disabled={preview.isPending || !!pending} onChange={event => { setChosenReaction(/^(countercharm$|combat-(react:|deflect(:redirect)?$|cutting-words:|improve-fate:|familiar-ward$|hellish-rebuke:|hunters-defense$|stones-endurance$|storms-thunder$|shield:|counterspell:|decline-reaction$))/.test(event.target.value) ? trigger : undefined); setSelection(event.target.value); setStyle('keep'); setBurst(false); setKnockOut(false); setCasterPicks({}); setLesson(skilledLesson); setInitiatePicks({}); setAdditional(''); setSpellChoice(''); setWished(''); setProvidedPreview(undefined); setTarget(''); setCoinEntry(emptyCoinEntry()); setQuantity('1'); setHelpers([]); setRestSpells(null); setCantripDrop(''); setCantripAdd(''); setMemorizeOld(''); setMemorizeNew(''); setResilience(''); setCraftDay(null); setLoad(currentLoad(transports, event.target.value.split(':')[1] ?? '')); preview.reset(); confirmation.reset(); setCompleted(null); }} className="mt-2 block min-h-11 w-full max-w-full bg-midnight p-2 text-champagne">
+      <select ref={selectRef} value={selection} disabled={preview.isPending || !!pending} onChange={event => { setChosenReaction(/^(countercharm$|combat-(react:|deflect(:redirect)?$|cutting-words:|improve-fate:|familiar-ward$|hellish-rebuke:|hunters-defense$|stones-endurance$|storms-thunder$|shield:|counterspell:|decline-reaction$))/.test(event.target.value) ? trigger : undefined); setSelection(event.target.value); setStyle('keep'); setBurst(false); setKnockOut(false); setStrike(''); setCasterPicks({}); setLesson(skilledLesson); setInitiatePicks({}); setAdditional(''); setSpellChoice(''); setWished(''); setProvidedPreview(undefined); setTarget(''); setCoinEntry(emptyCoinEntry()); setQuantity('1'); setHelpers([]); setRestSpells(null); setCantripDrop(''); setCantripAdd(''); setMemorizeOld(''); setMemorizeNew(''); setResilience(''); setCraftDay(null); setLoad(currentLoad(transports, event.target.value.split(':')[1] ?? '')); preview.reset(); confirmation.reset(); setCompleted(null); }} className="mt-2 block min-h-11 w-full max-w-full bg-midnight p-2 text-champagne">
         <option value="">Choose an action</option>{providedPreview?.intent.kind === 'combat-start' && <option value={startSelection(providedPreview)}>Start the fight from the story</option>}
         {!!sheet.creation_choices?.length && <optgroup label={sheet.creation_choices.some(c => c.kind === 'rest-long') ? 'Feats and Human rest choices' : sheet.creation_choices.every(c => c.kind === 'select-feat') ? 'Feats (each grant taken once)' : sheet.creation_choices[0].kind === 'warlock-choice' ? 'Warlock invocations and spells' : 'Creation choices (taken once)'}>{sheet.creation_choices.map(choice => <option key={`${choice.kind}:${choice.entry_id}`} value={`${choice.kind}:${choice.entry_id}`}>{choice.label}</option>)}</optgroup>}
         {!!sheet.species_actions?.length && <optgroup label="Species traits">{sheet.species_actions.map(action => <option key={action.entry_id} value={`${action.kind}:${action.entry_id}`}>{action.label}</option>)}</optgroup>}
@@ -602,6 +605,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
     {wish && wishes.isError && <p role="alert" className="text-ruby">Could not load the spells that Wish duplicates.</p>}
     {selectedKind === 'spell-cast' && !!spellEntry(selectedEntry)?.choices?.length && <label className="block text-sm">Spell option<select value={chosenOption(selectedEntry)?.id ?? ''} disabled={!!pending || preview.isPending} onChange={event => { setSpellChoice(event.target.value); setProvidedPreview(undefined); setTarget(''); preview.reset(); }} className="block min-h-11 w-full bg-midnight p-2">{!spellEntry(selectedEntry)?.choice_required && <option value="">Cast normally</option>}{spellEntry(selectedEntry)?.choices?.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}</select></label>}
     {selectedKind === 'spell-cast' && selection !== 'spell-cast:light' && slotLevels(selectedEntry).length > 0 && <label className="block text-sm">{selectedEntry.includes('@') ? 'Spell level' : 'Spell slot level'}<select value={slotFor(selectedEntry)} disabled={!!pending || preview.isPending} onChange={event => { setSlotLevel(event.target.value); setTarget(''); preview.reset(); }} className="block min-h-11 w-full bg-midnight p-2">{slotLevels(selectedEntry).map((level, i) => <option key={level} value={level}>Level {level} ({!selectedEntry.includes('@') ? 'one slot' : i ? `${i} more charge${i > 1 ? 's' : ''}` : 'fewest charges'})</option>)}</select></label>}
+    {selectedKind === 'martial-attack' && strikes.length > 0 && <StrikeChoice choices={strikes} value={strike} disabled={!!pending || preview.isPending} onChange={value => { setStrike(value); setProvidedPreview(undefined); setTarget(''); preview.reset(); }} />}
     {mayKnockOut((duplicate ? `spell-cast:${duplicate}` : selection).split('@')[0], chosenOption(selectedEntry)?.id) && <KnockOutChoice checked={knockOut} disabled={!!pending || preview.isPending} onChange={checked => { setKnockOut(checked); setProvidedPreview(undefined); setTarget(''); preview.reset(); }} />}
     {transports && isLoadAction(selectedKind) && <LoadFields kind={selectedKind as 'animal-load' | 'vehicle-hitch'} carrierId={selectedEntry} transports={transports} selection={load} disabled={!!pending || preview.isPending} onChange={next => changeCoinInput(() => setLoad(next))} />}
     {takesAssistants && !!crafting?.assistants?.length && <CraftAssistantFields assistants={crafting.assistants} selected={helpers} disabled={!!pending || preview.isPending} onChange={next => changeCoinInput(() => setHelpers(next))} />}

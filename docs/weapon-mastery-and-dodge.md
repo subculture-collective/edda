@@ -20,7 +20,8 @@ changes the weapon's die and the ability the attack rolls.
   added; an untrained weapon attacks without it. The weapon must be in hand, or
   the attack draws it: see [holding weapons](hands.md).
 - **Ability.** Strength for a melee weapon, Dexterity for a Ranged weapon, and
-  the higher of the two with Finesse (a tie uses Dexterity).
+  the higher of the two with Finesse (a tie uses Dexterity). `+finesse-strength`
+  and `+finesse-dexterity` choose for any Finesse weapon.
 - **Damage.** The weapon's dice and type plus the same ability modifier; a
   Critical Hit doubles the dice. A Versatile weapon is used in one hand unless
   the entry adds `+two-hands`. The Blowgun's printed damage is a flat 1, which a
@@ -33,7 +34,9 @@ changes the weapon's die and the ability the attack rolls.
 - **Riders.** Extra Attack counts each attack. Rage Damage applies to a
   Strength attack while raging, Sneak Attack to a Finesse or Ranged hit,
   Radiant Strikes to a melee weapon hit, Hunter's Mark to a hit on the marked
-  creature, and Divine Strike when chosen.
+  creature, and Divine Strike when chosen. A [Barbarian](barbarian-rage-and-rest.md#reckless-attack-441)
+  adds Reckless Attack, Brutal Strike and Frenzy, and a [Monk](monk-and-unarmed-strike.md#martial-arts-786)
+  Martial Arts and Stunning Strike.
 
 The Longsword and the Rogue's Dagger go through the same attack.
 
@@ -156,8 +159,8 @@ throw happens inside an encounter yet, so that half has nothing to apply to.
 - Generic pouch capacity is not inferred: the source gives volume, not a piece count for bullets or needles. Quiver and bolt-case whole-stack storage, exact 20-piece limits, and purchased bundles converted to pieces are supported for the qualified inventory scope.
 - Poison and magic ammunition, and catching a thrown weapon.
 - The Opportunity Attack still uses only the Longsword.
-- Brutal Strike, Reckless Attack and Frenzy stay with the Unarmed Strike; the
-  Monk's Martial Arts does not apply to a weapon attack.
+- A Reaction's weapon attack takes no class options: no Stunning Strike on an
+  Opportunity Attack.
 - Disengage: the player's own movement never provokes an Opportunity Attack in
   this fixture, so Disengage would change nothing.
 - The TUI has no ordinary-encounter actions; weapon attacks, Dash and Dodge are

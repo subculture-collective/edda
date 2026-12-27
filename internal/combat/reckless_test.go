@@ -12,9 +12,19 @@ func TestRecklessAttackLastsUntilThePlayersNextTurn(t *testing.T) {
 	if err := e.PlayerAttackRoll(true, true); err != nil || !player(e).Reckless || !e.Budget.AttackRolled {
 		t.Fatalf("declare: %v", err)
 	}
+	// Only an attack roll using Strength gains from it; the facts every attack
+	// shares, a spell's too, don't have it.
 	attack, sources, err := e.PlayerAttack()
-	if err != nil || !slices.Contains(attack.Advantage, srd521.RecklessAdvantage) || !slices.Contains(sources, srd521.RecklessSource) {
-		t.Fatalf("own attack: %+v %v", attack, err)
+	if err != nil || slices.Contains(attack.Advantage, srd521.RecklessAdvantage) {
+		t.Fatalf("shared facts: %+v %v", attack, err)
+	}
+	e.RecklessAdvantage(&attack, &sources, "dexterity")
+	if slices.Contains(attack.Advantage, srd521.RecklessAdvantage) || slices.Contains(sources, srd521.RecklessSource) {
+		t.Fatalf("a Dexterity attack: %+v", attack)
+	}
+	e.RecklessAdvantage(&attack, &sources, "strength")
+	if !slices.Contains(attack.Advantage, srd521.RecklessAdvantage) || !slices.Contains(sources, srd521.RecklessSource) {
+		t.Fatalf("a Strength attack: %+v", attack)
 	}
 	e.Advance()
 	incoming, err := e.IncomingAttack()

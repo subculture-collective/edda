@@ -129,12 +129,13 @@ outside one.
 
 ## Reckless Attack (#441)
 
-The Unarmed Strike option `damage-reckless` makes the first attack roll of the
-player's turn a Reckless Attack. Until the player's next turn starts, its
-attack rolls have Advantage (every attack the fixture can make uses Strength),
-and attack rolls against it have Advantage. The state is saved on the
-encounter actor as `reckless`. The option is refused after an attack roll this
-turn and outside the player's own turn.
+The weapon attack option `+reckless` and the Unarmed Strike entry
+`damage-reckless` make the first attack roll of the player's turn a Reckless
+Attack. Until the player's next turn starts, its attack rolls that use Strength
+have Advantage, and attack rolls against it have Advantage. A spell attack and a
+Finesse weapon used with Dexterity (`+finesse-dexterity`) get none. The state is
+saved on the encounter actor as `reckless`. The option is refused after an attack
+roll this turn and outside the player's own turn.
 
 ## Instinctive Pounce (#449)
 
@@ -160,13 +161,16 @@ escape from a grapple: `combat-escape` with skill `acrobatics` and ability
 ## Brutal Strike (#450)
 
 From level 9 (the level 18 fixture), after a Reckless Attack this turn, the
-player may make one Strength attack roll a Brutal Strike. The Unarmed Strike
-entry adds `+brutal-forceful-blow` or `+brutal-hamstring-blow`, as in
-`damage-reckless+brutal-hamstring-blow`. The roll forgoes every Advantage and is
-refused if it would have Disadvantage. A hit deals an extra 1d10 of the
+player may make one Strength attack roll a Brutal Strike, once per turn, with a
+weapon or an Unarmed Strike. The entry adds `+brutal-forceful-blow` or
+`+brutal-hamstring-blow`, as in `ITEM-ID+reckless+brutal-hamstring-blow` or
+`damage-reckless+brutal-hamstring-blow`. The roll spends the turn's Brutal Strike
+whether it hits or misses (`brutal_used` in the turn budget), forgoes every
+Advantage and is refused if it would have Disadvantage. A hit deals an extra 1d10 of the
 strike's damage type (2d10 on a Critical Hit) and applies the chosen effect. A
 miss deals nothing and applies nothing. The attack receipt records the dice and
-effect under `brutal_strike`.
+effect under `brutal_strike`. A weapon's mastery property applies before the
+effect.
 
 - **Forceful Blow (#451).** The target is pushed 15 feet straight away. The
   entry may end with `+follow-N`: the player then moves N feet straight toward
@@ -291,7 +295,8 @@ escapes, which all roll through `srd521.ResolveCheck`.
 - **Web.** The action menu's "Class features" group offers Rage, Rage with each
   Instinctive Pounce distance, the Short Rest with each Hit Die count and the
   Long Rest entries. The encounter turns group offers the reckless Unarmed
-  Strike, each Brutal Strike choice (with Forceful Blow follows) and the
+  Strike, and a weapon attack has a "Class feature on this attack" menu, both
+  with each Brutal Strike choice (with Forceful Blow follows) and the
   Primal Knowledge escape; the class features group offers the Persistent Rage
   encounter start. The
   encounter summary shows the active Rage, why the last one ended
@@ -338,7 +343,7 @@ escapes, which all roll through `srd521.ResolveCheck`.
 This adapts the pinned SRD 5.2.1 (PDF pp. 28-30, 185 and 187; SHA-256
 `8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87`). Rolling
 Hit Dice until HP is full, Rage only inside encounters, declared Long Rest
-interruptions, Reckless Attack as an Unarmed Strike option, automatic
+interruptions, Reckless Attack as an option of the attack itself, automatic
 Indomitable Might and Relentless Rage, and choosing Persistent Rage's recovery
 when starting the encounter are Edda adaptations. See [the source pin, attribution and
 exclusions](srd-5.2.1-conformance.md).

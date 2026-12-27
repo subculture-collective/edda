@@ -69,6 +69,7 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			if facts.AttackerBless, err = game.BlessCastID(ctx, tx, campaignID, pc.ID, prepared.Clock); err != nil {
 				return nil, "", err
 			}
+			encounter.RecklessAdvantage(&facts, &conditionSources, choice.Ability())
 			preciseHunter(&facts, &conditionSources, sheet, target.ID, prepared.Clock)
 			if encounter.Active().ID == pc.ID {
 				encounter.NoteAttacked(target.ID)
@@ -77,8 +78,8 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 				// Brutal Strike forgoes every Advantage on a roll without
 				// Disadvantage.
 				conditionSources = append(conditionSources, sheet.HinderAttack(&facts, choice.Ability())...)
-				if srd521.BrutalStrikeReason(sheet, choice.Brutal, encounter.PlayerReckless(), facts.Disadvantage) != "" || (choice.Brutal2 != "" && srd521.BrutalSecondReason(sheet, choice.Brutal, choice.Brutal2) != "") {
-					return nil, "", ErrActionRefresh
+				if err := chooseBrutal(sheet, encounter, pc.ID, choice.BrutalEffects(), facts.Disadvantage); err != nil {
+					return nil, "", err
 				}
 				facts.Advantage = nil
 			}
@@ -107,7 +108,7 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 				srd521.ApplyRageDamage(sheet, attack)
 			}
 			if choice.Brutal != "" {
-				if err := srd521.ApplyBrutalStrikes(sheet, attack, brutalEffects(choice), dice); err != nil {
+				if err := srd521.ApplyBrutalStrikes(sheet, attack, choice.BrutalEffects(), dice); err != nil {
 					return nil, "", err
 				}
 			}
@@ -198,7 +199,7 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 				text += fmt.Sprintf(" It includes %d Rage Damage.", attack.RageDamage)
 			}
 			if b := attack.BrutalStrike; b != nil {
-				text += fmt.Sprintf(" Brutal Strike adds %d (%s) and applies %s.", b.Damage, joinFaces(b.Dice), brutalNames(brutalEffects(choice)))
+				text += fmt.Sprintf(" Brutal Strike adds %d (%s) and applies %s.", b.Damage, joinFaces(b.Dice), brutalNames(choice.BrutalEffects()))
 			} else if choice.Brutal != "" {
 				text += " Brutal Strike missed: no extra damage and no effect."
 			}
@@ -235,10 +236,8 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 				encounter.OpenSmite(target.ID, srd521.StrikeUnarmed)
 			}
 			if b := attack.BrutalStrike; b != nil && encounter.Status == "active" {
-				for _, effect := range brutalEffects(choice) {
-					one := choice
-					one.Brutal = effect
-					note, err := applyBrutalEffect(encounter, pc.ID, target.ID, one)
+				for _, effect := range choice.BrutalEffects() {
+					note, err := applyBrutalEffect(encounter, pc.ID, target.ID, effect, choice.Follow)
 					if err != nil {
 						return nil, "", err
 					}
@@ -341,7 +340,7 @@ func confirmUnarmed(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			r.Effect += " It took your Bonus Action."
 		}
 		if choice.Reckless {
-			r.Effect += " You attack recklessly: until your next turn starts, your Strength attack rolls and attack rolls against you have Advantage."
+			r.Effect += recklessText
 		}
 		r.Effect += offerChampionMove(encounter, sheet, request, target.ID, r.Attack, &r.SourceIDs)
 		return r, nil
@@ -444,17 +443,6 @@ func grab(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.Player
 	return text + fmt.Sprintf(" %s is Grappled by your %s hand.", target.Name, r.Hand), nil
 }
 
-// brutalEffects are the Brutal Strike effects an entry chose, in order.
-func brutalEffects(choice srd521.UnarmedChoice) []string {
-	switch {
-	case choice.Brutal == "":
-		return nil
-	case choice.Brutal2 != "":
-		return []string{choice.Brutal, choice.Brutal2}
-	}
-	return []string{choice.Brutal}
-}
-
 // brutalNames lists effect display names joined with "and".
 func brutalNames(effects []string) string {
 	names := make([]string, len(effects))
@@ -464,24 +452,38 @@ func brutalNames(effects []string) string {
 	return strings.Join(names, " and ")
 }
 
+// recklessText ends the story of an attack that declared a Reckless Attack.
+const recklessText = " You attack recklessly: until your next turn starts, your Strength attack rolls and attack rolls against you have Advantage."
+
+// chooseBrutal spends the turn's one Brutal Strike on the attack roll about to
+// be made. disadvantage lists what gives that roll Disadvantage. The caller
+// checked that it uses Strength, and forgoes its Advantage.
+func chooseBrutal(sheet *srd521.CharacterSheet, encounter *combat.Encounter, player uuid.UUID, effects, disadvantage []string) error {
+	if encounter.Active().ID != player || encounter.Budget.BrutalUsed || srd521.BrutalStrikeReason(sheet, effects[0], encounter.PlayerReckless(), disadvantage) != "" || len(effects) == 2 && srd521.BrutalSecondReason(sheet, effects[0], effects[1]) != "" {
+		return ErrActionRefresh
+	}
+	encounter.Budget.BrutalUsed = true
+	return nil
+}
+
 // applyBrutalEffect applies a hit's Brutal Strike effect: Forceful Blow pushes
 // the target 15 feet and may move the player toward it; Hamstring Blow takes 15
 // feet of its Speed until the player's next turn starts; Sundering Blow gives
 // another creature's next attack roll against it +5 until then; Staggering Blow
 // gives its next saving throw Disadvantage and stops its Opportunity Attacks
 // until then.
-func applyBrutalEffect(encounter *combat.Encounter, player, target uuid.UUID, choice srd521.UnarmedChoice) (string, error) {
-	switch choice.Brutal {
+func applyBrutalEffect(encounter *combat.Encounter, player, target uuid.UUID, effect string, follow int) (string, error) {
+	switch effect {
 	case srd521.BrutalForcefulBlow:
 		if err := encounter.ForcefulPush(srd521.ForcefulBlowFeet); err != nil {
 			return "", ErrActionRefresh
 		}
 		note := fmt.Sprintf("Forceful Blow pushes it 15 feet away; the distance is now %d feet.", *encounter.Space.DistanceFeet)
-		if choice.Follow > 0 {
-			if err := encounter.FreeMove(combat.EncounterApproach, choice.Follow, "Forceful Blow's follow"); err != nil {
+		if follow > 0 {
+			if err := encounter.FreeMove(combat.EncounterApproach, follow, "Forceful Blow's follow"); err != nil {
 				return "", ErrActionRefresh
 			}
-			note += fmt.Sprintf(" You follow %d feet without provoking Opportunity Attacks; the distance is now %d feet.", choice.Follow, *encounter.Space.DistanceFeet)
+			note += fmt.Sprintf(" You follow %d feet without provoking Opportunity Attacks; the distance is now %d feet.", follow, *encounter.Space.DistanceFeet)
 		}
 		return note, nil
 	case srd521.BrutalHamstringBlow:
@@ -494,7 +496,7 @@ func applyBrutalEffect(encounter *combat.Encounter, player, target uuid.UUID, ch
 		encounter.Stagger(target, player)
 		return "Staggering Blow: it has Disadvantage on the next saving throw it makes, and it can't make Opportunity Attacks until the start of your next turn.", nil
 	}
-	return srd521.BrutalEffectNames[choice.Brutal] + " is recorded but not applied yet.", nil
+	return srd521.BrutalEffectNames[effect] + " is recorded but not applied yet.", nil
 }
 
 // joinFaces lists dice faces as "3 + 5".

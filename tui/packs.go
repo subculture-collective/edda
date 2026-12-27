@@ -166,7 +166,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			a.systemSay(m.p.Reason)
 			return nil, true
 		}
-		command, what, usage := "weapon-attack", "weapon", "/weapon-attack ITEM-ID TARGET-ID [light|nick|throw+finesse-strength|throw+finesse-dexterity|elemental-acid|elemental-cold|elemental-fire|elemental-lightning|tactical-push|tactical-sap|tactical-slow|true-strike-normal|true-strike-radiant|knock-out]"
+		command, what, usage := "weapon-attack", "weapon", "/weapon-attack ITEM-ID TARGET-ID [light|nick|throw+finesse-strength|throw+finesse-dexterity|elemental-acid|elemental-cold|elemental-fire|elemental-lightning|tactical-push|tactical-sap|tactical-slow|true-strike-normal|true-strike-radiant|knock-out|reckless|brutal-EFFECT|stun]"
 		if strings.HasSuffix(m.p.Intent.EntryID, ":give") {
 			command, what, usage = "berry", "Goodberry recipient", "/berry-give BERRY-ID TARGET-ID"
 		}
@@ -195,7 +195,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			command, what, usage = "oil-douse", "Oil", "/oil-douse OIL-ID TARGET-ID"
 		}
 		if m.p.Intent.Kind == combat.EncounterUnarmed {
-			command, what, usage = "unarmed", "Unarmed Strike", "/unarmed TARGET-ID [knock-out]"
+			command, what, usage = "unarmed", "Unarmed Strike", "/unarmed TARGET-ID [OPTIONS]"
 		}
 		if m.p.Intent.Kind == combat.EncounterChampionCriticalMove {
 			command, what, usage = "champion-critical-move", "Champion critical movement", "/champion-critical-move toward|away FEET"
@@ -737,18 +737,18 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			var prepare func(context.Context, uuid.UUID) (*game.ActionPreview, error)
 			usage := "Use " + f[0] + " [KNOWN-TARGET-ID] to list or select a target."
 			if f[0] == "/unarmed" {
-				usage += " Add knock-out to knock it out instead of killing it."
-				knockOut := f[len(f)-1] == srd521.KnockOutOption
-				if knockOut {
-					f = f[:len(f)-1]
+				usage += " " + unarmedUsage
+				entry := srd521.UnarmedDamage
+				if options, ok := srd521.UnarmedEntry(f[len(f)-1]); ok && len(f) > 1 {
+					entry, f = options, f[:len(f)-1]
 				}
 				other, ok := a.engine.(interface {
-					PreviewUnarmed(context.Context, uuid.UUID, bool) (*game.ActionPreview, error)
+					PreviewUnarmed(context.Context, uuid.UUID, string) (*game.ActionPreview, error)
 				})
 				supported = ok
 				if ok {
 					prepare = func(ctx context.Context, campaign uuid.UUID) (*game.ActionPreview, error) {
-						return other.PreviewUnarmed(ctx, campaign, knockOut)
+						return other.PreviewUnarmed(ctx, campaign, entry)
 					}
 				}
 			} else if supported {
@@ -886,6 +886,9 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 	}
 	return nil, true
 }
+
+// unarmedUsage lists the options /unarmed takes.
+const unarmedUsage = "Options follow the target, joined with +: damage (or martial-arts, damage-force, martial-arts-force, damage-reckless), grapple, shove-push or shove-prone; then dex, bonus, flurry (with hand-addle, hand-push or hand-topple for each strike), stun, palm, grab, brutal-EFFECT, follow-FEET or knock-out. For example: martial-arts+dex+bonus."
 
 func validTerminalWeaponMode(mode string) bool {
 	mode, _, ok := engine.SplitScrollMode(mode)

@@ -1151,6 +1151,35 @@ it('offers every equipped weapon with Divine Strike and Cunning Strike choices',
   expect(previewCharacterAction).toHaveBeenLastCalledWith('c', { actor_id: 'hero', kind: 'martial-attack', entry_id: 'mace+divine-radiant' });
 });
 
+// A Barbarian's and a Monk's class features go with any weapon attack; the
+// server checks the weapon and the turn.
+it('adds Reckless Attack, Brutal Strike and Stunning Strike to a weapon attack', async () => {
+  vi.mocked(getCampaignCharacterInventory).mockResolvedValueOnce([
+    { id: 'blade', campaign_id: 'c', name: 'Shortsword', description: '', rarity: 'common', item_type: 'weapon', properties: { srd521_id: 'shortsword' }, equipped: true, quantity: 1 },
+  ]);
+  const capabilities = ['reckless-attack', 'brutal-strike', 'improved-brutal-strike', 'improved-brutal-strike-17', 'stunning-strike'].map(id => ({ id, label: id, source_id: id, playable: true }));
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="c" actorId="hero" sheet={{ ...sheet, capabilities }} /></QueryClientProvider>);
+  await screen.findByRole('option', { name: 'Shortsword' });
+  const menu = screen.getByLabelText('Character action');
+  const feature = () => screen.queryByLabelText('Class feature on this attack');
+  expect(feature()).toBeNull();
+  await userEvent.selectOptions(menu, 'martial-attack:blade+finesse-strength');
+  // Four effects and six pairs, each with or after a Reckless Attack, four
+  // follows, Reckless Attack, Stunning Strike and none.
+  expect(within(feature()!).getAllByRole('option')).toHaveLength(27);
+  await userEvent.selectOptions(feature()!, 'Reckless Attack and Brutal Strike (Hamstring Blow and Staggering Blow)');
+  await userEvent.click(screen.getByLabelText('Knock the creature out instead of killing it (melee only)'));
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce(ready);
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('c', { actor_id: 'hero', kind: 'martial-attack', entry_id: 'blade+finesse-strength+reckless+brutal-hamstring-blow+brutal-staggering-blow+knock-out' });
+
+  // Another action starts without it, and an Unarmed Strike lists its own.
+  await userEvent.selectOptions(menu, 'martial-attack:blade');
+  expect(feature()).toHaveValue('');
+  await userEvent.selectOptions(menu, 'combat-unarmed-strike:damage-reckless+brutal-forceful-blow+follow-10');
+  expect(feature()).toBeNull();
+});
+
 // Knocking a creature out is part of the attack request itself. The server
 // refuses a ranged attack, so the box stays and its reason shows.
 it('adds the knock-out choice to melee attacks and offers first aid', async () => {

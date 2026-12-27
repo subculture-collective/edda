@@ -60,6 +60,7 @@ type RollWindow struct {
 	MagicWeapon   int                   `json:"magic_weapon,omitempty"`
 	MagicItem     bool                  `json:"magic_item,omitempty"`
 	PactWeapon    bool                  `json:"pact_weapon,omitempty"`
+	MartialArts   bool                  `json:"martial_arts,omitempty"`
 	SpellAbility  string                `json:"spell_ability,omitempty"`
 	CriticalOnHit string                `json:"critical_on_hit,omitempty"`
 	Attack        *srd521.AttackReceipt `json:"attack,omitempty"`

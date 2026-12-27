@@ -98,11 +98,20 @@ list` (or `mastery`, `fighter-mastery`, `paladin-mastery`, `rogue-mastery`) show
 the weapons. A Barbarian's masteries are kept in
 `features.barbarian_choices.masteries`, where level 4 and level 10 add one.
 
+## Attack options
+
+Class features that change one attack are options of that attack, not class
+actions. A weapon attack takes `+reckless`, `+brutal-EFFECT` (two from level 17),
+`+follow-FEET` and `+stun`; the web lists them under "Class feature on this
+attack". In the terminal, `/weapon-attack ITEM-ID TARGET-ID reckless+brutal-forceful-blow`
+and `/unarmed TARGET-ID martial-arts+dex+bonus` take them as typed: `/unarmed`
+accepts every entry of the web app's Unarmed Strikes, Grapple and Shove included.
+See the [Barbarian](barbarian-rage-and-rest.md) and [Monk](monk-and-unarmed-strike.md)
+pages.
+
 ## Not covered
 
-`/unarmed` in the terminal is the damaging strike only; Grapple, Shove, Martial
-Arts, Flurry of Blows, Stunning Strike and Reckless Attack are in the web app's
-Unarmed Strikes. The terminal can't answer the [failed roll](failed-roll-window.md), [Savage
+The terminal can't answer the [failed roll](failed-roll-window.md), [Savage
 Attacker](savage-attacker.md) or Alert windows, or use the Epic Boons' own
 actions; the web can.
 

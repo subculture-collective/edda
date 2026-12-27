@@ -375,14 +375,13 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		return refuse("Empowered Strikes needs Monk level 6.")
 	}
 	if posture {
-		// Martial Arts works with an unarmed strike or only Monk weapons. No
-		// equipped weapon's Monk eligibility is recorded, so any one blocks it.
+		// Martial Arts works while the Monk is unarmed or wields only Monk weapons.
 		held, err := ReadHeldObjects(ctx, database, campaign.ID, pc.ID, lock)
 		if err != nil {
 			return err
 		}
-		if slices.ContainsFunc(held.Drop, func(item HeldItem) bool { return !item.Shield }) {
-			return refuse("Martial Arts needs an unarmed strike or only Monk weapons; clarify the equipped weapon.")
+		if item := held.notMonkWeapon(); item != nil {
+			return refuse("Martial Arts needs you to be unarmed or to wield only Monk weapons, without a Shield: put away the " + item.Name + " first.")
 		}
 	}
 	// Every option is an attack, so a charmer can't be targeted by any.
@@ -433,7 +432,7 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 			}
 			// The preview rolls what the declared Reckless Attack gives.
 			attacker = encounter.WithReckless()
-			p.Options = append(p.Options, "Reckless Attack: until your next turn starts, your attack rolls using Strength have Advantage, and attack rolls against you have Advantage.")
+			p.Options = append(p.Options, recklessNote)
 			p.SourceIDs = append(p.SourceIDs, srd521.RecklessSource)
 		}
 		if choice.Brutal != "" {
@@ -442,32 +441,9 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 				return refuse(err.Error())
 			}
 			sheet.HinderAttack(&facts, ability)
-			if reason := srd521.BrutalStrikeReason(sheet, choice.Brutal, attacker.PlayerReckless(), facts.Disadvantage); reason != "" {
+			if reason := brutalStrike(p, sheet, attacker, choice.BrutalEffects(), choice.Follow, facts.Disadvantage); reason != "" {
 				return refuse(reason)
 			}
-			if choice.Brutal2 != "" {
-				if reason := srd521.BrutalSecondReason(sheet, choice.Brutal, choice.Brutal2); reason != "" {
-					return refuse(reason)
-				}
-			}
-			note, err := brutalEffectNote(encounter, choice)
-			if err != nil {
-				return refuse(err.Error())
-			}
-			dice := srd521.BrutalStrikeDice(sheet)
-			text := fmt.Sprintf("Brutal Strike: you forgo Advantage, so this attack roll uses one d20. A hit deals an extra %dd10 damage of the same type (%dd10 on a Critical Hit) and applies %s: %s", dice, 2*dice, srd521.BrutalEffectNames[choice.Brutal], note)
-			if choice.Brutal2 != "" {
-				second := choice
-				second.Brutal = choice.Brutal2
-				secondNote, err := brutalEffectNote(encounter, second)
-				if err != nil {
-					return refuse(err.Error())
-				}
-				text = fmt.Sprintf("Brutal Strike: you forgo Advantage, so this attack roll uses one d20. A hit deals an extra %dd10 damage of the same type (%dd10 on a Critical Hit) and applies two different effects, %s: %s and %s: %s", dice, 2*dice, srd521.BrutalEffectNames[choice.Brutal], note, srd521.BrutalEffectNames[choice.Brutal2], secondNote)
-				p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/barbarian/improved-brutal-strike-17")
-			}
-			p.Options = append(p.Options, text)
-			p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/barbarian/brutal-strike")
 			if facts.CriticalOnHit != "" {
 				p.Options = append(p.Options, "Any hit is a Critical Hit ("+facts.CriticalOnHit+").")
 			}
@@ -476,13 +452,11 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 			if err != nil {
 				return refuse(err.Error())
 			}
+			attacker.RecklessAdvantage(&facts, &sources, ability)
 			sources = append(sources, sheet.HinderAttack(&facts, ability)...)
 			p.Options, p.SourceIDs = attackFactsNote(facts, sources, p.Options, p.SourceIDs)
 		}
-		if srd521.HasFeature(sheet, srd521.FeatureFrenzy) && raging && attacker.PlayerReckless() && !encounter.Budget.FrenzyDealt && ability == "strength" {
-			p.Options = append(p.Options, fmt.Sprintf("Frenzy: if this is your first hit this turn, it deals an extra %dd6 damage of the same type.", srd521.RageDamage(sheet)))
-			p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:character/feature/barbarian/berserker/frenzy")
-		}
+		frenzyNote(p, sheet, attacker, ability)
 		if note := elementalsNote(sheet, result.Clock, ""); note != "" {
 			p.Options = append(p.Options, note)
 		}
@@ -573,7 +547,7 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		p.Costs = append(p.Costs, ActionCost{ResourceID: srd521.FeatureMonksFocus, Amount: focus})
 	}
 	if choice.Stun {
-		p.Options = append(p.Options, fmt.Sprintf("Stunning Strike: the first hit this turn may spend 1 Focus Point (once per turn); nothing is spent if no strike hits. The target makes a Constitution saving throw against DC %d. On a failure it is Stunned until the start of your next turn. On a success its Speed is halved and the next attack roll against it before then has Advantage.", sheet.FocusSaveDC.Value))
+		p.Options = append(p.Options, stunNote(sheet))
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/monk/stunning-strike")
 	}
 	if len(choice.Techniques) > 0 {
@@ -836,8 +810,8 @@ func SpendKind(intent ActionIntent) string {
 
 // brutalEffectNote says what the chosen Brutal Strike effect does on a hit. A
 // Forceful Blow's push and follow must fit the declared path.
-func brutalEffectNote(encounter *combat.Encounter, choice srd521.UnarmedChoice) (string, error) {
-	switch choice.Brutal {
+func brutalEffectNote(encounter *combat.Encounter, effect string, follow int) (string, error) {
+	switch effect {
 	case srd521.BrutalForcefulBlow:
 		turn := *encounter
 		turn.Actors = append([]combat.EncounterActor(nil), encounter.Actors...)
@@ -845,11 +819,11 @@ func brutalEffectNote(encounter *combat.Encounter, choice srd521.UnarmedChoice) 
 			return "", fmt.Errorf("Forceful Blow can't push the target 15 feet: %s", err.Error())
 		}
 		note := fmt.Sprintf("the target is pushed 15 feet straight away from you (the distance becomes %d feet).", *turn.Space.DistanceFeet)
-		if choice.Follow > 0 {
-			if err := turn.FreeMove(combat.EncounterApproach, choice.Follow, "Forceful Blow's follow"); err != nil {
+		if follow > 0 {
+			if err := turn.FreeMove(combat.EncounterApproach, follow, "Forceful Blow's follow"); err != nil {
 				return "", err
 			}
-			note += fmt.Sprintf(" You then move %d feet straight toward it without provoking Opportunity Attacks (the distance becomes %d feet); this spends none of your movement.", choice.Follow, *turn.Space.DistanceFeet)
+			note += fmt.Sprintf(" You then move %d feet straight toward it without provoking Opportunity Attacks (the distance becomes %d feet); this spends none of your movement.", follow, *turn.Space.DistanceFeet)
 		}
 		return note, nil
 	case srd521.BrutalHamstringBlow:

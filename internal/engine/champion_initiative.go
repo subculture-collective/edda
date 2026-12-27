@@ -28,17 +28,14 @@ func (e *Engine) PreviewChampionInitiative(ctx context.Context, campaignID uuid.
 	return p.Preview, nil
 }
 
-// PreviewUnarmed prepares an Unarmed Strike that deals damage. knockOut chooses
-// to knock the target out instead of killing it.
-func (e *Engine) PreviewUnarmed(ctx context.Context, campaignID uuid.UUID, knockOut bool) (*game.ActionPreview, error) {
+// PreviewUnarmed prepares the Unarmed Strike that entry names, such as "damage"
+// or "martial-arts+dex+bonus".
+func (e *Engine) PreviewUnarmed(ctx context.Context, campaignID uuid.UUID, entry string) (*game.ActionPreview, error) {
 	c, pc, err := e.actingSnapshot(ctx, campaignID)
 	if err != nil {
 		return nil, err
 	}
-	intent := game.ActionIntent{ActorID: pc.ID, Kind: combat.EncounterUnarmed, EntryID: srd521.UnarmedDamage}
-	if knockOut {
-		intent.EntryID += "+" + srd521.KnockOutOption
-	}
+	intent := game.ActionIntent{ActorID: pc.ID, Kind: combat.EncounterUnarmed, EntryID: entry}
 	p, err := game.PrepareStoredAction(ctx, e.baseDB, c, pc, intent, false)
 	if err != nil {
 		return nil, err

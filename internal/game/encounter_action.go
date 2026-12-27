@@ -1107,6 +1107,16 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				return unavailable("The Light property's extra attack needs a different Light weapon from the one your Attack action used.")
 			}
 		}
+		if _, options, ok := srd521.ParseWeaponEntry(intent.EntryID); ok && intent.Kind == srd521.MartialAttack && !active {
+			for _, need := range []struct {
+				asked bool
+				name  string
+			}{{options.Reckless, "Reckless Attack"}, {len(options.Brutal) > 0, "Brutal Strike"}, {options.Stun, "Stunning Strike"}} {
+				if need.asked {
+					return unavailable(need.name + " needs your turn in an encounter.")
+				}
+			}
+		}
 		if _, options, ok := srd521.ParseWeaponEntry(intent.EntryID); ok && intent.Kind == srd521.MartialAttack && options.Cleave != "" {
 			second, err := uuid.Parse(options.Cleave)
 			switch {
@@ -1557,8 +1567,12 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		if err != nil {
 			return unavailable(err.Error())
 		}
+		if result.MartialArts {
+			weapon = srd521.MonkAttack(sheet, weapon)
+		}
 		// A Loading weapon fires one shot per action, whatever Extra Attack gives.
-		if _, o, _ := srd521.ParseWeaponEntry(intent.EntryID); active && !o.OutsideAttack() {
+		_, o, _ := srd521.ParseWeaponEntry(intent.EntryID)
+		if active && !o.OutsideAttack() {
 			if reason := srd521.LoadingShotReason(weapon, encounter.Budget.LoadingFired, encounter.Budget.Attacks); reason != "" {
 				return unavailable(reason)
 			}
@@ -1582,8 +1596,16 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 		facts.PactWeapon, facts.SpellAbility = result.PactWeapon, result.attackSpell(sheet, intent.EntryID)
 		sources = append(sources, sheet.HinderWeaponAttack(&facts, weapon)...)
+		if o.Stun {
+			if reason := stunTargets(p, result); reason != "" {
+				return unavailable(reason)
+			}
+		}
 		if view.Multi() {
 			p.Options = append(p.Options, "Attack roll notes below are for "+view.FocusFoe().Name+".")
+		}
+		if reason := weaponStrikes(p, sheet, view, weapon, o, &facts, &sources); reason != "" {
+			return unavailable(reason)
 		}
 		p.Options, p.SourceIDs = attackFactsNote(facts, sources, p.Options, p.SourceIDs)
 	case combat.EncounterDamageChoice:

@@ -43,6 +43,10 @@ type AttackReceipt struct {
 	// BrutalStrike and Frenzy are extra damage dice included in Damage.
 	BrutalStrike *ExtraDamage `json:"brutal_strike,omitempty"`
 	Frenzy       *ExtraDamage `json:"frenzy,omitempty"`
+	// Stun is the Monk's Stunning Strike on this weapon hit, and Focus the
+	// Focus Point it spent.
+	Stun  *StunningStrikeReceipt `json:"stun,omitempty"`
+	Focus *FocusSpend            `json:"focus,omitempty"`
 	// RadiantStrikes is the Paladin's extra Radiant damage: a separate damage
 	// part, not included in Damage.
 	RadiantStrikes *ExtraDamage `json:"radiant_strikes,omitempty"`
