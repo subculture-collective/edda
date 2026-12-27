@@ -161,6 +161,12 @@ func TestTUIUtilize(t *testing.T) {
 }
 
 func (m *packMock) PreviewAdvancement(_ context.Context, _ uuid.UUID, choice string) (*game.ActionPreview, error) {
+	if m.advancementClass == "several" {
+		if choice == "sorcerer:" {
+			return &game.ActionPreview{Reason: "Sorcerer level 1: choose fixed or rolled Hit Points.\nCantrips (cantrip; choose 4): fire-bolt, light, mending, message.", Intent: game.ActionIntent{Kind: srd521.AdvanceLevel, EntryID: choice}}, nil
+		}
+		return &game.ActionPreview{Available: true, ExpectedRevision: "several-advancement", Options: []string{"Sorcerer level 1. Character level 4 to 5."}, Intent: game.ActionIntent{Kind: srd521.AdvanceLevel, EntryID: choice}}, nil
+	}
 	if m.advancementClass == "bard" {
 		return &game.ActionPreview{Available: true, ExpectedRevision: "bard-advancement", Options: []string{"Bard 5 to 6. Magical Discoveries."}, Intent: game.ActionIntent{Kind: srd521.AdvanceLevel, EntryID: choice}}, nil
 	}
@@ -224,6 +230,37 @@ func TestTUIBarbarianPrimalChampionAdvancement(t *testing.T) {
 
 func TestTUIWizardAdvancement(t *testing.T) {
 	testTUIAdvancement(t, "roll+learn-wizard-spell/shield+learn-wizard-spell/alarm+prepare-wizard-spell/shield+scholar/arcana", "wizard-advancement", "wizard")
+}
+
+// A class's name before the choices takes the level in that class; alone it lists
+// what the class asks for.
+func TestTUIAdvancementInAnotherClass(t *testing.T) {
+	m := &packMock{advancementClass: "several"}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 400, Height: 80})
+	a = model.(App)
+	send := func(input string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+	}
+	send("/advance sorcerer")
+	if view := a.View(); !strings.Contains(view, "Cantrips (cantrip; choose 4): fire-bolt") {
+		t.Fatalf("the class's choices aren't shown: %s", view)
+	}
+	send("/confirm-advance")
+	if len(m.requests) != 0 {
+		t.Fatalf("a list was confirmed: %+v", m.requests)
+	}
+	send("/advance sorcerer fixed cantrip/fire-bolt/light/mending/message prepared/shield/sleep")
+	send("/confirm-advance")
+	if len(m.requests) != 1 || m.requests[0].Intent.EntryID != "sorcerer:fixed+cantrip/fire-bolt/light/mending/message+prepared/shield/sleep" {
+		t.Fatalf("requests %+v", m.requests)
+	}
 }
 
 func testTUIAdvancement(t *testing.T, choice, revision, class string) {

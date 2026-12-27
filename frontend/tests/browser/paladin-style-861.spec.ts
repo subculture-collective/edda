@@ -8,7 +8,7 @@ for (const [width, style] of [[390,'blessed-warrior'],[1440,'defense']] as const
     const intent={actor_id:'hero',kind:'paladin-style-choice',entry_id:'paladin-style/'+style};
     let posts=0;
     let result: unknown;
-    await page.route('**/api/v1/campaigns/alpha/character', r=>r.fulfill({json:{...character(),level:2,rules_version:'srd-5.2.1',sheet:{...fixture.sheet,scope:'paladin-class-feature-isolated-fixture'}}}));
+    await page.route('**/api/v1/campaigns/alpha/character', r=>r.fulfill({json:{...character(),level:2,rules_version:'srd-5.2.1',sheet:{...fixture.sheet,scope:'paladin-2-features-isolated-fixture'}}}));
     await page.route('**/api/v1/campaigns/alpha/character/action-preview?*',r=>r.fulfill({json:{
       intent,available:true,rules_version:'srd-5.2.1',expected_revision:'choice',targets:[],options:['Choose '+style],costs:[],source_ids:[],cost_status:'fixture-only',
     }}));

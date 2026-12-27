@@ -104,6 +104,7 @@ allowed is the rest's own check.
 | Option | Rest | Meaning |
 |---|---|---|
 | `dice=N` | Short | Hit Dice to spend |
+| `dice-d6=N`, `dice-d8=N`, `dice-d10=N`, `dice-d12=N` | Short | Hit Dice of another size, with [several classes](multiclassing.md) |
 | `arcane-recovery=1,2`, `natural-recovery=1,2` | Short | Levels of the spell slots to regain |
 | `restore=N` | Short | Sorcery Points (Sorcerous Restoration) |
 | `memorize=OLD>NEW` | Short | Memorize Spell |

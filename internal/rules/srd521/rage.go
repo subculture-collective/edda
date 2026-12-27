@@ -2,6 +2,7 @@ package srd521
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -192,6 +193,15 @@ func EnterRage(b *Build, sheet *CharacterSheet, id string, round int) (*RageStat
 	b.Features.RageSpent++
 	state := &RageState{ID: id, StartRound: round, Round: round, Persistent: HasFeature(sheet, FeaturePersistentRage), Mindless: HasFeature(sheet, FeatureMindlessRage)}
 	return state, &RageReceipt{RulesVersion: "srd-5.2.1", Kind: FeatureRage, Mode: "enter", UsesBefore: current, UsesAfter: current - 1, StartRound: round, Round: round, LastsUntil: state.lastsUntil(), SourceIDs: []string{rageSource}}, nil
+}
+
+// MindlessRageConditions are what Mindless Rage ends as the Rage begins and keeps
+// away while it lasts.
+var MindlessRageConditions = []string{ConditionCharmed, ConditionFrightened}
+
+// Immune reports that the Rage keeps the condition away. A nil Rage keeps none away.
+func (r *RageState) Immune(condition string) bool {
+	return r != nil && r.Mindless && slices.Contains(MindlessRageConditions, condition)
 }
 
 // lastsUntil is the round whose player turn the Rage reaches without another

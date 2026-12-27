@@ -240,3 +240,27 @@ func TestStartingScoresOnCharacterSheet(t *testing.T) {
 	view := screen(&game.CharacterRecord{PlayerCharacter: domain.PlayerCharacter{Name: "Fighter", Level: 1, HP: 12, MaxHP: 12, Status: "active", Stats: stats}, RulesVersion: "srd-5.2.1", Sheet: sheet})
 	assertShows(t, view, "Standard Array, Soldier", "STR 15 + 1", "CON 13 + 1")
 }
+
+// A character with several classes has a line that names them, and its earned
+// level lists the classes it can be taken in.
+func TestSheetShowsSeveralClasses(t *testing.T) {
+	sheet := &srd521.CharacterSheet{
+		Classes: []srd521.SheetClass{{Class: "fighter", Label: "Fighter", Level: 4}, {Class: "sorcerer", Label: "Sorcerer", Level: 1}},
+		ClassOptions: []srd521.ClassOption{
+			{Class: "fighter", Label: "Fighter", Level: 5, HitDie: 10},
+			{Class: "druid", Label: "Druid", Level: 1, HitDie: 8},
+			{Class: "wizard", Label: "Wizard", Level: 1, HitDie: 6, Reason: "Wizard needs Intelligence 13 or higher to multiclass."},
+		},
+	}
+	assertShows(t, screen(&game.CharacterRecord{RulesVersion: "srd-5.2.1", Sheet: sheet}),
+		"Classes: Fighter 4, Sorcerer 1", "Next level (/advance CLASS lists what it asks for)", "/advance fighter: Fighter level 5, d10 Hit Die",
+		"/advance druid: Druid level 1, d8 Hit Die", "Wizard needs Intelligence 13 or higher to multiclass.")
+
+	// With one class, only the other classes are listed here.
+	sheet.Classes = nil
+	view := screen(&game.CharacterRecord{RulesVersion: "srd-5.2.1", Sheet: sheet})
+	assertShows(t, view, "Next level in another class (/advance CLASS lists what it asks for)", "/advance druid")
+	if strings.Contains(view, "Classes: ") || strings.Contains(view, "/advance fighter") {
+		t.Fatalf("one class shown as several: %s", view)
+	}
+}

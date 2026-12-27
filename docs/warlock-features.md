@@ -2,8 +2,8 @@
 
 Part of #2154. These run on the isolated [class feature fixtures](class-features.md):
 an entitled Warlock of any level from 1 to 20, built as in [class
-resources](class-resources.md). Characters [made in play](class-creation.md) use the same rules;
-multiclassing isn't open to them.
+resources](class-resources.md). Characters [made in play](class-creation.md) use the same rules,
+also with [levels in several classes](multiclassing.md).
 Source facts are adapted from SRD 5.2.1 PDF pp. 71-76, 97 and 104-106.
 
 ## Entry
@@ -488,7 +488,6 @@ Rituals are the saved `pact-of-the-tome:` entry.
   Opportunity Attack, and as a choice made after the hit is known: the
   option is part of the attack entry, and a miss expends nothing.
 - Hurl Through Hell has no control of its own in the web client.
-- Casting in the multiclass fixture: Pact Magic with Spellcasting is a rule only.
 
 ## Verification
 

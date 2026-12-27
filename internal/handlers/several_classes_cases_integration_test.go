@@ -39,6 +39,9 @@ func (p *playthrough) prepared(class string) (ids []string) {
 	var raw []byte
 	p.must(testPool.QueryRow(p.t.Context(), `SELECT stats->'srd521' FROM player_characters WHERE id=$1`, p.actor).Scan(&raw))
 	p.must(json.Unmarshal(raw, &b))
+	if class == "wizard" {
+		return slices.Clone(b.Features.Spellbook.Prepared)
+	}
 	for _, share := range b.Classes {
 		for _, id := range share.Spells {
 			if spell, ok := srd521.CohortSpellByID(id); ok && spell.Level > 0 && share.Class == class {
@@ -342,5 +345,57 @@ func TestIntegrationChannelDivinityOfTwoClasses(t *testing.T) {
 		if after := p.sheet(); left(after, cleric)[0] != tc.cleric || left(after, paladin)[0] != tc.paladin {
 			t.Fatalf("%d: %v and %v", i, left(after, cleric), left(after, paladin))
 		}
+	}
+}
+
+// #1776: Wizard levels count in full for the shared spell slots, while a Wizard learns,
+// prepares and copies the spells of its own level: a Cleric 4 and Wizard 2 has level 3
+// slots and only level 1 Wizard spells.
+func TestIntegrationWizardLearnsByItsOwnLevel(t *testing.T) {
+	p := newPlaythrough(t, "cleric")
+	p.eligible()
+	p.toLevel(4, "cleric", 8)
+	p.take("wizard")
+	sheet := p.take("wizard")
+	for level, want := range []int{4, 3, 3, 0} {
+		if got := left(sheet, fmt.Sprintf("spell-slot-%d", level+1)); got != [2]int{want, want} {
+			t.Errorf("level %d slots %v, want %d", level+1, got, want)
+		}
+	}
+	highest := func(ids []string) (most int) {
+		for _, id := range ids {
+			spell, _ := srd521.CohortSpellByID(id)
+			most = max(most, spell.Level)
+		}
+		return most
+	}
+	if wizard, cleric := highest(p.prepared("wizard")), highest(p.prepared("cleric")); wizard != 1 || cleric != 2 {
+		t.Fatalf("prepared spells of up to level %d as a Wizard and %d as a Cleric: %+v", wizard, cleric, p.fighting().savedBuild().Classes)
+	}
+	// Found spells of a higher level stay out of the book, whatever the slots.
+	f := p.fighting()
+	f.exec(`UPDATE items SET properties=properties||'{"srd521_gold":1000}' WHERE player_character_id=$1 AND properties ? 'srd521_gold'`, f.actor)
+	notes := f.item("Burned page", `{"story_item":true,"srd521_id":"spell-notes","srd521_book_spells":["web","fireball","magic-missile","shield"]}`, false)
+	offer, copied := f.offer(notes), ""
+	if offer == nil || len(offer.Spells) == 0 {
+		t.Fatalf("no offer: %+v", offer)
+	}
+	for _, s := range offer.Spells {
+		if copied = s.ID; highest([]string{s.ID}) != 1 {
+			t.Errorf("a Wizard 2 can copy %s", s.ID)
+		}
+	}
+	f.refused(bookIntent(notes, "web"), "Choose spells that can be written.")
+	before := len(f.book())
+	f.confirm(f.request(f.previewIntent(bookIntent(notes, copied)), uuid.Nil), 1)
+	if book := f.book(); len(book) != before+1 || !slices.Contains(book, copied) {
+		t.Fatalf("the book: %v", book)
+	}
+	// The third Wizard level opens level 2 spells.
+	if p.take("wizard"); highest(p.prepared("wizard")) > 2 || left(p.sheet(), "spell-slot-4") != [2]int{1, 1} {
+		t.Fatalf("Wizard 3: %v", p.prepared("wizard"))
+	}
+	if offer := f.offer(notes); offer == nil || !slices.ContainsFunc(offer.Spells, func(s srd521.BookSpell) bool { return s.ID == "web" }) || slices.ContainsFunc(offer.Spells, func(s srd521.BookSpell) bool { return s.ID == "fireball" }) {
+		t.Fatalf("Wizard 3's offer: %+v", offer)
 	}
 }

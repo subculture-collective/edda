@@ -75,6 +75,17 @@ func TestTUIFight(t *testing.T) {
 		}
 		send("/cancel-fight")
 	}
+	for command, entry := range map[string]string{"/fight react unarmed": "damage", "/fight react unarmed+knock-out": "damage+knock-out"} {
+		send(command)
+		if p := a.records.pack; p == nil || p.Intent.Kind != combat.EncounterReact || p.Intent.EntryID != entry {
+			t.Fatalf("%s: %+v", command, p)
+		}
+		send("/cancel-fight")
+	}
+	send("/fight react unarmed+flurry")
+	if a.records.pack != nil {
+		t.Fatal("a reaction took a Flurry of Blows")
+	}
 	send("/fight react now")
 	if a.records.pack != nil {
 		t.Fatal("a reaction took a malformed weapon")

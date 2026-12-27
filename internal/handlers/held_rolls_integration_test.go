@@ -182,7 +182,7 @@ func TestIntegrationImproveFateOnAnAllysMiss(t *testing.T) {
 	f.rollsBack(turn, []int{1, 6}, actionStages...)
 	turn, held := f.races(turn, 1, 6)
 	f.replays(turn, held)
-	f.waits("Hound’s attack misses.", add, leave, never)
+	f.waits("Hound’s attack misses Practice foe.", add, leave, never)
 	if e := f.encounter(); !e.Active().Player || e.Round != 1 || f.fateSpent() {
 		t.Fatalf("something of the turn applied: %s", held.Narrative)
 	}
@@ -213,9 +213,9 @@ func TestIntegrationImproveFateOnAnAllysMiss(t *testing.T) {
 	g, _ := fateTable(t, 30, "Bram")
 	hp := wolfHP(g)
 	g.act(combat.EncounterEndTurn, "", uuid.Nil, 1, 6, 6)
-	first := g.waits("attack misses.", add, leave, never)
+	first := g.waits("attack misses Practice foe.", add, leave, never)
 	g.answers(first, []int{2}, 6, 6)
-	second := g.waits("attack misses.", add, leave, never)
+	second := g.waits("attack misses Practice foe.", add, leave, never)
 	if first.Text == second.Text {
 		t.Fatalf("asked twice about one roll: %s", second.Text)
 	}
@@ -224,7 +224,7 @@ func TestIntegrationImproveFateOnAnAllysMiss(t *testing.T) {
 		t.Fatal("leaving it did something")
 	}
 	g.act(combat.EncounterEndTurn, "", uuid.Nil, 1, 6, 6)
-	g.answers(g.waits("attack misses.", add, leave, never), []int{3}, 6, 6)
+	g.answers(g.waits("attack misses Practice foe.", add, leave, never), []int{3}, 6, 6)
 	g.waits("")
 	if g.fateSpent() || wolfHP(g) != hp || g.encounter().Round != 3 {
 		t.Fatal("leaving them all did something")
@@ -238,7 +238,7 @@ func TestIntegrationImproveFateOnAnAllysMiss(t *testing.T) {
 	n.act(combat.EncounterEndTurn, "", uuid.Nil, 1, 1)
 	n.waits("")
 	n.act(combat.EncounterEndTurn, "", uuid.Nil, 1, 6)
-	n.waits("Hound’s attack misses.", add, leave, never)
+	n.waits("Hound’s attack misses Practice foe.", add, leave, never)
 }
 
 // #397: Improve Fate lowers a foe's successful saving throw.

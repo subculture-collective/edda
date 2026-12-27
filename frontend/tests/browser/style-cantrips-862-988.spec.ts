@@ -3,7 +3,7 @@ import { character } from '../fixtures/data';
 import fixture from '../fixtures/srd-check-sheet.json' with { type: 'json' };
 
 const cases = [
-  { width: 390, title: 'Blessed Warrior replacement', scope: 'paladin-class-feature-isolated-fixture', capability: 'blessed-warrior',
+  { width: 390, title: 'Blessed Warrior replacement', scope: 'paladin-5-features-isolated-fixture', capability: 'blessed-warrior',
     kind: 'paladin-style-choice', labels: ['Cantrip to replace', 'New cantrip'], values: ['guidance', 'mending'], entry: 'paladin-style/swap-cantrip/guidance/mending', choices: [] },
   { width: 1440, title: 'Druidic Warrior cantrips', scope: 'ranger-5-spell-cohort-isolated-fixture', capability: '',
     kind: 'ranger-style-choice', labels: ['First cantrip', 'Second cantrip'], values: ['mending', 'resistance'], entry: 'ranger-style/druidic-warrior/mending/resistance',

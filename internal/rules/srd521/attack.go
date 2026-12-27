@@ -237,7 +237,8 @@ type IncomingAttack struct {
 	// creature against the Barbarian's target.
 	Sundering int
 	// By is who makes the roll. A feature of the acting character may answer its
-	// own miss, and Improve Fate another creature's roll (held_rolls.go).
+	// own miss, and Improve Fate or Cutting Words another creature's roll
+	// (held_rolls.go).
 	By Roller
 	// WindWall says the missile crosses a Wind Wall and so misses.
 	WindWall bool
@@ -401,9 +402,11 @@ func resolveAttackRollN(version, weapon string, modifier Value, damageModifier, 
 			r.SourceIDs = append(r.SourceIDs, did.SourceIDs...)
 		}
 	}
-	if r.Die != 1 && !naturalCritical {
-		change, err := fateNearby(target.By, AttackRollTest, r.Total, armorClass, hit, dice)
-		if err != nil {
+	var cut *SaveChoice
+	if r.Die != 1 {
+		var change int
+		harms := hit && (damageCount > 0 && damageDie > 0 || damageModifier > 0)
+		if change, cut, err = answerNearby(NearbyTest{Roller: target.By, Test: AttackRollTest, Success: hit, Damage: harms}, r.Total, armorClass, naturalCritical, dice); err != nil {
 			return nil, err
 		}
 		r.Total += change
@@ -438,6 +441,9 @@ func resolveAttackRollN(version, weapon string, modifier Value, damageModifier, 
 	}
 	if r.Damage < 0 {
 		r.Damage = 0
+	}
+	if r.Damage, err = cutDamage(target.By, cut, r.Damage, dice); err != nil {
+		return nil, err
 	}
 	return r, nil
 }

@@ -48,12 +48,15 @@ type qualificationInput struct {
 }
 
 // qualificationDecision is an item that supplied no output of its own. It
-// counts once every item that it split off is witnessed.
+// counts once every item that it split off is witnessed, or is a decision too.
 type qualificationDecision struct {
 	Title string `json:"title"`
 	// Document names the item and records what became of it.
 	Document string `json:"document"`
 	Children []int  `json:"children"`
+	// Later names items it split off that are still open and that no gate here
+	// consumes.
+	Later []int `json:"later"`
 }
 
 type sharedQualification struct {
@@ -74,7 +77,10 @@ type qualificationGate struct {
 	Scope string `json:"scope"`
 	// Roster is the gate key in Scope whose fixture or body lists the exact
 	// consumers.
-	Roster    string `json:"roster"`
+	Roster string `json:"roster"`
+	// Records is a reconciliation file whose every record this gate consumes:
+	// it qualifies only while all of them are supported.
+	Records   string `json:"records"`
 	Consumers int    `json:"consumers"`
 	Unblocks  string `json:"unblocks"`
 }
@@ -313,8 +319,13 @@ func checkQualificationManifest(repo fs.FS, m qualificationManifest) error {
 			return fmt.Errorf("decision %q names no item that it split off", d.Title)
 		}
 		for _, n := range d.Children {
-			if !known[n] {
+			if _, decision := m.Decisions[strconv.Itoa(n)]; !known[n] && !decision {
 				return fmt.Errorf("decision %q split off #%d, which has no witness", d.Title, n)
+			}
+		}
+		for _, n := range d.Later {
+			if known[n] || slices.ContainsFunc(m.Gates, func(g qualificationGate) bool { return slices.Contains(g.Inputs, n) || slices.Contains(g.Requires, n) }) {
+				return fmt.Errorf("decision %q calls #%d open, but the manifest consumes it", d.Title, n)
 			}
 		}
 	}
@@ -348,6 +359,11 @@ func checkQualificationManifest(repo fs.FS, m qualificationManifest) error {
 	}
 	scopes := map[string]rosterScope{}
 	for _, g := range m.Gates {
+		if g.Records != "" {
+			if err := allSupported(repo, g.Records, g.Consumers); err != nil {
+				return fmt.Errorf("gate #%d: %w", g.Issue, err)
+			}
+		}
 		for _, n := range g.Requires {
 			if n == g.Issue || !seen[n] {
 				return fmt.Errorf("gate #%d requires #%d, which does not qualify here", g.Issue, n)
@@ -439,6 +455,29 @@ func checkQualifiedSpells(repo fs.FS, spells map[string][]int, add func(int) err
 	return nil
 }
 
+// allSupported refuses a reconciliation file with a record that isn't supported,
+// or with another number of records than the gate consumes.
+func allSupported(repo fs.FS, path string, records int) error {
+	var file struct {
+		Records []struct {
+			ID     string `json:"id"`
+			Status string `json:"status"`
+		} `json:"records"`
+	}
+	if err := readRepoJSON(repo, path, &file); err != nil {
+		return err
+	}
+	if len(file.Records) != records {
+		return fmt.Errorf("%s holds %d records, not %d", path, len(file.Records), records)
+	}
+	for _, r := range file.Records {
+		if r.Status != "supported" {
+			return fmt.Errorf("%s is %s", r.ID, r.Status)
+		}
+	}
+	return nil
+}
+
 func readRepoJSON(repo fs.FS, path string, v any) error {
 	data, err := fs.ReadFile(repo, path)
 	if err != nil {
@@ -484,6 +523,8 @@ func publishedGates(repo fs.FS) (map[int]publishedGate, error) {
 		Depends       []string `json:"depends"`
 		Prerequisites []int    `json:"prerequisites"`
 		Blockers      []int    `json:"blocked_by_issues"`
+		// Native lists GitHub's own blockers, of which it keeps at most 100.
+		Native []int `json:"native_blocked_by"`
 	}
 	gates := map[int]publishedGate{}
 	for _, file := range []struct{ path, scope string }{
@@ -497,12 +538,21 @@ func publishedGates(repo fs.FS) (map[int]publishedGate, error) {
 		{"docs/investigations/issue-326-monk-scope.json", ""},
 		{"docs/investigations/issue-323-cleric-scope.json", ""},
 		{"docs/investigations/issue-325-fighter-scope.json", ""},
+		{"docs/investigations/issue-321-barbarian-scope.json", ""},
+		{"docs/investigations/issue-322-bard-scope.json", ""},
+		{"docs/investigations/issue-277-spell-reconciliation.json", ""},
 	} {
 		var scope struct {
 			Gates, Tasks []published
 			Published    []published `json:"published_issues"`
 			Subordinate  []published `json:"subordinate_gates"`
 			Gate         published   `json:"qualification_gate"`
+			// The Bard scope names its gate, which waits for every issue it
+			// lists and every one it reuses.
+			GateIssue int             `json:"gate_issue"`
+			GateTitle string          `json:"gate_title"`
+			Reused    []int           `json:"reused_terminals"`
+			Issues    json.RawMessage `json:"issues"`
 		}
 		if err := readRepoJSON(repo, file.path, &scope); err != nil {
 			return nil, err
@@ -515,6 +565,17 @@ func publishedGates(repo fs.FS) (map[int]publishedGate, error) {
 		if scope.Gate.Issue != 0 {
 			all = append(all, scope.Gate)
 		}
+		if scope.GateIssue != 0 {
+			gate := published{Issue: scope.GateIssue, Title: scope.GateTitle, Blockers: scope.Reused}
+			var listed []published
+			if err := json.Unmarshal(scope.Issues, &listed); err != nil {
+				return nil, err
+			}
+			for _, row := range listed {
+				gate.Blockers = append(gate.Blockers, row.Issue)
+			}
+			all = append(all, gate)
+		}
 		// The Warlock scope lists the gates of single features among its tasks.
 		for _, task := range scope.Tasks {
 			if file.scope != "" && strings.HasPrefix(task.Title, "Qualify ") {
@@ -526,7 +587,7 @@ func publishedGates(repo fs.FS) (map[int]publishedGate, error) {
 			if file.scope != "" {
 				issue = keys[file.scope+":"+g.Key]
 			}
-			blockers := slices.Clone(g.Blockers)
+			blockers := slices.Concat(g.Blockers, g.Native)
 			if blockers == nil {
 				blockers = slices.Clone(g.Prerequisites)
 				for _, d := range g.Depends {
@@ -539,6 +600,10 @@ func publishedGates(repo fs.FS) (map[int]publishedGate, error) {
 						n = own[d]
 					default:
 						n = keys[file.scope+":"+d]
+						// The Sorcerer aggregate names the other two casters' outputs.
+						if n == 0 {
+							n = keys[map[string]string{"warlock-shared-output": "331:shared-output", "wizard-shared-output": "332:shared-output"}[d]]
+						}
 					}
 					blockers = append(blockers, n)
 				}
@@ -842,6 +907,19 @@ func TestQualificationGates(t *testing.T) {
 			d := m.Decisions["181"]
 			d.Document = "docs/spell-records.md"
 			m.Decisions["181"] = d
+		},
+		"decision that calls a witnessed item open": func(m *qualificationManifest) {
+			d := m.Decisions["272"]
+			d.Later = append(slices.Clone(d.Later), 2066)
+			m.Decisions["272"] = d
+		},
+		"gate without every record": func(m *qualificationManifest) {
+			i := slices.IndexFunc(m.Gates, func(g qualificationGate) bool { return g.Issue == 279 })
+			m.Gates[i].Consumers--
+		},
+		"gate with a record that isn't supported": func(m *qualificationManifest) {
+			i := slices.IndexFunc(m.Gates, func(g qualificationGate) bool { return g.Issue == 279 })
+			m.Gates[i].Records, m.Gates[i].Consumers = "docs/investigations/issue-278-item-reconciliation.json", 513
 		},
 		"decision and input": func(m *qualificationManifest) {
 			m.Decisions["65"] = m.Decisions["181"]

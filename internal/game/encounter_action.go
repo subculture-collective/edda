@@ -603,7 +603,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	switch intent.Kind {
 	case combat.EncounterStart, combat.EncounterReact:
 		base.Kind = srd521.MartialAttack
-		if isFormAttack(intent) {
+		if _, unarmed := UnarmedReaction(intent); unarmed || isFormAttack(intent) {
 			base = ActionIntent{ActorID: intent.ActorID, Kind: srd521.AbilityCheck, Ability: "strength"}
 		}
 		if intent.Kind == combat.EncounterStart && (intent.EntryID == "" || intent.EntryID == srd521.PersistentRageEntry || intent.EntryID == srd521.UncannyMetabolismEntry) {
@@ -648,7 +648,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		}
 	}
 	detonate := intent.Kind == combat.EncounterEndPalm && (intent.EntryID == srd521.PalmDetonateEntry || intent.EntryID == srd521.PalmDetonateAttackEntry)
-	if (intent.Kind == combat.EncounterUnarmed || intent.Kind == combat.EncounterDamageChoice || intent.Kind == combat.EncounterRollChoice || intent.Kind == combat.EncounterGiantBoon || detonate || isFormAttack(intent)) && result.Preview.Available {
+	if _, unarmed := UnarmedReaction(intent); (unarmed || intent.Kind == combat.EncounterUnarmed || intent.Kind == combat.EncounterDamageChoice || intent.Kind == combat.EncounterRollChoice || intent.Kind == combat.EncounterGiantBoon || detonate || isFormAttack(intent)) && result.Preview.Available {
 		if result.Targets, err = readMartialTargets(ctx, database, campaign, pc, lock); err != nil {
 			return nil, err
 		}

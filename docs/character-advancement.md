@@ -4,8 +4,8 @@ A character of any of the twelve classes can go from level 1 to level 20, one
 level at a time. That includes characters made in
 [guided creation](class-creation.md) and the Fighters and Clerics saved by
 Edda's first release, which join the class records described here at level 3 and
-level 2. Multiclassing works only in tests; see
-[multiclass entry](#multiclass-entry-431-509-555-636-822-1102-1219).
+level 2. Any level can also be in another class: see
+[levels in several classes](multiclassing.md).
 
 To gain a level:
 
@@ -503,6 +503,9 @@ reaching level 9 as a single class needs 48,000 XP and has Proficiency Bonus
 to the pinned class and character tables. Each starts from a fresh fixture.
 
 ## Multiclass entry (#431, #509, #555, #636, #822, #1102, #1219)
+
+Players use [levels in several classes](multiclassing.md). This section
+describes an older test character that checks one entry at a time.
 
 An isolated multiclass fixture (`srd521.multiclass`, profile
 `multiclass-isolated-v1`) lists its class levels, first class first, and names

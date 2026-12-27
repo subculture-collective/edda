@@ -161,7 +161,7 @@ func wildShapeLine(form srd521.CreatureForm, worn []string, left int) string {
 // "": it casts no spells and fights with the form's actions, not with weapons
 // or its own Unarmed Strike.
 func wildShapeGate(ctx context.Context, database statedb.DBTX, campaignID uuid.UUID, pc domain.PlayerCharacter, intent ActionIntent) (string, error) {
-	if intent.Kind != srd521.SpellCast && intent.Kind != srd521.MartialAttack && intent.Kind != combat.EncounterUnarmed {
+	if _, unarmed := UnarmedReaction(intent); !unarmed && intent.Kind != srd521.SpellCast && intent.Kind != srd521.MartialAttack && intent.Kind != combat.EncounterUnarmed {
 		return "", nil
 	}
 	var envelope struct {

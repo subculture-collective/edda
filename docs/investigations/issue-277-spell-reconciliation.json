@@ -29,6 +29,7 @@
  "qualification_gate": {
   "issue": 279,
   "tracker": 2163,
+  "title": "Qualify every declared SRD spell and effect before full coverage claims",
   "blocked_by_issues": [
    184,
    359,

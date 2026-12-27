@@ -531,6 +531,8 @@ func applyUnarmed(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	} else if choice.Bonus {
 		cost = "bonus-action"
 		p.Options = append(p.Options, "Martial Arts: this Unarmed Strike takes your Bonus Action, not your Attack action.")
+	} else if intent.Kind == combat.EncounterReact {
+		cost = "reaction"
 	} else if encounter.Budget.Attacks > 0 {
 		cost = "extra-attack"
 		p.Options = append(p.Options, "Extra Attack: this is the second attack of your Attack action.")

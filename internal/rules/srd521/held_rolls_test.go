@@ -87,7 +87,7 @@ func TestImproveFateOnOtherCreatures(t *testing.T) {
 			if err != nil || r.Success != tc.success || len(dice.zeroFaces) != 0 || (len(dice.tests) == 1) != tc.asked || r.Answered != nil {
 				t.Fatalf("%v %+v, %d faces left, asked %+v", err, r, len(dice.zeroFaces), dice.tests)
 			}
-			if tc.asked && (dice.tests[0] != NearbyTest{Roller: wolf, Test: "Wisdom saving throw", Success: tc.faces[0] >= 14} || len(dice.records) != 1 || !strings.Contains(dice.records[0].Note(), tc.note) || dice.records[0].Before != 0 || dice.records[0].After != 0) {
+			if tc.asked && (dice.tests[0] != NearbyTest{Roller: wolf, Test: "Wisdom saving throw", Success: tc.faces[0] >= 14, Needs: max(14-tc.faces[0], tc.faces[0]-13), Save: true} || len(dice.records) != 1 || !strings.Contains(dice.records[0].Note(), tc.note) || dice.records[0].Before != 0 || dice.records[0].After != 0) {
 				t.Errorf("asked %+v, recorded %+v %q", dice.tests, dice.records, dice.records[0].Note())
 			}
 		})
@@ -137,6 +137,76 @@ func TestImproveFateOnOtherCreatures(t *testing.T) {
 	}
 }
 
+// #519: Cutting Words subtracts a Bardic Inspiration die from a foe's successful
+// attack roll or ability check, or from the damage of its attack, and never from a
+// saving throw.
+func TestCuttingWordsOnOtherCreaturesRolls(t *testing.T) {
+	bard := loreSheet(t, 3)
+	wolf := Roller{ID: "wolf", Name: "Wolf", Target: "Mara"}
+	for name, tc := range map[string]struct {
+		choice  string
+		faces   []int
+		outcome string
+		damage  int
+		asked   bool
+		note    string
+	}{
+		"the attack misses":     {NearbyCut, []int{14, 4}, "miss", 0, true, " Cutting Words subtracts 4 (1d6): Wolf’s attack roll now misses."},
+		"the attack still hits": {NearbyCut, []int{18, 5, 3}, "hit", 3, true, "Wolf’s attack roll still hits."},
+		"less damage":           {NearbyCutDamage, []int{18, 5, 3}, "hit", 2, true, " Cutting Words subtracts 3 (1d6) from Wolf’s damage roll."},
+		"no damage at all":      {NearbyCutDamage, []int{18, 2, 6}, "hit", 0, true, "subtracts 6 (1d6)"},
+		"a Critical Hit's roll": {NearbyCut, []int{20, 5, 4}, "critical-hit", 9, true, ""},
+		"its damage":            {NearbyCutDamage, []int{20, 5, 4, 6}, "critical-hit", 3, true, "subtracts 6 (1d6) from Wolf’s damage roll."},
+		"a miss":                {NearbyCut, []int{9}, "miss", 0, false, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dice := &answering{zeroFaces: slices.Clone(tc.faces), nearby: tc.choice, bard: bard}
+			r, err := resolveAttackRoll("srd-5.2.1", "Bite", derived(), 0, 6, "piercing", 13, IncomingAttack{By: wolf}, dice)
+			if err != nil || r.Outcome != tc.outcome || r.Damage != tc.damage || len(dice.zeroFaces) != 0 || (len(dice.tests) == 1) != tc.asked || (len(dice.records) == 1) != (tc.note != "") {
+				t.Fatalf("%+v %v, %d faces left, asked %+v, recorded %+v", r, err, len(dice.zeroFaces), dice.tests, dice.records)
+			}
+			if tc.note != "" && (!strings.Contains(dice.records[0].Note(), tc.note) || !slices.Equal(dice.records[0].SourceIDs, []string{cuttingWordsSource})) {
+				t.Errorf("recorded %+v %q", dice.records[0], dice.records[0].Note())
+			}
+		})
+	}
+
+	// A check can be lowered below its DC; a saving throw can't be touched.
+	check := AreaSave{DC: 14, Creature: wolf, Test: "Strength (Athletics) check"}
+	dice := &answering{zeroFaces: zeroFaces{16, 3}, nearby: NearbyCut, bard: bard}
+	if r, err := check.Roll(dice); err != nil || r.Success || r.Total != 13 || !strings.Contains(dice.records[0].Note(), "Wolf’s Strength (Athletics) check now fails.") {
+		t.Errorf("a check: %+v %v", r, err)
+	}
+	dice = &answering{zeroFaces: zeroFaces{20}, nearby: NearbyCut, bard: bard}
+	if r, err := check.Roll(dice); err != nil || !r.Success || len(dice.tests) != 0 {
+		t.Errorf("a check that a d6 can't lower: %+v %v", r, err)
+	}
+	dice = &answering{zeroFaces: zeroFaces{14}, nearby: NearbyCut, bard: bard}
+	if r, err := (AreaSave{DC: 14, Creature: wolf, Ability: "wisdom"}).Roll(dice); err != nil || !r.Success || len(dice.tests) != 0 {
+		t.Errorf("a saving throw: %+v %v", r, err)
+	}
+
+	// The die grows with the Bard, and none is left without a use or the feature.
+	spent := resourceBuild(t, "bard", 3, 16)
+	spent.build.Features.Subclass, spent.build.Features.InspirationSpent = CollegeOfLore, 3
+	for want, sheet := range map[int]*CharacterSheet{6: bard, 8: loreSheet(t, 5), 12: loreSheet(t, 15), 0: spent.sheet()} {
+		if got := CuttingWordsDie(sheet); got != want {
+			t.Errorf("die: d%d, want d%d", got, want)
+		}
+	}
+	if got := CuttingWordsDie(resourceBuild(t, "bard", 2, 16).sheet()); got != 0 {
+		t.Errorf("a level 2 Bard: d%d", got)
+	}
+	// Both features are offered together, and only those that can matter.
+	hit := NearbyTest{Success: true, Needs: 5, Damage: true}
+	if got := NearbyOptions(hit, true, 6); !slices.Equal(got, []string{FailedSaveFate, NearbyCut, NearbyCutDamage, FailedSaveAccept, FateIgnore}) {
+		t.Errorf("options: %q", got)
+	}
+	if got := NearbyOptions(NearbyTest{Success: false, Needs: 5}, false, 6); got != nil {
+		t.Errorf("a failure: %q", got)
+	}
+}
+
 // Other rolls of creatures that Improve Fate reaches: a Zombie that would stay up
 // and a caster that shakes a Counterspell off.
 func TestImproveFateOnTraitsAndCounterspell(t *testing.T) {
@@ -176,8 +246,9 @@ func TestHeldRollsAreWorded(t *testing.T) {
 	if got := labels(miss); !slices.Equal(got, []string{"boon-of-combat-prowess: Hit instead with Peerless Aim", "stroke-of-luck: Turn its d20 into a 20 with Stroke of Luck", "accept: Accept the miss"}) {
 		t.Errorf("miss choices: %q", got)
 	}
-	lowered := HoldNearby(NearbyTest{Roller: Roller{Name: "Wolf"}, Test: "Wisdom saving throw", Success: true})
-	raised := HoldNearby(NearbyTest{Roller: Roller{Name: "Mara"}, Test: AttackRollTest})
+	fated := []string{FailedSaveFate, FailedSaveAccept, FateIgnore}
+	lowered := HoldNearby(NearbyTest{Roller: Roller{Name: "Wolf"}, Test: "Wisdom saving throw", Success: true}, fated)
+	raised := HoldNearby(NearbyTest{Roller: Roller{Name: "Mara"}, Test: AttackRollTest}, fated)
 	if lowered.Failed() != "Wolf succeeds on its Wisdom saving throw." || raised.Failed() != "Mara’s attack misses." {
 		t.Errorf("nearby: %q, %q", lowered.Failed(), raised.Failed())
 	}
@@ -186,6 +257,10 @@ func TestHeldRollsAreWorded(t *testing.T) {
 	}
 	if got := labels(raised); got[0] != "boon-of-fate: Add 2d4 with Improve Fate" {
 		t.Errorf("nearby choices: %q", got)
+	}
+	cut := HoldNearby(NearbyTest{Roller: Roller{Name: "Wolf", Target: "Mara"}, Test: AttackRollTest, Success: true}, []string{NearbyCut, NearbyCutDamage, FailedSaveAccept, FateIgnore})
+	if got := labels(cut); cut.Failed() != "Wolf’s attack hits Mara." || got[0] != "cutting-words: Subtract your Bardic Inspiration die from the roll with Cutting Words (Reaction)" || got[1] != "cutting-words-damage: Subtract your Bardic Inspiration die from the damage with Cutting Words (Reaction)" {
+		t.Errorf("Cutting Words: %q %q", cut.Failed(), got)
 	}
 	for state, ok := range map[string]bool{
 		`{"roll":"attack","text":"Your Bite attack missed: total 9.","total":9,"options":["accept"],"rolls":[],"answers":[],"request":{}}`: true,

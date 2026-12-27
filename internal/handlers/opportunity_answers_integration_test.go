@@ -11,6 +11,7 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 // leaves takes a step out of the foe's reach with every die showing face.
@@ -307,5 +308,22 @@ func TestIntegrationRetaliationAnswersAnOpportunityAttack(t *testing.T) {
 	f.act(combat.EncounterRetreat, "", uuid.Nil)
 	if *f.encounter().Space.DistanceFeet != 10 {
 		t.Fatal("no step")
+	}
+
+	// An Unarmed Strike answers it too, after the turn's action is gone.
+	g := newFeatureTable(t, "barbarian18")
+	g.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,subclass}','"berserker"') WHERE id=$1`, g.actor)
+	g.openFoe()
+	g.act(combat.EncounterStart, "", g.target, 18, 2, 2)
+	g.trusted(func(_ pgx.Tx, e *combat.Encounter) error { e.Budget.Action = false; return nil })
+	foe = g.foeHP()
+	g.act(combat.EncounterRetreat, "", uuid.Nil, 20)
+	p := g.previewIntent(game.ActionIntent{Kind: combat.EncounterReact, EntryID: srd521.UnarmedDamage})
+	if text := strings.Join(p.Options, " "); !p.Available || !strings.Contains(text, "Retaliation") || strings.Contains(text, "Attack action") {
+		t.Fatalf("unarmed: %q %+v", text, p)
+	}
+	strike := receiptAs[srd521.UnarmedReceipt](t, g.act(combat.EncounterReact, srd521.UnarmedDamage, g.target, 15))
+	if enc := g.encounter(); strike.Attack == nil || g.foeHP() != foe-strike.Attack.Damage || !enc.Active().Player || enc.Reaction.Available || enc.Budget.Attacks != 0 {
+		t.Fatalf("unarmed: %+v %+v", strike, enc.Budget)
 	}
 }

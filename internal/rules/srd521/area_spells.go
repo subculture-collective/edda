@@ -528,7 +528,7 @@ func (s AreaSave) Roll(dice Dice) (SaveRoll, error) {
 	r.Total += r.Inspiration.Bonus()
 	r.Success = r.Total >= s.DC
 	if s.Creature.ID != "" {
-		change, err := fateNearby(s.Creature, s.test(), r.Total, s.DC, r.Success, dice)
+		change, _, err := answerNearby(NearbyTest{Roller: s.Creature, Test: s.test(), Success: r.Success, Save: s.Test == ""}, r.Total, s.DC, false, dice)
 		if err != nil {
 			return r, err
 		}

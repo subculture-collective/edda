@@ -148,7 +148,7 @@ type saveChange struct {
 // AnsweredSave is the account of one failed save the character acted on.
 type AnsweredSave struct {
 	Ability string `json:"ability,omitempty"`
-	// Creature and Test name another creature's roll that Improve Fate changed,
+	// Creature and Test name another creature's roll that the choice changed,
 	// whose totals stay private; Lowers says that it had succeeded.
 	Creature string `json:"creature,omitempty"`
 	Test     string `json:"test,omitempty"`
@@ -274,7 +274,7 @@ func FailedSaveCost(choice string) string {
 		return FateResource
 	case FailedSaveHeroic:
 		return "heroic-inspiration"
-	case RollPeerless:
+	case RollPeerless, NearbyCut, NearbyCutDamage:
 		return FeatureBardicInspiration
 	case RollTactical:
 		return FeatureSecondWind

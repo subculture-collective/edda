@@ -147,18 +147,22 @@ func ReactionWeapon(entry string) (weapon string, knockOut bool) {
 	return strings.CutSuffix(entry, "+"+srd521.KnockOutOption)
 }
 
+// UnarmedReaction reads the Unarmed Strike a Reaction makes: damage, with
+// Martial Arts or Knocking Out a Creature and no other option.
+func UnarmedReaction(intent ActionIntent) (srd521.UnarmedChoice, bool) {
+	c, ok := srd521.ParseUnarmedEntry(intent.EntryID)
+	if intent.Kind != combat.EncounterReact || !ok || c.Option != srd521.UnarmedDamage || c.Reckless || c.Bonus || c.Flurry || c.Stun || c.Palm || c.Grab || c.Hurl || c.Brutal != "" || c.SuperiorPrey != "" {
+		return srd521.UnarmedChoice{}, false
+	}
+	return c, true
+}
+
 // RetaliationReady reports a Berserker whose Retaliation can answer
-// attacker's hit: the feature, the creature within 5 feet on a clear melee
-// path, and an equipped melee weapon.
-func RetaliationReady(ctx context.Context, database statedb.DBTX, campaignID uuid.UUID, sheet *srd521.CharacterSheet, actor uuid.UUID, encounter *combat.Encounter, attacker uuid.UUID) (bool, error) {
-	if !srd521.HasFeature(sheet, srd521.FeatureRetaliation) {
-		return false, nil
-	}
-	if s := encounter.SpaceOf(attacker); s == nil || s.Melee() != nil {
-		return false, nil
-	}
-	weapons, err := RetaliationWeapons(ctx, database, campaignID, actor)
-	return len(weapons) > 0, err
+// attacker's hit: the feature, and the creature within 5 feet on a clear melee
+// path. An Unarmed Strike needs no weapon.
+func RetaliationReady(sheet *srd521.CharacterSheet, encounter *combat.Encounter, attacker uuid.UUID) bool {
+	s := encounter.SpaceOf(attacker)
+	return srd521.HasFeature(sheet, srd521.FeatureRetaliation) && s != nil && s.Melee() == nil
 }
 
 // applyDamaged previews the player's answer to a foe's hit that has damaged
@@ -256,17 +260,28 @@ func applyDamaged(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	if !d.Retaliate || intent.SlotLevel != 0 {
 		return refuse("Retaliation can't answer this hit.")
 	}
+	const needs = "Retaliation attacks with an equipped melee weapon or an Unarmed Strike."
+	_, unarmed := UnarmedReaction(intent)
 	entry, knockOut := ReactionWeapon(intent.EntryID)
-	weapon, err := uuid.Parse(entry)
-	if err != nil {
-		return refuse("Retaliation attacks with an equipped melee weapon.")
-	}
-	weapons, err := RetaliationWeapons(ctx, database, campaign.ID, pc.ID)
-	if err != nil {
-		return nil, err
-	}
-	if !slices.Contains(weapons, weapon) {
-		return refuse("Retaliation attacks with an equipped melee weapon.")
+	if unarmed {
+		knockOut = false
+		if err := applyUnarmed(ctx, database, campaign, pc, result, encounter, intent, lock); err != nil || !p.Available {
+			return result, err
+		}
+		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/combat/reactions")
+	} else {
+		weapon, err := uuid.Parse(entry)
+		if err != nil {
+			return refuse(needs)
+		}
+		weapons, err := RetaliationWeapons(ctx, database, campaign.ID, pc.ID)
+		if err != nil {
+			return nil, err
+		}
+		if !slices.Contains(weapons, weapon) {
+			return refuse(needs)
+		}
+		p.Options = nil
 	}
 	copy := *encounter
 	state := *encounter.Reaction
@@ -275,11 +290,12 @@ func applyDamaged(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		return refuse(err.Error())
 	}
 	p.Costs = []ActionCost{{ResourceID: "reaction", Amount: 1}}
-	p.Options = []string{hit + " Retaliation: one melee attack against it with your Reaction."}
+	p.Options = append([]string{hit + " Retaliation: one melee attack against it with your Reaction."}, p.Options...)
 	if knockOut {
 		p.Options = append(p.Options, srd521.KnockOutPreview())
 	}
 	p.SourceIDs = append(p.SourceIDs, srd521.RetaliationSource)
+	var err error
 	if p.Options, p.SourceIDs, err = withAttackConditions(encounter, p.Options, p.SourceIDs); err != nil {
 		return refuse(err.Error())
 	}

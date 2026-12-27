@@ -316,7 +316,7 @@ func (b *Build) entryRecord(class string, picks map[string][]string) (*Build, Cl
 		f.WizardTraining, f.Spellbook, spells = true, book, nil
 	}
 	if profile := castProfiles[class]; profile != "" {
-		entry.Casting = &CastingBuild{Verbal: true, Somatic: true, Focus: class != "druid" && class != "wizard", SpellCohort: &SpellCohortFixture{Profile: profile, Entitled: true, Spells: append([]string{}, spells...)}}
+		entry.Casting = &CastingBuild{Verbal: true, Somatic: true, Focus: !holdsFocus(class), SpellCohort: &SpellCohortFixture{Profile: profile, Entitled: true, Spells: append([]string{}, spells...)}}
 	}
 	return entry, share, nil
 }

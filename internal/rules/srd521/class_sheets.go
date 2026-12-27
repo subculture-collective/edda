@@ -599,7 +599,8 @@ func (b *Build) mergeSpells(out *CharacterSheet, sheets []*CharacterSheet, slots
 		return nil
 	}
 	c := b.Casting.Concentration
-	if c != nil && !validCohortConcentration(c) && !((b.Is("cleric") || b.Is("paladin")) && validClassBless(c, slots, b.Casting.SpellCohort.Spells)) {
+	blesses := b.Is("cleric") || b.Is("paladin")
+	if c != nil && !validCohortConcentration(c) && (!blesses || !validClassBless(c, slots, b.Casting.SpellCohort.Spells)) {
 		return fmt.Errorf("invalid saved concentration")
 	}
 	out.Concentration = c

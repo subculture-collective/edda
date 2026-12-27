@@ -107,14 +107,26 @@ func TestEveryPairOfClasses(t *testing.T) {
 					if level != 1 || part.Class != l.Class {
 						t.Fatalf("part %s %d", part.Class, level)
 					}
+					// A class keeps its own rule for its Spellcasting Focus.
+					if own := starting(t, l.Class, "human"); castProfiles[l.Class] != "" && part.Casting.Focus != own.Casting.Focus {
+						t.Errorf("%s's focus is %v", l.Class, part.Casting.Focus)
+					}
 				}
 				alone := map[string]*CharacterSheet{first.ID: soloSheet(t, one), later.ID: soloSheet(t, starting(t, later.ID, "human"))}
 				for class, solo := range alone {
 					for _, c := range solo.Capabilities {
-						if class == later.ID && len(c.ID) > 5 && c.ID[:5] == "feat-" {
+						if class == later.ID && strings.HasPrefix(c.ID, "feat-") {
 							continue
 						}
-						if !slices.ContainsFunc(sheet.Capabilities, func(h Capability) bool { return h.ID == c.ID }) {
+						i := slices.IndexFunc(sheet.Capabilities, func(h Capability) bool { return h.ID == c.ID })
+						// Only the first class trains its character with Simple weapons.
+						if class == later.ID && c.ID == class+"-first-class-training" {
+							if i >= 0 && strings.Contains(sheet.Capabilities[i].Label, "Simple") {
+								t.Errorf("a later %s has the first class's training", class)
+							}
+							continue
+						}
+						if i < 0 {
 							t.Errorf("%s's %s is missing", class, c.ID)
 						}
 					}

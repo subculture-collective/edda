@@ -1323,6 +1323,24 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				return nil, err
 			}
 		}
+	} else if _, unarmed := game.UnarmedReaction(request.Intent); unarmed {
+		// Berserker Retaliation with an Unarmed Strike.
+		if encounter.Reaction.Pending.Damaged == nil || encounter.Reaction.Pending.TargetID != request.TargetID || encounter.SpendReaction() != nil {
+			return nil, ErrActionRefresh
+		}
+		index := encounter.Reaction.Pending.Damaged.Index
+		strike, err := confirmUnarmed(ctx, tx, campaignID, pc, prepared, sheet, encounter, request, dice)
+		if err != nil {
+			return nil, err
+		}
+		strike.SourceIDs = append(strike.SourceIDs, srd521.RetaliationSource)
+		receipt, tool, label = strike, "srd_encounter", "Unarmed Strike"
+		narrative = "Retaliation. " + strike.Effect + " One reaction spent; it recovers at the start of your next turn."
+		// The creature's action resumes after the attack.
+		if !encounter.GiantPaused() {
+			resume = &npcResume{index: index}
+			encounter.Reaction.Pending = nil
+		}
 	} else if request.Intent.Kind == combat.EncounterWildShape {
 		shape, err := resolveWildShape(ctx, tx, campaignID, pc, sheet, encounter, request.Intent.EntryID, prepared.Clock)
 		if err != nil {

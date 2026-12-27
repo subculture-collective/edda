@@ -59,14 +59,6 @@ func (b *Build) expertiseFits(held, given int) bool {
 	return held == given || b.part != nil && held < given
 }
 
-// total is the character's level, given the level of the class b is.
-func (b *Build) total(level int) int {
-	if b.part != nil {
-		return b.part.total
-	}
-	return level
-}
-
 // entire is the whole character's record and level, of the class's part and the
 // level in it. A record that isn't a part is itself.
 func (b *Build) entire(level int) (*Build, int) {
@@ -293,8 +285,19 @@ func (b *Build) partCasting(share *ClassShare) *CastingBuild {
 		cohort.DruidicWarrior, cohort.FightingStyle, cohort.CantripReplacedAt, cohort.PreparedRest, cohort.FavoredEnemySpent = false, "", 0, nil, 0
 	}
 	casting.SpellCohort = &cohort
-	casting.Focus = share.Class != "wizard"
+	switch {
+	case castProfiles[share.Class] == "":
+		casting.Focus = true
+	case share.Class != b.Class:
+		casting.Focus = !holdsFocus(share.Class)
+	}
 	return &casting
+}
+
+// holdsFocus reports a class whose Spellcasting Focus must be in the
+// character's hand. The records of the others count theirs as always there.
+func holdsFocus(class string) bool {
+	return class == "druid" || class == "warlock" || class == "wizard"
 }
 
 // Merge puts a class's part back after its rules changed it.

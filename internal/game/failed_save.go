@@ -236,6 +236,10 @@ func prepareHeldSave(h *srd521.HeldSave, intent ActionIntent, p *ActionPreview) 
 	if intent.EntryID == srd521.RollPeerless || intent.EntryID == srd521.RollTactical {
 		p.CostStatus = "conditional-on-success"
 	}
+	cuts := intent.EntryID == srd521.NearbyCut || intent.EntryID == srd521.NearbyCutDamage
+	if cuts {
+		p.Costs = append(p.Costs, ActionCost{ResourceID: "reaction", Amount: 1})
+	}
 	if cost := srd521.FailedSaveCost(intent.EntryID); cost != "" {
 		p.Costs = append(p.Costs, ActionCost{ResourceID: cost, Amount: 1})
 	}
@@ -252,6 +256,8 @@ func prepareHeldSave(h *srd521.HeldSave, intent ActionIntent, p *ActionPreview) 
 		srd521.RollPeerless:          "Peerless Skill rolls your Bardic Inspiration die and adds it. A use is spent only if the attack then hits.",
 		srd521.RollTactical:          "Tactical Mind adds 1d10. Second Wind is spent only if the check then succeeds.",
 		srd521.RollProwess:           "Peerless Aim: the attack hits instead. You can't use it again until the start of your next turn.",
+		srd521.NearbyCut:             "You take a Reaction: Cutting Words rolls your Bardic Inspiration die and subtracts it from the roll. One use is spent.",
+		srd521.NearbyCutDamage:       "You take a Reaction: Cutting Words rolls your Bardic Inspiration die and subtracts it from the damage roll. One use is spent.",
 		srd521.FateIgnore:            "You leave it as it is, and every later roll of other creatures that belongs to the same action. Nothing is spent.",
 	}[intent.EntryID]
 	switch {

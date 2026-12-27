@@ -47,7 +47,7 @@ func resolveRage(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 	// Mindless Rage: entering the Rage ends Charmed and Frightened outright
 	// rather than suspending them, so ending the Rage restores neither.
 	if state.Mindless {
-		ended, err := EndConditionsByEffect(ctx, tx, campaignID, pc.ID, encounter, srd521.ConditionEndEvent{Source: srd521.MindlessRageSource, Conditions: []string{srd521.ConditionCharmed, srd521.ConditionFrightened}})
+		ended, err := EndConditionsByEffect(ctx, tx, campaignID, pc.ID, encounter, srd521.ConditionEndEvent{Source: srd521.MindlessRageSource, Conditions: srd521.MindlessRageConditions})
 		if err != nil {
 			return nil, err
 		}

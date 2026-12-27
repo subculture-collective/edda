@@ -2,8 +2,8 @@
 
 Part of #2157. These run on the isolated [class feature fixtures](class-features.md):
 an entitled Druid of any level from 1 to 20, built as in [class
-resources](class-resources.md). Characters [made in play](class-creation.md) use the same rules;
-multiclassing isn't open to them.
+resources](class-resources.md). Characters [made in play](class-creation.md) use the same rules,
+also with [levels in several classes](multiclassing.md).
 Source facts are adapted from SRD 5.2.1 PDF pp. 41–46 and 97–106.
 
 ## Spellcasting (#637)

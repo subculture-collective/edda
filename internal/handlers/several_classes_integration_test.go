@@ -3,14 +3,17 @@
 package handlers_test
 
 import (
+	"encoding/json"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
 
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 // eligible raises the scores a class asks for before a character can take a
@@ -119,18 +122,36 @@ func TestIntegrationLevelsInSeveralClasses(t *testing.T) {
 	}
 }
 
-// offers lists the class actions a sheet has, with whether each can be used now
-// or why not.
-func (p *playthrough) offers(sheet *srd521.CharacterSheet) map[string]string {
+// offers lists the class actions and spells of a sheet, with whether each can
+// be used now or why not. A spell is cast with the highest slot that before has.
+func (p *playthrough) offers(sheet, before *srd521.CharacterSheet) map[string]string {
 	p.t.Helper()
 	out := map[string]string{}
-	for _, a := range sheet.ClassActions {
-		preview := p.prepare(game.ActionIntent{Kind: a.Kind, EntryID: a.EntryID, SlotLevel: a.SlotLevel})
-		text := preview.Reason
+	add := func(name string, intent game.ActionIntent) {
+		preview := p.prepare(intent)
+		out[name] = preview.Reason
 		if preview.Available {
-			text = "available: " + strings.Join(preview.Options, " ")
+			out[name] = "available: " + strings.Join(preview.Options, " ")
 		}
-		out[a.Kind+":"+a.EntryID+":"+a.Label] = text
+	}
+	for _, a := range sheet.ClassActions {
+		add(a.Kind+":"+a.EntryID+":"+a.Label, game.ActionIntent{Kind: a.Kind, EntryID: a.EntryID, SlotLevel: a.SlotLevel})
+	}
+	if sheet.Spellcasting == nil {
+		return out
+	}
+	for _, spell := range sheet.Spellcasting.Spells {
+		slot := 0
+		if before.Spellcasting != nil {
+			if i := slices.IndexFunc(before.Spellcasting.Spells, func(s srd521.Spell) bool { return s.ID == spell.ID }); i >= 0 && len(before.Spellcasting.Spells[i].SlotLevels) > 0 {
+				slot = slices.Max(before.Spellcasting.Spells[i].SlotLevels)
+			}
+		}
+		add(spell.ID, castIntent(spell.ID, slot))
+		// One form of each spell: the class of a cast goes by the spell.
+		for _, choice := range spell.Choices[:min(1, len(spell.Choices))] {
+			add(spell.ID+":"+choice.ID, castIntent(spell.ID+":"+choice.ID, slot))
+		}
 	}
 	return out
 }
@@ -155,9 +176,9 @@ func TestIntegrationClassActionsStayWithAnotherClass(t *testing.T) {
 			// The new level raises the maximum, and beside another class Pact Magic's slots have a name of their own.
 			maximum := regexp.MustCompile(`maximum of \d+`)
 			before := p.sheet()
-			offered := p.offers(before)
+			offered := p.offers(before, before)
 			after := p.take(tc.other)
-			still := p.offers(after)
+			still := p.offers(after, before)
 			for key, text := range offered {
 				if got, ok := still[key]; !ok {
 					t.Errorf("%s is gone", key)
@@ -165,6 +186,7 @@ func TestIntegrationClassActionsStayWithAnotherClass(t *testing.T) {
 					t.Errorf("%s:\n  before %s\n  after  %s", key, text, got)
 				}
 			}
+			p.usesAll(before)
 			for _, r := range before.Resources {
 				if tc.class == "warlock" {
 					r.ID = strings.Replace(r.ID, "spell-slot-", "pact-slot-", 1)
@@ -188,4 +210,76 @@ func TestIntegrationClassActionsStayWithAnotherClass(t *testing.T) {
 			}
 		})
 	}
+}
+
+// usesAll uses each class action of the character that a fight allows, a turn
+// each. The record keeps every feature, and what only the new class has is
+// spent only when the preview says so. before is the sheet without that class.
+func (p *playthrough) usesAll(before *srd521.CharacterSheet) {
+	p.t.Helper()
+	f := p.fighting()
+	p.exec(`UPDATE player_characters SET hp=max_hp WHERE id=$1`, p.actor)
+	foe := f.ruled("knight", 5, "Bram")[0]
+	f.fight(foe)
+	record := func() map[string]any {
+		var raw []byte
+		p.must(testPool.QueryRow(p.t.Context(), `SELECT stats->'srd521' FROM player_characters WHERE id=$1`, p.actor).Scan(&raw))
+		var saved struct {
+			Features map[string]any   `json:"features"`
+			Classes  []map[string]any `json:"classes"`
+		}
+		p.must(json.Unmarshal(raw, &saved))
+		if len(saved.Classes) != 2 {
+			p.t.Fatalf("classes %+v", saved.Classes)
+		}
+		return saved.Features
+	}
+	used := 0
+	for _, a := range p.sheet().ClassActions {
+		f.trusted(func(_ pgx.Tx, e *combat.Encounter) error {
+			f.exec(`UPDATE npcs SET hp=200 WHERE id=$1`, foe)
+			e.SetHP(foe, 200)
+			return nil
+		})
+		f.confirm(f.request(f.previewIntent(game.ActionIntent{Kind: combat.EncounterEndTurn}), uuid.Nil), 2)
+		if f.encounter().Status != "active" {
+			p.t.Fatalf("the fight ended before %s", a.Label)
+		}
+		preview := f.previewIntent(game.ActionIntent{Kind: a.Kind, EntryID: a.EntryID, SlotLevel: a.SlotLevel})
+		if !preview.Available {
+			continue
+		}
+		p.t.Logf("%s %s", a.Kind, a.EntryID)
+		request := f.request(preview, uuid.Nil)
+		if len(preview.Targets) > 0 {
+			target := preview.Targets[0].ID
+			if slices.ContainsFunc(preview.Targets, func(t game.ActionTarget) bool { return t.ID == foe }) {
+				target = foe
+			}
+			if preview.MaxTargets > 1 {
+				request.TargetIDs = []uuid.UUID{target}
+			} else {
+				request.TargetID = target
+			}
+		}
+		kept, had := record(), p.sheet().Resources
+		f.confirm(request, 12)
+		used++
+		now := record()
+		for key := range kept {
+			if _, ok := now[key]; !ok && !strings.Contains(key, "spent") {
+				p.t.Errorf("%s loses %s", a.Label, key)
+			}
+		}
+		sheet := p.sheet()
+		for _, h := range had {
+			if slices.ContainsFunc(before.Resources, func(r srd521.Resource) bool { return r.ID == h.ID }) || slices.ContainsFunc(preview.Costs, func(c game.ActionCost) bool { return c.ResourceID == h.ID }) {
+				continue
+			}
+			if got := left(sheet, h.ID); got != [2]int{h.Current, h.Maximum} {
+				p.t.Errorf("%s: %s %v after %d of %d, costs %+v", a.Label, h.ID, got, h.Current, h.Maximum, preview.Costs)
+			}
+		}
+	}
+	p.t.Logf("used %d of %d class actions", used, len(p.sheet().ClassActions))
 }

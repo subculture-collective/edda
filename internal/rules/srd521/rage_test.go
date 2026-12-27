@@ -186,3 +186,28 @@ func TestIndomitableMightReplacesALowStrengthTotal(t *testing.T) {
 		}
 	}
 }
+
+// #463: from level 6 a Berserker's Rage keeps Charmed and Frightened away, and no other
+// condition. A Barbarian of a lower level, or without that subclass, keeps none away.
+func TestMindlessRageKeepsTwoConditionsAway(t *testing.T) {
+	raging := func(level int) *RageState {
+		f := barbarianAdvancer(t, level)
+		state, _, err := EnterRage(&f.build, f.sheet(), "action", 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return state
+	}
+	rage := raging(6)
+	for condition, want := range map[string]bool{ConditionCharmed: true, ConditionFrightened: true, ConditionBlinded: false, ConditionPoisoned: false, ConditionStunned: false} {
+		if rage.Immune(condition) != want {
+			t.Errorf("%s: immune %t", condition, !want)
+		}
+	}
+	if !slices.Equal(MindlessRageConditions, []string{ConditionCharmed, ConditionFrightened}) {
+		t.Errorf("the Rage ends %v", MindlessRageConditions)
+	}
+	if raging(5).Immune(ConditionCharmed) || raging(2).Immune(ConditionFrightened) || (*RageState)(nil).Immune(ConditionCharmed) {
+		t.Error("someone else has Mindless Rage")
+	}
+}
