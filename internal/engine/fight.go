@@ -45,3 +45,16 @@ func (e *Engine) PreviewFight(ctx context.Context, campaignID uuid.UUID, intent 
 	}
 	return p.Preview, nil
 }
+
+// WaitingChoice reads the choice that the acting character's last roll left
+// open, or nil.
+func (e *Engine) WaitingChoice(ctx context.Context, campaignID uuid.UUID) (*game.WaitingChoice, error) {
+	if e.baseDB == nil {
+		return nil, ErrActionRefresh
+	}
+	c, pc, err := e.actingSnapshot(ctx, campaignID)
+	if err != nil {
+		return nil, err
+	}
+	return game.ReadWaitingChoice(ctx, e.baseDB, c, pc)
+}

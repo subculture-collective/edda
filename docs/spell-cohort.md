@@ -395,8 +395,8 @@ It follows SRD 5.2.1 PDF p. 18:
   held. A newer grant replaces a waiting one, and a completed Long Rest ends
   both. An automatic grant with no decision point, Heroism's at each turn
   start, keeps the higher pool instead (`RefreshTempHP`): asking each turn
-  would invent an activation the source does not have. The web action panel offers the choice while one waits; the TUI has no
-  command.
+  would invent an activation the source does not have. The web action panel offers the choice while one waits; the terminal
+  lists it and takes it with `/answer NUMBER`.
 - Receiving Temporary Hit Points is not healing: HP, the 0 HP state and
   healing triggers are untouched, and nothing caps the pool at the Hit Point
   maximum. Healing never refills it.
@@ -820,7 +820,7 @@ slot is spent through the shared cohort cast (Pact Magic and slot-less rules as
 for every spell); the receipt is a cohort cast receipt, and the hit's receipt
 carries `shield` (Armor Class before and after, outcome before and after). The
 web action menu and the reaction panel offer Shield with the lowest slot level
-left; the TUI has no encounter Reaction command.
+left; the terminal takes `/fight shield SLOT`.
 
 A foe's Opportunity Attack hit opens the same window, on the player's own turn (see
 [opportunity attacks](opportunity-attacks.md#answering-the-hit)).

@@ -175,8 +175,8 @@ spell slot, and Divine Aid uses none (#1278). After the decision the
 Acolyte's turn goes on with its movement and attack.
 
 In the web client the reaction window offers **Preview Counterspell** and
-**Preview decline**. The TUI has no reaction-window commands; decide there in
-the web client.
+**Preview decline**. In the terminal, use `/fight counterspell SLOT` or
+`/fight decline`.
 
 ## The Cultist Fanatic's Hold Person
 

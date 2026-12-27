@@ -111,6 +111,7 @@ func TestTUIFight(t *testing.T) {
 		"/fight shield scroll:" + weapon:                       {Kind: combat.EncounterShield, ItemID: uuid.MustParse(weapon)},
 		"/fight rebuke scroll:" + weapon:                       {Kind: combat.EncounterHellishRebuke, ItemID: uuid.MustParse(weapon)},
 		"/fight countercharm":                                  {Kind: srd521.CountercharmAction},
+		"/fight improve-fate":                                  {Kind: combat.EncounterFate, EntryID: "penalty"},
 		"/fight cutting-words damage":                          {Kind: combat.EncounterCuttingWords, EntryID: "damage"},
 		"/fight animate-dead attack":                           {Kind: combat.EncounterCommandUndead, EntryID: "attack"},
 		"/fight create-undead dodge":                           {Kind: combat.EncounterCommandUndead, EntryID: "create-undead:dodge"},

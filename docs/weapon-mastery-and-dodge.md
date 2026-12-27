@@ -163,8 +163,6 @@ throw happens inside an encounter yet, so that half has nothing to apply to.
   Opportunity Attack.
 - Disengage: the player's own movement never provokes an Opportunity Attack in
   this fixture, so Disengage would change nothing.
-- The TUI has no ordinary-encounter actions; weapon attacks, Dash and Dodge are
-  web-only, like the rest of this fixture.
 
 ### Explicit ammunition storage and battlefield search (SRD 5.2.1 pp. 94, 96, 99)
 

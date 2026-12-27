@@ -42,7 +42,9 @@ const (
 
 // recordViews are the tabs that show the campaign's records.
 type recordViews struct {
-	pack      *packRequest
+	pack *packRequest
+	// waiting is the open choice the player was last told about, or "".
+	waiting   string
 	poll      *recordPoll
 	gm        gmControls
 	character *character.Model
@@ -134,6 +136,9 @@ func (a *App) showRecords(msg recordsLoadedMsg) {
 		a.logger().Error("load character sheet", "campaign_id", dbutil.FromPgtype(a.campaign.ID), "error", logging.Redact(c.SheetError.Error()))
 	}
 	a.records.show(msg.records)
+	if c := msg.records.Character; c != nil {
+		a.showWaiting(c.Waiting)
+	}
 }
 
 // opensRecordsTab reports whether the open tab changed from previous to one

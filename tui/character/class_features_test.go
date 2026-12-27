@@ -123,7 +123,7 @@ func TestViewShowsWhereTheRogueFeaturesArePlayed(t *testing.T) {
 		"Evasion (supported on /saving-throw)",
 		"Slippery Mind (Wisdom and Charisma saving throw proficiency) (supported)",
 		"Stroke of Luck 1/1",
-		"Stroke of Luck (a failed declared saving throw's d20 counts as 20) (supported on a declared",
+		"Stroke of Luck (a failed declared saving throw's d20 counts as 20) (use /answer after a",
 	)
 }
 

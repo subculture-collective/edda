@@ -40,8 +40,8 @@ A turn passing ends nothing. Another source's Invisible stays.
 
 - **Web.** The action menu lists "Hide (action)". The preview shows the Stealth
   modifier, the cost and the end conditions, or why it is unavailable.
-- **TUI.** The preview, confirmation and receipt are the shared engine's. The
-  TUI has no encounter commands.
+- **TUI.** `/fight hide`. The preview, confirmation and receipt are the shared
+  engine's.
 
 ## Verification
 

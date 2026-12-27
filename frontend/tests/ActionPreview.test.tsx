@@ -1107,9 +1107,9 @@ it('offers what named magic weapons do', async () => {
   expect(values.filter(value => value.endsWith('+speed'))).toEqual(['martial-attack:speed+speed']);
 });
 
-// The Epic Boons' actions and weapon options appear only with the feat.
-it('offers the Epic Boon actions and weapon options only to a sheet that has them', async () => {
-  const boons = ['boon-of-combat-prowess', 'boon-of-dimensional-travel', 'boon-of-the-night-spirit'].map(id => ({ id: `feat-${id}`, label: id, source_id: 's', playable: true }));
+// The Epic Boons' weapon options appear only with the feat.
+it('offers the Epic Boon weapon options only to a sheet that has them', async () => {
+  const boons = [{ id: 'feat-boon-of-combat-prowess', label: 'Boon of Combat Prowess', source_id: 's', playable: true }];
   const offense = { id: 'boon-of-irresistible-offense-ability-strength', label: 'Overwhelming Strike', source_id: 's', playable: true };
   const withBoons = { ...sheet, scope: 'fighter-19-feat-selection-isolated-fixture', capabilities: [...boons, offense] } as unknown as CharacterSheetProjection;
   const item = { id: 'sword', campaign_id: 'c', name: 'Longsword', description: '', rarity: 'common', item_type: 'weapon', properties: { srd521_id: 'longsword' }, equipped: true, quantity: 1 };
@@ -1121,9 +1121,9 @@ it('offers the Epic Boon actions and weapon options only to a sheet that has the
     cleanup();
     return values;
   };
-  expect(await optionValues(withBoons)).toEqual(expect.arrayContaining(['martial-attack:sword+peerless', 'martial-attack:sword+overwhelming', 'combat-night-spirit', 'combat-blink-steps']));
+  expect(await optionValues(withBoons)).toEqual(expect.arrayContaining(['martial-attack:sword+peerless', 'martial-attack:sword+overwhelming']));
   const plain = await optionValues(sheet);
-  expect(plain.some(value => value.includes('peerless') || value.includes('overwhelming') || value.includes('night-spirit') || value.includes('blink-steps'))).toBe(false);
+  expect(plain.some(value => value.includes('peerless') || value.includes('overwhelming'))).toBe(false);
 });
 
 // Any equipped SRD weapon is offered, with the choices the sheet's features add.

@@ -282,7 +282,8 @@ var classSupport = map[string]string{
 	srd521.FeatureQuiveringPalm:          byUnarmed + "palm; use /feature to end or detonate it",
 	srd521.FeatureFleetStep:              "supported in web client encounters; the TUI has none",
 	srd521.FeatureDisciplinedSurvivor:    webSavedRoll,
-	srd521.FeatureStrokeOfLuck:           webSavedRoll,
+	srd521.FeatureStrokeOfLuck:           "use /answer after a missed attack or a failed Hide or escape check; for a declared save use the web client",
+	srd521.FeaturePeerlessSkill:          "use /answer after a failed Hide or escape check",
 }
 
 // rulesLines shows the server-derived values; it computes none of them.
@@ -527,7 +528,7 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 			case capability.Playable && capability.ID == srd521.TraitRelentlessEndurance:
 				support = "applies by itself wherever you take damage"
 			case capability.ID == "tactical-mind":
-				support = "saved failed-check window only"
+				support = "use /answer after a failed Hide or escape check"
 			case capability.Playable:
 				support = "supported"
 			}
