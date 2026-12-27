@@ -65,7 +65,11 @@ func leaveMist(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.P
 		action = "a Bonus Action"
 		err = endPotionSpell(ctx, tx, campaignID, pc.ID, srd521.GaseousFormSpell)
 	} else {
-		err = endSpellsOn(ctx, tx, campaignID, pc.ID, actionID, []string{srd521.GaseousFormSpell})
+		if err = endSpellsOn(ctx, tx, campaignID, pc.ID, actionID, []string{srd521.GaseousFormSpell}); err != nil {
+			return nil, err
+		}
+		// A glyph's Gaseous Form is kept like a potion's.
+		err = endPotionSpell(ctx, tx, campaignID, pc.ID, srd521.GaseousFormSpell)
 	}
 	if err != nil {
 		return nil, err

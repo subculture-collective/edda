@@ -45,7 +45,7 @@ func TestHeldSpellKeys(t *testing.T) {
 		AlterSelfSpell + ":appearance:2":      {"", false},
 	} {
 		h, ok := HeldSpellNamed(key)
-		if ok != want.valid {
+		if ok = ok && h.Valid(); ok != want.valid {
 			t.Errorf("%s: valid %v", key, ok)
 			continue
 		}
@@ -53,7 +53,7 @@ func TestHeldSpellKeys(t *testing.T) {
 			t.Errorf("%s: %q, %q", key, h.Name(), h.Key())
 		}
 	}
-	if c := (HeldSpell{ID: ProtectionFromEnergySpell, Choice: "fire", Slot: 4}).Casting(); !c.Self || !c.Contingent || c.Level != 4 || !slices.Equal(c.Choices, []string{"fire"}) {
+	if c := (HeldSpell{ID: ProtectionFromEnergySpell, Choice: "fire", Slot: 4}).Casting(ContingencySpell); !c.Self || !c.Contingent || c.Level != 4 || !slices.Equal(c.Choices, []string{"fire"}) {
 		t.Errorf("casting %+v", c)
 	}
 	if entry := (HeldSpell{ID: FlySpell, Slot: 3}).Entry(); entry != FlySpell {

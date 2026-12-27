@@ -45,7 +45,7 @@ func awayReason(encounter *combat.Encounter, id uuid.UUID) string {
 		return winkedReason
 	}
 	for _, a := range encounter.Afflictions {
-		if a.TargetID == id && a.Spell == srd521.MazeSpell {
+		if a.TargetID == id && (a.Spell == srd521.MazeSpell || a.Source == srd521.SourceID(srd521.MazeSpell)) {
 			return mazedReason
 		}
 	}

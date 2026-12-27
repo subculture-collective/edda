@@ -216,7 +216,8 @@ func (e *Encounter) EndTimed() []srd521.ConditionInstance {
 func (e *Encounter) EndSource(source string) []uuid.UUID {
 	var holders []uuid.UUID
 	for i := range e.Actors {
-		after, gone := e.Actors[i].Without(func(c srd521.ConditionInstance) bool { return c.Source == source })
+		// The same spell stored in a glyph lasts on by itself.
+		after, gone := e.Actors[i].Without(func(c srd521.ConditionInstance) bool { return c.Source == source && !srd521.IsWardInstance(c.ID) })
 		if len(gone) > 0 {
 			e.Actors[i].Conditions = after
 			holders = append(holders, e.Actors[i].ID)

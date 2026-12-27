@@ -408,7 +408,7 @@ func (c *ItemCasting) costLine() string {
 	case c.Wish:
 		return "; a Wish duplicates it, no component of its own"
 	case c.Contingent:
-		return fmt.Sprintf("; your Contingency held it, cast with a level %d slot", c.Level)
+		return fmt.Sprintf("; your %s held it, cast with a level %d slot", c.Label, c.Level)
 	case IsItemPower(c.Spell):
 		return "; a power of the " + c.Label
 	case !c.Scroll && !c.Later:

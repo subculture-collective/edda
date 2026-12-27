@@ -56,6 +56,9 @@ type HeldOne struct {
 	// ward that holds it.
 	Character bool   `json:"character,omitempty"`
 	Part      string `json:"part,omitempty"`
+	// Deep says that its saves against a spell in a glyph have failed: it is stone, for
+	// example.
+	Deep bool `json:"deep,omitempty"`
 	// Until is the campaign second that ends the hold, or 0 when the spell's own end
 	// does. For a spell whose save the creature repeats it is the second at which one
 	// succeeds, which nobody may be told before.

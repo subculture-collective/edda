@@ -504,8 +504,9 @@ Glyph of Warding, Symbol, Guards and Wards, Antipathy/Sympathy and Private Sanct
 place.
 
 1. Choose the spell and its effect. Say where it is, what sets it off and who doesn't. A
-   spell glyph also asks which of your prepared spells it holds, and spends a slot for that
-   spell too.
+   spell glyph also asks which of your prepared spells it holds, and spends a slot and any
+   costly component for that spell too. It can hold any spell that is for one creature or
+   for an area, and it lasts its full time without your Concentration.
 2. **Ask the storyteller** whether it can be done there, then cast it.
 3. Go on with the story. When a creature does what sets the ward off, the storyteller sets
    it off with `spring_ward`. Edda rolls the saves, deals the damage and keeps the

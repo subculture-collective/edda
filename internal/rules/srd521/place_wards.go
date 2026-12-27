@@ -240,10 +240,64 @@ type WardStrike struct {
 	// One says it affects only the creature that set it off, or that is in the
 	// place it guards.
 	One bool
+
+	// The rest is what only the spells in a spell glyph do (stored_spells.go).
+
+	// Attack is a spell attack against the creature instead of a save, and Rays how many
+	// when it isn't one. Grazes deals half the damage on a miss. Burst follows on every
+	// creature that the glyph takes in, while the attack is only against the first.
+	Attack bool
+	Rays   int
+	Grazes bool
+	Burst  *WardStrike
+	// Later is the damage that a hit or a failed save deals at the end of the creature's
+	// next turn, and Each what every later failed save deals.
+	Later, Each []DamageDice
+	// State is what a failed save leaves the creature in when no condition says it all,
+	// such as "slowed", and Saved what a success still does.
+	State, Saved string
+	// Again is the save at the end of its turns against a hold that comes without one.
+	Again string
+	// Tries is how many saves at the end of its turns decide the hold: as many successes
+	// end it, and as many failures make it Then.
+	Tries int
+	Then  *WardStrike
+	// DamageSave has a creature save again whenever it takes damage. Wary gives it
+	// Advantage on the first save in a fight.
+	DamageSave, Wary bool
+	// Prone has it fall Prone.
+	Prone bool
+	// Spares names the creature type that can't be affected, and Sleepers spares those that
+	// don't sleep.
+	Spares   string
+	Sleepers bool
+	// Most is the most Hit Points with which it works, and Beyond what it does to a
+	// creature that has more. Kills has it die.
+	Most   int
+	Beyond *WardStrike
+	Kills  bool
+	// Heals is how many Hit Points it gives back, with Flat, and Cures the conditions it
+	// ends.
+	Heals DamageDice
+	Cures []string
+	// Gift marks a beneficial spell. The glyph's own caster has its real effect. Willing
+	// says only a willing creature takes it.
+	Gift, Willing bool
+	// Charms has the creature Charmed as well, so one that is immune to that is spared.
+	Charms bool
+	// Order is what a creature that it holds does on its turns in a fight.
+	Order string
+	// Becomes is the Beast whose shape Polymorph gives, and Dispels the slot of a Dispel
+	// Magic.
+	Becomes string
+	Dispels int
 }
 
 // Holds reports a strike that can leave a creature in the ward's grip.
-func (s WardStrike) Holds() bool { return s.Condition != "" }
+func (s WardStrike) Holds() bool { return s.Condition != "" || s.State != "" }
+
+// Grip is what a creature in the ward's grip is.
+func (s WardStrike) Grip() string { return cmp.Or(s.State, titleWord(s.Condition)) }
 
 // EndTurnSave is the saving throw that a creature held in a fight makes at the end
 // of each of its turns, or "".
@@ -251,31 +305,10 @@ func (s WardStrike) EndTurnSave() string {
 	switch {
 	case s.Escape:
 		return "strength"
-	case s.Repeat:
+	case s.Repeat, s.Tries > 0:
 		return s.Ability
 	}
-	return ""
-}
-
-// storedGrips are the spells with a lasting hold that a glyph can store.
-var storedGrips = map[string]WardStrike{
-	CharmPersonSpell:       {Ability: "wisdom", Condition: ConditionCharmed, Seconds: storyHour, DamageEnds: true, Only: "humanoid", One: true, Does: "It is Friendly to the caster."},
-	CharmMonsterSpell:      {Ability: "wisdom", Condition: ConditionCharmed, Seconds: storyHour, DamageEnds: true, One: true, Does: "It is Friendly to the caster."},
-	HoldPersonSpell:        {Ability: "wisdom", Condition: ConditionParalyzed, Seconds: 60, Repeat: true, Only: "humanoid", One: true},
-	HoldMonsterSpell:       {Ability: "wisdom", Condition: ConditionParalyzed, Seconds: 60, Repeat: true, One: true},
-	HideousLaughterSpell:   {Ability: "wisdom", Condition: ConditionIncapacitated, Seconds: 60, Repeat: true, One: true, Does: "It falls Prone and laughs."},
-	BlindnessDeafnessSpell: {Ability: "constitution", Condition: ConditionBlinded, Seconds: 60, Repeat: true, One: true},
-	EntangleSpell:          {Ability: "strength", Condition: ConditionRestrained, Seconds: 60, Escape: true, Does: "It breaks free with a Strength (Athletics) check."},
-	WebSpell:               {Ability: "dexterity", Condition: ConditionRestrained, Seconds: storyHour, Escape: true, Does: "It breaks free with a Strength (Athletics) check."},
-	FearSpell:              {Ability: "wisdom", Condition: ConditionFrightened, Seconds: 60, Away: true, Does: "It drops what it holds and runs away."},
-	HypnoticPatternSpell:   {Ability: "wisdom", Condition: ConditionIncapacitated, Seconds: 60, DamageEnds: true, Does: "It is Charmed too, and doesn't move. Somebody can shake it awake."},
-	StinkingCloudSpell:     {Ability: "constitution", Condition: ConditionPoisoned, Seconds: 6, Does: "It can't take an action or a Bonus Action that turn."},
-}
-
-// storedBlasts are the damaging spells that a glyph can store.
-var storedBlasts = []string{
-	BurningHandsSpell, ThunderwaveSpell, ShatterSpell, FireballSpell, LightningBoltSpell, BlightSpell, IceStormSpell, VitriolicSphereSpell, BlackTentaclesSpell,
-	ConeOfColdSpell, FlameStrikeSpell, InsectPlagueSpell, DisintegrateSpell, FreezingSphereSpell, FingerOfDeathSpell, SunburstSpell,
+	return s.Again
 }
 
 // storedScenes are the spells a glyph can store whose area the storyteller plays,
@@ -303,12 +336,6 @@ var standingScenes = map[string]string{
 // storyteller, or "" for a spell without one.
 func StandingScene(id string) string { return cmp.Or(storedScenes[id], standingScenes[id]) }
 
-// GlyphStores reports a spell that a glyph can store.
-func GlyphStores(id string) bool {
-	_, grips := storedGrips[id]
-	return grips || slices.Contains(storedBlasts, id) || storedScenes[id] != ""
-}
-
 // Sets reports what a ward can do when something sets it off: which of its effects
 // Guards and Wards names, whether a creature swims away from a whirlpool, or "" for
 // the others.
@@ -326,17 +353,17 @@ func (s StorySpell) Sets(choice string) []string {
 }
 
 // Strike is what the ward does when a creature sets it off. stored is the spell in
-// a spell glyph with the slot it was cast at, and part one of those that Sets names.
-func (s StorySpell) Strike(choice string, slot int, stored string, storedSlot int, part string) (WardStrike, bool) {
+// a spell glyph or a Contingency, and part one of those that Sets names.
+func (s StorySpell) Strike(choice string, slot int, stored HeldSpell, part string) (WardStrike, bool) {
 	switch s.ID {
 	case GlyphSpell:
 		if choice == StoredGlyph {
-			return storedStrike(stored, storedSlot)
+			return storedStrike(stored)
 		}
 		return WardStrike{Name: s.Label, Source: s.ID, Ability: "dexterity", Damage: []DamageDice{{choice, 5 + max(0, slot-3), 8}}, Half: true}, slices.ContainsFunc(glyphDamage, func(d struct{ id, label string }) bool { return d.id == choice })
 	case ContingencySpell:
-		spell, ok := CohortSpellByID(stored)
-		return WardStrike{Name: spell.Label, Source: s.ID, One: true}, ok && ContingencyHolds(stored)
+		spell, ok := CohortSpellByID(stored.ID)
+		return WardStrike{Name: spell.Label, Source: s.ID, One: true}, ok && ContingencyHolds(stored.ID)
 	case ForbiddanceSpell:
 		return groundStrike(choice), true
 	case SymbolSpell:
@@ -379,59 +406,14 @@ func (s StorySpell) Strike(choice string, slot int, stored string, storedSlot in
 	return directedStrike(s.ID, choice, part)
 }
 
-func storedStrike(id string, slot int) (WardStrike, bool) {
-	spell, ok := CohortSpellByID(id)
-	if !ok || !GlyphStores(id) || slot < spell.Level {
-		return WardStrike{}, false
-	}
-	if strike, ok := storedGrips[id]; ok {
-		strike.Name, strike.Source = spell.Label, id
-		return strike, true
-	}
-	if scene := storedScenes[id]; scene != "" {
-		return WardStrike{Name: spell.Label, Source: id, Does: scene}, true
-	}
-	area, _ := AreaSpellByID(id)
-	strike := WardStrike{Name: spell.Label, Source: id, Ability: area.Ability, Damage: slices.Clone(area.Damage), Flat: area.Flat, Half: area.HalfOnSave, One: area.Shape == "creature"}
-	for i := range strike.Damage {
-		if (i == 0 || area.SlotAll) && !area.Fixed {
-			strike.Damage[i].Count += (slot - spell.Level) * max(1, area.SlotDice)
-		}
-	}
-	switch id {
-	case BlackTentaclesSpell:
-		strike.Condition, strike.Seconds, strike.Escape, strike.Does = ConditionRestrained, 60, true, "It breaks free with a Strength (Athletics) check."
-	case DisintegrateSpell:
-		strike.Slain = "It turns to dust, with everything nonmagical that it wears and carries."
-	case FingerOfDeathSpell:
-		strike.Slain = "It rises as a Zombie that follows the caster."
-	case SunburstSpell:
-		strike.Condition, strike.Seconds, strike.Repeat = ConditionBlinded, 60, true
-	case ThunderwaveSpell:
-		strike.Does = "It is pushed 10 feet away."
-	case VitriolicSphereSpell:
-		strike.Does = "The acid burns on: it takes 5d4 Acid damage more at the end of its next turn."
-	}
-	return strike, true
-}
-
 // WardWorksOn is how long a ward goes on working after something set it off, or 0
-// for one that is over then: a Symbol glows, and a stored spell that needs
-// Concentration lasts for its full duration.
+// for one that is over then: a Symbol glows, and the area of a stored spell can stay.
 func (s StorySpell) WardWorksOn(stored string) int {
 	switch s.ID {
 	case SymbolSpell:
 		return SymbolGlows
 	case GlyphSpell:
-		strike, ok := storedStrike(stored, 9)
-		if !ok || strike.One {
-			return 0
-		}
-		if stored == DaylightSpell {
-			return storyHour
-		}
-		spell, _ := CohortSpellByID(stored)
-		return spell.Concentration
+		return storedWorksOn(stored)
 	}
 	return 0
 }
@@ -455,12 +437,16 @@ func WardInstanceID(cast uuid.UUID, part string) string {
 	return strings.TrimSuffix(wardCreator+cast.String()+":"+part, ":")
 }
 
+// WardCastID is what a fight calls the hold with that ID: the cast, and the part of the
+// ward if it has several.
+func WardCastID(instance string) string { return strings.TrimPrefix(instance, wardCreator) }
+
 // WardWakes reports a condition of a ward that damage to its holder ends.
 func WardWakes(i ConditionInstance) bool {
 	if !IsWardInstance(i.ID) {
 		return false
 	}
-	return i.Condition == ConditionUnconscious || slices.ContainsFunc([]string{HypnoticPatternSpell, CharmPersonSpell, CharmMonsterSpell, SuggestionSpell}, func(id string) bool { return i.Source == SourceID(id) })
+	return i.Condition == ConditionUnconscious || slices.ContainsFunc([]string{HypnoticPatternSpell, CharmPersonSpell, CharmMonsterSpell, SuggestionSpell, AnimalFriendshipSpell, SleepSpell, ModifyMemorySpell}, func(id string) bool { return i.Source == SourceID(id) })
 }
 
 // IsWardInstance reports the ID of a condition that a ward gave.
