@@ -319,6 +319,19 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			return attacks, effects, emanation.endTurn(ctx, encounter)
 		}
 	}
+	// One that the player hides from looks for them.
+	if resume == nil {
+		searched, err := emanation.seeksHidden(ctx, encounter)
+		if err != nil {
+			return nil, nil, err
+		}
+		if encounter.Status != "active" {
+			return receipts, effects, nil
+		}
+		if searched {
+			return receipts, effects, emanation.endTurn(ctx, encounter)
+		}
+	}
 	// One that a wall keeps from the player strikes the wall, or waits.
 	if resume == nil {
 		attacks, walled, err := emanation.walledTurn(ctx, encounter)

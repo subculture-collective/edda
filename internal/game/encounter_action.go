@@ -2126,6 +2126,11 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		} else if sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err == nil && srd521.HasFeature(sheet, srd521.FeatureDeflectAttacks) && encounter.Reaction.Available {
 			p.Options = append(p.Options, "A hit that deals Bludgeoning, Piercing or Slashing damage (any type from Monk level 13) pauses for your Deflect Attacks decision.")
 		}
+		if note, searches := seekerPreview(turn, pc.Name); searches {
+			p.Options = []string{note}
+		} else if note != "" {
+			p.Options = append([]string{note}, p.Options...)
+		}
 		for _, name := range turn.NPCStood() {
 			p.Options = append(p.Options, name+" stands up from Prone as its turn starts, if it can.")
 		}
@@ -2223,6 +2228,26 @@ func forecastEmanation(ctx context.Context, database statedb.DBTX, result *Store
 		return forecast.creatureTurn(ctx, turn, withdrawal)
 	}
 	return nil
+}
+
+// seekerPreview says what the foe whose turn comes next does about a hidden player,
+// or "" when nobody hides from it. searches says its action goes on looking.
+func seekerPreview(turn *combat.Encounter, player string) (note string, searches bool) {
+	foe := turn.Active()
+	found, seeks := turn.SeeksPlayer()
+	if found {
+		return fmt.Sprintf("%s sees %s: nothing hides you from it any more, and Hide ends.", foe.Name, player), false
+	}
+	if !seeks {
+		return "", false
+	}
+	if _, ok := FoeCheck(turn, foe.ID, "perception", "wis"); !ok {
+		return "", false
+	}
+	if ally := turn.EngagedAlly(foe.ID); ally != nil && !turn.Disarmed(foe.ID) {
+		return fmt.Sprintf("%s doesn't know where %s is and attacks %s.", foe.Name, player, ally.Name), true
+	}
+	return fmt.Sprintf("%s doesn't know where %s is. It takes the Search action: a Wisdom (Perception) check against your Stealth total, DC %d. If it finds you, Hide ends and it comes closer.", foe.Name, player, turn.PlayerHidden().DiscoveryDC), true
 }
 
 // longestRange is the farthest normal range among a stat block's attacks.

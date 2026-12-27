@@ -1,6 +1,8 @@
 package combat
 
 import (
+	"slices"
+
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 )
 
@@ -73,6 +75,36 @@ func (e *Encounter) EndHide(reason string) bool {
 	p.Conditions, _ = p.Conditions.Without(func(i srd521.ConditionInstance) bool { return i.Source == srd521.HideSource })
 	p.Hidden = nil
 	return true
+}
+
+// PlayerHidden is the player's Hide, or nil.
+func (e *Encounter) PlayerHidden() *HideState { return e.player().Hidden }
+
+// SeeksPlayer says what the foe whose turn it is knows of a hidden player. found
+// means nothing hides the player from it any more: they stand in the open where it
+// sees them, or it senses them without sight. seeks means it has to look for them
+// first, which takes the Search action. Neither is true while nobody hides, and
+// for a creature that can't or won't go after the player.
+func (e *Encounter) SeeksPlayer() (found, seeks bool) {
+	p, foe := e.player(), e.Active()
+	space := e.SpaceOf(foe.ID)
+	if p.Hidden == nil || foe.Player || foe.Ally || space == nil || foe.IsIncapacitated() {
+		return false, false
+	}
+	cover := space.sighted().Cover
+	bare := *p
+	bare.Hidden = nil
+	bare.Conditions, _ = p.Conditions.Without(func(i srd521.ConditionInstance) bool { return i.Source == srd521.HideSource })
+	inSight, _ := e.Sees(foe.ID.String(), p.ID.String())
+	switch behind, _ := e.HiddenBehind(); {
+	case !inSight, behind != "" && slices.Contains(e.between.Foes, foe.ID):
+	case e.blindsees(foe.ID, p.ID):
+		found = true
+	case cover == "none" || cover == "half":
+		found = srd521.CanSee(e.seenBy(*foe, bare), e.seenBy(bare, *foe))
+	}
+	seeks = !found && e.Budget.Action && !e.Budget.Turned && e.Budget.Commanded == "" && !foe.CantTakeActions() && !e.NPCCharmed()
+	return found, seeks
 }
 
 // HoldHide lets a Stealth Attack's roll leave Hide in place until the end of

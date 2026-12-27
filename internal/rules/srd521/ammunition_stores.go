@@ -21,7 +21,6 @@ type AmmoRecoveryLine struct {
 	Recovered int    `json:"recovered"`
 }
 type AmmoRecoveryReceipt struct {
-	Recharges    []ItemRecharge     `json:"recharges,omitempty"`
 	RulesVersion string             `json:"rules_version"`
 	Kind         string             `json:"kind"`
 	EncounterID  string             `json:"encounter_id"`

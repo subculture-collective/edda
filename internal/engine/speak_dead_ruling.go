@@ -4,11 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
+
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"slices"
 )
 
 func (e *Engine) SetSpeakDeadRuling(ctx context.Context, campaignID, owner, actor uuid.UUID, r srd521.DeadRuling) error {

@@ -118,7 +118,6 @@ type SpeciesActionReceipt struct {
 	TimeAfter    int              `json:"time_after"`
 	ExpiresAt    int              `json:"expires_at,omitempty"`
 	UsesAfter    *int             `json:"uses_after,omitempty"`
-	Recharges    []ItemRecharge   `json:"recharges,omitempty"`
 	SourceIDs    []string         `json:"source_ids"`
 	Reason       string           `json:"reason"`
 }

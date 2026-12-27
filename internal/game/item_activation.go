@@ -431,7 +431,7 @@ func prepareItemUse(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, pla
 			return reason
 		}
 		plan.Encounter = true
-		p.Options = []string{fmt.Sprintf("Blow the Signal Whistle: a high-pitched sound audible out to %d feet. The whistle is not used up.", srd521.SignalWhistleFeet)}
+		p.Options = []string{fmt.Sprintf("Blow the Signal Whistle: a high-pitched sound audible out to %d feet, which ends Hide. The whistle is not used up.", srd521.SignalWhistleFeet)}
 		p.SourceIDs = []string{"srd-5.2.1:content/items/signal-whistle", "srd-5.2.1:content/rules-glossary/utilize"}
 		cost(srd521.ActionUtilize)
 	case srd521.WandOfMagicDetectionID:

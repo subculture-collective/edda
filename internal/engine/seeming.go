@@ -3,12 +3,13 @@ package engine
 import (
 	"context"
 	"encoding/json"
+	"slices"
+
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"slices"
 )
 
 type seemingDice struct {

@@ -3,13 +3,14 @@ package engine
 import (
 	"context"
 	"fmt"
+
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
-func confirmAmmoAction(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, a *game.StoredAction, dice srd521.Dice) (any, string, error) {
+func confirmAmmoAction(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, a *game.StoredAction) (any, string, error) {
 	if p := a.AmmoStore; p != nil {
 		var tag interface{ RowsAffected() int64 }
 		var err error
@@ -46,11 +47,6 @@ func confirmAmmoAction(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID
 	if err := saveSpellClock(ctx, tx, campaign, p.Receipt.TimeAfter); err != nil {
 		return nil, "", err
 	}
-	recharges, err := rechargeAtDawn(ctx, tx, campaign, p.Receipt.TimeBefore, p.Receipt.TimeAfter, dice)
-	if err != nil {
-		return nil, "", err
-	}
-	p.Receipt.Recharges = recharges
 	return &p.Receipt, "You spend one minute searching the battlefield for your spent ammunition.", nil
 }
 func (e *Engine) PreviewAmmoAction(ctx context.Context, campaign uuid.UUID, entry string, recover bool) (*game.ActionPreview, error) {

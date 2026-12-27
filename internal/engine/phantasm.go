@@ -109,7 +109,7 @@ func (r *emanationRun) studies(ctx context.Context, encounter *combat.Encounter,
 		return false, nil
 	}
 	name := foe.Name
-	rolled, err := foeStudies(ctx, r.tx, r.campaignID, encounter, check, dc, r.dice)
+	rolled, err := foeChecks(ctx, r.tx, r.campaignID, encounter, "intelligence", check, dc, r.dice)
 	if err != nil {
 		return false, err
 	}

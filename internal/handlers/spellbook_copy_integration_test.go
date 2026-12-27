@@ -73,8 +73,8 @@ func TestIntegrationCopyScrollIntoSpellbook(t *testing.T) {
 	f.rollsBack(request, faces, append([][2]string{{"player_characters", "UPDATE"}}, copyStages...)...)
 	request, result := f.races(request, faces...)
 	receipt := receiptAs[srd521.EconomyReceipt](t, result)
-	if c := receipt.Copy; c == nil || !c.Copied || c.Check.Total != 13 || c.Check.Skill != "arcana" || c.TimeAfter != now+6*3600 || len(c.Recharges) != 1 || c.Expired == "" ||
-		!strings.Contains(receipt.Reason, "copies Fireball from the scroll into the spellbook: Intelligence (Arcana) check 13 against DC 13") || !strings.Contains(result.Narrative, "Dawn: the wand regains 2 charges") || !strings.Contains(result.Narrative, "expired.") {
+	if c := receipt.Copy; c == nil || !c.Copied || c.Check.Total != 13 || c.Check.Skill != "arcana" || c.TimeAfter != now+6*3600 || c.Expired == "" ||
+		!strings.Contains(receipt.Reason, "copies Fireball from the scroll into the spellbook: Intelligence (Arcana) check 13 against DC 13") || !strings.Contains(result.Narrative, "Wand of Magic Detection regains 2 charges") || !strings.Contains(result.Narrative, "expired.") {
 		t.Fatalf("receipt: %+v %+v\n%s", receipt, receipt.Copy, result.Narrative)
 	}
 	f.replays(request, result)

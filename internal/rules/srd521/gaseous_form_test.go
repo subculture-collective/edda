@@ -45,7 +45,7 @@ func TestGaseousFormWards(t *testing.T) {
 func TestGrowBeard(t *testing.T) {
 	dawns := func(ids ...string) (events []WandRechargeEvent) {
 		for _, id := range ids {
-			events = append(events, WandRechargeEvent{ID: id, Kind: RechargeDawn, Authoritative: true, PlaneHasDawn: true})
+			events = append(events, WandRechargeEvent{ID: id, Kind: RechargeDawn})
 		}
 		return events
 	}

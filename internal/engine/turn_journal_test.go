@@ -3,12 +3,13 @@ package engine
 import (
 	"context"
 	"errors"
+	"testing"
+
 	"git.subcult.tv/subculture-collective/edda/internal/llm"
 	"git.subcult.tv/subculture-collective/edda/internal/tools"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	"testing"
 )
 
 type uncertainReceiptTx struct {

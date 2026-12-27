@@ -10316,7 +10316,7 @@
    "evidence": {
     "code": [
      "internal/rules/srd521/thief_items.go:UseWand",
-     "internal/rules/srd521/thief_items.go:RechargeWand",
+     "internal/rules/srd521/spell_items.go:Recharge",
      "internal/rules/srd521/use_magic_device.go:SpendCharges"
     ],
     "tests": [

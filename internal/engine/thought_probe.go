@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"encoding/json"
+
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
@@ -108,7 +109,7 @@ func thoughtArcana(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, e *combat
 	if err != nil {
 		return false, err
 	}
-	rolled, err := foeStudies(ctx, tx, campaign, e, check, dc, run.dice)
+	rolled, err := foeChecks(ctx, tx, campaign, e, "intelligence", check, dc, run.dice)
 	if err != nil {
 		return false, err
 	}
@@ -132,16 +133,16 @@ func thoughtArcana(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, e *combat
 	return true, nil
 }
 
-// foeStudies is the Intelligence check of the active foe's Study action. It
+// foeChecks is the ability check of the active foe's Study or Search action. It
 // spends the creature's action: no attack, spell or extra action goes with it.
-func foeStudies(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, e *combat.Encounter, brings game.CreatureCheck, dc int, dice srd521.Dice) (srd521.SaveRoll, error) {
+func foeChecks(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, e *combat.Encounter, ability string, brings game.CreatureCheck, dc int, dice srd521.Dice) (srd521.SaveRoll, error) {
 	foe := e.Active()
-	// A checked Hex or curse modifies the actual Intelligence check, not a save.
-	hex, err := hexedAbility(ctx, tx, campaign, e, foe.ID, "intelligence")
+	// A checked Hex or curse modifies the actual check, not a save.
+	hex, err := hexedAbility(ctx, tx, campaign, e, foe.ID, ability)
 	if err != nil {
 		return srd521.SaveRoll{}, err
 	}
-	check := srd521.AreaSave{DC: dc, Modifier: brings.Modifier, Advantage: brings.Advantage, Disadvantage: hex || e.Cursed(foe.ID) == "intelligence" || e.Seared(foe.ID) || foe.Has(srd521.ConditionPoisoned) || e.SunlightSensitive(foe.ID)}
+	check := srd521.AreaSave{DC: dc, Modifier: brings.Modifier, Advantage: brings.Advantage, Disadvantage: hex || e.Cursed(foe.ID) == ability || e.Seared(foe.ID) || foe.Has(srd521.ConditionPoisoned) || e.SunlightSensitive(foe.ID)}
 	rolled, err := check.Roll(dice)
 	if err != nil {
 		return rolled, err

@@ -131,10 +131,6 @@ func DecodeItemRecord(instance string, properties []byte, owned, equipped bool) 
 		}
 		r.Charges = &full
 	}
-	if r.ID == WandOfMagicDetectionID && r.Charges == nil {
-		full := WandMaxCharges
-		r.Charges = &full
-	}
 	return r, true
 }
 
@@ -277,10 +273,8 @@ type ItemReceipt struct {
 	// the spell slot a Pearl of Power did.
 	Healed       *PeriaptHealing `json:"healed,omitempty"`
 	SlotRegained int             `json:"slot_regained,omitempty"`
-	// Recharges are the wand charges dawn gave back while the hour passed.
-	Recharges []ItemRecharge `json:"recharges,omitempty"`
-	Reason    string         `json:"reason"`
-	SourceIDs []string       `json:"source_ids"`
+	Reason       string          `json:"reason"`
+	SourceIDs    []string        `json:"source_ids"`
 }
 
 // ItemRecharge is one item's recharge at one dawn.

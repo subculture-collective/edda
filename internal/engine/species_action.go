@@ -15,7 +15,7 @@ import (
 // confirmSpeciesAction does what the prepared species action says: starts
 // Stonecunning's Tremorsense, or makes, sets off or dismantles a clockwork
 // device. A new device takes its ID from the confirmed action.
-func confirmSpeciesAction(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, prepared *game.StoredAction, request PreparedAction, dice srd521.Dice) (*srd521.SpeciesActionReceipt, error) {
+func confirmSpeciesAction(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, prepared *game.StoredAction, request PreparedAction) (*srd521.SpeciesActionReceipt, error) {
 	plan := prepared.Species
 	if plan == nil || plan.Build == nil {
 		return nil, ErrActionRefresh
@@ -37,9 +37,6 @@ func confirmSpeciesAction(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc
 			return nil, ErrActionRefresh
 		}
 		if err := saveSpellClock(ctx, tx, campaign, r.TimeAfter); err != nil {
-			return nil, err
-		}
-		if r.Recharges, err = rechargeAtDawn(ctx, tx, campaign, r.TimeBefore, r.TimeAfter, dice); err != nil {
 			return nil, err
 		}
 		r.Device = &made

@@ -170,6 +170,8 @@ func crystalBall(also string) spellItem {
 
 var (
 	wandCharges = recharge{max: 7, die: 6, plus: 1}
+	// detectionCharges are the Wand of Magic Detection's: 3, and 1d3 each dawn.
+	detectionCharges = recharge{max: WandMaxCharges, die: 3}
 	// staffClasses are the full casters, who alone attune to most staffs.
 	staffClasses = []string{"bard", "cleric", "druid", "sorcerer", "warlock", "wizard"}
 	// spellItems are the items Edda plays, by catalogue family.
@@ -232,11 +234,13 @@ func IsItemPower(id string) bool { _, ok := itemPowers[id]; return ok }
 func IsSpellItem(id string) bool { _, ok := spellItems[id]; return ok }
 
 // rechargeOf is what the item holds and regains: a spell item, a Ring of
-// Evasion, or the Wand of Magic Missiles, whose charges nobody is attuned to
-// know.
+// Evasion, or one of the two wands that need no Attunement.
 func rechargeOf(id string) recharge {
-	if id == MissileWandID {
+	switch id {
+	case MissileWandID:
 		return wandCharges
+	case WandOfMagicDetectionID:
+		return detectionCharges
 	}
 	if worn := wornEffects[id].charges; worn.max > 0 {
 		return worn
@@ -255,7 +259,7 @@ func SpellItems() []string { return slices.Sorted(maps.Keys(spellItems)) }
 // ClockItems are the ids of the items that campaign time changes: those a dawn
 // recharges, the Belt of Dwarvenkind and the Ring of Regeneration.
 func ClockItems() []string {
-	ids := append(slices.DeleteFunc(SpellItems(), func(id string) bool { return !spellItems[id].dawns() && !spellItems[id].daily() }), MissileWandID, BeltOfDwarvenkindID, RingOfRegenerationID)
+	ids := append(slices.DeleteFunc(SpellItems(), func(id string) bool { return !spellItems[id].dawns() && !spellItems[id].daily() }), MissileWandID, WandOfMagicDetectionID, BeltOfDwarvenkindID, RingOfRegenerationID)
 	for _, id := range slices.Sorted(maps.Keys(wornEffects)) {
 		if wornEffects[id].charges.dawns() {
 			ids = append(ids, id)

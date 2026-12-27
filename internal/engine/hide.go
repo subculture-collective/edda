@@ -1,9 +1,12 @@
 package engine
 
 import (
+	"cmp"
+	"context"
 	"fmt"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 )
 
@@ -53,4 +56,60 @@ func (r *HideReceipt) narrative() string {
 		return fmt.Sprintf("Hide: Dexterity (Stealth) %d against DC %d succeeds. You have the Invisible condition; finding you takes a check of %d or more. It ends if you make a sound louder than a whisper, an enemy finds you, you make an attack roll or you cast a spell with a Verbal component.", r.Check.Total, srd521.HideDC, r.DiscoveryDC)
 	}
 	return fmt.Sprintf("Hide: Dexterity (Stealth) %d against DC %d fails. You are not hidden.", r.Check.Total, srd521.HideDC)
+}
+
+// soundsOff ends Hide for a player who has just made a sound louder than a whisper,
+// and says so.
+func soundsOff(encounter *combat.Encounter) string {
+	if encounter == nil || !encounter.EndHide(srd521.HideEndNoise) {
+		return ""
+	}
+	return " The sound gives you away: you are no longer hidden."
+}
+
+// seeksHidden has the foe whose turn it is deal with a hidden player. One that
+// nothing hides the player from any more finds them at once and then acts as usual.
+// Any other takes the Search action, a Wisdom (Perception) check against the
+// player's Stealth total, and comes closer when it finds them. It reports whether
+// the foe's action went on the search.
+func (r *emanationRun) seeksHidden(ctx context.Context, encounter *combat.Encounter) (bool, error) {
+	found, seeks := encounter.SeeksPlayer()
+	if !found && !seeks {
+		return false, nil
+	}
+	foe, player := encounter.Active(), encounterPlayer(encounter)
+	if found {
+		encounter.EndHide(srd521.HideEndFound)
+		r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s sees %s, who is no longer hidden.", foe.Name, player.Name))
+		return false, nil
+	}
+	check, ok := game.FoeCheck(encounter, foe.ID, "perception", "wis")
+	if !ok {
+		return false, nil
+	}
+	rolled, err := foeChecks(ctx, r.tx, r.campaignID, encounter, "wisdom", check, player.Hidden.DiscoveryDC, r.dice)
+	if err != nil {
+		return false, err
+	}
+	note := fmt.Sprintf("%s searches for %s with its action: Wisdom (Perception) %d against DC %d.", foe.Name, player.Name, rolled.Total, rolled.DC)
+	if !rolled.Success {
+		r.areaNotes = append(r.areaNotes, note+fmt.Sprintf(" It doesn't find %s.", player.Name))
+		return true, nil
+	}
+	encounter.EndHide(srd521.HideEndFound)
+	r.areaNotes = append(r.areaNotes, note+fmt.Sprintf(" It finds %s, who is no longer hidden.", player.Name))
+	if encounter.Budget.Dazed || encounter.HandStops() || encounter.Space.Behind != nil {
+		return true, nil
+	}
+	r.noteSpeed(encounter)
+	var stepErr error
+	encounter.OnApproachStep(func() error {
+		stepErr = r.stepped(ctx, encounter, srd521.TriggerCreatureEnters)
+		return stepErr
+	})
+	defer encounter.OnApproachStep(nil)
+	if _, _, err := encounter.Approach(5); err != nil {
+		return false, cmp.Or(stepErr, ErrActionRefresh)
+	}
+	return true, nil
 }

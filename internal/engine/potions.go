@@ -32,11 +32,7 @@ func confirmPotion(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 		if err := saveSpellClock(ctx, tx, campaignID, r.TimeAfter); err != nil {
 			return err
 		}
-		recharges, err := rechargeAtDawn(ctx, tx, campaignID, now, r.TimeAfter, dice)
-		if err != nil {
-			return err
-		}
-		r.Recharges, now = recharges, r.TimeAfter
+		now = r.TimeAfter
 	}
 	outcome := "gets " + potion.Gives()
 	effect, err := potion.Drink(actionID, now, dice)

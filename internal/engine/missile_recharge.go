@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/game"
@@ -48,7 +49,9 @@ func (e *Engine) SetMissileDawn(ctx context.Context, campaign, owner uuid.UUID, 
 type itemDawns struct {
 	Recharges []srd521.ItemRecharge
 	Beards    []srd521.BeardGrowth
-	Note      string
+	// Regained tells what a Wand of Magic Detection regained: its charges are no
+	// secret. Note tells of a beard.
+	Regained, Note string
 }
 
 // passDawns gives each item the dawns it hasn't had: those of the confirmed
@@ -93,6 +96,9 @@ func passDawns(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, c *game.Missi
 		}
 		if len(regained) > 0 {
 			out.Recharges = append(out.Recharges, regained...)
+			if item.ID == srd521.WandOfMagicDetectionID {
+				out.Regained += regainedNote(w.Name, regained)
+			}
 			keys[srd521.ItemRechargedKey], keys[srd521.ItemSpentKey] = item.Recharged, item.Spent
 			if item.Charges != nil {
 				keys[srd521.ItemChargesKey] = *item.Charges
@@ -120,6 +126,15 @@ func passDawns(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, c *game.Missi
 		}
 	}
 	return out, nil
+}
+
+// regainedNote tells what the dawns gave a character's Wand of Magic Detection.
+func regainedNote(owner string, regained []srd521.ItemRecharge) string {
+	before, after := regained[0].Before, regained[len(regained)-1].After
+	if before == after {
+		return ""
+	}
+	return fmt.Sprintf(" At dawn %s's Wand of Magic Detection regains %s (%d to %d).", owner, counted(after-before, "charge"), before, after)
 }
 
 // PreviewRest prepares a rest, or a Hunter or Weapon Mastery choice, from its

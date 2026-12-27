@@ -315,7 +315,7 @@ func (r *emanationRun) noticed(ctx context.Context, encounter *combat.Encounter)
 			n.Does = ""
 			return false, nil
 		}
-		rolled, err := foeStudies(ctx, r.tx, r.campaignID, encounter, check, dc, r.dice)
+		rolled, err := foeChecks(ctx, r.tx, r.campaignID, encounter, "intelligence", check, dc, r.dice)
 		if err != nil {
 			return false, err
 		}

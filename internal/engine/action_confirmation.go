@@ -1036,7 +1036,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, err
 		}
 		resume = &npcResume{over: true}
-		receipt, tool, label, narrative = rolled, "srd_countercharm", "Countercharm", told
+		receipt, tool, label, narrative = rolled, "srd_countercharm", "Countercharm", told+soundsOff(encounter)
 	} else if request.Intent.Kind == combat.EncounterWholeness {
 		healed, err := resolveWholeness(ctx, tx, campaignID, pc, sheet, encounter, dice)
 		if err != nil {
@@ -1298,7 +1298,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		receipt, tool, label = given, "srd_encounter", "Bardic Inspiration"
 		narrative = fmt.Sprintf("Bardic Inspiration with a Bonus Action: %s holds a d%d for one hour, until campaign second %d. %d Bardic Inspiration uses remain.", given.Target, given.Die, given.ExpiresAt, given.UsesAfter)
 	} else if request.Intent.Kind == srd521.SpeciesAction {
-		done, err := confirmSpeciesAction(ctx, tx, campaignID, pc, sheet, prepared, request, dice)
+		done, err := confirmSpeciesAction(ctx, tx, campaignID, pc, sheet, prepared, request)
 		if err != nil {
 			return nil, err
 		}
@@ -1761,7 +1761,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			}
 		}
 	} else if request.Intent.Kind == srd521.AmmoStoreAction || request.Intent.Kind == srd521.AmmoRecoverAction {
-		receipt, narrative, err = confirmAmmoAction(ctx, tx, campaignID, pc.ID, prepared, dice)
+		receipt, narrative, err = confirmAmmoAction(ctx, tx, campaignID, pc.ID, prepared)
 		if err != nil {
 			return nil, err
 		}
@@ -2371,10 +2371,6 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			if err := saveSpellClock(ctx, tx, campaignID, effect.TimeAfter); err != nil {
 				return nil, err
 			}
-			// A rest that passes dawn recharges the campaign's wands.
-			if effect.ItemRecharges, err = rechargeAtDawn(ctx, tx, campaignID, effect.TimeBefore, effect.TimeAfter, dice); err != nil {
-				return nil, err
-			}
 		}
 		receipt = effect
 		tool = "srd_effect"
@@ -2406,7 +2402,6 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		} else {
 			narrative += fmt.Sprintf(" Time advanced %d seconds; HP %d to %d; slots %d to %d; Hit Dice %d to %d.", effect.TimeAfter-effect.TimeBefore, effect.HPBefore, effect.HPAfter, effect.SlotsBefore, effect.SlotsAfter, effect.HitDiceBefore, effect.HitDiceAfter)
 		}
-		narrative += dawnText(effect.ItemRecharges)
 	} else if srd521.IsCounterspell(request.Intent.Kind) {
 		attempt, err := resolvePendingCast(ctx, tx, campaignID, pc, prepared, sheet, encounter, request.Intent.Kind, dice)
 		if err != nil {
@@ -2475,7 +2470,10 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			return nil, err
 		}
 		receipt, tool, label = item, "srd_item", item.Item
-		narrative = item.Reason + dawnText(item.Recharges)
+		narrative = item.Reason
+		if item.Whistle != nil {
+			narrative += soundsOff(encounter)
+		}
 	} else if request.Intent.Kind == srd521.ConsumableUse {
 		target := prepared.HealingTarget(request.TargetID)
 		hp, maxHP, targetName := pc.HP, pc.MaxHP, pc.Name
@@ -3319,6 +3317,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		if len(dawns.Recharges) > 0 && (prepared.Cohort == nil || prepared.Cohort.Spell.ID != srd521.IdentifySpell) {
 			payload["missile_recharges"] = dawns.Recharges
+			narrative += dawns.Regained
 		}
 		if len(dawns.Beards) > 0 {
 			payload["beards"] = dawns.Beards
