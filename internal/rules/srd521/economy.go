@@ -44,8 +44,10 @@ type EconomyReceipt struct {
 	// Repair is the paid berthed repair of one vessel.
 	Repair *VesselRepair `json:"repair,omitempty"`
 	// Copy is a scroll's spell copied, or not, into a spellbook.
-	Copy      *SpellbookCopyReceipt `json:"copy,omitempty"`
-	SourceIDs []string              `json:"source_ids"`
+	Copy *SpellbookCopyReceipt `json:"copy,omitempty"`
+	// Book is a Wizard's finished work with a book.
+	Book      *BookWorkReceipt `json:"book,omitempty"`
+	SourceIDs []string         `json:"source_ids"`
 }
 
 // CoinPurse is the owner's view of the character's coin holding.

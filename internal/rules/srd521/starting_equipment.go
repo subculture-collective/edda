@@ -99,7 +99,12 @@ func StartingEquipmentFor(class, id, tool string) (EquipmentPackage, bool) {
 		alt := altStartingEquipment[class]
 		return EquipmentPackage{ID: id, Items: slices.Clone(alt.Items), Gold: alt.Gold}, true
 	case ok && tool == "" && id == goldPackage(class):
-		return EquipmentPackage{ID: id, Items: []EquipmentGrant{}, Gold: equipment.other}, true
+		items := []EquipmentGrant{}
+		if class == "wizard" {
+			// The spellbook comes with the class, not with package A.
+			items = append(items, grant(SpellbookID, "Spellbook", "misc", 1))
+		}
+		return EquipmentPackage{ID: id, Items: items, Gold: equipment.other}, true
 	}
 	return EquipmentPackage{}, false
 }

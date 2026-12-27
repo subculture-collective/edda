@@ -3246,7 +3246,7 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 		preview.Options = append(preview.Options, plan.CircleTeleport.Text)
 	}
 	if plan.EvokerPotentSave {
-		preview.Options = append(preview.Options, "Potent Cantrip: a creature that succeeds on its Acid Splash saving throw takes half damage, rounded down, with no additional effect.")
+		preview.Options = append(preview.Options, "Potent Cantrip: a creature that succeeds on its saving throw takes half damage, rounded down, with no additional effect.")
 		preview.SourceIDs = append(preview.SourceIDs, srd521.EvokerPotentAttackSource)
 	}
 	if srd521.EvokerPotentAttackEligible(sheet, spell) {

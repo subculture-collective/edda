@@ -137,7 +137,8 @@ func (p *playthrough) levelEntry(method string, sheet *srd521.CharacterSheet, le
 		for i := range g.Options {
 			id := g.Options[(i+level*3)%len(g.Options)]
 			base, needs, _ := strings.Cut(id, ":")
-			held := sheet.Spellbook != nil && slices.Contains(sheet.Spellbook.Book, id) || book[id]
+			// Without the spellbook at hand, only the spells learned since can be prepared.
+			held := sheet.Spellbook != nil && (!sheet.Spellbook.Away && slices.Contains(sheet.Spellbook.Book, id) || slices.Contains(sheet.Spellbook.Unwritten, id)) || book[id]
 			// Lifedrinker is one invocation with three damage types.
 			if len(picks) == g.Count || base == "lifedrinker" && taken[base] || taken[id] && !fromBook || fromBook && (!held || taken["book "+id]) || strings.HasPrefix(id, "lessons-of-the-first-ones:skilled") || dropped[needs] || g.Verb == "replace-arcanum" && spellLevel(id) != spellLevel(old) {
 				continue

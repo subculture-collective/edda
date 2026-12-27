@@ -75,26 +75,6 @@ func CopyOwnSpellCost(spellLevel int) (hours, gold int) {
 	return spellLevel * CopyHoursPerLevel, spellLevel * CopyGoldPerLevel
 }
 
-// CopyOwnSpell prices copying a spell the Wizard's own book holds into another
-// book, for example a backup. The offered hours and gold must cover the price.
-// A spell the book does not hold is found text, not own notation, and is
-// refused. It changes nothing: the copy lives in the other book.
-func CopyOwnSpell(b *Build, level int, spell string, hours, gold int) (*SpellCopy, error) {
-	s, err := wizardSpellbook(b, level)
-	if err != nil {
-		return nil, err
-	}
-	entry, ok := WizardListSpell(spell)
-	if !ok || !slices.Contains(s.Book, spell) {
-		return nil, fmt.Errorf("only a spell of your own book is copied this way")
-	}
-	needHours, needGold := CopyOwnSpellCost(entry.Level)
-	if hours < needHours || gold < needGold {
-		return nil, fmt.Errorf("copying a level %d spell takes %d hours and %d GP", entry.Level, needHours, needGold)
-	}
-	return &SpellCopy{Spell: spell, Hours: needHours, Gold: needGold, SourceIDs: []string{wizardSpellcastingSource}}, nil
-}
-
 // PrepareSpells replaces the Wizard's prepared spells. Each must be a distinct
 // level 1 or higher spell of the own book, of a level the Wizard's own slots
 // reach, within the table's count. The Signature spells are always prepared and
@@ -104,12 +84,16 @@ func PrepareSpells(b *Build, level int, ids []string) error {
 	if err != nil {
 		return err
 	}
+	if err := s.awayError(); err != nil {
+		return err
+	}
 	next := s.clone()
 	next.Prepared = slices.Clone(ids)
 	if err := validateWizardSpellbook(level, b.Features.Subclass, next); err != nil {
 		return err
 	}
 	s.Prepared = next.Prepared
+	s.settle()
 	return nil
 }
 
@@ -154,10 +138,10 @@ func ChooseEvocationSavant(b *Build, level int, ids []string) error {
 	}
 	next := s.clone()
 	for _, id := range ids {
-		if slices.Contains(next.Book, id) {
+		if next.known(id) {
 			return fmt.Errorf("%q is already in the book", id)
 		}
-		next.Book = append(next.Book, id)
+		next.learn(id)
 	}
 	next.Savant = append(slices.Clone(next.Savant), ids...)
 	if err := validateWizardSpellbook(level, b.Features.Subclass, next); err != nil {
@@ -178,7 +162,7 @@ func evocationSavantCount(level int) int {
 }
 
 // validateSignatureAndSavant checks the saved Signature and Savant spells.
-func validateSignatureAndSavant(level int, subclass string, s *WizardSpellbook, inBook, prepared map[string]bool) error {
+func validateSignatureAndSavant(level int, subclass string, s *WizardSpellbook, known, prepared map[string]bool) error {
 	invalid := func(format string, args ...any) error {
 		return fmt.Errorf("invalid Wizard spellbook: "+format, args...)
 	}
@@ -187,7 +171,7 @@ func validateSignatureAndSavant(level int, subclass string, s *WizardSpellbook, 
 			return invalid("two Signature Spells come at Wizard level %d", SignatureLevelMin)
 		}
 		for i, id := range s.Signature {
-			if spell, _ := WizardListSpell(id); !inBook[id] || spell.Level != SignatureSpellLevel || slices.Contains(s.Signature[:i], id) || prepared[id] {
+			if spell, _ := WizardListSpell(id); !known[id] || spell.Level != SignatureSpellLevel || slices.Contains(s.Signature[:i], id) || prepared[id] {
 				return invalid("Signature Spell %q is not a distinct level %d book spell outside the prepared list", id, SignatureSpellLevel)
 			}
 		}
@@ -211,7 +195,7 @@ func validateSignatureAndSavant(level int, subclass string, s *WizardSpellbook, 
 		}
 		for i, id := range s.Mastery {
 			spell, _ := WizardListSpell(id)
-			if !inBook[id] || spell.Level != i+1 || spell.CastingTime != "action" || prepared[id] {
+			if !known[id] || spell.Level != i+1 || spell.CastingTime != "action" || prepared[id] {
 				return invalid("Spell Mastery spell %q is not a level %d book spell cast as an Action, outside the prepared list", id, i+1)
 			}
 		}

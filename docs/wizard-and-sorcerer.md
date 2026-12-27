@@ -20,6 +20,7 @@ Extra `features` fields:
 | Field | Class | Meaning |
 |---|---|---|
 | `spellbook` | Wizard, required | `cantrips`, `book`, `prepared`, optional `appearance` and `material` |
+| `spellbook.item`, `spellbook.unwritten`, `spellbook.remembered` | Wizard | the item that is the current spellbook, spells learned while no book was at hand, and prepared spells the current book lacks (see "Spellbooks as items") |
 | `sorcery_points_spent` | Sorcerer | spent Sorcery Points |
 | `innate_sorcery_spent` | Sorcerer | spent Innate Sorcery uses |
 | `innate_sorcery_until` | Sorcerer | campaign second the active Innate Sorcery ends |
@@ -55,6 +56,8 @@ cantrips. `Prepared` may hold at most the table's count (4 at level 1, 25 at
 level 20) from the book, at a slot level the Wizard has. The 100 pages give no
 spell capacity. `srd521.ReadSpellbook` returns the book only to its owner or an
 Identify reader; any other reader gets an error. The sheet is the owner's own.
+Another Wizard's book is sealed until the character casts Identify on it (see
+"Spellbooks as items").
 
 **Scholar (#1779).** From Wizard level 2, `expertise` may hold one skill from
 Arcana, History, Investigation, Medicine, Nature and Religion that the build is
@@ -297,16 +300,13 @@ Metamagic on an option that casts nothing (a repeat, a follow-up). Tests:
 
 ## Wizard book rules
 
-These change the saved spellbook only. Copying a found spell from a scroll has a
-confirmed action, and Spell Mastery is chosen while advancing. The lost book and
-copying the own book have no action yet.
+Spell Mastery is chosen while advancing. Copying, backing up and replacing a
+book are actions (see "Spellbooks as items").
 
 - **Initial book (#1768).** `InitialSpellbook`: three cantrips and exactly six
   distinct level 1 Wizard spells. The six suggested spells are never required.
-- **Copy own spell (#1771).** `CopyOwnSpell` prices copying a spell the own book
-  holds into another book at 1 hour and 10 GP per spell level. A spell the book
-  does not hold (found text), or too little time or gold, is refused. The own book
-  is unchanged.
+- **Copy own spell (#1771).** `CopyOwnSpellCost`: copying a spell of the own
+  book into another book takes 1 hour and 10 GP per spell level.
 - **Preparation (#1773).** `PrepareSpells` replaces the prepared list: distinct
   level 1 or higher book spells, within the table's count, of a level the Wizard's
   own slots reach.
@@ -325,11 +325,10 @@ copying the own book have no action yet.
   holds and a level above the Wizard's slots are refused. The
   [scroll action](item-activation.md#copying-a-scroll-into-a-spellbook) adds the
   Arcana check and spends the scroll, the coins and the hours.
-- **Lost spellbook (#1772).** `ReplaceLostBook` rebuilds a lost book from the
-  prepared spells (and the always prepared Signature and Mastery spells) at 1 hour
-  and 10 GP per spell level. Everything else the old book held is gone. The Savant
-  record stays, so the free choice cannot be taken again. With nothing prepared
-  there is nothing to rebuild.
+- **Lost spellbook (#1772).** The prepared spells (and the always prepared
+  Signature and Mastery spells) can be written in a new book at 1 hour and 10 GP
+  per spell level. Everything else is in the old book alone. The Savant record
+  stays, so the free choice cannot be taken again.
 - **Spell Mastery (#1784).** `ChooseSpellMastery` records, once at Wizard level 18,
   one level 1 and one level 2 book spell, each with an Action casting time (the
   Wizard list now carries `casting_time`). They are always prepared and outside the
@@ -369,8 +368,7 @@ adapters (`arcane_casting.go`, `spell_cohort.go`).
 - **Wizard spells.** The spellbook is the list: `spell_cohort.spells` must be
   empty. Known cantrips, prepared spells and the Spell Mastery and Signature
   spells cast normally. A book spell with the Ritual tag that isn't prepared
-  casts only as a Ritual (Ritual Adept). Edda has no item for the book, so the
-  fixture's book is always at hand to read.
+  casts only as a Ritual (Ritual Adept), while the spellbook is at hand.
 - **Spell Mastery.** `ID:mastery` casts a Mastery spell at its own level with no
   slot, as often as wanted. A higher level is an ordinary cast with a slot.
 - **Signature Spells.** `ID:signature` casts a Signature spell at level 3 with no
@@ -498,6 +496,49 @@ Short Rest and any other class carry no such change. The web Long Rest option
 shows the book's spells as checkboxes and a cantrip swap; the terminal takes
 `/rest long prepare=SPELL,SPELL cantrip=OLD>NEW`.
 
+## Spellbooks as items (#1767, #1770 to #1772)
+
+A Wizard's current spellbook is an item. The sheet names it (`spellbook.item`)
+and holds its spells (`spellbook.book`); any other book holds its own on the
+item, private to the server. Each time the character is read,
+`game.WithSpellbook` checks whether the current book is among its items. A
+Wizard without `spellbook.item`, such as a test fixture, always has the book at
+hand.
+
+**While the book is away** the Wizard casts its prepared spells as usual. It
+can't cast a Ritual it hasn't prepared, change prepared spells or a Spell Mastery
+spell on a Long Rest, or use Memorize Spell, Arcane Recovery or a scroll copy.
+The spells of a level gained meanwhile wait in `spellbook.unwritten`; new
+prepared spells come from them. They are written for free in the first book at
+hand.
+
+`spellbook-copy` does the work with books. `ITEM=spell,spell` names a book and
+the spells to write, and `ITEM=use` makes a book the current one. A Spell Scroll's
+entry is the item alone. The inventory lists what each book offers
+(`wizard_book`):
+
+| Book | Work | Hours and price per spell level |
+|---|---|---|
+| a blank Book, while the spellbook is away | a new spellbook from prepared spells | 1 hour, 10 GP |
+| a blank Book | a second spellbook, with any spells of the current one | 1 hour, 10 GP |
+| a second spellbook of your own | more spells of the current one, or `use` | 1 hour, 10 GP; `use` is free |
+| the current spellbook | prepared spells it lacks (`spellbook.remembered`) | 1 hour, 10 GP |
+| notes, or another Wizard's identified spellbook | spells for the current one, of a level the Wizard can prepare | 2 hours, 50 GP |
+
+- Only a Book (25 GP) is a blank book. Writing uses it up and makes the
+  Spellbook item.
+- Only a scroll asks for an Arcana check. Notes and books stay as they are.
+- A prepared spell that the current book lacks stays prepared. It is forgotten
+  once another spell is prepared in its place.
+- The rules of every coin action hold: no work during a fight or while Blinded,
+  and the clock, the coins, the book and the spells are saved together.
+- Another Wizard's spellbook shows no spells until the character casts Identify
+  on it. From then on the character can read it.
+
+The storyteller's `give_item` hands over notes (a name, a description and
+`spells`), another Wizard's spellbook (`Spellbook` with `spells`), or the
+character's own book that it had given away (`Spellbook` alone).
+
 ## Memorize Spell (#1783)
 
 At Wizard level 5 a Short Rest entry may add `+memorize=old>new`, for example
@@ -573,8 +614,6 @@ tests pin those grants for the Sorcerer.
 - Casting a spell the cohort doesn't have and Arcane Recovery.
 - Casting from mixed spellcasting classes. The isolated Fighter/Wizard
   uses the Wizard as its sole spellcasting class.
-- The lost spellbook and copying one's own book: rule functions with unit tests
-  and no action.
 
 ## Verification
 
@@ -587,8 +626,11 @@ tests pin those grants for the Sorcerer.
   same file covers Dragon Wings (preview, rollback, race, replay, movement) and the
   Wizard's Long Rest spell changes.
 - `internal/rules/srd521/wave3_arcane_test.go`: Restoration reset, Elemental
-  Affinity damage, Metamagic spending, Dragon Wings recovery, found spells, the
-  lost book, Spell Mastery and Long Rest spell changes.
+  Affinity damage, Metamagic spending, Dragon Wings recovery, found spells,
+  Spell Mastery and Long Rest spell changes.
+- `internal/rules/srd521/spell_books_test.go` and
+  `internal/handlers/spellbooks_integration_test.go` (PostgreSQL): spellbooks as
+  items.
 - `internal/rules/srd521/consumed_forms_test.go`: the pinned forms, snapshots,
   attacks and Training with their negative cases. Memorize Spell is in
   `wizard_features_test.go` and its PostgreSQL test (preview, rollback, race, replay) in
@@ -634,12 +676,10 @@ a creature deals half of the ordinary damage, rounded down; from level 10 that
 damage includes Empowered Evocation. A miss does not become a hit: Ray of Frost
 does not slow the target, and no hit rider or object effect is applied. A hit
 still uses the ordinary damage and rider. The damage dice use the cantrip's total-level scaling and go through
-the same typed damage owner and receipt. The separate successful-save
-clause is outside this implementation.
+the same typed damage owner and receipt.
 
-The separate successful-save fixture is Acid Splash. Its existing
-Dexterity save still rolls normally for each creature in the trusted
-sphere. An Evoker's successful save takes half of the Acid Splash damage,
-rounded down, with no extra effect. A failed save retains ordinary full
-damage, and a successful save against a non-Evoker's Acid Splash still
-takes none. No leveled spells or other saving-throw routes are changed.
+A creature that succeeds on its saving throw against an Evoker's damaging
+cantrip takes half of the damage, rounded down, with no other effect. This
+covers every cantrip with a save, also one learned outside the Wizard list, such
+as Sacred Flame or Vicious Mockery. Against another caster's cantrip a
+successful save still means no damage.

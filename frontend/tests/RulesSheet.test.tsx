@@ -60,6 +60,17 @@ it('shows a Wizard its spellbook and says casting is not playable', () => {
  expect(screen.getByText('Casting these spells is not playable yet.')).toBeVisible();
 });
 
+it('says what a Wizard without its spellbook can and cannot do', () => {
+ const sheet = structuredClone(fixture.sheet) as CharacterSheetProjection;
+ sheet.spellbook = { size: 'Tiny', weight_lb: 3, pages: 100, cantrips: ['light'], book: ['shield', 'sleep'], prepared: ['shield'], prepared_max: 4, away: true, unwritten: ['web'], remembered: ['haste'], source_ids: ['s'] };
+ render(<RulesSheet sheet={sheet} />);
+ expect(screen.getByText(/^Your spellbook isn’t with you\./)).toBeVisible();
+ expect(screen.getByText('In the missing book: shield, sleep')).toBeVisible();
+ expect(screen.getByText('Learned since, to write once you have a book: web')).toBeVisible();
+ expect(screen.getByText('Prepared, but not in your spellbook: haste')).toBeVisible();
+ expect(screen.queryByText(/^Book:/)).not.toBeInTheDocument();
+});
+
 it('shows no spellbook to a character without one', () => {
  render(<RulesSheet sheet={structuredClone(fixture.sheet) as CharacterSheetProjection} />);
  expect(screen.queryByLabelText('Spellbook')).not.toBeInTheDocument();

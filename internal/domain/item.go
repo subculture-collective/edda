@@ -29,7 +29,9 @@ type Item struct {
 	Casts []ItemCastOption `json:"-"`
 	// SpellbookCopy says what copying its spell into the owner's spellbook
 	// takes, or is empty.
-	SpellbookCopy     string `json:"-"`
+	SpellbookCopy string `json:"-"`
+	// BookWork says what a Wizard can do with this book.
+	BookWork          []string `json:"-"`
 	ID                uuid.UUID
 	CampaignID        uuid.UUID
 	PlayerCharacterID *uuid.UUID

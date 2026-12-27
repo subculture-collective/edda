@@ -41,6 +41,51 @@ func admittedSorcerer(t *testing.T) *classTable {
 	})
 }
 
+// trainedOnly checks what the class gives at level 1: proficiency in these saves
+// and skills and no others, with simple weapons but not martial ones, and no
+// training with any armor.
+func (c *classTable) trainedOnly(class string, saves, skills []string) {
+	c.t.Helper()
+	sheet := c.sheet()
+	for ability, save := range sheet.Saves {
+		want := sheet.Abilities[ability].Modifier.Value
+		if slices.Contains(saves, ability) {
+			want += sheet.Proficiency.Value
+		}
+		if save.Value != want {
+			c.t.Fatalf("%s save %d, want %d", ability, save.Value, want)
+		}
+	}
+	for skill, value := range sheet.Skills {
+		ability, _ := srd521.AbilityForSkill(skill)
+		want := sheet.Abilities[ability].Modifier.Value
+		if slices.Contains(skills, skill) {
+			want += sheet.Proficiency.Value
+		}
+		if value.Value != want {
+			c.t.Fatalf("%s %d, want %d", skill, value.Value, want)
+		}
+	}
+	for weapon, trained := range map[string]bool{"dagger": true, "light-crossbow": true, "longsword": false, "shortbow": true, "longbow": false} {
+		w, ok := srd521.LookupWeapon(weapon)
+		if !ok || srd521.WeaponAttackerClass(sheet) != class || srd521.WeaponProficient(class, w.ItemWeapon) != trained {
+			c.t.Fatalf("%s with a %s: class %q, want trained %v", class, weapon, srd521.WeaponAttackerClass(sheet), trained)
+		}
+	}
+	for _, worn := range []struct{ name, id, want string }{
+		{"Leather Armor", "leather-armor", "You have no training with Leather Armor"},
+		{"Shield", "shield", "you have no training with Shields"},
+	} {
+		var item uuid.UUID
+		c.must(testPool.QueryRow(c.t.Context(), `INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,equipped,properties) VALUES($1,$2,$3,'armor','common',false,jsonb_build_object('srd521_id',$4::text)) RETURNING id`, c.campaign, c.actor, worn.name, worn.id).Scan(&item))
+		c.confirm(c.request(game.ActionIntent{Kind: srd521.EquipmentEquip, EntryID: item.String()}, uuid.Nil))
+		if got := strings.Join(c.sheet().ArmorPenalties, " "); !strings.Contains(got, worn.want) {
+			c.t.Fatalf("%s: %q", worn.name, got)
+		}
+		c.confirm(c.request(game.ActionIntent{Kind: srd521.EquipmentRemove, EntryID: item.String()}, uuid.Nil))
+	}
+}
+
 func sorcererAdmissionSpells() []string {
 	return []string{srd521.FireBoltSpell, srd521.RayOfFrostSpell, srd521.ShockingGraspSpell, srd521.AcidSplashSpell, srd521.CharmPersonSpell, srd521.ShieldSpell}
 }
@@ -63,6 +108,7 @@ func TestIntegrationSorcererLevelOneAdmission(t *testing.T) {
 			if srd521.WeaponAttackerClass(sheet) != "sorcerer" || sheet.MaxHP.Value != 7 || !srd521.HasFeature(sheet, srd521.FeatureInnateSorcery) || sheet.Spellcasting == nil || len(sheet.Spellcasting.Spells) != 6 {
 				t.Fatalf("sheet=%+v", sheet)
 			}
+			c.trainedOnly("sorcerer", []string{"constitution", "charisma"}, []string{"arcana", "persuasion", "insight", "athletics", "intimidation"})
 			var record struct{ Spells []string }
 			c.must(testPool.QueryRow(t.Context(), `SELECT stats->'srd521_sorcerer_admission' FROM player_characters WHERE id=$1`, c.actor).Scan(&record))
 			if !slices.Equal(record.Spells, sorcererAdmissionSpells()) {

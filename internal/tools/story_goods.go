@@ -35,8 +35,11 @@ type GoodsOffer struct{ Sells, Buys []string }
 type ItemGift struct {
 	Equipment         string
 	Name, Description string
-	Quantity          int
-	Reason            string
+	// Spells are the Wizard spells written in a text or in another Wizard's
+	// spellbook.
+	Spells   []string
+	Quantity int
+	Reason   string
 }
 
 // ItemLoss is something the character gives away, uses up or drops.
@@ -97,13 +100,14 @@ func OfferGoodsTool() llm.Tool {
 func GiveItemTool() llm.Tool {
 	return llm.Tool{
 		Name:        domain.GiveItemTool,
-		Description: "Put an item in the character's inventory, when they actually take or accept it. Give either equipment, for a thing in the SRD equipment list, a spell component with its worth, a Potion of Healing or one of the magic items it names, or name and description, for an object that matters only to the story, such as a letter or a key. A story object has no effect in the rules. A magic item is a rare find or a great reward: uncommon ones from level 1, rare from level 5, very rare from level 11 and legendary from level 17, and at most one lasting magic item for each character level.",
+		Description: "Put an item in the character's inventory, when they actually take or accept it. Give either equipment, for a thing in the SRD equipment list, a spell component with its worth, a Potion of Healing or one of the magic items it names, or name and description, for an object that matters only to the story, such as a letter or a key. A story object has no effect in the rules. A text can hold Wizard spells for a Wizard to copy: name them in spells. Give the equipment Spellbook with spells for another Wizard's spellbook, and without spells to give the character's own lost spellbook back. A magic item is a rare find or a great reward: uncommon ones from level 1, rare from level 5, very rare from level 11 and legendary from level 17, and at most one lasting magic item for each character level.",
 		Parameters: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
 				"equipment":   map[string]any{"type": "string", "description": "The item's name in the SRD equipment list, such as Dagger, Torch, Arrows or Healer's Kit, a spell component, such as Pearl (100 GP), or a magic item: " + srd521.PlayedMagicItems() + "."},
 				"name":        map[string]any{"type": "string", "maxLength": goodsNameLimit, "description": "What a story object is called."},
 				"description": map[string]any{"type": "string", "maxLength": goodsDescriptionLimit, "description": "What a story object looks like and says. The player can read it."},
+				"spells":      map[string]any{"type": "array", "maxItems": srd521.BookSpellsMax, "items": map[string]any{"type": "string"}, "description": "The Wizard spells of level 1 or higher that a story object, such as a page of notes, or a Spellbook holds."},
 				"quantity":    map[string]any{"type": "integer", "minimum": 1, "description": fmt.Sprintf("How many, 1 by default: at most %d, or %d pieces of ammunition.", MaxGivenItems, MaxGivenPieces)},
 				"reason":      map[string]any{"type": "string", "description": "Where it comes from, in a few words. The player sees it."},
 			},
@@ -255,6 +259,20 @@ func parseItemGift(args map[string]any) (ItemGift, error) {
 	}
 	if gift.Quantity, err = parseQuantity(args); err != nil {
 		return gift, err
+	}
+	raw, ok := args["spells"].([]any)
+	if !ok && args["spells"] != nil || len(raw) > srd521.BookSpellsMax {
+		return gift, fmt.Errorf("spells must be a list of at most %d names", srd521.BookSpellsMax)
+	}
+	for i, item := range raw {
+		name, ok := item.(string)
+		if name = strings.TrimSpace(name); !ok || !printable(name, goodsNameLimit) {
+			return gift, fmt.Errorf("spells[%d] must be the name of a spell", i)
+		}
+		gift.Spells = append(gift.Spells, name)
+	}
+	if len(gift.Spells) > 0 && gift.Quantity != 1 {
+		return gift, errors.New("give one text that holds spells at a time")
 	}
 	switch {
 	case gift.Equipment != "" && gift.Name == "" && gift.Description == "":

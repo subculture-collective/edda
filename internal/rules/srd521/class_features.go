@@ -754,7 +754,7 @@ func projectFeatureFixture(sheet *CharacterSheet, b *Build, level, hp, maxHP, xp
 		for _, feature := range granted {
 			if b.Class == "wizard" && feature.ID == "potent-cantrip" {
 				sheet.Capabilities = append(sheet.Capabilities, Capability{EvokerPotentAttack, "Potent Cantrip (failed attack only)", EvokerPotentAttackSource, true})
-				sheet.Capabilities = append(sheet.Capabilities, Capability{EvokerPotentSave, "Potent Cantrip (Acid Splash successful save)", EvokerPotentAttackSource, true})
+				sheet.Capabilities = append(sheet.Capabilities, Capability{EvokerPotentSave, "Potent Cantrip (successful save against a cantrip)", EvokerPotentAttackSource, true})
 			}
 			// Dragon Wings has an encounter action, Natural Recovery is a choice
 			// of a Short Rest, Supreme Sneak is a Cunning Strike option, and Elemental Affinity and three Evoker features

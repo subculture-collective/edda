@@ -83,7 +83,7 @@ func projectWizardMulticlassSubclass(sheet *CharacterSheet, entry MulticlassEntr
 		if feature.ID == "potent-cantrip" {
 			sheet.Capabilities = append(sheet.Capabilities,
 				Capability{EvokerPotentAttack, "Potent Cantrip (failed attack only)", EvokerPotentAttackSource, true},
-				Capability{EvokerPotentSave, "Potent Cantrip (Acid Splash successful save)", EvokerPotentAttackSource, true})
+				Capability{EvokerPotentSave, "Potent Cantrip (successful save against a cantrip)", EvokerPotentAttackSource, true})
 		}
 		sheet.Capabilities = append(sheet.Capabilities, Capability{feature.ID, feature.Name, subclass.FeatureSourceID(feature.ID), false})
 	}

@@ -154,9 +154,13 @@ export interface VesselRepair {
 /** What copying a scroll's spell into the owner's spellbook takes. */
 export interface ScrollCopy { spell: string; name: string; level: number; dc: number; hours: number; price_cp: number }
 export interface SpellbookCopyReceipt extends ScrollCopy { check: CheckReceipt; copied: boolean; time_before: number; time_after: number; expired?: string }
+export interface BookSpell { id: string; name: string; level: number; hours: number; price_cp: number }
+export type BookWorkKind = 'new' | 'backup' | 'add' | 'write' | 'found' | 'use';
+export interface BookOffer { work?: BookWorkKind; spells?: BookSpell[]; use?: boolean; holds?: string[]; reason?: string }
+export interface BookWorkReceipt { work: BookWorkKind; spells?: BookSpell[]; hours: number; price_cp: number; lacks?: string[]; time_before: number; time_after: number; expired?: string }
 export interface CoinReceipt {
   rules_version: string; kind: string; reason: string; item?: string; quantity?: number;
-  included?: boolean; period_id?: string; mark_id?: string; repair?: VesselRepair; copy?: SpellbookCopyReceipt; source_ids: string[];
+  included?: boolean; period_id?: string; mark_id?: string; repair?: VesselRepair; copy?: SpellbookCopyReceipt; book?: BookWorkReceipt; source_ids: string[];
 }
 export interface CraftReceipt {
   rules_version: string; kind: string; reason: string; item: string; day: number; hours: number;
@@ -287,7 +291,7 @@ export interface CharacterSheetProjection {
   paladin_replacement?: { from: { id: string; label: string }[]; to: { id: string; label: string }[] };
   // The feat selection fixture's grants: the saved feat or why none is open.
   feat_grants?: FeatGrantStatus[];
-  spellbook?: { size: string; weight_lb: number; pages: number; appearance?: string; material?: string; cantrips: string[]; book: string[]; prepared: string[]; prepared_max: number; signature?: string[]; savant?: string[]; mastery?: string[]; source_ids: string[] };
+  spellbook?: { size: string; weight_lb: number; pages: number; appearance?: string; material?: string; cantrips: string[]; book: string[]; prepared: string[]; prepared_max: number; signature?: string[]; savant?: string[]; mastery?: string[]; /** The book isn't with the Wizard. */ away?: boolean; /** Learned while no book was at hand. */ unwritten?: string[]; /** Prepared, but not in the current book. */ remembered?: string[]; source_ids: string[] };
   coverage: RulesCoverage;
   pending_cast?: PendingCast;
  concentration?: Concentration;
@@ -507,6 +511,8 @@ export interface ItemResponse {
   spells?: ListedSpell[];
   /** Set on a scroll its owner, a Wizard, can copy into a spellbook. */
   spellbook_copy?: ScrollCopy;
+  /** What its owner, a Wizard, can do with a blank Book, a spellbook or written spells. */
+  wizard_book?: BookOffer;
   /** Set for a magic item Edda plays. */
   magic_item?: {
     id: string;

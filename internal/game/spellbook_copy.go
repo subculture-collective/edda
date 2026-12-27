@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
@@ -20,9 +21,13 @@ type SpellbookCopyPlan struct {
 }
 
 // copySpell prepares copying an owned scroll's spell into the actor's
-// spellbook. EntryID names the scroll. The check decides only whether the book
+// spellbook. EntryID names the scroll, or a book and the spells to write
+// (workBook). The check decides only whether the book
 // gains the spell: the price, the hours and the scroll are spent either way.
 func (e *economyPreparation) copySpell(ctx context.Context) error {
+	if strings.Contains(e.intent.EntryID, "=") {
+		return e.workBook(ctx)
+	}
 	e.preview.SourceIDs = append(srd521.SpellbookCopySources(), srd521.CoinSourceID)
 	itemID, err := uuid.Parse(e.intent.EntryID)
 	if err != nil {

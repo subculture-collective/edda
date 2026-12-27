@@ -27,7 +27,7 @@ import { CraftAssistantFields, CraftDayField } from './CraftFields';
 import { craftOptionLabel, isCraftWork, projectProgress } from '../../lib/crafting';
 import type { TurnResponse } from '../../api/types';
 import { getCampaignCharacterInventory, getWishSpells, previewCharacterAction } from '../../api/characters';
-import type { ActionPreview, CharacterSheetProjection, ClassAction, Encounter, ItemResponse } from '../../api/types';
+import type { ActionPreview, BookSpell, BookWorkKind, CharacterSheetProjection, ClassAction, Encounter, ItemResponse } from '../../api/types';
 import { equipmentChange, isHandItem, weaponSlug } from './handItems';
 
 // Matches srd521.LightColors; the server refuses any other color.
@@ -143,6 +143,7 @@ const noTarget: Record<string, string> = { 'trade-sell': 'Choose an item', 'ally
 // The coin actions, with the label each confirmation is published under.
 const goliathActions: Record<string, string> = { 'combat-giant-boon': 'Giant Ancestry benefit', 'combat-clouds-jaunt': "Cloud's Jaunt", 'combat-stones-endurance': "Stone's Endurance", 'combat-storms-thunder': "Storm's Thunder", 'combat-large-form': 'Large Form' };
 const coinActions: Record<string, string> = { 'coin-payment': 'Confirm coin payment', 'trade-buy': 'Confirm purchase', 'trade-sell': 'Confirm sale', 'lifestyle-choose': 'Confirm lifestyle expense', 'provision-buy': 'Confirm food, drink or lodging', 'ship-repair': 'Confirm ship repair', 'craft-start': 'Confirm crafting project', 'spellbook-copy': 'Confirm copying the spell' };
+const bookWorkLabels: Record<BookWorkKind, string> = { new: 'Write a new spellbook in', backup: 'Copy your spellbook into', add: 'Copy more of your spells into', write: 'Write the spells missing from', found: 'Copy spells into your spellbook from', use: 'Make this your spellbook' };
 const isCoinAction = (kind: string) => Object.hasOwn(coinActions, kind);
 // These show the server's own options in place of roll and cost text.
 const statesOwnCosts = (kind: string) => isCreationChoice(kind) || isCoinAction(kind) || isLoadAction(kind) || isCraftWork(kind);
@@ -178,6 +179,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
   const [load, setLoad] = useState(() => currentLoad(sheet.transports, initialSelection.split(':')[1] ?? ''));
   const [helpers, setHelpers] = useState<string[]>([]);
   // A Wizard's spell changes as a Long Rest finishes: the new prepared list (null keeps it) and one cantrip swap.
+  const [bookSpells, setBookSpells] = useState<string[]>([]);
   const [restSpells, setRestSpells] = useState<string[] | null>(null);
   const [cantripDrop, setCantripDrop] = useState('');
   const [cantripAdd, setCantripAdd] = useState('');
@@ -222,7 +224,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
     setChosenReaction(undefined);
     setCoinEntry(emptyCoinEntry());
     setHelpers([]);
-    setRestSpells(null); setCantripDrop(''); setCantripAdd(''); setMasteryDrop(''); setMasteryAdd(''); setMemorizeOld(''); setMemorizeNew(''); setSwapNew(''); setResilience(''); setLineageCantrip('');
+    setRestSpells(null); setBookSpells([]); setCantripDrop(''); setCantripAdd(''); setMasteryDrop(''); setMasteryAdd(''); setMemorizeOld(''); setMemorizeNew(''); setSwapNew(''); setResilience(''); setLineageCantrip('');
     setCraftDay(null);
 
     try { sessionStorage.removeItem(storageKey); } catch { /* Storage is optional. */ }
@@ -261,7 +263,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
   const [casterPicks, setCasterPicks] = useState<Record<string, string[]>>({});
   const casterGroups = !selection.startsWith('advance-level:') ? []
     : advancing?.label === 'Wizard' ? (sheet.wizard_level_choices ?? []).map(group => fromSpellbook(group.verb)
-      ? { ...group, options: group.options.filter(id => sheet.spellbook?.book.includes(id) || casterPicks['learn-wizard-spell']?.includes(id) || casterPicks['learn-savant']?.includes(id)) }
+      ? { ...group, options: group.options.filter(id => (sheet.spellbook?.away ? sheet.spellbook.unwritten : sheet.spellbook?.book)?.includes(id) || casterPicks['learn-wizard-spell']?.includes(id) || casterPicks['learn-savant']?.includes(id)) }
       : group)
     : advancing?.label === 'Sorcerer' ? sheet.sorcerer_level_choices ?? []
     : advancing?.label === 'Cleric' ? sheet.cleric_level_choices ?? []
@@ -327,6 +329,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
   };
   const reactionScrolls = (kind: string, spell: string, label: string) => (inventory.data ?? []).filter(item => item.quantity > 0 && item.spells?.some(entry => entry.id === spell)).map(item => <option key={item.id} value={`${kind}:scroll@${item.id}`}>{label} from {item.name} (reaction)</option>);
   const copyable = (inventory.data ?? []).filter(item => item.quantity > 0 && item.spellbook_copy);
+  const books = (inventory.data ?? []).filter(item => item.quantity > 0 && (item.wizard_book?.work || item.wizard_book?.use));
   // A caster of a raising spell or of Animate Objects, or a character whose creatures obey it, commands them.
   const raisesUndead = (id: string) => !!spellEntry(id) || sheet.capabilities.some(c => c.id === `undead:${id}`);
   const spellEntry = (id?: string) => sheet.spellcasting?.spells.find(spell => spell.id === id) ?? itemSpells.find(spell => spell.id === id) ?? wishSpells.find(spell => spell.id === id);
@@ -372,6 +375,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
     }
     // Coin actions name only the entry and the exact coins; the server holds every price.
     if (isCoinAction(kind)) {
+      if (bookOffer) return previewCharacterAction(campaignId, { actor_id: actorId, kind, entry_id: `${bookItem}=${bookOffer.spells!.filter(spell => bookSpells.includes(spell.id)).map(spell => spell.id).join(',')}`, ...(readCoinEntry(coinEntry) ? { coins: readCoinEntry(coinEntry)! } : {}) });
       const coins = readCoinEntry(coinEntry);
       // A craft product is a catalogue ID, which holds a colon.
       return previewCharacterAction(campaignId, { actor_id: actorId, kind, entry_id: value.slice(kind.length + 1), ...(quantityPatterns[kind] ? { quantity: Number(quantity) } : {}), ...(coins ? { coins } : {}), ...(kind === 'craft-start' && helpers.length ? { craft: { assistants: helpers } } : {}) });
@@ -448,10 +452,13 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
   const economy = sheet.economy;
   const transports = sheet.transports;
   const [selectedKind, selectedEntry = ''] = (duplicate ? `spell-cast:${duplicate}` : selection).split(':');
+  const [bookItem, bookEntry] = selectedKind === 'spellbook-copy' ? selectedEntry.split('=') : [];
+  const bookOffer = bookEntry === 'spells' ? books.find(item => item.id === bookItem)?.wizard_book : undefined;
   const crafting = sheet.crafting;
   const takesAssistants = selectedKind === 'craft-start' && !!crafting?.options.find(option => option.product === selection.slice('craft-start:'.length))?.assistants;
   const craftDayInvalid = isCraftWork(selectedKind) && craftDay !== null && !craftDayPattern.test(craftDay);
   const coinEntryInvalid = isCoinAction(selectedKind) && (readCoinEntry(coinEntry) === null || (quantityPatterns[selectedKind]?.test(quantity) === false));
+  const noBookSpell = !!bookOffer && !bookOffer.spells?.some(spell => bookSpells.includes(spell.id));
   // A changed coin or quantity needs a new preview.
   const changeCoinInput = (apply: () => void) => { apply(); setProvidedPreview(undefined); setTarget(''); preview.reset(); confirmation.reset(); setCompleted(null); };
   const trigger = (reaction ?? result?.encounter?.reaction)?.pending ?? chosenReaction;
@@ -471,7 +478,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
     <h3 className="font-heading text-gold">Preview a character action</h3>
     <p className="text-sm text-pewter">Inspect an action without rolling dice or changing resources, time or history.</p>
     <label className="block text-sm">Character action
-      <select ref={selectRef} value={selection} disabled={preview.isPending || !!pending} onChange={event => { setChosenReaction(/^(countercharm$|combat-(react:|deflect(:redirect)?$|cutting-words:|improve-fate:|familiar-ward$|hellish-rebuke:|hunters-defense$|stones-endurance$|storms-thunder$|shield:|counterspell:|decline-reaction$))/.test(event.target.value) ? trigger : undefined); setSelection(event.target.value); setStyle('keep'); setBurst(false); setKnockOut(false); setStrike(''); setCasterPicks({}); setLesson(skilledLesson); setInitiatePicks({}); setAdditional(''); setSpellChoice(''); setWished(''); setProvidedPreview(undefined); setTarget(''); setCoinEntry(emptyCoinEntry()); setQuantity('1'); setHelpers([]); setRestSpells(null); setCantripDrop(''); setCantripAdd(''); setMemorizeOld(''); setMemorizeNew(''); setResilience(''); setCraftDay(null); setLoad(currentLoad(transports, event.target.value.split(':')[1] ?? '')); preview.reset(); confirmation.reset(); setCompleted(null); }} className="mt-2 block min-h-11 w-full max-w-full bg-midnight p-2 text-champagne">
+      <select ref={selectRef} value={selection} disabled={preview.isPending || !!pending} onChange={event => { setChosenReaction(/^(countercharm$|combat-(react:|deflect(:redirect)?$|cutting-words:|improve-fate:|familiar-ward$|hellish-rebuke:|hunters-defense$|stones-endurance$|storms-thunder$|shield:|counterspell:|decline-reaction$))/.test(event.target.value) ? trigger : undefined); setSelection(event.target.value); setStyle('keep'); setBurst(false); setKnockOut(false); setStrike(''); setCasterPicks({}); setLesson(skilledLesson); setInitiatePicks({}); setAdditional(''); setSpellChoice(''); setWished(''); setProvidedPreview(undefined); setTarget(''); setCoinEntry(emptyCoinEntry()); setQuantity('1'); setHelpers([]); setRestSpells(null); setBookSpells([]); setCantripDrop(''); setCantripAdd(''); setMemorizeOld(''); setMemorizeNew(''); setResilience(''); setCraftDay(null); setLoad(currentLoad(transports, event.target.value.split(':')[1] ?? '')); preview.reset(); confirmation.reset(); setCompleted(null); }} className="mt-2 block min-h-11 w-full max-w-full bg-midnight p-2 text-champagne">
         <option value="">Choose an action</option>{providedPreview?.intent.kind === 'combat-start' && <option value={startSelection(providedPreview)}>Start the fight from the story</option>}
         {!!sheet.creation_choices?.length && <optgroup label={sheet.creation_choices.some(c => c.kind === 'rest-long') ? 'Feats and Human rest choices' : sheet.creation_choices.every(c => c.kind === 'select-feat') ? 'Feats (each grant taken once)' : sheet.creation_choices[0].kind === 'warlock-choice' ? 'Warlock invocations and spells' : 'Creation choices (taken once)'}>{sheet.creation_choices.map(choice => <option key={`${choice.kind}:${choice.entry_id}`} value={`${choice.kind}:${choice.entry_id}`}>{choice.label}</option>)}</optgroup>}
         {!!sheet.species_actions?.length && <optgroup label="Species traits">{sheet.species_actions.map(action => <option key={action.entry_id} value={`${action.kind}:${action.entry_id}`}>{action.label}</option>)}</optgroup>}
@@ -571,13 +578,17 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
         {!!transports?.vessels.length && <optgroup label="Ship repair">{transports.vessels.map(vessel => <option key={vessel.id} value={`ship-repair:${vessel.id}`}>Repair {vessel.name} ({vessel.row}) · {vesselStatus(vessel)}</option>)}</optgroup>}
         {crafting?.projects.some(project => !project.completed) && <optgroup label="Crafting workdays">{crafting.projects.filter(project => !project.completed).map(project => <option key={project.id} value={`craft-workday:${project.id}`}>Work on {project.name} · {projectProgress(project)}</option>)}</optgroup>}
         {!!crafting?.options.length && <optgroup label="Start a crafting project">{crafting.options.map(option => <option key={option.product} value={`craft-start:${option.product}`}>{craftOptionLabel(option)}</option>)}</optgroup>}
+        {books.length > 0 && <optgroup label="Spellbooks">{books.flatMap(item => [
+          ...(item.wizard_book?.work ? [<option key={item.id} value={`spellbook-copy:${item.id}=spells`}>{bookWorkLabels[item.wizard_book.work]}: {item.name}</option>] : []),
+          ...(item.wizard_book?.use ? [<option key={`${item.id}=use`} value={`spellbook-copy:${item.id}=use`}>Make this your spellbook: {item.name}</option>] : []),
+        ])}</optgroup>}
         <optgroup label="Sheet entries">{sheet.capabilities.filter(entry => !isFormAttack(entry.id)).map(entry => <option key={entry.id} value={`entry:${entry.id}`}>{entry.label}</option>)}</optgroup>
       </select>
     </label>
-    {selectedKind === 'rest-long' && !selectedEntry.startsWith('stopped-after') && sheet.spellbook && <RestSpellFields spellbook={sheet.spellbook} prepared={restSpells ?? sheet.spellbook.prepared} drop={cantripDrop} add={cantripAdd} masteryDrop={masteryDrop} masteryAdd={masteryAdd} disabled={!!pending || preview.isPending} onMastery={(from, to) => changeCoinInput(() => { setMasteryDrop(from); setMasteryAdd(to); })} onPrepared={ids => changeCoinInput(() => setRestSpells(ids))} onDrop={id => changeCoinInput(() => { setCantripDrop(id); setCantripAdd(''); })} onAdd={id => changeCoinInput(() => setCantripAdd(id))} />}
+    {selectedKind === 'rest-long' && !selectedEntry.startsWith('stopped-after') && sheet.spellbook && !sheet.spellbook.away && <RestSpellFields spellbook={sheet.spellbook} prepared={restSpells ?? sheet.spellbook.prepared} drop={cantripDrop} add={cantripAdd} masteryDrop={masteryDrop} masteryAdd={masteryAdd} disabled={!!pending || preview.isPending} onMastery={(from, to) => changeCoinInput(() => { setMasteryDrop(from); setMasteryAdd(to); })} onPrepared={ids => changeCoinInput(() => setRestSpells(ids))} onDrop={id => changeCoinInput(() => { setCantripDrop(id); setCantripAdd(''); })} onAdd={id => changeCoinInput(() => setCantripAdd(id))} />}
     {selectedKind === 'rest-long' && !selectedEntry.startsWith('stopped-after') && druidRest && <DruidRestFields known={knownForms} options={sheet.wild_shape_options ?? []} circle={circleLand} drop={formDrop} add={formAdd} land={land} disabled={!!pending || preview.isPending} onForm={(from, to) => changeCoinInput(() => { setFormDrop(from); setFormAdd(to); })} onLand={value => changeCoinInput(() => setLand(value))} />}
     {selectedKind === 'ranger-choice' && sheet.ranger_swap && <label className="block text-sm">New prepared spell<select value={swapNew} disabled={!!pending || preview.isPending} onChange={event => changeCoinInput(() => setSwapNew(event.target.value))} className="block min-h-11 w-full bg-midnight p-2"><option value="">Choose a spell</option>{sheet.ranger_swap.options.map(id => <option key={id} value={id}>{id.replaceAll('-', ' ')}</option>)}</select></label>}
-    {selectedKind === 'rest-short' && sheet.spellbook && hasCapability('memorize-spell') && <MemorizeFields spellbook={sheet.spellbook} old={memorizeOld} replacement={memorizeNew} disabled={!!pending || preview.isPending} onOld={id => changeCoinInput(() => setMemorizeOld(id))} onNew={id => changeCoinInput(() => setMemorizeNew(id))} />}
+    {selectedKind === 'rest-short' && sheet.spellbook && !sheet.spellbook.away && hasCapability('memorize-spell') && <MemorizeFields spellbook={sheet.spellbook} old={memorizeOld} replacement={memorizeNew} disabled={!!pending || preview.isPending} onOld={id => changeCoinInput(() => setMemorizeOld(id))} onNew={id => changeCoinInput(() => setMemorizeNew(id))} />}
     {(selectedKind === 'rest-short' || selectedKind === 'rest-long') && resilienceRest && <label className="block text-sm">Fiendish Resilience as this rest finishes (optional)<select value={resilience} disabled={!!pending || preview.isPending} onChange={event => changeCoinInput(() => setResilience(event.target.value))} className="block min-h-11 w-full bg-midnight p-2"><option value="">Keep my damage type</option>{resilienceTypes.map(type => <option key={type} value={type}>Resistance to {type}</option>)}</select></label>}
     {selectedKind === 'rest-long' && !selectedEntry.startsWith('stopped-after') && !!sheet.lineage_cantrips?.length && <label className="block text-sm">High Elf cantrip as this rest finishes (optional)<select value={lineageCantrip} disabled={!!pending || preview.isPending} onChange={event => changeCoinInput(() => setLineageCantrip(event.target.value))} className="block min-h-11 w-full bg-midnight p-2"><option value="">Keep my High Elf cantrip</option>{sheet.lineage_cantrips.map(cantrip => <option key={cantrip.id} value={cantrip.id}>{cantrip.name}</option>)}</select></label>}
     {casterGroups.length > 0 && <CasterLevelChoices groups={casterGroups} picks={casterPicks} disabled={!!pending || preview.isPending}
@@ -618,10 +629,11 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
     {isCraftWork(selectedKind) && <CraftDayField day={craftDay ?? String(crafting?.day ?? '')} disabled={!!pending || preview.isPending} onChange={next => changeCoinInput(() => setCraftDay(next))} />}
     {craftDayInvalid && <p role="alert" className="text-ruby">A campaign day is a whole number from 1.</p>}
     {quantityPatterns[selectedKind] && <label className="block text-sm">{selectedKind === 'ship-repair' ? 'Hit Points to repair' : 'Quantity'}<input type="text" inputMode="numeric" value={quantity} disabled={!!pending || preview.isPending} onChange={event => changeCoinInput(() => setQuantity(event.target.value))} className="block min-h-11 w-full bg-midnight p-2" /></label>}
+    {bookOffer && <BookSpellFields spells={bookOffer.spells!} chosen={bookSpells} disabled={!!pending || preview.isPending} onChange={ids => changeCoinInput(() => setBookSpells(ids))} />}
     {isCoinAction(selectedKind) && <CoinFields parts={selectedKind === 'trade-sell' ? ['received'] : ['paid', 'change']} entry={coinEntry} disabled={!!pending || preview.isPending} onChange={entry => changeCoinInput(() => setCoinEntry(entry))} />}
     {isCoinAction(selectedKind) && <p className="text-sm text-pewter">Leave every box empty and the preview picks coins that fit.</p>}
     {coinEntryInvalid && <p role="alert" className="text-ruby">{selectedKind === 'ship-repair' ? 'Coin counts and repaired Hit Points are whole numbers.' : 'Coin counts are whole numbers; a quantity is 1 to 100.'}</p>}
-    <button type="button" className="min-h-11 border border-gold/40 px-4 text-gold disabled:opacity-50" disabled={!selection || !casterChoices || (choosingLesson && !completeLesson(lesson)) || (initiateName && !initiateChoice) || (needsAdditional && !additional) || coinEntryInvalid || craftDayInvalid || preview.isPending || !!pending} onClick={() => { confirmation.reset(); setCompleted(null); preview.mutate(() => previewRequest(selection)); }}>{preview.isPending ? 'Preparing preview…' : 'Preview action'}</button>
+    <button type="button" className="min-h-11 border border-gold/40 px-4 text-gold disabled:opacity-50" disabled={!selection || !casterChoices || (choosingLesson && !completeLesson(lesson)) || (initiateName && !initiateChoice) || (needsAdditional && !additional) || coinEntryInvalid || noBookSpell || craftDayInvalid || preview.isPending || !!pending} onClick={() => { confirmation.reset(); setCompleted(null); preview.mutate(() => previewRequest(selection)); }}>{preview.isPending ? 'Preparing preview…' : 'Preview action'}</button>
     {preview.isError && <p role="alert" className="text-ruby">Could not prepare this action. Try the preview again.</p>}
     {pending && !result && <button type="button" disabled={confirmation.isPending} className="min-h-11 text-gold" onClick={() => confirmation.mutate(pending)}>Retry same action</button>}
     {confirmation.isError && <p role="alert">{confirmation.error instanceof APIError && confirmation.error.status === 409 ? confirmation.error.message : 'Could not confirm delivery. Retry the same action; its ID is retained.'}</p>}
@@ -703,6 +715,18 @@ function RestSpellFields({ spellbook, prepared, drop, add, masteryDrop, masteryA
       {masteryDrop && <label className="block">New Mastery spell (same level, Action casting time)<select value={masteryAdd} disabled={disabled} onChange={event => onMastery(masteryDrop, event.target.value)} className="block min-h-11 w-full border border-gold/40 bg-transparent px-2"><option value="">Choose a book spell</option>{spellbook.book.filter(id => !spellbook.mastery?.includes(id) && !prepared.includes(id)).map(id => <option key={id} value={id}>{id}</option>)}</select></label>}
     </fieldset>}
     {drop && <label className="block">New Wizard cantrip (spell ID)<input type="text" value={add} disabled={disabled} onChange={event => onAdd(event.target.value.trim())} className="block min-h-11 w-full border border-gold/40 bg-transparent px-2" /></label>}
+  </fieldset>;
+}
+
+// The spells a Wizard writes in a book, each with its hours and price. The server prices the work again.
+function BookSpellFields({ spells, chosen, disabled, onChange }: { readonly spells: BookSpell[]; readonly chosen: string[]; readonly disabled: boolean; readonly onChange: (ids: string[]) => void }) {
+  const picked = spells.filter(spell => chosen.includes(spell.id));
+  const price = (hours: number, cp: number) => `${hours} ${hours === 1 ? 'hour' : 'hours'}, ${formatCoinValue(cp)}`;
+  return <fieldset className="space-y-1 text-sm">
+    <legend>Spells to write</legend>
+    <p>{picked.length} of {spells.length} chosen{picked.length > 0 && `: ${price(picked.reduce((sum, spell) => sum + spell.hours, 0), picked.reduce((sum, spell) => sum + spell.price_cp, 0))}`}</p>
+    {spells.length > 1 && <button type="button" className="min-h-11 border border-gold/40 px-4 text-gold disabled:opacity-50" disabled={disabled} onClick={() => onChange(picked.length === spells.length ? [] : spells.map(spell => spell.id))}>{picked.length === spells.length ? 'Choose none' : 'Choose all'}</button>}
+    {spells.map(spell => <label key={spell.id} className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={chosen.includes(spell.id)} disabled={disabled} onChange={event => onChange(event.target.checked ? [...picked.map(p => p.id), spell.id] : picked.filter(p => p.id !== spell.id).map(p => p.id))} />{spell.name}, level {spell.level}: {price(spell.hours, spell.price_cp)}</label>)}
   </fieldset>;
 }
 

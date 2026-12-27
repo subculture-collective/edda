@@ -77,6 +77,12 @@ func ReadIdentifyFinding(ctx context.Context, db statedb.DBTX, campaign, actor, 
 		r.Properties = []string{"A spell-infused berry lasts one day; eating one with a Bonus Action provides nourishment for one day and restores one Hit Point."}
 		r.CreatedBy = "Goodberry"
 	}
+	// Only its owner, or someone who casts Identify, can read a spellbook
+	// (PDF p. 78); MarkBookReader keeps the caster as a reader.
+	if book, ok := srd521.ReadOwnedBook(name, raw); ok && book.ID == srd521.SpellbookID && len(book.Spells) > 0 {
+		known, r.Name = true, name
+		r.Properties = append(r.Properties, "You can read this spellbook from now on. It holds "+joinNames(book.SpellNames())+".")
+	}
 	if !known {
 		return nil, nil
 	}

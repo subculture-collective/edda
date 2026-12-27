@@ -54,45 +54,6 @@ func TestInitialSpellbookHoldsSixLevelOneSpells(t *testing.T) {
 	}
 }
 
-func TestCopyOwnSpellCostsOneHourAndTenGoldPerLevel(t *testing.T) {
-	g := wizardAt(t, 5)
-	two := spellsOf(g.build.Features.Spellbook, 2, "", 1)[0]
-	g.build.Features.Spellbook.Book = append(g.build.Features.Spellbook.Book, two)
-	before := slices.Clone(g.build.Features.Spellbook.Book)
-	c, err := CopyOwnSpell(&g.build, 5, two, 2, 20)
-	if err != nil || c.Hours != 2 || c.Gold != 20 {
-		t.Fatalf("%v %+v", err, c)
-	}
-	if !slices.Equal(before, g.build.Features.Spellbook.Book) {
-		t.Error("copying changed the own book")
-	}
-	// A level 1 spell costs one hour and 10 GP; extra offered is not charged.
-	one := g.build.Features.Spellbook.Book[0]
-	if c, err := CopyOwnSpell(&g.build, 5, one, 5, 100); err != nil || c.Hours != 1 || c.Gold != 10 {
-		t.Errorf("%v %+v", err, c)
-	}
-	for reason, c := range map[string]struct {
-		spell       string
-		hours, gold int
-	}{
-		"one hour for level 2": {two, 1, 20},
-		"19 GP for level 2":    {two, 2, 19},
-		"found foreign text":   {spellsOf(g.build.Features.Spellbook, 1, "", 1)[0], 9, 999},
-		"a non-list spell":     {"aid", 9, 999},
-		"a cantrip":            {"acid-splash", 9, 999},
-	} {
-		if _, err := CopyOwnSpell(&g.build, 5, c.spell, c.hours, c.gold); err == nil {
-			t.Errorf("%s was accepted", reason)
-		}
-	}
-	if _, err := CopyOwnSpell(&resourceBuild(t, "sorcerer", 5, 10).build, 5, one, 9, 99); err == nil {
-		t.Error("a Sorcerer copied a spell")
-	}
-	if h, gp := CopyOwnSpellCost(9); h != 9 || gp != 90 {
-		t.Errorf("level 9 costs %d hours and %d GP", h, gp)
-	}
-}
-
 func TestPreparationFollowsTheTableAndTheOwnSlots(t *testing.T) {
 	g := wizardAt(t, 2)
 	book := g.build.Features.Spellbook

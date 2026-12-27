@@ -160,7 +160,8 @@ func arcaneAccess(b *Build, level int, id string) (prepared, inBook bool) {
 		return false, false
 	}
 	prepared = slices.Contains(book.Cantrips, id) || slices.Contains(book.Prepared, id) || slices.Contains(book.Mastery, id) || slices.Contains(book.Signature, id)
-	return prepared, slices.Contains(book.Book, id)
+	// A Ritual of an unprepared spell is read from the book.
+	return prepared, !book.Away && slices.Contains(book.Book, id)
 }
 
 // preparedOwnSpell reports a prepared spell from a list the class may prepare

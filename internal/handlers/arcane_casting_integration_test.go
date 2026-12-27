@@ -136,6 +136,26 @@ func TestIntegrationFlexibleCastingConvertsSlotsAndPoints(t *testing.T) {
 	g.refused(toSlot(3), "Sorcerer level 5")
 }
 
+// "You can create a spell slot ... Any spell slot you create with this feature
+// vanishes when you finish a Long Rest": a Short Rest leaves it.
+func TestIntegrationCreatedSlotsVanishAtALongRest(t *testing.T) {
+	f := newResourceTable(t, "sorcerer", 5, 16)
+	f.spend(map[string]any{"slots_spent": []int{1}})
+	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: srd521.FlexibleToSlot, SlotLevel: 2}), uuid.Nil))
+	if got := f.resources(f.sheet()); !slices.Equal(f.ledger().CreatedSlots, []int{0, 1}) || got["created-slot-2"] != "1/1" || got["spell-slot-1"] != "3/4" {
+		t.Fatalf("created: %+v %v", f.ledger(), got)
+	}
+	f.restOnce(game.ActionIntent{Kind: srd521.ShortRest})
+	if got := f.resources(f.sheet()); got["created-slot-2"] != "1/1" {
+		t.Fatalf("after a Short Rest: %v", got)
+	}
+	f.restOnce(game.ActionIntent{Kind: srd521.LongRest})
+	got := f.resources(f.sheet())
+	if _, left := got["created-slot-2"]; left || len(f.ledger().CreatedSlots) != 0 || got["spell-slot-1"] != "4/4" || got["spell-slot-2"] != "3/3" || got[srd521.ResourceSorceryPoints] != "5/5" {
+		t.Fatalf("after a Long Rest: %+v %v", f.ledger(), got)
+	}
+}
+
 func TestIntegrationWizardSignatureAndMasteryCastWithoutASlot(t *testing.T) {
 	f := newResourceTable(t, "wizard", 20, 10)
 	cantrips := []string{"acid-splash", "chill-touch", "dancing-lights", "fire-bolt", "light"}

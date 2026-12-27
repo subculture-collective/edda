@@ -205,3 +205,66 @@ for (const width of [1440, 390]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 }
+
+for (const width of [1440, 390]) {
+  test(`writes a new spellbook and takes the old one back at ${width}px`, async ({ page, game }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const requests: Record<string, unknown>[] = [];
+    const previews: Record<string, string>[] = [];
+    const book = (id: string, name: string, wizard_book: object) => ({ id, name, item_type: 'misc', rarity: 'common', description: '', campaign_id: 'alpha', player_character_id: 'hero', quantity: 1, equipped: false, properties: {}, wizard_book });
+    const spells = [{ id: 'shield', name: 'Shield', level: 1, hours: 1, price_cp: 1000 }, { id: 'web', name: 'Web', level: 2, hours: 2, price_cp: 2000 }, { id: 'fireball', name: 'Fireball', level: 3, hours: 3, price_cp: 3000 }];
+    let saved: unknown = null;
+    await page.route(path + '/character/inventory', route => route.fulfill({ json: [
+      ...(saved ? [] : [book('blank', 'Book', { work: 'new', spells })]),
+      book('old', 'Spellbook', { use: true, holds: ['Shield'], reason: 'Make it your spellbook before you write in it.' }),
+      book('sealed', "Another Wizard's Spellbook", { reason: "Only its owner can read a Wizard's spellbook, or someone who casts Identify on it." }),
+    ] }));
+    await page.route(path + '/character', route => route.fulfill({ json: { ...character(), rules_version: 'srd-5.2.1', sheet: { ...fixture.sheet, resources: [], capabilities: [] } } }));
+    await page.route(path + '/character/action-preview?*', route => {
+      const query = Object.fromEntries(new URL(route.request().url()).searchParams);
+      previews.push(query);
+      return route.fulfill({ json: { intent: query, rules_version: 'srd-5.2.1', available: true, expected_revision: 'economy-v1:x', targets: [], costs: [], cost_status: 'server-owned',
+        options: ['Write Shield and Fireball in a blank Book: 4 hours and 40 GP. It becomes your spellbook.'], source_ids: ['s'] } });
+    });
+    await page.route(path + '/action?*', route => route.fulfill({ json: saved ? { result: saved } : null }));
+    await page.route(path + '/action/confirm', route => {
+      const request = route.request().postDataJSON();
+      requests.push(request);
+      const reason = 'Mira writes a new spellbook with Shield and Fireball. 4 hours and 40 GP are spent.';
+      saved = { action_id: request.action_id, turn_number: 2, narrative: reason, combat_active: false, state_changes: [], resolution_events: [{ type: 'srd_coins', label: 'Coins', outcome: reason, details: { receipt: {
+        rules_version: 'srd-5.2.1', kind: 'spellbook-copy', reason, source_ids: ['s'], book: { work: 'new', spells: [spells[0], spells[2]], hours: 4, price_cp: 4000, time_before: 0, time_after: 14400, expired: 'Detect Magic' },
+      } } }] };
+      return route.fulfill({ json: saved });
+    });
+    await signIn(page);
+    await page.goto('/play/alpha');
+    await page.getByRole('tab', { name: 'Character', exact: true }).click();
+    const action = page.getByLabel('Character action');
+    await expect(action.locator('optgroup[label="Spellbooks"] option')).toHaveText(['Write a new spellbook in: Book', 'Make this your spellbook: Spellbook']);
+    const preview = page.getByRole('button', { name: 'Preview action', exact: true });
+
+    await action.selectOption({ label: 'Write a new spellbook in: Book' });
+    const picker = page.getByRole('group', { name: 'Spells to write' });
+    await expect(picker).toContainText('0 of 3 chosen');
+    await expect(preview).toBeDisabled();
+    await picker.getByRole('button', { name: 'Choose all' }).click();
+    await expect(picker).toContainText('3 of 3 chosen: 6 hours, 60 GP');
+    await picker.getByRole('checkbox', { name: 'Web, level 2: 2 hours, 20 GP' }).uncheck();
+    await expect(picker).toContainText('2 of 3 chosen: 4 hours, 40 GP');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await preview.click();
+    await expect(page.getByText('It becomes your spellbook.')).toBeVisible();
+    expect(previews.at(-1)).toEqual({ actor_id: 'hero', kind: 'spellbook-copy', entry_id: 'blank=shield,fireball' });
+    await page.getByRole('button', { name: 'Confirm action', exact: true }).click();
+    const receipt = page.getByRole('tabpanel', { name: 'Character', exact: true }).getByLabel('Saved coin receipt');
+    await expect(receipt).toContainText('4 hours and 40 GP are spent.');
+    await expect(receipt).toContainText('Detect Magic expired.');
+    expect(requests).toHaveLength(1);
+
+    await action.selectOption({ label: 'Make this your spellbook: Spellbook' });
+    await expect(picker).toHaveCount(0);
+    await preview.click();
+    await expect.poll(() => previews.at(-1)).toEqual({ actor_id: 'hero', kind: 'spellbook-copy', entry_id: 'old=use' });
+    expect(game.actions).toEqual([]);
+  });
+}

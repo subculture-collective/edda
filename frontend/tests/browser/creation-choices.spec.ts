@@ -43,7 +43,7 @@ for (const width of [1440, 390]) {
     const gold = wizard ? 5 : sorcerer ? 28 : 19;
     const choices = wizard ? [
       { kind: 'starting-equipment', entry_id: 'a', label: "Package A: Daggers (2), Arcane Focus (Quarterstaff), Robe, Spellbook, Scholar's Pack, 5 GP. Wizard class skills: arcana, history; 3 cantrips; a six-spell initial book with 4 prepared spells" },
-      { kind: 'starting-equipment', entry_id: 'b', label: 'Package B: 55 GP. Wizard class skills: arcana, history; 3 cantrips; a six-spell initial book with 4 prepared spells' },
+      { kind: 'starting-equipment', entry_id: 'b', label: 'Package B: Spellbook, 55 GP. Wizard class skills: arcana, history; 3 cantrips; a six-spell initial book with 4 prepared spells' },
     ] : sorcerer ? [
       { kind: 'starting-equipment', entry_id: 'a', label: "Package A: Spear, Daggers (2), Arcane Focus (crystal), Dungeoneer's Pack, 28 GP. Sorcerer class skills: arcana, persuasion; spells: fire-bolt, ray-of-frost, shocking-grasp, acid-splash, charm-person, shield" },
       { kind: 'starting-equipment', entry_id: 'b', label: 'Package B: 50 GP. Sorcerer class skills: arcana, persuasion; spells: fire-bolt, ray-of-frost, shocking-grasp, acid-splash, charm-person, shield' },

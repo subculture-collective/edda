@@ -971,6 +971,9 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			if flame.Potent {
 				r.SourceIDs = append(r.SourceIDs, srd521.ClericPotentSource)
 			}
+			if flame.Halved {
+				r.SourceIDs = append(r.SourceIDs, srd521.EvokerPotentAttackSource)
+			}
 			// Improved Blessed Strikes: a creature took damage from the
 			// cantrip, so the Cleric's chosen option gives itself or one of its
 			// characters Temporary Hit Points, once for the cast. A save that

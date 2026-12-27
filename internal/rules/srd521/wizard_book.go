@@ -8,18 +8,13 @@ import (
 )
 
 // Wizard spellbook rules on the isolated fixture, part two (SRD 5.2.1 PDF pp.
-// 77-79; adapted, see Attribution): copying a found spell, replacing a lost
-// book, Spell Mastery selection, and what a finished Long Rest lets the Wizard
+// 77-79; adapted, see Attribution): copying a found spell, Spell Mastery selection, and what a finished Long Rest lets the Wizard
 // change. They change the saved spellbook only. Casting is not played.
 const (
 	// FoundHoursPerLevel and FoundGoldPerLevel are the time and gold to decipher
 	// and copy one found spell into the own book, for each spell level.
 	FoundHoursPerLevel = 2
 	FoundGoldPerLevel  = 50
-	// LostBookHoursPerLevel and LostBookGoldPerLevel price copying one prepared
-	// spell into a replacement book, for each spell level.
-	LostBookHoursPerLevel = 1
-	LostBookGoldPerLevel  = 10
 )
 
 // highestSlotLevel is the highest spell slot level a full caster of level has.
@@ -49,6 +44,9 @@ func CopyFoundSpell(b *Build, level int, spell string, hours, gold int) (*SpellC
 	if err != nil {
 		return nil, err
 	}
+	if err := s.awayError(); err != nil {
+		return nil, err
+	}
 	entry, ok := WizardListSpell(spell)
 	switch {
 	case !ok || entry.Level < 1:
@@ -63,57 +61,14 @@ func CopyFoundSpell(b *Build, level int, spell string, hours, gold int) (*SpellC
 		return nil, fmt.Errorf("copying a found level %d spell takes %d hours and %d GP", entry.Level, needHours, needGold)
 	}
 	s.Book = append(slices.Clone(s.Book), spell)
+	s.settle()
 	return &SpellCopy{Spell: spell, Hours: needHours, Gold: needGold, SourceIDs: []string{wizardSpellcastingSource}}, nil
-}
-
-// LostBook is the public account of replacing a lost spellbook.
-type LostBook struct {
-	// Spells are the spells the new book holds.
-	Spells []string `json:"spells"`
-	Hours  int      `json:"hours"`
-	Gold   int      `json:"gold"`
-	// SourceIDs name the rule applied.
-	SourceIDs []string `json:"source_ids"`
 }
 
 // alwaysPrepared lists the spells the Wizard has prepared at all times: the
 // prepared list, then Signature and Mastery spells, which stay outside it.
 func (s *WizardSpellbook) alwaysPrepared() []string {
 	return slices.Concat(s.Prepared, s.Signature, s.Mastery)
-}
-
-// ReplaceLostBook reconstructs a lost spellbook from the spells the Wizard has
-// prepared, with the always prepared Signature and Mastery spells, at 1 hour
-// and 10 GP per spell level each. Every other spell the old book held is gone
-// until the Wizard finds it again. The offered hours and gold must cover the
-// price. The cantrips, prepared list and Savant record stay.
-func ReplaceLostBook(b *Build, level int, hours, gold int) (*LostBook, error) {
-	s, err := wizardSpellbook(b, level)
-	if err != nil {
-		return nil, err
-	}
-	keep := s.alwaysPrepared()
-	if len(keep) == 0 {
-		return nil, fmt.Errorf("a lost book can only be rebuilt from prepared spells, and none are prepared")
-	}
-	needHours, needGold := 0, 0
-	for _, id := range keep {
-		spell, _ := WizardListSpell(id)
-		needHours += spell.Level * LostBookHoursPerLevel
-		needGold += spell.Level * LostBookGoldPerLevel
-	}
-	if hours < needHours || gold < needGold {
-		return nil, fmt.Errorf("rebuilding the book takes %d hours and %d GP", needHours, needGold)
-	}
-	// Keep the old order for the spells that remain.
-	var next []string
-	for _, id := range s.Book {
-		if slices.Contains(keep, id) {
-			next = append(next, id)
-		}
-	}
-	s.Book = next
-	return &LostBook{Spells: slices.Clone(next), Hours: needHours, Gold: needGold, SourceIDs: []string{wizardSpellcastingSource}}, nil
 }
 
 // ChooseSpellMastery records the level 18 Wizard's Spell Mastery: one level 1
@@ -152,12 +107,16 @@ func ReplaceSpellMastery(b *Build, level int, drop, add string) error {
 	if level < MasteryLevelMin || len(s.Mastery) != 2 || i < 0 || add == drop {
 		return fmt.Errorf("replace one of your Spell Mastery spells with a different book spell of its level")
 	}
+	if err := s.awayError(); err != nil {
+		return err
+	}
 	next := s.clone()
 	next.Mastery[i] = add
 	if err := validateWizardSpellbook(level, b.Features.Subclass, next); err != nil {
 		return err
 	}
 	s.Mastery = next.Mastery
+	s.settle()
 	return nil
 }
 

@@ -50,6 +50,8 @@ type EconomyPlan struct {
 	Repair *RepairPlan
 	// Copy is the scroll whose spell a Wizard copies.
 	Copy *SpellbookCopyPlan
+	// Book is a Wizard's work with a book.
+	Book *BookWorkPlan
 	// Craft is the project a paid start opens.
 	Craft *CraftStartPlan
 	// Receipt and Narrative are the public history.

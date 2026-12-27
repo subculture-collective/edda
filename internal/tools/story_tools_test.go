@@ -2,6 +2,7 @@ package tools
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -164,6 +165,7 @@ func TestParseGoods(t *testing.T) {
 			t.Errorf("%s: %+v, %v", name, offer, err)
 		}
 	}
+	manySpells := slices.Repeat([]any{"Web"}, srd521.BookSpellsMax+1)
 	for name, tc := range map[string]struct {
 		args map[string]any
 		ok   bool
@@ -177,9 +179,15 @@ func TestParseGoods(t *testing.T) {
 		"none of it":       {map[string]any{"equipment": "Dagger", "quantity": 0.0, "reason": "Found"}, false},
 		"too many letters": {map[string]any{"name": "Letter", "description": "Sealed.", "quantity": 11.0, "reason": "Found"}, false},
 		"a long name":      {map[string]any{"name": long, "description": "Sealed.", "reason": "Found"}, false},
+		"spells in notes":  {map[string]any{"name": "Page", "description": "Burned.", "spells": []any{" Web "}, "reason": "Found"}, true},
+		"a spellbook":      {map[string]any{"equipment": "Spellbook", "spells": []any{"Web", "Haste"}, "reason": "Found"}, true},
+		"spells as text":   {map[string]any{"equipment": "Spellbook", "spells": "Web", "reason": "Found"}, false},
+		"an unnamed spell": {map[string]any{"equipment": "Spellbook", "spells": []any{" "}, "reason": "Found"}, false},
+		"too many spells":  {map[string]any{"equipment": "Spellbook", "spells": manySpells, "reason": "Found"}, false},
+		"two texts":        {map[string]any{"name": "Page", "description": "Burned.", "spells": []any{"Web"}, "quantity": 2.0, "reason": "Found"}, false},
 	} {
 		gift, err := parseItemGift(tc.args)
-		if (err == nil) != tc.ok || name == "equipment" && gift.Quantity != 1 {
+		if (err == nil) != tc.ok || name == "equipment" && gift.Quantity != 1 || name == "spells in notes" && !slices.Equal(gift.Spells, []string{"Web"}) {
 			t.Errorf("give %s: %+v, %v", name, gift, err)
 		}
 	}

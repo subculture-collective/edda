@@ -191,6 +191,10 @@ it:
 - An object that matters only to the story, such as a letter or a key. It has a
   name and a description you can read, weighs nothing and has no effect in the
   rules.
+- A page or notes with up to 20 Wizard spells, for a Wizard to
+  [copy](wizard-and-sorcerer.md#spellbooks-as-items-1767-1770-to-1772), or another
+  Wizard's spellbook, which your character can read after casting Identify on it.
+- Your own spellbook, when your character gets back one that it gave away.
 
 The SRD leaves treasure to the GM, so these limits on magic items are Edda's:
 

@@ -529,6 +529,11 @@ change.
   intent. A sale also needs the item's ID from `targets` as `target_id`.
 - The charge is gone after the next story turn. The offers stay at the location.
 
+To write spells in a book, preview `spellbook-copy` with `entry_id`
+`<item ID>=<spell>,<spell>`, choosing from `wizard_book.spells` of the inventory
+item. When `wizard_book.use` is true, `<item ID>=use` makes that book the current
+spellbook. For a scroll, `entry_id` is the item's ID alone.
+
 ### Questions about the scene
 
 A preview of a spell or power that depends on the scene carries `scene_form`
@@ -797,6 +802,13 @@ interface ItemResponse {
     needs_attunement: boolean;
     attuned: boolean;
     usable: boolean; // has an action of its own (item-use)
+  };
+  wizard_book?: { // a book or notes a Wizard can work with
+    work?: "new" | "backup" | "add" | "write" | "found";
+    spells?: Array<{ id: string; name: string; level: number; hours: number; price_cp: number }>;
+    use?: boolean; // another spellbook of the Wizard's own
+    holds?: string[]; // the names of the spells in it
+    reason?: string; // why there is nothing to do
   };
 }
 
