@@ -325,6 +325,7 @@ func rollNPCAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 		incoming.Advantage = append(incoming.Advantage, reason)
 	}
 	foeRollEffects(encounter, attacker, strength, &incoming)
+	waterHinders(encounter, attacker, facts.Bandit, facts.Foe, id, &incoming)
 	if encounter.SunlightSensitive(attacker) {
 		incoming.Disadvantage = append(incoming.Disadvantage, srd521.SunlightSensitivityDisadvantage)
 	}
@@ -365,6 +366,7 @@ func rollNPCAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 		return nil, err
 	}
 	attack.SourceIDs = append(attack.SourceIDs, conditions.SourceIDs...)
+	attack.CiteWater()
 	if circled {
 		attack.SourceIDs = append(attack.SourceIDs, srd521.SourceID(srd521.MagicCircleSpell))
 	}
@@ -584,6 +586,8 @@ func allyClosesIn(ctx context.Context, encounter *combat.Encounter, ally *combat
 	breathes := dragonOf(ally) != nil && encounter.CanNear(ally.ID, srd521.DraconicBreathFeet)
 	went := encounter.CloseIn(!familiar && !dazed && !firesWebs(ally) && !breathes)
 	switch {
+	case encounter.KeepsAway(ally.ID):
+		return nil, "", " " + ally.Name + " keeps away while its ink lasts.", nil
 	case went.Foe == nil:
 		return nil, "", " " + ally.Name + " holds its turn: it can't get to a foe.", nil
 	case went.Feet == 0 && !went.Beside:

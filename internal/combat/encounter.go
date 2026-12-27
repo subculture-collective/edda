@@ -310,6 +310,8 @@ type EncounterActor struct {
 	// Reckless is set by a Reckless Attack until the start of the actor's
 	// next turn.
 	Reckless bool `json:"reckless,omitempty"`
+	// Swims is the actor's Swim Speed in a fight underwater (underwater.go), or 0.
+	Swims int `json:"swims,omitempty"`
 	// FreeMovement is a live Freedom of Movement on the actor or a worn Ring of
 	// Free Action, read from its saved state whenever an action is confirmed.
 	// RingFree says only the ring gives it: no Swim Speed, and no escape from a
@@ -687,6 +689,11 @@ type Encounter struct {
 	HitYou []uuid.UUID `json:"hit_you,omitempty"`
 	// Light is the scene's trusted light ruling (scene_light.go).
 	Light *SceneLight `json:"light,omitempty"`
+	// Water says that the fight takes place underwater, and in which water
+	// (underwater.go).
+	Water string `json:"water,omitempty"`
+	// Ink is the ink that creatures released in this fight (ink.go).
+	Ink []Ink `json:"ink,omitempty"`
 	// AlertSwap is Alert's Initiative Swap window, open between rolling
 	// Initiative and the first turn (alert.go).
 	AlertSwap bool `json:"alert_swap,omitempty"`
@@ -1266,7 +1273,7 @@ func (e *Encounter) spendAction(surge bool) error {
 
 // Approach moves the active NPC toward the player in 5-foot steps along the
 // declared distance while it is beyond within feet and its movement and a
-// clear path allow. It returns the feet closed and whether it ended within
+// clear path allow. An Octopus that fled in its ink stays away. It returns the feet closed and whether it ended within
 // that distance. Unresolved spatial facts return an error before moving.
 func (e *Encounter) Approach(within int) (int, bool, error) {
 	if e.Space == nil {
@@ -1276,7 +1283,7 @@ func (e *Encounter) Approach(within int) (int, bool, error) {
 		return 0, false, err
 	}
 	start := *e.Space
-	for e.Status == "active" && *e.Space.DistanceFeet > within {
+	for e.Status == "active" && *e.Space.DistanceFeet > within && !e.KeepsAway(e.Active().ID) {
 		// A blocked path, an unseen target or spent movement ends the approach.
 		if e.Spend(e.Active().ID, EncounterApproach) != nil {
 			if d := e.Space.along(); !e.Active().Player {
@@ -1314,9 +1321,11 @@ func (e *Encounter) travel(id uuid.UUID, feet int) {
 	e.strays(id)
 }
 
-// strays counts that a creature moved, in case it stood beside its spectral pack. A
-// preview's copy of the encounter shares the zone, so this changes a copy.
+// strays notes that a creature moved: it sees past an Octopus's ink, and may have stood
+// beside its spectral pack. A preview's copy of the encounter shares the zone, so this
+// changes a copy.
 func (e *Encounter) strays(id uuid.UUID) {
+	e.leavesInk(id)
 	if e.Zone == nil || e.Zone.Spell != srd521.ConjureAnimalsSpell || e.Zone.CasterID != id {
 		return
 	}
@@ -1362,6 +1371,7 @@ func (e *Encounter) Advance() {
 	e.EndGrapples()
 	e.clearTurnStart()
 	e.ResetBudget()
+	e.swimsRoundInk()
 	e.Budget.Returned = back
 	e.standNPC()
 	// Dodge, Reckless Attack and a player's Sap last until the start of the
@@ -1619,6 +1629,7 @@ func (e *Encounter) NPCStood() []string { return e.stood }
 // ResetBudget gives the active actor a fresh turn budget. A player who
 // regains Hit Points at the start of its turn gets its Speed back this way.
 func (e *Encounter) ResetBudget() {
+	e.sink(e.Active())
 	e.resetHorse()
 	e.Chilled = nil
 	e.Budget = TurnBudget{Action: true, BonusAction: true, Movement: actorSpeed(*e.Active()), HasteAction: e.Active().Player && e.Hasted(e.Active().ID)}
@@ -2072,8 +2083,9 @@ func (e *Encounter) SpendSpell(actor uuid.UUID, bonus bool) error {
 }
 
 // MoveCost is the movement one 5-foot step costs the active actor. A Prone
-// actor crawls: each foot costs 1 extra foot. Difficult Terrain adds one more
-// foot per foot, even when multiple effects overlap.
+// actor crawls: each foot costs 1 extra foot. So does swimming without a Swim
+// Speed in a fight underwater. Difficult Terrain adds one more foot per foot, even
+// when multiple effects overlap.
 // A grappler dragging the creature it grapples pays 1 extra foot per foot
 // unless that creature is Tiny or two sizes smaller; unknown sizes count as
 // paying it here, and Spend refuses the move until they are declared.
@@ -2121,6 +2133,9 @@ func (e *Encounter) moveCostFor(kind string) (int, error) {
 		cost += feet
 	}
 	if kind == EncounterApproach && e.Headwind(e.Active().ID) {
+		cost += feet
+	}
+	if e.wades(e.Active().ID) {
 		cost += feet
 	}
 	switch {
@@ -2203,6 +2218,9 @@ func actorSpeed(actor EncounterActor) int {
 	speed := 30
 	if actor.Speed > 0 {
 		speed = actor.Speed
+	}
+	if actor.Swims > 0 {
+		speed = actor.Swims
 	}
 	if actor.HamstrungBy != uuid.Nil {
 		speed -= srd521.HamstringFeet

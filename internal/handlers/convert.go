@@ -272,6 +272,8 @@ func npcToResponse(n statedb.Npc) api.NPCResponse {
 	}
 	// What a Sprite learned with Heart Sight is the Sprite's knowledge.
 	delete(properties, srd521.HeartSightKey)
+	delete(properties, srd521.InkKey)
+	delete(properties, srd521.CreatureLongRestKey)
 	delete(properties, game.GlassBottleKey)
 	if target, ok := properties["srd521_target"].(map[string]any); ok {
 		delete(target, "eyebite_flight_route")
@@ -420,7 +422,7 @@ func stagedFightToAPI(fight *game.StagedFight) *api.StagedFight {
 		}
 		return out
 	}
-	return &api.StagedFight{Foes: creatures(fight.Foes), Allies: creatures(fight.Allies), DistanceFeet: fight.DistanceFeet, Light: fight.Light}
+	return &api.StagedFight{Foes: creatures(fight.Foes), Allies: creatures(fight.Allies), DistanceFeet: fight.DistanceFeet, Light: fight.Light, Underwater: fight.Water}
 }
 
 // namedCreature is one creature of a staged fight in the tool's answer.

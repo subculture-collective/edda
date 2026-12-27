@@ -166,6 +166,21 @@ func (c Creature) BubbleDash(underwater bool) (feet int, provokes bool, err erro
 	return c.Record.Speeds["swim"], false, nil
 }
 
-// OctopusInkCloudRuns is false: the Octopus's Ink Cloud Reaction is retained
-// data, owned by its own item (#1717).
-const OctopusInkCloudRuns = false
+// The Octopus's Ink Cloud (1/Day), a Reaction to a creature that ends its turn within
+// InkFeet of it underwater: the ink hides what is behind it for InkRounds rounds, and
+// the Octopus moves up to its Swim Speed (combat/ink.go).
+const (
+	InkCloud       = "ink-cloud"
+	InkCloudSource = beastsPage + "octopus"
+	InkFeet        = 5
+	InkRounds      = 10
+	// InkKey is the creature's record of when it spent the use. Its own Long Rest
+	// returns it (CreatureUseSpent).
+	InkKey = "srd521_ink"
+)
+
+// ReleasesInk reports the Octopus's stat block. The Giant Octopus releases its ink when
+// it takes damage, which Edda doesn't play.
+func (m Monster) ReleasesInk() bool {
+	return m.ID == InkCloudSource && slices.ContainsFunc(m.Reactions, func(a MonsterAction) bool { return a.ID == InkCloud })
+}

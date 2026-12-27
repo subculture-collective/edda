@@ -307,6 +307,7 @@ func strikeObject(encounter *combat.Encounter, npc *combat.EncounterActor, id, o
 		strength = srd521.FoeStrengthAttack(*encounter.Foe, id)
 	}
 	foeRollEffects(encounter, npc.ID, strength, &incoming)
+	waterHinders(encounter, npc.ID, encounter.Bandit, encounter.Foe, id, &incoming)
 	var attack *srd521.AttackReceipt
 	switch {
 	case encounter.Bandit != nil:
@@ -323,6 +324,7 @@ func strikeObject(encounter *combat.Encounter, npc *combat.EncounterActor, id, o
 	}
 	encounter.RevealFoe(npc.ID)
 	attack.SaveRider, attack.FormHit = nil, nil
+	attack.CiteWater()
 	return attack, alterDamage(encounter, npc.ID, attack, dice)
 }
 

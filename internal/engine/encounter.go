@@ -790,6 +790,7 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 		strength = srd521.FoeStrengthAttack(*encounter.Foe, id)
 	}
 	foeRollEffects(encounter, npc.ID, strength, &target)
+	waterHinders(encounter, npc.ID, bandit, encounter.Foe, id, &target)
 	if encounter.SunlightSensitive(npc.ID) {
 		target.Disadvantage = append(target.Disadvantage, srd521.SunlightSensitivityDisadvantage)
 	}
@@ -895,6 +896,7 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 	}
 	attack.TargetID = player.ID.String()
 	attack.Target = player.Name
+	attack.CiteWater()
 	for _, reason := range attack.Disadvantage {
 		switch reason {
 		case srd521.SapDisadvantage:
@@ -1158,6 +1160,25 @@ func foeRollEffects(encounter *combat.Encounter, attacker uuid.UUID, strength bo
 	}
 	if encounter.TakeEnfeebledNext(attacker) {
 		incoming.Disadvantage = append(incoming.Disadvantage, srd521.EnfeebledNextDisadvantage)
+	}
+}
+
+// waterHinders gives a creature's attack with a weapon the Disadvantage it has
+// underwater. id is the attack of a roster foe; a Bandit's profile names its own.
+func waterHinders(encounter *combat.Encounter, attacker uuid.UUID, bandit *srd521.BanditProfile, foe *srd521.FoeStatBlock, id string, incoming *srd521.IncomingAttack) {
+	var attack srd521.MonsterAction
+	var err error
+	switch {
+	case bandit != nil:
+		_, attack, err = bandit.Record()
+	case foe != nil:
+		_, attack, err = foe.FoeAttack(id)
+	}
+	if err != nil {
+		return
+	}
+	if reason := encounter.WaterHinders(attacker, attack); reason != "" {
+		incoming.Disadvantage = append(incoming.Disadvantage, reason)
 	}
 }
 

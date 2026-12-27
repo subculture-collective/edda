@@ -25,6 +25,11 @@ func (e *Encounter) Shoots(w srd521.Weapon, id uuid.UUID) error {
 	if (w.Ranged() || w.Thrown) && e.StormWind(e.player().ID, id) {
 		return errStormWind
 	}
+	if feet := e.DistanceTo(id); e.Underwater() && feet >= 0 {
+		if reason := srd521.WaterOutOfRange(w, feet); reason != "" {
+			return errors.New(reason)
+		}
+	}
 	return nil
 }
 

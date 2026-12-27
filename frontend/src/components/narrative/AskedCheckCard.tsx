@@ -76,7 +76,7 @@ export function StagedFightCard({ fight, disabled, onFight }: StagedFightCardPro
     <StoryCard
       name="A fight is at hand"
       title={`A fight is at hand: ${names(fight.foes)}`}
-      detail={`${fight.distance_feet} feet away, in ${fight.light} light.${fight.allies?.length ? ` Beside you: ${names(fight.allies)}.` : ''}`}
+      detail={`${fight.distance_feet} feet away, in ${fight.light} light${fight.underwater ? ', underwater' : ''}.${fight.allies?.length ? ` Beside you: ${names(fight.allies)}.` : ''}`}
       hint="Or write something else: talk, run or hide."
       button="Roll Initiative"
       disabled={disabled}

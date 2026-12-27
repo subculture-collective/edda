@@ -196,6 +196,16 @@ func hallowResistance(encounter *combat.Encounter, id uuid.UUID) []srd521.Resist
 	return []srd521.ResistanceSource{srd521.GroundResistance(b.CastID.String(), b.Type)}
 }
 
+// placeResistances are the Resistances that a creature has from where it is: on hallowed
+// ground, or underwater.
+func placeResistances(encounter *combat.Encounter, id uuid.UUID) []srd521.ResistanceSource {
+	out := hallowResistance(encounter, id)
+	if activeEncounter(encounter) && encounter.Underwater() {
+		out = append(out, srd521.WaterResistance())
+	}
+	return out
+}
+
 // harms says what the damage of a Forbiddance does to a creature outside a fight, or that
 // it does nothing to it.
 func (w *wardSpring) harms(c wardCreature) (string, error) {

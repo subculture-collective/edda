@@ -639,6 +639,10 @@ func TestSRDSystemMessage(t *testing.T) {
 	if got, want := system(), "30 feet away in dim light:\n- Grey Muzzle (npc_id "+wolf.String()+", stat block wolf)\n"; !strings.Contains(got, want) {
 		t.Errorf("want %q in:\n%s", want, got[len(prompt.GameMasterSRD):])
 	}
+	state.StagedFight.Water = "calm"
+	if got, want := system(), "30 feet away in dim light, underwater (calm):\n- Grey Muzzle"; !strings.Contains(got, want) {
+		t.Errorf("want %q in:\n%s", want, got[len(prompt.GameMasterSRD):])
+	}
 	if got := system(); strings.Contains(got, "## Asked Payment") || strings.Contains(got, "## Goods On Offer Here") {
 		t.Errorf("a payment or a shop that nobody named:\n%s", got[len(prompt.GameMasterSRD):])
 	}

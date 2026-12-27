@@ -136,6 +136,10 @@ func TestStoryNotices(t *testing.T) {
 	if len(beside) != 1 || !strings.Contains(beside[0], "Reed Wolf, 30 feet away in dim light. Beside you: Mara, Tom.") {
 		t.Fatalf("companions: %q", beside)
 	}
+	sunken := storyNotices([]engine.AppliedToolCall{call(domain.StageFightTool, `{"foes":[{"npc_id":"`+wolf+`","name":"Reef Shark"}],"distance_feet":30,"light":"dim","underwater":"calm"}`)})
+	if len(sunken) != 1 || !strings.Contains(sunken[0], "Reef Shark, 30 feet away in dim light, underwater. Type /fight") {
+		t.Fatalf("underwater: %q", sunken)
+	}
 	if got := storyNotices([]engine.AppliedToolCall{call(domain.OfferGoodsTool, `{"sells":[],"buys":[]}`)}); got != nil {
 		t.Fatalf("a closed shop has notices: %q", got)
 	}

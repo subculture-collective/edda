@@ -82,9 +82,10 @@ You never see the DC. The character response carries the open check as
 When creatures are about to fight your character, or you attack someone, the
 storyteller calls `stage_fight` with one or more creatures, a stat block for
 each, a distance from 5 to 80 feet and the light (`internal/tools/stage_fight.go`).
+It can also put the fight [underwater](underwater-combat.md).
 
-1. The web app shows a card with the creatures' names, the distance and the
-   light. The TUI prints them.
+1. The web app shows a card with the creatures' names, the distance, the
+   light and whether the fight is underwater. The TUI prints them.
    Companions who fight beside your character are named separately ("Beside you").
 2. Select **Roll Initiative** (TUI: `/fight TARGET-ID`) to prepare the start,
    then confirm it (TUI: `/confirm-fight`). Every creature on the card joins, and

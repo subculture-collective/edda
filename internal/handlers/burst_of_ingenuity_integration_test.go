@@ -66,4 +66,14 @@ func TestIntegrationBurstOfIngenuity(t *testing.T) {
 	if uses() != 1 || !strings.Contains(declared.Narrative, "Burst of Ingenuity added 2") {
 		t.Fatalf("declared save: %d %s", uses(), declared.Narrative)
 	}
+	// A Long Rest that the two take together is the sphinx's own too.
+	f.roll(f.request(f.previewIntent(save), f.actor), 9)
+	f.refused(save, "used Burst of Ingenuity twice")
+	f.exec(`UPDATE campaign_time SET day=day+1 WHERE campaign_id=$1`, f.campaign)
+	f.refused(save, "used Burst of Ingenuity twice")
+	f.roll(f.request(f.previewIntent(game.ActionIntent{Kind: srd521.LongRest}), uuid.Nil))
+	f.roll(f.request(f.previewIntent(save), f.actor), 9)
+	if uses() != 1 {
+		t.Fatalf("after the rest: %d uses", uses())
+	}
 }

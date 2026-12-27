@@ -158,6 +158,11 @@ func settleFlight(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID,
 	if err != nil {
 		return err
 	}
+	// Nobody flies underwater.
+	if encounter.Underwater() && !mist {
+		flight = 0
+	}
+	encounter.Swim(actorID, swimFeet(sheet, stats, actorID, now))
 	walk := a.Speed
 	if a.WalkBeforeFlight > 0 {
 		walk = a.WalkBeforeFlight
@@ -166,6 +171,18 @@ func settleFlight(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID,
 		encounter.SetFlight(actorID, speed, before)
 	}
 	return nil
+}
+
+// swimFeet is the character's Swim Speed now, or 0: its form's, or its own with the
+// Aquatic Adaptation of Alter Self.
+func swimFeet(sheet *srd521.CharacterSheet, stats []byte, actorID uuid.UUID, now int) int {
+	if form := beastShape(stats, now); form != nil {
+		return form.Speeds["swim"]
+	}
+	if self := game.ActiveAlterSelf(stats, actorID, now); self != nil && self.Choice == srd521.AlterSelfAquatic {
+		return max(sheet.SwimSpeed, sheet.WalkingSpeed())
+	}
+	return sheet.SwimSpeed
 }
 
 // beastShape is the Beast the character is, through Polymorph or a live Wild Shape,

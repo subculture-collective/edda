@@ -23,14 +23,14 @@ const (
 
 // foeStartOptions describes a roster foe joining an encounter: its record's
 // public numbers, its approach and each attack it plays.
-func foeStartOptions(target MartialTarget, m srd521.Monster) []string {
+func foeStartOptions(target MartialTarget, m srd521.Monster, water string) []string {
 	name := m.Name
 	if target.Foe.Size != "" {
 		name = target.Foe.Size + " " + name
 	}
 	speed, other, shifted := srd521.ShiftFormSpeed(target.Foe.Slug, target.Foe.Form)
 	if !shifted {
-		speed = m.Pace()
+		speed = pace(m, water)
 	}
 	options := []string{fmt.Sprintf("%s: %s AC %d; initiative %+d; speed %d feet; it picks its attack by distance on its turn.", target.Name, name, m.AC, m.Initiative.Modifier, speed)}
 	if shifted {
@@ -47,6 +47,9 @@ func foeStartOptions(target MartialTarget, m srd521.Monster) []string {
 	}
 	if body := target.Foe.Body(); body != nil && len(body.Unplayed()) > 0 {
 		options = append(options, "Edda does not play: "+strings.Join(body.Unplayed(), ", ")+".")
+	}
+	if note := inkRules(m, water); note != "" {
+		options = append(options, note)
 	}
 	if level := target.Foe.MissileLevel(); level > 0 {
 		options = append(options, fmt.Sprintf("Spellcasting (Magic Missile, level %d, at will): where none of its attacks reaches you, it casts %d darts at you as its Action if it sees you within %d feet. You may answer the casting with Shield or Counterspell.", level, srd521.StrikeCount(srd521.MagicMissileSpell, level), srd521.MissileRangeFeet))
@@ -149,6 +152,9 @@ func foeTurnPreview(pc domain.PlayerCharacter, encounter *combat.Encounter) ([]s
 	_, a, err := turn.Foe.FoeAttack(id)
 	if err != nil {
 		return nil, err
+	}
+	if turn.WaterHinders(turn.Active().ID, a) != "" {
+		options = append(options, "Underwater, its attack rolls with that weapon have Disadvantage.")
 	}
 	if turn.Foe.Slug == srd521.FoeWight && id == srd521.WightSword && distance <= 5 {
 		fits, err := srd521.LifeDrainFits(pc.Stats, pc.MaxHP)

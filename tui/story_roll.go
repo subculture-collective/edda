@@ -69,6 +69,7 @@ func stagedFightNotice(applied []engine.AppliedToolCall) string {
 		Allies       creatures `json:"allies"`
 		DistanceFeet int       `json:"distance_feet"`
 		Light        string    `json:"light"`
+		Underwater   string    `json:"underwater"`
 	}
 	if !storyResult(applied, domain.StageFightTool, &staged) || len(staged.Foes) == 0 {
 		return ""
@@ -84,8 +85,12 @@ func stagedFightNotice(applied []engine.AppliedToolCall) string {
 	if len(staged.Allies) > 0 {
 		beside = " Beside you: " + names(staged.Allies) + "."
 	}
-	return fmt.Sprintf("A fight is at hand: %s, %d feet away in %s light.%s Type /fight %s to prepare Initiative, or write something else: talk, run or hide.",
-		names(staged.Foes), staged.DistanceFeet, staged.Light, beside, staged.Foes[0].ID)
+	water := ""
+	if staged.Underwater != "" {
+		water = ", underwater"
+	}
+	return fmt.Sprintf("A fight is at hand: %s, %d feet away in %s light%s.%s Type /fight %s to prepare Initiative, or write something else: talk, run or hide.",
+		names(staged.Foes), staged.DistanceFeet, staged.Light, water, beside, staged.Foes[0].ID)
 }
 
 // askedPaymentNotice tells the player about the price a story turn named. It

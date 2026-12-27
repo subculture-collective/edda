@@ -167,6 +167,33 @@ func (r *emanationRun) foeSting(ctx context.Context, e *combat.Encounter, foe, p
 	return remember()
 }
 
+// spendDaily records on a creature when it spent the 1/Day use that key names.
+func (r *emanationRun) spendDaily(ctx context.Context, creature uuid.UUID, key string, now int) error {
+	raw, err := json.Marshal(map[string]int{"spent_at": now})
+	if err != nil {
+		return err
+	}
+	_, err = r.tx.Exec(ctx, `UPDATE npcs SET properties=jsonb_set(properties,ARRAY[$1::text],$2::jsonb),updated_at=clock_timestamp() WHERE id=$3 AND campaign_id=$4`, key, raw, creature, r.campaignID)
+	return err
+}
+
+// releaseInk has every Octopus beside its enemy, whose turn ends, release its ink and
+// swim away (docs/underwater-combat.md).
+func (r *emanationRun) releaseInk(ctx context.Context, e *combat.Encounter) error {
+	for _, id := range e.InkDue() {
+		now, err := r.now(ctx, e)
+		if err != nil {
+			return err
+		}
+		feet := e.ReleaseInk(id)
+		if err := r.spendDaily(ctx, id, srd521.InkKey, now); err != nil {
+			return err
+		}
+		r.areaNotes = append(r.areaNotes, game.InkNote(encounterActor(e, id).Name, feet))
+	}
+	return nil
+}
+
 // foeScare is the Quasit's Scare, once until it completes a Long Rest. The
 // Frightened creature repeats the save at the end of each of its turns, and
 // succeeds after 1 minute.
@@ -177,11 +204,7 @@ func (r *emanationRun) foeScare(ctx context.Context, e *combat.Encounter, foe, p
 		return err
 	}
 	foe.SpentUses = append(foe.SpentUses, srd521.FoeTacticScare)
-	raw, err := json.Marshal(map[string]int{"spent_at": now})
-	if err != nil {
-		return err
-	}
-	if _, err := r.tx.Exec(ctx, `UPDATE npcs SET properties=jsonb_set(properties,ARRAY[$1::text],$2::jsonb),updated_at=clock_timestamp() WHERE id=$3 AND campaign_id=$4`, srd521.ScareKey, raw, foe.ID, r.campaignID); err != nil {
+	if err := r.spendDaily(ctx, foe.ID, srd521.ScareKey, now); err != nil {
 		return err
 	}
 	saver, err := saverForFacts(ctx, r.tx, r.campaignID, foe.ID, player.ID, "wisdom", "none", srd521.ScareDC, e, nil)

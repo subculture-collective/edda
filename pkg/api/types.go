@@ -123,6 +123,8 @@ type StagedFight struct {
 	DistanceFeet int         `json:"distance_feet"`
 	// Light is bright or dim.
 	Light string `json:"light"`
+	// Underwater is calm or strong-current when the fight takes place underwater.
+	Underwater string `json:"underwater,omitempty"`
 }
 
 // StagedFoe is one creature of a staged fight, on either side.

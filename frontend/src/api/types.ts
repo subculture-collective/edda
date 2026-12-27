@@ -393,6 +393,8 @@ export interface StagedFight {
   allies?: { id: string; name: string }[];
   distance_feet: number;
   light: 'bright' | 'dim';
+  /** Set when the fight takes place underwater. */
+  underwater?: 'calm' | 'strong-current';
 }
 
 /** An ability check or saving throw the story asked for and has not taken up yet. The server never sends its DC. */

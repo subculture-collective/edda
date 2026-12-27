@@ -324,6 +324,13 @@ func TestACreaturesHitPointMaximumStaysPrivate(t *testing.T) {
 	}
 }
 
+func TestWhenACreatureSpentItsInkStaysPrivate(t *testing.T) {
+	npc := npcToResponse(statedb.Npc{Properties: []byte(`{"srd521_ink":{"spent_at":60},"srd521_long_rest":{"completed_at":30},"known":true}`)})
+	if len(npc.Properties) != 1 || npc.Properties["known"] != true {
+		t.Fatalf("NPC leaked its uses: %v", npc.Properties)
+	}
+}
+
 func TestHeartSightKnowledgeStaysWithTheSprite(t *testing.T) {
 	npc := npcToResponse(statedb.Npc{Properties: []byte(`{"srd521_heart_sight":{"alignment":"private"},"visible":"known"}`)})
 	if data := string(mustJSON(t, npc.Properties)); strings.Contains(data, "private") || !strings.Contains(data, "known") {

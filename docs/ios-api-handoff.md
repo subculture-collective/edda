@@ -437,6 +437,8 @@ starts it or a later story turn leaves it behind:
 ```
 
 - `light` is `bright` or `dim`.
+- `underwater` is `calm` or `strong-current` when the fight is
+  [underwater](underwater-combat.md). The field is absent on land.
 - `allies` fight beside the character. The field is absent when there are none.
 - To start it, prepare a sheet action with `kind` `combat-start`, then confirm the
   previewed intent with any of the foes as `target_id`. All of them join, and so do

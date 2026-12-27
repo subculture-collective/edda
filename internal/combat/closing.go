@@ -74,10 +74,14 @@ func reach(a *EncounterActor) int {
 }
 
 // InReach reports two creatures of a fight within feet of each other, on the line or by a
-// ruling.
+// ruling. One of them can be the player.
 func (e *Encounter) InReach(a, b uuid.UUID, feet int) bool {
 	if e.Parted(a, b) || e.shelled(a, b) {
 		return false
+	}
+	// The line starts at the player, who has a declared distance to everyone.
+	if away := e.distanceBetween(a, b); away >= 0 {
+		return away <= feet
 	}
 	along := e.gap(a, b)
 	return e.within5(a, b) || along >= 0 && max(along, e.rise(a, b)) <= feet
@@ -125,7 +129,7 @@ func (e *Encounter) way(a *EncounterActor, foe EncounterActor) int {
 // a foe beside its caster while the caster is Incapacitated. It is nil without one.
 func (e *Encounter) Quarry(ally uuid.UUID) (*EncounterActor, int) {
 	a := e.actor(ally)
-	if a == nil || !a.Ally || a.Foe == nil || a.Foe.Space == nil || a.Foe.Horse != nil || e.Mount != nil && e.Mount.Horse == ally {
+	if a == nil || !a.Ally || a.Foe == nil || a.Foe.Space == nil || a.Foe.Horse != nil || e.Mount != nil && e.Mount.Horse == ally || e.KeepsAway(ally) {
 		return nil, 0
 	}
 	guards := a.IsSteed() && e.player().IsIncapacitated()
@@ -148,14 +152,14 @@ func (e *Encounter) Quarry(ally uuid.UUID) (*EncounterActor, int) {
 // CanReach reports an ally that can go to its quarry in one turn without the Dash action.
 func (e *Encounter) CanReach(ally uuid.UUID) bool {
 	foe, feet := e.Quarry(ally)
-	return foe != nil && feet <= actorSpeed(*e.actor(ally))
+	return foe != nil && feet <= e.stride(e.actor(ally))
 }
 
 // CanNear reports an ally that can have its quarry within feet of it in one turn without the
 // Dash action.
 func (e *Encounter) CanNear(ally uuid.UUID, feet int) bool {
 	foe, away := e.Quarry(ally)
-	return foe != nil && away-(feet-reach(e.actor(ally))) <= actorSpeed(*e.actor(ally))
+	return foe != nil && away-(feet-reach(e.actor(ally))) <= e.stride(e.actor(ally))
 }
 
 // Cone is every foe in a Cone of this many feet that ally aims. On the line that a fight is

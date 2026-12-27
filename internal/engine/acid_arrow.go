@@ -181,7 +181,7 @@ func (t *creatureDamageTarget) resist(ctx context.Context, tx pgx.Tx, campaignID
 	if damage := encounter.SanctuaryResistance(creatureID); damage != "" {
 		resistances = append(resistances, srd521.ResistanceSource{ID: "natures-sanctuary-" + damage, DamageType: damage, Name: "Nature's Sanctuary", Origin: srd521.NaturesSanctuarySource, Ends: "when it leaves the Cube or the Cube ends"})
 	}
-	resistances = append(resistances, hallowResistance(encounter, creatureID)...)
+	resistances = append(resistances, placeResistances(encounter, creatureID)...)
 	if t.block != nil {
 		var own []srd521.ResistanceSource
 		part.Amount, own = srd521.StatBlockDamage(*t.block, part.Type, part.Amount)

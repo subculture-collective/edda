@@ -38,6 +38,8 @@ type BanditAdmissionChoice struct {
 	basis string
 	hp    int
 	shape *srd521.Polymorphed
+	// uses is the creature's record of the daily uses it spent.
+	uses map[string]json.RawMessage
 }
 
 // HP is the creature's recorded Hit Points, 0 when uninitialized.
@@ -94,6 +96,7 @@ type banditAdmission struct {
 	fresh                                   bool
 	npc, location, revision                 uuid.UUID
 	basis, version, cover, light, statBlock string
+	water                                   string
 	distance                                int
 	admitted, ally                          bool
 }
@@ -104,7 +107,7 @@ func readBanditAdmissions(ctx context.Context, db statedb.DBTX, campaign, actor 
 	if lock {
 		suffix = " FOR UPDATE"
 	}
-	rows, err := db.Query(ctx, "SELECT npc_id,location_id,revision,basis,bandit_version,cover,light,stat_block,distance_feet,admitted,fresh_uninjured,joined_encounter_id,ally FROM srd521_bandit_admissions WHERE campaign_id=$1 AND actor_id=$2 ORDER BY npc_id"+suffix, campaign, actor)
+	rows, err := db.Query(ctx, "SELECT npc_id,location_id,revision,basis,bandit_version,cover,light,stat_block,distance_feet,admitted,fresh_uninjured,joined_encounter_id,ally,water FROM srd521_bandit_admissions WHERE campaign_id=$1 AND actor_id=$2 ORDER BY npc_id"+suffix, campaign, actor)
 	if err != nil {
 		return nil, err
 	}
@@ -112,7 +115,7 @@ func readBanditAdmissions(ctx context.Context, db statedb.DBTX, campaign, actor 
 	out := map[uuid.UUID]banditAdmission{}
 	for rows.Next() {
 		var a banditAdmission
-		if err := rows.Scan(&a.npc, &a.location, &a.revision, &a.basis, &a.version, &a.cover, &a.light, &a.statBlock, &a.distance, &a.admitted, &a.fresh, &a.joined, &a.ally); err != nil {
+		if err := rows.Scan(&a.npc, &a.location, &a.revision, &a.basis, &a.version, &a.cover, &a.light, &a.statBlock, &a.distance, &a.admitted, &a.fresh, &a.joined, &a.ally, &a.water); err != nil {
 			return nil, err
 		}
 		out[a.npc] = a
@@ -209,6 +212,9 @@ func banditAdmissionChoices(ctx context.Context, db statedb.DBTX, c domain.Campa
 			continue
 		}
 		q.shape = CreatureShape(raw)
+		if err := json.Unmarshal(raw, &q.uses); err != nil {
+			return nil, err
+		}
 		a := rulings[q.ID]
 		q.NeedsFreshAttestation = q.hp == 0
 		q.basis = banditRulingBasis(c, pc, locRev, q.ID, npcRev, witnessVersion)
@@ -271,7 +277,7 @@ func SaveBanditAdmission(ctx context.Context, db statedb.DBTX, campaign uuid.UUI
       ON CONFLICT(campaign_id,actor_id,npc_id) DO UPDATE SET location_id=EXCLUDED.location_id,
       revision=EXCLUDED.revision,basis=EXCLUDED.basis,bandit_version=EXCLUDED.bandit_version,admitted=EXCLUDED.admitted,
       distance_feet=EXCLUDED.distance_feet,cover=EXCLUDED.cover,light=EXCLUDED.light,
-      fresh_uninjured=EXCLUDED.fresh_uninjured,stat_block=EXCLUDED.stat_block,ally=EXCLUDED.ally,joined_encounter_id=NULL`, campaign, d.ActorID, d.LocationID, d.NPCID, uuid.New(), q.basis, block.version, *d.Admit, dist, cover, light, *d.Admit && q.NeedsFreshAttestation, slug, d.Ally)
+      fresh_uninjured=EXCLUDED.fresh_uninjured,stat_block=EXCLUDED.stat_block,ally=EXCLUDED.ally,water='',joined_encounter_id=NULL`, campaign, d.ActorID, d.LocationID, d.NPCID, uuid.New(), q.basis, block.version, *d.Admit, dist, cover, light, *d.Admit && q.NeedsFreshAttestation, slug, d.Ally)
 	if err != nil || d.StatBlock != "" || !*d.Admit {
 		return err
 	}
@@ -344,6 +350,10 @@ func readAdmittedBandit(ctx context.Context, db statedb.DBTX, c domain.Campaign,
 	if foes == 0 {
 		return nil, nil
 	}
+	now, err := ReadSpellClock(ctx, db, c.ID)
+	if err != nil {
+		return nil, err
+	}
 	var result []MartialTarget
 	for _, q := range joining {
 		a := rulings[q.ID]
@@ -367,8 +377,9 @@ func readAdmittedBandit(ctx context.Context, db statedb.DBTX, c domain.Campaign,
 			return nil, err
 		}
 		target := MartialTarget{targetFacts: profile, ID: q.ID, Name: q.Name, HP: hp, Ally: q.Ally, Space: space, Bandit: block.bandit, Beast: block.beast, Foe: block.foe, BanditAdmission: &BanditAdmissionJoin{
-			Actor: pc.ID, NPC: q.ID, Location: *pc.CurrentLocationID, Revision: a.revision, Basis: q.basis, StatBlock: a.statBlock, Version: block.version, Average: average, Fresh: q.NeedsFreshAttestation, HP: hp,
+			Actor: pc.ID, NPC: q.ID, Location: *pc.CurrentLocationID, Revision: a.revision, Basis: q.basis, StatBlock: a.statBlock, Version: block.version, Average: average, Fresh: q.NeedsFreshAttestation, HP: hp, Water: a.water,
 		}}
+		target.SpentUses = spentUses(q.uses, now)
 		if q.shape != nil {
 			if target.Shape, err = BeastFacts(q.shape, block.monster); err != nil {
 				return nil, err
@@ -402,4 +413,6 @@ type BanditAdmissionJoin struct {
 	Average                        int
 	Fresh                          bool
 	HP                             int
+	// Water is the water that the fight takes place in, or "".
+	Water string
 }
