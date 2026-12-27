@@ -280,7 +280,7 @@ var classSupport = map[string]string{
 	srd521.FeatureFlurryOfBlows:          byUnarmed + "martial-arts+dex+flurry",
 	srd521.FeatureStunningStrike:         byStrike + "stun",
 	srd521.FeatureQuiveringPalm:          byUnarmed + "palm; use /feature to end or detonate it",
-	srd521.FeatureFleetStep:              "supported in web client encounters; the TUI has none",
+	srd521.FeatureFleetStep:              "use /feature for Step of the Wind right after another Bonus Action",
 	srd521.FeatureDisciplinedSurvivor:    webSavedRoll,
 	srd521.FeatureStrokeOfLuck:           "use /answer after a missed attack or a failed Hide or escape check; for a declared save use the web client",
 	srd521.FeaturePeerlessSkill:          "use /answer after a failed Hide or escape check",
