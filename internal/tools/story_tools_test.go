@@ -17,10 +17,20 @@ func TestParseFightPlan(t *testing.T) {
 	plan := func(distance any, light string, foes ...any) map[string]any {
 		return map[string]any{"foes": foes, "distance_feet": distance, "light": light}
 	}
+	beside := func(allies any, foes ...any) map[string]any {
+		args := plan(30.0, "dim", foes...)
+		args["allies"] = allies
+		return args
+	}
 	for name, tc := range map[string]struct {
 		args map[string]any
 		fail string
 	}{
+		"nobody beside the character":  {beside([]any{}, here, fresh), ""},
+		"allies that are not a list":   {beside("Bram", here), "a list of at most 1"},
+		"too many allies":              {beside([]any{fresh, fresh}, here), "a list of at most 1"},
+		"on both sides":                {beside([]any{here}, here), "allies[0] names the same creature twice"},
+		"an ally without a stat block": {beside([]any{map[string]any{"npc_id": id.String()}}, fresh), "allies[0].stat_block"},
 		"someone here and someone new": {plan(30.0, "dim", here, fresh), ""},
 		"nobody":                       {plan(30.0, "dim"), "1 to 2 creatures"},
 		"too many":                     {plan(30.0, "dim", fresh, fresh, fresh), "1 to 2 creatures"},
@@ -35,7 +45,7 @@ func TestParseFightPlan(t *testing.T) {
 		"darkness":                     {plan(30.0, "dark", fresh), "bright or dim"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			got, err := parseFightPlan(tc.args, 2)
+			got, err := parseFightPlan(tc.args, 2, 1)
 			if tc.fail != "" {
 				if err == nil || !strings.Contains(err.Error(), tc.fail) {
 					t.Fatalf("err = %v", err)
@@ -47,6 +57,17 @@ func TestParseFightPlan(t *testing.T) {
 				t.Fatalf("plan = %+v, %v", got, err)
 			}
 		})
+	}
+}
+
+func TestParseFightAllies(t *testing.T) {
+	id := uuid.New()
+	got, err := parseFightPlan(map[string]any{
+		"foes":   []any{map[string]any{"name": "Reed Wolf", "description": "Thin.", "stat_block": "wolf"}},
+		"allies": []any{map[string]any{"npc_id": id.String(), "stat_block": "guard"}}, "distance_feet": 30.0, "light": "dim",
+	}, 2, 1)
+	if err != nil || len(got.Foes) != 1 || len(got.Allies) != 1 || got.Allies[0].NPCID != id || got.Allies[0].StatBlock != "guard" {
+		t.Fatalf("plan = %+v, %v", got, err)
 	}
 }
 

@@ -13,7 +13,7 @@ import (
 	"github.com/google/uuid"
 )
 
-const foeRulingHelp = "/gm foes [STAT-BLOCK] (list disclosed creatures and the budget, and describe a stat block) · /gm foe-name EXACT NAME (disclose a creature; then /confirm-gm) · /gm foe NUMBER STAT-BLOCK FEET none|half|three-quarters bright|dim visible-clear [fresh-uninjured], or /gm foe-withdraw NUMBER (then /confirm-gm)"
+const foeRulingHelp = "/gm foes [STAT-BLOCK] (list disclosed creatures and the budget, and describe a stat block) · /gm foe-name EXACT NAME (disclose a creature; then /confirm-gm) · /gm foe NUMBER STAT-BLOCK FEET none|half|three-quarters bright|dim visible-clear [fresh-uninjured], or /gm ally with the same choices (it fights beside the character), or /gm foe-withdraw NUMBER (then /confirm-gm)"
 
 type foeRulingEngine interface {
 	PreviewBanditDisclosure(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, string) (*game.BanditDisclosureChoice, error)
@@ -82,7 +82,7 @@ func (a *App) gmFoes(ctx context.Context, campaign, owner uuid.UUID, scenes gmEn
 			q, err := service.PreviewBanditDisclosure(ctx, campaign, owner, scene.Actor, name)
 			return gmFoeNameMsg{campaign, q, err}
 		}
-	case fields[1] == "foe" && (len(fields) == 8 || len(fields) == 9) || fields[1] == "foe-withdraw" && len(fields) == 3:
+	case (fields[1] == "foe" || fields[1] == "ally") && (len(fields) == 8 || len(fields) == 9) || fields[1] == "foe-withdraw" && len(fields) == 3:
 		if g.foes == nil {
 			a.systemSay("List the creatures with /gm foes first.")
 			return nil
@@ -93,7 +93,7 @@ func (a *App) gmFoes(ctx context.Context, campaign, owner uuid.UUID, scenes gmEn
 			return nil
 		}
 		q := g.foes.Candidates[n-1]
-		admit := fields[1] == "foe"
+		admit := fields[1] != "foe-withdraw"
 		d := game.BanditAdmissionDeclaration{ActorID: g.foes.ActorID, LocationID: g.foes.LocationID, NPCID: q.ID, Revision: q.Revision, Admit: &admit}
 		summary := "Withdraw " + q.Name + " from the next fight."
 		if admit {
@@ -104,11 +104,14 @@ func (a *App) gmFoes(ctx context.Context, campaign, owner uuid.UUID, scenes gmEn
 			}
 			yes := true
 			d.StatBlock, d.Distance, d.Cover, d.Light = fields[3], &feet, fields[5], fields[6]
-			d.Visible, d.ClearGround, d.Obscurement = &yes, &yes, "none"
+			d.Visible, d.ClearGround, d.Obscurement, d.Ally = &yes, &yes, "none", fields[1] == "ally"
 			if fresh {
 				d.FreshUninjured = &yes
 			}
 			summary = fmt.Sprintf("Add %s as %s at %d feet with %s cover and %s light: visible, unobscured, clear ground path.", q.Name, d.StatBlock, feet, d.Cover, d.Light)
+			if d.Ally {
+				summary += " It fights beside the character."
+			}
 			if fresh {
 				summary += " Confirmed fresh and uninjured."
 			}
@@ -140,6 +143,9 @@ func (a *App) gmFoesListed(m gmFoesMsg) {
 		state := "not added"
 		if c.Admitted {
 			state = "added as " + c.StatBlock
+			if c.Ally {
+				state += ", beside the character"
+			}
 		}
 		if c.NeedsFreshAttestation {
 			state += ", needs fresh-uninjured"

@@ -240,8 +240,13 @@ func (e *Encounter) EndRun() { e.Budget.Run, e.Budget.RunAt = 0, uuid.Nil }
 // Beset reports a creature within 5 feet of target that fights on the attacker's side
 // and isn't Incapacitated: Pack Tactics.
 func (e *Encounter) Beset(attacker, target uuid.UUID) bool {
-	if a := e.actor(attacker); a != nil && !a.Player && !a.Ally {
-		return e.PackAllyOf(attacker, target)
+	if a := e.actor(attacker); a != nil && !a.Player {
+		if !a.Ally {
+			return e.PackAllyOf(attacker, target)
+		}
+		if p, feet := e.player(), e.DistanceTo(target); p.HP > 0 && !p.IsIncapacitated() && !e.Away(p.ID) && !e.Parted(p.ID, target) && feet >= 0 && feet <= 5 {
+			return true
+		}
 	}
 	return slices.ContainsFunc(e.Actors, func(a EncounterActor) bool {
 		return a.Ally && a.ID != attacker && a.HP > 0 && !a.IsIncapacitated() && !e.Away(a.ID) && e.within5(a.ID, target)

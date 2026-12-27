@@ -11,6 +11,10 @@ import (
 // Pack Tactics beast.
 const PackTacticsReason = "Pack Tactics: another foe that isn't Incapacitated is within 5 feet of the target"
 
+// AllyPackTacticsReason is the same Advantage of a beast that fights beside the
+// player.
+const AllyPackTacticsReason = "Pack Tactics: someone on its side who isn't Incapacitated is within 5 feet of the target"
+
 // PackAllyOf reports a foe, other than attacker, that is alive, not
 // Incapacitated and stands within 5 feet of target: of the player by its
 // declared distance, of an ally by a within_5_feet ruling. Pack Tactics reads

@@ -545,8 +545,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				a.InitiativeRoll.SourceIDs = append(a.InitiativeRoll.SourceIDs, item.SourceID)
 			}
 		}
-		// Every admitted creature that joined, not only the chosen one.
-		for _, t := range prepared.Targets {
+		// Every admitted creature that joined, on either side, not only the
+		// chosen one.
+		for _, t := range slices.Concat(prepared.Targets, prepared.Allies) {
 			if t.BanditAdmission != nil && encounterActor(encounter, t.ID) != nil {
 				if err := initializeAdmittedBandit(ctx, tx, campaignID, pc.ID, encounter, &t); err != nil {
 					return nil, err

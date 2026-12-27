@@ -1198,7 +1198,11 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				continue
 			}
 			if groups[ally.Group] != nil {
-				p.Options = append(p.Options, fmt.Sprintf("%s fights on your side with %s's group: on its turn it goes to the nearest foe and attacks it; a foe beside it and not within 5 feet of you attacks it.", ally.Name, groups[ally.Group][0]))
+				against := ""
+				if len(order) > 1 {
+					against = " against " + groups[ally.Group][0]
+				}
+				p.Options = append(p.Options, fmt.Sprintf("%s fights on your side%s: on its turn it goes to the nearest foe and attacks it. A foe next to it that isn't within 5 feet of you attacks it.", ally.Name, against))
 			}
 		}
 		for _, g := range order {

@@ -1306,7 +1306,7 @@ const cohortUnavailableEncounter = "This spell is available outside encounters o
 
 // cohortEncounterSpells can be cast during the two-actor encounter. Dispersing
 // a Fog Cloud can always be chosen.
-var cohortEncounterSpells = []string{srd521.GuardianOfFaithSpell, srd521.FindSteedSpell, srd521.SpeakWithPlantsSpell, srd521.MeldStoneSpell, srd521.PlantGrowthSpell, srd521.ConjureWoodlandBeingsSpell, srd521.AlterSelfSpell, srd521.ArcaneEyeSpell, srd521.DancingLightsSpell, srd521.MageHandSpell, srd521.SacredFlameSpell, srd521.MassHealingWord, srd521.CureWoundsSpell,
+var cohortEncounterSpells = []string{srd521.GuardianOfFaithSpell, srd521.FindSteedSpell, srd521.SpeakWithPlantsSpell, srd521.MeldStoneSpell, srd521.PlantGrowthSpell, srd521.ConjureWoodlandBeingsSpell, srd521.AlterSelfSpell, srd521.ArcaneEyeSpell, srd521.DancingLightsSpell, srd521.MageHandSpell, srd521.SacredFlameSpell, srd521.MassHealingWord, srd521.MassCureWoundsSpell, srd521.CureWoundsSpell,
 	srd521.FogCloudSpell, srd521.HoldPersonSpell, srd521.FreedomOfMovementSpell, srd521.RayOfSicknessSpell, srd521.WebSpell, srd521.StinkingCloudSpell,
 	srd521.AcidSplashSpell, srd521.AnimalFriendshipSpell, srd521.HuntersMarkSpell, srd521.HexSpell, srd521.ProduceFlameSpell, srd521.PoisonSpraySpell, srd521.EntangleSpell, srd521.SpikeGrowthSpell, srd521.SilenceSpell, srd521.BlightSpell, srd521.BlurSpell, srd521.BurningHandsSpell, srd521.ConeOfColdSpell, srd521.FireBoltSpell,
 	srd521.FireballSpell, srd521.FlameStrikeSpell, srd521.IceStormSpell, srd521.InsectPlagueSpell, srd521.LesserRestoration, srd521.LightningBoltSpell,
@@ -1488,6 +1488,12 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 			p.Options = append(p.Options, fmt.Sprintf("The space is %d feet away; %s.", plan.Teleport.Distance, after))
 		}
 	}
+	// healed keeps an ally that a healing spell can reach.
+	healed := func(id uuid.UUID, sight bool) bool {
+		s := encounter.SpaceOf(id)
+		return encounter.IsAlly(id) && !encounter.Away(id) && s != nil && s.Validate() == nil && s.Cover != "total" &&
+			*s.DistanceFeet <= max(5, plan.Spell.RangeFeet) && (!sight || *s.LineOfSight && !encounter.Unseen(id))
+	}
 	plan.Targets = slices.DeleteFunc(plan.Targets, func(t CohortTarget) bool {
 		other := slices.ContainsFunc(encounter.Actors, func(a combat.EncounterActor) bool { return !a.Player && !a.Ally && a.ID == t.ID })
 		if srd521.ConjuredChoice(plan.Choice) || plan.Spell.ID == srd521.FindSteedSpell || plan.Spell.ID == srd521.GuardianOfFaithSpell || plan.Spell.ID == srd521.AnimateObjectsSpell || plan.Spell.ID == srd521.GiantInsectSpell || plan.Spell.ID == srd521.SummonDragonSpell {
@@ -1546,8 +1552,13 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 			}
 			s := encounter.Space
 			return !other || s == nil || s.Validate() != nil || !*s.LineOfSight || s.Cover == "total" || encounter.Unseen(t.ID) || *s.DistanceFeet > srd521.ProduceFlameRange
-		case srd521.AlterSelfSpell, srd521.ArcaneEyeSpell, srd521.DancingLightsSpell, srd521.MageHandSpell, srd521.MassHealingWord, srd521.HealingWordSpell, srd521.HealSpell, srd521.PowerWordHealSpell, srd521.DaylightSpell, srd521.MassHealSpell:
+		case srd521.AlterSelfSpell, srd521.ArcaneEyeSpell, srd521.DancingLightsSpell, srd521.MageHandSpell, srd521.PowerWordHealSpell, srd521.DaylightSpell:
 			return t.ID != pc.ID
+		case srd521.MassHealingWord, srd521.HealingWordSpell, srd521.HealSpell, srd521.MassHealSpell:
+			return t.ID != pc.ID && !healed(t.ID, true)
+		case srd521.MassCureWoundsSpell:
+			// The ruling already says who is near the point.
+			return t.ID != pc.ID && (!encounter.IsAlly(t.ID) || encounter.Away(t.ID))
 		case srd521.SpiritGuardiansSpell:
 			return other != (plan.Choice == srd521.GuardiansSpare)
 		// The encounter holds one player character, so a buff touches only it.
@@ -1591,7 +1602,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 			return t.Kind != "item"
 		case srd521.CureWoundsSpell:
 			touching := encounter.Space != nil && encounter.Space.DistanceFeet != nil && *encounter.Space.DistanceFeet <= 5
-			return t.ID != pc.ID && !(other && touching)
+			return t.ID != pc.ID && !(other && touching) && !healed(t.ID, false)
 		case srd521.DispelMagicLow:
 			// Areas, lasting spells and carried objects are here with the caster. An ally that
 			// a spell only binds to its caster stays in the fight.

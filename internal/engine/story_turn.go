@@ -76,9 +76,9 @@ func settleStagedFight(ctx context.Context, tx pgx.Tx, tc *TurnContext, met []uu
 	if err != nil || fight == nil {
 		return met, err
 	}
-	for _, foe := range fight.Foes {
-		if !slices.Contains(met, foe.ID) {
-			met = append(met, foe.ID)
+	for _, creature := range slices.Concat(fight.Foes, fight.Allies) {
+		if !slices.Contains(met, creature.ID) {
+			met = append(met, creature.ID)
 		}
 	}
 	return met, nil

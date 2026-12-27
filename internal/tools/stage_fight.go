@@ -27,13 +27,15 @@ type FightStatBlock struct {
 
 // FightPlan is what the storyteller puts in front of the character.
 type FightPlan struct {
-	Foes         []PlannedFoe
+	Foes []PlannedFoe
+	// Allies fight beside the character.
+	Allies       []PlannedFoe
 	DistanceFeet int
 	Light        string
 }
 
-// PlannedFoe is a creature that is here already, or a new one with a name and
-// a description.
+// PlannedFoe is a creature of either side that is here already, or a new one with
+// a name and a description.
 type PlannedFoe struct {
 	NPCID             uuid.UUID
 	Name, Description string
@@ -47,7 +49,20 @@ type FightStager interface {
 }
 
 // StageFightTool returns the stage_fight tool definition and JSON schema.
-func StageFightTool(blocks []FightStatBlock, maxFoes int) llm.Tool {
+func StageFightTool(blocks []FightStatBlock, maxFoes, maxAllies int) llm.Tool {
+	creature := func(statBlock string) map[string]any {
+		return map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"npc_id":      map[string]any{"type": "string", "description": "UUID of a creature at the character's location."},
+				"name":        map[string]any{"type": "string", "description": "What the player sees it called, in letters, digits, spaces, hyphens and apostrophes. Creatures that share a name are numbered."},
+				"description": map[string]any{"type": "string", "description": "What a new creature looks like and wants."},
+				"stat_block":  map[string]any{"type": "string", "description": statBlock},
+			},
+			"required":             []string{"stat_block"},
+			"additionalProperties": false,
+		}
+	}
 	return llm.Tool{
 		Name:        domain.StageFightTool,
 		Description: "Put hostile creatures in front of the character, ready to fight. Nothing starts now: the player starts the fight on their character sheet, or writes something else. It replaces a fight that is already waiting, and it lasts until your next turn unless you call it again. Call it at most once per turn. In the answer, fight_leaves_out names what a creature will not do in the fight: do not build the threat on it.",
@@ -59,24 +74,17 @@ func StageFightTool(blocks []FightStatBlock, maxFoes int) llm.Tool {
 					"minItems":    1,
 					"maxItems":    maxFoes,
 					"description": "The creatures. Give each one either npc_id, for someone who is here already, or name and description, for a new creature.",
-					"items": map[string]any{
-						"type": "object",
-						"properties": map[string]any{
-							"npc_id":      map[string]any{"type": "string", "description": "UUID of a creature at the character's location."},
-							"name":        map[string]any{"type": "string", "description": "What the player sees it called, in letters, digits, spaces, hyphens and apostrophes. Creatures that share a name are numbered."},
-							"description": map[string]any{"type": "string", "description": "What a new creature looks like and wants."},
-							"stat_block": map[string]any{
-								"type":        "string",
-								"description": "The name of the stat block it fights with. It may look like something else. By Challenge Rating, with the XP of one creature: " + statBlockList(blocks),
-							},
-						},
-						"required":             []string{"stat_block"},
-						"additionalProperties": false,
-					},
+					"items":       creature("The name of the stat block it fights with. It may look like something else. By Challenge Rating, with the XP of one creature: " + statBlockList(blocks)),
+				},
+				"allies": map[string]any{
+					"type":        "array",
+					"maxItems":    maxAllies,
+					"description": "People or animals who fight beside the character, given the same way. Name only someone who is with the character and willing to fight. A creature that the character summoned or commands by a spell joins by itself: leave it out.",
+					"items":       creature("The name of the stat block it fights with, from the list for foes."),
 				},
 				"distance_feet": map[string]any{
 					"type":        "integer",
-					"description": fmt.Sprintf("How far away the creatures are, from %d to %d feet. The character sees them, with nothing in between.", stagedFightNear, stagedFightFar),
+					"description": fmt.Sprintf("How far away the foes are, from %d to %d feet. The character sees them, with nothing in between.", stagedFightNear, stagedFightFar),
 				},
 				"light": map[string]any{
 					"type":        "string",
@@ -109,16 +117,16 @@ func statBlockList(blocks []FightStatBlock) string {
 }
 
 // RegisterStageFight registers the stage_fight tool and handler.
-func RegisterStageFight(reg *Registry, stager FightStager, blocks []FightStatBlock, maxFoes int) error {
+func RegisterStageFight(reg *Registry, stager FightStager, blocks []FightStatBlock, maxFoes, maxAllies int) error {
 	if stager == nil || len(blocks) == 0 {
 		return errors.New("stage_fight needs a store and stat blocks")
 	}
-	return reg.Register(StageFightTool(blocks, maxFoes), func(ctx context.Context, args map[string]any) (*ToolResult, error) {
+	return reg.Register(StageFightTool(blocks, maxFoes, maxAllies), func(ctx context.Context, args map[string]any) (*ToolResult, error) {
 		campaign, actor, err := storyActor(ctx, domain.StageFightTool)
 		if err != nil {
 			return nil, err
 		}
-		plan, err := parseFightPlan(args, maxFoes)
+		plan, err := parseFightPlan(args, maxFoes, maxAllies)
 		if err != nil {
 			return nil, err
 		}
@@ -141,36 +149,25 @@ func storyActor(ctx context.Context, tool string) (campaign, actor uuid.UUID, er
 	return campaign, actor, nil
 }
 
-func parseFightPlan(args map[string]any, maxFoes int) (FightPlan, error) {
+func parseFightPlan(args map[string]any, maxFoes, maxAllies int) (FightPlan, error) {
 	var plan FightPlan
 	raw, ok := args["foes"].([]any)
 	if !ok || len(raw) == 0 || len(raw) > maxFoes {
 		return plan, fmt.Errorf("foes must be a list of 1 to %d creatures", maxFoes)
 	}
-	for i, item := range raw {
-		fields, ok := item.(map[string]any)
-		if !ok {
-			return plan, fmt.Errorf("foes[%d] must be an object", i)
+	var allies []any
+	if given := args["allies"]; given != nil {
+		if allies, ok = given.([]any); !ok || len(allies) > maxAllies {
+			return plan, fmt.Errorf("allies must be a list of at most %d creatures", maxAllies)
 		}
-		foe := PlannedFoe{Name: strings.TrimSpace(optionalText(fields, "name")), Description: strings.TrimSpace(optionalText(fields, "description"))}
-		block, err := srd521.StatBlockNamed(strings.TrimSpace(optionalText(fields, "stat_block")))
-		if err != nil {
-			return plan, fmt.Errorf("foes[%d].stat_block: %w", i, err)
-		}
-		foe.StatBlock = block.Slug
-		if id := optionalText(fields, "npc_id"); id != "" {
-			parsed, err := uuid.Parse(id)
-			if err != nil || parsed == uuid.Nil {
-				return plan, fmt.Errorf("foes[%d].npc_id must be a valid UUID", i)
-			}
-			foe.NPCID = parsed
-			if slices.ContainsFunc(plan.Foes, func(other PlannedFoe) bool { return other.NPCID == parsed }) {
-				return plan, fmt.Errorf("foes[%d] names the same creature twice", i)
-			}
-		} else if foe.Name == "" || foe.Description == "" {
-			return plan, fmt.Errorf("foes[%d] needs npc_id, or a name and a description", i)
-		}
-		plan.Foes = append(plan.Foes, foe)
+	}
+	named := map[uuid.UUID]bool{}
+	var err error
+	if plan.Foes, err = parsePlanned("foes", raw, named); err != nil {
+		return plan, err
+	}
+	if plan.Allies, err = parsePlanned("allies", allies, named); err != nil {
+		return plan, err
 	}
 	distance, err := parseIntArg(args, "distance_feet")
 	if err != nil {
@@ -184,4 +181,36 @@ func parseFightPlan(args map[string]any, maxFoes int) (FightPlan, error) {
 		return plan, errors.New("light must be bright or dim")
 	}
 	return plan, nil
+}
+
+// parsePlanned reads the creatures of one list. named holds the ones that an
+// earlier list or item named by npc_id.
+func parsePlanned(list string, raw []any, named map[uuid.UUID]bool) ([]PlannedFoe, error) {
+	var planned []PlannedFoe
+	for i, item := range raw {
+		fields, ok := item.(map[string]any)
+		if !ok {
+			return nil, fmt.Errorf("%s[%d] must be an object", list, i)
+		}
+		foe := PlannedFoe{Name: strings.TrimSpace(optionalText(fields, "name")), Description: strings.TrimSpace(optionalText(fields, "description"))}
+		block, err := srd521.StatBlockNamed(strings.TrimSpace(optionalText(fields, "stat_block")))
+		if err != nil {
+			return nil, fmt.Errorf("%s[%d].stat_block: %w", list, i, err)
+		}
+		foe.StatBlock = block.Slug
+		if id := optionalText(fields, "npc_id"); id != "" {
+			parsed, err := uuid.Parse(id)
+			if err != nil || parsed == uuid.Nil {
+				return nil, fmt.Errorf("%s[%d].npc_id must be a valid UUID", list, i)
+			}
+			if named[parsed] {
+				return nil, fmt.Errorf("%s[%d] names the same creature twice", list, i)
+			}
+			named[parsed], foe.NPCID = true, parsed
+		} else if foe.Name == "" || foe.Description == "" {
+			return nil, fmt.Errorf("%s[%d] needs npc_id, or a name and a description", list, i)
+		}
+		planned = append(planned, foe)
+	}
+	return planned, nil
 }

@@ -387,6 +387,8 @@ export interface CharacterResponse {
 
 export interface StagedFight {
   foes: { id: string; name: string }[];
+  /** They fight beside the character and join by themselves. */
+  allies?: { id: string; name: string }[];
   distance_feet: number;
   light: 'bright' | 'dim';
 }

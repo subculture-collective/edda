@@ -311,8 +311,12 @@ func rollNPCAttack(encounter *combat.Encounter, attacker, target uuid.UUID, fact
 	case facts.Foe != nil:
 		strength = srd521.FoeStrengthAttack(*facts.Foe, id)
 	}
-	if facts.Beast != nil && facts.Beast.PackTactics() && encounter.IsFoe(attacker) && encounter.PackAllyOf(attacker, target) {
-		incoming.Advantage = append(incoming.Advantage, combat.PackTacticsReason)
+	if facts.Beast != nil && facts.Beast.PackTactics() && encounter.Beset(attacker, target) {
+		reason := combat.PackTacticsReason
+		if a.Ally {
+			reason = combat.AllyPackTacticsReason
+		}
+		incoming.Advantage = append(incoming.Advantage, reason)
 	}
 	foeRollEffects(encounter, attacker, strength, &incoming)
 	if encounter.SunlightSensitive(attacker) {

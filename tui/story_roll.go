@@ -60,23 +60,32 @@ func askedCheckNotice(applied []engine.AppliedToolCall) string {
 // stagedFightNotice tells the player about the fight a story turn put in front
 // of the character. It returns "" when there is none.
 func stagedFightNotice(applied []engine.AppliedToolCall) string {
+	type creatures []struct {
+		ID   string `json:"npc_id"`
+		Name string `json:"name"`
+	}
 	var staged struct {
-		Foes []struct {
-			ID   string `json:"npc_id"`
-			Name string `json:"name"`
-		} `json:"foes"`
-		DistanceFeet int    `json:"distance_feet"`
-		Light        string `json:"light"`
+		Foes         creatures `json:"foes"`
+		Allies       creatures `json:"allies"`
+		DistanceFeet int       `json:"distance_feet"`
+		Light        string    `json:"light"`
 	}
 	if !storyResult(applied, domain.StageFightTool, &staged) || len(staged.Foes) == 0 {
 		return ""
 	}
-	names := make([]string, len(staged.Foes))
-	for i, foe := range staged.Foes {
-		names[i] = foe.Name
+	names := func(of creatures) string {
+		names := make([]string, len(of))
+		for i, c := range of {
+			names[i] = c.Name
+		}
+		return strings.Join(names, ", ")
 	}
-	return fmt.Sprintf("A fight is at hand: %s, %d feet away in %s light. Type /fight %s to prepare Initiative, or write something else: talk, run or hide.",
-		strings.Join(names, ", "), staged.DistanceFeet, staged.Light, staged.Foes[0].ID)
+	beside := ""
+	if len(staged.Allies) > 0 {
+		beside = " Beside you: " + names(staged.Allies) + "."
+	}
+	return fmt.Sprintf("A fight is at hand: %s, %d feet away in %s light.%s Type /fight %s to prepare Initiative, or write something else: talk, run or hide.",
+		names(staged.Foes), staged.DistanceFeet, staged.Light, beside, staged.Foes[0].ID)
 }
 
 // askedPaymentNotice tells the player about the price a story turn named. It
