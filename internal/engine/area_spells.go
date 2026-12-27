@@ -143,6 +143,7 @@ func saverForFacts(ctx context.Context, tx pgx.Tx, campaignID, caster, id uuid.U
 			s.Notes = append(s.Notes, fmt.Sprintf("Aura of Protection adds %d", aura.Bonus))
 		}
 		if actor != nil {
+			s.Save.Creature, s.Save.Ability = srd521.Roller{ID: id.String(), Name: s.Name}, ability
 			// A pending Staggering Blow gives this save Disadvantage and is
 			// spent by it, whatever the spell is: every creature save of a
 			// spell, a zone or a turn effect is built here.
@@ -632,7 +633,7 @@ func spellAttackFacts(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc d
 		facts.Advantage, sources = append(facts.Advantage, labels...), append(sources, from...)
 	}
 	bless, err := game.BlessCastID(ctx, tx, campaignID, pc.ID, now)
-	facts.AttackerBless = bless
+	facts.AttackerBless, facts.By = bless, playerRoller(pc)
 	return facts, sources, err
 }
 
@@ -841,8 +842,15 @@ func finishResolvedSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.U
 			return nil, ErrActionRefresh
 		}
 	}
+	parts := []srd521.DamagePart{{Type: cantrip.Type, Amount: attack.Damage}}
+	if strike := srd521.ApplyOverwhelming(sheet, attack); strike != nil {
+		strike.DamageType = cantrip.Type
+		parts = append(parts, srd521.DamagePart{Type: cantrip.Type, Amount: strike.Damage})
+		outcome += fmt.Sprintf(" (Overwhelming Strike adds %d)", strike.Damage)
+		r.SourceIDs = append(r.SourceIDs, srd521.IrresistibleSource)
+	}
 	if t.Kind == "object" {
-		harm, err := damageObject(ctx, tx, campaignID, t, []srd521.DamagePart{{Type: cantrip.Type, Amount: attack.Damage}}, encounter, now)
+		harm, err := damageObject(ctx, tx, campaignID, t, parts, encounter, now)
 		if err != nil {
 			return nil, err
 		}
@@ -865,7 +873,6 @@ func finishResolvedSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.U
 		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome})
 		return leapDice(attack), nil
 	}
-	parts := []srd521.DamagePart{{Type: cantrip.Type, Amount: attack.Damage}}
 	// Hunter's Mark or Hex: a hit on the marked creature adds 1d6 Force or Necrotic damage.
 	rider, _ := srd521.MarkRiderOn(sheet.Concentration, t.ID.String(), now)
 	mark, err := srd521.RollHuntersMarkOn(sheet.Concentration, t.ID.String(), now, attack.Outcome, srd521.HuntersMarkDieOf(sheet), dice)

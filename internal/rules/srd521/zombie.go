@@ -140,16 +140,18 @@ type UndeadFortitudeReceipt struct {
 	// exception applied, so a save was rolled.
 	Triggered bool `json:"triggered"`
 	// Exception names Radiant damage or a Critical Hit when it skipped the save.
-	Exception    string   `json:"exception,omitempty"`
-	HPBefore     int      `json:"hp_before"`
-	Damage       int      `json:"damage"`
-	DC           int      `json:"dc,omitempty"`
-	Die          int      `json:"die,omitempty"`
-	SaveModifier int      `json:"save_modifier,omitempty"`
-	Total        int      `json:"total,omitempty"`
-	Survived     bool     `json:"survived"`
-	HPAfter      int      `json:"hp_after"`
-	SourceIDs    []string `json:"source_ids"`
+	Exception    string `json:"exception,omitempty"`
+	HPBefore     int    `json:"hp_before"`
+	Damage       int    `json:"damage"`
+	DC           int    `json:"dc,omitempty"`
+	Die          int    `json:"die,omitempty"`
+	SaveModifier int    `json:"save_modifier,omitempty"`
+	Total        int    `json:"total,omitempty"`
+	// Fate is what a character's Improve Fate added to the total.
+	Fate      int      `json:"fate,omitempty"`
+	Survived  bool     `json:"survived"`
+	HPAfter   int      `json:"hp_after"`
+	SourceIDs []string `json:"source_ids"`
 }
 
 // ResolveUndeadFortitude applies the trait to one damage event against the
@@ -192,6 +194,11 @@ func RollUndeadFortitude(m Monster, hp, damage int, damageType string, critical 
 	}
 	r.Triggered, r.DC, r.Die, r.SaveModifier = true, 5+damage, roll+1, m.Abilities["con"].Save
 	r.Total = r.Die + r.SaveModifier
+	var err error
+	if r.Fate, err = fateSaved("constitution", r.Total, r.DC, dice); err != nil {
+		return nil, err
+	}
+	r.Total += r.Fate
 	if r.Total >= r.DC {
 		r.Survived, r.HPAfter = true, 1
 	}
@@ -208,7 +215,7 @@ func (r *UndeadFortitudeReceipt) Note() string {
 	case !r.Triggered:
 		return ""
 	case r.Survived:
-		return fmt.Sprintf(" Undead Fortitude: Constitution saving throw (d20 %d %+d = %d against DC %d) succeeds; the Zombie drops to 1 Hit Point instead.", r.Die, r.SaveModifier, r.Total, r.DC)
+		return fmt.Sprintf(" Undead Fortitude: Constitution saving throw (d20 %d %+d%s = %d against DC %d) succeeds; the Zombie drops to 1 Hit Point instead.", r.Die, r.SaveModifier, fateTerm(r.Fate), r.Total, r.DC)
 	}
-	return fmt.Sprintf(" Undead Fortitude: Constitution saving throw (d20 %d %+d = %d against DC %d) fails.", r.Die, r.SaveModifier, r.Total, r.DC)
+	return fmt.Sprintf(" Undead Fortitude: Constitution saving throw (d20 %d %+d%s = %d against DC %d) fails.", r.Die, r.SaveModifier, fateTerm(r.Fate), r.Total, r.DC)
 }

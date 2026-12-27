@@ -5036,6 +5036,1279 @@
         "internal/handlers/item_activation_integration_test.go:TestIntegrationWandChargesAndDawnRecharge",
         "internal/handlers/item_dawns_integration_test.go:TestIntegrationWandOfMagicDetectionWithoutADawn"
       ]
+    },
+    "58": {
+      "title": "Expose a typed rules-derived character sheet projection",
+      "pr": 2210,
+      "outputs": [
+        "the character endpoint projects the current character's modifiers, Proficiency Bonus, saves, skills, HP, defenses, resources and capabilities, each derived from named source terms",
+        "legacy characters stay readable and unsupported ones are marked, with nothing advertised as playable"
+      ],
+      "code": [
+        "internal/rules/srd521/character.go:Project",
+        "internal/game/player_records.go:ProjectCharacterSheet"
+      ],
+      "tests": [
+        "internal/rules/srd521/character_test.go:TestCharacterProjection"
+      ],
+      "integration": [
+        "internal/handlers/character_projection_integration_test.go:TestIntegrationCharacterProjection",
+        "internal/handlers/character_projection_integration_test.go:TestIntegrationCharacterSheetUsesCurrentCharacter"
+      ],
+      "clients": [
+        "frontend/tests/RulesSheet.test.tsx"
+      ]
+    },
+    "147": {
+      "title": "Resolve one declared fall with inspectable damage and Prone state",
+      "pr": 2192,
+      "outputs": [
+        "A declared fall rolls 1d6 Bludgeoning per full 10 feet, at most 20d6; under 10 feet does nothing, damage makes the character Prone",
+        "water allows a DC 15 Athletics or Acrobatics Reaction to halve; flying, falling onto a creature and fall prevention need a GM ruling; a changed height makes the preview stale"
+      ],
+      "code": [
+        "internal/rules/srd521/falling.go:ResolveFall",
+        "internal/game/fall.go:prepareFall"
+      ],
+      "tests": [
+        "internal/rules/srd521/falling_test.go:TestResolveFall",
+        "internal/rules/srd521/falling_test.go:TestFallDiceBoundariesAndCap",
+        "internal/game/fall_test.go:TestDeclaredFallFailsClosed"
+      ],
+      "integration": [
+        "internal/handlers/fall_integration_test.go:TestIntegrationDeclaredFall"
+      ],
+      "clients": [
+        "frontend/tests/browser/fall.spec.ts",
+        "tui/fall_test.go"
+      ]
+    },
+    "384": {
+      "title": "Validate durable source-linked feat selections without granting class eligibility",
+      "pr": 2323,
+      "outputs": [
+        "each authoritative grant takes one feat that meets its category and prerequisites, in order; only Skilled, Ability Score Improvement and Magic Initiate with another list repeat"
+      ],
+      "code": [
+        "internal/rules/srd521/feats.go:featGrants",
+        "internal/rules/srd521/feats.go:featState.choose"
+      ],
+      "tests": [
+        "internal/rules/srd521/feats_test.go:TestFeatSelectionInGrantOrder",
+        "internal/rules/srd521/feats_test.go:TestFeatSelectionRefusals"
+      ],
+      "integration": [
+        "internal/handlers/feat_selection_integration_test.go:TestIntegrationFeatSelectionSavesEachGrantOnce",
+        "internal/handlers/feat_selection_integration_test.go:TestIntegrationFeatSelectionStaleAndConcurrent"
+      ]
+    },
+    "385": {
+      "title": "Resolve source-exact Alert with durable deterministic fixtures",
+      "pr": 2346,
+      "outputs": [
+        "Alert adds the Proficiency Bonus to Initiative",
+        "before the first turn the player may swap Initiative with a willing ally; neither may be Incapacitated"
+      ],
+      "code": [
+        "internal/rules/srd521/feat_effects.go:applyFeatBenefits",
+        "internal/combat/alert.go:Encounter.OpenAlertSwap",
+        "internal/engine/alert_swap.go:resolveAlertSwap"
+      ],
+      "tests": [
+        "internal/rules/srd521/feat_effects_test.go:TestAlertAddsProficiencyBonusToInitiative",
+        "internal/combat/alert_test.go:TestAlertSwap"
+      ],
+      "integration": [
+        "internal/handlers/feat_effects_integration_test.go:TestIntegrationAlertInitiativeSwap",
+        "internal/handlers/feat_effects_integration_test.go:TestIntegrationAlertAddsProficiencyBonusToInitiative"
+      ]
+    },
+    "386": {
+      "title": "Resolve source-exact Magic Initiate with durable deterministic fixtures",
+      "pr": 2348,
+      "outputs": [
+        "Magic Initiate takes one list, ability, two cantrips and one level 1 spell; each repeat uses another list, with its own free cast per Long Rest and one spell change per new level"
+      ],
+      "code": [
+        "internal/rules/srd521/feat_initiate.go:spendInitiate",
+        "internal/rules/srd521/feat_initiate.go:ResolveInitiateReplacement"
+      ],
+      "tests": [
+        "internal/rules/srd521/feat_effects_test.go:TestMagicInitiateSelections",
+        "internal/rules/srd521/feat_effects_test.go:TestMagicInitiateRefusals",
+        "internal/rules/srd521/feat_initiate_test.go:TestInitiateReplacementRules"
+      ],
+      "integration": [
+        "internal/handlers/feat_initiate_integration_test.go:TestIntegrationMagicInitiateFreeCastIsPerSelectionAndRecoversOnALongRest",
+        "internal/handlers/feat_initiate_integration_test.go:TestIntegrationMagicInitiateReplacesOneSpellAtANewLevel"
+      ]
+    },
+    "387": {
+      "title": "Resolve source-exact Savage Attacker with durable deterministic fixtures",
+      "pr": 2327,
+      "outputs": [
+        "once per turn on a weapon hit, Savage Attacker rolls the weapon's damage dice twice and the player keeps either whole roll"
+      ],
+      "code": [
+        "internal/rules/srd521/savage_attacker.go:SavageAttackerReason",
+        "internal/rules/srd521/savage_attacker.go:OpenSavageAttacker",
+        "internal/rules/srd521/savage_attacker.go:ChooseSavageAttacker"
+      ],
+      "tests": [
+        "internal/rules/srd521/savage_attacker_test.go:TestSavageAttackerRollsTheWeaponDiceTwiceAndUsesEither",
+        "internal/rules/srd521/savage_attacker_test.go:TestSavageAttackerEligibility"
+      ],
+      "integration": [
+        "internal/handlers/savage_attacker_integration_test.go:TestIntegrationSavageAttackerHoldsTheHitUntilTheChoice",
+        "internal/handlers/savage_attacker_integration_test.go:TestIntegrationSavageAttackerMissAndNewTurn"
+      ]
+    },
+    "388": {
+      "title": "Resolve source-exact Skilled with durable deterministic fixtures",
+      "pr": 2325,
+      "outputs": [
+        "Skilled grants exactly three skills or tools the character doesn't already have, and repeats"
+      ],
+      "code": [
+        "internal/rules/srd521/feats.go:featState.choose"
+      ],
+      "tests": [
+        "internal/rules/srd521/feat_effects_test.go:TestSkilledGrantsThreeProficienciesOnce",
+        "internal/rules/srd521/feat_effects_test.go:TestSkilledRefusals"
+      ],
+      "integration": [
+        "internal/handlers/feat_effects_integration_test.go:TestIntegrationSkilledComposedSelection"
+      ]
+    },
+    "389": {
+      "title": "Resolve source-exact Ability Score Improvement with durable deterministic fixtures",
+      "pr": 2323,
+      "outputs": [
+        "ability Score Improvement gives +2 to one score or +1 to two, to at most 20 (a boon to 30), and a Constitution increase raises Hit Points for every level"
+      ],
+      "code": [
+        "internal/rules/srd521/feats.go:featState.choose",
+        "internal/rules/srd521/feats.go:featState.apply"
+      ],
+      "tests": [
+        "internal/rules/srd521/feats_test.go:TestAbilityScoreImprovementCapsAndHitPoints",
+        "internal/rules/srd521/feats_test.go:TestEpicBoonAndGrapplerIncreases"
+      ],
+      "integration": [
+        "internal/handlers/feat_selection_integration_test.go:TestIntegrationFeatSelectionSavesEachGrantOnce"
+      ]
+    },
+    "390": {
+      "title": "Resolve source-exact Grappler with durable deterministic fixtures",
+      "pr": 2346,
+      "outputs": [
+        "Grappler gives +1 Strength or Dexterity, Damage plus Grapple once per turn from an Attack-action Unarmed Strike, Advantage against the creature it grapples and no extra drag cost for its size or smaller"
+      ],
+      "code": [
+        "internal/rules/srd521/grappler.go:GrapplerDragExtra"
+      ],
+      "tests": [
+        "internal/rules/srd521/grappler_test.go:TestGrapplerEntriesAndDrag",
+        "internal/combat/condition_instances_test.go:TestGrapplerFeatDragAndAdvantage"
+      ],
+      "integration": [
+        "internal/handlers/feat_effects_integration_test.go:TestIntegrationGrapplerPunchAndGrab"
+      ]
+    },
+    "391": {
+      "title": "Resolve source-exact Archery with durable deterministic fixtures",
+      "pr": 2325,
+      "outputs": [
+        "Archery adds 2 to attack rolls with Ranged weapons only"
+      ],
+      "code": [
+        "internal/rules/srd521/feat_effects.go:applyFeatBenefits"
+      ],
+      "tests": [
+        "internal/rules/srd521/feat_effects_test.go:TestArcheryAddsToRangedWeaponAttackRollsOnly"
+      ],
+      "integration": [
+        "internal/handlers/feat_effects_integration_test.go:TestIntegrationArcheryAddsToRangedAttackRolls"
+      ]
+    },
+    "392": {
+      "title": "Resolve source-exact Defense with durable deterministic fixtures",
+      "pr": 2588,
+      "outputs": [
+        "Defense adds 1 to Armor Class while armor is worn, and nothing for a Shield alone or no armor: a total of 16 hits Chain Mail and misses it with Defense"
+      ],
+      "code": [
+        "internal/rules/srd521/feat_effects.go:applyFeatBenefits"
+      ],
+      "tests": [
+        "internal/rules/srd521/feat_effects_test.go:TestDefenseAddsToArmorClassOnlyWhileArmored"
+      ],
+      "integration": [
+        "internal/handlers/feat_effects_integration_test.go:TestIntegrationDefenseRaisesArmorClass"
+      ]
+    },
+    "393": {
+      "title": "Resolve source-exact Great Weapon Fighting with durable deterministic fixtures",
+      "pr": 2327,
+      "outputs": [
+        "Great Weapon Fighting counts each 1 or 2 on a two-handed melee weapon's damage dice as 3"
+      ],
+      "code": [
+        "internal/rules/srd521/savage_attacker.go:GreatWeaponFightingApplies",
+        "internal/rules/srd521/savage_attacker.go:ApplyGreatWeaponFighting"
+      ],
+      "tests": [
+        "internal/rules/srd521/savage_attacker_test.go:TestGreatWeaponFightingCountsOnesAndTwosAsThreesOnTwoHandedMeleeWeapons"
+      ],
+      "integration": [
+        "internal/handlers/savage_attacker_integration_test.go:TestIntegrationGreatWeaponFightingWithoutSavageAttacker"
+      ]
+    },
+    "394": {
+      "title": "Resolve source-exact Two-Weapon Fighting with durable deterministic fixtures",
+      "pr": 2588,
+      "outputs": [
+        "Two-Weapon Fighting adds the ability modifier to the Light extra attack's damage"
+      ],
+      "code": [
+        "internal/rules/srd521/feat_effects.go:applyFeatBenefits"
+      ],
+      "tests": [
+        "internal/rules/srd521/feat_effects_test.go:TestTwoWeaponFightingAddsModifierToLightExtraAttack"
+      ],
+      "integration": [
+        "internal/handlers/feat_effects_integration_test.go:TestIntegrationTwoWeaponFightingOnTheLightAttack"
+      ]
+    },
+    "395": {
+      "title": "Resolve source-exact Boon of Combat Prowess with durable deterministic fixtures",
+      "pr": 2588,
+      "outputs": [
+        "Peerless Aim is offered after any missed attack roll of the character in a fight and turns it into a hit, a natural 1 included; a hit never spends it",
+        "it returns when the player's own turn starts"
+      ],
+      "code": [
+        "internal/rules/srd521/boon_prowess.go:PeerlessAimReason",
+        "internal/rules/srd521/roll_window.go:ResolveRollChoice",
+        "internal/rules/srd521/held_rolls.go:answerMiss",
+        "internal/engine/save_window.go:saveWindow.AnswerMiss"
+      ],
+      "tests": [
+        "internal/combat/peerless_test.go:TestPeerlessSpentReturnsAtThePlayersOwnTurnStart",
+        "internal/rules/srd521/held_rolls_test.go:TestAMissedAttackIsAnswered"
+      ],
+      "integration": [
+        "internal/handlers/feat_boons_integration_test.go:TestIntegrationBoonOfCombatProwess",
+        "internal/handlers/held_rolls_integration_test.go:TestIntegrationPeerlessAimBeyondWeaponAttacks"
+      ],
+      "clients": [
+        "frontend/tests/RollChoice.test.tsx",
+        "frontend/tests/FailedSaveChoice.test.tsx"
+      ]
+    },
+    "396": {
+      "title": "Resolve source-exact Boon of Dimensional Travel with durable deterministic fixtures",
+      "pr": 2348,
+      "outputs": [
+        "Boon of Dimensional Travel teleports up to 30 feet to a ruled, seen, unoccupied space right after an Attack or Magic action"
+      ],
+      "code": [
+        "internal/game/blink_steps.go:prepareBlinkSteps"
+      ],
+      "tests": [
+        "internal/combat/peerless_test.go:TestBlinkStepsWindowOpensOnlyAfterAnAttackOrMagicAction"
+      ],
+      "integration": [
+        "internal/handlers/feat_boons_integration_test.go:TestIntegrationBoonOfDimensionalTravel"
+      ]
+    },
+    "397": {
+      "title": "Resolve source-exact Boon of Fate with durable deterministic fixtures",
+      "pr": 2588,
+      "outputs": [
+        "Improve Fate rolls 2d4 once until Initiative or a finished rest: against a foe's hit from within 60 feet, added to the character's own failed save, check or attack, added to an ally's failed roll or subtracted from a foe's successful one",
+        "another creature's roll within 60 feet in a fight is asked about only when 2d4 could change it, and its total is never shown"
+      ],
+      "code": [
+        "internal/rules/srd521/boon_fate.go:CanFateAttack",
+        "internal/rules/srd521/boon_fate.go:rollFate",
+        "internal/rules/srd521/held_rolls.go:fateNearby",
+        "internal/engine/save_window.go:saveWindow.AnswerNearby"
+      ],
+      "tests": [
+        "internal/rules/srd521/boon_fate_test.go:TestBoonOfFateImproveFate",
+        "internal/rules/srd521/boon_fate_test.go:TestBoonOfFateOnAFailedSave",
+        "internal/rules/srd521/held_rolls_test.go:TestImproveFateOnOtherCreatures",
+        "internal/rules/srd521/held_rolls_test.go:TestImproveFateOnTraitsAndCounterspell"
+      ],
+      "integration": [
+        "internal/handlers/feat_fate_integration_test.go:TestIntegrationBoonOfFateOnAFoesHit",
+        "internal/handlers/feat_fate_integration_test.go:TestIntegrationBoonOfFateOnAFailedSave",
+        "internal/handlers/roll_window_integration_test.go:TestIntegrationRollWindowImproveFateOnAFailedHide",
+        "internal/handlers/held_rolls_integration_test.go:TestIntegrationImproveFateOnAnAllysMiss",
+        "internal/handlers/held_rolls_integration_test.go:TestIntegrationImproveFateOnAFoesSave"
+      ],
+      "clients": [
+        "frontend/tests/RollChoice.test.tsx",
+        "frontend/tests/FailedSaveChoice.test.tsx"
+      ]
+    },
+    "398": {
+      "title": "Resolve source-exact Boon of Irresistible Offense with durable deterministic fixtures",
+      "pr": 2588,
+      "outputs": [
+        "the character's Bludgeoning, Piercing and Slashing damage ignores Resistance",
+        "a natural 20 on any of the character's attack rolls adds damage equal to the increased ability's score, of the attack's type"
+      ],
+      "code": [
+        "internal/rules/srd521/boon_offense.go:IgnoresPhysicalResistance",
+        "internal/rules/srd521/boon_offense.go:ApplyOverwhelming"
+      ],
+      "tests": [
+        "internal/rules/srd521/held_rolls_test.go:TestOverwhelmingStrike"
+      ],
+      "integration": [
+        "internal/handlers/feat_boons_integration_test.go:TestIntegrationBoonOfIrresistibleOffense",
+        "internal/handlers/held_rolls_integration_test.go:TestIntegrationOverwhelmingStrikeOnASpellAttack"
+      ]
+    },
+    "399": {
+      "title": "Resolve source-exact Boon of Spell Recall with durable deterministic fixtures",
+      "pr": 2352,
+      "outputs": [
+        "with the Spellcasting feature, each level 1 to 4 slot cast rolls a d4 and keeps the slot when it shows the slot's level"
+      ],
+      "code": [
+        "internal/rules/srd521/boon_spell_recall.go:SpellRecallApplies"
+      ],
+      "tests": [
+        "internal/rules/srd521/boon_spell_recall_test.go:TestSpellRecallRollsOnEverySlotOfLevelOneToFour",
+        "internal/rules/srd521/boon_spell_recall_test.go:TestSpellRecallNeedsTheSpellcastingFeature"
+      ],
+      "integration": [
+        "internal/handlers/feat_spell_recall_integration_test.go:TestIntegrationBoonOfSpellRecall",
+        "internal/handlers/feat_spell_recall_integration_test.go:TestIntegrationSpellRecallRefusedWithoutSpellcasting"
+      ]
+    },
+    "400": {
+      "title": "Resolve source-exact Boon of the Night Spirit with durable deterministic fixtures",
+      "pr": 2348,
+      "outputs": [
+        "in ruled Dim Light or Darkness a Bonus Action gives Invisible until the next action, Bonus Action or Reaction, with Resistance to all damage but Psychic and Radiant"
+      ],
+      "code": [
+        "internal/rules/srd521/boon_night_spirit.go:MergeWithShadowsReason",
+        "internal/rules/srd521/boon_night_spirit.go:ShadowyFormResistances"
+      ],
+      "tests": [
+        "internal/rules/srd521/boon_night_spirit_test.go:TestShadowyFormResistsEveryTypeButPsychicAndRadiant",
+        "internal/combat/peerless_test.go:TestMergeWithShadowsEndsAfterTheNextActionBonusActionOrReaction"
+      ],
+      "integration": [
+        "internal/handlers/feat_boons_integration_test.go:TestIntegrationBoonOfTheNightSpirit"
+      ]
+    },
+    "401": {
+      "title": "Resolve source-exact Boon of Truesight with durable deterministic fixtures",
+      "pr": 2346,
+      "outputs": [
+        "Boon of Truesight gives Truesight to 60 feet; it sees a foe in ruled Darkness at 60 feet, not 61"
+      ],
+      "code": [
+        "internal/rules/srd521/feat_effects.go:applyFeatBenefits"
+      ],
+      "tests": [
+        "internal/rules/srd521/feat_effects_test.go:TestBoonOfTruesightAddsTruesight"
+      ],
+      "integration": [
+        "internal/handlers/feat_effects_integration_test.go:TestIntegrationBoonOfTruesight"
+      ]
+    },
+    "427": {
+      "title": "Complete source-correct Short Rest and publish recharge events",
+      "pr": 2282,
+      "outputs": [
+        "a Short Rest needs at least 1 HP and no active encounter; Hit Dice are spent one at a time with the Constitution modifier (minimum 1) up to maximum HP, and one recharge event is emitted",
+        "the hour is one confirmed action, so no spell or damage can fall inside it"
+      ],
+      "code": [
+        "internal/rules/srd521/short_rest.go:FeatureShortRest"
+      ],
+      "tests": [
+        "internal/rules/srd521/rage_test.go:TestFeatureShortRestSpendsHitDiceOneAtATime"
+      ],
+      "integration": [
+        "internal/handlers/barbarian_rage_integration_test.go:TestIntegrationFeatureShortRest"
+      ]
+    },
+    "428": {
+      "title": "Complete source-correct Long Rest with interruption and recovery receipt",
+      "pr": 2424,
+      "outputs": [
+        "A Long Rest needs at least 1 HP and 16 hours since the last; a full one restores HP, Hit Dice, reduced maximums and one Exhaustion level",
+        "each declared interruption adds an hour, and a rest stopped after an hour or more gives Short Rest benefits"
+      ],
+      "code": [
+        "internal/rules/srd521/short_rest.go:FeatureLongRest",
+        "internal/rules/srd521/short_rest.go:LongRestWait",
+        "internal/engine/exhaustion.go:recoverExhaustionOnRest"
+      ],
+      "tests": [
+        "internal/rules/srd521/rage_wave2_test.go:TestFeatureLongRestRecoversAllAndWaitsSixteenHours",
+        "internal/rules/srd521/rage_wave2_test.go:TestFeatureLongRestInterruptions"
+      ],
+      "integration": [
+        "internal/handlers/barbarian_wave2_integration_test.go:TestIntegrationFeatureLongRest",
+        "internal/handlers/buff_state_integration_test.go:TestIntegrationTirelessShortRestExhaustion"
+      ]
+    },
+    "429": {
+      "title": "Confirm one source-linked D12 level and derived-stat transition",
+      "pr": 2413,
+      "outputs": [
+        "one confirmed level adds a Hit Die with a rolled or fixed gain plus Constitution (minimum 1), recomputes the Proficiency Bonus and derived values, and requires the XP for that level"
+      ],
+      "code": [
+        "internal/rules/srd521/advancement.go:Advance"
+      ],
+      "tests": [
+        "internal/rules/srd521/transition_protocol_test.go:TestTransitionProtocolVectors"
+      ],
+      "integration": [
+        "internal/handlers/transition_protocol_integration_test.go:TestIntegrationAdvancementProtocol"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx",
+        "frontend/tests/AdvancementReceipt.test.tsx"
+      ]
+    },
+    "430": {
+      "title": "Confirm creation proficiency provenance for Barbarian consumers",
+      "pr": 2497,
+      "outputs": [
+        "each saving throw, armor, weapon, skill and tool proficiency of a new character keeps the class or background that gave it",
+        "a class skill the background already gives, a repeated one or one outside the class's list is refused, so no Proficiency Bonus is added twice"
+      ],
+      "code": [
+        "internal/rules/srd521/class_proficiencies.go:PreviewClassOrigin"
+      ],
+      "tests": [
+        "internal/rules/srd521/class_proficiencies_test.go:TestClassOriginTraitsAndProvenance",
+        "internal/rules/srd521/class_proficiencies_test.go:TestClassOriginRejectsInvalidChoices"
+      ],
+      "integration": [
+        "internal/handlers/class_creation_integration_test.go:TestIntegrationCreationMakesEveryClass"
+      ]
+    },
+    "779": {
+      "title": "Confirm player Unarmed Strike damage Grapple or Shove",
+      "pr": 2283,
+      "outputs": [
+        "an Unarmed Strike within 5 feet deals 1 plus Strength Bludgeoning damage, or with a free hand grapples or shoves (push 5 feet or Prone) a creature at most one size larger",
+        "the target chooses a Strength or Dexterity save against 8 plus Strength and Proficiency Bonus"
+      ],
+      "code": [
+        "internal/game/unarmed.go:applyUnarmed",
+        "internal/engine/unarmed.go:confirmUnarmed"
+      ],
+      "tests": [
+        "internal/rules/srd521/monk_test.go:TestUnarmedStrikeTargetSaveAndSizes"
+      ],
+      "integration": [
+        "internal/handlers/monk_unarmed_integration_test.go:TestIntegrationUnarmedStrike"
+      ]
+    },
+    "783": {
+      "title": "Apply Monk D8 fixed-five eligibility through shared advancement",
+      "pr": 2437,
+      "outputs": [
+        "each later Monk level adds a d8 roll or a fixed 5, plus Constitution (minimum 1), and one d8 Hit Die; XP and Proficiency Bonus follow total level"
+      ],
+      "code": [
+        "internal/rules/srd521/advancement.go:Advance",
+        "internal/rules/srd521/monk_progression.go:monkTransition"
+      ],
+      "tests": [
+        "internal/rules/srd521/advancement_test.go:TestClassFixtureAdvancement",
+        "internal/rules/srd521/monk_progression_test.go:TestMonkAdvancementMatchesSourceRows"
+      ],
+      "integration": [
+        "internal/handlers/monk_advancement_integration_test.go:TestIntegrationMonkAdvancementRows",
+        "internal/handlers/advancement_integration_test.go:TestIntegrationMulticlassEntry"
+      ],
+      "clients": [
+        "frontend/tests/browser/monk-advancement.spec.ts",
+        "frontend/tests/browser/advancement.spec.ts"
+      ]
+    },
+    "784": {
+      "title": "Confirm Monk first-class proficiencies and skill tool choices",
+      "pr": 2497,
+      "outputs": [
+        "A level 1 Monk has Strength and Dexterity saves, Simple and Light Martial weapons, no armor, two distinct class skills of six and one artisan tool or instrument"
+      ],
+      "code": [
+        "internal/rules/srd521/class_proficiencies.go:PreviewClassOrigin"
+      ],
+      "tests": [
+        "internal/rules/srd521/class_proficiencies_test.go:TestClassOriginTraitsAndProvenance",
+        "internal/rules/srd521/class_proficiencies_test.go:TestClassOriginRejectsInvalidChoices"
+      ],
+      "integration": [
+        "internal/handlers/class_creation_integration_test.go:TestIntegrationCreationMakesEveryClass"
+      ]
+    },
+    "785": {
+      "title": "Confirm exact Monk starting equipment package",
+      "pr": 2299,
+      "outputs": [
+        "package A gives a Spear, 5 Daggers, the chosen tool or instrument, an Explorer's Pack and 11 GP; package B gives 50 GP",
+        "only one package can be taken; without a recorded tool only B is offered"
+      ],
+      "code": [
+        "internal/rules/srd521/starting_equipment.go:StartingEquipmentFor"
+      ],
+      "tests": [
+        "internal/rules/srd521/wave3_arcane_test.go:TestMonkStartingEquipmentPackages",
+        "internal/rules/srd521/creation_choices_test.go:TestStartingEquipmentMatchesCatalogue"
+      ],
+      "integration": [
+        "internal/handlers/creation_choice_integration_test.go:TestIntegrationMonkStartingEquipmentHoldsTheProficientTool"
+      ]
+    },
+    "786": {
+      "title": "Resolve Monk weapon eligibility and owned Martial Arts die",
+      "pr": 2583,
+      "outputs": [
+        "the Martial Arts die is a d6, a d8 from Monk 5, a d10 from 11 and a d12 from 17",
+        "it replaces the 1 of an Unarmed Strike and the smaller die of a Monk weapon; armor or a Shield withholds it"
+      ],
+      "code": [
+        "internal/rules/srd521/martial_arts.go:MartialArtsDie",
+        "internal/rules/srd521/martial_arts.go:ResolveUnarmedStrike",
+        "internal/rules/srd521/martial_arts.go:MartialArtsWeaponDie"
+      ],
+      "tests": [
+        "internal/rules/srd521/martial_arts_test.go:TestMartialArtsDieIsOwnedByTheMonkLevel",
+        "internal/rules/srd521/martial_arts_test.go:TestUnarmedStrikeUsesTheMartialArtsDieOnceWithTheAbilityModifier",
+        "internal/rules/srd521/martial_arts_test.go:TestMonkWeaponsAreSimpleMeleeOrLightMartialMelee",
+        "internal/rules/srd521/martial_arts_test.go:TestMartialArtsWeaponDieIsAChoiceAndNeedsNoArmor"
+      ],
+      "integration": [
+        "internal/handlers/monk_martial_arts_integration_test.go:TestIntegrationMonkMartialArtsAndEmpoweredStrikes",
+        "internal/handlers/weapon_strikes_integration_test.go:TestIntegrationMonkAttacksWithMonkWeapons"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "787": {
+      "title": "Choose Martial Arts Dexterity substitution",
+      "pr": 2583,
+      "outputs": [
+        "a Monk may use Dexterity for the attack and damage of Unarmed Strikes and Monk weapons and for the DC of a Grapple or Shove (DC 13 at Dexterity 16, Proficiency Bonus 2); Strength stays available"
+      ],
+      "code": [
+        "internal/rules/srd521/unarmed.go:UnarmedDC",
+        "internal/rules/srd521/unarmed.go:ParseUnarmedEntry"
+      ],
+      "tests": [
+        "internal/rules/srd521/monk_focus_test.go:TestMartialArtsDexterityAndBonusEntries",
+        "internal/rules/srd521/weapon_strikes_test.go:TestMonkAttackTakesTheLargerDieAndTheHigherAbility"
+      ],
+      "integration": [
+        "internal/handlers/barbarian_monk_wave3_integration_test.go:TestIntegrationMartialArtsBonusStrikeAndDexterity",
+        "internal/handlers/weapon_strikes_integration_test.go:TestIntegrationMonkAttacksWithMonkWeapons"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "788": {
+      "title": "Confirm Martial Arts Bonus Action Unarmed Strike",
+      "pr": 2289,
+      "outputs": [
+        "an Unarmed Strike can be made as a Bonus Action with no earlier Attack action; a second Bonus Action, armor or a Shield refuses it"
+      ],
+      "code": [
+        "internal/rules/srd521/unarmed.go:ParseUnarmedEntry",
+        "internal/game/unarmed.go:applyUnarmed"
+      ],
+      "tests": [
+        "internal/rules/srd521/monk_focus_test.go:TestMartialArtsDexterityAndBonusEntries",
+        "internal/combat/stunning_strike_test.go:TestSpendTracksActingAndTheFreeFocusActions"
+      ],
+      "integration": [
+        "internal/handlers/barbarian_monk_wave3_integration_test.go:TestIntegrationMartialArtsBonusStrikeAndDexterity"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "789": {
+      "title": "Project Monk Unarmored Defense as one AC formula",
+      "pr": 2283,
+      "outputs": [
+        "with no armor or Shield, Armor Class is 10 + Dexterity + Wisdom; only one Armor Class formula applies"
+      ],
+      "code": [
+        "internal/rules/srd521/monk.go:monkUnarmoredDefense"
+      ],
+      "tests": [
+        "internal/rules/srd521/monk_test.go:TestMonkUnarmoredDefenseAndMovement",
+        "internal/rules/srd521/multiclass_test.go:TestMulticlassNonstackingFeatures"
+      ],
+      "integration": [
+        "internal/handlers/monk_unarmed_integration_test.go:TestIntegrationMonkExtraAttackAndDeflect"
+      ]
+    },
+    "790": {
+      "title": "Track Monk Focus capacity save DC and rest recovery",
+      "pr": 2289,
+      "outputs": [
+        "level 1 has no Focus; from level 2 Focus Points equal Monk level, the save DC is 8 + Wisdom + PB, and a completed Short or Long Rest restores them"
+      ],
+      "code": [
+        "internal/rules/srd521/monk_focus.go:FocusPoints",
+        "internal/rules/srd521/monk_focus.go:RecoverMonk"
+      ],
+      "tests": [
+        "internal/rules/srd521/monk_focus_test.go:TestMonkFocusCapacityAndSaveDC",
+        "internal/rules/srd521/monk_focus_test.go:TestMonkRestsRestoreFocusAndWholeness"
+      ],
+      "integration": [
+        "internal/handlers/barbarian_monk_wave3_integration_test.go:TestIntegrationMonkFocusRestsAndWholeness"
+      ],
+      "clients": [
+        "frontend/tests/EffectReceipt.test.tsx",
+        "frontend/tests/browser/barbarian-monk-features.spec.ts"
+      ]
+    },
+    "791": {
+      "title": "Confirm paid Flurry of Blows two Unarmed Strikes",
+      "pr": 2292,
+      "outputs": [
+        "Flurry of Blows spends the Bonus Action and 1 Focus Point for two Unarmed Strikes without an Attack action"
+      ],
+      "code": [
+        "internal/rules/srd521/monk_features.go:FlurryReason",
+        "internal/engine/unarmed.go:confirmUnarmed"
+      ],
+      "tests": [
+        "internal/rules/srd521/monk_features_test.go:TestFocusFeatureReasons",
+        "internal/rules/srd521/monk_features_test.go:TestFocusChoicesParseOnlyOnAnAttackRoll"
+      ],
+      "integration": [
+        "internal/handlers/monk_focus_features_integration_test.go:TestIntegrationFlurryOfBlowsAndStunningStrike"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "792": {
+      "title": "Confirm free and paid Patient Defense variants",
+      "pr": 2359,
+      "outputs": [
+        "Free Patient Defense is a Bonus Action Disengage; for 1 Focus Point it is Disengage and Dodge"
+      ],
+      "code": [
+        "internal/game/encounter_action.go:prepareStoredAction",
+        "internal/engine/action_confirmation.go:Engine.confirmAction"
+      ],
+      "tests": [
+        "internal/combat/monk_focus_test.go:TestFocusBonusActions"
+      ],
+      "integration": [
+        "internal/handlers/opportunity_integration_test.go:TestIntegrationPatientDefense"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "793": {
+      "title": "Confirm free and paid Step of the Wind variants",
+      "pr": 2586,
+      "outputs": [
+        "free Step of the Wind is a Bonus Action Dash; for 1 Focus Point it is Disengage and Dash for the turn, and an ordinary Long Jump covers twice the distance"
+      ],
+      "code": [
+        "internal/game/encounter_action.go:prepareStoredAction",
+        "internal/engine/action_confirmation.go:Engine.confirmAction"
+      ],
+      "tests": [
+        "internal/combat/monk_focus_test.go:TestFocusBonusActions",
+        "internal/combat/jump_test.go:TestLongJumpCostAndRunUp"
+      ],
+      "integration": [
+        "internal/handlers/opportunity_integration_test.go:TestIntegrationStepOfTheWind",
+        "internal/handlers/long_jump_integration_test.go:TestIntegrationStepOfTheWindDoublesAJump"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "794": {
+      "title": "Project exact Monk Unarmored Movement table increments",
+      "pr": 2437,
+      "outputs": [
+        "with no armor or Shield, Speed rises 10 feet at Monk 2, 15 at 6, 20 at 10, 25 at 14 and 30 at 18"
+      ],
+      "code": [
+        "internal/rules/srd521/monk.go:UnarmoredMovementFeet"
+      ],
+      "tests": [
+        "internal/rules/srd521/monk_test.go:TestMonkUnarmoredDefenseAndMovement"
+      ],
+      "integration": [
+        "internal/handlers/monk_unarmed_integration_test.go:TestIntegrationMonkExtraAttackAndDeflect",
+        "internal/handlers/monk_advancement_integration_test.go:TestIntegrationMonkAdvancementRows"
+      ]
+    },
+    "795": {
+      "title": "Confirm Uncanny Metabolism at Initiative",
+      "pr": 2292,
+      "outputs": [
+        "at Initiative the Monk may regain all Focus and heal Monk level plus one Martial Arts die, up to the maximum; once until a Long Rest"
+      ],
+      "code": [
+        "internal/rules/srd521/monk_features.go:ResolveMetabolism",
+        "internal/game/metabolism.go:prepareMetabolism"
+      ],
+      "tests": [
+        "internal/rules/srd521/monk_features_test.go:TestUncannyMetabolism"
+      ],
+      "integration": [
+        "internal/handlers/monk_focus_features_integration_test.go:TestIntegrationUncannyMetabolismAtInitiative"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "796": {
+      "title": "Confirm Deflect Attacks reduction Reaction",
+      "pr": 2283,
+      "outputs": [
+        "when a Bludgeoning, Piercing or Slashing attack hits, a Reaction reduces the damage by 1d10 + Dexterity + Monk level (from Monk 3)"
+      ],
+      "code": [
+        "internal/rules/srd521/monk.go:CanDeflect",
+        "internal/rules/srd521/monk.go:ResolveDeflect"
+      ],
+      "tests": [
+        "internal/rules/srd521/monk_test.go:TestDeflectOnlyAnswersPhysicalAttackHits"
+      ],
+      "integration": [
+        "internal/handlers/monk_unarmed_integration_test.go:TestIntegrationMonkExtraAttackAndDeflect"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "797": {
+      "title": "Confirm Deflect zero-damage redirect targets",
+      "pr": 2587,
+      "outputs": [
+        "only when the reduction takes the hit to 0, 1 Focus Point redirects it: the attacker makes a Dexterity save or takes two Martial Arts dice + Dexterity of the same type",
+        "the attacker must be in view without Total Cover and within 60 feet"
+      ],
+      "code": [
+        "internal/rules/srd521/monk_features.go:RedirectReason",
+        "internal/rules/srd521/monk_features.go:ResolveRedirect",
+        "internal/engine/monk_features.go:resolveRedirect"
+      ],
+      "tests": [
+        "internal/rules/srd521/monk_features_test.go:TestRedirectDamageAndSave"
+      ],
+      "integration": [
+        "internal/handlers/monk_focus_features_integration_test.go:TestIntegrationDeflectRedirect",
+        "internal/handlers/monk_followups_integration_test.go:TestIntegrationRedirectNeedsAVisibleAttacker"
+      ]
+    },
+    "798": {
+      "title": "Confirm Warrior of the Open Hand choice",
+      "pr": 2437,
+      "outputs": [
+        "at Monk 3 the player chooses Warrior of the Open Hand once; its features arrive at Monk 3, 6, 11 and 17"
+      ],
+      "code": [
+        "internal/rules/srd521/creation_choices.go:ResolveCreationChoice",
+        "internal/rules/srd521/monk_progression.go:LevelTransition.MonkGains"
+      ],
+      "tests": [
+        "internal/rules/srd521/monk_progression_test.go:TestMonkAdvancementOpenHand"
+      ],
+      "integration": [
+        "internal/handlers/monk_advancement_integration_test.go:TestIntegrationMonkAdvancementThenOpenHand"
+      ],
+      "clients": [
+        "frontend/tests/browser/creation-choices.spec.ts",
+        "tui/creation_choice_test.go"
+      ]
+    },
+    "799": {
+      "title": "Offer exact qualified Monk feats at four eight twelve sixteen",
+      "pr": 2354,
+      "outputs": [
+        "at Monk 4, 8, 12 and 16 the Monk takes an Ability Score Improvement or a qualifying feat, once per level"
+      ],
+      "code": [
+        "internal/rules/srd521/feats.go:classLevelFeatGrants"
+      ],
+      "tests": [
+        "internal/rules/srd521/feats_test.go:TestClassFeatGrantsAndEpicBoons"
+      ],
+      "integration": [
+        "internal/handlers/feat_fate_integration_test.go:TestIntegrationClassFeatGrantsAndEpicBoon"
+      ]
+    },
+    "800": {
+      "title": "Confirm Slow Fall Reaction with source fall owner",
+      "pr": 2283,
+      "outputs": [
+        "from Monk 4 a Reaction lowers the damage of a declared fall by 5 times the Monk level; a fall it takes to 0 leaves the Monk standing",
+        "a spent Reaction or damage that isn't from a fall refuses it"
+      ],
+      "code": [
+        "internal/rules/srd521/monk.go:SlowFallReduction"
+      ],
+      "tests": [
+        "internal/rules/srd521/monk_test.go:TestMonkFeaturesStartAtTheirLevelsAndExtraAttackNeverStacks"
+      ],
+      "integration": [
+        "internal/handlers/monk_unarmed_integration_test.go:TestIntegrationMonkSlowFall"
+      ]
+    },
+    "801": {
+      "title": "Resolve Monk Extra Attack without multiclass stacking",
+      "pr": 2283,
+      "outputs": [
+        "from Monk 5 one Attack action makes two attacks; Extra Attack from several classes does not stack"
+      ],
+      "code": [
+        "internal/rules/srd521/monk.go:CharacterSheet.AttacksPerAction"
+      ],
+      "tests": [
+        "internal/rules/srd521/monk_test.go:TestMonkFeaturesStartAtTheirLevelsAndExtraAttackNeverStacks",
+        "internal/rules/srd521/multiclass_test.go:TestMulticlassNonstackingFeatures"
+      ],
+      "integration": [
+        "internal/handlers/monk_unarmed_integration_test.go:TestIntegrationMonkExtraAttackAndDeflect"
+      ]
+    },
+    "802": {
+      "title": "Confirm Stunning Strike failed and successful save branches",
+      "pr": 2583,
+      "outputs": [
+        "once per turn a hit with an Unarmed Strike or a Monk weapon may spend 1 Focus Point for a Constitution save: failure Stuns until the Monk's next turn starts",
+        "success halves Speed and gives the next attack against it Advantage until then"
+      ],
+      "code": [
+        "internal/rules/srd521/monk_features.go:ResolveStunningStrike",
+        "internal/engine/monk_features.go:resolveStun"
+      ],
+      "tests": [
+        "internal/combat/stunning_strike_test.go:TestStunnedLastsUntilTheMonksNextTurnStarts",
+        "internal/combat/stunning_strike_test.go:TestStunningStrikeSuccessHalvesSpeedAndGivesOneAdvantage"
+      ],
+      "integration": [
+        "internal/handlers/monk_focus_features_integration_test.go:TestIntegrationFlurryOfBlowsAndStunningStrike",
+        "internal/handlers/monk_focus_features_integration_test.go:TestIntegrationStunningStrikeSuccessAndRefusals",
+        "internal/handlers/weapon_strikes_integration_test.go:TestIntegrationStunningStrikeWithAWeapon"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "803": {
+      "title": "Choose Empowered Strikes normal or Force damage",
+      "pr": 2286,
+      "outputs": [
+        "from Monk 6 an Unarmed Strike may deal Force instead of its normal type, with no extra damage"
+      ],
+      "code": [
+        "internal/rules/srd521/martial_arts.go:ResolveUnarmedStrike"
+      ],
+      "tests": [
+        "internal/rules/srd521/martial_arts_test.go:TestEmpoweredStrikesReplacesTheTypeAndAddsNoDamage",
+        "internal/rules/srd521/martial_arts_test.go:TestMartialArtsIsWithheldInArmorAndForceNeedsEmpoweredStrikes"
+      ],
+      "integration": [
+        "internal/handlers/monk_martial_arts_integration_test.go:TestIntegrationMonkMartialArtsAndEmpoweredStrikes",
+        "internal/handlers/monk_martial_arts_integration_test.go:TestIntegrationMonkBelowLevelSixHasNoForceAndPlainCharactersHaveNoMartialArts"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "804": {
+      "title": "Resolve Monk Evasion on eligible Dexterity saves",
+      "pr": 2270,
+      "outputs": [
+        "from Monk 7 a Dexterity save for half takes no damage on a success and half on a failure, unless Incapacitated"
+      ],
+      "code": [
+        "internal/rules/srd521/save_damage.go:ResolveSaveDamage"
+      ],
+      "tests": [
+        "internal/rules/srd521/save_damage_test.go:TestResolveSaveDamageEvasionAndNegatives"
+      ],
+      "integration": [
+        "internal/handlers/class_features_integration_test.go:TestIntegrationEvasionDeclaredSave"
+      ],
+      "clients": [
+        "frontend/tests/browser/barbarian-monk-features.spec.ts",
+        "tui/save_damage_test.go"
+      ]
+    },
+    "805": {
+      "title": "Resolve own-turn Acrobatic Movement on walls and liquids",
+      "pr": 2437,
+      "outputs": [
+        "an unarmored Monk of level 9 can cross 10 feet of GM-declared wall (20 feet of movement) or liquid (10) on its turn; Difficult Terrain adds 10"
+      ],
+      "code": [
+        "internal/combat/ruled_movement.go:Encounter.SetAcrobaticMovement",
+        "internal/game/movement_ruling.go:ApplyMovementRuling"
+      ],
+      "tests": [
+        "internal/combat/acrobatic_movement_test.go:TestAcrobaticMovementKeepsDifficultTerrainCost"
+      ],
+      "integration": [
+        "internal/handlers/acrobatic_movement_integration_test.go:TestIntegrationAcrobaticMovement",
+        "internal/handlers/acrobatic_movement_integration_test.go:TestIntegrationAcrobaticMovementRevalidates"
+      ],
+      "clients": [
+        "frontend/tests/browser/movement-ruling.spec.ts",
+        "tui/rulings_test.go"
+      ]
+    },
+    "806": {
+      "title": "Enhance paid Flurry to three strikes at Monk ten",
+      "pr": 2296,
+      "outputs": [
+        "from Monk 10 Flurry of Blows makes three strikes instead of two"
+      ],
+      "code": [
+        "internal/rules/srd521/monk_features.go:FlurryStrikes"
+      ],
+      "tests": [
+        "internal/rules/srd521/monk_features_test.go:TestOpenHandTechniqueChoicesAndSaves"
+      ],
+      "integration": [
+        "internal/handlers/monk_followups_integration_test.go:TestIntegrationHeightenedFlurryAndOpenHandTechnique"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "807": {
+      "title": "Enhance paid Patient Defense with two Martial Arts dice tempHP",
+      "pr": 2365,
+      "outputs": [
+        "from Monk 10 paid Patient Defense also rolls two Martial Arts dice as Temporary Hit Points; an existing pool is kept or replaced, never added"
+      ],
+      "code": [
+        "internal/engine/action_confirmation.go:Engine.confirmAction"
+      ],
+      "tests": [
+        "internal/rules/srd521/monk_features_test.go:TestPatientDefenseRollsTwoMartialArtsDice"
+      ],
+      "integration": [
+        "internal/handlers/opportunity_integration_test.go:TestIntegrationPatientDefenseHeightenedFocus"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "808": {
+      "title": "Enhance paid Step with willing Large-or-smaller passenger",
+      "pr": 2359,
+      "outputs": [
+        "from Monk 10 paid Step of the Wind may carry one willing Large or smaller ally within 5 feet until the turn ends, without Opportunity Attacks"
+      ],
+      "code": [
+        "internal/rules/srd521/monk_focus.go:PassengerSizeReason",
+        "internal/combat/passenger.go:Encounter.PassengerReason"
+      ],
+      "tests": [
+        "internal/handlers/opportunity_integration_test.go:TestPassengerSizeAndReach"
+      ],
+      "integration": [
+        "internal/handlers/opportunity_integration_test.go:TestIntegrationStepOfTheWindPassenger"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "809": {
+      "title": "Confirm end-turn Self-Restoration and food drink exemption",
+      "pr": 2587,
+      "outputs": [
+        "from Monk 10, ending your own turn may remove one of Charmed, Frightened or Poisoned from yourself",
+        "forgoing food and drink gives the Monk no Exhaustion"
+      ],
+      "code": [
+        "internal/game/encounter_action.go:prepareStoredAction",
+        "internal/rules/srd521/martial_arts.go:ForgoingFoodAndDrinkCausesExhaustion"
+      ],
+      "tests": [
+        "internal/rules/srd521/monk_features_test.go:TestSelfRestoration"
+      ],
+      "integration": [
+        "internal/handlers/monk_martial_arts_integration_test.go:TestIntegrationMonkSelfRestoration",
+        "internal/handlers/monk_followups_integration_test.go:TestIntegrationMonkGoesWithoutFoodAndDrink"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "810": {
+      "title": "Expand Deflect Attacks to any damage type at thirteen",
+      "pr": 2587,
+      "outputs": [
+        "from Monk 13 Deflect Attacks answers a hit of any damage type"
+      ],
+      "code": [
+        "internal/rules/srd521/monk.go:CanDeflect"
+      ],
+      "tests": [
+        "internal/rules/srd521/monk_features_test.go:TestDeflectAttacksTakesAnyDamageTypeFromLevelThirteen"
+      ],
+      "integration": [
+        "internal/handlers/monk_followups_integration_test.go:TestIntegrationDeflectAnyDamageType"
+      ]
+    },
+    "811": {
+      "title": "Project Disciplined Survivor all saving throw proficiencies",
+      "pr": 2292,
+      "outputs": [
+        "from Monk 14 every saving throw is proficient, with the Proficiency Bonus added once"
+      ],
+      "code": [
+        "internal/rules/srd521/monk.go:projectMonkFixture"
+      ],
+      "tests": [
+        "internal/rules/srd521/monk_features_test.go:TestDisciplinedSurvivorGivesEverySavingThrowProficiencyOnce"
+      ],
+      "integration": [
+        "internal/handlers/monk_focus_features_integration_test.go:TestIntegrationDisciplinedSurvivorRerollsAFailedSave"
+      ]
+    },
+    "812": {
+      "title": "Confirm failed-save Disciplined Survivor Focus reroll",
+      "pr": 2587,
+      "outputs": [
+        "from Monk 14, a failed saving throw waits and 1 Focus Point rerolls it; the new roll stands"
+      ],
+      "code": [
+        "internal/rules/srd521/save_window.go:answerFailedSave",
+        "internal/engine/save_window.go:saveWindow.AnswerSave"
+      ],
+      "tests": [
+        "internal/rules/srd521/save_window_test.go:TestAnsweredSaves"
+      ],
+      "integration": [
+        "internal/handlers/held_save_integration_test.go:TestIntegrationHeldSaveInAFight",
+        "internal/handlers/monk_focus_features_integration_test.go:TestIntegrationDisciplinedSurvivorRerollsAFailedSave"
+      ],
+      "clients": [
+        "frontend/tests/FailedSaveChoice.test.tsx"
+      ]
+    },
+    "813": {
+      "title": "Recover Perfect Focus at Initiative without Metabolism",
+      "pr": 2296,
+      "outputs": [
+        "from Monk 15, at Initiative without Uncanny Metabolism, 3 or fewer Focus Points become 4"
+      ],
+      "code": [
+        "internal/rules/srd521/monk_features.go:PerfectFocus"
+      ],
+      "tests": [
+        "internal/rules/srd521/monk_features_test.go:TestPerfectFocusBringsFocusUpToFourOnInitiative"
+      ],
+      "integration": [
+        "internal/handlers/monk_followups_integration_test.go:TestIntegrationPerfectFocusAtInitiative"
+      ]
+    },
+    "814": {
+      "title": "Confirm Superior Defense start-turn resistance",
+      "pr": 2292,
+      "outputs": [
+        "from Monk 18, at the start of your turn 3 Focus Points give Resistance to all damage but Force for 1 minute or until Incapacitated"
+      ],
+      "code": [
+        "internal/rules/srd521/monk_features.go:SuperiorResistances",
+        "internal/combat/stunning_strike.go:Encounter.SuperiorOf"
+      ],
+      "tests": [
+        "internal/rules/srd521/monk_features_test.go:TestSuperiorDefenseResistsEverythingButForce",
+        "internal/combat/stunning_strike_test.go:TestSuperiorDefenseEndsAfterOneMinuteOrIncapacitated"
+      ],
+      "integration": [
+        "internal/handlers/monk_focus_features_integration_test.go:TestIntegrationSuperiorDefenseResistance"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "815": {
+      "title": "Offer exact Monk nineteen Epic Boon or qualified alternative",
+      "pr": 2354,
+      "outputs": [
+        "at Monk 19 the Monk takes an Epic Boon or another qualifying feat, once"
+      ],
+      "code": [
+        "internal/rules/srd521/feats.go:classLevelFeatGrants"
+      ],
+      "tests": [
+        "internal/rules/srd521/feats_test.go:TestClassFeatGrantsAndEpicBoons"
+      ],
+      "integration": [
+        "internal/handlers/feat_fate_integration_test.go:TestIntegrationClassFeatGrantsAndEpicBoon"
+      ]
+    },
+    "816": {
+      "title": "Apply Body and Mind Dexterity Wisdom increases once",
+      "pr": 2587,
+      "outputs": [
+        "at Monk 20 Dexterity and Wisdom rise by 4, to at most 25, derived once; saved scores top out at 20, so a sheet reaches 24"
+      ],
+      "code": [
+        "internal/rules/srd521/monk.go:BodyAndMindScore",
+        "internal/rules/srd521/monk.go:monkAbilities"
+      ],
+      "tests": [
+        "internal/rules/srd521/monk_features_test.go:TestBodyAndMindRaisesDexterityAndWisdomOnce"
+      ],
+      "integration": [
+        "internal/handlers/monk_followups_integration_test.go:TestIntegrationBodyAndMind"
+      ]
+    },
+    "817": {
+      "title": "Confirm Open Hand Technique Addle Push or Topple per Flurry hit",
+      "pr": 2296,
+      "outputs": [
+        "each Flurry hit may Addle (no Opportunity Attacks), Push up to 15 feet on a failed Strength save, or Topple on a failed Dexterity save; one per hit"
+      ],
+      "code": [
+        "internal/rules/srd521/monk_hand.go:ResolveTechnique",
+        "internal/engine/monk_features.go:resolveTechnique"
+      ],
+      "tests": [
+        "internal/rules/srd521/monk_features_test.go:TestOpenHandTechniqueChoicesAndSaves"
+      ],
+      "integration": [
+        "internal/handlers/monk_followups_integration_test.go:TestIntegrationHeightenedFlurryAndOpenHandTechnique"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "818": {
+      "title": "Confirm Wholeness of Body self healing and rest uses",
+      "pr": 2289,
+      "outputs": [
+        "an Open Hand Monk 6 heals one Martial Arts die + Wisdom (minimum 1) as a Bonus Action; uses equal Wisdom modifier (minimum 1) and return on a Long Rest"
+      ],
+      "code": [
+        "internal/rules/srd521/monk_focus.go:ResolveWholeness",
+        "internal/game/wholeness.go:prepareWholeness"
+      ],
+      "tests": [
+        "internal/rules/srd521/monk_focus_test.go:TestWholenessOfBody",
+        "internal/rules/srd521/monk_focus_test.go:TestMonkRestsRestoreFocusAndWholeness"
+      ],
+      "integration": [
+        "internal/handlers/barbarian_monk_wave3_integration_test.go:TestIntegrationMonkFocusRestsAndWholeness"
+      ],
+      "clients": [
+        "frontend/tests/browser/barbarian-monk-features.spec.ts",
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "819": {
+      "title": "Confirm Fleet Step immediate follow-up window",
+      "pr": 2359,
+      "outputs": [
+        "an Open Hand Monk 11 may use Step of the Wind right after another Bonus Action, once, with no chain; any other spend closes the window"
+      ],
+      "code": [
+        "internal/combat/encounter.go:Encounter.OpenFleetStep",
+        "internal/combat/encounter.go:Encounter.spend"
+      ],
+      "tests": [
+        "internal/combat/monk_focus_test.go:TestFleetStepFollowsAnotherBonusAction"
+      ],
+      "integration": [
+        "internal/handlers/opportunity_integration_test.go:TestIntegrationFleetStep"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "820": {
+      "title": "Confirm Quivering Palm hit vibration and harmless ending",
+      "pr": 2587,
+      "outputs": [
+        "an Open Hand Monk 17 may spend 4 Focus Points on an Unarmed hit to start vibrations that last one day per Monk level, in one creature at a time",
+        "ending them harmlessly takes no action, in a fight or after it"
+      ],
+      "code": [
+        "internal/rules/srd521/monk_features.go:PalmReason",
+        "internal/engine/monk_features.go:startPalm"
+      ],
+      "tests": [
+        "internal/rules/srd521/monk_features_test.go:TestFocusFeatureReasons"
+      ],
+      "integration": [
+        "internal/handlers/monk_focus_features_integration_test.go:TestIntegrationQuiveringPalmStartAndHarmlessEnding",
+        "internal/handlers/monk_followups_integration_test.go:TestIntegrationQuiveringPalmAfterTheFight"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "821": {
+      "title": "Confirm Quivering Palm action or foregone attack detonation",
+      "pr": 2587,
+      "outputs": [
+        "detonation takes the action or one attack: Constitution save, 10d12 Force, half on a success; the vibrations end either way",
+        "after the fight it reaches any living creature on the same plane"
+      ],
+      "code": [
+        "internal/rules/srd521/monk_hand.go:ResolvePalmDetonation",
+        "internal/engine/monk_features.go:detonatePalm"
+      ],
+      "tests": [
+        "internal/rules/srd521/monk_features_test.go:TestPalmDetonationRollsTenD12AndHalvesOnASave"
+      ],
+      "integration": [
+        "internal/handlers/monk_followups_integration_test.go:TestIntegrationQuiveringPalmDetonation",
+        "internal/handlers/monk_followups_integration_test.go:TestIntegrationQuiveringPalmAfterTheFight"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "822": {
+      "title": "Confirm later-class Monk one admission",
+      "pr": 2298,
+      "outputs": [
+        "entering Monk needs Dexterity and Wisdom 13 plus the current classes' scores; it gives a d8 and level 1 features only, with one Armor Class formula and no stacked Extra Attack"
+      ],
+      "code": [
+        "internal/rules/srd521/multiclass.go:MulticlassEligible",
+        "internal/rules/srd521/multiclass.go:validateMulticlass"
+      ],
+      "tests": [
+        "internal/rules/srd521/multiclass_test.go:TestMulticlassEntry",
+        "internal/rules/srd521/multiclass_test.go:TestMulticlassEntryRejections",
+        "internal/rules/srd521/multiclass_test.go:TestMulticlassNonstackingFeatures"
+      ],
+      "integration": [
+        "internal/handlers/advancement_integration_test.go:TestIntegrationMulticlassEntry"
+      ]
     }
   },
   "shared": [
@@ -5454,6 +6727,34 @@
         "internal/handlers/warlock_admission_1480_integration_test.go:TestIntegrationNativeWarlockLanding1480",
         "internal/handlers/class_levels_integration_test.go:TestIntegrationWarlockReachesEachLevel",
         "internal/handlers/class_playthrough_integration_test.go:TestIntegrationClassPlaythroughs"
+      ],
+      "clients": [
+        "frontend/tests/AdvancementReceipt.test.tsx"
+      ]
+    },
+    {
+      "issues": [823, 824, 825, 826, 827, 828, 829, 830, 831, 832, 833, 834, 835, 836, 837, 838, 839, 840, 841, 842],
+      "title": "Apply Monk class levels 1 to 20",
+      "pr": 2585,
+      "outputs": [
+        "one adjacent Monk level at a time, once its XP is reached, with every choice the row owes",
+        "Hit Points from a d8 or the fixed 5, plus Constitution",
+        "Martial Arts die, Focus Points, Unarmored Movement and features of the saved row; spent Focus stays spent",
+        "XP and Proficiency Bonus follow the total level of a multiclass character"
+      ],
+      "code": [
+        "internal/rules/srd521/monk_progression.go:monkTransition",
+        "internal/rules/srd521/advancement.go:Advance"
+      ],
+      "tests": [
+        "internal/rules/srd521/monk_progression_test.go:TestMonkAdvancementMatchesSourceRows",
+        "internal/rules/srd521/monk_progression_test.go:TestMonkAdvancementOpenHand",
+        "internal/rules/srd521/monk_progression_test.go:TestMonkAdvancementRejectsInconsistentState",
+        "internal/rules/srd521/monk_admission_test.go:TestAdmitMonkLevelOne"
+      ],
+      "integration": [
+        "internal/handlers/monk_advancement_integration_test.go:TestIntegrationMonkAdvancementRows",
+        "internal/handlers/class_levels_integration_test.go:TestIntegrationMonkReachesEachLevel"
       ],
       "clients": [
         "frontend/tests/AdvancementReceipt.test.tsx"
@@ -6587,6 +7888,14 @@
       "inputs": [1137, 1138, 1139, 1140, 1141, 1142, 1144, 1145, 1146, 1147, 1148],
       "consumers": 11,
       "unblocks": "the gate #1093"
+    },
+    {
+      "issue": 776,
+      "tracker": 2160,
+      "title": "Qualify exact Monk and Open Hand features and all twenty level applications",
+      "inputs": [58, 61, 64, 65, 67, 147, 384, 385, 386, 387, 388, 389, 390, 391, 392, 393, 394, 395, 396, 397, 398, 399, 400, 401, 427, 428, 429, 430, 487, 488, 504, 727, 777, 778, 779, 780, 781, 782, 783, 784, 785, 786, 787, 788, 789, 790, 791, 792, 793, 794, 795, 796, 797, 798, 799, 800, 801, 802, 803, 804, 805, 806, 807, 808, 809, 810, 811, 812, 813, 814, 815, 816, 817, 818, 819, 820, 821, 822, 823, 824, 825, 826, 827, 828, 829, 830, 831, 832, 833, 834, 835, 836, 837, 838, 839, 840, 841, 842],
+      "consumers": 98,
+      "unblocks": "the gate #337"
     }
   ],
   "skipped": [

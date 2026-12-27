@@ -67,6 +67,7 @@ func applyCleave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 	if facts.AttackerBless, err = game.BlessCastID(ctx, tx, campaignID, pc.ID, prepared.Clock); err != nil {
 		return err
 	}
+	facts.By = playerRoller(pc)
 	facts.MagicWeapon, facts.MagicItem = prepared.MagicWeapon, prepared.MagicItem
 	item, err := startWeaponItem(ctx, tx, campaignID, prepared, second, &facts)
 	if err != nil {
@@ -98,6 +99,7 @@ func applyCleave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			return ErrActionRefresh
 		}
 	}
+	srd521.ApplyOverwhelming(sheet, attack)
 	magic, err := rollWeaponItem(ctx, tx, campaignID, weapon.ID, second, attack, encounter, dice)
 	if err != nil {
 		return err
@@ -111,7 +113,7 @@ func applyCleave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		return err
 	}
 	attack.Damage, attack.Resistance = taken, resisted
-	for _, part := range attack.WeaponItem.Parts() {
+	for _, part := range append(attack.WeaponItem.Parts(), attack.Overwhelming) {
 		if part != nil && hp > 0 {
 			if hp, part.Taken, part.Resistance, err = damageCreature(hitCtx, tx, campaignID, second.ID, srd521.DamagePart{Type: part.DamageType, Amount: part.Damage}, encounter); err != nil {
 				return err
@@ -133,7 +135,7 @@ func applyCleave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 	}
 	encounter.Budget.CleaveUsed = true
 	m.Applied, m.Cleave = true, attack
-	m.Effect = fmt.Sprintf("Cleave: %s attack against %s: %s (total %d), %d %s damage.", weapon.Name, second.Name, attack.Outcome, attack.Total, attack.Damage, attack.DamageType) + magicNote
+	m.Effect = fmt.Sprintf("Cleave: %s attack against %s: %s (total %d), %d %s damage.", weapon.Name, second.Name, attack.Outcome, attack.Total, attack.Damage, attack.DamageType) + overwhelmingNote(attack) + magicNote
 	if note := attack.RollNote(); note != "" {
 		m.Effect += " " + note
 	}

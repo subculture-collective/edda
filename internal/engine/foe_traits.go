@@ -41,7 +41,7 @@ func withCriticalHit(ctx context.Context, critical bool) context.Context {
 // undeadFortitude settles a Zombie's Undead Fortitude for damage that would
 // reduce it from hp to 0, and returns the damage it takes: one less than hp
 // when the save keeps it at 1 Hit Point. It fails closed without dice.
-func undeadFortitude(ctx context.Context, foe srd521.FoeStatBlock, hp, damage int, damageType string, encounter *combat.Encounter) (int, error) {
+func undeadFortitude(ctx context.Context, creature uuid.UUID, foe srd521.FoeStatBlock, hp, damage int, damageType string, encounter *combat.Encounter) (int, error) {
 	f, _ := ctx.Value(fortitudeKey{}).(fortitudeCtx)
 	if f.dice == nil {
 		return 0, ErrActionRefresh
@@ -50,7 +50,7 @@ func undeadFortitude(ctx context.Context, foe srd521.FoeStatBlock, hp, damage in
 	if err != nil {
 		return 0, ErrActionRefresh
 	}
-	r, err := srd521.RollUndeadFortitude(m, hp, damage, damageType, f.critical, f.dice)
+	r, err := srd521.RollUndeadFortitude(m, hp, damage, damageType, f.critical, srd521.SavedBy(f.dice, creature.String(), actorName(encounter, creature)))
 	if err != nil {
 		return 0, ErrActionRefresh
 	}

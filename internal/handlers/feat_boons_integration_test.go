@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
@@ -57,10 +58,10 @@ func TestIntegrationBoonOfIrresistibleOffense(t *testing.T) {
 		t.Fatalf("sheet: %+v", sheet.Abilities["strength"])
 	}
 
-	// A modified 20 is not a 20 on the d20: the option is refused in the
-	// resolution, the hit still goes through, and Slashing is not halved.
+	// A modified 20 is not a 20 on the d20: nothing is added, and Slashing is
+	// not halved.
 	before := campaignSnapshot(t, f.campaign)
-	p := f.previewIntent(attackIntent(sword, "overwhelming"))
+	p := f.previewIntent(attackIntent(sword))
 	if !p.Available || !strings.Contains(strings.Join(p.Options, " "), "equal to your strength score (21)") || !strings.Contains(strings.Join(p.Options, " "), "ignores Resistance") || campaignSnapshot(t, f.campaign) != before {
 		t.Fatalf("preview: %+v", p)
 	}
@@ -68,7 +69,7 @@ func TestIntegrationBoonOfIrresistibleOffense(t *testing.T) {
 	hp := f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target)
 	result := f.roll(f.request(p, f.target), 15, 6)
 	r := receiptAs[srd521.AttackReceipt](t, result)
-	if r.Outcome != "hit" || r.Overwhelming != nil || r.Damage != 11 || r.Resistance != nil || f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) != hp-11 || !strings.Contains(result.Narrative, "20 on the d20") {
+	if r.Outcome != "hit" || r.Overwhelming != nil || r.Damage != 11 || r.Resistance != nil || f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) != hp-11 || strings.Contains(result.Narrative, "Overwhelming Strike") {
 		t.Fatalf("modified hit: %+v %s", r, result.Narrative)
 	}
 
@@ -76,90 +77,102 @@ func TestIntegrationBoonOfIrresistibleOffense(t *testing.T) {
 	// part is halved, and the Critical Hit doubles only the dice (2d8).
 	f.act(combat.EncounterEndTurn, "", uuid.Nil, 1)
 	hp = f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target)
-	request := f.request(f.previewIntent(attackIntent(sword, "overwhelming")), f.target)
+	request := f.request(f.previewIntent(attackIntent(sword)), f.target)
 	f.rollsBack(request, []int{20, 5, 4}, actionStages[1:]...)
 	request, result = f.races(request, 20, 5, 4)
 	r = receiptAs[srd521.AttackReceipt](t, result)
 	if r.Outcome != "critical-hit" || r.Overwhelming == nil || r.Overwhelming.Damage != 21 || r.Overwhelming.DamageType != "slashing" || r.Overwhelming.Taken != 21 || r.Damage != 5+4+5 || r.Resistance != nil || f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) != hp-14-21 {
 		t.Fatalf("natural 20: %+v", r)
 	}
+	has(t, result.Narrative, "Overwhelming Strike")
 	f.replays(request, result)
 
-	// Without the option the natural 20 adds nothing; without the boon the
-	// option is refused and Slashing Resistance halves the damage.
+	// An Unarmed Strike is an attack roll too: 1 + 5 Bludgeoning and 21 more.
 	f.act(combat.EncounterEndTurn, "", uuid.Nil, 1)
 	hp = f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target)
-	r = receiptAs[srd521.AttackReceipt](t, f.act(srd521.MartialAttack, sword.String(), f.target, 20, 5, 4))
-	if r.Overwhelming != nil || f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) != hp-14 {
-		t.Fatalf("declined: %+v", r)
+	result = f.act(combat.EncounterUnarmed, srd521.UnarmedDamage, f.target, 20)
+	u := receiptAs[srd521.UnarmedReceipt](t, result)
+	if u.Attack == nil || u.Attack.Overwhelming == nil || u.Attack.Overwhelming.DamageType != "bludgeoning" || f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) != hp-6-21 {
+		t.Fatalf("unarmed natural 20: %+v %s", u.Attack, result.Narrative)
 	}
+	has(t, result.Narrative, "Overwhelming Strike")
+
+	// Without the boon the natural 20 adds nothing and Slashing Resistance
+	// halves the damage.
 	g := newBoonEncounter(t, srd521.FeatBoonOfTruesight, "strength", nil)
 	g.resist("slash", "slashing")
 	g.act(combat.EncounterStart, "", g.target, 18, 1)
 	blade := g.equip("longsword", "Longsword")
-	g.refused(attackIntent(blade, "overwhelming"), "Boon of Irresistible Offense")
 	hp = g.number(`SELECT hp FROM npcs WHERE id=$1`, g.target)
 	r = receiptAs[srd521.AttackReceipt](t, g.act(srd521.MartialAttack, blade.String(), g.target, 20, 5, 4))
 	// 2d8 (9) + 5 = 14 halved to 7: the boon, not the feat set, ignores it.
-	if r.Resistance == nil || g.number(`SELECT hp FROM npcs WHERE id=$1`, g.target) != hp-7 {
+	if r.Overwhelming != nil || r.Resistance == nil || g.number(`SELECT hp FROM npcs WHERE id=$1`, g.target) != hp-7 {
 		t.Fatalf("resisted: %+v", r)
 	}
 }
 
 // #395: Peerless Aim turns a miss into a hit once until the start of the
-// player's next turn. It is asked for with the attack and spent only by a miss.
+// player's next turn. It is offered after the roll, so a hit never spends it.
 func TestIntegrationBoonOfCombatProwess(t *testing.T) {
 	f := newBoonEncounter(t, srd521.FeatBoonOfCombatProwess, "strength", nil)
 	f.act(combat.EncounterStart, "", f.target, 18, 1)
 	sword := f.equip("longsword", "Longsword")
 
-	// An attack that hits is not a trigger: nothing is spent. d20 15 + 11
-	// hits AC 12; d8 4 + 5.
-	before := campaignSnapshot(t, f.campaign)
-	p := f.previewIntent(attackIntent(sword, "peerless"))
-	if !p.Available || !strings.Contains(strings.Join(p.Options, " "), "if this attack roll misses, it hits instead") || campaignSnapshot(t, f.campaign) != before {
-		t.Fatalf("preview: %+v", p)
-	}
-	hit := receiptAs[srd521.AttackReceipt](t, f.roll(f.request(p, f.target), 15, 4))
-	if hit.PeerlessAim || hit.Outcome != "hit" || f.encounter().PeerlessSpent {
+	// d20 15 + 11 hits AC 12; d8 4 + 5.
+	hit := receiptAs[srd521.AttackReceipt](t, f.act(srd521.MartialAttack, sword.String(), f.target, 15, 4))
+	if hit.Outcome != "hit" || f.encounter().PeerlessSpent || f.encounter().Active().Roll != nil {
 		t.Fatalf("a hit spent it: %+v", hit)
 	}
 
 	// A natural 1 is a miss that Peerless Aim turns into a hit: the weapon's
 	// d8 rolls once (6) with Strength +5, and the use is saved.
 	f.act(combat.EncounterEndTurn, "", uuid.Nil, 1)
-	hp := f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target)
-	request := f.request(f.previewIntent(attackIntent(sword, "peerless")), f.target)
-	f.rollsBack(request, []int{1, 6}, actionStages[1:]...)
+	hp := wolfHP(f)
+	f.act(srd521.MartialAttack, sword.String(), f.target, 1)
+	f.waits("missed", "Hit instead with Peerless Aim", "Accept the failure")
+	if wolfHP(f) != hp || f.encounter().PeerlessSpent {
+		t.Fatal("the miss was not held")
+	}
+	before := campaignSnapshot(t, f.campaign)
+	p := f.previewIntent(rollChoice(srd521.RollProwess))
+	if !p.Available || !strings.Contains(strings.Join(p.Options, " "), "the attack hits instead") || campaignSnapshot(t, f.campaign) != before {
+		t.Fatalf("preview: %+v", p)
+	}
+	request := f.request(p, uuid.Nil)
+	f.rollsBack(request, []int{6}, actionStages[1:]...)
 	if f.encounter().PeerlessSpent {
 		t.Fatal("a rolled-back confirmation spent the use")
 	}
-	request, result := f.races(request, 1, 6)
+	request, result := f.races(request, 6)
 	r := receiptAs[srd521.AttackReceipt](t, result)
-	if !r.PeerlessAim || r.Outcome != "hit" || r.Die != 1 || r.Damage != 11 || !strings.Contains(result.Narrative, "Peerless Aim: the miss became a hit") || f.number(`SELECT hp FROM npcs WHERE id=$1`, f.target) != hp-11 || !f.encounter().PeerlessSpent {
+	if r.Outcome != "hit" || r.Die != 1 || r.Damage != 11 || r.RollChoice == nil || !r.RollChoice.Spent || wolfHP(f) != hp-11 || !f.encounter().PeerlessSpent {
 		t.Fatalf("Peerless Aim: %+v %s", r, result.Narrative)
 	}
+	has(t, result.Narrative, "Peerless Aim turns the", "into a hit")
 	f.replays(request, result)
 
-	// While it is spent, the option is unavailable; the foe's turn that follows
-	// gives it back to no one.
-	if p := f.previewIntent(attackIntent(sword, "peerless")); p.Available || !strings.Contains(p.Reason, "spent until the start of your next turn") {
-		t.Fatalf("second use: %+v", p)
+	// While it is spent, a miss stays a miss. The player's next turn brings it
+	// back.
+	f.trusted(func(_ pgx.Tx, e *combat.Encounter) error { e.Budget.Action = true; return nil })
+	if miss := receiptAs[srd521.AttackReceipt](t, f.act(srd521.MartialAttack, sword.String(), f.target, 1)); miss.Outcome != "miss" || f.encounter().Active().Roll != nil {
+		t.Fatalf("second use: %+v", miss)
 	}
 	f.act(combat.EncounterEndTurn, "", uuid.Nil, 1)
-	// The player's own turn has started: refreshed, and used again.
 	if f.encounter().PeerlessSpent {
 		t.Fatal("not refreshed at the start of the player's turn")
 	}
-	again := receiptAs[srd521.AttackReceipt](t, f.act(srd521.MartialAttack, sword.String()+"+peerless", f.target, 1, 3))
-	if !again.PeerlessAim || again.Damage != 8 {
+	f.act(srd521.MartialAttack, sword.String(), f.target, 1)
+	again := receiptAs[srd521.AttackReceipt](t, f.act(combat.EncounterRollChoice, srd521.RollProwess, uuid.Nil, 3))
+	if again.Outcome != "hit" || again.Damage != 8 {
 		t.Fatalf("refreshed use: %+v", again)
 	}
 
-	// Without the boon the option is refused.
+	// Without the boon the miss stands at once.
 	g := newBoonEncounter(t, srd521.FeatBoonOfTruesight, "strength", nil)
 	g.act(combat.EncounterStart, "", g.target, 18, 1)
-	g.refused(attackIntent(g.equip("longsword", "Longsword"), "peerless"), "Boon of Combat Prowess")
+	if miss := receiptAs[srd521.AttackReceipt](t, g.act(srd521.MartialAttack, g.equip("longsword", "Longsword").String(), g.target, 1)); miss.Outcome != "miss" || g.encounter().Active().Roll != nil {
+		t.Fatalf("no boon: %+v", miss)
+	}
 }
 
 // light rules the light at the player's own space ("" removes the ruling).

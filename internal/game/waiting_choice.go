@@ -49,6 +49,7 @@ var rollAnswers = map[string]string{
 	srd521.RollPeerless:    "Add your Bardic Inspiration die with Peerless Skill",
 	srd521.RollTactical:    "Add 1d10 with Tactical Mind",
 	srd521.RollFate:        "Add 2d4 with Improve Fate",
+	srd521.RollProwess:     "Hit instead with Peerless Aim",
 	srd521.RollLuck:        "Turn the d20 into a 20 with Stroke of Luck",
 	srd521.RollHeroic:      "Reroll the d20 with Heroic Inspiration",
 	srd521.SeekingDecision: "Reroll the d20 with Seeking Spell (1 Sorcery Point)",
@@ -60,7 +61,7 @@ var rollAnswers = map[string]string{
 // ReadWaitingChoice reads the choice that waits for the character, or nil.
 func ReadWaitingChoice(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter) (*WaitingChoice, error) {
 	if h, _ := srd521.DecodeHeldSave(pc.Stats); h != nil {
-		return &WaitingChoice{Text: h.Failed() + " Nothing it belongs to has applied yet.", Answers: srd521.FailedSaveAnswers(h.Options, h.Ring)}, nil
+		return &WaitingChoice{Text: h.Failed() + " Nothing it belongs to has applied yet.", Answers: h.Waiting().Choices}, nil
 	}
 	encounter, err := ReadEncounter(ctx, database, campaign.ID)
 	if err != nil {
@@ -138,7 +139,7 @@ func encounterChoice(e *combat.Encounter, pc domain.PlayerCharacter, now int) *W
 		// Unreadable stats leave accepting, whose preview says what is wrong.
 		options = []string{srd521.RollAccept}
 		sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-		facts, unread := RollFacts(pc.Stats, now)
+		facts, unread := RollFacts(pc.Stats, now, e)
 		if err == nil && unread == nil {
 			options = RollChoiceOptions(sheet, roll, facts)
 		}

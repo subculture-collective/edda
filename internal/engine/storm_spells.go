@@ -417,7 +417,7 @@ func (r *emanationRun) swims(ctx context.Context, encounter *combat.Encounter) e
 		if err != nil {
 			return err
 		}
-		if free, err = (srd521.AreaSave{DC: dc, Modifier: check.Modifier, Advantage: check.Advantage || encounter.Strengthened(creature.ID, "strength"), Disadvantage: hampered}).Resolve(r.dice); err != nil {
+		if free, err = (srd521.AreaSave{Creature: creatureRoller(creature), Test: "Strength (Athletics) check", DC: dc, Modifier: check.Modifier, Advantage: check.Advantage || encounter.Strengthened(creature.ID, "strength"), Disadvantage: hampered}).Resolve(r.dice); err != nil {
 			return err
 		}
 	}

@@ -5,7 +5,8 @@ conformance](srd-5.2.1-conformance.md).
 
 Some features act on a saving throw the character has just failed. When an
 action of the character makes it fail such a save, the action stops there, the
-player chooses, and the action goes on.
+player chooses, and the action goes on. [Two more kinds of roll](#other-rolls-that-wait)
+stop an action in the same way.
 
 ## When it opens
 
@@ -52,22 +53,56 @@ Action `failed-save-choice` with `entry_id`:
   Saving Throw and a declared save with a known DC. Otherwise the window names the
   save, what it is against and the total.
 
+## Other rolls that wait
+
+**A missed attack roll of the character** that the [failed roll
+window](failed-roll-window.md) doesn't reach: an Unarmed Strike, a spell attack, an
+attack in another shape, Cleave's second attack, a weapon attack made as a Reaction or
+outside a fight. The choices are that window's own, with what they spend there:
+`bardic-inspiration`, `peerless-skill`, `boon-of-fate`, `stroke-of-luck`,
+`heroic-inspiration`, `boon-of-combat-prowess` and `accept`. An action with several
+attack rolls, such as a Flurry of Blows or Eldritch Blast, asks after each miss.
+
+**A D20 Test of another creature**, for a character with Boon of Fate's Improve Fate
+unspent, when all of these hold:
+
+- the creature is in the fight, within 60 feet of the character, and not one the
+  character only hears;
+- it is an ally that failed or a foe that succeeded;
+- 2d4 could change the outcome. A natural 1 or a Critical Hit on an attack roll can't
+  change.
+
+It covers attack rolls of creatures against each other, their saving throws, and their
+checks against a DC of the character, such as a search for a hidden character or an
+escape from an effect. A foe's attack that hits the character has [its own
+window](feat-selection.md#epic-boons-395-396-397-398-399-400).
+
+| Entry | What happens |
+| --- | --- |
+| `boon-of-fate` | Rolls 2d4 and adds it to an ally's roll or subtracts it from a foe's. Spends the use. |
+| `accept` | The roll stays as it is. |
+| `accept-all` | It stays, and nothing more is asked about other creatures' rolls in this action. |
+
+The player reads that the creature succeeded or failed, never its total.
+
 ## How an action waits
 
-Confirming the action rolls its dice until the failed save. Then the whole
+Confirming the action rolls its dice until the roll that waits. Then the whole
 transaction is undone, and `stats.srd521_held_save` keeps the request, every die it
 rolled and the answers so far. Nothing of the action has happened: no spell slot,
 movement or damage. Clients get `failed_save` on the sheet (`ability`, `total`, `dc`
-if known, `text` and `choices`) and never the dice or the request.
+if known, `text` and `choices`) and never the dice or the request. For another
+creature's roll `ability` is empty and `total` is 0.
 
 Until the player chooses, every other action and every story turn is refused with
-the reason that the failed save waits. A reload shows the choice again.
+the reason that a roll waits. A reload shows the choice again.
 
 The choice confirms the held action again. The kept dice come first and give the
-same rolls, the answer applies to the save, and new dice follow. The use or die, the
+same rolls, the answer applies to the roll, and new dice follow. The use or die, the
 action and the closed window are saved in one transaction, and a retry with the same
-action ID returns the saved receipt. The receipt lists what the features did under
-`answered_saves`, and the narrative says it.
+action ID returns the saved receipt. The receipt lists what the features did to
+saves and other creatures' rolls under `answered_saves`; an attack's own receipt has
+`answered`. The narrative says it.
 
 If the held action can no longer be done, for example because the owner ended the
 fight, it is dropped: nothing of it happens and nothing is spent.
@@ -82,22 +117,25 @@ recording the change.
 
 - **Web.** In a fight the choice takes the place of the action menu, before any
   other choice that waits. Outside one it is the first group of the action menu.
-- **TUI.** The terminal says that a save waits. `/answer` lists the answers,
+- **TUI.** The terminal says that a roll waits. `/answer` lists the answers,
   `/answer NUMBER` previews one and `/confirm-answer` takes it. `/saving-throw` also
   takes the entries above as words, with `/confirm-saving-throw`.
 
 ## Not covered
 
-- A failed ability check or missed attack roll has its own
-  [failed roll window](failed-roll-window.md).
+- The character's own failed Hide and Escape checks and its missed weapon attack on
+  its own turn have the [failed roll window](failed-roll-window.md).
+- Improve Fate on Initiative, on a roll outside a fight, and on what a creature rolls
+  long after the action (a glyph's save, a repeated save days later).
 - [Countercharm](countercharm.md) is a Reaction that comes after the failure stands.
 - A creature decides by itself whether to use a held Bardic Inspiration die
   ([companions](bardic-inspiration.md#companions)).
 
 ## Verification
 
-- `internal/rules/srd521/save_window_test.go`, `failed_save_test.go`.
-- `internal/handlers/held_save_integration_test.go`,
+- `internal/rules/srd521/save_window_test.go`, `failed_save_test.go`,
+  `held_rolls_test.go`.
+- `internal/handlers/held_save_integration_test.go`, `held_rolls_integration_test.go`,
   `monk_focus_features_integration_test.go`, `rogue_integration_test.go`,
   `rings_integration_test.go` (PostgreSQL).
 - `frontend/tests/FailedSaveChoice.test.tsx`, `tui/save_damage_test.go`.

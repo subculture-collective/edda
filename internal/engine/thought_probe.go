@@ -142,7 +142,7 @@ func foeChecks(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, e *combat.Enc
 	if err != nil {
 		return srd521.SaveRoll{}, err
 	}
-	check := srd521.AreaSave{DC: dc, Modifier: brings.Modifier, Advantage: brings.Advantage, Disadvantage: hex || e.Cursed(foe.ID) == ability || e.Seared(foe.ID) || foe.Has(srd521.ConditionPoisoned) || e.SunlightSensitive(foe.ID)}
+	check := srd521.AreaSave{Creature: creatureRoller(foe), Test: srd521.AbilityLabel(ability) + " check", DC: dc, Modifier: brings.Modifier, Advantage: brings.Advantage, Disadvantage: hex || e.Cursed(foe.ID) == ability || e.Seared(foe.ID) || foe.Has(srd521.ConditionPoisoned) || e.SunlightSensitive(foe.ID)}
 	rolled, err := check.Roll(dice)
 	if err != nil {
 		return rolled, err

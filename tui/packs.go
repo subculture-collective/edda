@@ -803,7 +803,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 				}
 			}
 			a.systemSay("Use /weapon-attack WEAPON-ID [KNOWN-TARGET-ID] [two-hands|throw|light|nick|speed|elemental-fire|elemental-cold|elemental-acid|elemental-lightning|tactical-push|tactical-sap|tactical-slow|true-strike-normal|true-strike-radiant|no-mastery|knock-out]. Join choices with +. " +
-				"Your features and spells add more: cunning-poison, cunning-trip, cunning-withdraw, cunning-daze, cunning-knock-out, cunning-obscure or cunning-stealth-attack; divine-radiant or divine-necrotic; primal-cold, -fire, -lightning or -thunder; sacred-radiant; pact-necrotic, -psychic or -radiant; eldritch-smite[-prone]; lifedrinker[-heal]; hurl-through-hell[-slot]; shillelagh-force; peerless; overwhelming; and cleave-, horde- or superior- followed by another creature's ID. " +
+				"Your features and spells add more: cunning-poison, cunning-trip, cunning-withdraw, cunning-daze, cunning-knock-out, cunning-obscure or cunning-stealth-attack; divine-radiant or divine-necrotic; primal-cold, -fire, -lightning or -thunder; sacred-radiant; pact-necrotic, -psychic or -radiant; eldritch-smite[-prone]; lifedrinker[-heal]; hurl-through-hell[-slot]; shillelagh-force; and cleave-, horde- or superior- followed by another creature's ID. " +
 				" Add +scroll:SCROLL-ID to cast True Strike from a Spell Scroll. On your turn an attack draws a weapon you aren't holding. Omit the target ID to list eligible targets.")
 			return nil, true
 		}

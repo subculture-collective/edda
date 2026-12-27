@@ -21,6 +21,8 @@ import (
 //   - tactical-mind: a Fighter adds 1d10 to a failed ability check. Second
 //     Wind is spent only if the check then succeeds.
 //   - boon-of-fate: Improve Fate adds 2d4. It spends the one use.
+//   - boon-of-combat-prowess: Peerless Aim turns a missed attack into a hit, a
+//     natural 1 too. It comes back at the start of the character's next turn.
 //   - stroke-of-luck: the Rogue of level 20 turns the d20 into a 20. On an
 //     attack roll that is a Critical Hit. It spends the use.
 //   - heroic-inspiration: reroll the one d20 and use the new roll, even if it
@@ -42,6 +44,7 @@ const (
 	RollPeerless    = FeaturePeerlessSkill
 	RollTactical    = FeatureTacticalMind
 	RollFate        = FeatBoonOfFate
+	RollProwess     = FeatBoonOfCombatProwess
 	RollLuck        = FeatureStrokeOfLuck
 	RollHeroic      = "heroic-inspiration"
 	RollAccept      = "accept"
@@ -57,11 +60,13 @@ const (
 
 // RollFacts are the trusted facts the choices read besides the sheet: the
 // Bardic Inspiration die the character holds at campaign second Now and
-// whether it holds Heroic Inspiration.
+// whether it holds Heroic Inspiration. Aims says that Peerless Aim has not been
+// used since the start of the character's last turn in a fight.
 type RollFacts struct {
 	Held   *HeldInspiration
 	Now    int
 	Heroic bool
+	Aims   bool
 }
 
 // FailedRoll is the roll the window holds: its kind, the kept d20, whether
@@ -96,6 +101,9 @@ func RollOptions(sheet *CharacterSheet, roll FailedRoll, f RollFacts) []string {
 	}
 	if adds && FateReason(sheet) == "" {
 		options = append(options, RollFate)
+	}
+	if roll.Kind == RollAttack && f.Aims && PeerlessAimReason(sheet, false) == "" {
+		options = append(options, RollProwess)
 	}
 	if StrokeOfLuckReason(sheet) == "" {
 		options = append(options, RollLuck)
@@ -190,6 +198,9 @@ func ResolveRollChoice(sheet *CharacterSheet, roll FailedRoll, target int, choic
 		}
 		r.Spent = true
 		r.SourceIDs = append(r.SourceIDs, fateSource)
+	case RollProwess:
+		r.Spent = true
+		r.SourceIDs = append(r.SourceIDs, prowessSource)
 	case RollLuck:
 		r.NewDie, r.Spent = 20, true
 		r.After = roll.Total - roll.Die + 20
@@ -211,7 +222,7 @@ func ResolveRollChoice(sheet *CharacterSheet, roll FailedRoll, target int, choic
 	if roll.Kind == RollAttack {
 		minimum := ChampionCriticalMinimum(sheet)
 		r.Critical = naturalCritical(die, minimum)
-		r.Success = r.Critical || (die != 1 && r.After >= target)
+		r.Success = r.Critical || (die != 1 && r.After >= target) || choice == RollProwess
 		if r.Critical && die < 20 {
 			r.SourceIDs = append(r.SourceIDs, championCriticalSource(minimum))
 		}
@@ -334,6 +345,8 @@ func RollChoiceLabel(choice string) string {
 		return "Tactical Mind"
 	case RollFate:
 		return "Improve Fate"
+	case RollProwess:
+		return "Peerless Aim"
 	case RollLuck:
 		return "Stroke of Luck"
 	case RollHeroic:
@@ -355,6 +368,8 @@ func (r *RollChoiceReceipt) Note() string {
 	switch r.Choice {
 	case RollAccept:
 		return fmt.Sprintf("You accept the %s (total %d).", failed, r.Before)
+	case RollProwess:
+		return fmt.Sprintf("Peerless Aim turns the %s (total %d) into a hit. It can't be used again until the start of your next turn.", failed, r.Before)
 	case RollLuck, RollHeroic:
 		return fmt.Sprintf("%s on the %s: the d20 %d becomes %d, total %d to %d; it %s.", RollChoiceLabel(r.Choice), failed, r.OriginalDie, r.NewDie, r.Before, r.After, outcome)
 	}

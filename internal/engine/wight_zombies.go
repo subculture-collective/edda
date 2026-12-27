@@ -57,7 +57,7 @@ func (r *emanationRun) drainCreature(ctx context.Context, e *combat.Encounter, w
 		if facts, ok := e.FactsOf(target.ID); ok {
 			summon = facts.Summon
 		}
-		amount, err := summonDamage(summon, target.HP, hit, r.dice)
+		amount, err := summonDamage(summon, target.HP, hit, srd521.SavedBy(r.dice, target.ID.String(), target.Name))
 		if err != nil {
 			return err
 		}

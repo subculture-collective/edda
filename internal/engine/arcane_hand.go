@@ -204,7 +204,7 @@ func (r *emanationRun) heldByHand(ctx context.Context, encounter *combat.Encount
 	if err != nil {
 		return nil, false, err
 	}
-	free, err := srd521.AreaSave{DC: grapple.EscapeDC, Modifier: brings.Modifier, Advantage: brings.Advantage || encounter.Strengthened(foe.ID, ability), Disadvantage: hampered}.Resolve(r.dice)
+	free, err := srd521.AreaSave{Creature: creatureRoller(foe), Test: check + " check", DC: grapple.EscapeDC, Modifier: brings.Modifier, Advantage: brings.Advantage || encounter.Strengthened(foe.ID, ability), Disadvantage: hampered}.Resolve(r.dice)
 	if err != nil {
 		return nil, false, err
 	}

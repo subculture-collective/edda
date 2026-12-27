@@ -9,20 +9,23 @@ import (
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/db"
+	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
-// errSaveWaits stops an action at a failed saving throw that its character can
-// still answer. ConfirmAction rolls the transaction back and holds the action.
+// errSaveWaits stops an action at a failed saving throw, or another roll, that
+// its character can still answer. ConfirmAction rolls the transaction back and
+// holds the action.
 var errSaveWaits = errors.New("a failed saving throw waits for its choice")
 
 // saveWindow is what one confirmed action knows about its character's failed
-// saving throws. It keeps every face the action rolls, so an action that stops
-// at a failed save goes on later with the same dice: the first run is undone,
-// and the second one rolls the kept faces first and new ones after them.
+// saving throws and the other rolls the character may answer. It keeps every
+// face the action rolls, so an action that stops at one goes on later with the
+// same dice: the first run is undone, and the second one rolls the kept faces
+// first and new ones after them.
 type saveWindow struct {
 	dice  srd521.Dice
 	rolls []srd521.HeldFace
@@ -31,24 +34,45 @@ type saveWindow struct {
 	tx              pgx.Tx
 	ctx             context.Context
 	campaign, actor uuid.UUID
-	// fight is the action's encounter as it stands now, or nil.
-	fight func() *combat.Encounter
+	// fight is the action's encounter as it stands now, or nil. unseen is a
+	// creature in it that the player knows only by its sounds.
+	fight  func() *combat.Encounter
+	unseen uuid.UUID
 
 	// request is the action as it was first confirmed.
 	request PreparedAction
-	// answers are the choices made so far, in the order of the failed saves, and
-	// told how many of them an earlier result already described.
+	// answers are the choices made so far, in the order of the rolls, and told
+	// how many of them an earlier result already described.
 	answers []string
 	asked   int
 	told    int
 	resumed bool
-	done    []srd521.AnsweredSave
+	done    []answeredRoll
 	// spent are the counters the choices raised, by their path in the stats, and
 	// fated says that one of them was Improve Fate.
 	spent map[string]int
 	fated bool
-	// waits is the failed save that stopped this run.
+	// waits is the roll that stopped this run.
 	waits *srd521.HeldSave
+}
+
+// answeredRoll is what a feature did about one roll: at is the choice's place
+// among the action's choices. The attack's own receipt already tells of a missed
+// attack.
+type answeredRoll struct {
+	at     int
+	save   srd521.AnsweredSave
+	attack *srd521.RollChoiceReceipt
+}
+
+// playerRoller names the character as the one who makes a roll.
+func playerRoller(pc domain.PlayerCharacter) srd521.Roller {
+	return srd521.Roller{ID: pc.ID.String(), Name: pc.Name}
+}
+
+// creatureRoller names a creature in the fight as the one who makes a roll.
+func creatureRoller(a *combat.EncounterActor) srd521.Roller {
+	return srd521.Roller{ID: a.ID.String(), Name: a.Name}
 }
 
 // Intn implements srd521.Dice.
@@ -72,24 +96,11 @@ func (w *saveWindow) AnswerSave(f srd521.FailedSaveFacts) (*srd521.SaveChoice, e
 	if w.tx == nil || f.Saver != w.actor.String() {
 		return nil, nil
 	}
-	if err := w.keepSpent(); err != nil {
+	sheet, stats, now, err := w.character()
+	if sheet == nil || err != nil {
 		return nil, err
-	}
-	var level, hp, maxHP, xp int
-	var stats []byte
-	if err := w.tx.QueryRow(w.ctx, `SELECT level,hp,max_hp,experience,stats FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, w.actor, w.campaign).Scan(&level, &hp, &maxHP, &xp, &stats); err != nil {
-		return nil, fmt.Errorf("read the saving character: %w", err)
-	}
-	sheet, err := srd521.Project(stats, level, hp, maxHP, xp)
-	if err != nil {
-		// A character without a readable sheet has no feature to use.
-		return nil, nil
 	}
 	fight := w.fight()
-	now, err := damageClock(w.ctx, w.tx, w.campaign, fight)
-	if err != nil {
-		return nil, err
-	}
 	facts, err := game.SaveFacts(w.ctx, w.tx, w.campaign, w.actor, stats, f.Ability, now)
 	if err != nil {
 		return nil, err
@@ -105,17 +116,13 @@ func (w *saveWindow) AnswerSave(f srd521.FailedSaveFacts) (*srd521.SaveChoice, e
 	if len(options) < 2 {
 		return nil, nil
 	}
-	w.asked++
-	if w.asked > len(w.answers) {
-		w.waits = &srd521.HeldSave{Ability: f.Ability, Total: f.Total, DC: f.DC, Against: f.Against, Options: options, Rolls: slices.Clone(w.rolls[:w.next]), Answers: w.answers}
-		if facts.Ring != nil {
-			w.waits.Ring = facts.Ring.Name
-		}
-		return nil, errSaveWaits
+	held := srd521.HeldSave{Ability: f.Ability, Total: f.Total, DC: f.DC, Against: f.Against, Options: options}
+	if facts.Ring != nil {
+		held.Ring = facts.Ring.Name
 	}
-	choice := w.answers[w.asked-1]
-	if choice == srd521.FailedSaveAccept || !slices.Contains(options, choice) {
-		return nil, nil
+	choice, err := w.ask(held)
+	if err != nil || choice == srd521.FailedSaveAccept {
+		return nil, err
 	}
 	var ring *srd521.RingSave
 	if choice == srd521.FailedSaveRing {
@@ -134,7 +141,119 @@ func (w *saveWindow) AnswerSave(f srd521.FailedSaveFacts) (*srd521.SaveChoice, e
 	if err := w.noteSpent(choice); err != nil {
 		return nil, err
 	}
-	return &srd521.SaveChoice{Option: choice, Sheet: sheet, Held: facts.Held, Ring: ring, Record: func(a srd521.AnsweredSave) { w.done = append(w.done, a) }}, nil
+	return &srd521.SaveChoice{Option: choice, Sheet: sheet, Held: facts.Held, Ring: ring, Record: w.record()}, nil
+}
+
+// AnswerMiss implements srd521.SaveWindow for the character's own missed attack
+// roll.
+func (w *saveWindow) AnswerMiss(m srd521.MissedAttack) (*srd521.AttackAnswer, error) {
+	if w.tx == nil || m.Attacker != w.actor.String() {
+		return nil, nil
+	}
+	sheet, stats, now, err := w.character()
+	if sheet == nil || err != nil {
+		return nil, err
+	}
+	facts, err := game.RollFacts(stats, now, w.fight())
+	if err != nil {
+		return nil, ErrActionRefresh
+	}
+	options := srd521.RollOptions(sheet, m.Roll, facts)
+	if options == nil {
+		return nil, nil
+	}
+	choice, err := w.ask(srd521.HoldMiss(m, options))
+	if err != nil || choice == srd521.RollAccept {
+		return nil, err
+	}
+	at := w.asked
+	return &srd521.AttackAnswer{Option: choice, Sheet: sheet, Facts: facts, Spend: func(r *srd521.RollChoiceReceipt) error {
+		w.done = append(w.done, answeredRoll{at: at, attack: r})
+		if !r.Spent {
+			return nil
+		}
+		if err := spendRollChoice(w.ctx, w.tx, w.campaign, w.actor, w.fight(), r); err != nil {
+			return err
+		}
+		return w.noteSpent(choice)
+	}}, nil
+}
+
+// AnswerNearby implements srd521.SaveWindow for another creature's roll in the
+// fight: an ally's failure or a foe's success within 60 feet of a character
+// whose Improve Fate is unspent.
+func (w *saveWindow) AnswerNearby(t srd521.NearbyTest) (*srd521.SaveChoice, error) {
+	if w.tx == nil || slices.Contains(w.answers[:min(w.asked, len(w.answers))], srd521.FateIgnore) {
+		return nil, nil
+	}
+	fight := w.fight()
+	id, err := uuid.Parse(t.ID)
+	if err != nil || id == w.unseen {
+		return nil, nil
+	}
+	roller := encounterActor(fight, id)
+	if roller == nil || roller.Player || roller.Ally == t.Success {
+		return nil, nil
+	}
+	if away := fight.DistanceTo(id); away < 0 || away > srd521.FateRange {
+		return nil, nil
+	}
+	sheet, _, _, err := w.character()
+	if sheet == nil || err != nil || srd521.FateReason(sheet) != "" {
+		return nil, err
+	}
+	choice, err := w.ask(srd521.HoldNearby(t))
+	if err != nil || choice != srd521.FailedSaveFate {
+		return nil, err
+	}
+	if err := spendSaveChoice(w.ctx, w.tx, w.campaign, w.actor, choice, nil, nil); err != nil {
+		return nil, err
+	}
+	if err := w.noteSpent(choice); err != nil {
+		return nil, err
+	}
+	return &srd521.SaveChoice{Option: choice, Sheet: sheet, Record: w.record()}, nil
+}
+
+// character reads the acting character as it stands at this roll, its stats and
+// the clock. The sheet is nil when it can't be read: that character has no
+// feature to use.
+func (w *saveWindow) character() (*srd521.CharacterSheet, []byte, int, error) {
+	if err := w.keepSpent(); err != nil {
+		return nil, nil, 0, err
+	}
+	var level, hp, maxHP, xp int
+	var stats []byte
+	if err := w.tx.QueryRow(w.ctx, `SELECT level,hp,max_hp,experience,stats FROM player_characters WHERE id=$1 AND campaign_id=$2 FOR UPDATE`, w.actor, w.campaign).Scan(&level, &hp, &maxHP, &xp, &stats); err != nil {
+		return nil, nil, 0, fmt.Errorf("read the rolling character: %w", err)
+	}
+	sheet, err := srd521.Project(stats, level, hp, maxHP, xp)
+	if err != nil {
+		return nil, nil, 0, nil
+	}
+	now, err := damageClock(w.ctx, w.tx, w.campaign, w.fight())
+	return sheet, stats, now, err
+}
+
+// ask returns the player's choice on the next roll, or stops this run to wait for
+// it. A choice the roll no longer offers counts as accepting.
+func (w *saveWindow) ask(held srd521.HeldSave) (string, error) {
+	w.asked++
+	if w.asked > len(w.answers) {
+		held.Rolls, held.Answers = slices.Clone(w.rolls[:w.next]), w.answers
+		w.waits = &held
+		return "", errSaveWaits
+	}
+	if choice := w.answers[w.asked-1]; slices.Contains(held.Options, choice) {
+		return choice, nil
+	}
+	return srd521.FailedSaveAccept, nil
+}
+
+// record keeps what the choice just asked for did.
+func (w *saveWindow) record() func(srd521.AnsweredSave) {
+	at := w.asked
+	return func(a srd521.AnsweredSave) { w.done = append(w.done, answeredRoll{at: at, save: a}) }
 }
 
 // noteSpent remembers the counter that a choice raised.
@@ -145,6 +264,7 @@ func (w *saveWindow) noteSpent(choice string) error {
 		srd521.FailedSaveOwnLuck:     "{srd521,features,own_luck_spent}",
 		srd521.FailedSaveLuck:        "{srd521,features,luck_spent}",
 		srd521.FailedSaveSurvivor:    "{srd521,monk,focus_spent}",
+		srd521.RollPeerless:          "{srd521,features,inspiration_spent}",
 	}[choice]
 	if path == "" {
 		return nil
@@ -176,13 +296,32 @@ func (w *saveWindow) keepSpent() error {
 	return err
 }
 
-// notes tell what the features did that no earlier result described.
+// notes tell what the features did that no earlier result described. While the
+// action waits they tell of its attacks too, whose receipts nobody has seen yet.
 func (w *saveWindow) notes() string {
 	text := ""
-	for _, a := range w.done[min(w.told, len(w.done)):] {
-		text += a.Note()
+	for _, a := range w.done {
+		switch {
+		case a.at <= w.told:
+		case a.attack == nil:
+			text += a.save.Note()
+		case w.waits != nil:
+			text += " " + a.attack.Note()
+		}
 	}
 	return text
+}
+
+// saves are the accounts of the choices from the one after told on, without the
+// attacks.
+func (w *saveWindow) saves(told int) []srd521.AnsweredSave {
+	var out []srd521.AnsweredSave
+	for _, a := range w.done {
+		if a.at > told && a.attack == nil {
+			out = append(out, a.save)
+		}
+	}
+	return out
 }
 
 // spendSaveChoice saves what one choice on a failed save spends.
@@ -296,7 +435,7 @@ func (e *Engine) holdAction(ctx context.Context, campaignID uuid.UUID, request P
 		narrative = w.notes() + " " + w.waits.Failed() + " Choose what you do about it. Everything else that is happening waits for that."
 		narrative = narrative[1:]
 		payload["waiting"] = w.waits.Waiting()
-		if told := w.done[min(w.told, len(w.done)):]; len(told) > 0 {
+		if told := w.saves(w.told); len(told) > 0 {
 			payload["answered_saves"] = told
 		}
 	}
@@ -323,7 +462,7 @@ func (e *Engine) holdAction(ctx context.Context, campaignID uuid.UUID, request P
 	if _, err := tx.Exec(ctx, `INSERT INTO turn_attempts(id,campaign_id,turn_number,player_input,status,calls,final_narrative,final_result) VALUES($1,$2,$3,$4,'completed',$5,$6,$7)`, db.ToPgUUID(request.ActionID), campaignID, turn, game.PreparedInputPrefix+string(identity), calls, narrative, data); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `INSERT INTO session_logs(campaign_id,turn_number,player_input,input_type,llm_response,tool_calls) VALUES($1,$2,$3,'game_action',$4,$5)`, campaignID, turn, "Wait for a failed saving throw", narrative, calls); err != nil {
+	if _, err := tx.Exec(ctx, `INSERT INTO session_logs(campaign_id,turn_number,player_input,input_type,llm_response,tool_calls) VALUES($1,$2,$3,'game_action',$4,$5)`, campaignID, turn, "Wait for a choice about a roll", narrative, calls); err != nil {
 		return nil, err
 	}
 	if _, err := tx.Exec(ctx, `UPDATE campaigns SET updated_at=clock_timestamp() WHERE id=$1`, campaignID); err != nil {

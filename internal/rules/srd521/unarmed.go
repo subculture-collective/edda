@@ -315,7 +315,12 @@ func rollTargetSave(ability string, modifier int, conditions Conditions, bless s
 	if save.Bless, err = rollBless(bless, dice); err != nil {
 		return nil, err
 	}
-	if kept+modifier+save.Bless.Bonus() >= dc {
+	total := kept + modifier + save.Bless.Bonus()
+	change, err := fateSaved(ability, total, dc, dice)
+	if err != nil {
+		return nil, err
+	}
+	if total+change >= dc {
 		save.Outcome = "success"
 	}
 	return save, nil

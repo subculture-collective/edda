@@ -314,6 +314,11 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		dice = actionDice{}
 	}
 	window.dice, window.ctx, window.tx, window.campaign, window.actor = dice, ctx, tx, campaignID, pc.ID
+	for _, target := range cohortTargets {
+		if target.HearingNPC != uuid.Nil {
+			window.unseen = target.HearingNPC
+		}
+	}
 	luck := &luckDice{Dice: window, self: pc.Name}
 	dice = luck
 	// Damage to a Zombie rolls its Undead Fortitude save with these dice.
@@ -3473,8 +3478,8 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		payload["luck"] = luck.rerolls
 		narrative += luck.note()
 	}
-	if len(window.done) > 0 {
-		payload["answered_saves"] = window.done
+	if saves := window.saves(0); len(saves) > 0 {
+		payload["answered_saves"] = saves
 		narrative += window.notes()
 	}
 	encoded, err := json.Marshal(payload)

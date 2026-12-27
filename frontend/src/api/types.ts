@@ -319,7 +319,7 @@ export interface CharacterSheetProjection {
   temporary_hp?: number;
   exhaustion?: number;
   temporary_hp_offer?: number;
-  /** A failed saving throw that waits for the player's answer: `text` says which, `choices` are the answers the server offers. */
+  /** A roll that waits for the player's answer: `text` says which, `choices` are the answers the server offers. `ability` and `dc` are only filled in for the character's own saving throw, and `total` is 0 for another creature's roll. */
   failed_save?: { ability: string; total: number; dc?: number; text: string; choices: { kind: string; entry_id: string; label: string }[] };
   fly_speed?: number;
   climb_speed?: number;

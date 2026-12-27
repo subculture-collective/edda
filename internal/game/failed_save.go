@@ -36,13 +36,14 @@ func FailedSaveWaits(stats []byte) string {
 	return ""
 }
 
-// HeldSaveReason refuses everything else while a failed save holds an action.
-const HeldSaveReason = "Your failed saving throw waits for your choice; nothing it belongs to has applied yet."
+// HeldSaveReason refuses everything else while a failed save, or another roll the
+// character can answer, holds an action.
+const HeldSaveReason = "A roll waits for your choice; nothing it belongs to has applied yet."
 
 // SaveFacts reads what the character has for a failed save of one ability at
 // campaign second now.
 func SaveFacts(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, stats []byte, ability string, now int) (srd521.SaveFacts, error) {
-	roll, err := RollFacts(stats, now)
+	roll, err := RollFacts(stats, now, nil)
 	if err != nil {
 		return srd521.SaveFacts{}, err
 	}
@@ -214,11 +215,12 @@ func prepareFailedSave(ctx context.Context, database statedb.DBTX, campaign doma
 	return result, nil
 }
 
-// prepareHeldSave previews one choice on a failed save that holds an action. The
-// action goes on when it is confirmed.
+// prepareHeldSave previews one choice on a failed save, a missed attack or
+// another creature's roll that holds an action. The action goes on when it is
+// confirmed.
 func prepareHeldSave(h *srd521.HeldSave, intent ActionIntent, p *ActionPreview) error {
 	if !slices.Contains(h.Options, intent.EntryID) {
-		p.Reason = "That choice is not available for this failed saving throw."
+		p.Reason = "That choice is not available for this roll."
 		return nil
 	}
 	encoded, err := json.Marshal([]any{p.ExpectedRevision, h, intent})
@@ -227,7 +229,13 @@ func prepareHeldSave(h *srd521.HeldSave, intent ActionIntent, p *ActionPreview) 
 	}
 	p.ExpectedRevision = fmt.Sprintf("held-save-v1:%x", sha256.Sum256(encoded))
 	p.SourceIDs = []string{"srd-5.2.1:content/d20-tests/saving-throws"}
+	if h.Roll != "" {
+		p.SourceIDs = []string{"srd-5.2.1:content/d20-tests"}
+	}
 	p.Costs, p.CostStatus = []ActionCost{}, "once"
+	if intent.EntryID == srd521.RollPeerless {
+		p.CostStatus = "conditional-on-success"
+	}
 	if cost := srd521.FailedSaveCost(intent.EntryID); cost != "" {
 		p.Costs = append(p.Costs, ActionCost{ResourceID: cost, Amount: 1})
 	}
@@ -241,7 +249,18 @@ func prepareHeldSave(h *srd521.HeldSave, intent ActionIntent, p *ActionPreview) 
 		srd521.FailedSaveHeroic:      "Heroic Inspiration rerolls its d20, and the new number counts even if it is lower.",
 		srd521.FailedSaveRing:        "You take a Reaction and spend 1 charge of your " + h.Ring + ": the save succeeds instead.",
 		srd521.FailedSaveAccept:      "You accept the failure. Nothing is spent.",
+		srd521.RollPeerless:          "Peerless Skill rolls your Bardic Inspiration die and adds it. A use is spent only if the attack then hits.",
+		srd521.RollProwess:           "Peerless Aim: the attack hits instead. You can't use it again until the start of your next turn.",
+		srd521.FateIgnore:            "You leave it as it is, and every later roll of other creatures that belongs to the same action. Nothing is spent.",
 	}[intent.EntryID]
+	switch {
+	case h.Roll == srd521.RollAttack && intent.EntryID == srd521.RollLuck:
+		does = "Stroke of Luck turns its d20 into a 20: the attack is a Critical Hit."
+	case h.Roll == srd521.HeldNearby && intent.EntryID == srd521.RollAccept:
+		does = "You leave it as it is. Nothing is spent."
+	case h.Lowers && intent.EntryID == srd521.RollFate:
+		does = "Improve Fate subtracts 2d4 from it. It is spent until you roll Initiative or finish a Short or Long Rest."
+	}
 	p.Options = []string{h.Failed() + " " + does, "Then everything else that was happening goes on."}
 	p.Available, p.Reason = true, ""
 	return nil

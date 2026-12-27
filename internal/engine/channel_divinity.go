@@ -33,6 +33,7 @@ func channelSaver(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 		s := &areaSaver{Name: actorName(encounter, id), Save: srd521.AreaSave{DC: dc, Modifier: block.Save}}
 		if actor := encounterActor(encounter, id); actor != nil {
 			s.Save.AutoFail = actor.Conditions.AutoFailsSave(ability)
+			s.Save.Creature, s.Save.Ability = creatureRoller(actor), ability
 		}
 		return s, wardSave(ctx, tx, campaignID, id, ability, encounter, s)
 	}

@@ -5,13 +5,13 @@ package srd521
 // character misses with an attack roll, it may turn the miss into a hit. It
 // then can't again until the start of its next turn.
 //
-// Edda asks for the choice with the attack: `+peerless` on a weapon attack
-// entry. The option does nothing, and spends nothing, unless the attack roll
-// misses (a natural 1 is a miss too). A hit it makes is an ordinary hit: the
-// weapon's dice roll once, and only a Critical Hit the target's state forces
-// doubles them. The use is saved on the encounter and returns when the
-// player's own turn starts, so a round that ends without it does not give it
-// back. The Unarmed Strike and spell attack rolls don't offer it yet.
+// Edda asks once the attack has missed (a natural 1 is a miss too), as for any
+// feature that acts on a failed roll: a weapon attack on the character's own
+// turn in its failed roll window (roll_window.go), every other attack roll by
+// holding the action (held_rolls.go). A hit it makes is an ordinary hit: the
+// dice roll once, and only a Critical Hit the target's state forces doubles
+// them. The use is saved on the encounter and returns when the player's own
+// turn starts, so a round that ends without it does not give it back.
 const (
 	// FeatBoonOfCombatProwess is the boon's ID.
 	FeatBoonOfCombatProwess = "boon-of-combat-prowess"

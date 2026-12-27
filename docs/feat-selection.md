@@ -340,15 +340,15 @@ fixture at level 19, adds one effect to the shared systems. Every effect is
 replayed from the saved feat on each projection; nothing is stored on the side
 except the encounter state named below.
 
-- **Boon of Combat Prowess: Peerless Aim (#395).** `+peerless` on a weapon
-  attack entry turns the attack roll into a hit if it misses (a natural 1 is a
-  miss too). The option is spent only by a miss: an attack that hits uses
-  nothing. The hit is an ordinary hit (the weapon's dice roll once, and only a
-  state that forces a Critical Hit doubles them). The use is saved on the
-  encounter (`peerless_spent`) and returns when the player's own turn starts, so
-  a foe's turn or a round boundary without it gives nothing back. A second
-  `+peerless` before then is unavailable. The Unarmed Strike and spell attack
-  rolls don't offer it.
+- **Boon of Combat Prowess: Peerless Aim (#395).** A missed attack roll of the
+  character, a natural 1 included, offers `boon-of-combat-prowess`, which turns it
+  into a hit. It is asked after the roll, so a hit never spends it. The hit is an
+  ordinary one: the dice roll once, and only a state that forces a Critical Hit
+  doubles them. A weapon attack on the character's own turn asks in the [failed roll
+  window](failed-roll-window.md); every other attack roll in a fight asks in the
+  [window that holds the action](failed-save-window.md#other-rolls-that-wait). The
+  use is saved on the encounter (`peerless_spent`) and returns when the player's own
+  turn starts. Outside a fight there are no turns to count, so it isn't offered.
 - **Boon of Dimensional Travel: Blink Steps (#396).** `combat-blink-steps` costs
   nothing and is available only right after the player's Attack action (a
   weapon, Unarmed or Wild Shape attack) or Magic action (a spell cast with the
@@ -363,7 +363,7 @@ except the encounter state named below.
   back when the character rolls Initiative (the encounter start) or finishes a
   Short or Long Rest; a refused or unfinished rest gives nothing back. It is
   not a Reaction and needs at least 1 Hit Point. Edda offers it on these D20
-  Tests, besides the player's own [missed attacks and failed checks](failed-roll-window.md):
+  Tests:
   - A foe's attack roll that hits the player, from a creature within 60 feet,
     when the d20 is not a 20. The foe's action stops before any Reaction window
     and before damage (`reaction.pending.improve_fate`). `combat-improve-fate`
@@ -373,25 +373,26 @@ except the encounter state named below.
     Either way the hit then goes on, and Deflect Attacks, Uncanny Dodge,
     Cutting Words or Shield may still be offered on it. At 61 feet, after a
     miss, or with the use spent, no window opens.
-  - The player's failed saving throw: `boon-of-fate` in the
-    [failed save window](failed-save-window.md) adds 2d4, which may turn the failure into a success.
+  - The player's own [missed attacks and failed checks](failed-roll-window.md) and
+    [failed saving throws](failed-save-window.md): `boon-of-fate` adds 2d4.
+  - A D20 Test of [another creature](failed-save-window.md#other-rolls-that-wait)
+    within 60 feet in a fight: 2d4 are added to an ally's failure or subtracted from
+    a foe's success.
 
   The dice, the spent use and the history commit together; a retry returns the
-  saved receipt. Other D20 Tests (the player's own attack rolls and checks, an
-  ally's rolls, a foe's saving throws) resolve without it, and the bonus
-  direction on a foe's hit and the penalty on the player's own save are not
-  offered, since neither can help the player.
+  saved receipt. A bonus for a foe and a penalty for the player or an ally are not
+  offered.
 - **Boon of Irresistible Offense (#398).** Strength or Dexterity +1. The
   character's own Bludgeoning, Piercing and Slashing damage to creatures ignores
   Resistance, whatever source grants it, while Resistance to any other type
   stays; Immunity is not modelled as Resistance and is never touched. It reads
   the sheet for every damage event of the character's own confirmation, so
-  an ally's blow in the same turn does not use it. `+overwhelming` on a weapon
-  attack entry adds damage equal to the increased ability's score, not its
-  modifier, of the attack's damage type when the d20 is a 20 (a modified 20
-  doesn't count); it is a separate damage part, resisted or ignored as the
-  attack is, and a Critical Hit doesn't double it. Unarmed Strikes and spell
-  attack rolls don't offer it.
+  an ally's blow in the same turn does not use it. Overwhelming Strike is
+  automatic: when the d20 of any attack roll of the character is a 20 (a modified
+  20 doesn't count), a weapon, Unarmed, shape or spell attack adds damage equal to
+  the increased ability's score, not its modifier, of the attack's damage type. It
+  is a separate damage part, resisted or ignored as the attack is, and a Critical
+  Hit doesn't double it.
 - **Boon of Spell Recall: Free Casting (#399).** Intelligence, Wisdom or
   Charisma +1, and the class's Spellcasting feature (the Sorcerer's, the
   Wizard's and the other Spellcasting classes'; Magic Initiate and Pact Magic
@@ -422,9 +423,7 @@ except the encounter state named below.
 
 Both clients list the Boons' actions (`combat-night-spirit`,
 `combat-blink-steps`) with the [class features' actions](class-actions.md). The
-web action menu offers the weapon attack's `+peerless` and `+overwhelming`
-options when the sheet has the feat; the terminal takes them as options of
-`/weapon-attack`. The web sheet has a Feats section listing each grant with its saved feat and
+web sheet has a Feats section listing each grant with its saved feat and
 choice, `open`, or the reason it is unavailable, and the action menu groups the
 open options under "Feats (each grant taken once)". The terminal sheet shows the
 same list and the entry shapes of linked choices; `/choices`, `/choose <entry>`,

@@ -208,7 +208,7 @@ func npcSequence(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter
 					return nil, err
 				}
 			} else {
-				amount, err := summonDamage(targetFacts.Summon, t.HP, attack, dice)
+				amount, err := summonDamage(targetFacts.Summon, t.HP, attack, srd521.SavedBy(dice, t.ID.String(), t.Name))
 				if err != nil {
 					return nil, err
 				}
@@ -290,6 +290,9 @@ func rollNPCAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 		return nil, ErrActionRefresh
 	}
 	incoming := srd521.IncomingAttack{Advantage: conditions.Advantage, Disadvantage: conditions.Disadvantage, CriticalOnHit: conditions.CriticalOnHit, Sundering: encounter.TakeSundering(target, attacker), Struck: body}
+	if !t.Player {
+		incoming.By = srd521.Roller{ID: attacker.String(), Name: a.Name}
+	}
 	if incoming.AttackerBless, err = rollBlessCast(ctx, tx, campaignID, attacker, encounter); err != nil {
 		return nil, err
 	}
@@ -359,7 +362,7 @@ func rollNPCAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 	case facts.Summon != nil:
 		attack, err = srd521.ResolveSummonAttack(*facts.Summon, ac, incoming, dice)
 	case facts.Beast != nil:
-		attack, err = srd521.ResolveBeastAttack(*facts.Beast, srd521.BeastAttack{ActionID: id, ArmorClass: ac, Advantage: incoming.Advantage, Disadvantage: incoming.Disadvantage, TargetProne: t.IsProne(), CriticalOnHit: incoming.CriticalOnHit, AttackerBless: incoming.AttackerBless, AttackerBane: incoming.AttackerBane, Held: incoming.Held, Sundering: incoming.Sundering}, dice)
+		attack, err = srd521.ResolveBeastAttack(*facts.Beast, srd521.BeastAttack{ActionID: id, ArmorClass: ac, Advantage: incoming.Advantage, Disadvantage: incoming.Disadvantage, TargetProne: t.IsProne(), CriticalOnHit: incoming.CriticalOnHit, AttackerBless: incoming.AttackerBless, AttackerBane: incoming.AttackerBane, Held: incoming.Held, Sundering: incoming.Sundering, By: incoming.By}, dice)
 	default:
 		attack, err = srd521.ResolveFixtureUnarmedAgainst(ac, incoming, dice)
 	}

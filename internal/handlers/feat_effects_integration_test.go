@@ -201,6 +201,53 @@ func TestIntegrationAlertAddsProficiencyBonusToInitiative(t *testing.T) {
 	}
 }
 
+// #392: Defense adds 1 to the Armor Class that a foe's attack must meet while
+// armor is worn. The Wolf's d20 12 + 4 = 16 hits Chain Mail and misses it with
+// Defense.
+func TestIntegrationDefenseRaisesArmorClass(t *testing.T) {
+	for _, defense := range []bool{true, false} {
+		style := "archery"
+		if defense {
+			style = "defense"
+		}
+		feats := []map[string]any{{"grant": "background", "feat": "alert"}, {"grant": "fighting-style", "feat": style}}
+		f := newFeatEncounter(t, feats, func(selection map[string]any) { selection["armor"] = "chain-mail" })
+		f.monkWolfFoe(5)
+		f.act(combat.EncounterStart, "", f.target, 18, 1)
+		want, hp, faces := 16, f.hp(), []int{12, 3}
+		if defense {
+			want, faces = 17, []int{12}
+		}
+		if ac := f.sheet().Defenses["armor-class"].Value; ac != want {
+			t.Fatalf("defense %t: Armor Class %d", defense, ac)
+		}
+		result := f.act(combat.EncounterEndTurn, "", uuid.Nil, faces...)
+		if missed := f.hp() == hp; missed != defense {
+			t.Fatalf("defense %t: %d of %d Hit Points: %s", defense, f.hp(), hp, result.Narrative)
+		}
+	}
+}
+
+// #394: Two-Weapon Fighting adds Strength +3 to the damage of the Light
+// property's extra attack, which has none without it.
+func TestIntegrationTwoWeaponFightingOnTheLightAttack(t *testing.T) {
+	for style, modifier := range map[string]int{"two-weapon-fighting": 3, "archery": 0} {
+		f := newFeatEncounter(t, []map[string]any{{"grant": "background", "feat": "alert"}, {"grant": "fighting-style", "feat": style}}, nil)
+		f.monkWolfFoe(5)
+		f.exec(`UPDATE npcs SET hp=100 WHERE id=$1`, f.target)
+		f.act(combat.EncounterStart, "", f.target, 18, 1)
+		first, second := f.equip("dagger", "Dagger"), f.equip("dagger", "Second Dagger")
+		f.act(srd521.MartialAttack, first.String(), f.target, 15, 2)
+		if wolfHP(f) != 100-2-3 {
+			t.Fatalf("%s: the first attack left %d", style, wolfHP(f))
+		}
+		extra := receiptAs[srd521.AttackReceipt](t, f.roll(f.request(f.previewIntent(attackIntent(second, "light")), f.target), 15, 2))
+		if extra.DamageModifier != modifier || wolfHP(f) != 95-2-modifier {
+			t.Fatalf("%s: %+v, %d left", style, extra, wolfHP(f))
+		}
+	}
+}
+
 func TestIntegrationArcheryAddsToRangedAttackRolls(t *testing.T) {
 	archery := []map[string]any{{"grant": "background", "feat": "alert"}, {"grant": "fighting-style", "feat": "archery"}}
 	f := newFeatEncounter(t, archery, nil)

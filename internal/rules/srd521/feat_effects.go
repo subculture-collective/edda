@@ -218,7 +218,7 @@ func applyFeatBenefits(sheet *CharacterSheet, feats []SelectedFeat, fateSpent bo
 		sheet.Senses = append(sheet.Senses, SheetSense{ID: TruesightSense, Label: "Truesight (Boon of Truesight)", Feet: BoonTruesightFeet, Source: prefix + "feats/boon-of-truesight"})
 	}
 	if have(FeatBoonOfIrresistibleOffense) {
-		sheet.Capabilities = append(sheet.Capabilities, Capability{irresistibleAbilityPrefix + irresistibleAbility(feats), "Boon of Irresistible Offense: Overwhelming Strike adds the " + irresistibleAbility(feats) + " score", irresistibleSource, true})
+		sheet.Capabilities = append(sheet.Capabilities, Capability{irresistibleAbilityPrefix + irresistibleAbility(feats), "Boon of Irresistible Offense: Overwhelming Strike adds the " + irresistibleAbility(feats) + " score", IrresistibleSource, true})
 	}
 	// Boon of Fate: one Improve Fate use (boon_fate.go).
 	if fateSpent && !have(FeatBoonOfFate) {

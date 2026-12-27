@@ -192,7 +192,7 @@ func hurlThroughHell(ctx context.Context, tx pgx.Tx, campaignID, actionID uuid.U
 		return 0, "", ErrActionRefresh
 	}
 	encounter.Budget.HurlUsed = true
-	r, err := srd521.ResolveHurl(sheet, modifier, foe.SaveConditions(), bless, kind == "fiend", dice)
+	r, err := srd521.ResolveHurl(sheet, modifier, foe.SaveConditions(), bless, kind == "fiend", srd521.SavedBy(dice, target.ID.String(), target.Name))
 	if err != nil {
 		return 0, "", err
 	}

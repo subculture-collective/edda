@@ -34,3 +34,9 @@ it('names a failed Sleight of Hand check and a failed landing', () => {
   rerender(<RollChoice campaignId="c" actorId="a" sheet={{} as CharacterSheetProjection} encounter={encounter} roll={failed('landing')} />);
   expect(screen.getByRole('status')).toHaveTextContent('Your landing check failed (total 9).');
 });
+
+it('offers Peerless Aim after a miss', () => {
+  const roll: RollWindow = { action: 'weapon-attack', options: ['boon-of-combat-prowess', 'accept'], target_id: 'wolf', attack: { weapon: 'Dagger', outcome: 'miss', total: 11, die: 2 } };
+  render(<RollChoice campaignId="c" actorId="a" sheet={{} as CharacterSheetProjection} encounter={encounter} roll={roll} />);
+  expect(screen.getByRole('button', { name: 'Hit instead with Peerless Aim' })).toBeInTheDocument();
+});

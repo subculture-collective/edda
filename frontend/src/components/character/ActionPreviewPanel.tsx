@@ -98,9 +98,7 @@ const cunningChoices = (has: (id: string, playable?: boolean) => boolean) => {
 // The choices a weapon attack offers, as entry suffixes: declining a Weapon
 // Mastery property, Divine Strike's damage type, Cunning Strike effects,
 // Force damage from a Shillelagh the sheet can cast, Radiant damage from a live
-// Sacred Weapon, the Boon of Irresistible
-// Offense's Overwhelming Strike, the Boon of Combat Prowess's Peerless Aim, a
-// Finesse weapon's ability, a
+// Sacred Weapon, a Finesse weapon's ability, a
 // Versatile weapon in two hands, a Thrown weapon thrown and, with a Light weapon,
 // the Light property's extra attack (with Nick, part of the Attack action), and a
 // Scimitar of Speed's Bonus Action attack.
@@ -111,8 +109,6 @@ const weaponChoices = (capabilities: { id: string; playable: boolean }[], weapon
     ['', ''],
     ...(has('weapon-mastery', false) ? [['+no-mastery', ', declining its mastery property']] : []),
     ...(has('divine-strike') ? [['+divine-radiant', ', Divine Strike (Radiant)'], ['+divine-necrotic', ', Divine Strike (Necrotic)']] : []),
-    ...(has('feat-boon-of-combat-prowess') ? [['+peerless', ', Peerless Aim (turn a miss into a hit)']] : []),
-    ...(capabilities.some(c => c.id.startsWith('boon-of-irresistible-offense-ability-') && c.playable) ? [['+overwhelming', ', Overwhelming Strike (on a natural 20)']] : []),
     ...cunningChoices(has),
     ...(['club', 'quarterstaff'].includes(weapon) && shillelagh ? [['+shillelagh-force', ', Force damage (live Shillelagh)']] : []),
     ...(finesseWeapons.includes(weapon) ? [['+finesse-strength', ', using Strength'], ['+finesse-dexterity', ', using Dexterity']] : []),

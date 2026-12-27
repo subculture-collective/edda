@@ -723,12 +723,7 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		preview.Options = append(preview.Options, "Horde Breaker: once on each of your turns, this attack is followed by another with the same weapon against the chosen different creature within 5 feet of the first target and within the weapon's range, one you have not attacked this turn. It costs no extra action and needs no hit.")
 		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:character/choice/ranger/hunter/hunters-prey")
 	}
-	if options.Peerless {
-		preview.Options = append(preview.Options, "Peerless Aim: if this attack roll misses, it hits instead. It can't be used again until the start of your next turn, and it is spent only by a miss.")
-		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/feats/boon-of-combat-prowess")
-	}
-	if options.Overwhelming {
-		ability := srd521.OverwhelmingAbility(sheet)
+	if ability := srd521.OverwhelmingAbility(sheet); ability != "" {
 		preview.Options = append(preview.Options, fmt.Sprintf("Overwhelming Strike: if the d20 of the attack roll is a 20, the target takes extra %s damage equal to your %s score (%d), not its modifier.", weapon.Damage.Type, ability, sheet.Abilities[ability].Score))
 		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/feats/boon-of-irresistible-offense")
 	}

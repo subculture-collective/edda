@@ -17,8 +17,6 @@ import (
 //	shillelagh-force            Force damage from a live Shillelagh
 //	pact-necrotic, pact-psychic, pact-radiant   the bonded pact weapon's damage type
 //	elemental-acid, elemental-cold, elemental-fire, elemental-lightning   Conjure Minor Elementals' extra damage type
-//	overwhelming                    Boon of Irresistible Offense: extra damage on a natural 20
-//	peerless                        Boon of Combat Prowess: a miss becomes a hit
 //	lifedrinker, lifedrinker-heal   Lifedrinker's extra damage, and a Hit Die to heal
 //	eldritch-smite, eldritch-smite-prone   Eldritch Smite's Force damage, and the Prone condition
 //	hurl-through-hell, hurl-through-hell-slot   Hurl Through Hell on a hit; -slot first restores its use with a Pact Magic slot
@@ -68,11 +66,6 @@ type WeaponOptions struct {
 	// Elemental is the damage type of a live Conjure Minor Elementals' extra
 	// damage on this attack, or "".
 	Elemental string
-	// Overwhelming asks for the Boon of Irresistible Offense's extra damage
-	// when the attack roll's d20 is a 20.
-	Overwhelming bool
-	// Peerless asks to turn a miss into a hit (Boon of Combat Prowess).
-	Peerless bool
 	// Cleave is the ID of the second creature a Cleave hit attacks, or "".
 	Cleave string
 	// Horde is the ID of the creature Horde Breaker's second attack with the same
@@ -167,10 +160,6 @@ func ParseWeaponEntry(entry string) (string, WeaponOptions, bool) {
 			o.Force = true
 		case "elemental-acid", "elemental-cold", "elemental-fire", "elemental-lightning":
 			o.Elemental = strings.TrimPrefix(part, "elemental-")
-		case "overwhelming":
-			o.Overwhelming = true
-		case "peerless":
-			o.Peerless = true
 		case "lifedrinker", "lifedrinker-heal":
 			o.Lifedrinker, o.LifedrinkerHeal = true, part == "lifedrinker-heal"
 		case "eldritch-smite", "eldritch-smite-prone":

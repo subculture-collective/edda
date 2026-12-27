@@ -221,6 +221,7 @@ func (h *weaponItemHit) save(ctx context.Context, tx pgx.Tx, campaignID uuid.UUI
 		return false, err
 	}
 	if actor := encounterActor(encounter, h.target.ID); actor != nil {
+		save.Creature, save.Ability = creatureRoller(actor), ability
 		save.AutoFail = actor.Conditions.AutoFailsSave(ability)
 		save.Disadvantage = actor.TakeStaggered() || ability == "strength" && encounter.Enfeebled(h.target.ID) || encounter.Weakened(h.target.ID, ability) || encounter.CursedSave(h.target.ID, ability)
 		save.Advantage = save.Advantage || encounter.Strengthened(h.target.ID, ability)
