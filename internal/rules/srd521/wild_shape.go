@@ -19,12 +19,14 @@ import (
 const (
 	// WildShapeEndEntry leaves the form early with a Bonus Action.
 	WildShapeEndEntry = "end"
-	// EquipmentMerge and EquipmentFall are where the Druid's equipment goes as
-	// it takes a form. Merged equipment has no effect while shaped; fallen
-	// equipment is unequipped in the Druid's space and stays the Druid's.
+	// EquipmentMerge, EquipmentFall and EquipmentWear are where the Druid's
+	// equipment goes as it takes a form. Merged equipment has no effect while
+	// shaped; fallen equipment is unequipped in the Druid's space and stays the
+	// Druid's. A form can wear what the storyteller rules that it can (form_wear.go),
+	// and the rest merges.
 	EquipmentMerge = "merge"
 	EquipmentFall  = "fall"
-	equipmentWear  = "wear"
+	EquipmentWear  = "wear"
 )
 
 // WildShapeLimits is the Beast Shapes table: how many forms a Druid of level
@@ -81,6 +83,8 @@ type WildShapeState struct {
 	StartedAt int    `json:"started_at"`
 	Until     int    `json:"until"`
 	Equipment string `json:"equipment"`
+	// Worn are the IDs of the items that the form wears.
+	Worn []string `json:"worn,omitempty"`
 }
 
 // validateWildShape checks the saved known forms and form against the class
@@ -99,7 +103,7 @@ func validateWildShape(class string, level int, f *FeatureFixture) error {
 			return invalid
 		}
 	}
-	if s := f.WildShape; s != nil && (!slices.Contains(f.KnownForms, s.Form) || s.StartedAt < 0 || s.Until <= s.StartedAt || (s.Equipment != EquipmentMerge && s.Equipment != EquipmentFall)) {
+	if s := f.WildShape; s != nil && (!slices.Contains(f.KnownForms, s.Form) || s.StartedAt < 0 || s.Until <= s.StartedAt || (s.Equipment != EquipmentMerge && s.Equipment != EquipmentFall && s.Equipment != EquipmentWear) || (len(s.Worn) > 0) != (s.Equipment == EquipmentWear)) {
 		return invalid
 	}
 	return nil
@@ -165,13 +169,13 @@ func WornShape(b *Build, now int) *Polymorphed {
 func (p *Polymorphed) WildShaped() bool { return p != nil && p.Spell == FeatureWildShape }
 
 // ParseWildShapeEntry reads a form entry: "<form>" merges the equipment,
-// "<form>:fall" lets it fall and "<form>:wear" asks to wear it.
+// "<form>:fall" lets it fall and "<form>:wear" wears what the form can.
 func ParseWildShapeEntry(entry string) (form, equipment string, ok bool) {
 	form, equipment, found := strings.Cut(entry, ":")
 	if !found {
 		equipment = EquipmentMerge
 	}
-	if _, err := BeastFormRecord(form); err != nil || (equipment != EquipmentMerge && equipment != EquipmentFall && equipment != equipmentWear) || (found && equipment == EquipmentMerge) {
+	if _, err := BeastFormRecord(form); err != nil || (equipment != EquipmentMerge && equipment != EquipmentFall && equipment != EquipmentWear) || (found && equipment == EquipmentMerge) {
 		return "", "", false
 	}
 	return form, equipment, true
@@ -180,7 +184,7 @@ func ParseWildShapeEntry(entry string) (form, equipment string, ok bool) {
 // WildShapeReason names why the Druid can't take form with entry at now, or
 // "". The caller checks the turn and the Bonus Action.
 func WildShapeReason(b *Build, sheet *CharacterSheet, entry string, now int) string {
-	form, equipment, ok := ParseWildShapeEntry(entry)
+	form, _, ok := ParseWildShapeEntry(entry)
 	left, _ := resourceUses(sheet, FeatureWildShape)
 	switch {
 	case !HasFeature(sheet, FeatureWildShape) || b == nil || b.Features == nil:
@@ -189,8 +193,6 @@ func WildShapeReason(b *Build, sheet *CharacterSheet, entry string, now int) str
 		return "Choose one of your known Beast forms."
 	case !slices.Contains(b.Features.KnownForms, form):
 		return "You don't know that Beast form."
-	case equipment == equipmentWear:
-		return "Whether a form can wear a piece of equipment is the GM's ruling, which Edda does not record; let the equipment merge or fall."
 	case left < 1:
 		return "No Wild Shape use remains."
 	}
@@ -224,7 +226,9 @@ type WildShapeReceipt struct {
 	SpeedFeet  int            `json:"speed_feet,omitempty"`
 	Equipment  string         `json:"equipment,omitempty"`
 	// Fallen lists the item IDs that fell in the Druid's space.
-	Fallen    []string `json:"fallen,omitempty"`
+	Fallen []string `json:"fallen,omitempty"`
+	// Worn names the magic items that the form wears.
+	Worn      []string `json:"worn,omitempty"`
 	SourceIDs []string `json:"source_ids"`
 }
 
@@ -234,12 +238,16 @@ func (r *WildShapeReceipt) Is() string { return withArticle(r.FormName) }
 // AssumeWildShape spends one use and takes the form entry names at now, for
 // half the Druid level in hours. The Druid gains Temporary Hit Points equal
 // to its Druid level; pools never add together, so a Druid that has some
-// chooses which to keep (GrantTempHP). A form in force is replaced.
-func AssumeWildShape(b *Build, sheet *CharacterSheet, pool *TempHP, entry string, now int) (*TempHP, *TempHP, *WildShapeReceipt, error) {
+// chooses which to keep (GrantTempHP). A form in force is replaced. worn are the items
+// that the form keeps on, for an entry that asks for it.
+func AssumeWildShape(b *Build, sheet *CharacterSheet, pool *TempHP, entry string, now int, worn ...WornThing) (*TempHP, *TempHP, *WildShapeReceipt, error) {
 	if reason := WildShapeReason(b, sheet, entry, now); reason != "" {
 		return nil, nil, nil, fmt.Errorf("Wild Shape unavailable: %s", reason)
 	}
 	form, equipment, _ := ParseWildShapeEntry(entry)
+	if (len(worn) > 0) != (equipment == EquipmentWear) {
+		return nil, nil, nil, fmt.Errorf("Wild Shape unavailable: nothing you wear fits that form")
+	}
 	beast, err := BeastFormRecord(form)
 	if err != nil {
 		return nil, nil, nil, err
@@ -261,6 +269,9 @@ func AssumeWildShape(b *Build, sheet *CharacterSheet, pool *TempHP, entry string
 	}
 	b.Features.WildShapeSpent++
 	b.Features.WildShape = &WildShapeState{Form: form, Revision: revision, StartedAt: now, Until: r.EndsAt, Equipment: equipment}
+	for _, thing := range worn {
+		b.Features.WildShape.Worn, r.Worn = append(b.Features.WildShape.Worn, thing.ID), append(r.Worn, thing.Name)
+	}
 	return after, offer, r, nil
 }
 
@@ -289,13 +300,14 @@ const wildShapeActive = "wild-shape-active"
 // are listed. Hit Points, mental scores and class features stay; the traits of the
 // Druid's species wait until the form ends. A form whose time is over is no longer saved
 // (db.SettlePolymorphs).
-func applyWildShape(sheet *CharacterSheet, b *Build) {
+func applyWildShape(sheet *CharacterSheet, stats []byte) error {
+	b := readBuild(stats)
 	if b == nil || b.Features == nil || b.Features.WildShape == nil || !HasFeature(sheet, FeatureWildShape) {
-		return
+		return nil
 	}
 	f := ShapeForm(b, b.Features.WildShape.StartedAt)
 	if f == nil || b.Polymorph != nil {
-		return
+		return nil
 	}
 	m := f.Monster
 	setAsideWornItems(sheet)
@@ -310,6 +322,10 @@ func applyWildShape(sheet *CharacterSheet, b *Build) {
 	}
 	sheet.Capabilities = append(sheet.Capabilities, Capability{wildShapeActive, fmt.Sprintf("Wild Shape: you are %s; %s", f.WithArticle(), castNote), wildShapeSource, false})
 	sheet.Capabilities = append(sheet.Capabilities, f.capabilities()...)
+	if _, wears := formWears(b); wears {
+		return applyWornItems(sheet, stats, true)
+	}
+	return nil
 }
 
 // ShowWildShapeTime adds how long the form in force at now still lasts to the sheet.

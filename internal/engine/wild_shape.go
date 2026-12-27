@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/db"
@@ -39,7 +40,11 @@ func resolveWildShape(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc d
 		if err != nil {
 			return nil, ErrActionRefresh
 		}
-		after, offer, assumed, err := srd521.AssumeWildShape(&envelope.Build, sheet, pool, entry, now)
+		var worn []srd521.WornThing
+		if form, equipment, _ := srd521.ParseWildShapeEntry(entry); equipment == srd521.EquipmentWear {
+			worn, _ = srd521.ReadFormWear(stats, form)
+		}
+		after, offer, assumed, err := srd521.AssumeWildShape(&envelope.Build, sheet, pool, entry, now, worn...)
 		if err != nil {
 			return nil, ErrActionRefresh
 		}
@@ -96,9 +101,12 @@ func wildShapeNarrative(r *srd521.WildShapeReceipt, level int) string {
 	if r.Mode == "replace" {
 		text += " The new form replaces your previous one."
 	}
-	if r.Equipment == srd521.EquipmentFall {
+	switch r.Equipment {
+	case srd521.EquipmentFall:
 		text += fmt.Sprintf(" %d equipped items fall in your space.", len(r.Fallen))
-	} else {
+	case srd521.EquipmentWear:
+		text += fmt.Sprintf(" The form wears your %s, and the rest of your equipment merges into it.", strings.Join(r.Worn, " and "))
+	default:
 		text += " Your equipment merges into the form."
 	}
 	return text

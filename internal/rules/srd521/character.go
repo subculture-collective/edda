@@ -514,7 +514,9 @@ func Project(stats []byte, level, hp, maxHP, xp int) (*CharacterSheet, error) {
 	if err := applyPolymorph(sheet, stats); err != nil {
 		return nil, err
 	}
-	applyWildShape(sheet, readBuild(stats))
+	if err := applyWildShape(sheet, stats); err != nil {
+		return nil, err
+	}
 	exhaustion, err := DecodeExhaustion(stats)
 	if err != nil {
 		return nil, err

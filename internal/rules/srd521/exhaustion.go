@@ -189,3 +189,24 @@ func withExhaustion(sheet *CharacterSheet, modifier Value) Value {
 	}
 	return derived(terms...)
 }
+
+// RestExhaustionSource is the rule by which a completed rest removes one Exhaustion
+// level, or "": a Long Rest does, and a Short Rest does for a Ranger with Tireless. A
+// stopped Long Rest counts as a Short Rest. The older Cleric fixture's rests publish no
+// recharge event; their kind says which rest completed.
+func RestExhaustionSource(sheet *CharacterSheet, effect *EffectReceipt) string {
+	if effect == nil || sheet == nil || sheet.Exhaustion == 0 {
+		return ""
+	}
+	long, short := effect.Kind == LongRest, effect.Kind == ShortRest
+	if effect.Recharge != nil {
+		long, short = effect.Recharge.Event == LongRestCompleted, effect.Recharge.Event == RestCompleted
+	}
+	switch {
+	case long:
+		return LongRestExhaustionSource
+	case short && HasFeature(sheet, FeatureTireless):
+		return TirelessExhaustionSource
+	}
+	return ""
+}

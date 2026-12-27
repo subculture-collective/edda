@@ -213,7 +213,6 @@ func TestWildShapeRefusals(t *testing.T) {
 	for entry, want := range map[string]string{
 		"riding-horse":   "don't know",
 		"giant-eagle":    "known Beast forms",
-		"wolf:wear":      "GM's ruling",
 		"wolf:merge":     "known Beast forms",
 		"wolf:somewhere": "known Beast forms",
 	} {

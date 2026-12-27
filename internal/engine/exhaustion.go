@@ -110,25 +110,12 @@ func saveExhaustion(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUI
 	return err
 }
 
-// recoverExhaustionOnRest removes one Exhaustion level when a rest completes:
-// a completed Long Rest does, and a completed Short Rest does for a Ranger with
-// Tireless. A stopped Long Rest counts as a Short Rest. The older Cleric
-// fixture's rests publish no recharge event; their kind says which rest
-// completed. It returns the change, or nil when nothing was removed.
+// recoverExhaustionOnRest removes one Exhaustion level when a rest completes that does
+// so (srd521.RestExhaustionSource). It returns the change, or nil when nothing was
+// removed.
 func recoverExhaustionOnRest(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, sheet *srd521.CharacterSheet, effect *srd521.EffectReceipt) (*srd521.ExhaustionReceipt, error) {
-	if effect == nil || sheet == nil || sheet.Exhaustion == 0 {
-		return nil, nil
-	}
-	long, short := effect.Kind == srd521.LongRest, effect.Kind == srd521.ShortRest
-	if effect.Recharge != nil {
-		long, short = effect.Recharge.Event == srd521.LongRestCompleted, effect.Recharge.Event == srd521.RestCompleted
-	}
-	source := srd521.LongRestExhaustionSource
-	switch {
-	case long:
-	case short && srd521.HasFeature(sheet, srd521.FeatureTireless):
-		source = srd521.TirelessExhaustionSource
-	default:
+	source := srd521.RestExhaustionSource(sheet, effect)
+	if source == "" {
 		return nil, nil
 	}
 	receipt, removed, err := ReduceExhaustion(ctx, tx, campaignID, actorID, nil, source)

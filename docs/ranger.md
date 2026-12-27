@@ -76,8 +76,7 @@ From Ranger level 5 the Attack action on the Ranger's own turn makes two attacks
 (`RangerAttacks`). `CharacterSheet.AttacksPerAction` takes the largest of the
 Ranger's, Fighter's and Monk's counts, so Extra Attack never stacks. An
 Opportunity Attack, a Reaction and a Bonus Action attack stay single attacks. The
-encounter starts with the count; the Ranger's only attack today is the Unarmed
-Strike.
+encounter starts with the count, for weapon attacks and Unarmed Strikes alike.
 
 ## Roving (#992)
 
@@ -85,8 +84,10 @@ From Ranger level 6 the sheet's Speed is 40 feet (30 plus 10) with its own
 derivation term, and `climb_speed` and `swim_speed` equal it. A Ranger at 0 Hit
 Points is Unconscious, so all three are 0. The encounter's turn movement reads
 the sheet Speed, so a level 6 Ranger starts with 40 feet. Heavy armor
-withholds the 10 feet; the other two Speeds still equal the Speed. Climb and Swim
-Speeds are shown on the sheet but no encounter reads them.
+withholds the 10 feet; the other two Speeds still equal the Speed. A
+[ruled step](gm-rulings.md) that climbs or swims costs a Ranger with the Speed no
+extra movement, and the Swim Speed counts in a [fight under
+water](underwater-combat.md).
 
 ## Expertise and languages (#993, #987)
 
@@ -94,8 +95,9 @@ Speeds are shown on the sheet but no encounter reads them.
 level 2. `ChooseRangerExpertise` records the two the Expertise feature doubles
 from level 9. Each skill must be one the Ranger is proficient in and has no
 Expertise in, the two must differ, and neither choice can be taken twice. The
-build holds 0 or 1 Expertise skill from level 2 and 0, 1 or 3 from level 9. These
-are rule functions; no action offers them yet.
+build holds 0 or 1 Expertise skill from level 2 and 0, 1 or 3 from level 9. The
+player takes Deft Explorer's skill and languages with one `ranger-deft-choice`, and
+the two skills of level 9 with the [level up](#casting-ranger-984-990-998-1015-to-1034).
 
 `ChooseDeftExplorerLanguages` records the two languages Deft Explorer gives from
 level 2, once. They come from the standard and rare creation tables (the table
@@ -104,7 +106,7 @@ language the character already knows, and each keeps its own provenance
 (`LanguageProvenance`, source `languages/character-creation-tables`). A refused
 choice changes nothing. `deft_languages` holds them; a level 1 Ranger, another
 class, one language, three, a repeat and a name outside the tables make the build
-unreadable. Like the Expertise choice it is a rule function: no action offers it.
+unreadable.
 
 ## Hunter (#1005)
 

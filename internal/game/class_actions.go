@@ -51,7 +51,7 @@ func ApplyClassActions(ctx context.Context, database statedb.DBTX, campaign uuid
 			return err
 		}
 	}
-	sheet.ClassActions = ClassActions(sheet, held)
+	sheet.ClassActions = ClassActions(sheet, held, len(srd521.FormWearables(pc.Stats)) > 0)
 	return nil
 }
 
@@ -134,7 +134,7 @@ func aimedMove(encounter *combat.Encounter, p *ActionPreview) {
 // A preview says whether one can be taken now. held are the weapons in the
 // character's hands that Sacred Weapon can imbue. Spells, rests, attacks and the
 // weapons of Pact of the Blade have controls of their own.
-func ClassActions(sheet *srd521.CharacterSheet, held []HeldWeapon) []srd521.ClassAction {
+func ClassActions(sheet *srd521.CharacterSheet, held []HeldWeapon, wears bool) []srd521.ClassAction {
 	if !srd521.IsClassFeatureFixture(sheet) && !srd521.IsFeatSelectionFixture(sheet) {
 		return nil
 	}
@@ -233,6 +233,9 @@ func ClassActions(sheet *srd521.CharacterSheet, held []HeldWeapon) []srd521.Clas
 		if form, ok := strings.CutPrefix(c.ID, "wild-shape-form:"); ok && c.Playable {
 			add(combat.EncounterWildShape, form, c.Label+": take the form, equipment merges (Bonus Action)")
 			add(combat.EncounterWildShape, form+":"+srd521.EquipmentFall, c.Label+": take the form, equipment falls (Bonus Action)")
+			if wears {
+				add(combat.EncounterWildShape, form+":"+srd521.EquipmentWear, c.Label+": take the form, keep on the magic items it can wear (Bonus Action)")
+			}
 		}
 	}
 	if active("wild-shape-active") {

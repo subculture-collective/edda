@@ -216,7 +216,8 @@ func wornNow(stats []byte, now int, matches func(wornItem) bool) (wornItem, bool
 		return wornItem{}, false
 	}
 	items, err := readWornItems(stats)
-	if err != nil || len(items) == 0 || GearAway(readBuild(stats), now) {
+	b := readBuild(stats)
+	if _, wears := formWears(b); err != nil || len(items) == 0 || GearAway(b, now) && !wears {
 		return wornItem{}, false
 	}
 	w := readWearing(stats)

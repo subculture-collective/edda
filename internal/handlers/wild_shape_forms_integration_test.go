@@ -120,3 +120,87 @@ func TestIntegrationWildShapeInAFight(t *testing.T) {
 		t.Fatalf("%+v", me)
 	}
 }
+
+// The storyteller says which of the Druid's magic items a Beast can wear. Those go on
+// working in the form, and the rest merges (#647).
+func TestIntegrationWildShapeWearsWhatTheStorytellerAllows(t *testing.T) {
+	s := druidOf(t, "cat", "dire-wolf")
+	offers := func(entry string) bool {
+		return slices.ContainsFunc(s.sheet().ClassActions, func(a srd521.ClassAction) bool {
+			return a.Kind == combat.EncounterWildShape && a.EntryID == entry
+		})
+	}
+	if s.refused(wild("cat:wear"), "You wear no magic item"); offers("cat:wear") {
+		t.Fatal("offered with nothing to wear")
+	}
+	ring := s.ring(srd521.RingOfProtectionID)
+	cloak := s.magic("Cloak", "misc", "uncommon", boughtMagic(srd521.CloakOfProtectionID, "standard", ""))
+	s.featureTable.act(srd521.EquipmentEquip, cloak.String(), uuid.Nil)
+	s.featureTable.act(srd521.ItemAttune, cloak.String(), uuid.Nil)
+	own := s.sheet()
+
+	p := s.offered(wild("cat:wear"))
+	if !offers("cat:wear") || p.Available || p.SceneForm == nil || !p.SceneForm.Needed || len(p.SceneForm.Fields) != 1 || len(p.SceneForm.Fields[0].Options) != 2 {
+		t.Fatalf("%+v", p)
+	}
+	has(t, p.Reason, "which of your magic items a Cat can wear")
+	has(t, p.SceneForm.Help, "A Cat is a tiny Beast.")
+	s.must(s.answer(p.SceneForm, game.SceneAnswers{"worn": {}}))
+	s.refused(wild("cat:wear"), "Nothing you wear fits a Cat")
+	s.must(s.answer(s.form(p.SceneForm.SceneSubject), game.SceneAnswers{"worn": {ring.String()}}))
+	// The ruling is about the cat, not the wolf.
+	s.refused(wild("dire-wolf:wear"), "which of your magic items a Dire Wolf can wear")
+
+	p = s.offered(wild("cat:wear"))
+	if !p.Available {
+		t.Fatal(p.Reason)
+	}
+	has(t, strings.Join(p.Options, " "), "The form wears your Ring of Protection, with all its effects. The rest of your equipment merges")
+	has(t, s.wildShapes("cat:wear"), "The form wears your Ring of Protection, and the rest of your equipment merges into it.")
+	if ac := s.sheet().Defenses["armor-class"].Value; ac != 13 {
+		t.Fatalf("Armor Class %d", ac)
+	}
+	s.mustTell("it still wears Ring of Protection, while the rest of its gear is out of use")
+	// A fight has the same Armor Class: a total of 12 misses.
+	s.against(5, map[string]string{"Bram": "skeleton"})
+	s.sturdy("Bram")
+	has(t, s.round(7), "Shortsword: miss (d20 7 + 5 = 12)")
+	has(t, s.round(8), "Shortsword: hit (d20 8 + 5 = 13)")
+	s.breaksOff()
+	s.featureTable.act(combat.EncounterWildShape, srd521.WildShapeEndEntry, uuid.Nil)
+	if sheet := s.sheet(); sheet.Defenses["armor-class"].Value != own.Defenses["armor-class"].Value {
+		t.Fatalf("Armor Class %d, %d before", sheet.Defenses["armor-class"].Value, own.Defenses["armor-class"].Value)
+	}
+	has(t, s.wildShapes("cat"), "Your equipment merges into the form.")
+	if ac := s.sheet().Defenses["armor-class"].Value; ac != 12 {
+		t.Fatalf("Armor Class %d with everything merged", ac)
+	}
+}
+
+// Taking a form keeps the Druid's Concentration (#648). At 0 Hit Points both end (#649).
+func TestIntegrationWildShapeConcentrationAndZeroHitPoints(t *testing.T) {
+	s := druidOf(t, "cat")
+	s.hold(srd521.FaerieFireSpell)
+	s.against(5, map[string]string{"Bram": "skeleton"})
+	s.sturdy("Bram")
+	s.spend(map[string]any{"fate_spent": true})
+	s.lands(srd521.FaerieFireSpell, 1, game.SceneAnswers{"inside": {"Bram"}}, 1)
+	concentrates := func() bool {
+		c := s.sheet().Concentration
+		return c != nil && c.Spell == srd521.FaerieFireSpell
+	}
+	if !concentrates() {
+		t.Fatalf("%+v", s.sheet().Concentration)
+	}
+	s.wildShapes("cat")
+	if s.ledger().WildShape == nil || !concentrates() {
+		t.Fatalf("the form ended the spell: %+v", s.sheet().Concentration)
+	}
+	s.refused(castIntent(srd521.FaerieFireSpell, 1), "")
+	s.exec(`UPDATE player_characters SET hp=1,stats=stats-'srd521_temp_hp' WHERE id=$1`, s.actor)
+	s.trusted(func(_ pgx.Tx, e *combat.Encounter) error { e.SetHP(s.actor, 1); return nil })
+	has(t, s.round(15), "Shortsword: hit")
+	if s.featureTable.hp() != 0 || s.ledger().WildShape != nil || concentrates() || s.actor2(s.actor).Shape != nil {
+		t.Fatalf("%d Hit Points, %+v, %+v", s.featureTable.hp(), s.ledger().WildShape, s.sheet().Concentration)
+	}
+}

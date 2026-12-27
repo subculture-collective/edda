@@ -215,7 +215,7 @@ func SceneEffects(ctx context.Context, database statedb.DBTX, campaign, actor uu
 	b := stored.Build
 	if shape := srd521.WornShape(b, now); shape.WildShaped() {
 		if form, err := shape.Shape(); err == nil {
-			out = append(out, wildShapeLine(form, shape.Until-now))
+			out = append(out, wildShapeLine(form, srd521.WornByForm(stats), shape.Until-now))
 		}
 	}
 	if b != nil {

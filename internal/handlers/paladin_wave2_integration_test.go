@@ -336,6 +336,9 @@ func TestIntegrationAuraOfCourageRefusesNewFrightened(t *testing.T) {
 	if r := apply(young, fear); !r.Applied {
 		t.Fatalf("level 9 was immune: %+v", r)
 	}
+	if f.suffers(fear.Condition, fear.Source) || !f.suffers(srd521.ConditionCharmed, fear.Source) || !young.suffers(fear.Condition, fear.Source) {
+		t.Fatal("Aura of Courage outside a fight")
+	}
 }
 
 // #911: a melee weapon hit on the Paladin's own turn opens the same Divine

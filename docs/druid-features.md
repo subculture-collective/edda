@@ -168,15 +168,12 @@ The GM says who stands in the Cube. The ruling is saved on the Druid as
 
 To move the Cube the GM rules a new `point_id` with `move_feet` from the old
 point. The ruling alone does not move it: the Druid spends the Bonus Action.
-In Edda foes attack only the player, so an ally gets the Cover and Resistance
-against area effects and saving throws. Both clients list both
-[actions](class-actions.md).
+An ally in the Cube has the Cover and the Resistance against foes' attacks, area
+effects and saving throws. Both clients list both [actions](class-actions.md).
 
 ## Not covered
 
-- Druidic (#640): not done here.
-- Nature's Ward's Poisoned immunity applies to condition instances applied
-  during an encounter; the other condition paths keep their own rules.
+- Messages in Druidic during an encounter.
 
 ### Druidic inscriptions
 
