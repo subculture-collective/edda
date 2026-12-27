@@ -2,7 +2,7 @@
   "schema_version": 1,
   "source_sha256": "8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87",
   "attribution": "docs/srd-5.2.1-conformance.md",
-  "about": "Finite prerequisite qualification for the class gates below. Each input is a merged prerequisite issue; its outputs are named by the code that produces them and the unit, PostgreSQL integration and client tests that exercise them. internal/rules/srd521/qualification_gates_test.go fails when a named file, symbol or test disappears. Qualification adds no runtime behaviour, class admission, consumer adapter or Full Rules promotion; each consumer still owns and qualifies its own adapter, and unqualified consumers stay unavailable. A gate that requires another gate consumes that gate's qualified outputs and qualifies only when it does; a roster names the gate in docs/investigations/issue-332-wizard-scope.json whose fixture lists the exact consumers, and the test checks the count and that the rosters partition the execution or casting roster. Inputs #1447-#1450 are the shared casting adapters in internal/rules/srd521/cast_adapters.go. The spells map lists, for each spell, the issues its record in issue-277-spell-reconciliation.json witnesses; a shared row witnesses several issues with the same code and tests, such as the levels of a class or the parts of one stat block. The test compares every gate with the blockers its scope file publishes.",
+  "about": "Finite prerequisite qualification for the class gates below. Each input is a merged prerequisite issue; its outputs are named by the code that produces them and the unit, PostgreSQL integration and client tests that exercise them. internal/rules/srd521/qualification_gates_test.go fails when a named file, symbol or test disappears. Qualification adds no runtime behaviour, class admission, consumer adapter or Full Rules promotion; each consumer still owns and qualifies its own adapter, and unqualified consumers stay unavailable. A gate that requires another gate consumes that gate's qualified outputs and qualifies only when it does; a roster names the gate in docs/investigations/issue-332-wizard-scope.json whose fixture lists the exact consumers, and the test checks the count and that the rosters partition the execution or casting roster. Inputs #1447-#1450 are the shared casting adapters in internal/rules/srd521/cast_adapters.go. The spells map lists, for each spell, the issues its record in issue-277-spell-reconciliation.json witnesses; a shared row witnesses several issues with the same code and tests, such as the levels of a class or the parts of one stat block. The test compares every gate with the blockers its scope file publishes. An offline item holds source data only and has no PostgreSQL test; it names the reason and its document. A decision only split work into other items: it counts because every item that it split off is witnessed here.",
   "inputs": {
     "61": {
       "title": "Resolve SRD checks and saving throws with inspectable dice receipts",
@@ -7667,6 +7667,287 @@
       "clients": [
         "frontend/tests/browser/heroic-rally.spec.ts"
       ]
+    },
+    "63": {
+      "title": "Preview a character action without consuming resources",
+      "pr": 124,
+      "outputs": [
+        "an inert preview of an ability check or saving throw: no dice, no writes, and a safe reason when it is unavailable",
+        "a change to the actor or campaign makes the preview stale"
+      ],
+      "code": [
+        "internal/game/action_preview.go:prepareCharacterAction"
+      ],
+      "tests": [
+        "internal/game/action_preview_test.go:TestActionPreviewSupportedChecks",
+        "internal/game/action_preview_test.go:TestActionPreviewUnavailable",
+        "internal/game/action_preview_test.go:TestActionPreviewRevisionAndCancellation"
+      ],
+      "integration": [
+        "internal/handlers/action_preview_integration_test.go:TestIntegrationActionPreviewReadOnly",
+        "internal/handlers/text_action_preview_integration_test.go:TestIntegrationAthleticsTextPreview"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "68": {
+      "title": "Cast a supported spell with explicit targets and slot costs",
+      "pr": 142,
+      "outputs": [
+        "Cure Wounds of a prepared Cleric: preparation, components and the slot are checked in the preview",
+        "one confirmation spends the slot and heals"
+      ],
+      "code": [
+        "internal/game/spell_preview.go:prepareSpell"
+      ],
+      "tests": [
+        "internal/rules/srd521/spell_test.go:TestCureWoundsFixture"
+      ],
+      "integration": [
+        "internal/handlers/spell_action_integration_test.go:TestIntegrationSpellAction"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx",
+        "tui/spell_test.go"
+      ]
+    },
+    "145": {
+      "title": "Adjudicate declared light and Darkvision for narrative target visibility",
+      "pr": 2181,
+      "outputs": [
+        "Darkness hides a creature from an observer without Darkvision in range; Darkvision reads Darkness as Dim Light",
+        "without declared light or senses, sight stays unresolved and the preview asks for it"
+      ],
+      "code": [
+        "internal/combat/scene_light.go:Encounter.obscurementSeenBy"
+      ],
+      "tests": [
+        "internal/combat/scene_light_test.go:TestSceneLightFeedsSight"
+      ],
+      "integration": [
+        "internal/handlers/light_visibility_integration_test.go:TestIntegrationLightAndDarkvisionVisibility"
+      ]
+    },
+    "263": {
+      "title": "Cast level-one Cure Wounds on one willing adjacent ally",
+      "pr": 366,
+      "outputs": [
+        "Cure Wounds on a willing adjacent creature, checked for reach, sight and consent",
+        "one confirmation spends the slot and heals the creature"
+      ],
+      "code": [
+        "internal/game/ally_spell.go:appendHealingTargets"
+      ],
+      "tests": [
+        "internal/rules/srd521/spell_test.go:TestCureWoundsFixture"
+      ],
+      "integration": [
+        "internal/handlers/ally_spell_integration_test.go:TestIntegrationAllySpellAction"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "265": {
+      "title": "Confirm Detect Magic from one recorded Magic Initiate free use",
+      "pr": 2185,
+      "outputs": [
+        "Detect Magic from the feat's free use, with Concentration for up to 10 minutes and no slot",
+        "studying an aura discloses only visible, ruled magic"
+      ],
+      "code": [
+        "internal/rules/srd521/detect_magic.go:CastDetectMagic",
+        "internal/rules/srd521/detect_magic.go:StudyDetectMagic"
+      ],
+      "tests": [
+        "internal/rules/srd521/detect_magic_test.go:TestDetectMagicCastSpendsFeatUseAndReplacesConcentration",
+        "internal/rules/srd521/detect_magic_test.go:TestDetectMagicStudyDisclosesOnlyVisibleAdjudicatedAuras",
+        "internal/rules/srd521/detect_magic_test.go:TestDetectMagicFactsFailClosed"
+      ],
+      "integration": [
+        "internal/handlers/detect_magic_integration_test.go:TestIntegrationDetectMagicMagicInitiate"
+      ],
+      "clients": [
+        "tui/detect_magic_test.go",
+        "frontend/tests/DetectMagicReceipt.test.tsx"
+      ],
+      "documents": [
+        "docs/detect-magic.md"
+      ]
+    },
+    "267": {
+      "title": "Confirm chain mail and shield equipment changes through the sheet",
+      "pr": 350,
+      "outputs": [
+        "putting on or taking off armor and a Shield changes Armor Class once, through a preview and one confirmation",
+        "the armor's training and timing rules"
+      ],
+      "code": [
+        "internal/rules/srd521/equipment.go:ChangeEquipment",
+        "internal/game/equipment_preview.go:prepareEquipment"
+      ],
+      "tests": [
+        "internal/rules/srd521/equipment_test.go:TestEquipmentRules"
+      ],
+      "integration": [
+        "internal/handlers/equipment_action_integration_test.go:TestIntegrationEquipmentAction",
+        "internal/handlers/equipment_action_integration_test.go:TestIntegrationPurchasedOrdinaryShield"
+      ],
+      "clients": [
+        "frontend/tests/ActionPreview.test.tsx"
+      ]
+    },
+    "351": {
+      "title": "Track two Shield of Faith casters with independent recipient effects",
+      "pr": 402,
+      "outputs": [
+        "each Shield of Faith keeps its own caster, creature and clock; a new one replaces only the Concentration of its caster",
+        "two on one creature give +2 once, from the latest; when that one ends, the older one still counts for the rest of its time"
+      ],
+      "code": [
+        "internal/engine/caster_state.go:saveFaithLink",
+        "internal/game/faith_effects.go:ReadFaithEffect",
+        "internal/game/faith_effects.go:ApplyFaithAC",
+        "internal/rules/srd521/lifecycle.go:Lifecycle"
+      ],
+      "tests": [
+        "internal/rules/srd521/lifecycle_test.go:TestCasterLifecycleReplacementExpiryAndRest"
+      ],
+      "integration": [
+        "internal/handlers/faith_integration_test.go:TestIntegrationFaithRecipients"
+      ],
+      "clients": [
+        "tui/faith_test.go"
+      ]
+    },
+    "503": {
+      "title": "Validate Bard Cleric Druid and Wizard spell-list membership",
+      "pr": 2497,
+      "outputs": [
+        "the Bard, Cleric, Druid and Wizard lists are the printed ones, with exact identities; an alias is never a member",
+        "every class previews each spell on its printed list, and a borrowed spell for the holder that a feature allows"
+      ],
+      "code": [
+        "internal/rules/srd521/bard_casting.go:BardSpellList",
+        "internal/rules/srd521/cleric_casting.go:ClericSpellList",
+        "internal/rules/srd521/wizard_list.go:WizardSpellList"
+      ],
+      "tests": [
+        "internal/rules/srd521/bard_casting_test.go:TestBardSpellListIsThePrintedList",
+        "internal/rules/srd521/cleric_casting_test.go:TestClericSpellListIsThePrintedList",
+        "internal/rules/srd521/druid_casting_test.go:TestDruidSpellListIsThePrintedList",
+        "internal/rules/srd521/arcane_fixtures_test.go:TestWizardListIsTheSeventeenAndTwoHundredPrintedEntries"
+      ],
+      "integration": [
+        "internal/handlers/class_spells_integration_test.go:TestIntegrationEveryClassPreviewsItsPrintedSpells",
+        "internal/handlers/class_spells_integration_test.go:TestIntegrationBorrowedSpellsPreviewForTheirHolder"
+      ]
+    },
+    "184": {
+      "title": "Catalogue spell-created Animated Object, Otherworldly Steed, Giant Insect and Draconic Spirit",
+      "pr": 2412,
+      "outputs": [
+        "the pinned statistics of the Animated Object, Otherworldly Steed, Giant Insect and Draconic Spirit, with their scaling by spell level",
+        "a partial or changed batch is refused, and no block becomes playable by loading"
+      ],
+      "code": [
+        "internal/rules/srd521/spell_creatures.go:LoadSpellCreatures"
+      ],
+      "tests": [
+        "internal/rules/srd521/spell_creatures_test.go:TestSpellCreatureBoundaries",
+        "internal/rules/srd521/spell_creatures_test.go:TestSpellCreatureScaling",
+        "internal/rules/srd521/spell_creatures_test.go:TestSpellCreatureMalformedBatch"
+      ],
+      "integration": [],
+      "documents": [
+        "docs/summons.md"
+      ],
+      "offline": "The item holds source data only, and its acceptance criteria ask for offline tests."
+    },
+    "194": {
+      "title": "Validate versioned spell records and fail closed on unsupported effects",
+      "pr": 348,
+      "outputs": [
+        "spell records decode strictly from the pinned source; a record that needs an unknown mechanic stays unavailable",
+        "a malformed, repeated or source-less record is refused"
+      ],
+      "code": [
+        "internal/rules/srd521/spell_record.go:DecodeSpellRecords"
+      ],
+      "tests": [
+        "internal/rules/srd521/spell_record_test.go:TestSpellRecordsSourceAndAcidArrow",
+        "internal/rules/srd521/spell_record_test.go:TestSpellRecordsUnknownMechanicsDecodeUnavailable",
+        "internal/rules/srd521/spell_record_test.go:TestSpellRecordsNegativeFixtures"
+      ],
+      "integration": [],
+      "documents": [
+        "docs/spell-records.md"
+      ],
+      "offline": "The item holds source data only, and its acceptance criteria ask for offline tests."
+    },
+    "195": {
+      "title": "Validate versioned item families and explicit variant identities",
+      "pr": 347,
+      "outputs": [
+        "item families decode from a versioned, source-pinned schema with an identity for each variant",
+        "an unknown property, a missing variant and an invalid cost or charge are refused"
+      ],
+      "code": [
+        "internal/rules/srd521/items.go:DecodeItemCatalogue"
+      ],
+      "tests": [
+        "internal/rules/srd521/items_test.go:TestItemCatalogueSourceAndVariants",
+        "internal/rules/srd521/items_test.go:TestItemCatalogueRejectsInvalidFixtures",
+        "internal/rules/srd521/items_test.go:TestItemCatalogueRejectsUnsupportedJSON"
+      ],
+      "integration": [],
+      "documents": [
+        "docs/item-family-contract.md"
+      ],
+      "offline": "The item holds source data only, and its acceptance criteria ask for offline tests."
+    },
+    "259": {
+      "title": "Catalogue SRD adventuring-gear 04: Healer's Kit to Lock",
+      "pr": 2179,
+      "outputs": [
+        "the pinned records from Healer's Kit to Lock; changed, missing or unsupported data is refused"
+      ],
+      "code": [
+        "internal/rules/srd521/item_details_259.go:LoadItems259",
+        "internal/rules/srd521/item_details_259.go:DecodeItems259"
+      ],
+      "tests": [
+        "internal/rules/srd521/items_259_test.go:TestItems259SourceIdentities",
+        "internal/rules/srd521/items_259_test.go:TestItems259SourceValues",
+        "internal/rules/srd521/items_259_test.go:TestItems259RejectChangedValues"
+      ],
+      "integration": [],
+      "documents": [
+        "docs/item-source-batches.md"
+      ],
+      "offline": "The item holds source data only, and its acceptance criteria ask for offline tests."
+    },
+    "261": {
+      "title": "Catalogue SRD adventuring-gear 06: Potion of Healing to Signal Whistle",
+      "pr": 2179,
+      "outputs": [
+        "the pinned records from Potion of Healing to Signal Whistle; changed, missing or unsupported data is refused"
+      ],
+      "code": [
+        "internal/rules/srd521/item_details_261.go:LoadItems261",
+        "internal/rules/srd521/item_details_261.go:DecodeItems261"
+      ],
+      "tests": [
+        "internal/rules/srd521/items_261_test.go:TestItems261SourceIdentities",
+        "internal/rules/srd521/items_261_test.go:TestItems261SourceValues",
+        "internal/rules/srd521/items_261_test.go:TestItems261RejectChangedValues"
+      ],
+      "integration": [],
+      "documents": [
+        "docs/item-source-batches.md"
+      ],
+      "offline": "The item holds source data only, and its acceptance criteria ask for offline tests."
     }
   },
   "shared": [
@@ -8176,6 +8457,18 @@
       ]
     }
   ],
+  "decisions": {
+    "181": {
+      "title": "Bind one Find Familiar creature to its summoner and turn permissions",
+      "document": "docs/investigations/issue-277-spell-reconciliation.md",
+      "children": [1711, 1712, 1713, 1714, 1715, 1716]
+    },
+    "185": {
+      "title": "Split remaining spell-created creature control and scaling into fixture PRs",
+      "document": "docs/investigations/issue-277-spell-reconciliation.md",
+      "children": [918, 919, 920, 921, 1243, 1244, 1245, 1246, 1437, 1438, 1439, 1440, 1441, 1442, 1443]
+    }
+  },
   "spells": {
     "acid-arrow": [354, 1819],
     "acid-splash": [694],
@@ -8296,6 +8589,7 @@
     "fog-cloud": [682],
     "forcecage": [1598, 1599, 1600, 1601],
     "foresight": [1602],
+    "freedom-of-movement": [692],
     "freezing-sphere": [1337, 1338, 1339],
     "gaseous-form": [1340, 1341, 1342],
     "gate": [1343, 1344],
@@ -8449,6 +8743,7 @@
     "time-stop": [1425, 1426],
     "tiny-hut": [1988, 1989, 1990, 1991],
     "tongues": [1427],
+    "tree-stride": [693],
     "true-polymorph": [1638, 1639, 1640, 1641, 1642],
     "true-seeing": [1428],
     "true-strike": [1429, 1430],
@@ -9327,6 +9622,71 @@
       "inputs": [58, 338, 339, 384, 385, 386, 387, 388, 389, 390, 391, 392, 393, 394, 395, 396, 397, 398, 399, 400, 401, 427, 428, 429, 430, 487, 488, 489, 490, 491, 492, 493, 494, 495, 496, 729, 730, 731, 732, 733, 734, 736, 737, 738, 739, 740, 741, 742, 743, 744, 745, 746, 747, 748, 749, 750, 751, 752, 753, 754, 755, 756, 757, 758, 759, 760, 761, 762, 763, 764, 765, 766, 767, 768, 769, 770, 771, 772, 773, 774],
       "consumers": 80,
       "unblocks": "the Fighter class tracker, whose last open item it is"
+    },
+    {
+      "issue": 632,
+      "tracker": 2157,
+      "title": "Qualify exact Druid consumed spell and shared terminal contracts",
+      "inputs": [58, 61, 63, 64, 65, 66, 67, 68, 145, 181, 184, 185, 194, 195, 259, 261, 267, 351, 353, 384, 385, 386, 387, 388, 389, 390, 391, 392, 393, 394, 395, 396, 397, 398, 399, 400, 401, 427, 428, 429, 430, 487, 488, 503, 504, 614, 676, 677, 678, 679, 680, 681, 682, 683, 684, 685, 686, 687, 688, 689, 690, 691, 692, 693, 694, 695, 696, 697, 698, 699, 700, 722, 723, 724, 725, 726, 727],
+      "consumers": 77,
+      "unblocks": "the gate #630, with #631"
+    },
+    {
+      "issue": 973,
+      "tracker": 2155,
+      "title": "Qualify finite Ranger shared gate",
+      "inputs": [263, 265, 355, 614, 615, 616, 618, 621, 623, 624, 625, 626, 627, 682, 692, 693, 700, 906, 909, 923, 924, 927, 934, 941, 954, 955, 956, 958, 965, 966],
+      "requires": [974, 975, 976, 977],
+      "consumers": 34,
+      "unblocks": "the gate #970"
+    },
+    {
+      "issue": 970,
+      "tracker": 2155,
+      "title": "Qualify finite Ranger class gate",
+      "requires": [971, 972, 973],
+      "consumers": 3,
+      "unblocks": "the Ranger class tracker, whose last open item it is"
+    },
+    {
+      "issue": 2013,
+      "tracker": 2153,
+      "title": "Qualify Wizard printed-level-0-outputs-1",
+      "inputs": [678, 684, 689, 694, 955, 967, 1051, 1052, 1053, 1070, 1075, 1264, 1281, 1366, 1367, 1375, 1376, 1384, 1385, 1386, 1429, 1430],
+      "consumers": 22,
+      "unblocks": "the gate #2014"
+    },
+    {
+      "issue": 2014,
+      "tracker": 2153,
+      "title": "Qualify Wizard printed-level-0",
+      "requires": [2013],
+      "consumers": 1,
+      "unblocks": "the gate #2033"
+    },
+    {
+      "issue": 2015,
+      "tracker": 2153,
+      "title": "Qualify Wizard printed-level-1-outputs-1",
+      "inputs": [181, 677, 682, 690, 695, 906, 913, 1035, 1064, 1066, 1262, 1263, 1265, 1266, 1272, 1273, 1293, 1313, 1318, 1321, 1347, 1348, 1357, 1365, 1368, 1399, 1400, 1424, 1595, 1596, 1597, 1611, 1612, 1613, 1614, 1615, 1616, 1643, 1644, 1648, 1649, 1650, 1651, 1652, 1653, 1654, 1655, 1656, 1657, 1658, 1659, 1660, 1661, 1662, 1663, 1664, 1665, 1666, 1667, 1668, 1669, 1670, 1671, 1711, 1712, 1713, 1714, 1715, 1716, 1717],
+      "consumers": 70,
+      "unblocks": "the gate #2016"
+    },
+    {
+      "issue": 2016,
+      "tracker": 2153,
+      "title": "Qualify Wizard printed-level-1",
+      "requires": [2015],
+      "consumers": 1,
+      "unblocks": "the gate #2033"
+    },
+    {
+      "issue": 2033,
+      "tracker": 2153,
+      "title": "Qualify Wizard shared-output",
+      "requires": [2006, 2007, 2008, 2009, 2010, 2011, 2012, 2014, 2016, 2018, 2020, 2022, 2024, 2026, 2028, 2030, 2032],
+      "consumers": 17,
+      "unblocks": "the gate #2036"
     }
   ],
   "skipped": [
@@ -9335,16 +9695,7 @@
       "tracker": 2157,
       "title": "Qualify exact Druid and Circle of the Land features and all twenty levels",
       "missing": [
-        "blockers not done: #183, #279, #280, #632"
-      ]
-    },
-    {
-      "issue": 632,
-      "tracker": 2157,
-      "title": "Qualify exact Druid consumed spell and shared terminal contracts",
-      "missing": [
-        "blocker not done: #181",
-        "evidence rows for its feats and shared rules"
+        "blockers not done: #183, #279, #280"
       ]
     }
   ]

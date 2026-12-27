@@ -8,6 +8,7 @@ import (
 	"go/token"
 	"io/fs"
 	"os"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -24,6 +25,8 @@ type qualificationManifest struct {
 	Inputs        map[string]qualificationInput `json:"inputs"`
 	// Shared rows witness several issues with the same code and tests.
 	Shared []sharedQualification `json:"shared"`
+	// Decisions are the items that only split work into other items.
+	Decisions map[string]qualificationDecision `json:"decisions"`
 	// Spells lists the issues each spell's reconciled record witnesses.
 	Spells  map[string][]int    `json:"spells"`
 	Gates   []qualificationGate `json:"gates"`
@@ -39,6 +42,18 @@ type qualificationInput struct {
 	Integration []string `json:"integration"`
 	Clients     []string `json:"clients"`
 	Documents   []string `json:"documents"`
+	// Offline says why an item has no PostgreSQL test: it holds source data
+	// only, and its own acceptance criteria ask for offline tests.
+	Offline string `json:"offline"`
+}
+
+// qualificationDecision is an item that supplied no output of its own. It
+// counts once every item that it split off is witnessed.
+type qualificationDecision struct {
+	Title string `json:"title"`
+	// Document names the item and records what became of it.
+	Document string `json:"document"`
+	Children []int  `json:"children"`
 }
 
 type sharedQualification struct {
@@ -197,7 +212,9 @@ func goDeclarations(repo fs.FS, path string) (map[string]bool, error) {
 
 // checkQualificationManifest refuses a gate whose inputs lack a runtime
 // output contract: every input needs code, unit tests and PostgreSQL
-// integration tests that exist, and every skip names what is missing.
+// integration tests that exist, and every skip names what is missing. Source
+// data needs a reason and a document in place of the PostgreSQL tests, and a
+// decision needs all the items that it split off.
 func checkQualificationManifest(repo fs.FS, m qualificationManifest) error {
 	if m.SchemaVersion != 1 || m.SourceSHA256 != "8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87" || m.Attribution != "docs/srd-5.2.1-conformance.md" {
 		return fmt.Errorf("source pin or attribution changed")
@@ -235,8 +252,11 @@ func checkQualificationManifest(repo fs.FS, m qualificationManifest) error {
 		if in.Title == "" || in.PR < 1 {
 			return fmt.Errorf("input #%s needs a title and merged PR", key)
 		}
-		if len(in.Outputs) == 0 || len(in.Code) == 0 || len(in.Tests) == 0 || len(in.Integration) == 0 {
+		if len(in.Outputs) == 0 || len(in.Code) == 0 || len(in.Tests) == 0 || (len(in.Integration) == 0) != (in.Offline != "") {
 			return fmt.Errorf("input #%s has no runtime output contract", key)
+		}
+		if in.Offline != "" && len(in.Documents) == 0 {
+			return fmt.Errorf("input #%s holds source data without a document", key)
 		}
 		for _, ref := range in.Code {
 			if err := symbol(ref, false); err != nil {
@@ -287,6 +307,32 @@ func checkQualificationManifest(repo fs.FS, m qualificationManifest) error {
 	}
 	if err := checkQualifiedSpells(repo, m.Spells, add); err != nil {
 		return err
+	}
+	for _, d := range m.Decisions {
+		if d.Title == "" || len(d.Children) == 0 {
+			return fmt.Errorf("decision %q names no item that it split off", d.Title)
+		}
+		for _, n := range d.Children {
+			if !known[n] {
+				return fmt.Errorf("decision %q split off #%d, which has no witness", d.Title, n)
+			}
+		}
+	}
+	for key, d := range m.Decisions {
+		n, err := strconv.Atoi(key)
+		if err != nil {
+			return fmt.Errorf("decision %q is not an issue number", key)
+		}
+		if err := add(n); err != nil {
+			return err
+		}
+		text, err := fs.ReadFile(repo, d.Document)
+		if err != nil {
+			return fmt.Errorf("decision #%s: %w", key, err)
+		}
+		if !regexp.MustCompile(`#` + key + `\b`).Match(text) {
+			return fmt.Errorf("decision #%s is not in %s", key, d.Document)
+		}
 	}
 	seen := map[int]bool{}
 	for _, g := range m.Gates {
@@ -766,6 +812,39 @@ func TestQualificationGates(t *testing.T) {
 			in := m.Inputs["61"]
 			in.Integration = []string{"internal/rules/srd521/check_test.go:TestResolveCheck"}
 			m.Inputs["61"] = in
+		},
+		"offline item with an integration test": func(m *qualificationManifest) {
+			in := m.Inputs["64"]
+			in.Offline = "It holds source data only."
+			m.Inputs["64"] = in
+		},
+		"offline item without a document": func(m *qualificationManifest) {
+			in := m.Inputs["194"]
+			in.Documents = nil
+			m.Inputs["194"] = in
+		},
+		"offline item without a reason": func(m *qualificationManifest) {
+			in := m.Inputs["194"]
+			in.Offline = ""
+			m.Inputs["194"] = in
+		},
+		"decision without its items": func(m *qualificationManifest) {
+			d := m.Decisions["181"]
+			d.Children = nil
+			m.Decisions["181"] = d
+		},
+		"decision with an item left": func(m *qualificationManifest) {
+			d := m.Decisions["181"]
+			d.Children = append(slices.Clone(d.Children), 183)
+			m.Decisions["181"] = d
+		},
+		"decision that its document does not name": func(m *qualificationManifest) {
+			d := m.Decisions["181"]
+			d.Document = "docs/spell-records.md"
+			m.Decisions["181"] = d
+		},
+		"decision and input": func(m *qualificationManifest) {
+			m.Decisions["65"] = m.Decisions["181"]
 		},
 		"missing client": func(m *qualificationManifest) {
 			in := m.Inputs["66"]
