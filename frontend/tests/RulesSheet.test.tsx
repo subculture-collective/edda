@@ -38,7 +38,7 @@ it('describes supported Action Surge separately from bounded Tactical Mind', () 
  );
  render(<RulesSheet sheet={sheet} />);
  expect(screen.getByText('Action Surge (supported)')).toBeVisible();
- expect(screen.getByText('Tactical Mind (saved failed-check window only)')).toBeVisible();
+ expect(screen.getByText('Tactical Mind (offered when an ability check fails)')).toBeVisible();
 });
 
 it('names what a granted spell does only when there is one thing', () => {

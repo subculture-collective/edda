@@ -138,7 +138,8 @@ func (c *AskedCheck) readRoll(ctx context.Context, database statedb.DBTX, campai
 			break
 		}
 		c.Rolled, c.Total = true, final.Total
-		c.Success = final.AutomaticFailure == "" && final.Total >= c.DC
+		// A Ring of Evasion turns a failure into a success whatever the total.
+		c.Success = final.AutomaticFailure == "" && (final.Total >= c.DC || final.Answered != nil && final.Answered.Success)
 		c.Note = final.AutomaticFailure
 	}
 	return rows.Err()

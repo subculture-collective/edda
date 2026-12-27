@@ -1,4 +1,15 @@
-# Tactical Mind: one persisted failed-check window (#339)
+# Tactical Mind (#339, #738)
+
+A Fighter of level 2 or more is offered Tactical Mind after any failed ability check
+whose outcome the player is told: a check the story asks for, a Hide or an Escape, a
+lock, a scroll, a fall into water. That choice is in the [failed roll
+window](failed-roll-window.md) and, for checks outside the Fighter's own turn, the
+[failed save window](failed-save-window.md#other-rolls-that-wait).
+
+The rest of this page describes the older window of one fixture, Easy Strength
+(Athletics), which a level 2 Human Soldier Fighter without a class record uses.
+
+## The Easy Athletics window (#339)
 
 The supported level-two Human Soldier Fighter can explicitly use or decline
 Tactical Mind for one server-adjudicated ordinary ability check. Attacks, saves,

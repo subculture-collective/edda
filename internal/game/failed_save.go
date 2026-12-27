@@ -233,7 +233,7 @@ func prepareHeldSave(h *srd521.HeldSave, intent ActionIntent, p *ActionPreview) 
 		p.SourceIDs = []string{"srd-5.2.1:content/d20-tests"}
 	}
 	p.Costs, p.CostStatus = []ActionCost{}, "once"
-	if intent.EntryID == srd521.RollPeerless {
+	if intent.EntryID == srd521.RollPeerless || intent.EntryID == srd521.RollTactical {
 		p.CostStatus = "conditional-on-success"
 	}
 	if cost := srd521.FailedSaveCost(intent.EntryID); cost != "" {
@@ -250,10 +250,13 @@ func prepareHeldSave(h *srd521.HeldSave, intent ActionIntent, p *ActionPreview) 
 		srd521.FailedSaveRing:        "You take a Reaction and spend 1 charge of your " + h.Ring + ": the save succeeds instead.",
 		srd521.FailedSaveAccept:      "You accept the failure. Nothing is spent.",
 		srd521.RollPeerless:          "Peerless Skill rolls your Bardic Inspiration die and adds it. A use is spent only if the attack then hits.",
+		srd521.RollTactical:          "Tactical Mind adds 1d10. Second Wind is spent only if the check then succeeds.",
 		srd521.RollProwess:           "Peerless Aim: the attack hits instead. You can't use it again until the start of your next turn.",
 		srd521.FateIgnore:            "You leave it as it is, and every later roll of other creatures that belongs to the same action. Nothing is spent.",
 	}[intent.EntryID]
 	switch {
+	case h.Roll == srd521.RollCheck && intent.EntryID == srd521.RollPeerless:
+		does = "Peerless Skill rolls your Bardic Inspiration die and adds it. A use is spent only if the check then succeeds."
 	case h.Roll == srd521.RollAttack && intent.EntryID == srd521.RollLuck:
 		does = "Stroke of Luck turns its d20 into a 20: the attack is a Critical Hit."
 	case h.Roll == srd521.HeldNearby && intent.EntryID == srd521.RollAccept:

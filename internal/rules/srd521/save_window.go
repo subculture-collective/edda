@@ -27,7 +27,8 @@ type HeldFace struct {
 // HeldSave is a failed save that holds the action it belongs to.
 type HeldSave struct {
 	// Roll says what waits when it isn't a save of the character's own: its
-	// missed attack (RollAttack) or another creature's roll (HeldNearby), which
+	// failed check (RollCheck), its missed attack (RollAttack) or another
+	// creature's roll (HeldNearby), which
 	// Text describes. Lowers says that creature succeeded.
 	Roll    string `json:"roll,omitempty"`
 	Text    string `json:"text,omitempty"`
@@ -118,9 +119,10 @@ type FailedSaveFacts struct {
 type SaveWindow interface {
 	// AnswerSave returns the choice to apply; nil leaves the failure as it is.
 	AnswerSave(FailedSaveFacts) (*SaveChoice, error)
-	// AnswerMiss does the same for a missed attack roll of the character, and
+	// AnswerTest does the same for a failed ability check or missed attack roll
+	// of the character, and
 	// AnswerNearby for another creature's roll (held_rolls.go).
-	AnswerMiss(MissedAttack) (*AttackAnswer, error)
+	AnswerTest(FailedTest) (*TestAnswer, error)
 	AnswerNearby(NearbyTest) (*SaveChoice, error)
 }
 
@@ -275,6 +277,8 @@ func FailedSaveCost(choice string) string {
 		return "heroic-inspiration"
 	case RollPeerless:
 		return FeatureBardicInspiration
+	case RollTactical:
+		return FeatureSecondWind
 	case RollProwess:
 		return RollProwess
 	}

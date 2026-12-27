@@ -15,8 +15,8 @@ type answering struct {
 	asked   []FailedSaveFacts
 	records []AnsweredSave
 
-	miss   *AttackAnswer
-	missed []MissedAttack
+	miss   *TestAnswer
+	missed []FailedTest
 	spent  []*RollChoiceReceipt
 	nearby string
 	tests  []NearbyTest
@@ -24,7 +24,7 @@ type answering struct {
 
 var _ SaveWindow = (*answering)(nil)
 
-func (a *answering) AnswerMiss(m MissedAttack) (*AttackAnswer, error) {
+func (a *answering) AnswerTest(m FailedTest) (*TestAnswer, error) {
 	a.missed = append(a.missed, m)
 	if a.miss == nil {
 		return nil, nil

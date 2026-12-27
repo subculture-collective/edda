@@ -71,7 +71,9 @@ func (e *Engine) PreviewConsult(ctx context.Context, campaign, id uuid.UUID) (*g
 }
 
 func consultBook(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, b *game.BookConsultation, sheet *srd521.CharacterSheet, dice srd521.Dice, r *srd521.ItemReceipt) (*srd521.ItemReceipt, error) {
-	result, err := srd521.ResolveCheck(sheet, b.Roll, srd521.Difficulty{Value: b.DC, PlayerKnown: true, OutcomeKnown: true}, dice)
+	roll := b.Roll
+	roll.Tester = actor.String()
+	result, err := srd521.ResolveCheck(sheet, roll, srd521.Difficulty{Value: b.DC, PlayerKnown: true, OutcomeKnown: true}, dice)
 	if err != nil {
 		return nil, err
 	}

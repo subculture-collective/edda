@@ -20,6 +20,8 @@ import (
 //     fails the use is not expended.
 //   - tactical-mind: a Fighter adds 1d10 to a failed ability check. Second
 //     Wind is spent only if the check then succeeds.
+//   - dark-ones-own-luck: a Fiend Patron Warlock adds 1d10 to a failed ability
+//     check. It spends one use.
 //   - boon-of-fate: Improve Fate adds 2d4. It spends the one use.
 //   - boon-of-combat-prowess: Peerless Aim turns a missed attack into a hit, a
 //     natural 1 too. It comes back at the start of the character's next turn.
@@ -43,6 +45,7 @@ const (
 	RollInspiration = "bardic-inspiration"
 	RollPeerless    = FeaturePeerlessSkill
 	RollTactical    = FeatureTacticalMind
+	RollOwnLuck     = FailedSaveOwnLuck
 	RollFate        = FeatBoonOfFate
 	RollProwess     = FeatBoonOfCombatProwess
 	RollLuck        = FeatureStrokeOfLuck
@@ -78,6 +81,19 @@ type FailedRoll struct {
 	Total  int
 	// LuckUsed says a Halfling's Luck already rerolled a die of this roll.
 	LuckUsed bool
+	// Least is what a lower d20 counts as (Reliable Talent) and Score what a
+	// lower total counts as (Indomitable Might); 0 is neither. Short is how far
+	// the rolled total was below Score.
+	Least, Score, Short int
+}
+
+// with is the total with another d20 and an added number.
+func (r FailedRoll) with(die, added int) int {
+	total := r.Total - r.Short - max(r.Die, r.Least) + max(die, r.Least) + added
+	if r.Score > 0 {
+		return max(total, r.Score)
+	}
+	return total
 }
 
 // RollOptions are the choices a character has on its own failed roll, in a
@@ -96,8 +112,11 @@ func RollOptions(sheet *CharacterSheet, roll FailedRoll, f RollFacts) []string {
 	if current, _ := BardicInspirationUsesLeft(sheet); adds && HasFeature(sheet, FeaturePeerlessSkill) && sheet.HP.Value >= 1 && current >= 1 {
 		options = append(options, RollPeerless)
 	}
-	if current, _ := SecondWindUsesLeft(sheet); roll.Kind == RollCheck && HasFeature(sheet, FeatureTacticalMind) && current >= 1 {
+	if current, _ := SecondWindUsesLeft(sheet); roll.Kind == RollCheck && hasTacticalMind(sheet) && current >= 1 {
 		options = append(options, RollTactical)
+	}
+	if left, _ := DarkOnesOwnLuckUses(sheet); roll.Kind == RollCheck && HasFeature(sheet, FeatureDarkOnesOwnLuck) && left > 0 {
+		options = append(options, RollOwnLuck)
 	}
 	if adds && FateReason(sheet) == "" {
 		options = append(options, RollFate)
@@ -132,6 +151,8 @@ type RollChoiceReceipt struct {
 	// OriginalDie is the kept d20; NewDie the d20 that replaced it.
 	OriginalDie int `json:"original_d20"`
 	NewDie      int `json:"new_d20,omitempty"`
+	// CountsAs is what Reliable Talent makes of a lower NewDie.
+	CountsAs int `json:"new_d20_counts_as,omitempty"`
 	// Luck records the 1 a Halfling's Luck rerolled when Heroic Inspiration's
 	// new d20 showed it; NewDie is the final face.
 	Luck    *LuckReroll `json:"luck,omitempty"`
@@ -163,15 +184,23 @@ func ResolveRollChoice(sheet *CharacterSheet, roll FailedRoll, target int, choic
 			return fmt.Errorf("dice required")
 		}
 		r.Die = sides
+		added := 0
 		for range count {
 			face := dice.Intn(sides)
 			if face < 0 || face >= sides {
 				return fmt.Errorf("invalid die")
 			}
 			r.Rolls = append(r.Rolls, face+1)
-			r.After += face + 1
+			added += face + 1
 		}
+		r.After = roll.with(roll.Die, added)
 		return nil
+	}
+	turn := func(die int) {
+		r.NewDie, r.Spent, r.After = die, true, roll.with(die, 0)
+		if die < roll.Least {
+			r.CountsAs = roll.Least
+		}
 	}
 	switch choice {
 	case RollAccept:
@@ -192,6 +221,12 @@ func ResolveRollChoice(sheet *CharacterSheet, roll FailedRoll, target int, choic
 			return nil, err
 		}
 		r.SourceIDs = append(r.SourceIDs, tacticalMindSource, secondWindSource)
+	case RollOwnLuck:
+		if err := add(10, 1); err != nil {
+			return nil, err
+		}
+		r.Spent = true
+		r.SourceIDs = append(r.SourceIDs, darkOnesOwnLuckSource)
 	case RollFate:
 		if err := add(4, 2); err != nil {
 			return nil, err
@@ -202,16 +237,15 @@ func ResolveRollChoice(sheet *CharacterSheet, roll FailedRoll, target int, choic
 		r.Spent = true
 		r.SourceIDs = append(r.SourceIDs, prowessSource)
 	case RollLuck:
-		r.NewDie, r.Spent = 20, true
-		r.After = roll.Total - roll.Die + 20
+		turn(20)
 		r.SourceIDs = append(r.SourceIDs, strokeOfLuckSource)
 	case RollHeroic:
 		faces, luck, err := rollD20s(1, roller{lucky: HasLuck(sheet) && !roll.LuckUsed}, dice)
 		if err != nil {
 			return nil, err
 		}
-		r.NewDie, r.Luck, r.Spent = faces[0], luck, true
-		r.After = roll.Total - roll.Die + r.NewDie
+		turn(faces[0])
+		r.Luck = luck
 		r.SourceIDs = append(r.SourceIDs, heroicInspirationSource)
 	}
 	die := roll.Die
@@ -246,6 +280,13 @@ func ApplyRollChoiceToCheck(check CheckReceipt, r *RollChoiceReceipt) CheckRecei
 				next.Dice[i].Value = r.NewDie
 			}
 		}
+		next.ReliableTalent = nil
+		if r.CountsAs != 0 {
+			next.ReliableTalent = &ReplacedDie{Rolled: r.NewDie, Used: r.CountsAs}
+		}
+	}
+	if m := next.IndomitableMight; m != nil && r.After > m.Score {
+		next.IndomitableMight = nil
 	}
 	if r.Luck != nil {
 		next.Luck = r.Luck
@@ -257,19 +298,33 @@ func ApplyRollChoiceToCheck(check CheckReceipt, r *RollChoiceReceipt) CheckRecei
 	return next
 }
 
-// FailedCheckRoll describes a failed check for the window: one known kept
-// d20, and no feature that already replaced the roll.
-func FailedCheckRoll(check CheckReceipt) (FailedRoll, bool) {
+// FailedCheckRoll describes a failed check of the character for the window. It
+// needs one known kept d20.
+func FailedCheckRoll(sheet *CharacterSheet, check CheckReceipt) (FailedRoll, bool) {
 	kept, die := 0, 0
 	for _, d := range check.Dice {
 		if d.Sides == 20 && d.Kept {
 			kept, die = kept+1, d.Value
 		}
 	}
-	if check.Kind != AbilityCheck || check.Outcome != "failure" || check.AutomaticFailure != "" || kept != 1 || check.ReliableTalent != nil || check.IndomitableMight != nil {
+	if check.Kind != AbilityCheck || check.Outcome != "failure" || check.AutomaticFailure != "" || kept != 1 {
 		return FailedRoll{}, false
 	}
-	return FailedRoll{Kind: RollCheck, Die: die, Single: len(check.Dice) == 1, Total: check.Total, LuckUsed: check.Luck != nil}, true
+	roll := FailedRoll{Kind: RollCheck, Die: die, Single: len(check.Dice) == 1, Total: check.Total, LuckUsed: check.Luck != nil}
+	if sheet == nil {
+		return roll, true
+	}
+	rolled := Check{Kind: check.Kind, Ability: check.Ability, Skill: check.Skill, trainedTool: hasTerm(check.Modifier, prefix+"character/tool-proficiency")}
+	if reliableTalentApplies(sheet, rolled, check.Modifier) {
+		roll.Least = reliableTalentLeast
+	}
+	if check.Ability == "strength" && HasFeature(sheet, FeatureIndomitableMight) {
+		roll.Score = sheet.Abilities["strength"].Score
+	}
+	if m := check.IndomitableMight; m != nil {
+		roll.Short = m.Score - m.RolledTotal
+	}
+	return roll, true
 }
 
 // MissedAttackRoll describes a missed attack roll for the window.
@@ -343,6 +398,8 @@ func RollChoiceLabel(choice string) string {
 		return "Peerless Skill"
 	case RollTactical:
 		return "Tactical Mind"
+	case RollOwnLuck:
+		return "Dark One’s Own Luck"
 	case RollFate:
 		return "Improve Fate"
 	case RollProwess:
@@ -371,7 +428,11 @@ func (r *RollChoiceReceipt) Note() string {
 	case RollProwess:
 		return fmt.Sprintf("Peerless Aim turns the %s (total %d) into a hit. It can't be used again until the start of your next turn.", failed, r.Before)
 	case RollLuck, RollHeroic:
-		return fmt.Sprintf("%s on the %s: the d20 %d becomes %d, total %d to %d; it %s.", RollChoiceLabel(r.Choice), failed, r.OriginalDie, r.NewDie, r.Before, r.After, outcome)
+		counts := ""
+		if r.CountsAs != 0 {
+			counts = fmt.Sprintf(" (counts as %d)", r.CountsAs)
+		}
+		return fmt.Sprintf("%s on the %s: the d20 %d becomes %d%s, total %d to %d; it %s.", RollChoiceLabel(r.Choice), failed, r.OriginalDie, r.NewDie, counts, r.Before, r.After, outcome)
 	}
 	note := fmt.Sprintf("%s on the %s: %s added, total %d to %d; it %s.", RollChoiceLabel(r.Choice), failed, rollFaces(r.Rolls, r.Die), r.Before, r.After, outcome)
 	if (r.Choice == RollPeerless || r.Choice == RollTactical) && !r.Spent {

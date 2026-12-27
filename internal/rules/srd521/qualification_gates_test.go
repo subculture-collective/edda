@@ -450,11 +450,13 @@ func publishedGates(repo fs.FS) (map[int]publishedGate, error) {
 		{"docs/investigations/issue-329-rogue-scope.json", ""},
 		{"docs/investigations/issue-326-monk-scope.json", ""},
 		{"docs/investigations/issue-323-cleric-scope.json", ""},
+		{"docs/investigations/issue-325-fighter-scope.json", ""},
 	} {
 		var scope struct {
 			Gates, Tasks []published
 			Published    []published `json:"published_issues"`
 			Subordinate  []published `json:"subordinate_gates"`
+			Gate         published   `json:"qualification_gate"`
 		}
 		if err := readRepoJSON(repo, file.path, &scope); err != nil {
 			return nil, err
@@ -464,6 +466,9 @@ func publishedGates(repo fs.FS) (map[int]publishedGate, error) {
 			own[g.Key] = g.Issue
 		}
 		all := slices.Concat(scope.Gates, scope.Published, scope.Subordinate)
+		if scope.Gate.Issue != 0 {
+			all = append(all, scope.Gate)
+		}
 		// The Warlock scope lists the gates of single features among its tasks.
 		for _, task := range scope.Tasks {
 			if file.scope != "" && strings.HasPrefix(task.Title, "Qualify ") {
@@ -492,8 +497,9 @@ func publishedGates(repo fs.FS) (map[int]publishedGate, error) {
 					blockers = append(blockers, n)
 				}
 			}
-			// The decisions #320 to #332 supply no output.
-			blockers = slices.DeleteFunc(blockers, func(n int) bool { return n >= 320 && n <= 332 })
+			// The decisions #320 to #332 and the issues #333 to #336, which split
+			// work into others, supply no output.
+			blockers = slices.DeleteFunc(blockers, func(n int) bool { return n >= 320 && n <= 336 })
 			slices.Sort(blockers)
 			gates[issue] = publishedGate{g.Title, slices.Compact(blockers)}
 		}

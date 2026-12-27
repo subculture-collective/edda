@@ -17,9 +17,11 @@ const (
 	FeatureSteadyAim      = "steady-aim"
 	FeatureUncannyDodge   = "uncanny-dodge"
 	FeatureReliableTalent = "reliable-talent"
-	FeatureSlipperyMind   = "slippery-mind"
-	FeatureElusive        = "elusive"
-	FeatureStrokeOfLuck   = "stroke-of-luck"
+	// reliableTalentLeast is what a lower d20 counts as with it.
+	reliableTalentLeast = 10
+	FeatureSlipperyMind = "slippery-mind"
+	FeatureElusive      = "elusive"
+	FeatureStrokeOfLuck = "stroke-of-luck"
 
 	// The Rogue levels of the features after the first.
 	CunningActionLevel  = 2

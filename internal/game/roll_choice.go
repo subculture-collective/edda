@@ -29,7 +29,7 @@ func RollFacts(stats []byte, now int, fight *combat.Encounter) (srd521.RollFacts
 // character had when the roll failed and still has now. Accepting is always
 // open.
 func RollChoiceOptions(sheet *srd521.CharacterSheet, w *combat.RollWindow, f srd521.RollFacts) []string {
-	now := srd521.RollOptions(sheet, w.Roll(), f)
+	now := srd521.RollOptions(sheet, w.Roll(sheet), f)
 	var out []string
 	for _, o := range w.Options {
 		if o == srd521.RollAccept || slices.Contains(now, o) {
@@ -72,7 +72,7 @@ func prepareRollChoice(pc domain.PlayerCharacter, intent ActionIntent, encounter
 		unavailable(err.Error())
 		return
 	}
-	roll := window.Roll()
+	roll := window.Roll(sheet)
 	failed := fmt.Sprintf("Your %s failed: total %d.", map[string]string{combat.RollWeaponAttack: "attack roll", combat.RollHide: "Hide check", combat.RollEscape: "escape check", combat.RollLanding: "landing check", combat.RollSleight: "Sleight of Hand check"}[window.Action], roll.Total)
 	if window.Action == combat.RollWeaponAttack {
 		failed = fmt.Sprintf("Your %s attack missed: total %d.", window.Attack.Weapon, roll.Total)
@@ -103,6 +103,11 @@ func prepareRollChoice(pc domain.PlayerCharacter, intent ActionIntent, encounter
 		p.CostStatus = "conditional-on-success"
 		p.Options = []string{failed + fmt.Sprintf(" Tactical Mind adds 1d10 without rerolling; %s. Second Wind is spent only if it then succeeds (%d left).", succeed, current)}
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/fighter/tactical-mind")
+	case srd521.RollOwnLuck:
+		current, _ := srd521.DarkOnesOwnLuckUses(sheet)
+		p.Costs = []ActionCost{{ResourceID: srd521.FeatureDarkOnesOwnLuck, Amount: 1}}
+		p.Options = []string{failed + fmt.Sprintf(" Dark One's Own Luck adds 1d10; %s. It spends one use (%d left).", succeed, current)}
+		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/warlock/fiend-patron/dark-ones-own-luck")
 	case srd521.RollFate:
 		p.Costs = []ActionCost{{ResourceID: srd521.FateResource, Amount: 1}}
 		p.Options = []string{failed + fmt.Sprintf(" Improve Fate rolls 2d4 and adds the total; %s. It spends your one use until you roll Initiative or finish a Short or Long Rest.", succeed)}

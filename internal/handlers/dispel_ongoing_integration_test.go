@@ -50,8 +50,13 @@ func TestIntegrationDispelMagicEndsEverySpellOnACreature(t *testing.T) {
 			t.Fatalf("setup: %d, %+v", maximum(), s.concentrationOf())
 		}
 		s.mustTell("speaks under Glibness (1 hour): magic that tells whether they speak the truth")
-		// Glibness takes a check at DC 18, and fails it.
-		got := s.dispels(3, s.name(), 1)
+		// Glibness takes a check at DC 18, and fails it. Peerless Skill could
+		// still change that, so nothing ends until the Bard has decided.
+		if held := s.dispels(3, s.name(), 1); held != "" || maximum() == plain {
+			t.Fatalf("the failed check didn't wait: %q", held)
+		}
+		w := s.featureTable.waits("Your Charisma check failed", "Add your Bardic Inspiration die with Peerless Skill", "Accept the failure")
+		got := outcomes(receiptAs[srd521.CohortCastReceipt](t, s.answers(w, []int{2})))
 		has(t, got, "Glibness: Charisma check total", "Aid: ends on "+s.name(), "Alter Self: ends on "+s.name())
 		if maximum() != plain || s.concentrationOf() != nil || !s.stat(srd521.GlibnessStateKey) || strings.Contains(got, "Glibness: ends") {
 			t.Fatalf("%s, maximum %d, %+v", got, maximum(), s.concentrationOf())

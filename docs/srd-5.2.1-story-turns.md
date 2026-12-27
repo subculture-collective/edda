@@ -37,9 +37,10 @@ DC and a reason.
 
 1. The web app shows a card with the check and the reason. The TUI prints them.
 2. Select **Roll for it** (TUI: `/roll`) to prepare the roll, then confirm it
-   (TUI: `/confirm-roll`). It is an ordinary sheet roll, so features such as
-   Heroic Inspiration still apply. You can also make the same roll from the
-   sheet yourself. The first matching roll counts.
+   (TUI: `/confirm-roll`). It is an ordinary sheet roll. You can also make the same
+   roll from the sheet yourself. The first matching roll counts. If it fails and one
+   of your features can still change that, such as Tactical Mind, Indomitable or a
+   Bardic Inspiration die, you [choose first](failed-save-window.md) (TUI: `/answer`).
 3. The card shows success or failure with your total. Select **Continue**, or
    write your next move, and the storyteller takes the outcome up.
 

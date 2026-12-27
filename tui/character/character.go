@@ -282,8 +282,8 @@ var classSupport = map[string]string{
 	srd521.FeatureQuiveringPalm:          byUnarmed + "palm; use /feature to end or detonate it",
 	srd521.FeatureFleetStep:              "use /feature for Step of the Wind right after another Bonus Action",
 	srd521.FeatureDisciplinedSurvivor:    failedRoll + "a failed save",
-	srd521.FeatureStrokeOfLuck:           failedRoll + "a missed attack, a failed save, or a failed Hide or escape check",
-	srd521.FeaturePeerlessSkill:          failedRoll + "a failed Hide or escape check",
+	srd521.FeatureStrokeOfLuck:           failedRoll + "a missed attack, a failed save, or a failed ability check",
+	srd521.FeaturePeerlessSkill:          failedRoll + "a failed ability check",
 }
 
 // rulesLines shows the server-derived values; it computes none of them.
@@ -542,7 +542,7 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 			case capability.Playable && capability.ID == srd521.TraitRelentlessEndurance:
 				support = "applies by itself wherever you take damage"
 			case capability.ID == "tactical-mind":
-				support = failedRoll + "a failed Hide or escape check"
+				support = failedRoll + "a failed ability check"
 			case capability.Playable:
 				support = "supported"
 			}

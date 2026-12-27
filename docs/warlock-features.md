@@ -388,8 +388,9 @@ still counts; an ally's or a summoned creature's blow does not. The turn receipt
 
 From Warlock level 6 the Fiend Patron has uses equal to its Charisma modifier,
 at least one; a Long Rest restores them all and a Short Rest none. Edda plays it
-in the [failed save window](failed-save-window.md): after the Warlock fails a
-saving throw, `dark-ones-own-luck` rolls 1d10 and adds it, which may turn the failure into a success, and spends one use. The
+in the [failed save window](failed-save-window.md) and the [failed roll
+window](failed-roll-window.md): after the Warlock fails a saving throw or an ability
+check, `dark-ones-own-luck` rolls 1d10 and adds it, which may turn the failure into a success, and spends one use. The
 window closes on that one choice, so a roll gets the die at most once. With no
 use left the option isn't offered. The receipt records the roll under
 `dark_ones_own_luck`. In the TUI, `/answer` offers it.
@@ -483,8 +484,7 @@ Rituals are the saved `pact-of-the-tome:` entry.
   Opportunity Attack, and as a choice made after the hit is known: the
   option is part of the attack entry, and a miss expends nothing.
 - Dark One's Blessing when someone else reduces an enemy within 10 feet of the
-  Warlock; Dark One's Own Luck on an ability check or a save that isn't a
-  declared one; Contact Patron; Fiend Spells; the other invocations and Fiend
+  Warlock; Contact Patron; Fiend Spells; the other invocations and Fiend
   Patron features.
 - Hurl Through Hell outside an encounter, and the return to the nearest
   unoccupied space: an encounter declares only each creature's distance from

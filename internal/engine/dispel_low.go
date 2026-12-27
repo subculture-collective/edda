@@ -13,9 +13,11 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-func confirmDispelLow(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, target game.CohortTarget, links []game.DispelLink, ongoing []game.OngoingSpell, encounter *combat.Encounter, sheet *srd521.CharacterSheet, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
+// confirmDispelLow ends what the cast can end on one target. by is the ID of the
+// character whose failed check a feature may answer, or "".
+func confirmDispelLow(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, target game.CohortTarget, links []game.DispelLink, ongoing []game.OngoingSpell, encounter *combat.Encounter, by string, sheet *srd521.CharacterSheet, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
 	if target.ScriptDispel != nil {
-		return confirmScriptDispel(ctx, tx, campaign, target, sheet, r, dice)
+		return confirmScriptDispel(ctx, tx, campaign, target, by, sheet, r, dice)
 	}
 	if !game.DispelLinksSupported(links) || target.Kind == "object" {
 		return ErrActionRefresh
@@ -23,7 +25,7 @@ func confirmDispelLow(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, target
 	for _, link := range links {
 		c := link.Effect
 		if link.Level > r.SlotLevel {
-			result, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Ability: sheet.Spellcasting.Ability},
+			result, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Tester: by, Ability: sheet.Spellcasting.Ability},
 				srd521.Difficulty{Value: 10 + link.Level, OutcomeKnown: true}, dice)
 			if err != nil {
 				return err
@@ -71,7 +73,7 @@ func confirmDispelLow(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, target
 		r.Dispelled = append(r.Dispelled, srd521.DispelledLink{CastID: c.ID, Spell: c.Spell, RecipientID: target.ID.String()})
 	}
 	for _, o := range ongoing {
-		if err := confirmDispelOngoing(ctx, tx, campaign, target, o, encounter, sheet, r, dice); err != nil {
+		if err := confirmDispelOngoing(ctx, tx, campaign, target, o, encounter, by, sheet, r, dice); err != nil {
 			return err
 		}
 	}
@@ -98,7 +100,7 @@ func counted(n int, word string) string {
 
 // confirmDispelOngoing ends a lasting spell, or the hold a spell has on the
 // target, unless it was cast at a higher level and the check fails.
-func confirmDispelOngoing(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, target game.CohortTarget, o game.OngoingSpell, encounter *combat.Encounter, sheet *srd521.CharacterSheet, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
+func confirmDispelOngoing(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, target game.CohortTarget, o game.OngoingSpell, encounter *combat.Encounter, by string, sheet *srd521.CharacterSheet, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
 	if o.Refuses != "" || o.Level < 0 || o.Level > 9 || o.Fight && !activeEncounter(encounter) {
 		return ErrActionRefresh
 	}
@@ -110,7 +112,7 @@ func confirmDispelOngoing(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, ta
 		r.Results = append(r.Results, srd521.CohortResult{TargetID: target.ID.String(), Target: label, Outcome: outcome})
 	}
 	if o.Level > r.SlotLevel {
-		rolled, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Ability: sheet.Spellcasting.Ability}, srd521.Difficulty{Value: 10 + o.Level, OutcomeKnown: true}, dice)
+		rolled, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Tester: by, Ability: sheet.Spellcasting.Ability}, srd521.Difficulty{Value: 10 + o.Level, OutcomeKnown: true}, dice)
 		if err != nil {
 			return err
 		}
@@ -277,13 +279,13 @@ func endRaisedHP(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, o game.Ongo
 // confirmScriptDispel removes both scripts, keeping the physical item and
 // unrelated source properties. A higher-level effect uses the same ability
 // check owner as the creature-link Dispel path.
-func confirmScriptDispel(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, target game.CohortTarget, sheet *srd521.CharacterSheet, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
+func confirmScriptDispel(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, target game.CohortTarget, by string, sheet *srd521.CharacterSheet, r *srd521.CohortCastReceipt, dice srd521.Dice) error {
 	p := target.ScriptDispel
 	if target.Kind != "script-effect" || p.Target.ID != target.ID || p.Target.Mark == nil || !p.Target.Mark.Live(r.TimeBefore) || p.CastLevel < 1 || p.CastLevel > 9 {
 		return ErrActionRefresh
 	}
 	if p.CastLevel > r.SlotLevel {
-		result, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Ability: sheet.Spellcasting.Ability}, srd521.Difficulty{Value: 10 + p.CastLevel, OutcomeKnown: true}, dice)
+		result, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Tester: by, Ability: sheet.Spellcasting.Ability}, srd521.Difficulty{Value: 10 + p.CastLevel, OutcomeKnown: true}, dice)
 		if err != nil {
 			return err
 		}

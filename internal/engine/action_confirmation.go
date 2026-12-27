@@ -2571,11 +2571,13 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		champion := srd521.HasRemarkableAthlete(sheet)
 		var checkConditions *srd521.Conditions
+		// The level 2 fixture keeps its own Tactical Mind window (#339).
+		tester := ""
 		if champion {
 			known := game.ReadConditions(pc.Stats)
-			checkConditions = &known
+			checkConditions, tester = &known, pc.ID.String()
 		}
-		resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Ability: "strength", Skill: "athletics", Guidance: guidance, Enhanced: enhanced, Conditions: checkConditions}, srd521.Difficulty{Value: game.EasyAthleticsDC, PlayerKnown: true, OutcomeKnown: true}, dice)
+		resolution, err := srd521.ResolveCheck(sheet, srd521.Check{Kind: srd521.AbilityCheck, Tester: tester, Ability: "strength", Skill: "athletics", Guidance: guidance, Enhanced: enhanced, Conditions: checkConditions}, srd521.Difficulty{Value: game.EasyAthleticsDC, PlayerKnown: true, OutcomeKnown: true}, dice)
 		if err != nil {
 			return nil, err
 		}
@@ -2736,7 +2738,20 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			roll.Disadvantage = srd521.DecodeMelded(pc.Stats, prepared.Clock) != nil
 			roll.Precipitation = prepared.SceneWeather.CheckMode()
 		}
-		resolution, err := srd521.ResolveCheck(sheet, roll, srd521.Difficulty{}, dice)
+		asked, err := game.ReadAskedCheck(ctx, tx, campaignID)
+		if err != nil {
+			return nil, err
+		}
+		// The player is told whether the roll the story asked for succeeded, so a
+		// feature may answer its failure. Glibness has its own choice first.
+		var difficulty srd521.Difficulty
+		forStory := asked.AnsweredBy(pc.ID, roll.Kind, roll.Ability, roll.Skill)
+		answers := forStory && (roll.Ability != "charisma" || game.ReadGlibness(pc.Stats, prepared.Clock) == nil)
+		if answers {
+			difficulty.Value = asked.DC
+			roll.Saver, roll.Tester = pc.ID.String(), pc.ID.String()
+		}
+		resolution, err := srd521.ResolveCheck(sheet, roll, difficulty, dice)
 		if err != nil {
 			return nil, err
 		}
@@ -2747,14 +2762,13 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			}
 		}
 		receipt = check
-		heroicCheck = &check
-		glibnessCheck = &check
-		asked, err := game.ReadAskedCheck(ctx, tx, campaignID)
-		if err != nil {
-			return nil, err
+		if !answers || resolution.Success() && check.Answered == nil && check.RollChoice == nil {
+			// Heroic Inspiration was already among the choices on a failure.
+			heroicCheck = &check
 		}
+		glibnessCheck = &check
 		narrative = fmt.Sprintf("%s %s recorded: total %d. The outcome needs a GM ruling; no scene effect or time cost has been applied.", label, preview.Intent.Kind, check.Total)
-		if asked.AnsweredBy(pc.ID, check.Kind, check.Ability, check.Skill) {
+		if forStory {
 			narrative = fmt.Sprintf("%s %s recorded: total %d. This is the roll the story asked for. Continue the story to find out what happens.", label, preview.Intent.Kind, check.Total)
 		}
 		if check.AutomaticFailure != "" {
@@ -3490,8 +3504,8 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	}
 	if saves := window.saves(0); len(saves) > 0 {
 		payload["answered_saves"] = saves
-		narrative += window.notes()
 	}
+	narrative += window.notes()
 	encoded, err := json.Marshal(payload)
 	if err != nil {
 		return nil, err

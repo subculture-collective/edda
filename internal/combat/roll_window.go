@@ -116,19 +116,19 @@ func (w RollWindow) valid() bool {
 		if w.Check == nil || w.Attack != nil || (w.Action == RollEscape) != (w.Grapple != "") || (w.Action == RollSleight) != (w.Entry != "") {
 			return false
 		}
-		_, ok := srd521.FailedCheckRoll(*w.Check)
+		_, ok := srd521.FailedCheckRoll(nil, *w.Check)
 		return ok
 	}
 	return false
 }
 
-// Roll is the failed roll the window holds.
-func (w RollWindow) Roll() srd521.FailedRoll {
+// Roll is the failed roll the window holds, as the character's sheet counts it.
+func (w RollWindow) Roll(sheet *srd521.CharacterSheet) srd521.FailedRoll {
 	if w.Attack != nil {
 		r, _ := srd521.MissedAttackRoll(w.Attack)
 		return r
 	}
-	r, _ := srd521.FailedCheckRoll(*w.Check)
+	r, _ := srd521.FailedCheckRoll(sheet, *w.Check)
 	return r
 }
 

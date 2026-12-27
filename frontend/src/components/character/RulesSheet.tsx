@@ -175,7 +175,7 @@ export function RulesSheet({ sheet, receipts = [], campaignId, actorId, initialP
       {!sheet.spellcasting && <p className="text-sm text-pewter">Casting these spells is not playable yet.</p>}
     </section>}
     <h3 className="font-heading text-gold">Capabilities</h3>
-    {sheet.capabilities.map(capability => <p key={capability.id}>{capability.label} ({capability.id === 'tactical-mind' ? 'saved failed-check window only' : capability.playable ? 'supported' : 'read only'})<small className="block break-all text-pewter">{capability.source_id}</small></p>)}
+    {sheet.capabilities.map(capability => <p key={capability.id}>{capability.label} ({capability.id === 'tactical-mind' ? 'offered when an ability check fails' : capability.playable ? 'supported' : 'read only'})<small className="block break-all text-pewter">{capability.source_id}</small></p>)}
     {receipts.length > 0 && <section aria-label="Check receipts" className="space-y-3">
       <h3 className="font-heading text-gold">Check receipts</h3>
       {receipts.map((receipt, index) => <CheckReceipt key={index} receipt={receipt} />)}

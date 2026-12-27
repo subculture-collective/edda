@@ -18,7 +18,7 @@ import (
 // feature can act on it. It reports whether the window opened; the failure
 // then has no effect until the player chooses.
 func openCheckWindow(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, encounter *combat.Encounter, window combat.RollWindow, check srd521.CheckReceipt, now int) (bool, error) {
-	roll, ok := srd521.FailedCheckRoll(check)
+	roll, ok := srd521.FailedCheckRoll(sheet, check)
 	if !ok || encounter == nil || encounter.Status != "active" || encounter.Active().ID != pc.ID {
 		return false, nil
 	}
@@ -106,7 +106,7 @@ func resolveRollChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 	default:
 		return nil, "", "", "", ErrActionRefresh
 	}
-	r, err := srd521.ResolveRollChoice(sheet, window.Roll(), target, request.Intent.EntryID, facts, dice)
+	r, err := srd521.ResolveRollChoice(sheet, window.Roll(sheet), target, request.Intent.EntryID, facts, dice)
 	if err != nil {
 		return nil, "", "", "", ErrActionRefresh
 	}
@@ -204,7 +204,11 @@ func spendRollChoice(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UU
 	case srd521.RollPeerless:
 		update = `jsonb_set(stats,'{srd521,features,inspiration_spent}',to_jsonb(COALESCE((stats#>>'{srd521,features,inspiration_spent}')::int,0)+1))`
 	case srd521.RollTactical:
-		update = `jsonb_set(stats,'{srd521,features,second_wind_spent}',to_jsonb(COALESCE((stats#>>'{srd521,features,second_wind_spent}')::int,0)+1))`
+		// The first Fighter record counts what is left instead.
+		update = `CASE WHEN stats#>'{srd521,features}' IS NULL THEN jsonb_set(stats,'{srd521,second_wind}',to_jsonb((stats#>>'{srd521,second_wind}')::int-1))
+			ELSE jsonb_set(stats,'{srd521,features,second_wind_spent}',to_jsonb(COALESCE((stats#>>'{srd521,features,second_wind_spent}')::int,0)+1)) END`
+	case srd521.RollOwnLuck:
+		update = `jsonb_set(stats,'{srd521,features,own_luck_spent}',to_jsonb(COALESCE((stats#>>'{srd521,features,own_luck_spent}')::int,0)+1))`
 	case srd521.RollFate:
 		update = spendFate
 	case srd521.RollLuck:

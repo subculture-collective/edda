@@ -5,8 +5,11 @@ import (
 	"strings"
 )
 
-// Two more rolls can hold the acting character's action (save_window.go):
+// Three more rolls can hold the acting character's action (save_window.go):
 //
+//   - an ability check of its own that failed and whose outcome the player is
+//     told, where the failed roll window (roll_window.go) doesn't reach. The
+//     choices are that window's own.
 //   - an attack roll of its own that missed, where the failed roll window of a
 //     weapon attack (roll_window.go) doesn't reach: an Unarmed Strike, a spell
 //     attack, an attack in another shape or one made as a Reaction. The choices
@@ -30,15 +33,18 @@ const (
 // Roller is who makes a D20 Test.
 type Roller struct{ ID, Name string }
 
-// MissedAttack is a missed attack roll of the acting character.
-type MissedAttack struct {
-	// Attacker is the character's ID and What it attacked with.
-	Attacker, What string
-	Roll           FailedRoll
+// FailedTest is a failed ability check or a missed attack roll of the acting
+// character.
+type FailedTest struct {
+	// By is the character's ID and What the check, or what it attacked with.
+	By, What string
+	Roll     FailedRoll
+	// DC is a check's DC when the player knows it.
+	DC *int
 }
 
-// AttackAnswer is a feature the character uses on its missed attack roll.
-type AttackAnswer struct {
+// TestAnswer is a feature the character uses on its failed test.
+type TestAnswer struct {
 	Option string
 	Sheet  *CharacterSheet
 	Facts  RollFacts
@@ -54,22 +60,37 @@ type NearbyTest struct {
 	Success bool
 }
 
-// answerMiss offers a missed attack roll to the dice's window and applies the
-// choice. It returns nil when the miss stands.
+// answerMiss offers a missed attack roll to the dice's window.
 func answerMiss(by Roller, r *AttackReceipt, armorClass int, dice Dice) (*RollChoiceReceipt, error) {
-	window, ok := dice.(SaveWindow)
-	if !ok || by.ID == "" {
-		return nil, nil
-	}
 	roll, ok := MissedAttackRoll(r)
 	if !ok {
 		return nil, nil
 	}
-	answer, err := window.AnswerMiss(MissedAttack{Attacker: by.ID, What: r.Weapon, Roll: roll})
+	return answerTest(FailedTest{By: by.ID, What: r.Weapon, Roll: roll}, armorClass, dice)
+}
+
+// answerCheck offers a failed ability check to the dice's window.
+func answerCheck(by string, sheet *CharacterSheet, r CheckReceipt, dc int, dice Dice) (*RollChoiceReceipt, error) {
+	r.Outcome = "failure"
+	roll, ok := FailedCheckRoll(sheet, r)
+	if !ok {
+		return nil, nil
+	}
+	return answerTest(FailedTest{By: by, What: CheckLabel(r.Kind, r.Ability, r.Skill), Roll: roll, DC: r.DC}, dc, dice)
+}
+
+// answerTest offers a failed test to the dice's window and applies the choice
+// against target. It returns nil when the failure stands.
+func answerTest(t FailedTest, target int, dice Dice) (*RollChoiceReceipt, error) {
+	window, ok := dice.(SaveWindow)
+	if !ok || t.By == "" {
+		return nil, nil
+	}
+	answer, err := window.AnswerTest(t)
 	if err != nil || answer == nil {
 		return nil, err
 	}
-	did, err := ResolveRollChoice(answer.Sheet, roll, armorClass, answer.Option, answer.Facts, dice)
+	did, err := ResolveRollChoice(answer.Sheet, t.Roll, target, answer.Option, answer.Facts, dice)
 	if err != nil {
 		return nil, err
 	}
@@ -152,9 +173,18 @@ func nearbyText(t NearbyTest) string {
 	return fmt.Sprintf("%s %s on its %s.", t.Name, map[bool]string{true: "succeeds", false: "fails"}[t.Success], t.Test)
 }
 
-// HoldMiss is the missed attack roll as the player sees it while it waits.
-func HoldMiss(m MissedAttack, options []string) HeldSave {
-	return HeldSave{Roll: RollAttack, Total: m.Roll.Total, Text: fmt.Sprintf("Your %s attack missed: total %d.", m.What, m.Roll.Total), Options: options}
+// HoldTest is the failed test as the player sees it while it waits.
+func HoldTest(t FailedTest, options []string) HeldSave {
+	h := HeldSave{Roll: t.Roll.Kind, Total: t.Roll.Total, DC: t.DC, Options: options}
+	h.Text = fmt.Sprintf("Your %s attack missed: total %d.", t.What, h.Total)
+	if h.Roll == RollCheck {
+		h.Text = fmt.Sprintf("Your %s failed: total %d", t.What, h.Total)
+		if h.DC != nil {
+			h.Text += fmt.Sprintf(" against DC %d", *h.DC)
+		}
+		h.Text += "."
+	}
+	return h
 }
 
 // HoldNearby is another creature's roll as the player sees it while it waits.
@@ -172,11 +202,16 @@ func (h *HeldSave) answers() []ClassAction {
 	labels := map[string]string{
 		RollInspiration: "Add your Bardic Inspiration die",
 		RollPeerless:    "Add your Bardic Inspiration die with Peerless Skill",
+		RollTactical:    "Add 1d10 with Tactical Mind (Second Wind is spent only on a success)",
+		RollOwnLuck:     "Add 1d10 with Dark One’s Own Luck",
 		RollFate:        "Add 2d4 with Improve Fate",
 		RollLuck:        "Turn its d20 into a 20 with Stroke of Luck",
 		RollHeroic:      "Reroll its d20 with Heroic Inspiration",
 		RollProwess:     "Hit instead with Peerless Aim",
 		RollAccept:      "Accept the miss",
+	}
+	if h.Roll == RollCheck {
+		labels[RollAccept] = "Accept the failure"
 	}
 	if h.Roll == HeldNearby {
 		labels[RollAccept], labels[FateIgnore] = "Leave it as it is", "Leave it and every later roll of others as it is"
