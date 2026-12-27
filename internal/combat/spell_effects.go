@@ -193,7 +193,7 @@ func (e *Encounter) EndTimed() []srd521.ConditionInstance {
 	var ended []srd521.ConditionInstance
 	var keep []TimedCondition
 	for _, t := range e.Timed {
-		due := !t.AtStart && e.Active().ID == t.EndsOn && !(t.SkipApplied && t.Round == e.Round && t.Turn == e.Turn && t.Extra == e.Extra)
+		due := !t.AtStart && e.Active().ID == t.EndsOn && (!t.SkipApplied || t.Round != e.Round || t.Turn != e.Turn || t.Extra != e.Extra)
 		if !due {
 			keep = append(keep, t)
 			continue

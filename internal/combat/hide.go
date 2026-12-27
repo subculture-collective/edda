@@ -94,7 +94,7 @@ func (e *Encounter) SeeksPlayer() (found, seeks bool) {
 	cover := space.sighted().Cover
 	bare := *p
 	bare.Hidden = nil
-	bare.Conditions, _ = p.Conditions.Without(func(i srd521.ConditionInstance) bool { return i.Source == srd521.HideSource })
+	bare.Conditions, _ = p.Without(func(i srd521.ConditionInstance) bool { return i.Source == srd521.HideSource })
 	inSight, _ := e.Sees(foe.ID.String(), p.ID.String())
 	switch behind, _ := e.HiddenBehind(); {
 	case !inSight, behind != "" && slices.Contains(e.between.Foes, foe.ID):

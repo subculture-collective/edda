@@ -145,9 +145,9 @@ func TestSeeksPlayer(t *testing.T) {
 		"behind Half Cover":           {cover: "half", sight: true, found: true},
 		"from a Blinded enemy": {cover: "none", sight: true, change: func(e *Encounter) {
 			n := e.npc()
-			n.Conditions, _ = n.Conditions.WithInstance(srd521.ConditionInstance{ID: "blind", Condition: srd521.ConditionBlinded, Source: "srd-5.2.1:content/spells/blindness-deafness"})
+			n.Conditions, _ = n.WithInstance(srd521.ConditionInstance{ID: "blind", Condition: srd521.ConditionBlinded, Source: "srd-5.2.1:content/spells/blindness-deafness"})
 		}, seeks: true},
-		"with a spell of Invisibility":  {cover: "none", sight: true, change: func(e *Encounter) { p := e.player(); p.Conditions, _ = p.Conditions.WithInstance(invisible) }, seeks: true},
+		"with a spell of Invisibility":  {cover: "none", sight: true, change: func(e *Encounter) { p := e.player(); p.Conditions, _ = p.WithInstance(invisible) }, seeks: true},
 		"from one with Blindsight":      {cover: "three-quarters", sight: true, change: func(e *Encounter) { e.Light = &SceneLight{Blindsight: map[uuid.UUID]int{e.npc().ID: 10}} }, found: true},
 		"Blindsight behind Total Cover": {cover: "total", sight: true, change: func(e *Encounter) { e.Light = &SceneLight{Blindsight: map[uuid.UUID]int{e.npc().ID: 10}} }, seeks: true},
 		"without an action":             {cover: "total", sight: true, change: func(e *Encounter) { e.Budget.Action = false }},
