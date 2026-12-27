@@ -308,7 +308,7 @@ func (p FoeStatBlock) Record() (Monster, error) {
 		return Monster{}, err
 	}
 	if p.Version != version || p.Slug == FoeMummy && !slices.Contains(m.Sizes, p.Size) || p.Slug != FoeMummy && p.Size != "" ||
-		p.Form != "" && (p.Slug != FoeQuasit || p.Form == QuasitTrueForm || quasitForms[p.Form].walk == 0) {
+		p.Form != "" && (p.Form == FoeTrueForm || shiftForms[p.Slug][p.Form].walk == 0) {
 		return Monster{}, fmt.Errorf("unsupported %s revision", m.Name)
 	}
 	if p.Copy != 0 {

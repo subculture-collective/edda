@@ -51,12 +51,12 @@ func encounterFoe(t game.MartialTarget) (combat.FoeStart, error) {
 		if err != nil {
 			return combat.FoeStart{}, err
 		}
-		if t.Foe.Slug == srd521.FoeQuasit || t.Foe.Slug == srd521.FoeSprite || t.Foe.Slug == srd521.FoePseudodragon {
+		if t.Foe.Slug == srd521.FoeImp || t.Foe.Slug == srd521.FoeQuasit || t.Foe.Slug == srd521.FoeSprite || t.Foe.Slug == srd521.FoePseudodragon {
 			foe.Size = m.Sizes[0]
 		}
 		foe.Initiative = m.Initiative.Modifier
 		foe.Speed = m.Speeds["walk"]
-		if walk, _, ok := srd521.QuasitFormSpeed(t.Foe.Form); ok {
+		if walk, _, ok := srd521.ShiftFormSpeed(t.Foe.Slug, t.Foe.Form); ok {
 			foe.Speed = walk
 		}
 		if t.Foe.Slug == srd521.FoeVenomousSnake {

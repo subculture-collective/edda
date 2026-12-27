@@ -59,7 +59,7 @@ func (e *Encounter) foeSpecialChoice() (string, int) {
 	default:
 		current := e.Foe.Form
 		if current == "" {
-			current = srd521.QuasitTrueForm
+			current = srd521.FoeTrueForm
 		}
 		if srd521.ShapeShiftForm(tactic) != current && !e.HeldTrue(foe.ID) {
 			return srd521.FoeShapeShift, 0
@@ -119,7 +119,7 @@ func (e *Encounter) SpendFoeSpecial() error {
 	return nil
 }
 
-// ShapeShiftFoe puts the focused Quasit in form and gives it that form's
+// ShapeShiftFoe puts the focused Imp or Quasit in form and gives it that form's
 // walking Speed for the rest of the encounter.
 func (e *Encounter) ShapeShiftFoe(form string) error {
 	if e.Foe == nil {
@@ -149,7 +149,7 @@ func (e *Encounter) Unshift(id uuid.UUID) bool {
 	if *block == nil || (*block).Form == "" {
 		return false
 	}
-	own, walk, err := (*block).ShapeShift(srd521.QuasitTrueForm)
+	own, walk, err := (*block).ShapeShift(srd521.FoeTrueForm)
 	if err != nil {
 		return false
 	}

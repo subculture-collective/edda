@@ -1,6 +1,9 @@
 package srd521
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func rosterBlock(t *testing.T, slug string) FoeStatBlock {
 	t.Helper()
@@ -147,7 +150,7 @@ func TestQuasitShapeShiftKeepsItsStatistics(t *testing.T) {
 	if err != nil || m.HP.Average != 25 || len(bat.Attacks()) != 1 || bat.Attacks()[0] != QuasitRend {
 		t.Fatalf("shape changed its statistics: %+v %v", m.HP, err)
 	}
-	back, speed, err := bat.ShapeShift(QuasitTrueForm)
+	back, speed, err := bat.ShapeShift(FoeTrueForm)
 	if err != nil || speed != 40 || back.Form != "" {
 		t.Fatalf("true form %+v %d %v", back, speed, err)
 	}
@@ -157,7 +160,7 @@ func TestQuasitShapeShiftKeepsItsStatistics(t *testing.T) {
 		}
 	}
 	if _, _, err := rosterBlock(t, FoeImp).ShapeShift("bat"); err == nil {
-		t.Fatal("an Imp has no Shape-Shift here")
+		t.Fatal("an Imp has no bat form")
 	}
 	bad := rosterBlock(t, FoeImp)
 	bad.Form = "bat"
@@ -166,5 +169,32 @@ func TestQuasitShapeShiftKeepsItsStatistics(t *testing.T) {
 	}
 	if !FoeTacticPlays(FoeQuasit, FoeShapeShiftPrefix+"toad") || FoeTacticPlays(FoeQuasit, FoeShapeShiftPrefix+"wolf") || FoeTacticPlays(FoeImp, FoeTacticScare) || FoeTacticPlays(FoeQuasit, FoeTacticHeartSight) {
 		t.Fatal("tactic support")
+	}
+}
+
+// Imp Shape-Shift (#1675): only the Speed changes; the Imp keeps its Hit
+// Points and its Sting, and a beast's own statistics never apply.
+func TestImpShapeShift(t *testing.T) {
+	imp := rosterBlock(t, FoeImp)
+	for form, printed := range map[string]string{"rat": "Speed 20 feet", "raven": "Fly 60 feet", "spider": "Climb 20 feet"} {
+		shifted, speed, err := imp.ShapeShift(form)
+		if _, other, _ := ShiftFormSpeed(FoeImp, form); err != nil || speed != 20 || shifted.Form != form || other != printed {
+			t.Fatalf("%s: %+v %d %q %v", form, shifted, speed, other, err)
+		}
+		m, err := shifted.Record()
+		if err != nil || m.HP.Average != 21 || m.AC != 13 || !slices.Equal(shifted.Attacks(), []string{"sting"}) {
+			t.Fatalf("%s changed its statistics: %+v %v", form, m.HP, err)
+		}
+		if back, speed, err := shifted.ShapeShift(FoeTrueForm); err != nil || speed != 20 || back.Form != "" {
+			t.Fatalf("true form %+v %d %v", back, speed, err)
+		}
+		if !FoeTacticPlays(FoeImp, FoeShapeShiftPrefix+form) || FoeTacticPlays(FoeQuasit, FoeShapeShiftPrefix+form) {
+			t.Fatalf("%s: tactic support", form)
+		}
+	}
+	for _, form := range []string{"wolf", "", "Rat", "toad"} {
+		if _, _, err := imp.ShapeShift(form); err == nil {
+			t.Errorf("shifted into %q", form)
+		}
 	}
 }

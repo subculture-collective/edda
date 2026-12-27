@@ -273,17 +273,17 @@ func (r *emanationRun) foeInvisibility(ctx context.Context, e *combat.Encounter,
 	return nil
 }
 
-// foeShapeShift puts a Quasit in the form its tactic names. The form is saved
+// foeShapeShift puts an Imp or a Quasit in the form its tactic names. The form is saved
 // on the creature, so a later encounter finds it as it was left.
 func (r *emanationRun) foeShapeShift(ctx context.Context, e *combat.Encounter, foe *combat.EncounterActor, receipt *creatureActionReceipt) error {
-	receipt.Source = srd521.QuasitShapeShiftSource
+	receipt.Source = srd521.ShapeShiftSource(e.Foe.Slug)
 	form := srd521.ShapeShiftForm(e.NPCTactic)
 	if err := e.ShapeShiftFoe(form); err != nil {
 		return ErrActionRefresh
 	}
 	receipt.Outcome = form
-	_, speed, _ := srd521.QuasitFormSpeed(form)
-	if form == srd521.QuasitTrueForm {
+	_, speed, _ := srd521.ShiftFormSpeed(e.Foe.Slug, form)
+	if form == srd521.FoeTrueForm {
 		if _, err := ownForm(ctx, r.tx, r.campaignID, foe.ID); err != nil {
 			return err
 		}

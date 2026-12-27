@@ -724,7 +724,9 @@
     "code": [
      "internal/rules/srd521/ranger_spells.go:AnimalFriendshipSpell"
     ],
-    "tests": [],
+    "tests": [
+     "internal/rules/srd521/spells_196_test.go:TestSpells196SourceValues"
+    ],
     "integration": [
      "internal/handlers/ranger_spells_integration_test.go:TestIntegrationRangerAnimalFriendship"
     ]
@@ -1435,7 +1437,9 @@
     "code": [
      "internal/rules/srd521/foe_roll_spells.go:BaneSpell"
     ],
-    "tests": [],
+    "tests": [
+     "internal/rules/srd521/foe_roll_spells_test.go:TestBaneSubtractsFromAttacksAndSaves"
+    ],
     "integration": [
      "internal/handlers/reactions_light_integration_test.go:TestIntegrationBane"
     ]
@@ -2344,7 +2348,9 @@
     "code": [
      "internal/rules/srd521/paladin_spells_wave3.go:CommuneSpell"
     ],
-    "tests": [],
+    "tests": [
+     "internal/rules/srd521/paladin_spells_wave3_test.go:TestThaumaturgyAndCommuneRules"
+    ],
     "integration": [
      "internal/handlers/paladin_wave3_integration_test.go:TestIntegrationCommune"
     ]
@@ -2491,7 +2497,9 @@
     "code": [
      "internal/rules/srd521/spell_coverage3.go:ConfusionSpell"
     ],
-    "tests": [],
+    "tests": [
+     "internal/rules/srd521/spells_200_test.go:TestSpells200SourceValues"
+    ],
     "integration": [
      "internal/handlers/spell_coverage3_integration_test.go:TestIntegrationConfusion"
     ]
@@ -2708,7 +2716,9 @@
      "internal/rules/srd521/conjured.go:ConjuredSpell",
      "internal/game/conjured.go:prepareConjured"
     ],
-    "tests": [],
+    "tests": [
+     "internal/rules/srd521/spells_201_test.go:TestSpells201SourceValues"
+    ],
     "integration": [
      "internal/handlers/conjured_areas_integration_test.go:TestIntegrationConjureWoodlandBeingsAura"
     ]
@@ -2991,7 +3001,9 @@
     "code": [
      "internal/rules/srd521/paladin_spells_wave3.go:CreateFoodAndWaterSpell"
     ],
-    "tests": [],
+    "tests": [
+     "internal/rules/srd521/spells_201_test.go:TestSpells201SourceValues"
+    ],
     "integration": [
      "internal/handlers/paladin_wave3_integration_test.go:TestIntegrationCreateFoodAndWater"
     ]
@@ -3183,7 +3195,9 @@
     "code": [
      "internal/rules/srd521/foe_roll_spells.go:DarknessSpell"
     ],
-    "tests": [],
+    "tests": [
+     "internal/combat/scene_light_test.go:TestSceneLightFeedsSight"
+    ],
     "integration": [
      "internal/handlers/reactions_light_integration_test.go:TestIntegrationLightDarkvisionAndDevilsSight"
     ]
@@ -3699,7 +3713,9 @@
      "internal/game/dispel_spells.go:CohortPlan.dispelPlaced",
      "internal/engine/dispel_low.go:endKept"
     ],
-    "tests": [],
+    "tests": [
+     "internal/rules/srd521/spells_203_test.go:TestSpells203SourceValues"
+    ],
     "integration": [
      "internal/handlers/dispel_low_integration_test.go:TestIntegrationDispelLowEndsOnlyKnownRecipientLinks",
      "internal/handlers/dispel_depiction_integration_test.go:TestIntegrationDispelKnownMajorImageOnly",
@@ -4342,7 +4358,9 @@
      "internal/game/enthrall.go:prepareEnthrall",
      "internal/game/enthrall.go:enthralledLine"
     ],
-    "tests": [],
+    "tests": [
+     "internal/rules/srd521/spells_204_test.go:TestSpells204SourceValues"
+    ],
     "integration": [
      "internal/handlers/enthrall_integration_test.go:TestIntegrationEnthrallPerception",
      "internal/handlers/story_looks_integration_test.go:TestIntegrationEnthrallInTheStory"
@@ -4400,7 +4418,9 @@
     "code": [
      "internal/rules/srd521/spell_coverage3.go:ExpeditiousRetreatSpell"
     ],
-    "tests": [],
+    "tests": [
+     "internal/combat/spell_buffs_test.go:TestExpeditiousRetreatDashesNowWithoutAnAction"
+    ],
     "integration": [
      "internal/handlers/spell_coverage3_integration_test.go:TestIntegrationExpeditiousRetreat"
     ]
@@ -4957,7 +4977,9 @@
     "code": [
      "internal/rules/srd521/area_spells.go:FlameStrikeSpell"
     ],
-    "tests": [],
+    "tests": [
+     "internal/rules/srd521/spells_206_test.go:TestSpells206SourceValues"
+    ],
     "integration": [
      "internal/handlers/paladin_wave3_integration_test.go:TestIntegrationFlameStrike"
     ]
@@ -5792,7 +5814,9 @@
      "internal/rules/srd521/guardian_of_faith.go:GuardianStrike",
      "internal/game/guardian_of_faith.go:prepareGuardian"
     ],
-    "tests": [],
+    "tests": [
+     "internal/rules/srd521/spells_208_test.go:TestSpells208SourceValues"
+    ],
     "integration": [
      "internal/handlers/guardian_of_faith_integration_test.go:TestIntegrationGuardianOfFaith",
      "internal/handlers/guardian_of_faith_integration_test.go:TestIntegrationGuardianOfFaithExpires",
@@ -6123,7 +6147,10 @@
      "internal/engine/spell_coverage.go:confirmHeal",
      "internal/engine/spell_coverage.go:healCreature"
     ],
-    "tests": [],
+    "tests": [
+     "internal/rules/srd521/spell_coverage_test.go:TestCoverageSpellsMatchTheirSourceRecords",
+     "internal/rules/srd521/stored_spells_test.go:TestStoredRolls"
+    ],
     "integration": [
      "internal/handlers/spell_coverage_integration_test.go:TestIntegrationHeal",
      "internal/handlers/barbarian_monk_wave3_integration_test.go:TestIntegrationMonkFocusRestsAndWholeness",
@@ -6333,7 +6360,9 @@
     "code": [
      "internal/rules/srd521/foe_roll_spells.go:HideousLaughterSpell"
     ],
-    "tests": [],
+    "tests": [
+     "internal/rules/srd521/spells_209_test.go:TestSpells209SourceValues"
+    ],
     "integration": [
      "internal/handlers/reactions_light_integration_test.go:TestIntegrationHideousLaughter"
     ]
@@ -7934,7 +7963,9 @@
     "code": [
      "internal/rules/srd521/spell_coverage3.go:MirrorImageSpell"
     ],
-    "tests": [],
+    "tests": [
+     "internal/combat/spell_buffs_test.go:TestMirrorImagesCountDownAndEndTheSpell"
+    ],
     "integration": [
      "internal/handlers/spell_coverage3_integration_test.go:TestIntegrationMirrorImage"
     ]
@@ -8996,7 +9027,9 @@
     "code": [
      "internal/rules/srd521/paladin_spells_wave3.go:ProtectionFromPoisonSpell"
     ],
-    "tests": [],
+    "tests": [
+     "internal/rules/srd521/spells_216_test.go:TestSpells216SourceValues"
+    ],
     "integration": [
      "internal/handlers/paladin_wave3_integration_test.go:TestIntegrationProtectionFromPoison"
     ]
@@ -9072,7 +9105,9 @@
     "code": [
      "internal/rules/srd521/foe_roll_spells.go:RayOfEnfeeblementSpell"
     ],
-    "tests": [],
+    "tests": [
+     "internal/rules/srd521/foe_roll_spells_test.go:TestEnfeeblementSubtractsFromDamage"
+    ],
     "integration": [
      "internal/handlers/reactions_light_integration_test.go:TestIntegrationRayOfEnfeeblement"
     ]
@@ -9230,7 +9265,9 @@
      "internal/game/curses.go:prepareRemoveCurse",
      "internal/rules/srd521/curses.go:AddCurse"
     ],
-    "tests": [],
+    "tests": [
+     "internal/rules/srd521/curses_test.go:TestCurseRecords"
+    ],
     "integration": [
      "internal/handlers/curses_integration_test.go:TestIntegrationRemoveCurse",
      "internal/handlers/curses_integration_test.go:TestIntegrationRemoveCurseEndsBestowCurse",
@@ -10039,7 +10076,9 @@
      "internal/rules/srd521/place_wards.go:StandingScene",
      "internal/game/standing_lines.go:standingLines"
     ],
-    "tests": [],
+    "tests": [
+     "internal/combat/foe_traits_test.go:TestFoeHoldPersonNow"
+    ],
     "integration": [
      "internal/handlers/silence_integration_test.go:TestIntegrationSilence",
      "internal/handlers/story_ends_integration_test.go:TestIntegrationStoryEndsAStandingArea"

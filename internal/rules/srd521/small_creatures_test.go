@@ -290,33 +290,3 @@ func TestSmallCreatureTraits(t *testing.T) {
 		t.Error("a Rat Bubble Dashes")
 	}
 }
-
-// Imp Shape-Shift (#1675): only the Speed changes; the Imp keeps its Hit
-// Points, attacks and equipment, and a beast's own statistics never apply.
-func TestImpShapeShift(t *testing.T) {
-	imp := creature(t, "imp")
-	for form, want := range map[string]map[string]int{"rat": {"walk": 20}, "raven": {"walk": 20, "fly": 60}, "spider": {"walk": 20, "climb": 20}, "true": {"walk": 20, "fly": 40}} {
-		s, err := imp.ShapeShift(form)
-		if err != nil || s.Form != form || len(s.Speeds) != len(want) || s.EquipmentTransformed {
-			t.Fatalf("%s: %+v %v", form, s, err)
-		}
-		for k, v := range want {
-			if s.Speeds[k] != v {
-				t.Errorf("%s %s: %d", form, k, s.Speeds[k])
-			}
-		}
-	}
-	s, _ := imp.ShapeShift("rat")
-	s.Speeds["walk"] = 99
-	if again, _ := imp.ShapeShift("rat"); again.Speeds["walk"] != 20 || imp.Record.HP.Average != 21 {
-		t.Error("the form shares state with the record")
-	}
-	for _, form := range []string{"wolf", "", "Rat"} {
-		if _, err := imp.ShapeShift(form); err == nil {
-			t.Errorf("shifted into %q", form)
-		}
-	}
-	if _, err := creature(t, "rat").ShapeShift("raven"); err == nil {
-		t.Error("a Rat shape-shifts")
-	}
-}

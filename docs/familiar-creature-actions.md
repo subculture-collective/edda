@@ -24,6 +24,7 @@ takes it in place of its attack. It attacks as usual when the action can't apply
 | `scare` | Quasit | its use is unspent and you are not already Frightened by a Scare |
 | `heart-sight` | Sprite | it has not used it in this encounter |
 | `shape-shift-bat`, `shape-shift-centipede`, `shape-shift-toad`, `shape-shift-true` | Quasit | it is in another form |
+| `shape-shift-rat`, `shape-shift-raven`, `shape-shift-spider`, `shape-shift-true` | Imp | it is in another form |
 
 Sting, Scare and Heart Sight are not used on a player who has Charmed the foe.
 
@@ -73,10 +74,11 @@ The effect lasts only for the encounter.
 
 ## Shape-Shift
 
-The Quasit takes a new form and keeps its statistics and Hit Points. Only its
-Speed changes: 10 feet as a bat, 40 feet as a centipede, toad or itself. The
-bat's Fly Speed and the other forms' Climb and Swim Speeds are not played. The
-form stays on the creature after the encounter.
+The Imp or the Quasit takes a new form and keeps its statistics and Hit Points.
+Only its Speed changes. The Quasit has 10 feet as a bat and 40 feet as a
+centipede, toad or itself. The Imp walks 20 feet in every form. The Fly, Climb
+and Swim Speeds of the forms are not played. The form stays on the creature
+after the encounter.
 
 ## Enchanting Bow
 

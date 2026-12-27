@@ -4,11 +4,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // The special actions of the familiar creatures as roster foes: the Imp's,
-// Quasit's and Sprite's Invisibility, the Quasit's Scare and Shape-Shift, the
-// Sprite's Heart Sight and Enchanting Bow, and the Pseudodragon's Sting
+// Quasit's and Sprite's Invisibility, the Imp's and Quasit's Shape-Shift, the
+// Quasit's Scare, the Sprite's Heart Sight and Enchanting Bow, and the Pseudodragon's Sting
 // (docs/familiar-creature-actions.md).
 
 // The declared tactics of a roster ruling that choose a special action.
@@ -23,13 +24,12 @@ const (
 	FoeShapeShift = "shape-shift"
 	FoeSting      = "sting"
 
-	QuasitTrueForm = "true"
+	FoeTrueForm = "true"
 )
 
 const (
 	PseudodragonStingSource = prefix + "monsters/pseudodragon/sting"
 	QuasitScareSource       = prefix + "monsters/quasit/scare"
-	QuasitShapeShiftSource  = prefix + "monsters/quasit/shape-shift"
 	SpriteBowSource         = prefix + "monsters/sprite/enchanting-bow"
 	SpriteHeartSightSource  = prefix + "monsters/sprite/heart-sight"
 
@@ -57,33 +57,44 @@ const HeartSightKey = "srd521_heart_sight"
 // AlignmentUnknown is what Heart Sight learns where Edda records no alignment.
 const AlignmentUnknown = "unknown"
 
-// quasitForms are the walking Speeds and the printed other Speed of each form.
-var quasitForms = map[string]struct {
+// shiftForm is the walking Speed of a form and the Speed it is described by.
+type shiftForm struct {
 	walk  int
-	other string
-}{
-	"bat":          {10, "Fly 40 feet"},
-	"centipede":    {40, "Climb 40 feet"},
-	"toad":         {40, "Swim 40 feet"},
-	QuasitTrueForm: {40, ""},
+	speed string
 }
 
-// QuasitFormSpeed is a form's walking Speed and its other printed Speed.
-func QuasitFormSpeed(form string) (int, string, bool) {
-	f, ok := quasitForms[form]
-	return f.walk, f.other, ok
+// shiftForms are the forms each creature with Shape-Shift can take.
+var shiftForms = map[string]map[string]shiftForm{
+	FoeQuasit: {
+		"bat":       {10, "Fly 40 feet"},
+		"centipede": {40, "Climb 40 feet"},
+		"toad":      {40, "Swim 40 feet"},
+		FoeTrueForm: {40, ""},
+	},
+	FoeImp: {
+		"rat":       {20, "Speed 20 feet"},
+		"raven":     {20, "Fly 60 feet"},
+		"spider":    {20, "Climb 20 feet"},
+		FoeTrueForm: {20, ""},
+	},
 }
+
+// ShiftFormSpeed is the walking Speed of a creature's form and the Speed the
+// form is described by.
+func ShiftFormSpeed(slug, form string) (int, string, bool) {
+	f, ok := shiftForms[slug][form]
+	return f.walk, f.speed, ok
+}
+
+// ShapeShiftSource is the record of a creature's Shape-Shift.
+func ShapeShiftSource(slug string) string { return prefix + "monsters/" + slug + "/shape-shift" }
 
 // ShapeShiftForm is the form a Shape-Shift tactic names, or "".
 func ShapeShiftForm(tactic string) string {
-	if len(tactic) <= len(FoeShapeShiftPrefix) || tactic[:len(FoeShapeShiftPrefix)] != FoeShapeShiftPrefix {
-		return ""
+	if form, ok := strings.CutPrefix(tactic, FoeShapeShiftPrefix); ok {
+		return form
 	}
-	form := tactic[len(FoeShapeShiftPrefix):]
-	if _, ok := quasitForms[form]; !ok {
-		return ""
-	}
-	return form
+	return ""
 }
 
 // FoeTacticPlays reports a tactic a roster foe's record supports.
@@ -96,19 +107,20 @@ func FoeTacticPlays(slug, tactic string) bool {
 	case FoeTacticHeartSight:
 		return slug == FoeSprite
 	}
-	return slug == FoeQuasit && ShapeShiftForm(tactic) != ""
+	_, _, ok := ShiftFormSpeed(slug, ShapeShiftForm(tactic))
+	return ok
 }
 
-// ShapeShift puts a Quasit in a form and returns the block with its walking
+// ShapeShift puts an Imp or a Quasit in a form and returns the block with its walking
 // Speed. Nothing else about its statistics or Hit Points changes, and it
 // gains no attack of the form.
 func (p FoeStatBlock) ShapeShift(form string) (FoeStatBlock, int, error) {
-	walk, _, ok := QuasitFormSpeed(form)
-	if p.Slug != FoeQuasit || !ok {
+	walk, _, ok := ShiftFormSpeed(p.Slug, form)
+	if !ok {
 		return p, 0, fmt.Errorf("unsupported Shape-Shift form %q", form)
 	}
 	p.Form = form
-	if form == QuasitTrueForm {
+	if form == FoeTrueForm {
 		p.Form = ""
 	}
 	return p, walk, nil

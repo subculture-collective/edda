@@ -206,6 +206,25 @@ func TestIntegrationQuasitShapeShift(t *testing.T) {
 	}
 }
 
+// #1672-#1675: an Imp takes a raven's form with its own Hit Points and Sting,
+// and walks no faster for it.
+func TestIntegrationImpShapeShift(t *testing.T) {
+	e := newCircleEnv(t, "Imp Shape-Shift")
+	imp := e.startTactic("Imp", srd521.FoeImp, "shape-shift-raven", 21, 5)
+	result := e.endTurnDice()
+	if acts := creatureActionsOf(t, result); len(acts) != 1 || acts[0].Outcome != "raven" || e.actorOf(imp).Speed != 20 || e.actorOf(imp).Size != "tiny" || e.npcHP(imp) != 21 ||
+		!strings.Contains(result.Narrative, "takes the form of a raven (Fly 60 feet)") ||
+		e.scalar(`SELECT properties->'srd521_target'->'foe'->>'form' FROM npcs WHERE id=$1`, imp) != "raven" {
+		t.Fatalf("Shape-Shift %+v %s", acts, result.Narrative)
+	}
+	// The d20 shows 18, the Sting's d6 a 6 and its poison 2d6 two 6s: 6+3+12.
+	next := e.endTurnDice(18, 6, 6, 6)
+	hits := npcReceipts(t, next)
+	if len(creatureActionsOf(t, next)) != 0 || len(hits) != 1 || hits[0].Weapon != "Sting" || hits[0].Modifier.Value != 5 || hits[0].Damage != 21 {
+		t.Fatalf("in raven form it stings: %+v %s", hits, next.Narrative)
+	}
+}
+
 func TestIntegrationSpriteEnchantingBow(t *testing.T) {
 	e := newCircleEnv(t, "Sprite Enchanting Bow")
 	sprite := e.startRoster("Sprite", srd521.FoeSprite, 10, 30)

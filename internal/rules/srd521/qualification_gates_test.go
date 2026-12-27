@@ -22,8 +22,12 @@ type qualificationManifest struct {
 	Attribution   string                        `json:"attribution"`
 	About         string                        `json:"about"`
 	Inputs        map[string]qualificationInput `json:"inputs"`
-	Gates         []qualificationGate           `json:"gates"`
-	Skipped       []qualificationSkip           `json:"skipped"`
+	// Shared rows witness several issues with the same code and tests.
+	Shared []sharedQualification `json:"shared"`
+	// Spells lists the issues each spell's reconciled record witnesses.
+	Spells  map[string][]int    `json:"spells"`
+	Gates   []qualificationGate `json:"gates"`
+	Skipped []qualificationSkip `json:"skipped"`
 }
 
 type qualificationInput struct {
@@ -35,6 +39,11 @@ type qualificationInput struct {
 	Integration []string `json:"integration"`
 	Clients     []string `json:"clients"`
 	Documents   []string `json:"documents"`
+}
+
+type sharedQualification struct {
+	Issues []int `json:"issues"`
+	qualificationInput
 }
 
 type qualificationGate struct {
@@ -214,9 +223,17 @@ func checkQualificationManifest(repo fs.FS, m qualificationManifest) error {
 		}
 		return nil
 	}
-	for key, in := range m.Inputs {
-		if n, err := strconv.Atoi(key); err != nil || n < 1 || in.Title == "" || in.PR < 1 {
-			return fmt.Errorf("input %q needs an issue number, title and merged PR", key)
+	known := map[int]bool{}
+	add := func(issue int) error {
+		if issue < 1 || known[issue] {
+			return fmt.Errorf("input #%d is not an issue or is witnessed twice", issue)
+		}
+		known[issue] = true
+		return nil
+	}
+	witnessed := func(key string, in qualificationInput) error {
+		if in.Title == "" || in.PR < 1 {
+			return fmt.Errorf("input #%s needs a title and merged PR", key)
 		}
 		if len(in.Outputs) == 0 || len(in.Code) == 0 || len(in.Tests) == 0 || len(in.Integration) == 0 {
 			return fmt.Errorf("input #%s has no runtime output contract", key)
@@ -241,15 +258,44 @@ func checkQualificationManifest(repo fs.FS, m qualificationManifest) error {
 				return fmt.Errorf("input #%s: %w", key, err)
 			}
 		}
+		return nil
+	}
+	for key, in := range m.Inputs {
+		n, err := strconv.Atoi(key)
+		if err != nil {
+			return fmt.Errorf("input %q is not an issue number", key)
+		}
+		if err := add(n); err != nil {
+			return err
+		}
+		if err := witnessed(key, in); err != nil {
+			return err
+		}
+	}
+	for _, row := range m.Shared {
+		if len(row.Issues) == 0 {
+			return fmt.Errorf("shared row %q names no issue", row.Title)
+		}
+		for _, n := range row.Issues {
+			if err := add(n); err != nil {
+				return err
+			}
+		}
+		if err := witnessed(strconv.Itoa(row.Issues[0]), row.qualificationInput); err != nil {
+			return err
+		}
+	}
+	if err := checkQualifiedSpells(repo, m.Spells, add); err != nil {
+		return err
 	}
 	seen := map[int]bool{}
 	for _, g := range m.Gates {
-		if g.Issue < 1 || seen[g.Issue] || g.Tracker < 1 || g.Title == "" || g.Consumers < 1 || g.Unblocks == "" || len(g.Inputs) == 0 {
+		if g.Issue < 1 || seen[g.Issue] || g.Tracker < 1 || g.Title == "" || g.Consumers < 1 || g.Unblocks == "" || len(g.Inputs)+len(g.Requires) == 0 {
 			return fmt.Errorf("gate #%d is incomplete or repeated", g.Issue)
 		}
 		seen[g.Issue] = true
 		for _, n := range g.Inputs {
-			if _, ok := m.Inputs[strconv.Itoa(n)]; !ok {
+			if !known[n] {
 				return fmt.Errorf("gate #%d consumes unknown input #%d", g.Issue, n)
 			}
 		}
@@ -303,56 +349,193 @@ func checkQualificationManifest(repo fs.FS, m qualificationManifest) error {
 	return nil
 }
 
+// checkQualifiedSpells checks the issues of each spell: the spell's reconciled
+// record is supported, with code, unit and integration tests that
+// TestSpellReconciliation checks, and a published issue is one of that spell's.
+func checkQualifiedSpells(repo fs.FS, spells map[string][]int, add func(int) error) error {
+	var records struct {
+		Records []struct {
+			ID       string `json:"id"`
+			Status   string `json:"status"`
+			Evidence *struct{ Code, Tests, Integration []string }
+		}
+	}
+	if err := readRepoJSON(repo, "docs/investigations/issue-277-spell-reconciliation.json", &records); err != nil {
+		return err
+	}
+	played := map[string]bool{}
+	for _, r := range records.Records {
+		e := r.Evidence
+		played[r.ID[strings.LastIndex(r.ID, "/")+1:]] = r.Status == "supported" && e != nil && len(e.Code) > 0 && len(e.Tests) > 0 && len(e.Integration) > 0
+	}
+	keys, err := publishedKeys(repo)
+	if err != nil {
+		return err
+	}
+	owner := map[int]string{}
+	for key, issue := range keys {
+		_, owner[issue], _ = strings.Cut(key, ":")
+	}
+	plain := func(s string) string { return strings.ReplaceAll(s, "-", "") }
+	for spell, issues := range spells {
+		if !played[spell] || len(issues) == 0 {
+			return fmt.Errorf("spell %q has no supported record with code, unit and integration tests, or no issue", spell)
+		}
+		for _, n := range issues {
+			if err := add(n); err != nil {
+				return err
+			}
+			if key := owner[n]; key != "" && !strings.HasPrefix(plain(key), "spell"+plain(spell)) {
+				return fmt.Errorf("#%d is published as %q, not %s", n, key, spell)
+			}
+		}
+	}
+	return nil
+}
+
+func readRepoJSON(repo fs.FS, path string, v any) error {
+	data, err := fs.ReadFile(repo, path)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(data, v)
+}
+
+// publishedKeys are the issues of the Sorcerer (330), Warlock (331) and Wizard
+// (332) scopes by "scope:key".
+func publishedKeys(repo fs.FS) (map[string]int, error) {
+	var registry struct {
+		Nodes map[string]struct {
+			Number int `json:"number"`
+		} `json:"nodes"`
+	}
+	if err := readRepoJSON(repo, "docs/investigations/issue-331-verified-registry.json", &registry); err != nil {
+		return nil, err
+	}
+	keys := map[string]int{}
+	for key, node := range registry.Nodes {
+		keys[key] = node.Number
+	}
+	return keys, nil
+}
+
+// publishedGate is a gate as its scope file publishes it.
+type publishedGate struct {
+	Title    string
+	Blockers []int
+}
+
+// publishedGates reads the gates and their blockers from the scope files.
+func publishedGates(repo fs.FS) (map[int]publishedGate, error) {
+	keys, err := publishedKeys(repo)
+	if err != nil {
+		return nil, err
+	}
+	type published struct {
+		Issue         int      `json:"issue"`
+		Key           string   `json:"key"`
+		Title         string   `json:"title"`
+		Depends       []string `json:"depends"`
+		Prerequisites []int    `json:"prerequisites"`
+		Blockers      []int    `json:"blocked_by_issues"`
+	}
+	gates := map[int]publishedGate{}
+	for _, file := range []struct{ path, scope string }{
+		{"docs/investigations/issue-330-sorcerer-scope.json", "330"},
+		{warlockScopePath, "331"},
+		{wizardScopePath, "332"},
+		{"docs/investigations/issue-328-ranger-scope.json", ""},
+		{"docs/investigations/issue-327-paladin-scope.json", ""},
+		{"docs/investigations/issue-329-rogue-scope.json", ""},
+		{"docs/investigations/issue-323-cleric-scope.json", ""},
+	} {
+		var scope struct {
+			Gates, Tasks []published
+			Published    []published `json:"published_issues"`
+			Subordinate  []published `json:"subordinate_gates"`
+		}
+		if err := readRepoJSON(repo, file.path, &scope); err != nil {
+			return nil, err
+		}
+		own := map[string]int{}
+		for _, g := range slices.Concat(scope.Gates, scope.Tasks) {
+			own[g.Key] = g.Issue
+		}
+		for _, g := range slices.Concat(scope.Gates, scope.Published, scope.Subordinate) {
+			issue := g.Issue
+			if file.scope != "" {
+				issue = keys[file.scope+":"+g.Key]
+			}
+			blockers := slices.Clone(g.Blockers)
+			if blockers == nil {
+				blockers = slices.Clone(g.Prerequisites)
+				for _, d := range g.Depends {
+					n, err := strconv.Atoi(d)
+					switch {
+					case err == nil:
+					case strings.Contains(d, ":"):
+						n = keys[d]
+					case file.scope == "":
+						n = own[d]
+					default:
+						n = keys[file.scope+":"+d]
+					}
+					blockers = append(blockers, n)
+				}
+			}
+			// The decisions #320 to #332 supply no output.
+			blockers = slices.DeleteFunc(blockers, func(n int) bool { return n >= 320 && n <= 332 })
+			slices.Sort(blockers)
+			gates[issue] = publishedGate{g.Title, slices.Compact(blockers)}
+		}
+	}
+	return gates, nil
+}
+
+// matchesScope reports a gate that consumes other issues than its scope file
+// publishes. A gate may restate the inputs of the gates it requires.
+func matchesScope(g qualificationGate, gates []qualificationGate, published map[int]publishedGate) error {
+	want, ok := published[g.Issue]
+	if !ok {
+		return fmt.Errorf("gate #%d is in no scope file", g.Issue)
+	}
+	blockers := want.Blockers
+	if g.Issue == 1738 {
+		// Its scope names the whole Warlock grant record (#430). The gate names
+		// the two outputs it reads: the source grants and choices (#1486) and
+		// the Pact of the Blade bond (#1530).
+		blockers = []int{1486, 1530}
+	}
+	restated := map[int]bool{}
+	for _, r := range gates {
+		if slices.Contains(g.Requires, r.Issue) {
+			for _, n := range r.Inputs {
+				restated[n] = !slices.Contains(blockers, n)
+			}
+		}
+	}
+	got := slices.Concat(g.Inputs, g.Requires)
+	got = slices.DeleteFunc(got, func(n int) bool { return restated[n] })
+	slices.Sort(got)
+	if g.Title != want.Title || !slices.Equal(got, blockers) {
+		return fmt.Errorf("gate #%d %q consumes %v, but its scope publishes %q with %v", g.Issue, g.Title, got, want.Title, blockers)
+	}
+	return nil
+}
+
 func TestQualificationGates(t *testing.T) {
 	repo := os.DirFS("../../..")
 	m := loadQualificationManifest(t)
 	if err := checkQualificationManifest(repo, m); err != nil {
 		t.Fatal(err)
 	}
-	// The execution cohorts consume exactly the seven shared contracts; the
-	// Wizard cohort names no casting-mode input.
-	execution := []int{61, 64, 65, 66, 67, 273, 353}
-	// The Warlock execution cohorts consume the dice, target, transaction and
-	// action outputs of #1732 and the bound condition outputs of #1736.
-	warlockExecution := []int{61, 64, 65, 66, 67, 353, 774, 780, 781, 782}
-	warlockConditions := []int{487, 488, 504, 727, 777, 778, 960, 961, 962, 963, 964}
+	published, err := publishedGates(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, g := range m.Gates {
-		want := execution
-		switch g.Issue {
-		case 1095:
-			want = make([]int, 0, 21)
-			for i := range 21 {
-				want = append(want, 1149+i)
-			}
-		case 2041:
-			want = []int{61, 64, 65, 66, 67, 353}
-		case 1451, 2005:
-			want = []int{285}
-		case 1452:
-			want = []int{487}
-		case 1732:
-			want = warlockExecution
-		case 1736:
-			want = warlockConditions
-		case 1733, 1734, 1735:
-			want = append(append([]int{}, warlockExecution...), warlockConditions...)
-			slices.Sort(want)
-		case 1738:
-			// The source grant record and choices (#1486) and the Pact of the
-			// Blade bond (#1530).
-			want = []int{1486, 1530}
-		}
-		if g.Issue == 2042 || g.Issue == 2043 || g.Issue == 2044 {
-			want = []int{61, 64, 65, 66, 67, 353}
-		}
-		// The casting-output gates consume exactly the four shared casting
-		// adapters.
-		switch g.Issue {
-		case 1454, 1456, 1458, 2008, 2038, 2039, 2040, 1737:
-			want = []int{1447, 1448, 1449, 1450}
-		}
-		if fmt.Sprint(g.Inputs) != fmt.Sprint(want) {
-			t.Errorf("gate #%d inputs %v, want %v", g.Issue, g.Inputs, want)
+		if err := matchesScope(g, m.Gates, published); err != nil {
+			t.Error(err)
 		}
 	}
 
@@ -543,7 +726,11 @@ func TestQualificationGates(t *testing.T) {
 		t.Errorf("Warlock provenance gate %s: %d consumers, %d dependent tasks", key, provenance.Consumers, dependents)
 	}
 
-	// Each violation is rejected on its own.
+	// Each violation is rejected on its own. The roster cases change a Warlock
+	// cohort gate, which names a roster in its own scope.
+	cohort := func(m *qualificationManifest) *qualificationGate {
+		return &m.Gates[slices.IndexFunc(m.Gates, func(g qualificationGate) bool { return g.Issue == 1735 })]
+	}
 	for name, mutate := range map[string]func(*qualificationManifest){
 		"missing test": func(m *qualificationManifest) {
 			in := m.Inputs["65"]
@@ -580,26 +767,57 @@ func TestQualificationGates(t *testing.T) {
 		},
 		"source pin": func(m *qualificationManifest) { m.SourceSHA256 = "0" },
 		"required gate not qualified": func(m *qualificationManifest) {
-			m.Gates[len(m.Gates)-1].Requires = []int{630}
+			cohort(m).Requires = []int{630}
 		},
 		"gate requires itself": func(m *qualificationManifest) {
-			g := &m.Gates[len(m.Gates)-1]
+			g := cohort(m)
 			g.Requires = []int{g.Issue}
 		},
 		"unknown scope": func(m *qualificationManifest) {
-			m.Gates[len(m.Gates)-1].Scope = "docs/investigations/no-such-scope.json"
+			cohort(m).Scope = "docs/investigations/no-such-scope.json"
 		},
 		"roster in the wrong scope": func(m *qualificationManifest) {
-			m.Gates[len(m.Gates)-1].Scope = wizardScopePath
+			cohort(m).Scope = wizardScopePath
 		},
-		"roster title":   func(m *qualificationManifest) { m.Gates[len(m.Gates)-1].Title += " x" },
-		"roster count":   func(m *qualificationManifest) { m.Gates[len(m.Gates)-1].Consumers++ },
-		"unknown roster": func(m *qualificationManifest) { m.Gates[len(m.Gates)-1].Roster = "execution-consumers-9" },
+		"roster title":             func(m *qualificationManifest) { cohort(m).Title += " x" },
+		"roster count":             func(m *qualificationManifest) { cohort(m).Consumers++ },
+		"shared row without tests": func(m *qualificationManifest) { m.Shared[0].Tests = nil },
+		"shared row without issues": func(m *qualificationManifest) {
+			m.Shared[0].Issues = nil
+		},
+		"issue in two shared rows": func(m *qualificationManifest) {
+			m.Shared[1].Issues = append(m.Shared[1].Issues, m.Shared[0].Issues[0])
+		},
+		"spell issue in an input": func(m *qualificationManifest) {
+			m.Spells["fireball"] = append(m.Spells["fireball"], 65)
+		},
+		"issue of another spell": func(m *qualificationManifest) {
+			m.Spells["fireball"], m.Spells["fly"] = m.Spells["fly"], m.Spells["fireball"]
+		},
+		"unknown spell":        func(m *qualificationManifest) { m.Spells["no-such-spell"] = []int{99999} },
+		"spell without issues": func(m *qualificationManifest) { m.Spells["fireball"] = nil },
+		"unknown roster":       func(m *qualificationManifest) { cohort(m).Roster = "execution-consumers-9" },
 	} {
 		bad := loadQualificationManifest(t)
 		mutate(&bad)
 		if err := checkQualificationManifest(repo, bad); err == nil {
 			t.Errorf("%s accepted", name)
+		}
+	}
+
+	// A gate that leaves out one of its published blockers, or adds an issue
+	// that its scope does not name, is rejected.
+	for _, change := range []func(*qualificationGate){
+		func(g *qualificationGate) { g.Inputs = g.Inputs[1:] },
+		func(g *qualificationGate) { g.Inputs = append(g.Inputs, 65) },
+		func(g *qualificationGate) { g.Title += " x" },
+		func(g *qualificationGate) { g.Issue = 99999 },
+	} {
+		g := gate(1459)
+		g.Inputs = slices.Clone(g.Inputs)
+		change(&g)
+		if err := matchesScope(g, m.Gates, published); err == nil {
+			t.Errorf("gate #%d %q with %v accepted", g.Issue, g.Title, g.Inputs)
 		}
 	}
 }
