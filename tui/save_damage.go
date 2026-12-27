@@ -27,10 +27,6 @@ type failedSaveEngine interface {
 	PreviewFailedSave(context.Context, uuid.UUID, string) (*game.ActionPreview, error)
 }
 
-type countercharmEngine interface {
-	PreviewCountercharm(context.Context, uuid.UUID) (*game.ActionPreview, error)
-}
-
 // failedSaveChoices are the words /saving-throw takes after a known failure.
 var failedSaveChoices = []string{srd521.FailedSaveIndomitable, srd521.FailedSaveInspiration, srd521.FailedSaveOwnLuck, srd521.FailedSaveFate, srd521.FailedSaveRing, srd521.FailedSaveAccept}
 
@@ -71,7 +67,7 @@ func (a *App) updateSaveDamage(msg tea.Msg) (tea.Cmd, bool) {
 		return nil, true
 	case narrative.SubmitMsg:
 		fields := strings.Fields(msg.Input)
-		if len(fields) == 0 || !slices.Contains([]string{"/saving-throw", "/confirm-saving-throw", "/cancel-saving-throw", "/countercharm"}, fields[0]) {
+		if len(fields) == 0 || !slices.Contains([]string{"/saving-throw", "/confirm-saving-throw", "/cancel-saving-throw"}, fields[0]) {
 			return nil, false
 		}
 		return a.submitSaveDamage(fields), true
@@ -84,22 +80,6 @@ func (a *App) updateSaveDamage(msg tea.Msg) (tea.Cmd, bool) {
 func (a *App) submitSaveDamage(fields []string) tea.Cmd {
 	if a.turnBusy {
 		return nil
-	}
-	if fields[0] == "/countercharm" {
-		if len(fields) != 1 || a.saveDamageRequest != nil {
-			a.systemSay("Use /countercharm to preview the declared trigger, then /confirm-saving-throw or /cancel-saving-throw.")
-			return nil
-		}
-		ce, ok := a.engine.(countercharmEngine)
-		if !ok {
-			return nil
-		}
-		ctx, campaign := a.ctx, db.FromPgUUID(a.campaign.ID)
-		a.turnBusy = true
-		return func() tea.Msg {
-			preview, err := ce.PreviewCountercharm(ctx, campaign)
-			return saveDamagePreparedMsg{preview, err}
-		}
 	}
 	choice := ""
 	if len(fields) == 2 && fields[0] == "/saving-throw" && slices.Contains(failedSaveChoices, fields[1]) {

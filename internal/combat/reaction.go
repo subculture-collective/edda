@@ -80,6 +80,9 @@ type ReactionTrigger struct {
 	// familiar waits, before its damage, for the player's Reaction. TargetID
 	// is then the attacker.
 	FamiliarWard *FamiliarWardTrigger `json:"familiar_ward,omitempty"`
+	// Charm is set instead when an effect that would charm or frighten the player waits
+	// for the Bard's Countercharm. TargetID is then the creature whose effect it is.
+	Charm *CharmTrigger `json:"charm,omitempty"`
 }
 
 // Striker is the creature whose hit waits, in the pending trigger, for the
@@ -157,6 +160,32 @@ func (e *Encounter) FamiliarWardPending() bool {
 // SpendFamiliarWard spends the player's Reaction on the waiting hit.
 func (e *Encounter) SpendFamiliarWard() error {
 	if e.Status != "active" || e.Active().Player || !e.FamiliarWardPending() || !e.Reaction.Available {
+		return fmt.Errorf("no eligible reaction is pending")
+	}
+	e.Reaction.Available = false
+	e.EndMergedShadows()
+	return nil
+}
+
+// CharmTrigger is an effect that the player failed to save against and that gives the
+// Charmed or Frightened condition.
+type CharmTrigger struct {
+	Effect    string          `json:"effect"`
+	Condition string          `json:"condition"`
+	Ability   string          `json:"ability"`
+	Save      srd521.SaveRoll `json:"save"`
+	// Hindered says that the save had Disadvantage, whatever it had besides.
+	Hindered bool `json:"hindered,omitempty"`
+}
+
+// CharmPending reports an effect that waits for the player's Countercharm.
+func (e *Encounter) CharmPending() bool {
+	return e.Reaction != nil && e.Reaction.Pending != nil && e.Reaction.Pending.Charm != nil
+}
+
+// SpendCountercharm spends the player's Reaction on the effect that waits.
+func (e *Encounter) SpendCountercharm() error {
+	if !e.CharmPending() || !e.answerable() {
 		return fmt.Errorf("no eligible reaction is pending")
 	}
 	e.Reaction.Available = false
@@ -316,7 +345,7 @@ func (e *Encounter) WhispersPending() bool {
 // or a damaging hit Berserker Retaliation answers.
 // The shared engine validates equipment, current scene and target as well.
 func (e *Encounter) SpendReaction() error {
-	if e.Status != "active" || !e.AsReaction() || e.Reaction == nil || !e.Reaction.Available || e.Reaction.Pending == nil || e.Reaction.Pending.Deflect != nil || e.Reaction.Pending.CuttingWords != nil || e.Reaction.Pending.Shield != nil || e.Reaction.Pending.FoeSpell != nil || e.Reaction.Pending.Fate != nil || e.Reaction.Pending.FamiliarWard != nil || e.Space == nil {
+	if e.Status != "active" || !e.AsReaction() || e.Reaction == nil || !e.Reaction.Available || e.Reaction.Pending == nil || e.Reaction.Pending.Deflect != nil || e.Reaction.Pending.CuttingWords != nil || e.Reaction.Pending.Shield != nil || e.Reaction.Pending.FoeSpell != nil || e.Reaction.Pending.Fate != nil || e.Reaction.Pending.FamiliarWard != nil || e.Reaction.Pending.Charm != nil || e.Space == nil {
 		return fmt.Errorf("No eligible reaction is pending.")
 	}
 	if d := e.Reaction.Pending.Damaged; d != nil && !d.Retaliate {

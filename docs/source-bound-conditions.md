@@ -126,7 +126,8 @@ A Paladin of level 10 or more is immune to Frightened inside its aura, and a
 Frightened instance already held has no effect there. The instance is kept, not
 ended, so it applies again from its own source when the Paladin leaves the aura
 or the aura goes inactive. `srd521.SuppressFrightened` gives that view, and
-`engine.ApplyConditionInstance` refuses a new Frightened instance. See [Aura of
+`engine.ApplyConditionInstance` refuses a new Frightened instance. Allies in the aura
+have the same immunity in a fight. See [Aura of
 Courage](paladin-features.md#aura-of-courage-872).
 
 ## Sleep

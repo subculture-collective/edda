@@ -195,27 +195,43 @@ func (r *emanationRun) foeScare(ctx context.Context, e *combat.Encounter, foe, p
 	}
 	receipt.Save = &save
 	note := fmt.Sprintf("%s uses Scare. Wisdom saving throw %d against DC %d%s", foe.Name, save.Total, save.DC, saver.from())
-	if save.Success {
-		receipt.Outcome = "success"
-		r.areaNotes = append(r.areaNotes, note+" succeeds.")
+	waits, err := r.offerCountercharm(ctx, e, foe.ID, saver, save, scareAction, srd521.ConditionFrightened, srd521.QuasitScareSource)
+	if err != nil {
+		return err
+	}
+	if waits {
+		receipt.Outcome = waitsForCountercharm
+		r.areaNotes = append(r.areaNotes, note+". Failure.")
 		return nil
 	}
 	watch := watchRoll(e, player.ID)
+	outcome, more, err := r.settleScare(ctx, e, foe, player, save.Success)
+	if err != nil {
+		return err
+	}
+	receipt.Outcome = outcome
+	r.areaNotes = append(r.areaNotes, note+"."+more)
+	return watch.noteSave(ctx, r.tx, r.campaignID, e, foe.ID, scareAction, "wisdom", save)
+}
+
+const scareAction = "Scare"
+
+// settleScare is what a save against Scare comes to, and how the turn tells it.
+func (r *emanationRun) settleScare(ctx context.Context, e *combat.Encounter, foe, player *combat.EncounterActor, success bool) (outcome, note string, err error) {
+	if success {
+		return "success", " Success.", nil
+	}
 	cast := "scare:" + uuid.NewString()
 	instance := srd521.ConditionInstance{ID: cast, Condition: srd521.ConditionFrightened, Source: srd521.QuasitScareSource, Creator: foe.ID.String()}
 	applied, err := ApplyConditionInstance(ctx, r.tx, r.campaignID, player.ID, e, instance, r.dice)
 	if err != nil {
-		return err
+		return "", "", err
 	}
 	if !applied.Applied {
-		receipt.Outcome = "immune-to-condition"
-		r.areaNotes = append(r.areaNotes, note+" fails, but you are immune to Frightened.")
-		return nil
+		return "immune-to-condition", " Failure, but you are immune to Frightened.", nil
 	}
-	e.StartAffliction(combat.Affliction{CastID: cast, Spell: "Scare", CasterID: foe.ID, TargetID: player.ID, InstanceID: instance.ID, Source: instance.Source, Ability: "wisdom", DC: srd521.ScareDC}, srd521.EncounterRoundsPerMinute)
-	receipt.Outcome = "frightened"
-	r.areaNotes = append(r.areaNotes, note+" fails: you are Frightened. You repeat the save at the end of each of your turns, and it ends after 1 minute.")
-	return watch.noteSave(ctx, r.tx, r.campaignID, e, foe.ID, "Scare", "wisdom", save)
+	e.StartAffliction(combat.Affliction{CastID: cast, Spell: scareAction, CasterID: foe.ID, TargetID: player.ID, InstanceID: instance.ID, Source: instance.Source, Ability: "wisdom", DC: srd521.ScareDC}, srd521.EncounterRoundsPerMinute)
+	return "frightened", " Failure: you are Frightened. You repeat the save at the end of each of your turns, and it ends after 1 minute.", nil
 }
 
 // foeHeartSight is the Sprite's Heart Sight, once an encounter. What the

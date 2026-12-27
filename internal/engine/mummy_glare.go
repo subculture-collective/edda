@@ -101,6 +101,9 @@ func (r *emanationRun) glareImmune(ctx context.Context, e *combat.Encounter, mum
 
 const dreadfulGlare = "Dreadful Glare"
 
+// waitsForCountercharm is the outcome of a failed save that the Bard may still answer.
+const waitsForCountercharm = "waiting"
+
 // immuneToGlare makes a creature immune to this Mummy's Dreadful Glare for 24 hours.
 func immuneToGlare(ctx context.Context, tx pgx.Tx, campaign, mummy, target uuid.UUID, now int) error {
 	_, err := tx.Exec(ctx, `INSERT INTO srd521_mummy_glare_immunities(campaign_id,source_id,recipient_id,expires_at)
@@ -112,45 +115,59 @@ func immuneToGlare(ctx context.Context, tx pgx.Tx, campaign, mummy, target uuid.
 // glareSave makes the save of a creature Dreadful Glare is used on: name is a foe's,
 // or empty for the player.
 func (r *emanationRun) glareSave(ctx context.Context, e *combat.Encounter, mummy, target uuid.UUID, name string, saver *areaSaver) error {
-	now, err := r.now(ctx, e)
-	if err != nil {
-		return err
-	}
 	saver.against(srd521.ConditionFrightened)
 	watch := watchRoll(e, target)
 	save, err := saver.Save.Roll(r.dice)
 	if err != nil {
 		return err
 	}
-	receipt := mummyGlareReceipt{Save: save, Target: name, Outcome: "immune-to-condition", Source: srd521.MummyGlareSource}
+	receipt := mummyGlareReceipt{Save: save, Target: name, Source: srd521.MummyGlareSource}
 	note := "Dreadful Glare: "
 	if name != "" {
 		note = "Dreadful Glare on " + name + ": "
 	}
 	note += fmt.Sprintf("Wisdom saving throw %d against DC %d%s.", save.Total, save.DC, saver.from())
-	if save.Success {
-		if err := immuneToGlare(ctx, r.tx, r.campaignID, mummy, target, now); err != nil {
-			return err
-		}
-		receipt.Outcome = "immune-to-this-mummy"
-		note += " Success: immune to this Mummy’s Dreadful Glare for 24 hours."
-	} else {
-		instance := srd521.ConditionInstance{ID: "mummy-glare:" + uuid.NewString(), Condition: srd521.ConditionFrightened, Source: srd521.MummyGlareSource, Creator: mummy.String()}
-		applied, err := ApplyConditionInstance(ctx, r.tx, r.campaignID, target, e, instance, r.dice)
+	if name == "" {
+		waits, err := r.offerCountercharm(ctx, e, mummy, saver, save, dreadfulGlare, srd521.ConditionFrightened, srd521.MummyGlareSource)
 		if err != nil {
 			return err
 		}
-		if applied.Applied {
-			e.AddTimed(combat.TimedCondition{HolderID: target, InstanceID: instance.ID, Source: instance.Source, EndsOn: mummy, SkipApplied: true})
-			receipt.Outcome = "frightened"
-			note += " Failure: Frightened until the end of the Mummy’s next turn."
-		} else {
-			note += " Failure: immune to Frightened."
+		if waits {
+			receipt.Outcome = waitsForCountercharm
+			r.mummyGlareSaves, r.areaNotes = append(r.mummyGlareSaves, receipt), append(r.areaNotes, note+" Failure.")
+			return nil
 		}
 	}
+	outcome, more, err := r.settleGlare(ctx, e, mummy, target, save.Success)
+	if err != nil {
+		return err
+	}
+	receipt.Outcome = outcome
+	note += more
 	r.mummyGlareSaves = append(r.mummyGlareSaves, receipt)
 	r.areaNotes = append(r.areaNotes, note)
 	return watch.noteSave(ctx, r.tx, r.campaignID, e, mummy, dreadfulGlare, "wisdom", save)
+}
+
+// settleGlare is what a save against Dreadful Glare comes to, and how the turn tells it.
+func (r *emanationRun) settleGlare(ctx context.Context, e *combat.Encounter, mummy, target uuid.UUID, success bool) (outcome, note string, err error) {
+	if success {
+		now, err := r.now(ctx, e)
+		if err != nil {
+			return "", "", err
+		}
+		return "immune-to-this-mummy", " Success: immune to this Mummy’s Dreadful Glare for 24 hours.", immuneToGlare(ctx, r.tx, r.campaignID, mummy, target, now)
+	}
+	instance := srd521.ConditionInstance{ID: "mummy-glare:" + uuid.NewString(), Condition: srd521.ConditionFrightened, Source: srd521.MummyGlareSource, Creator: mummy.String()}
+	applied, err := ApplyConditionInstance(ctx, r.tx, r.campaignID, target, e, instance, r.dice)
+	if err != nil {
+		return "", "", err
+	}
+	if !applied.Applied {
+		return "immune-to-condition", " Failure: immune to Frightened.", nil
+	}
+	e.AddTimed(combat.TimedCondition{HolderID: target, InstanceID: instance.ID, Source: instance.Source, EndsOn: mummy, SkipApplied: true})
+	return "frightened", " Failure: Frightened until the end of the Mummy’s next turn.", nil
 }
 
 // npcRottingFist is what a Rotting Fist that hit does to a creature other than the

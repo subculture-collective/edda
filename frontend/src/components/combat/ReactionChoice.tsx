@@ -32,6 +32,7 @@ export function ReactionChoice({ campaignId, actorId, sheet, encounter }: {
  const cast = trigger.foe_spell;
  const castWords: Record<string, string> = { 'hold-person': 'Hold Person on you', 'magic-missile': 'Magic Missile at you' };
  const ward = trigger.familiar_ward;
+ const charm = trigger.charm;
  // Spell Scrolls of the Reaction spell that this character can read.
  const scrolls = (spell: string) => (inventory.data ?? []).filter(item => item.quantity > 0 && item.spells?.some(entry => entry.id === spell));
  const castWith = (spell: string, slot: string) => scrolls(spell).length > 0 ? `${slot} or a Spell Scroll` : slot;
@@ -40,6 +41,8 @@ export function ReactionChoice({ campaignId, actorId, sheet, encounter }: {
   <div className="min-h-0 flex-1 overflow-y-auto">
    <p role="status" className="text-sm text-champagne">{ward
     ? `${target?.name ?? 'The foe'}'s ${ward.attack.weapon} ${ward.attack.outcome} on ${ward.attack.target} (total ${ward.attack.total}) for ${ward.attack.damage} ${ward.attack.damage_type} damage, which is waiting. You may give your familiar Resistance to that damage, spending your reaction, or decline and keep it.`
+    : charm
+    ? `You failed the ${charm.ability[0].toUpperCase()}${charm.ability.slice(1)} saving throw (total ${charm.save.total}) against ${target?.name ?? 'the foe'}'s ${charm.effect}, which would give you the ${charm.condition[0].toUpperCase()}${charm.condition.slice(1)} condition. You may use Countercharm to roll that save again ${charm.hindered ? 'on one new d20, because its Advantage and your Disadvantage cancel out' : 'with Advantage'}, spending your reaction, or decline and keep it.`
     : trigger.improve_fate
     ? `${target?.name ?? 'The foe'}'s ${trigger.improve_fate.attack.weapon} ${trigger.improve_fate.attack.outcome} (total ${trigger.improve_fate.attack.total} against your Armor Class ${trigger.improve_fate.armor_class}) for ${trigger.improve_fate.attack.damage} ${trigger.improve_fate.attack.damage_type} damage, which is waiting. You may use Improve Fate to subtract 2d4 from the attack roll, spending your one use (not your reaction), or decline and keep it.`
     : cast
@@ -91,7 +94,11 @@ export function ReactionChoice({ campaignId, actorId, sheet, encounter }: {
    <button type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection('combat-familiar-ward')}>Preview Resistance for your familiar</button>
    <button type="button" className="hud-btn min-h-11" onClick={() => setSelection('combat-decline-reaction')}>Preview decline</button>
   </div>}
-  {!selection && !ward && !trigger.improve_fate && !trigger.cutting_words && !trigger.shield && !cast && !damaged && <div className="flex shrink-0 flex-col gap-2">
+  {!selection && charm && <div className="flex shrink-0 flex-col gap-2">
+   <button type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection('countercharm')}>Preview Countercharm</button>
+   <button type="button" className="hud-btn min-h-11" onClick={() => setSelection('combat-decline-reaction')}>Preview decline</button>
+  </div>}
+  {!selection && !ward && !charm && !trigger.improve_fate && !trigger.cutting_words && !trigger.shield && !cast && !damaged && <div className="flex shrink-0 flex-col gap-2">
    {!onlyStone && <button type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection(uncanny ? 'combat-uncanny-dodge' : trigger.deflect ? 'combat-deflect' : `combat-react:${trigger.form ?? trigger.weapon_id}`)}>{uncanny ? 'Preview Uncanny Dodge' : trigger.deflect ? 'Preview Deflect Attacks' : 'Preview opportunity attack'}</button>}
    {stone && trigger.deflect && <button type="button" className="hud-btn hud-btn-primary min-h-11" onClick={() => setSelection('combat-stones-endurance')}>Preview Stone&apos;s Endurance</button>}
    <button type="button" className="hud-btn min-h-11" onClick={() => setSelection('combat-decline-reaction')}>Preview decline</button>

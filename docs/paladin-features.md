@@ -197,9 +197,15 @@ and every other feature that reads the aura's membership use the same
 `auraReaches`, so the larger radius and an Incapacitated source reach them too.
 A source at 31 feet, or a level 17 Paladin's source at 11, reaches no one.
 
-**Limit.** The encounter has no ally, so only the Paladin's own saves use the aura
-in play. `ChooseAura` and the recipient choice are rules functions with tests;
-nothing saves a recipient's choice yet.
+In a fight the aura covers the Paladin's allies too
+(`internal/combat/paladin_aura.go`): an ally's saving throw adds the bonus while its
+ruled distance from the Paladin is within the radius, and the result says so. It does
+not reach an ally at an unknown distance, one with a wall or Total Cover between them,
+or one that is off the battlefield.
+
+**Limit.** An encounter holds one player character, so no creature is ever in two
+auras. `ChooseAura` and the recipient choice are rules functions with tests; nothing
+saves a recipient's choice yet.
 
 ## Radiant Strikes (#873)
 
@@ -225,6 +231,8 @@ creature leaves the aura or the aura goes inactive. In play:
 
 - `ResolveCheck` ignores a Frightened instance on the Paladin's own ability
   checks while its own aura covers it.
+- An ally in the aura takes no new Frightened instance, and one that it holds has no
+  effect on it while it stays there (`Encounter.AuraWards`).
 - The encounter actor carries `courage` from its sheet at the start.
   `Encounter.combatant` and `CanApproach` read its conditions without the
   Frightened instances, so a Frightened instance no longer gives the attack

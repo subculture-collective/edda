@@ -697,13 +697,6 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = saved, "srd_save_damage", "Failed saving throw"
 		narrative = saved.Narrative(pc.Name)
-	} else if request.Intent.Kind == srd521.CountercharmAction {
-		resolved, err := resolveCountercharm(ctx, tx, campaignID, pc.ID, pc.Stats, sheet, encounter, dice)
-		if err != nil {
-			return nil, err
-		}
-		receipt, tool, label = resolved, "srd_countercharm", "Countercharm"
-		narrative = countercharmNarrative(resolved)
 	} else if request.Intent.Kind == srd521.FallResolve {
 		fallReceipt, err := resolveDeclaredFall(ctx, tx, campaignID, pc.ID, pc.HP, pc.Stats, prepared.Fall, request.Intent.Skill, sheet, dice)
 		if err != nil {
@@ -994,6 +987,13 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		encounter.Reaction.Pending = nil
 		tool, label = "srd_encounter", "Investment of the Chain Master"
 		narrative = "Investment of the Chain Master: your familiar has Resistance to the damage of that hit. One reaction spent."
+	} else if request.Intent.Kind == srd521.CountercharmAction {
+		rolled, told, err := emanation.resolveCountercharm(ctx, encounter, sheet)
+		if err != nil {
+			return nil, err
+		}
+		resume = &npcResume{over: true}
+		receipt, tool, label, narrative = rolled, "srd_countercharm", "Countercharm", told
 	} else if request.Intent.Kind == combat.EncounterWholeness {
 		healed, err := resolveWholeness(ctx, tx, campaignID, pc, sheet, encounter, dice)
 		if err != nil {
@@ -1674,6 +1674,12 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			resume = &npcResume{ward: encounter.Reaction.Pending.FamiliarWard}
 			encounter.Reaction.Pending = nil
 			narrative = "Resistance for your familiar declined. No reaction spent; the waiting hit resolves."
+		} else if encounter.CharmPending() {
+			var err error
+			if narrative, err = emanation.declineCountercharm(ctx, encounter); err != nil {
+				return nil, err
+			}
+			resume = &npcResume{over: true}
 		} else if encounter.DamagedPending() {
 			resume = &npcResume{index: encounter.Reaction.Pending.Damaged.Index}
 			encounter.Reaction.Pending = nil
@@ -2757,7 +2763,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if prepared.Sight != nil {
 		payload["sight"] = prepared.Sight
 	}
-	if request.Intent.Kind == combat.EncounterReact || request.Intent.Kind == combat.EncounterDeflect || request.Intent.Kind == combat.EncounterUncannyDodge || request.Intent.Kind == combat.EncounterCuttingWords || request.Intent.Kind == combat.EncounterHellishRebuke || request.Intent.Kind == combat.EncounterHuntersDefense || request.Intent.Kind == combat.EncounterShield || request.Intent.Kind == combat.EncounterCounterspell || request.Intent.Kind == combat.EncounterFamiliarWard || request.Intent.Kind == combat.EncounterStonesEndurance || request.Intent.Kind == combat.EncounterStormsThunder {
+	if request.Intent.Kind == combat.EncounterReact || request.Intent.Kind == combat.EncounterDeflect || request.Intent.Kind == combat.EncounterUncannyDodge || request.Intent.Kind == combat.EncounterCuttingWords || request.Intent.Kind == combat.EncounterHellishRebuke || request.Intent.Kind == combat.EncounterHuntersDefense || request.Intent.Kind == combat.EncounterShield || request.Intent.Kind == combat.EncounterCounterspell || request.Intent.Kind == combat.EncounterFamiliarWard || request.Intent.Kind == srd521.CountercharmAction || request.Intent.Kind == combat.EncounterStonesEndurance || request.Intent.Kind == combat.EncounterStormsThunder {
 		payload["reaction_cost"] = 1
 	}
 	if request.Intent.Kind == combat.EncounterDecline {
@@ -3112,6 +3118,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		} else if encounter.FamiliarWardPending() {
 			a := encounter.Reaction.Pending.FamiliarWard.Attack
 			narrative += fmt.Sprintf(" %s: %s on %s (d20 %d + %d = %d), %d %s damage is waiting. Give your familiar Resistance or decline; no damage has been applied and no reaction spent.", a.Weapon, a.Outcome, a.Target, a.Die, a.Modifier.Value, a.Total, a.Damage, a.DamageType)
+		} else if encounter.CharmPending() {
+			c := encounter.Reaction.Pending.Charm
+			narrative += fmt.Sprintf(" You failed the save, and %s would give you the %s condition. Use Countercharm to roll it again with Advantage, or decline; no reaction has been spent.", c.Effect, capitalWord(c.Condition))
 		} else if encounter.CuttingWordsPending() {
 			a := encounter.Reaction.Pending.CuttingWords.Attack
 			narrative += fmt.Sprintf(" %s: %s (d20 %d + %d = %d), %d %s damage is waiting. Use Cutting Words or decline it; no damage has been applied and no reaction spent.", a.Weapon, a.Outcome, a.Die, a.Modifier.Value, a.Total, a.Damage, a.DamageType)

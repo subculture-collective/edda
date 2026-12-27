@@ -49,7 +49,7 @@ func (r *emanationRun) lifeDrain(ctx context.Context, e *combat.Encounter, wight
 	}
 	note := fmt.Sprintf("%s uses Life Drain: %s %s a Constitution saving throw (d20 %d = %d against DC %d).", wight.Name, player.Name, word, save.Die, save.Total, save.DC)
 	for _, from := range saver.Notes {
-		note += " Advantage from " + from + "."
+		note += saveNote(from)
 	}
 	watch := watchRoll(e, player.ID)
 	if !save.Success {

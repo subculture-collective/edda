@@ -156,20 +156,17 @@ func (e *Encounter) CoverOf(id uuid.UUID, declared string) string {
 }
 
 // inSmiteProtection reports a creature in the aura of a live Smite of
-// Protection: the Paladin, or a living ally whose ruled distance from the
-// Paladin is within the aura. An unresolved distance is outside it, and the
-// aura covers no one while its Paladin is Incapacitated.
+// Protection.
 func (e *Encounter) inSmiteProtection(id uuid.UUID) bool {
 	paladin := e.player()
-	if paladin == nil || paladin.IsIncapacitated() {
+	if paladin == nil {
 		return false
 	}
 	smite := e.turnEffectOn(paladin.ID, TurnEffectSmiteProtection)
 	if smite == nil {
 		return false
 	}
-	distance := e.DistanceTo(id)
-	return id == paladin.ID || e.IsAlly(id) && distance >= 0 && distance <= smite.Amount
+	return e.inAura(id, smite.Amount)
 }
 
 // untilNextTurn adds a self effect that ends when the player's next turn

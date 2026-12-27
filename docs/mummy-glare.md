@@ -64,6 +64,9 @@ success the saved campaign clock starts 24 hours of immunity to this Mummy's Gla
 Another Mummy is another source, and other characters don't share the immunity. A foe
 that a raised Mummy glares at saves and gains the immunity in the same way.
 
+When the player is a Bard who can use [Countercharm](countercharm.md), a failed save waits
+for that choice before the condition or the immunity is given.
+
 The web and terminal results show the rolls and outcomes, not the private immunity
 records.
 

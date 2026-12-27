@@ -103,7 +103,7 @@ func (r *emanationRun) ghastStenchTurnStart(ctx context.Context, e *combat.Encou
 		who := "A creature"
 		if actor.Player {
 			who = "You"
-		} else if source.Ally && actor.Hidden == nil {
+		} else if actor.Ally || source.Ally && actor.Hidden == nil {
 			who = actor.Name
 		}
 		line := fmt.Sprintf("Ghast Stench: %s rolled %d against Constitution save DC %d%s.", who, roll.Total, roll.DC, saver.from())

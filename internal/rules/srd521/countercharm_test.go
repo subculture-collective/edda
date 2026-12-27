@@ -74,20 +74,3 @@ func TestCountercharmRefusesEveryOtherTrigger(t *testing.T) {
 		t.Error("the level-seven Bard lacks the Countercharm capability")
 	}
 }
-
-func TestDecodePendingCountercharmFailsClosed(t *testing.T) {
-	valid := []byte(`{"srd521_countercharm":{"id":"effect-1","encounter_id":"encounter-1","target_id":"00000000-0000-0000-0000-000000000001","condition":"frightened","ability":"wisdom","modifier":1,"dc":14,"die":2,"source":"srd-5.2.1:content/spells/fear","creator":"00000000-0000-0000-0000-000000000002"}}`)
-	pending, err := DecodePendingCountercharm(valid)
-	if err != nil || pending == nil || pending.DC != 14 {
-		t.Fatalf("pending trigger: %#v %v", pending, err)
-	}
-	for _, raw := range [][]byte{
-		[]byte(`{"srd521_countercharm":{"id":"effect-1","encounter_id":"encounter-1","target_id":"target","condition":"poisoned","ability":"wisdom","modifier":1,"dc":14,"die":2,"source":"srd-5.2.1:content/spells/fear","creator":"creator"}}`),
-		[]byte(`{"srd521_countercharm":{"id":"effect-1","encounter_id":"encounter-1","target_id":"target","condition":"frightened","ability":"wisdom","modifier":1,"dc":14,"die":18,"source":"srd-5.2.1:content/spells/fear","creator":"creator"}}`),
-		[]byte(`{"srd521_countercharm":{"id":"effect-1","encounter_id":"encounter-1","target_id":"target","condition":"frightened","ability":"wisdom","modifier":1,"dc":14,"die":2,"source":"srd-5.2.1:content/spells/fear","creator":"creator","client":"no"}}`),
-	} {
-		if pending, err := DecodePendingCountercharm(raw); err == nil || pending != nil {
-			t.Errorf("accepted unsupported trigger: %#v %v", pending, err)
-		}
-	}
-}

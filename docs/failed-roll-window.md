@@ -74,9 +74,8 @@ Action `combat-roll-choice` with `entry_id`:
 
 - Edda plays no Bard weapon attack, so Peerless Skill on an attack roll is
   covered by the rules tests only.
-- Countercharm (#522) answers a failed save against Charmed or Frightened. No
-  foe forces such a save on the player yet, and allies make no saves, so it
-  has no trigger.
+- [Countercharm](countercharm.md) (#522) answers a failed save against Charmed or
+  Frightened. It has its own pause, on the foe's turn.
 - Other ability checks with a known outcome (a fall into water, an object
   check, Use Magic Device, the Easy Athletics fixture) keep their own handling;
   the Easy Athletics fixture keeps its Tactical Mind window.

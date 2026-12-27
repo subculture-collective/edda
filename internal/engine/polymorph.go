@@ -30,6 +30,13 @@ func fighter(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.Pla
 	}
 	speed, walkBeforeFlight := encounterSpeeds(pc, sheet, now, flight, mist)
 	a := combat.EncounterActor{ID: pc.ID, Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Speed: speed, WalkBeforeFlight: walkBeforeFlight, LargeForm: largeFormFeet(pc.Stats, now) > 0, Exhaustion: sheet.Exhaustion, AttacksPerAction: sheet.AttacksPerAction(), Elusive: srd521.HasFeature(sheet, srd521.FeatureElusive), Courage: srd521.HasFeature(sheet, srd521.FeatureAuraOfCourage) && srd521.PaladinLevel(sheet) >= srd521.AuraOfCourageLevel, Devotion: srd521.HasFeature(sheet, srd521.FeatureAuraOfDevotion) && srd521.PaladinLevel(sheet) >= srd521.AuraOfDevotionLevel, PoisonImmune: srd521.HasFeature(sheet, srd521.FeatureNaturesWard), Grappler: srd521.HasFeat(sheet, srd521.FeatGrappler), Lucky: srd521.HasLuck(sheet)}
+	if source, ok := srd521.SelfAuraSource(sheet, &srd521.Conditions{}, "self"); ok {
+		bonus, err := srd521.ChooseAura([]srd521.AuraSource{source}, "")
+		if err != nil || bonus == nil {
+			return combat.EncounterActor{}, ErrActionRefresh
+		}
+		a.Aura = &combat.Aura{Feet: srd521.AuraRadius(source.Level), Bonus: bonus.Bonus}
+	}
 	if a.LargeForm {
 		a.Size = "large"
 	}
