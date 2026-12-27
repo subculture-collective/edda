@@ -53,8 +53,8 @@ every other damage part are rolled or added once, after the choice.
 - **Web.** While the window waits, the combat view shows the two rolls and two
   buttons that preview a roll; the ordinary confirmation then commits it.
   `savage` on the player actor of the encounter holds the window.
-- **TUI.** The terminal has no encounter weapon attack command yet, so it has no
-  control for this window.
+- **TUI.** The terminal has no control for this window. A player who gets one
+  answers it in the web app.
 
 ## Not covered
 

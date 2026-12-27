@@ -200,11 +200,10 @@ A Barbarian masters 2 kinds of Simple or Martial melee weapon, 3 from level 4 an
 checks the choices against that row: the count must be exact, every weapon must
 be on the Weapons table as a Simple or Martial melee weapon whose mastery
 property Edda plays, and none may repeat; a ranged-only weapon is refused.
-`ReplaceBarbarianMastery` swaps exactly one choice, and only once a Long Rest has
-finished. This is choice storage only, like the Rogue's: the property each
-weapon gives comes from the table and is played by the weapon attacks that read
-it, and no weapon the character carries is mastered because of the choices. The
-Barbarian fixtures have no weapon attack, so nothing reads them yet.
+A Barbarian may [replace one](class-actions.md#mastered-weapons) when a Long Rest
+has finished. The choices are kept in `features.barbarian_choices.masteries`, and
+weapon attacks read them there; the property each weapon gives comes from the
+table.
 
 ## Improved Brutal Strike at level 17 (#458)
 
@@ -299,8 +298,9 @@ escapes, which all roll through `srd521.ResolveCheck`.
   and a Reckless Attack. Check receipts show Indomitable Might; rest receipts
   list the rolled Hit Dice and recovered Rage uses; attack receipts show Rage
   Damage.
-- **TUI.** The Character tab lists Rage uses and the features. The TUI starts
-  no encounter and has no rest command, so these stay in the web client.
+- **TUI.** The Character tab lists Rage uses and the features. `/feature` uses
+  Rage, Instinctive Pounce and Persistent Rage ([class
+  actions](class-actions.md)), and `/rest short dice=N` spends Hit Dice.
 
 ## Verification
 

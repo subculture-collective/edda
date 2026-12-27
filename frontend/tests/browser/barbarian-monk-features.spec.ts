@@ -11,7 +11,7 @@ const encounter = {
   budget: { action: true, bonus_action: true, movement: 30 },
   space: { distance_feet: 5, line_of_sight: true, cover: 'none', revision: 'r' },
 };
-const sheetFor = (scope: string, capability: string, label: string) => ({ ...fixture.sheet, scope, capabilities: [{ id: capability, label, source_id: capability, playable: true }] });
+const sheetFor = (scope: string, capability: string, label: string) => ({ ...fixture.sheet, scope, capabilities: [{ id: capability, label, source_id: capability, playable: true }], class_actions: [{ kind: `combat-${capability}`, label }] });
 const base = { rules_version: 'srd-5.2.1', available: true, targets: [], costs: [], cost_status: 'requires-adjudication', source_ids: [] };
 
 for (const width of [1440, 390]) {
@@ -161,7 +161,7 @@ for (const width of [1440, 390]) {
     await page.getByRole('tab', { name: 'Character', exact: true }).click();
     await expect(page.getByText('Your class uses and spell slots are listed under Resources', { exact: false })).toBeVisible();
     const actions = page.getByLabel('Character action');
-    await expect(actions.locator('optgroup[label="Class features"] option')).toHaveText(['Rage: enter or extend (Bonus Action)', 'Short Rest (one hour; no Hit Dice)', 'Short Rest (one hour; spend up to 1 Hit Die)', 'Short Rest (one hour; spend up to 2 Hit Dice)', 'Long Rest (eight hours; includes sleep)', 'Long Rest resumed after one interruption (nine hours)', ...[1, 2, 3, 4, 5, 6, 7].map(hours => `Long Rest stopped after ${hours} ${hours === 1 ? 'hour' : 'hours'} (Short Rest benefits)`)]);
+    await expect(actions.locator('optgroup[label="Rests"] option')).toHaveText(['Short Rest (one hour; no Hit Dice)', 'Short Rest (one hour; spend up to 1 Hit Die)', 'Short Rest (one hour; spend up to 2 Hit Dice)', 'Long Rest (eight hours; includes sleep)', 'Long Rest resumed after one interruption (nine hours)', ...[1, 2, 3, 4, 5, 6, 7].map(hours => `Long Rest stopped after ${hours} ${hours === 1 ? 'hour' : 'hours'} (Short Rest benefits)`)]);
     const preview = () => page.getByRole('button', { name: 'Preview action', exact: true }).click();
     const confirmButton = page.getByRole('button', { name: 'Confirm action', exact: true });
     await actions.selectOption('combat-rage');
@@ -215,7 +215,6 @@ for (const width of [1440, 390]) {
     await page.getByRole('tab', { name: 'Character', exact: true }).click();
     const actions = page.getByLabel('Character action');
     await expect(actions.locator('option[value="combat-unarmed-strike:damage-reckless"]')).toHaveText('Unarmed Strike: damage with Reckless Attack');
-    await expect(actions.locator('option[value^="combat-rage:pounce-"]')).toHaveText([5, 10, 15].map(feet => `Rage with Instinctive Pounce: move ${feet} feet toward the foe`));
     await actions.selectOption('rest-long:resumed-1');
     await page.getByRole('button', { name: 'Preview action', exact: true }).click();
     await expect(page.getByText('Rage: regain all spent uses', { exact: false })).toBeVisible();
@@ -231,7 +230,7 @@ for (const width of [1440, 390]) {
   test(`shows Monk's Focus and confirms Wholeness of Body at ${width}px`, async ({ page, game }) => {
     await page.setViewportSize({ width, height: 844 });
     const confirmed: Record<string, unknown>[] = [];
-    const sheet = { ...fixture.sheet, scope: 'monk-6-features-isolated-fixture', monk_level: 6, focus_save_dc: { value: 14, derivation: [{ label: "Monk's Focus base", value: 8, source_id: 'focus' }, { label: 'wisdom', value: 3, source_id: 'wisdom' }, { label: 'Proficiency Bonus', value: 3, source_id: 'pb' }] }, capabilities: ['martial-arts', 'monks-focus', 'wholeness-of-body'].map(id => ({ id, label: id, source_id: id, playable: true })), resources: [{ id: 'monks-focus', label: 'Focus Points', current: 2, maximum: 6, source_id: 'focus' }, { id: 'wholeness-of-body', label: 'Wholeness of Body', current: 3, maximum: 3, source_id: 'wholeness' }] };
+    const sheet = { ...fixture.sheet, scope: 'monk-6-features-isolated-fixture', monk_level: 6, focus_save_dc: { value: 14, derivation: [{ label: "Monk's Focus base", value: 8, source_id: 'focus' }, { label: 'wisdom', value: 3, source_id: 'wisdom' }, { label: 'Proficiency Bonus', value: 3, source_id: 'pb' }] }, capabilities: ['martial-arts', 'monks-focus', 'wholeness-of-body'].map(id => ({ id, label: id, source_id: id, playable: true })), class_actions: [{ kind: 'combat-wholeness-of-body', label: 'Wholeness of Body' }], resources: [{ id: 'monks-focus', label: 'Focus Points', current: 2, maximum: 6, source_id: 'focus' }, { id: 'wholeness-of-body', label: 'Wholeness of Body', current: 3, maximum: 3, source_id: 'wholeness' }] };
     await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: { ...character(), hp: 30, max_hp: 45, level: 6, rules_version: 'srd-5.2.1', sheet } }));
     await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', route => {
       const { actor_id, ...intent } = Object.fromEntries(new URL(route.request().url()).searchParams);

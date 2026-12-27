@@ -18,10 +18,15 @@ import (
 type fightMock struct {
 	packMock
 	target uuid.UUID
+	// foes offers two creatures to step toward or away from.
+	foes bool
 }
 
 func (m *fightMock) PreviewFight(_ context.Context, _ uuid.UUID, intent game.ActionIntent) (*game.ActionPreview, error) {
 	kind := intent.Kind
+	if (kind == combat.EncounterApproach || kind == combat.EncounterRetreat) && m.foes {
+		return &game.ActionPreview{Available: true, ExpectedRevision: "fight", Intent: intent, Options: []string{"Move."}, Targets: []game.ActionTarget{{ID: m.target, Label: "Known rival"}, {ID: uuid.New(), Label: "Second rival"}}}, nil
+	}
 	if kind != combat.EncounterStart && kind != combat.EncounterReact && kind != combat.EncounterGiantBoon && kind != combat.EncounterWildShape && kind != combat.EncounterFamiliarAttack {
 		return &game.ActionPreview{Available: true, ExpectedRevision: "fight", Intent: intent}, nil
 	}
@@ -83,6 +88,9 @@ func TestTUIFight(t *testing.T) {
 	// with more, it lists them.
 	for command, want := range map[string]game.ActionIntent{
 		"/fight boon " + m.target.String():                     {Kind: combat.EncounterGiantBoon},
+		"/fight escape athletics":                              {Kind: combat.EncounterEscape, Skill: "athletics"},
+		"/fight escape acrobatics strength":                    {Kind: combat.EncounterEscape, Skill: "acrobatics", Ability: "strength"},
+		"/fight escape free":                                   {Kind: combat.EncounterEscape, Skill: srd521.FreeEscapeSkill},
 		"/fight jaunt":                                         {Kind: combat.EncounterCloudsJaunt},
 		"/fight large-form":                                    {Kind: combat.EncounterLargeForm},
 		"/fight large-form end":                                {Kind: combat.EncounterLargeForm, EntryID: "end"},
@@ -136,6 +144,24 @@ func TestTUIFight(t *testing.T) {
 			t.Fatalf("%s was held", command)
 		}
 	}
+	// Among several foes a step may name the one it is measured from.
+	m.foes = true
+	send("/fight retreat")
+	if p := a.records.pack; p == nil || p.TargetID != uuid.Nil || !strings.Contains(a.narrativeView().View(), "Your foes: Known rival ("+m.target.String()+")") {
+		t.Fatalf("retreat: %+v", p)
+	}
+	send("/cancel-fight")
+	send("/fight approach " + m.target.String())
+	if p := a.records.pack; p == nil || p.Intent.Kind != combat.EncounterApproach || p.TargetID != m.target {
+		t.Fatalf("approach: %+v", p)
+	}
+	send("/cancel-fight")
+	for _, command := range []string{"/fight approach " + uuid.NewString(), "/fight retreat now", "/fight escape", "/fight escape stealth"} {
+		if send(command); a.records.pack != nil {
+			t.Fatalf("%s was held", command)
+		}
+	}
+	m.foes = false
 	send("/fight boon")
 	if view := a.narrativeView().View(); !strings.Contains(view, "Creatures you just hit: Known rival") {
 		t.Fatal(view)

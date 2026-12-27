@@ -1848,6 +1848,9 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 					p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rules-glossary/"+map[string]string{"climb": "climbing", "swim": "swimming"}[ruled.Mode])
 				}
 			}
+			if intent.Kind != combat.EncounterMove {
+				aimedMove(encounter, p)
+			}
 			if note := swimNote(encounter); note != "" {
 				p.Options = append(p.Options, note)
 				p.SourceIDs = append(p.SourceIDs, srd521.SwimmingSource)

@@ -421,6 +421,15 @@ func TestIntegrationNaturalRecoverySlotsOnAShortRest(t *testing.T) {
 	rest := func(levels ...int) game.ActionIntent {
 		return game.ActionIntent{Kind: srd521.ShortRest, EntryID: srd521.ShortRestNaturalRecoveryEntry("", levels)}
 	}
+	// The sheet offers it, and the terminal's rest names it beside the Hit Dice.
+	if !srd521.HasFeature(f.sheet(), srd521.FeatureNaturalRecovery) {
+		t.Fatal("the sheet does not offer Natural Recovery")
+	}
+	terminal, err := f.featureEngine().PreviewRest(t.Context(), f.campaign, "rest-short+natural-recovery=1,2+dice=1")
+	f.must(err)
+	if !terminal.Available || terminal.Intent.EntryID != srd521.ShortRestNaturalRecoveryEntry("hit-dice-1", []int{1, 2}) {
+		t.Fatalf("terminal rest: %+v", terminal)
+	}
 	// Level 6 allows a combined level of 3.
 	for _, refused := range []struct {
 		levels []int

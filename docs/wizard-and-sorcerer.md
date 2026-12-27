@@ -3,7 +3,7 @@
 Parts of #2153 (Wizard) and #2151 (Sorcerer). These run on the isolated
 [class feature fixtures](class-features.md): an entitled Wizard or Sorcerer of
 any level from 1 to 20, built the same way as the Fighter, Bard, Cleric and
-Druid in [class resources](class-resources.md). No player can reach them.
+Druid in [class resources](class-resources.md). Characters [made in play](class-creation.md) use the same rules.
 [Character advancement](character-advancement.md) describes the isolated
 entry and level choices. Casting requires the entitlement below.
 
@@ -415,7 +415,7 @@ Neither is a cast.
   `features.created_slots`, show as `created-slot-N` and are gone after a
   completed Long Rest.
 
-The web Character tab offers both under Class features. The TUI has no command.
+Both clients list both as [class actions](class-actions.md).
 
 ## Sorcerer spell slots (#1182)
 
@@ -493,8 +493,8 @@ spells, within the table's count, of a slot level the Wizard has, so it can grow
 when the table does). The cantrip must be known and replaced by a Wizard cantrip
 not yet known. Any refused choice refuses the whole rest. A rest stopped early, a
 Short Rest and any other class carry no such change. The web Long Rest option
-shows the book's spells as checkboxes and a cantrip swap; the TUI has no rest
-action.
+shows the book's spells as checkboxes and a cantrip swap; the terminal takes
+`/rest long prepare=SPELL,SPELL cantrip=OLD>NEW`.
 
 ## Memorize Spell (#1783)
 
@@ -556,8 +556,8 @@ tests pin those grants for the Sorcerer.
 
 - **Web.** The Character tab lists the resources, capabilities and, for a
   Wizard, the spellbook. Class features offers Innate Sorcery.
-- **TUI.** The sheet shows the same resources, capabilities and spellbook. The
-  TUI has no encounter, so Innate Sorcery is web only.
+- **TUI.** The sheet shows the same resources, capabilities and spellbook.
+  `/feature` uses Innate Sorcery.
 
 ## Not covered
 

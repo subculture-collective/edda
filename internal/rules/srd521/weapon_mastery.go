@@ -65,9 +65,11 @@ type MasteryReceipt struct {
 	SourceIDs []string    `json:"source_ids"`
 }
 
-// MasteryChoices reads the weapons recorded at creation as Weapon Mastery
-// choices (stats.srd521_creation.weapon_mastery). Missing state is no choice;
-// a malformed record fails closed.
+// MasteryChoices reads the weapons a character masters: a Fighter's and a
+// Barbarian's from their class choices, which grow with the level, and any
+// other class's from its creation record
+// (stats.srd521_creation.weapon_mastery). Missing state is no choice; a
+// malformed record fails closed.
 func MasteryChoices(stats []byte) ([]string, error) {
 	var envelope struct {
 		Creation json.RawMessage `json:"srd521_creation"`
@@ -85,6 +87,9 @@ func MasteryChoices(stats []byte) ([]string, error) {
 	}
 	if f := envelope.Build.Features; f != nil && f.FighterChoices != nil {
 		return f.FighterChoices.Masteries, nil
+	}
+	if f := envelope.Build.Features; f != nil && f.BarbarianChoices != nil {
+		return f.BarbarianChoices.Masteries, nil
 	}
 	if m := envelope.Build.Multiclass; m != nil && m.Enter.Class == "fighter" && envelope.Build.Advancement != nil && envelope.Build.Advancement.Entered == "fighter" && m.Enter.FighterChoices != nil {
 		return m.Enter.FighterChoices.Masteries, nil
@@ -117,6 +122,10 @@ func WeaponMastery(sheet *CharacterSheet, stats []byte, weapon string) (string, 
 	}
 	if count := FighterMasteryCount(sheet); count != 0 && !correctMasteryKinds(choices, FighterMasteryWeapons(), count) {
 		return "", nil
+	}
+	// A Barbarian's next mastery can be recorded just before the level that gives it.
+	if count := barbarianMasteryCount(sheet); count > 0 && len(choices) > count {
+		choices = choices[:count]
 	}
 	if !slices.Contains(choices, w.Name) {
 		return "", nil

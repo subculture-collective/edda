@@ -63,6 +63,16 @@ func channelOffer(encounter *combat.Encounter, id uuid.UUID, label string, feet 
 	return t
 }
 
+// offeredTargets counts the targets an action may name.
+func offeredTargets(p *ActionPreview) (n int) {
+	for _, t := range p.Targets {
+		if t.UnavailableReason == "" {
+			n++
+		}
+	}
+	return n
+}
+
 // channelSightFeet is the reach of an effect and whether it needs sight.
 func channelSightFeet(entry string) (feet int, sight bool) {
 	switch srd521.ChannelEntryBase(entry) {
@@ -129,9 +139,7 @@ func prepareChannelDivinity(pc domain.PlayerCharacter, intent ActionIntent, enco
 			p.Targets = append(p.Targets, channelOffer(encounter, id, encounterActorName(encounter, id), feet, sight))
 		}
 	}
-	choosable := func() bool {
-		return slices.ContainsFunc(p.Targets, func(t ActionTarget) bool { return t.UnavailableReason == "" })
-	}
+	choosable := func() bool { return offeredTargets(p) > 0 }
 	switch base {
 	case srd521.ChannelDivineSense:
 		p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:character/feature/paladin/divine-sense")
@@ -144,6 +152,7 @@ func prepareChannelDivinity(pc domain.PlayerCharacter, intent ActionIntent, enco
 			}
 		}
 		count := srd521.ChannelTargetCount(sheet.Abilities["charisma"].Modifier.Value)
+		p.MaxTargets = min(count, offeredTargets(p))
 		if !choosable() {
 			unavailable("No foe is in reach: Abjure Foes needs a visible foe ruled within 60 feet.")
 			return
@@ -187,6 +196,7 @@ func prepareChannelDivinity(pc domain.PlayerCharacter, intent ActionIntent, enco
 			unavailable("No creature is ruled within 30 feet.")
 			return
 		}
+		p.MaxTargets = offeredTargets(p)
 		p.Options = []string{pool + " Choose the Undead within 30 feet: each makes a Wisdom saving throw or has the Frightened and Incapacitated conditions for 1 minute, and tries to move as far from you as it can on its turns. The effect ends early on a target that takes any damage, when you are Incapacitated or die, and after 1 minute. A chosen creature that is not Undead is not affected."}
 		if srd521.TurnUndeadSear(entry) {
 			p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:character/feature/cleric/sear-undead")
@@ -239,8 +249,9 @@ func prepareChannelPreserve(pc domain.PlayerCharacter, sheet *srd521.CharacterSh
 	if len(p.Targets) == 0 {
 		return unavailable("No creature is Bloodied within 30 feet.")
 	}
+	p.SharePool = total
 	p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:character/feature/cleric/life-domain/preserve-life")
-	p.Options = []string{fmt.Sprintf("%s Divide up to %d Hit Points (5 per Cleric level) among Bloodied creatures within 30 feet, yourself included. No creature can regain more than half its maximum Hit Points this way. Name each share: preserve-life:<creature>=<points>,...", pool, total)}
+	p.Options = []string{fmt.Sprintf("%s Divide up to %d Hit Points (5 per Cleric level) among Bloodied creatures within 30 feet, yourself included. No creature can regain more than half its maximum Hit Points this way.", pool, total)}
 	allocations, err := srd521.ParsePreserveEntry(entry)
 	if entry == srd521.ChannelPreserve {
 		return unavailable("Choose how to share the Hit Points among the Bloodied creatures offered.")

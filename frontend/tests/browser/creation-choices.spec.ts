@@ -134,6 +134,7 @@ for (const width of [1440, 390]) {
     await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: { ...character(), hp: 14, max_hp: 14, rules_version: 'srd-5.2.1', sheet: { ...fixture.sheet, ...(taken && admit ? {
       scope: 'barbarian-1-features-isolated-fixture',
       capabilities: [{ id: 'rage', label: 'Rage', playable: true }, { id: 'weapon-mastery', label: 'Weapon Mastery (Greataxe, Handaxe)', playable: true }],
+      class_actions: [{ kind: 'combat-rage', label: 'Rage' }],
     } : { scope: 'barbarian-1-creation-choices-isolated-fixture', capabilities: [], ...(taken ? {} : { creation_choices: choices }) }) } } }));
     await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', route => {
       previews.push(Object.fromEntries(new URL(route.request().url()).searchParams));

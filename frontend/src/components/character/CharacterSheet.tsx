@@ -13,7 +13,7 @@ import { TrueStrike } from './TrueStrike';
 import { DaggerAttack } from './DaggerAttack';
 import { OilDousePanel } from './OilDousePanel';
 import { MetamagicCast } from './MetamagicCast';
-import { ArcaneRecovery } from './ArcaneRecovery';
+import { SlotRecovery } from './SlotRecovery';
 import { BookOfShadows } from './BookOfShadows';
 import { MulticlassAdvancement } from './MulticlassAdvancement';
 import { LocalRouteControl } from './LocalRouteControl';
@@ -99,8 +99,8 @@ export function CharacterSheet({ campaignId, className, initialPreview }: Charac
       {character.sheet && <BeastSpeech key={"beast-speech:" + activeCampaignId + ":" + character.id} campaignId={activeCampaignId} actorId={character.id} active={character.sheet.capabilities.some(entry => entry.id === "speak-with-animals" && entry.playable)} />}
       {character.sheet && activeCampaignId && <EquipmentPacks key={"pack" + activeCampaignId + character.id} campaignId={activeCampaignId} actorId={character.id} dying={!!character.sheet.death_saves && !character.sheet.death_saves.dead && !character.sheet.death_saves.stable} />}
       {character.sheet && activeCampaignId && <BackpackPanel key={"backpack" + activeCampaignId + character.id} campaignId={activeCampaignId} actorId={character.id} />}
-      {character.sheet?.capabilities.some(entry => entry.id === 'arcane-recovery' && entry.playable) &&
-        <ArcaneRecovery key={'arcane-recovery:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
+      {(['arcane-recovery', 'natural-recovery'] as const).filter(feature => character.sheet?.capabilities.some(entry => entry.id === feature && entry.playable)).map(feature =>
+        <SlotRecovery key={feature + ':' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} feature={feature} />)}
       {character.sheet?.capabilities.some(entry => entry.id === 'pact-of-the-tome' && entry.playable) &&
         <BookOfShadows key={'bookofshadows:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet && activeCampaignId && <MissileWand key={'missilewand:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
@@ -130,10 +130,13 @@ export function CharacterSheet({ campaignId, className, initialPreview }: Charac
       {activeCampaignId && character.sheet?.capabilities.some(c => c.id === 'tactical-master' && c.playable) &&
         <TacticalMasterAttack key={'tactical-master:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {activeCampaignId && character.sheet?.scope.startsWith('fighter-') && character.sheet.capabilities.some(entry => entry.id === 'weapon-mastery' && entry.source_id?.endsWith('/fighter/weapon-mastery')) &&
-        <HunterChoices mastery fighterMasteryCount={character.level >= 16 ? 6 : character.level >= 10 ? 5 : character.level >= 4 ? 4 : 3} key={'fighter-mastery:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
+        <HunterChoices mastery masteryClass="Fighter" fighterMasteryCount={character.level >= 16 ? 6 : character.level >= 10 ? 5 : character.level >= 4 ? 4 : 3} key={'fighter-mastery:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet?.scope.startsWith('paladin-') && character.sheet.scope.endsWith('-features-isolated-fixture') &&
         character.sheet.capabilities.some(entry => entry.id === 'weapon-mastery') &&
-        <HunterChoices mastery paladinMastery key={'paladin-mastery:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
+        <HunterChoices mastery masteryClass="Paladin" key={'paladin-mastery:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
+      {activeCampaignId && (['Barbarian', 'Rogue'] as const).filter(name => character.sheet?.scope.startsWith(`${name.toLowerCase()}-`) && character.sheet.scope.endsWith('-features-isolated-fixture') &&
+        character.sheet.capabilities.some(entry => entry.id === 'weapon-mastery')).map(name =>
+        <HunterChoices mastery masteryClass={name} key={`${name}-mastery:${activeCampaignId}:${character.id}`} campaignId={activeCampaignId} actorId={character.id} />)}
       {character.sheet?.scope.startsWith('ranger-') && character.sheet.scope.endsWith('-features-isolated-fixture') &&
         character.sheet.capabilities.some(entry => entry.id === 'weapon-mastery') &&
         <HunterChoices mastery key={'mastery:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}

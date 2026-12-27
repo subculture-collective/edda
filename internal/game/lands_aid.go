@@ -58,7 +58,17 @@ func prepareLandsAid(pc domain.PlayerCharacter, intent ActionIntent, encounter *
 			return
 		}
 	}
-	if !slices.ContainsFunc(p.Targets, func(t ActionTarget) bool { return t.UnavailableReason == "" }) && !healing {
+	p.MaxTargets = offeredTargets(p)
+	p.Choices = []srd521.CreationChoice{
+		{Kind: intent.Kind, Label: "Heal nobody"},
+		{Kind: intent.Kind, EntryID: srd521.LandsAidHealPrefix + pc.ID.String(), Label: "Heal yourself"},
+	}
+	for _, t := range p.Targets {
+		if t.UnavailableReason == "" {
+			p.Choices = append(p.Choices, srd521.CreationChoice{Kind: intent.Kind, EntryID: srd521.LandsAidHealPrefix + t.ID.String(), Label: "Heal " + t.Label})
+		}
+	}
+	if p.MaxTargets == 0 && !healing {
 		unavailable("No creature is ruled within 60 feet.")
 		return
 	}

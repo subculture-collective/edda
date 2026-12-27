@@ -217,8 +217,8 @@ func TestIntegrationTrueStrikeFromAScroll(t *testing.T) {
 	if !p.Available || !slices.Equal(p.Costs, []game.ActionCost{{ResourceID: "magic-action", Amount: 1}, {ResourceID: "item:" + scroll.String(), Amount: 1}}) || p.Modifier.Value != 4 || !strings.Contains(options, "+2d6 Radiant") || !strings.Contains(options, "Read the Spell Scroll of True Strike") || campaignSnapshot(t, f.campaign) != before {
 		t.Fatalf("preview: %+v", p)
 	}
-	// The terminal prepares the same attack.
-	if terminal, err := f.featureEngine().PreviewWeaponAttack(t.Context(), f.campaign, staff, "true-strike-normal+scroll:"+scroll.String()); err != nil || !reflect.DeepEqual(terminal, p) {
+	// The terminal offers the same attack as the API.
+	if terminal, err := f.featureEngine().PreviewWeaponAttack(t.Context(), f.campaign, staff, "true-strike-normal+scroll:"+scroll.String()); err != nil || !reflect.DeepEqual(terminal, f.offered(intent)) {
 		t.Fatalf("terminal: %+v %v", terminal, err)
 	}
 	request := f.request(p, f.target)

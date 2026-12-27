@@ -122,25 +122,24 @@ func passDawns(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, c *game.Missi
 	return out, nil
 }
 
-// PreviewRest prepares the ordinary rest action. Only the server clock can trigger recharge.
+// PreviewRest prepares a rest, or a Hunter or Weapon Mastery choice, from its
+// kind and the options srd521.RestEntry reads, joined with "+". Only the server
+// clock can trigger recharge.
 func (e *Engine) PreviewRest(ctx context.Context, campaign uuid.UUID, kind string) (*game.ActionPreview, error) {
 	kind, entry, _ := strings.Cut(kind, "+")
-	if srd521.IsWeaponMasteryChoice(kind) || strings.HasPrefix(entry, "weapon-mastery=") {
-		entry = strings.ReplaceAll(entry, "_", " ")
-	}
 	if (kind == srd521.HunterChoice || srd521.IsWeaponMasteryChoice(kind)) && entry != "" {
-		p, err := e.previewActorAction(ctx, campaign, game.ActionIntent{Kind: kind, EntryID: entry})
-		if err != nil {
-			return nil, err
+		if srd521.IsWeaponMasteryChoice(kind) {
+			entry = strings.ReplaceAll(entry, "_", " ")
 		}
-		return p.Preview, nil
-	}
-
-	if (kind != srd521.ShortRest && kind != srd521.LongRest) || (entry != "" && !strings.HasPrefix(entry, "book=") && !strings.HasPrefix(entry, "hunter=") && !strings.HasPrefix(entry, "weapon-mastery=") && (kind != srd521.LongRest || !strings.HasPrefix(entry, "lineage-cantrip=")) && (kind != srd521.ShortRest || !strings.HasPrefix(entry, "arcane-recovery="))) {
-		return nil, ErrActionRefresh
-	}
-	if entry != "" {
-		entry = "+" + entry
+	} else {
+		var options []string
+		if entry != "" {
+			options = strings.Split(entry, "+")
+		}
+		var ok bool
+		if entry, ok = srd521.RestEntry(kind, options); !ok {
+			return nil, ErrActionRefresh
+		}
 	}
 	p, err := e.previewActorAction(ctx, campaign, game.ActionIntent{Kind: kind, EntryID: entry})
 	if err != nil {

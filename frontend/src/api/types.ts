@@ -268,12 +268,16 @@ export interface CounterspellReceipt {
   reactor_id: string; reactor: string; reacted: boolean; slot_level: number; slots_before: number; slots_after: number;
   check?: CheckReceipt; spell?: SpellReceipt; source_ids: string[];
 }
+export interface ClassAction { kind: string; entry_id?: string; slot_level?: number; label: string }
+
 export interface CharacterSheetProjection {
   starting_scores?: string;
   origin_results?: string[];
   creation_choices?: { kind: string; entry_id: string; label: string }[];
   // Actions the character's species gives, and clockwork devices in reach.
   species_actions?: { kind: string; entry_id: string; label: string }[];
+  // Actions the character's class features give; a preview says whether one can be taken now.
+  class_actions?: ClassAction[];
   // Cantrips a High Elf may take in place of its own on a Long Rest.
   lineage_cantrips?: { id: string; name: string }[];
   paladin_replacement?: { from: { id: string; label: string }[]; to: { id: string; label: string }[] };
@@ -1039,8 +1043,14 @@ export interface ActionPreview {
   reason?: string;
   modifier?: DerivedValue;
   targets: { id: string; label: string; distance_feet?: number; reach_feet?: number; unavailable_reason?: string; prayer_hit_dice?: number }[];
-  // Set when a cast takes several of the offered targets.
+  // Set when the action takes several of the offered targets.
   max_targets?: number;
+  // Whether the confirmation names one of the targets; absent on an action without one.
+  target_choice?: 'required' | 'optional';
+  // Hit Points the entry divides among the offered targets: Preserve Life.
+  share_pool?: number;
+  // Other entries for the same action, each with its own preview.
+  choices?: { kind: string; entry_id: string; label: string }[];
   // Creatures a Hunter's Superior Hunter's Prey may also harm on this attack.
   prey_targets?: { id: string; label: string }[];
   options: string[];

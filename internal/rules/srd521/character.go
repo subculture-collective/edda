@@ -250,6 +250,9 @@ type CharacterSheet struct {
 	// SpeciesActions are the actions the character's species traits give, and
 	// the clockwork devices in reach. A sheet that is served carries them.
 	SpeciesActions []CreationChoice `json:"species_actions,omitempty"`
+	// ClassActions are the actions the character's class features give. A sheet
+	// that is served carries them.
+	ClassActions []ClassAction `json:"class_actions,omitempty"`
 	// LineageCantrips are the Wizard cantrips a High Elf can take in place of
 	// its own as a Long Rest finishes.
 	LineageCantrips []CreationOption `json:"lineage_cantrips,omitempty"`

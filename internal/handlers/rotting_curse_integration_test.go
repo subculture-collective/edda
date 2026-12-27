@@ -148,8 +148,9 @@ func TestIntegrationLongRestRestoresAbilityScores(t *testing.T) {
 	tx, err := testPool.Begin(t.Context())
 	s.must(err)
 	defer func() { _ = tx.Rollback(t.Context()) }()
-	for ability, amount := range map[string]int{"strength": 3, "constitution": 4} {
-		_, err := engine.ReduceAbilityScore(t.Context(), tx, s.campaign, s.actor, nil, srd521.AbilityReduction{ID: uuid.NewString(), Source: shadowSource, Ability: ability, Amount: amount})
+	// The rest names the scores in the order they were lowered.
+	for i, ability := range []string{"strength", "constitution"} {
+		_, err := engine.ReduceAbilityScore(t.Context(), tx, s.campaign, s.actor, nil, srd521.AbilityReduction{ID: uuid.NewString(), Source: shadowSource, Ability: ability, Amount: 3 + i})
 		s.must(err)
 	}
 	s.must(tx.Commit(t.Context()))

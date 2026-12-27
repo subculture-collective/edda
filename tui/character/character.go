@@ -209,6 +209,80 @@ var speciesCommands = map[string]string{
 	srd521.TraitClockworkDevice:   "/choices",
 }
 
+// What the sheet says of class features that the terminal plays in the same way.
+const (
+	byFeature    = "use /feature"
+	onItsOwn     = "applies by itself"
+	byWeapon     = "an option of /weapon-attack"
+	webStrike    = "an Unarmed Strike in the web app; the terminal has no option for it"
+	webSavedRoll = "supported on a declared save in the web client only"
+)
+
+// classSupport says how the terminal uses each class feature. A feature that is
+// not listed here shows whether Edda plays it.
+var classSupport = map[string]string{
+	srd521.FeatureRage:                 byFeature,
+	srd521.FeaturePersistentRage:       byFeature,
+	srd521.FeatureIntimidatingPresence: byFeature,
+	srd521.FeatureBardicInspiration:    byFeature,
+	srd521.FeatureFontOfInspiration:    byFeature,
+	srd521.FeatureLayOnHands:           byFeature,
+	srd521.FeatureRestoringTouch:       byFeature,
+	srd521.FeatureLandsAid:             byFeature,
+	srd521.FeatureNaturesSanctuary:     byFeature,
+	srd521.FeatureSecondWind:           byFeature,
+	srd521.FeatureTacticalShift:        byFeature,
+	srd521.ActionSurge:                 byFeature,
+	srd521.FeatureUncannyMetabolism:    byFeature,
+	srd521.FeatureWholenessOfBody:      byFeature,
+	srd521.FeatureSuperiorDefense:      byFeature,
+	srd521.FeatureSteadyAim:            byFeature,
+	srd521.FeatureInnateSorcery:        byFeature,
+	srd521.FeatureDragonWings:          byFeature,
+	srd521.FeatureFontOfMagic:          byFeature,
+	srd521.FeatureMagicalCunning:       byFeature,
+	srd521.FeatureMonksFocus:           "points and save DC; use /feature to spend them",
+
+	srd521.FeatureExtraAttack:         onItsOwn,
+	srd521.FeatureRadiantStrikes:      onItsOwn,
+	srd521.FeatureRelentlessRage:      onItsOwn,
+	srd521.FeatureMindlessRage:        onItsOwn,
+	srd521.FeatureArchdruid:           onItsOwn,
+	srd521.FeatureSuperiorInspiration: onItsOwn,
+	srd521.FeatureSneakAttack:         onItsOwn,
+	srd521.FeatureElusive:             onItsOwn,
+	srd521.FeatureFeralInstinct:       "applies to the Initiative that /fight rolls",
+	srd521.FeatureIndomitableMight:    "supported on Strength checks and saves",
+	srd521.FeatureAuraOfProtection:    "supported on your saving throws",
+	srd521.FeatureAuraOfCourage:       onItsOwn,
+	srd521.FeatureAuraExpansion:       "the 30-foot radius is a rule; only your own aura is read in play",
+	srd521.FeatureReliableTalent:      "supported on proficient skill checks",
+	srd521.FeatureDarkOnesBlessing:    "applies when your action drops an enemy to 0 Hit Points",
+	srd521.FeatureGiftOfTheProtectors: "names are written in the web client; the rescue applies wherever you take damage",
+
+	srd521.FeatureDangerSense:    "supported on /saving-throw; roll other Dexterity saves in the web client",
+	srd521.FeatureEvasion:        "supported on /saving-throw",
+	srd521.FeatureSlowFall:       "supported on /fall slow-fall",
+	srd521.FeatureIndomitable:    "use /saving-throw indomitable after a failed save",
+	srd521.FeatureDeflectAttacks: "use /fight deflect when hit",
+	srd521.FeatureUncannyDodge:   "use /fight uncanny-dodge when hit",
+	srd521.FeaturePactOfTheBlade: "use /pact-blade",
+	srd521.FeatureSupremeSneak:   "Stealth Attack is " + byWeapon + ": cunning-" + srd521.CunningStealth,
+
+	srd521.FeaturePrimalKnowledge:        "use /fight escape acrobatics strength; its skill checks are in the web app",
+	srd521.FeatureBrutalStrike:           webStrike,
+	srd521.FeatureImprovedBrutalStrike:   webStrike,
+	srd521.FeatureImprovedBrutalStrike17: webStrike,
+	srd521.FeatureFrenzy:                 webStrike,
+	srd521.FeatureMartialArts:            webStrike,
+	srd521.FeatureFlurryOfBlows:          webStrike,
+	srd521.FeatureStunningStrike:         webStrike,
+	srd521.FeatureQuiveringPalm:          "placed with an Unarmed Strike in the web app; use /feature to end or detonate it",
+	srd521.FeatureFleetStep:              "supported in web client encounters; the TUI has none",
+	srd521.FeatureDisciplinedSurvivor:    webSavedRoll,
+	srd521.FeatureStrokeOfLuck:           webSavedRoll,
+}
+
 // rulesLines shows the server-derived values; it computes none of them.
 func rulesLines(sheet *srd521.CharacterSheet) []string {
 	var lines []string
@@ -316,6 +390,13 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 		}
 		if len(familiar.Strikes) > 0 {
 			add("/fight familiar strike TARGET-ID: it attacks in place of one of your attacks")
+		}
+	}
+
+	if len(sheet.ClassActions) > 0 {
+		lines = section(lines, "What your class features can do (/feature NUMBER)")
+		for i, action := range sheet.ClassActions {
+			add("%d. %s", i+1, action.Label)
 		}
 	}
 
@@ -437,59 +518,8 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 		for _, capability := range sheet.Capabilities {
 			support := "read only"
 			switch {
-			case capability.ID == srd521.FeatureFeralInstinct && srd521.IsClassFeatureFixture(sheet):
-				support = "supported; encounters and their Initiative rolls start in the web client"
-			case capability.ID == srd521.FeatureDangerSense && srd521.IsClassFeatureFixture(sheet):
-				support = "supported on /saving-throw; roll other Dexterity saves in the web client"
-			case capability.ID == srd521.FeatureEvasion && srd521.IsClassFeatureFixture(sheet):
-				support = "supported on /saving-throw"
-			case capability.ID == srd521.FeatureRage && srd521.IsClassFeatureFixture(sheet):
-				support = "entry, extension and ending only, in web client encounters"
-			case capability.ID == srd521.FeatureIndomitableMight && srd521.IsClassFeatureFixture(sheet):
-				support = "supported on Strength checks and saves"
-			case capability.ID == srd521.FeatureSlowFall && srd521.IsMonkFixture(sheet):
-				support = "supported on /fall slow-fall"
-			case slices.Contains([]string{srd521.FeaturePrimalKnowledge, srd521.FeatureBrutalStrike, srd521.FeatureImprovedBrutalStrike, srd521.FeatureRelentlessRage, srd521.FeaturePersistentRage, srd521.FeatureFrenzy, srd521.FeatureTacticalShift, srd521.FeatureArchdruid, srd521.FeatureImprovedBrutalStrike17, srd521.FeatureMindlessRage, srd521.FeatureIntimidatingPresence, srd521.FeatureLandsAid, srd521.FeatureNaturesSanctuary}, capability.ID) && srd521.IsClassFeatureFixture(sheet),
-				slices.Contains([]string{srd521.FeatureMartialArts, srd521.FeatureWholenessOfBody, srd521.FeatureFleetStep}, capability.ID) && srd521.IsMonkFixture(sheet):
-				support = "supported in web client encounters; the TUI has none"
-			case capability.ID == srd521.FeatureMonksFocus && srd521.IsMonkFixture(sheet):
-				support = "points and save DC; the Monk features that spend Focus run in web client encounters"
-			case slices.Contains([]string{srd521.FeatureFlurryOfBlows, srd521.FeatureUncannyMetabolism, srd521.FeatureStunningStrike, srd521.FeatureSuperiorDefense, srd521.FeatureQuiveringPalm}, capability.ID) && srd521.IsMonkFixture(sheet):
-				support = "supported in web client encounters; the TUI has none"
-			case (capability.ID == srd521.FeatureLayOnHands || capability.ID == srd521.FeatureRadiantStrikes) && srd521.IsPaladinFixture(sheet):
-				support = "supported in web client encounters; the TUI has none"
-			case capability.ID == srd521.FeatureDarkOnesBlessing && srd521.WarlockLevel(sheet) > 0:
-				support = "supported when your action in a web client encounter drops an enemy to 0 Hit Points"
-			case capability.ID == srd521.FeatureAuraOfProtection && srd521.IsPaladinFixture(sheet):
-				support = "supported on your saving throws"
-			case capability.ID == srd521.FeatureAuraOfCourage && srd521.IsPaladinFixture(sheet):
-				support = "supported on your ability checks and in web client encounters; the TUI has no encounter command"
-			case capability.ID == srd521.FeatureRestoringTouch && srd521.IsPaladinFixture(sheet):
-				support = "supported in web client encounters; the TUI has none"
-			case capability.ID == srd521.FeatureAuraExpansion && srd521.IsPaladinFixture(sheet):
-				support = "the 30-foot radius is a rule; only your own aura is read in play"
-			case capability.ID == srd521.FeatureDisciplinedSurvivor && srd521.IsMonkFixture(sheet):
-				support = "supported on a declared save in the web client only"
-			case (capability.ID == srd521.FeatureDeflectAttacks || capability.ID == srd521.FeatureExtraAttack) && srd521.IsMonkFixture(sheet):
-				support = "supported in web client encounters; the TUI has none"
-			case (capability.ID == srd521.FeatureInnateSorcery || capability.ID == srd521.FeatureDragonWings) && srd521.IsClassFeatureFixture(sheet):
-				support = "supported in web client encounters; the TUI has none"
-			case (capability.ID == srd521.FeatureSecondWind || capability.ID == srd521.ActionSurge || capability.ID == srd521.FeatureExtraAttack) && srd521.IsClassFeatureFixture(sheet):
-				support = "supported in web client encounters; the TUI has none"
-			case slices.Contains([]string{srd521.FeatureBardicInspiration, srd521.FeatureFontOfInspiration, srd521.FeatureSuperiorInspiration, srd521.FeatureFontOfMagic, srd521.FeatureMagicalCunning, srd521.FeaturePactOfTheBlade}, capability.ID) && srd521.IsClassFeatureFixture(sheet):
-				support = "web client only; the TUI has no command"
-			case capability.ID == srd521.FeatureGiftOfTheProtectors && srd521.IsClassFeatureFixture(sheet):
-				support = "names are written in the web client; the rescue applies wherever you take damage"
-			case capability.ID == srd521.FeatureIndomitable && srd521.IsClassFeatureFixture(sheet):
-				support = "supported on a declared save in the web client only"
-			case slices.Contains([]string{srd521.FeatureSneakAttack, srd521.FeatureSteadyAim, srd521.FeatureUncannyDodge, srd521.FeatureElusive}, capability.ID) && srd521.IsRogueFixture(sheet):
-				support = "supported in web client encounters; the TUI has none"
-			case capability.ID == srd521.FeatureSupremeSneak && srd521.IsRogueFixture(sheet):
-				support = "Stealth Attack is a Cunning Strike choice in web client encounters; the TUI has none"
-			case capability.ID == srd521.FeatureStrokeOfLuck && srd521.IsRogueFixture(sheet):
-				support = "supported on a declared save in the web client only"
-			case capability.ID == srd521.FeatureReliableTalent && srd521.IsRogueFixture(sheet):
-				support = "supported on proficient skill checks"
+			case classSupport[capability.ID] != "" && srd521.IsClassFeatureFixture(sheet):
+				support = classSupport[capability.ID]
 			case capability.Playable && speciesCommands[capability.ID] != "":
 				support = "use " + speciesCommands[capability.ID]
 			case capability.Playable && capability.ID == srd521.TraitRelentlessEndurance:

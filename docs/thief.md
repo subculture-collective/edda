@@ -4,8 +4,8 @@ Part of #2158. SRD 5.2.1 PDF pp. 64, 94, 98-99, 102-106, 143-144, 206, 216, 223,
 (adapted, see [the source pin and attribution](srd-5.2.1-conformance.md)). The
 Thief is the Rogue's one subclass, chosen at Rogue level 3. It runs on the
 isolated [Rogue fixture](rogue.md) (`features.subclass: "thief"`) and, as a
-choice, in the [creation choice fixture](creation-choices.md). No player can
-reach either.
+choice, in the [creation choice fixture](creation-choices.md). Rogues
+[made in play](class-creation.md) use the same rules.
 
 **What this is.** These are rules: functions in `internal/rules/srd521` that
 take the sheet, trusted facts the caller states from durable server state, and
@@ -77,7 +77,8 @@ becomes 4d6). It needs a hidden Rogue to mean anything:
   Verbal spell, a noise, being found).
 - With no Hide the option costs its die and keeps nothing; the receipt says so.
 - The attack's receipt and the web preview name the effect. The web action menu
-  offers it with Supreme Sneak. The terminal has no encounter command.
+  offers it with Supreme Sneak. In the terminal it is the `/weapon-attack` option
+  `cunning-stealth-attack`.
 - Limit: the cover is the one scene fact between the player and the foe at the
   end of the turn; the encounter has no map to move to cover.
 

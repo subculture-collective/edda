@@ -77,8 +77,16 @@ type ActionPreview struct {
 	Reason           string              `json:"reason,omitempty"`
 	Modifier         *srd521.Value       `json:"modifier,omitempty"`
 	Targets          []ActionTarget      `json:"targets"`
-	// MaxTargets is set when a cast takes several of the offered targets.
+	// TargetChoice says whether the confirmation names one of Targets: it must
+	// (TargetRequired) or may (TargetOptional). PreviewStoredAction sets it on an
+	// available preview.
+	TargetChoice string `json:"target_choice,omitempty"`
+	// MaxTargets is set when an action takes several of the offered targets.
 	MaxTargets int `json:"max_targets,omitempty"`
+	// SharePool is the Hit Points Preserve Life divides among Targets.
+	SharePool int `json:"share_pool,omitempty"`
+	// Choices are the other forms of this action, each an entry to preview.
+	Choices []srd521.CreationChoice `json:"choices,omitempty"`
 	// PreyTargets are the creatures the Hunter can see, offered to Superior
 	// Hunter's Prey beside the attack's own targets.
 	PreyTargets          []ActionTarget     `json:"prey_targets,omitempty"`

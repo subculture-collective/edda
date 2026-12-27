@@ -419,6 +419,18 @@ event (`outcome` is `success`, `failure` or `not rolled`, `details.total`).
 A turn the character can't take returns `409` with `error`, or an `error`
 envelope, that says why.
 
+### Class features
+
+`GET /campaigns/{id}/character` returns `class_actions` on the character sheet:
+what the character's class features can do, each with `kind`, `label` and, where
+the action has them, `entry_id` and `slot_level`. Show the labels as a menu and
+send the other fields as the action preview's intent.
+
+The preview says what the confirmation must name: `target_choice` (`required` or
+`optional`), `max_targets` when several may be named, `share_pool` for Hit Points
+to divide, and `choices` for other forms of the action.
+[Using class features](class-actions.md) explains each field.
+
 ### Fights and rewards from the story
 
 When the story puts a fight in front of the character,

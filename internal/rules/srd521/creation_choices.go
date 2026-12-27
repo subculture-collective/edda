@@ -363,6 +363,15 @@ type CreationChoice struct {
 	Tool string `json:"tool,omitempty"`
 }
 
+// ClassAction is one action a class feature gives: the kind, entry and slot
+// level to preview, and what it does.
+type ClassAction struct {
+	Kind      string `json:"kind"`
+	EntryID   string `json:"entry_id,omitempty"`
+	SlotLevel int    `json:"slot_level,omitempty"`
+	Label     string `json:"label"`
+}
+
 // SubclassFeature is a feature a subclass grants from a class level.
 type SubclassFeature struct {
 	ID, Name string

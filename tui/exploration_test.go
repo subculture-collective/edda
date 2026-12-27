@@ -307,7 +307,7 @@ func (m *explorationMock) PreviewRest(_ context.Context, _ uuid.UUID, kind strin
 		return &game.ActionPreview{Intent: game.ActionIntent{Kind: kind, EntryID: entry}, Options: []string{"Available weapon kinds: Dagger, Longsword."}}, nil
 	}
 	if entry != "" && kind != srd521.HunterChoice && !srd521.IsWeaponMasteryChoice(kind) {
-		entry = "+" + entry
+		entry, _ = srd521.RestEntry(kind, strings.Split(entry, "+"))
 	}
 	return &game.ActionPreview{Available: true, ExpectedRevision: "rest", Intent: game.ActionIntent{Kind: kind, EntryID: entry}}, nil
 }
@@ -470,6 +470,41 @@ func TestTUIArcaneRecovery(t *testing.T) {
 	u.send("/confirm-rest")
 	if len(m.requests) != 2 || m.requests[0].Intent.EntryID != "+arcane-recovery=1,2" || !reflect.DeepEqual(m.requests[0], m.requests[1]) {
 		t.Fatal("retry")
+	}
+}
+
+// A rest takes several options at once, and refuses one the rest doesn't have.
+func TestTUIRestOptions(t *testing.T) {
+	m := &explorationMock{}
+	u := newExplorationTUI(t, m)
+	for _, tc := range []struct{ command, kind, entry string }{
+		{"/rest short dice=2", srd521.ShortRest, "hit-dice-2"},
+		{"/rest short natural-recovery=1,1,2 dice=1", srd521.ShortRest, "hit-dice-1+natural-recovery=1,1,2"},
+		{"/rest long form=wolf>rat land=polar", srd521.LongRest, "+form=wolf>rat+land=polar"},
+		{"/rest long prepare=shield,sleep weapon-mastery=Dagger>Light_Hammer", srd521.LongRest, "+prepare=shield,sleep+weapon-mastery=Dagger>Light Hammer"},
+	} {
+		sent := len(m.requests)
+		u.send(tc.command)
+		u.send("/confirm-rest")
+		if len(m.requests) != sent+1 || m.requests[sent].Intent.Kind != tc.kind || m.requests[sent].Intent.EntryID != tc.entry {
+			t.Fatalf("%s: %+v", tc.command, m.requests)
+		}
+	}
+	sent := len(m.requests)
+	for _, command := range []string{"/rest", "/rest short prepare=shield", "/rest long dice=2", "/rest short 2", "/rest short dice=1 dice=2", "/rest hunter", "/rest rogue-mastery Dagger"} {
+		u.send(command)
+		u.send("/confirm-rest")
+	}
+	if len(m.requests) != sent {
+		t.Fatalf("a refused rest was confirmed: %+v", m.requests[sent:])
+	}
+	u.shows("Short Rest: dice=N (Hit Dice to spend)")
+	u.send("/rest barbarian-mastery list")
+	u.shows("Available weapon kinds: Dagger")
+	u.send("/rest rogue-mastery Dagger Rapier")
+	u.send("/confirm-rest")
+	if got := m.requests[len(m.requests)-1].Intent; got.Kind != srd521.RogueMasteryChoice || got.EntryID != "Dagger>Rapier" {
+		t.Fatalf("Rogue's first choice: %+v", got)
 	}
 }
 

@@ -187,27 +187,3 @@ func ValidateRogueMastery(choices []string) error {
 	}
 	return nil
 }
-
-// ReplaceRogueMastery swaps one mastered weapon for another when a Long Rest
-// has finished. A rest that has only started, or was interrupted, changes
-// nothing. It returns the new choices and leaves current untouched.
-func ReplaceRogueMastery(current []string, drop, add string, longRestFinished bool) ([]string, error) {
-	if err := ValidateRogueMastery(current); err != nil {
-		return nil, err
-	}
-	i := slices.Index(current, drop)
-	switch {
-	case !longRestFinished:
-		return nil, fmt.Errorf("a Weapon Mastery weapon changes only when a Long Rest finishes")
-	case i < 0:
-		return nil, fmt.Errorf("replace one of the weapons you master")
-	case slices.Contains(current, add):
-		return nil, fmt.Errorf("you already master %s", add)
-	}
-	next := slices.Clone(current)
-	next[i] = add
-	if err := ValidateRogueMastery(next); err != nil {
-		return nil, err
-	}
-	return next, nil
-}

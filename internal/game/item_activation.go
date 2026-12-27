@@ -51,6 +51,12 @@ type ItemPlan struct {
 	Encounter bool
 }
 
+// NamesTarget reports a use whose confirmation names one of the offered targets:
+// the character who gets a Goodberry, or the weapon an oil coats.
+func (p *ItemPlan) NamesTarget() bool {
+	return p != nil && (p.Goodberry != nil && p.Goodberry.Give || p.Potion != nil && p.Potion.ID == srd521.OilOfSharpnessID)
+}
+
 // prepareItemActivation previews using, attuning to or ending attunement to
 // one owned item. It reads and fingerprints every item of the actor, rolls
 // nothing and writes nothing.
