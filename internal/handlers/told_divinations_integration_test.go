@@ -144,7 +144,6 @@ func TestIntegrationToldDetectThoughts(t *testing.T) {
 	s.meets("Bones")
 	s.against(60, map[string]string{"Bones": "zombie"})
 	s.healthy("Bones")
-	s.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,fate_spent}','true') WHERE id=$1`, s.actor)
 	s.refill()
 	has(t, s.told(read, 2, guard, 3), "He wants to go home.")
 	if b := s.encounter().Budget; b.Action {
@@ -214,7 +213,6 @@ func TestIntegrationToldMislead(t *testing.T) {
 	s.meets("Bones")
 	s.against(60, map[string]string{"Bones": "zombie"})
 	s.healthy("Bones")
-	s.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,fate_spent}','true') WHERE id=$1`, s.actor)
 	hidden := func() bool {
 		source, err := game.SpellInvisibility(t.Context(), testPool, s.campaign, s.actor, s.clock())
 		s.must(err)

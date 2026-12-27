@@ -362,8 +362,8 @@ except the encounter state named below.
   the sheet as `improve-fate`, saved as `fate_spent` on the fixture. It comes
   back when the character rolls Initiative (the encounter start) or finishes a
   Short or Long Rest; a refused or unfinished rest gives nothing back. It is
-  not a Reaction and needs at least 1 Hit Point. Edda offers it on the two D20
-  Tests it can hold for an answer:
+  not a Reaction and needs at least 1 Hit Point. Edda offers it on these D20
+  Tests, besides the player's own [missed attacks and failed checks](failed-roll-window.md):
   - A foe's attack roll that hits the player, from a creature within 60 feet,
     when the d20 is not a 20. The foe's action stops before any Reaction window
     and before damage (`reaction.pending.improve_fate`). `combat-improve-fate`
@@ -373,7 +373,7 @@ except the encounter state named below.
     Either way the hit then goes on, and Deflect Attacks, Uncanny Dodge,
     Cutting Words or Shield may still be offered on it. At 61 feet, after a
     miss, or with the use spent, no window opens.
-  - The player's failed declared saving throw: `boon-of-fate` in the
+  - The player's failed saving throw: `boon-of-fate` in the
     [failed save window](failed-save-window.md) adds 2d4, which may turn the failure into a success.
 
   The dice, the spent use and the history commit together; a retry returns the

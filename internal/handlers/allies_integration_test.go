@@ -20,7 +20,7 @@ func (f *featureTable) addNPC(name string, hp int) uuid.UUID {
 	f.t.Helper()
 	var id uuid.UUID
 	f.must(testPool.QueryRow(f.t.Context(), `INSERT INTO npcs(campaign_id,name,hp,location_id) SELECT campaign_id,$2,$3,location_id FROM npcs WHERE id=$1 RETURNING id`, f.target, name, hp).Scan(&id))
-	f.exec(`INSERT INTO session_logs(campaign_id,turn_number,player_input,input_type,llm_response,npcs_involved)VALUES($1,2,'Look','game_action','Another creature is here.',ARRAY[$2]::uuid[])`, f.campaign, id)
+	f.exec(`INSERT INTO session_logs(campaign_id,turn_number,player_input,input_type,llm_response,npcs_involved) SELECT $1::uuid,COALESCE(MAX(turn_number),0)+1,'Look','game_action','Another creature is here.',ARRAY[$2::uuid] FROM session_logs WHERE campaign_id=$1`, f.campaign, id)
 	return id
 }
 

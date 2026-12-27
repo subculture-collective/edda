@@ -415,8 +415,6 @@ func TestIntegrationDisguisesInAFight(t *testing.T) {
 	s.meets("Bones", "Eye")
 	s.against(60, map[string]string{"Bones": "zombie", "Eye": "planetar"})
 	s.healthy("Bones", "Eye")
-	// Its Boon of Fate would answer every hit.
-	s.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,fate_spent}','true') WHERE id=$1`, s.actor)
 
 	sound := s.shown(castIntent(srd521.MinorIllusionSpell+":"+srd521.MinorIllusionSound, 0)).SceneForm
 	if f := field(t, sound, s.notice("Eye")); slices.ContainsFunc(f.Options, func(o game.SceneOption) bool { return o.ID == srd521.NoticeTouches }) {
@@ -465,7 +463,6 @@ func TestIntegrationEarlierIllusionsInAFight(t *testing.T) {
 	s.meets("Tam")
 	s.against(60, map[string]string{"Tam": "berserker"})
 	s.healthy("Tam")
-	s.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,fate_spent}','true') WHERE id=$1`, s.actor)
 	for id, label := range map[string]string{srd521.HallucinatoryTerrainSpell: "Hallucinatory Terrain", srd521.ProgrammedIllusionSpell: "Programmed Illusion"} {
 		notice := id + ":" + srd521.FoesNotice
 		if !s.lists(notice) {

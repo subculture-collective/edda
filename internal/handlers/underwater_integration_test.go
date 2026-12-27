@@ -58,7 +58,7 @@ func TestIntegrationStoryStagesAFightUnderwater(t *testing.T) {
 }
 
 // sinks starts a fight in this water against creatures with these stat blocks, feet away.
-// The character acts first, and Boon of Fate is spent, so no hit waits for it.
+// The character acts first.
 func (s sceneTable) sinks(water string, feet int, slugs map[string]string) string {
 	s.t.Helper()
 	plan := tools.FightPlan{DistanceFeet: feet, Light: "bright", Water: water}
@@ -69,7 +69,6 @@ func (s sceneTable) sinks(water string, feet int, slugs map[string]string) strin
 	s.must(err)
 	p := s.previewIntent(game.ActionIntent{Kind: combat.EncounterStart})
 	told := s.roll(s.request(p, p.Targets[0].ID), append([]int{20}, slices.Repeat([]int{1}, len(slugs))...)...).Narrative
-	s.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,fate_spent}','true') WHERE id=$1`, s.actor)
 	return told
 }
 
@@ -253,7 +252,6 @@ func TestIntegrationInkOfACompanion(t *testing.T) {
 	s.must(err)
 	p := s.previewIntent(game.ActionIntent{Kind: combat.EncounterStart})
 	s.confirm(s.request(p, p.Targets[0].ID), 10)
-	s.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,fate_spent}','true') WHERE id=$1`, s.actor)
 	swims := func(id uuid.UUID) (int, bool) {
 		return s.encounter().DistanceTo(id), s.number(`SELECT (properties ? $2)::int FROM npcs WHERE id=$1`, id, srd521.InkKey) == 1
 	}

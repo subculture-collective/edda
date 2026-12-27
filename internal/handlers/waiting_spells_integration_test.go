@@ -144,8 +144,7 @@ func TestIntegrationDelayedBlastFireballIsLost(t *testing.T) {
 	s := travelTable(t, "wizard", srd521.DelayedBlastSpell)
 	s.against(40, map[string]string{"Bram": "wight"})
 	s.trip(srd521.DelayedBlastSpell, 7, game.SceneAnswers{"inside": {"Bram", "me"}})
-	s.ends(19, 1, 1)
-	told := s.featureTable.act(combat.EncounterDecline, "", uuid.Nil, slices.Repeat([]int{1}, 18)...).Narrative
+	told := s.ends(append([]int{19}, slices.Repeat([]int{1}, 20)...)...)
 	has(t, told, "Concentration lost after damage", "Delayed Blast Fireball ends, and its bead explodes: 13d6 fire damage, 16 in all", "Bram fails the Dexterity save: takes 16 fire damage. ", "fails the Dexterity save: takes 16 fire damage. Dropped to 0 HP")
 	if s.concentrationOf() != nil || s.encounter().Zone != nil || s.characterHP("me") != 0 {
 		t.Fatalf("after the explosion: %+v", s.encounter())

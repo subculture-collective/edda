@@ -23,8 +23,6 @@ func shapeTable(t *testing.T, slug string, feet int, spells ...string) sceneTabl
 	t.Helper()
 	s := handTable(t, slug, feet, append(spells, polymorph)...)
 	s.exec(`UPDATE items SET equipped=false WHERE player_character_id=$1 AND name='Spellbook'`, s.actor)
-	// Its Boon of Fate would answer every hit.
-	s.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,fate_spent}','true') WHERE id=$1`, s.actor)
 	s.exec(`UPDATE player_characters SET hp=60 WHERE id=$1`, s.actor)
 	s.trusted(func(_ pgx.Tx, e *combat.Encounter) error { e.SetHP(s.actor, 60); return nil })
 	return s

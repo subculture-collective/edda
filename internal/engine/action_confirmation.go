@@ -254,7 +254,7 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	} else if request.Intent.Kind == combat.EncounterEndPalm {
 		// Only a detonation names a target: the creature under the vibrations.
 		detonate := request.Intent.EntryID == srd521.PalmDetonateEntry || request.Intent.EntryID == srd521.PalmDetonateAttackEntry
-		if detonate != (request.TargetID != uuid.Nil) || detonate && preparedTarget(prepared, request.TargetID) == nil {
+		if detonate != (request.TargetID != uuid.Nil) || detonate && prepared.Palm == nil && preparedTarget(prepared, request.TargetID) == nil {
 			return nil, ErrActionRefresh
 		}
 	} else if request.Intent.Kind == combat.EncounterGiantBoon {

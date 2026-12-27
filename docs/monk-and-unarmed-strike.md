@@ -254,10 +254,9 @@ Every choice here is for the isolated Monk only.
   Deflect Attacks Reaction itself answers a hit of any damage type, not only
   Bludgeoning, Piercing or Slashing; the redirect keeps the attack's type.
   A saving throw effect is never deflected.
-- **Disciplined Survivor** (level 14, entry suffix `:survivor` on the declared
-  saving throw, chosen before the roll): if the save fails with a known DC, 1 Focus
-  Point buys a new roll that stands even if it is worse. A success or an
-  automatic failure spends nothing. The Monk is also proficient in every saving
+- **Disciplined Survivor** (level 14, `disciplined-survivor` in the [failed save
+  window](failed-save-window.md)): when a save fails, 1 Focus Point buys a new roll
+  that stands even if it is worse. An automatic failure can't be rerolled. The Monk is also proficient in every saving
   throw. Strength and Dexterity keep the Monk class's proficiency, so the
   Proficiency Bonus is added once; the other four save derivations show
   Disciplined Survivor as the source. There is no Expertise.
@@ -275,17 +274,21 @@ Every choice here is for the isolated Monk only.
   Unarmed Strike spends 4 Focus Points and saves vibrations in that creature for
   one day per Monk level (`monk.quivering_palm`, shown on the sheet). Only one
   creature at a time. `combat-end-quivering-palm` ends them with no action and no
-  damage; it is offered on the Monk's own encounter turn only. The same intent
+  damage; in a fight it is offered on the Monk's own turn only. The same intent
   with `entry_id` `detonate` takes the action, and with `detonate-attack` forgoes
   one attack of the Attack action (the Attack action itself if none is under way,
   leaving the others of Extra Attack). The target, chosen from the preview, must
-  be the creature under the vibrations and in this encounter. It makes a
+  be the creature under the vibrations. It makes a
   Constitution saving throw against the Focus save DC. The save is rolled first,
   then ten d12 of Force damage, all of it on a failure and half, rounded
   down, on a success, after the target's Resistance. No Focus Point is spent, the
   vibrations end either way, and a second detonation is refused. There is no
-  zero Hit Point rule. Edda has no planes of existence, so the "same plane" test
-  is that the creature is in the encounter.
+  zero Hit Point rule.
+  The creature need not be in the fight, and no fight is needed: `detonate`
+  reaches it anywhere on the Monk's plane, as long as it is alive and its
+  location is known. The planes come from the locations' `srd521_plane`.
+  `detonate-attack` needs a fight. The creature's Constitution save is noted
+  privately (`srd521_palm_save`) when the vibrations start.
 
 The isolated Monk now takes the class feature fixtures' [Short and Long
 Rests](barbarian-rage-and-rest.md), with d8 Hit Dice, and saves its last Long
@@ -327,10 +330,10 @@ of turn removes nothing. It removes every instance of that one condition, as any
 removal of a condition does, and nothing else, and never affects another
 creature. An Exhaustion condition is not touched.
 
-The food and drink exemption is `srd521.ForgoingFoodAndDrinkCausesExhaustion`.
-It is false for a Monk with the feature and true otherwise. Edda has no hunger,
-thirst or Exhaustion, so nothing asks it yet; a future consumer must, and the
-exemption must neither remove Exhaustion nor stop another cause of it.
+Going without food or drink gives this Monk no Exhaustion. A [day of food and
+water](gm-rulings.md) that would call for the malnutrition save or give a level
+says so and rolls nothing. Exhaustion the Monk already has stays, and every other
+cause of it still counts.
 
 ## Acrobatic Movement (#805)
 
@@ -358,10 +361,8 @@ uses the Focus choices, Wholeness of Body, Superior Defense and Quivering Palm
 ## Not covered
 
 - The browser tests show Focus and confirm Wholeness of Body. Flurry of
-  Blows has no TUI control, and Flurry of Blows, Patient Defense and Step of the
-  Wind have no browser reconnect tests.
-- A Quivering Palm can't be ended or detonated outside an encounter, or off the
-  Monk's turn, and only a creature in the encounter can be detonated.
+  Blows, Patient Defense and Step of the Wind have no browser reconnect tests.
+- In a fight, a Quivering Palm can only be ended or set off on the Monk's turn.
 - Releasing a grapple, an NPC choosing to escape one, and encounters with more
   than two creatures.
 

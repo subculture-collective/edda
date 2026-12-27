@@ -136,6 +136,11 @@ func PalmReason(sheet *CharacterSheet, now int) string {
 	return ""
 }
 
+// PalmKey is what a creature under a Quivering Palm saves with, on the creature
+// itself: the Monk may set the vibrations off long after the fight that told
+// Edda. It never leaves the server.
+const PalmKey = "srd521_palm_save"
+
 // QuiveringPalm is the one creature the Open Hand Monk's vibrations are in,
 // until the campaign second ExpiresAt.
 type QuiveringPalm struct {

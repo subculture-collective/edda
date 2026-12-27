@@ -233,25 +233,21 @@ so the count shows on that action.
 ## Indomitable (#743)
 
 A failed saving throw can be rerolled with the Fighter level added, and the new
-roll stands even when it is worse. Edda plays it on the
-[declared saving throw](declared-saving-throw.md), the only saving throw whose
-outcome the player is told.
+roll stands even when it is worse. Edda offers it whenever an action of the Fighter
+makes it fail a saving throw.
 
 - The player chooses after seeing the failure, in the
-  [failed save window](failed-save-window.md): the damage waits until the
-  player picks Indomitable, another feature, or accepting the failure. The
-  old standing entry `<declaration id>:indomitable` is gone.
-- It needs a known DC. With a hidden DC no window opens, because the outcome
-  is unknown.
+  [failed save window](failed-save-window.md): everything the action does waits
+  until the player picks Indomitable, another feature, or accepting the failure.
 - A success spends nothing and opens no window. A save that fails without a
   roll (Unconscious, Paralyzed or Stunned on a Strength or Dexterity save)
-  opens none either: a new roll could not change it. With no use left the
-  damage applies at once.
-- The receipt keeps the original roll under `indomitable.original`; the check on
-  the receipt is the new roll with the level bonus. The spent use, the closed
-  window and the damage save in one transaction.
-- It never applies to an ability check, an attack roll or a death saving throw.
-- **TUI.** `/saving-throw indomitable` previews it while the window is open.
+  opens none either: a new roll could not change it. With no use left it isn't
+  offered.
+- The receipt keeps the failed total and the new one. The spent use, the closed
+  window and the action are saved in one transaction.
+- It applies to a Death Saving Throw too, and never to an ability check or an attack
+  roll.
+- **TUI.** `/answer` offers it while the window is open.
 
 ## Wizard and Sorcerer
 
@@ -295,7 +291,7 @@ shared attack facts. The Fighter level 13 fixture lists `studied-attacks`.
   rest recovers.
 - **TUI.** The Character tab lists each resource and capability and says where it
   is played. `/feature` uses the [class actions](class-actions.md), `/rest` rests,
-  and `/saving-throw indomitable` settles a waiting failed save.
+  and `/answer` settles a waiting failed save.
 
 ## Verification
 

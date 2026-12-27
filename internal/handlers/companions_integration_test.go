@@ -179,7 +179,6 @@ func TestIntegrationCompanionsFightBesideTheCharacter(t *testing.T) {
 		e.SetHP(s.names["Bram"], 1)
 		return nil
 	})
-	s.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,fate_spent}','true') WHERE id=$1`, s.actor)
 	xp := s.number(`SELECT experience FROM player_characters WHERE id=$1`, s.actor)
 	// Mara or Tom strikes it: their Initiative is the same.
 	has(t, s.round(15), " attacks Bram: Spear: hit")
@@ -253,7 +252,6 @@ func TestIntegrationBlessReachesCompanions(t *testing.T) {
 	s.befriends(map[string]string{"Mara": "guard", "Tom": "guard"})
 	s.against(30, map[string]string{"Bram": "guard"})
 	s.sturdy("Bram")
-	s.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,fate_spent}','true') WHERE id=$1`, s.actor)
 	s.trusted(func(_ pgx.Tx, e *combat.Encounter) error {
 		e.Place(s.names["Mara"], 30)
 		e.Place(s.names["Tom"], 35)
@@ -304,7 +302,6 @@ func TestIntegrationBardicInspirationReachesCompanions(t *testing.T) {
 	s.befriends(map[string]string{"Mara": "guard"})
 	s.against(30, map[string]string{"Bram": "guard"})
 	s.sturdy("Bram")
-	s.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,fate_spent}','true') WHERE id=$1`, s.actor)
 	for _, conditions := range [][]string{{"unconscious"}, {"blinded", "deafened"}} {
 		s.afflicts("Mara", conditions...)
 		s.refused(give, "Nobody else within 60 feet")

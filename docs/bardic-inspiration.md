@@ -32,9 +32,8 @@ hour. Nothing is rolled.
   Anything unreadable fails closed.
 - **In an encounter** the Bard needs its own turn, no pending reaction and its
   Bonus Action, which the action spends. Outside one no budget is tracked.
-- **Spending it.** A character's player adds the die to a failed saving throw with a
-  known DC, in the [failed save window](failed-save-window.md), or to a failed check or
-  a missed attack (`internal/game/roll_choice.go`). It is spent when it is rolled.
+- **Spending it.** A character's player adds the die to a failed saving throw, in
+  the [failed save window](failed-save-window.md), or to a failed check or a missed attack (`internal/game/roll_choice.go`). It is spent when it is rolled.
 
 ### Companions
 

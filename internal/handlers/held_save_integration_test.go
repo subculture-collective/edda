@@ -29,7 +29,7 @@ func saveAnswer(choice string) game.ActionIntent {
 	return game.ActionIntent{Kind: srd521.FailedSaveChoice, EntryID: choice}
 }
 
-// #797 and #812: a Mummy's glare that a Monk fails to resist holds the whole
+// #812: a Mummy's glare that a Monk fails to resist holds the whole
 // turn, and the choice goes on with the same dice.
 func TestIntegrationHeldSaveInAFight(t *testing.T) {
 	for _, reroll := range []bool{true, false} {

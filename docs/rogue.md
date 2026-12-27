@@ -77,7 +77,7 @@ Intelligence. The one saved counter is `luck_spent` (Stroke of Luck, level 20).
 | Reliable Talent (#1117) | 7 | A skill check with a proficient skill treats a kept d20 of 9 or lower as 10 |
 | Slippery Mind (#1122) | 15 | Wisdom and Charisma save proficiency at the current Proficiency Bonus |
 | Elusive (#1123) | 18 | No attack roll against the Rogue has Advantage unless it is Incapacitated |
-| Stroke of Luck (#1125) | 20 | On a declared saving throw, `<id>:stroke-of-luck`: a failure's d20 counts as 20 |
+| Stroke of Luck (#1125) | 20 | A failed saving throw's, attack's or check's d20 counts as 20 |
 
 **Weapon attacks.** The Rogue attacks with any equipped weapon through the
 shared weapon attack ([weapon attacks](weapon-mastery-and-dodge.md)). Its
@@ -121,11 +121,11 @@ one never clears another source's Poisoned or Unconscious, and their record is a
 **Uncanny Dodge.** The hit waits in the same window as Deflect Attacks, before
 any damage. Declining takes the hit and spends no Reaction.
 
-**Stroke of Luck.** The player chooses it before the roll (Indomitable is now
-chosen after a known failure; Stroke of Luck is not yet).
-It needs a known DC. A success or a save that fails without a roll spends
-nothing. A 20 is not an automatic success: the save succeeds only if 20 plus
-the modifiers meets the DC. A Short or Long Rest gives the use back.
+**Stroke of Luck.** The player chooses it after the failure: in the [failed save
+window](failed-save-window.md) for a saving throw, in the [failed roll
+window](failed-roll-window.md) for a missed attack or a failed check in a fight.
+A save that fails without a roll can't be changed. A 20 is not an automatic success:
+the save succeeds only if 20 plus the modifiers meets the DC. A Short or Long Rest gives the use back.
 
 ## Not covered
 
@@ -133,8 +133,6 @@ the modifiers meets the DC. A Short or Long Rest gives the use back.
   is shown only in rule tests.
 - Standing up from Prone spends movement but does not count as moving for Steady
   Aim.
-- Stroke of Luck applies only to the declared saving throw, not to ability
-  checks or attack rolls.
 - The Thief is in [Thief](thief.md). Ability Score Improvement (#1110) and the
   level 19 Epic Boon (#1124) wait on the feat effects (#390, #395–#401).
 - A dazed Bandit out of reach moves rather than shoots (see [turn
@@ -143,8 +141,8 @@ the modifiers meets the DC. A Short or Long Rest gives the use back.
 ## Controls
 
 - **Web.** The action menu lists each equipped weapon, with the Cunning Strike
-  effects (and pairs, from level 11) its features allow (a Thief's [Stealth Attack](thief.md#supreme-sneak-1130) too), Cunning Action's Dash, Disengage and Hide, Steady Aim, the Uncanny
-  Dodge reaction and the Stroke of Luck saving throw entry.
+  effects (and pairs, from level 11) its features allow (a Thief's [Stealth Attack](thief.md#supreme-sneak-1130) too), Cunning Action's Dash, Disengage and Hide, Steady Aim, and the Uncanny
+  Dodge reaction. Stroke of Luck is offered after a failed roll.
 - **TUI.** The Character tab lists each feature and where it is played;
   `/feature` uses Cunning Action and Steady Aim, `/weapon-attack` takes the
   Cunning Strike effects, and `/fight uncanny-dodge` answers a hit.

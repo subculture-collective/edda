@@ -136,7 +136,10 @@ func (e *Engine) DeclareNutritionDay(ctx context.Context, campaign, owner uuid.U
 			r.Reason = fmt.Sprintf("Day %d: no food eaten; %d consecutive days without food.", r.Day, r.ZeroStreak)
 		}
 		failed := false
-		if rule.RequiresSave {
+		if !srd521.ForgoingFoodAndDrinkCausesExhaustion(plan.Sheet) && (r.Quarters == 0 || rule.RequiresSave) {
+			rule.RequiresSave, rule.AutomaticExhaustion = false, false
+			r.Reason += " Self-Restoration: going without food gives no Exhaustion."
+		} else if rule.RequiresSave {
 			// The check occurs at the actual day boundary, not the review time.
 			sheet, bless := plan.Sheet, plan.Bless
 			dice := e.actionDice

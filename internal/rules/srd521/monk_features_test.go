@@ -330,3 +330,55 @@ func TestOpenHandTechniqueChoicesAndSaves(t *testing.T) {
 		t.Error("Flurry of Blows makes three strikes from level 10")
 	}
 }
+
+// Heightened Focus gives a paid Patient Defense two Martial Arts dice of
+// Temporary Hit Points from level 10 (#807).
+func TestPatientDefenseRollsTwoMartialArtsDice(t *testing.T) {
+	for _, tc := range []struct {
+		level, sides int
+		gives        bool
+	}{{9, 8, false}, {10, 8, true}, {11, 10, true}, {17, 12, true}} {
+		sheet := monkSheet(t, monkCase{tc.level, experienceByLevel[tc.level-1], "none", false})
+		if got := PatientDefenseGivesTempHP(sheet); got != tc.gives {
+			t.Errorf("level %d gives Temporary Hit Points: %v", tc.level, got)
+		}
+		dice := zeroFaces{3, tc.sides}
+		if sides, rolls, total := RollPatientDefenseDice(sheet, &dice); sides != tc.sides || !slices.Equal(rolls, []int{3, tc.sides}) || total != 3+tc.sides || len(dice) != 0 {
+			t.Errorf("level %d rolled d%d %v = %d", tc.level, sides, rolls, total)
+		}
+	}
+}
+
+// Self-Restoration ends one of three conditions, and from level 10 going without
+// food and drink gives no Exhaustion (#809).
+func TestSelfRestoration(t *testing.T) {
+	monk := monkSheet(t, monkCase{10, experienceByLevel[9], "none", false})
+	young := monkSheet(t, monkCase{9, experienceByLevel[8], "none", false})
+	before := Conditions{}
+	for _, i := range []ConditionInstance{
+		{ID: "a", Condition: ConditionPoisoned, Source: "srd-5.2.1:content/test/a"},
+		{ID: "b", Condition: ConditionPoisoned, Source: "srd-5.2.1:content/test/b"},
+		{ID: "c", Condition: ConditionBlinded, Source: "srd-5.2.1:content/test/c"},
+	} {
+		var err error
+		if before, err = before.WithInstance(i); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r, err := ResolveSelfRestoration(monk, before, ConditionPoisoned)
+	if err != nil || r.After.Has(ConditionPoisoned) || !r.After.Has(ConditionBlinded) || len(r.Ended) != 2 {
+		t.Fatalf("removed: %+v %v", r, err)
+	}
+	for name, try := range map[string]func() (*ConditionEndReceipt, error){
+		"a condition it can't end":   func() (*ConditionEndReceipt, error) { return ResolveSelfRestoration(monk, before, ConditionBlinded) },
+		"one the Monk doesn't have":  func() (*ConditionEndReceipt, error) { return ResolveSelfRestoration(monk, before, ConditionCharmed) },
+		"a Monk without the feature": func() (*ConditionEndReceipt, error) { return ResolveSelfRestoration(young, before, ConditionPoisoned) },
+	} {
+		if r, err := try(); err == nil {
+			t.Errorf("%s: %+v", name, r)
+		}
+	}
+	if ForgoingFoodAndDrinkCausesExhaustion(monk) || !ForgoingFoodAndDrinkCausesExhaustion(young) {
+		t.Error("the food and drink exemption belongs to level 10")
+	}
+}

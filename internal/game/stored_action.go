@@ -101,6 +101,8 @@ type StoredAction struct {
 	// Heroic is the open Heroic Inspiration window a use or decline resolves.
 	Heroic        *srd521.HeroicWindow
 	HeroicWarrior *srd521.HeroicWarriorWindow
+	// Palm is the creature under a Quivering Palm that is in no fight here.
+	Palm *PalmCreature `json:"-"`
 	// FailedSave is the failed declared saving throw a choice settles.
 	FailedSave     *srd521.FailedSave
 	HealingTargets []HealingTarget
