@@ -181,7 +181,8 @@ func TestIntegrationCompanionsFightBesideTheCharacter(t *testing.T) {
 	})
 	s.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521,features,fate_spent}','true') WHERE id=$1`, s.actor)
 	xp := s.number(`SELECT experience FROM player_characters WHERE id=$1`, s.actor)
-	has(t, s.round(15), "Mara attacks Bram: Spear")
+	// Mara or Tom strikes it: their Initiative is the same.
+	has(t, s.round(15), " attacks Bram: Spear: hit")
 	if e := s.encounter(); e != nil && e.Status == "active" {
 		t.Fatalf("the fight goes on: %+v", e)
 	}
