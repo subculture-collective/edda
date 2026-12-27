@@ -1374,7 +1374,7 @@
     {
       "issues": [1672, 1673, 1674, 1675],
       "title": "Resolve the Imp",
-      "pr": 1,
+      "pr": 2574,
       "outputs": [
         "Fire, Poison and Poisoned Immunity, Cold Resistance and Magic Resistance",
         "Sting: +5, 1d6+3 Piercing and 2d6 Poison damage",
