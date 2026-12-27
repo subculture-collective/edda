@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"time"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
@@ -88,6 +89,9 @@ func prepareStoredSpell(ctx context.Context, database statedb.DBTX, campaign dom
 	if err := appendHealingTargets(ctx, database, campaign, pc, result, "cure-wounds-ally-v1", lock); err != nil {
 		return nil, err
 	}
+	if !result.Preview.Available {
+		return result, nil
+	}
 	// A reactor can suspend only the self cast; it may always let others
 	// resolve. The preview never says that a creature could react.
 	reactor, unclear, err := readCounterspellReactor(ctx, database, campaign, pc, lock)
@@ -120,10 +124,30 @@ func appendHealingTargets(ctx context.Context, database statedb.DBTX, campaign d
 		return err
 	}
 	for _, target := range allies {
+		if cursed, err := creatureRots(ctx, database, campaign.ID, target.ID); err != nil {
+			return err
+		} else if cursed {
+			continue
+		}
 		result.HealingTargets = append(result.HealingTargets, target)
 		result.Preview.Targets = append(result.Preview.Targets, ActionTarget{ID: target.ID, Label: target.Name + " (willing conscious ally; touch)", DistanceFeet: target.Space.DistanceFeet, ReachFeet: 5})
 	}
+	dropUnhealed(pc, result.Preview)
 	return nil
+}
+
+// dropUnhealed takes the character out of a healing action's targets while a curse
+// keeps it from regaining Hit Points. With nobody else to heal, the action isn't
+// offered.
+func dropUnhealed(pc domain.PlayerCharacter, p *ActionPreview) {
+	reason := srd521.NoHealing(pc.Stats)
+	if reason == "" {
+		return
+	}
+	p.Targets = slices.DeleteFunc(p.Targets, func(t ActionTarget) bool { return t.ID == pc.ID })
+	if len(p.Targets) == 0 {
+		p.Available, p.Reason = false, reason
+	}
 }
 
 // allyKeys is the exact srd521_ally vocabulary. The aid-player-v1 profile

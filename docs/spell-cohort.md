@@ -236,10 +236,10 @@ Revivify returns a character that died with Exhaustion with one level fewer.
   caster gets no healing from its own aura.
 - **Hit Point maximum reductions** are saved in
   `stats.srd521_hp_max_reductions`, and the saved maximum is lowered by them.
-  `engine.ReduceHitPointMaximum` is the trusted adapter that adds one; no Edda
-  effect calls it yet, and no rest removes one. A reduction to a maximum of 0
-  is refused. Greater Restoration removes exactly one chosen reduction without
-  restoring current Hit Points.
+  `engine.ReduceHitPointMaximum` is the trusted adapter that adds one. A maximum
+  of 0 kills. Greater Restoration removes exactly one chosen reduction without
+  restoring current Hit Points, and a completed Long Rest removes all of them, unless a
+  Mummy's [curse](curses.md#what-rotting-fists-curse-does-1709) keeps them.
 
 Resistance and Warding Bond appear on the damage receipt's `resistance` record
 (`reduced` and `shared`).

@@ -172,7 +172,7 @@ func wishHealth(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.Pl
 			return err
 		}
 		switch {
-		case entry.Outcome == onlyRepaired || entry.Outcome == stillHurt:
+		case unhealed(entry.Outcome):
 		case t.Kind == "creature":
 			entry.Outcome = "has all its Hit Points"
 		case hp >= maximum:
@@ -265,7 +265,7 @@ func restoreCharacter(ctx context.Context, tx pgx.Tx, campaign, id uuid.UUID, en
 		}
 		out = append(out, fmt.Sprintf("regains %d %s", restored, srd521.AbilityLabel(lowered.Ability)))
 	}
-	curses, err := endCurses(ctx, tx, campaign, id, func(srd521.Curse) bool { return true })
+	curses, err := endCurses(ctx, tx, campaign, id, encounter, func(srd521.Curse) bool { return true })
 	if err != nil {
 		return nil, err
 	}

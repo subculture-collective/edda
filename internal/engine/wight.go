@@ -43,14 +43,7 @@ func (r *emanationRun) lifeDrain(ctx context.Context, e *combat.Encounter, wight
 	if err != nil {
 		return err
 	}
-	word := "succeeds on"
-	if !save.Success {
-		word = "fails"
-	}
-	note := fmt.Sprintf("%s uses Life Drain: %s %s a Constitution saving throw (d20 %d = %d against DC %d).", wight.Name, player.Name, word, save.Die, save.Total, save.DC)
-	for _, from := range saver.Notes {
-		note += saveNote(from)
-	}
+	note := lifeDrainNote(wight.Name, player.Name, save, saver.Notes)
 	watch := watchRoll(e, player.ID)
 	if !save.Success {
 		damage, err := damagePlayerDrain(ctx, r.tx, r.campaignID, player.ID, srd521.DamagePart{Type: "necrotic", Amount: receipt.Rolled}, source, e, r.dice)
@@ -81,6 +74,14 @@ func (r *emanationRun) lifeDrain(ctx context.Context, e *combat.Encounter, wight
 					note += " The Hit Point maximum reaches 0: " + player.Name + " dies."
 				}
 			}
+		}
+	}
+	if receipt.Damage > 0 {
+		if receipt.Rises, err = r.markDrained(ctx, e, wight.ID, player.ID, true); err != nil {
+			return err
+		}
+		if receipt.Rises {
+			note += willRise(player.Name)
 		}
 	}
 	r.lifeDrains = append(r.lifeDrains, receipt)

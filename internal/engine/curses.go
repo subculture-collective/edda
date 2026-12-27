@@ -42,7 +42,7 @@ func PlaceCurse(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, c
 }
 
 // endCurses ends the character's curses that match and returns them.
-func endCurses(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, match func(srd521.Curse) bool) ([]srd521.Curse, error) {
+func endCurses(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, encounter *combat.Encounter, match func(srd521.Curse) bool) ([]srd521.Curse, error) {
 	_, _, stats, _, err := lockedCharacter(ctx, tx, campaignID, actorID)
 	if err != nil {
 		return nil, err
@@ -62,6 +62,7 @@ func endCurses(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, ma
 	if len(ended) == 0 {
 		return nil, nil
 	}
+	encounter.Rot(actorID, srd521.Rotting(kept))
 	return ended, saveStatList(ctx, tx, campaignID, actorID, srd521.CursesKey, kept)
 }
 
@@ -190,7 +191,7 @@ func confirmRemoveCurse(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pl
 		result("is no longer attuned, so it can be taken off or discarded; the item keeps its curse, and other Attunements remain")
 		return nil
 	case "self", "character":
-		ended, err := endCurses(ctx, tx, campaignID, target.ID, func(srd521.Curse) bool { return true })
+		ended, err := endCurses(ctx, tx, campaignID, target.ID, encounter, func(srd521.Curse) bool { return true })
 		if err != nil {
 			return err
 		}
@@ -241,12 +242,15 @@ func confirmRemoveCurse(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pl
 				return err
 			}
 		}
-		if curse.Kind == combat.TurnEffectRottingFist {
-			names = append(names, "Rotting Fist")
-			r.SourceIDs = append(r.SourceIDs, srd521.RottingFistSource)
-			continue
-		}
 		ended(srd521.BestowCurseSpell, "Bestow Curse")
+	}
+	saved, err := endCreatureCurses(ctx, tx, campaignID, target.ID, encounter, "")
+	if err != nil {
+		return err
+	}
+	for _, curse := range saved {
+		names = append(names, curse.Name())
+		r.SourceIDs = append(r.SourceIDs, curse.Source)
 	}
 	freed := "is freed from every curse on it: " + strings.Join(names, ", ")
 	if curses.Memory {

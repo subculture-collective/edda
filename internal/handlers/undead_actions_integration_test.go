@@ -281,6 +281,9 @@ func TestIntegrationWightLifeDrainTakesMaximumToZero(t *testing.T) {
 			state := e.scalar(`SELECT concat_ws(' ',stats#>>'{srd521_death_saves,dead}',stats#>>'{srd521_death_saves,failures}',stats#>>'{srd521_death,cause}',stats#>>'{srd521_conditions,unconscious}') FROM player_characters WHERE id=$1`, e.mira)
 			switch {
 			case tc.wantDead:
+				if !drains[0].Rises || !strings.Contains(result.Narrative, "will rise as a Zombie in 24 hours") {
+					t.Fatalf("slain by Life Drain: %+v", drains[0])
+				}
 				zero := drains[0].ZeroHP
 				if state != "true "+srd521.DeathByHPMaximum || zero == nil || zero.Event != srd521.ZeroHPMaximum || zero.Condition != nil || zero.After != (srd521.DeathSaves{Dead: true}) || e.encounter().Status != "completed" {
 					t.Fatalf("dead: %q %+v", state, zero)

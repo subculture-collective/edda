@@ -135,11 +135,11 @@ func TakeItemTool() llm.Tool {
 func EndMagicTool() llm.Tool {
 	return llm.Tool{
 		Name:        domain.EndMagicTool,
-		Description: "End a spell that the Magic lines of the Player Character section say the character has cast, when what happens in the story ends it: the servant is destroyed, the character leaves the dome, somebody dispels the lock, a creature has done what a suggestion asked of it, somebody shakes a sleeper awake, what the character named to end an Imprisonment happens, overgrown plants are cut down or burned. Use it only for what the Magic line itself or a Dispel Magic ends. Time running out needs no call.",
+		Description: "End a spell that the Magic lines of the Player Character section say the character has cast, when what happens in the story ends it: the servant is destroyed, the character leaves the dome, somebody dispels the lock, a creature has done what a suggestion asked of it, somebody shakes a sleeper awake, what the character named to end an Imprisonment happens, overgrown plants are cut down or burned. Use it only for what the Magic line itself or a Dispel Magic ends. It also ends a curse on the character that a Magic line names, when somebody else in the story casts Remove Curse or Greater Restoration on them, and it says that a body a Wight killed, which a Magic line names, is burned or destroyed. Time running out needs no call.",
 		Parameters: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
-				"spell":  map[string]any{"type": "string", "description": "The spell's name, such as Unseen Servant."},
+				"spell":  map[string]any{"type": "string", "description": "The spell's name, such as Unseen Servant, or the curse's name from its Magic line."},
 				"which":  map[string]any{"type": "string", "description": "A few words of the quoted text in its Magic line, when the character has cast the same spell more than once. For a spell that holds creatures, such as a charm, a suggestion or Sleep, the name of a creature it holds: the spell ends on that creature alone. For Astral Projection also “Name's body” when that body drops to 0 Hit Points, or “Name's cord” when an effect says that it cuts the silver cord."},
 				"reason": map[string]any{"type": "string", "description": "What ended it, in a few words. The player sees it."},
 			},

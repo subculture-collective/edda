@@ -140,6 +140,9 @@ func prepareGoodberry(ctx context.Context, db statedb.DBTX, c domain.Campaign, p
 		p.Options = []string{fmt.Sprintf("Hand over this one actual Goodberry to the selected co-located character; expiry stays at campaign second %d.", b.Expires)}
 	} else {
 		p.Options = []string{fmt.Sprintf("Bonus Action: eat one actual Goodberry; regain 1 HP (capped at %d) and sustain yourself for 24 hours from now.", pc.MaxHP)}
+		if reason := srd521.NoHealing(pc.Stats); reason != "" {
+			p.Options = []string{"Bonus Action: eat one actual Goodberry and sustain yourself for 24 hours from now. " + reason}
+		}
 		p.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}, {ResourceID: "item:" + id.String(), Amount: 1}}
 	}
 	return result, nil

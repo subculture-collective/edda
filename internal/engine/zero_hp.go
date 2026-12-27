@@ -620,6 +620,10 @@ func rollDeathSave(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID
 	// it first, so no save or recovery time is rolled. It then has Hit Points,
 	// so the same turn can't heal it again.
 	aura, err := game.ReadAuraOfLife(ctx, tx, campaignID, actorID, now, true)
+	cursed := srd521.IsRotting(stats)
+	if cursed { // It regains no Hit Points.
+		aura = nil
+	}
 	if err != nil || (aura == nil && saves.Stable && active) {
 		return nil, err
 	}
@@ -627,7 +631,7 @@ func rollDeathSave(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID
 	if aura != nil {
 		r = srd521.AuraOfLifeRecovery(saves, maxHP)
 	} else if saves.Stable {
-		r, err = srd521.ResolveStableRecovery(saves, maxHP, dice)
+		r, err = srd521.ResolveStableRecovery(saves, maxHP, cursed, dice)
 	} else {
 		var bless string
 		if bless, err = rollBlessCast(ctx, tx, campaignID, actorID, encounter); err != nil {

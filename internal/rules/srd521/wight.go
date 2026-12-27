@@ -6,8 +6,9 @@ import (
 )
 
 // The Wight (SRD 5.2.1 PDF p. 341; docs/wight.md): Necrotic Sword and
-// Necrotic Bow, Multiattack with Life Drain in place of one attack, and
-// Sunlight Sensitivity. Raising a slain Humanoid as a Zombie is not played.
+// Necrotic Bow, Multiattack with Life Drain in place of one attack,
+// Sunlight Sensitivity, and the Zombies that rise from the Humanoids its Life
+// Drain slays.
 
 // The Wight's actions.
 const (
@@ -18,6 +19,17 @@ const (
 
 // WightLifeDrainDC is Life Drain's Constitution save DC.
 const WightLifeDrainDC = 13
+
+// A Humanoid slain by Life Drain rises after WightZombieSeconds as a Zombie under
+// the Wight's control. A Wight controls at most WightZombies of them at a time.
+const (
+	WightZombieSeconds = 24 * 3600
+	WightZombies       = 12
+
+	// WightZombieKey, on a Zombie that rose this way, names the Wight that
+	// controls it. It is empty once that Wight is destroyed.
+	WightZombieKey = "srd521_wight_zombie"
+)
 
 // WightSource is the source of a Wight's Hit Point maximum reduction.
 const WightSource = prefix + "monsters/wight"
@@ -74,6 +86,26 @@ func (p FoeStatBlock) ActionSequence(id string, drain bool) []string {
 	return out
 }
 
+// DrainsLife reports a creature on which a Wight uses Life Drain in place of one of
+// its Sword attacks: one that Necrotic damage can hurt.
+func (p FoeStatBlock) DrainsLife(target Monster) bool {
+	return p.Slug == FoeWight && !slices.Contains(target.Immunities, "necrotic")
+}
+
+// NewWightZombie is the bond of a Zombie whose Wight is a creature that Create
+// Undead made: it obeys the Wight, and so whoever the Wight obeys, for as long.
+func NewWightZombie(wight Summon, id string) (Summon, Monster, error) {
+	if wight.Source != CreateUndeadSpell || wight.Kind != FoeWight || id == "" {
+		return Summon{}, Monster{}, fmt.Errorf("unsupported Wight")
+	}
+	m, version, err := ZombieRecord()
+	if err != nil {
+		return Summon{}, Monster{}, err
+	}
+	s := Summon{Profile: SummonProfile, Kind: SummonZombie, Version: version, Source: CreateUndeadSpell, CasterID: wight.CasterID, CastID: wight.CastID, ControlledUntil: wight.ControlledUntil, Wight: id}
+	return s, m, s.Validate()
+}
+
 // LifeDrainFits reports that Life Drain can be played. A maximum of 0 kills,
 // but one that only a live Aid or Heroes' Feast would hold above 0 is not supported, so while
 // Life Drain's largest result, 10, could reach that the Wight attacks with its
@@ -91,6 +123,8 @@ func LifeDrainFits(stats []byte, maxHP int) (bool, error) {
 type LifeDrainReceipt struct {
 	RulesVersion string   `json:"rules_version"`
 	Save         SaveRoll `json:"save"`
+	// Target names a creature other than the player's character.
+	Target string `json:"target,omitempty"`
 	// Outcome is "success" or "failure".
 	Outcome string `json:"outcome"`
 	// Dice and Rolled are the damage roll before the target's defenses.
@@ -105,7 +139,10 @@ type LifeDrainReceipt struct {
 	MaxHPAfter  int                `json:"max_hp_after,omitempty"`
 	Resistance  *ResistanceReceipt `json:"resistance,omitempty"`
 	ZeroHP      *ZeroHPReceipt     `json:"zero_hp,omitempty"`
-	SourceIDs   []string           `json:"source_ids"`
+	// Rises says that the target is a Humanoid that this slew, whose body rises
+	// as the Wight's Zombie 24 hours later.
+	Rises     bool     `json:"rises,omitempty"`
+	SourceIDs []string `json:"source_ids"`
 }
 
 // ResolveLifeDrain settles Life Drain's Constitution save: a failure rolls its

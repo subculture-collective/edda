@@ -15,10 +15,13 @@ import (
 // damageClock is the campaign time of a damage instance, including the rounds a
 // resolving encounter has already advanced.
 func damageClock(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter) (int, error) {
-	if now, ok := encounter.RollClock(); ok {
-		return now, nil
+	rolled, ok := encounter.RollClock()
+	if ok && activeEncounter(encounter) {
+		return rolled, nil
 	}
-	return game.ReadSpellClock(ctx, tx, campaignID)
+	// A rest after the fight has moved the campaign's clock on from the fight's.
+	now, err := game.ReadSpellClock(ctx, tx, campaignID)
+	return max(now, rolled), err
 }
 
 // reduceByResistanceSpell applies a live Resistance cantrip to one instance of

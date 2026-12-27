@@ -33,6 +33,10 @@ func prepareGreaterPotion(ctx context.Context, db statedb.DBTX, c domain.Campaig
 		p.Reason = "Only a conscious character can drink their own potion."
 		return result, nil
 	}
+	if reason := srd521.NoHealing(pc.Stats); reason != "" {
+		p.Reason = reason + " No potion is consumed."
+		return result, nil
+	}
 	if pc.HP >= pc.MaxHP {
 		p.Reason = "You are already at maximum Hit Points; no potion is consumed."
 		return result, nil

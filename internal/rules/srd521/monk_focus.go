@@ -170,7 +170,7 @@ func WholenessReason(sheet *CharacterSheet) string {
 	case current < 1:
 		return "No Wholeness of Body use remains until you finish a Long Rest."
 	}
-	return ""
+	return sheet.NoHealing()
 }
 
 // ResolveWholeness spends one use and rolls the Martial Arts die: the Monk
@@ -188,7 +188,7 @@ func ResolveWholeness(b *Build, sheet *CharacterSheet, dice Dice) (*WholenessRec
 	current, _ := resourceUses(sheet, FeatureWholenessOfBody)
 	r := &WholenessReceipt{RulesVersion: "srd-5.2.1", Kind: FeatureWholenessOfBody, Sides: sides, Die: roll + 1, Wisdom: sheet.Abilities["wisdom"].Modifier.Value, HPBefore: sheet.HP.Value, UsesBefore: current, UsesAfter: current - 1, SourceIDs: []string{wholenessOfBodySource, martialArtsSource}}
 	r.Healing = max(1, r.Die+r.Wisdom)
-	r.HPAfter = min(sheet.MaxHP.Value, r.HPBefore+r.Healing)
+	r.HPAfter = sheet.healed(r.Healing)
 	b.Monk.WholenessSpent++
 	return r, nil
 }

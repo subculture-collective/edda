@@ -32,6 +32,10 @@ func prepareSecondWind(pc domain.PlayerCharacter, intent ActionIntent, encounter
 		unavailable(reason)
 		return
 	}
+	if reason := sheet.NoHealing(); reason != "" && shift == 0 {
+		unavailable(reason)
+		return
+	}
 	if encounter == nil || encounter.Status != "active" || !encounter.Active().Player {
 		unavailable("Second Wind requires your active encounter turn.")
 		return
@@ -49,6 +53,9 @@ func prepareSecondWind(pc domain.PlayerCharacter, intent ActionIntent, encounter
 	p.Options = []string{
 		fmt.Sprintf("Spend your Bonus Action and 1 of %d Second Wind uses (%d of %d remain): regain 1d10 + %d Hit Points, up to your maximum of %d.", current, current, maximum, level, sheet.MaxHP.Value),
 		"A Short Rest regains one use; a Long Rest regains all of them.",
+	}
+	if reason := sheet.NoHealing(); reason != "" {
+		p.Options[0] = fmt.Sprintf("Spend your Bonus Action and 1 of %d Second Wind uses (%d of %d remain) for the Tactical Shift alone. %s", current, current, maximum, reason)
 	}
 	if shift > 0 {
 		turn := *encounter

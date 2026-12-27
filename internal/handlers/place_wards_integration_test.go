@@ -437,3 +437,23 @@ func TestIntegrationStorySpringsAWard(t *testing.T) {
 		t.Fatalf("the storyteller read:\n%s", system)
 	}
 }
+
+// A creature that a glyph's Finger of Death kills rises during the storyteller's turn,
+// which meets it.
+func TestIntegrationStoryGlyphRaisesAZombie(t *testing.T) {
+	f := newStoryFixture(t)
+	_, pc, err := game.ReadActionSnapshot(t.Context(), testPool, f.campaign, f.actor, testUserID, false)
+	f.must(err)
+	now, err := game.ReadSpellClock(t.Context(), testPool, f.campaign)
+	f.must(err)
+	var wat uuid.UUID
+	f.must(testPool.QueryRow(t.Context(), `INSERT INTO npcs(campaign_id,name,hp,location_id) VALUES($1,'Wat',5,$2) RETURNING id`, f.campaign, *pc.CurrentLocationID).Scan(&wat))
+	f.must(game.SaveStoryMagic(t.Context(), testPool, f.campaign, f.actor, []game.StoryMagic{{Cast: uuid.New(), Spell: srd521.GlyphSpell, Choice: srd521.StoredGlyph, Slot: 7, What: "The door", Location: *pc.CurrentLocationID, Place: "The hall", At: now, DC: 13,
+		Ward: &game.WardRecord{Stored: fingerOfDeath, StoredSlot: 7, StoredModifier: 5}}}))
+	f.say("I send Wat through the door.", tells("Wat falls.", uses(domain.SpringWardTool, map[string]any{"spell": "glyph of warding", "creatures": []any{map[string]any{"npc_id": wat.String(), "stat_block": "Guard"}}, "reason": "It opens the door"})))
+	var met bool
+	f.must(testPool.QueryRow(t.Context(), `SELECT EXISTS(SELECT 1 FROM session_logs l JOIN npcs n ON n.id=ANY(l.npcs_involved) WHERE l.campaign_id=$1 AND n.name='Wat (Zombie)' AND l.player_input='I send Wat through the door.')`, f.campaign).Scan(&met))
+	if !met {
+		t.Fatal("the turn didn't meet the Zombie")
+	}
+}

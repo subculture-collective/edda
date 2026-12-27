@@ -102,6 +102,9 @@ type Summon struct {
 	MaxHP int `json:"max_hp,omitempty"`
 	// Stays says that a servant keeps to where it is when its caster goes elsewhere.
 	Stays bool `json:"stays,omitempty"`
+	// Wight is the creature that a Zombie obeys, and through it the caster: the Wight
+	// of Create Undead whose Life Drain killed the Humanoid that it was (wight.go).
+	Wight string `json:"wight,omitempty"`
 	// Fading marks a Phantom Steed whose spell is over. It is gone at ControlledUntil.
 	Fading bool `json:"fading,omitempty"`
 }
@@ -128,6 +131,9 @@ func (s Summon) Validate() error {
 	}
 	if s.Size != "" && s.Source != CreateUndeadSpell && !s.Animated() && !s.Transformed() && !s.Copied() || !s.SharesInitiative() && (s.Slot != 0 || s.AttackBonus != 0) ||
 		!s.Animated() && s.Modifier != 0 || !s.Steed() && (s.SaveDC != 0 && !s.Insect() && !s.Draconic() || s.BonusSpent) || !s.Draconic() && (s.ProficiencyBonus != 0 || s.Breath != "" || s.Brief) || !s.Serves() && (s.MaxHP != 0 && !s.Phantom() || s.Stays) || s.Fading && !s.Phantom() {
+		return fmt.Errorf("unsupported summon")
+	}
+	if s.Wight != "" && (s.Source != CreateUndeadSpell || s.Kind != SummonZombie) {
 		return fmt.Errorf("unsupported summon")
 	}
 	switch s.Source {
@@ -367,7 +373,7 @@ func NewAnimateDeadSummon(r AnimateRemains, caster, cast string, now int) (Summo
 // Reassert renews the caster's control for 24 hours from cast, the second its
 // casting ends. Control that ended before the casting began can't be reasserted.
 func (s Summon) Reassert(caster string, began, cast int) (Summon, error) {
-	if !s.Raised() || s.Forever() || !s.Controls(caster, began) {
+	if !s.Raised() || s.Forever() || s.Wight != "" || !s.Controls(caster, began) {
 		return Summon{}, fmt.Errorf("control is reasserted only over your own creatures before your control ends")
 	}
 	s.ControlledUntil = cast + AnimateDeadControlSeconds

@@ -44,20 +44,6 @@ func creatureArmorClass(facts combat.FoeFacts) (int, error) {
 	return 10, nil
 }
 
-// npcStrike makes attacker's whole action against target, a creature ruled
-// within 5 feet of it, with the stat block in facts. Each hit damages the
-// target at once; the sequence stops when it drops. A Sundering Blow on the
-// target adds to the first roll. A summoned target's stat block changes the
-// damage it takes, and a Dodging one gives the roll Disadvantage.
-func npcStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, attacker uuid.UUID, facts combat.FoeFacts, target uuid.UUID, dice srd521.Dice) ([]*srd521.AttackReceipt, error) {
-	return npcAttacks(ctx, tx, campaignID, encounter, attacker, facts, target, false, dice)
-}
-
-// npcAttacks is npcStrike, held to one attack when one is set.
-func npcAttacks(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, attacker uuid.UUID, facts combat.FoeFacts, target uuid.UUID, one bool, dice srd521.Dice) ([]*srd521.AttackReceipt, error) {
-	return npcSequence(ctx, tx, campaignID, encounter, attacker, facts, target, one, npcAlly{}, dice)
-}
-
 // npcMelee says that attack id of a creature with these facts is a melee attack.
 func npcMelee(facts combat.FoeFacts, id string) bool {
 	return id != srd521.InsectWeb && (facts.Bandit == nil || meleeFoeAttack(facts.Bandit))
@@ -65,8 +51,10 @@ func npcMelee(facts combat.FoeFacts, id string) bool {
 
 // npcAlly is how a sequence treats a hit on the player's invested familiar.
 // offer lets it wait for the player's Reaction; from and waiting resume at the
-// hit that waited, halved when resist is set.
+// hit that waited, halved when resist is set. run is the turn it is part of, which
+// tells of a Wight's Life Drain; without one a Wight only uses its Sword.
 type npcAlly struct {
+	run     *emanationRun
 	offer   bool
 	from    int
 	waiting *srd521.AttackReceipt
@@ -110,6 +98,11 @@ func spellArmor(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter 
 	return change, nil
 }
 
+// npcSequence makes attacker's whole action against target, a creature ruled
+// within 5 feet of it, with the stat block in facts, or one attack of it when one is
+// set. Each hit damages the target at once; the sequence stops when it drops. A
+// Sundering Blow on the target adds to the first roll. A summoned target's stat block
+// changes the damage it takes, and a Dodging one gives the roll Disadvantage.
 func npcSequence(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, attacker uuid.UUID, facts combat.FoeFacts, target uuid.UUID, one bool, ally npcAlly, dice srd521.Dice) ([]*srd521.AttackReceipt, error) {
 	receipts := []*srd521.AttackReceipt{}
 	if encounter.Disarmed(attacker) {
@@ -142,7 +135,7 @@ func npcSequence(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter
 			held = t.Conditions
 		}
 		if id := combat.MeleeAttackOn(facts.Foe, npcType(encounter, target), held); id != "" {
-			attacks = facts.Foe.ActionSequence(id, false)
+			attacks = facts.Foe.ActionSequence(id, ally.run != nil && drainable(encounter, *facts.Foe, target))
 		}
 	}
 	// A giant spider has its webs for a foe out of its reach.
@@ -165,6 +158,13 @@ func npcSequence(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter
 		a, t := encounterActor(encounter, attacker), encounterActor(encounter, target)
 		if a == nil || t == nil || t.HP <= 0 || encounter.Status != "active" || encounter.ShapeOf(attacker) != shape || acting && encounter.Budget.Reshaped {
 			break
+		}
+		// Life Drain is a saving throw, not an attack roll.
+		if id == srd521.WightLifeDrain && facts.Foe != nil && facts.Foe.Slug == srd521.FoeWight {
+			if err := ally.run.drainCreature(ctx, encounter, a, t, *facts.Foe); err != nil {
+				return nil, err
+			}
+			continue
 		}
 		targetFacts, ac, err := npcDefence(ctx, tx, campaignID, encounter, target)
 		if err != nil {
@@ -235,7 +235,7 @@ func npcSequence(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter
 				}
 			}
 			if facts.Foe.TurnsToDust(id) {
-				if err := npcRottingFist(ctx, tx, campaignID, encounter, attacker, target, hp, attack); err != nil {
+				if err := npcRottingFist(ctx, tx, campaignID, encounter, target, hp, attack); err != nil {
 					return nil, err
 				}
 			}
@@ -423,10 +423,10 @@ func wardResistance(s *srd521.Summon, attack *srd521.AttackReceipt) {
 
 // resumeFoeOnAlly settles the hit that waited on the familiar and goes on with
 // the rest of the foe's action against it.
-func resumeFoeOnAlly(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, ward *combat.FamiliarWardTrigger, resist bool, dice srd521.Dice) ([]*srd521.AttackReceipt, error) {
+func resumeFoeOnAlly(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, run *emanationRun, ward *combat.FamiliarWardTrigger, resist bool, dice srd521.Dice) ([]*srd521.AttackReceipt, error) {
 	foe := encounter.Active()
 	facts := combat.FoeFacts{Space: encounter.Space, Bandit: encounter.Bandit, Beast: encounter.Beast, Foe: encounter.Foe}
-	return npcSequence(ctx, tx, campaignID, encounter, foe.ID, facts, ward.Ally, false, npcAlly{offer: true, from: ward.Index, waiting: ward.Attack, resist: resist}, dice)
+	return npcSequence(ctx, tx, campaignID, encounter, foe.ID, facts, ward.Ally, false, npcAlly{run: run, offer: true, from: ward.Index, waiting: ward.Attack, resist: resist}, dice)
 }
 
 // settleNPCMixedHit is settleMixedHit for a hit that isn't the player's, which does not
@@ -544,7 +544,7 @@ func resolveAllyTurn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encou
 			return nil, "", "", ErrActionRefresh
 		}
 		var err error
-		if receipts, err = npcStrike(ctx, tx, campaignID, encounter, ally.ID, *ally.Foe, foe.ID, dice); err != nil {
+		if receipts, err = npcSequence(ctx, tx, campaignID, encounter, ally.ID, *ally.Foe, foe.ID, false, npcAlly{run: emanation}, dice); err != nil {
 			return nil, "", "", err
 		}
 		// A Mummy's Multiattack also uses Dreadful Glare, which one attack alone
@@ -617,7 +617,7 @@ func allyClosesIn(ctx context.Context, encounter *combat.Encounter, ally *combat
 // foeAttacksAlly runs the active foe's turn against an ally when the player is
 // not within 5 feet of it and an ally is. It reports false, doing nothing,
 // otherwise.
-func foeAttacksAlly(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, dice srd521.Dice) ([]*srd521.AttackReceipt, bool, error) {
+func foeAttacksAlly(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, run *emanationRun, dice srd521.Dice) ([]*srd521.AttackReceipt, bool, error) {
 	foe := encounter.Active()
 	if encounter.DistanceTo(foe.ID) <= 5 {
 		return nil, false, nil
@@ -630,13 +630,14 @@ func foeAttacksAlly(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encoun
 		return nil, false, err
 	}
 	facts := combat.FoeFacts{Space: encounter.Space, Bandit: encounter.Bandit, Beast: encounter.Beast, Foe: encounter.Foe}
-	receipts, err := npcSequence(ctx, tx, campaignID, encounter, foe.ID, facts, ally.ID, false, npcAlly{offer: true}, dice)
+	receipts, err := npcSequence(ctx, tx, campaignID, encounter, foe.ID, facts, ally.ID, false, npcAlly{run: run, offer: true}, dice)
 	return receipts, true, err
 }
 
 // commandedStrike is a dominated creature's attack on the creature its charmer
-// named. A target that fell or moved out of its reach is not attacked.
-func commandedStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, attacker, target uuid.UUID, one bool, dice srd521.Dice) ([]*srd521.AttackReceipt, error) {
+// named: one attack without a run. A target that fell or moved out of its reach is not
+// attacked.
+func commandedStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, run *emanationRun, attacker, target uuid.UUID, dice srd521.Dice) ([]*srd521.AttackReceipt, error) {
 	t := encounterActor(encounter, target)
 	if t == nil || t.HP <= 0 {
 		return []*srd521.AttackReceipt{}, nil
@@ -649,5 +650,5 @@ func commandedStrike(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encou
 		bandit, beast := encounter.FoeProfile(attacker)
 		facts = &combat.FoeFacts{Bandit: bandit, Beast: beast, Foe: encounter.RosterOf(attacker)}
 	}
-	return npcAttacks(ctx, tx, campaignID, encounter, attacker, *facts, target, one, dice)
+	return npcSequence(ctx, tx, campaignID, encounter, attacker, *facts, target, run == nil, npcAlly{run: run}, dice)
 }

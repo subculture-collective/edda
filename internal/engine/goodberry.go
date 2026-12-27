@@ -70,7 +70,10 @@ func confirmGoodberry(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc dom
 		return nil, ErrActionRefresh
 	}
 	// This fixed source heals exactly one actual HP, not a spellcasting modifier.
-	hp := min(pc.MaxHP, pc.HP+1)
+	hp, regained := min(pc.MaxHP, pc.HP+1), ""
+	if reason := srd521.NoHealing(pc.Stats); reason != "" {
+		hp, regained = pc.HP, " "+reason
+	}
 	tag, err = tx.Exec(ctx, `UPDATE player_characters SET hp=$1,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 AND hp=$4 AND max_hp=$5`, hp, pc.ID, campaign, pc.HP, pc.MaxHP)
 	if err != nil {
 		return nil, err
@@ -85,6 +88,6 @@ func confirmGoodberry(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc dom
 	r.Goodberry.HPBefore = pc.HP
 	r.Goodberry.HPAfter = hp
 	r.Goodberry.NourishedUntil = now + srd521.GoodberrySeconds
-	r.Reason = fmt.Sprintf("Ate one Goodberry with a Bonus Action: regained %d HP and nourishment for 24 hours.", hp-pc.HP)
+	r.Reason = fmt.Sprintf("Ate one Goodberry with a Bonus Action: regained %d HP and nourishment for 24 hours.%s", hp-pc.HP, regained)
 	return r, nil
 }

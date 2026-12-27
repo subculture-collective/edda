@@ -1413,6 +1413,12 @@ func (s *StoryService) EndMagic(ctx context.Context, campaign, actor uuid.UUID, 
 	if out, err := s.liftGeas(ctx, campaign, actor, end, now); out != nil || err != nil {
 		return out, err
 	}
+	if out, err := s.liftCurse(ctx, campaign, actor, end); out != nil || err != nil {
+		return out, err
+	}
+	if out, err := s.destroyBody(ctx, campaign, actor, end); out != nil || err != nil {
+		return out, err
+	}
 	if out, err := s.endStanding(ctx, campaign, actor, end, at, live, now); out != nil || err != nil {
 		return out, err
 	}

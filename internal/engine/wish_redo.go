@@ -104,17 +104,16 @@ func undoRoll(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, encounter *com
 		out = append(out, fmt.Sprintf("%s %s no longer Prone", who, is))
 	}
 	if roll.Curse != "" {
-		ended := false
+		var ended []srd521.Curse
 		if a.Player {
-			curses, err := endCurses(ctx, tx, campaign, a.ID, func(c srd521.Curse) bool { return c.ID == roll.Curse })
-			if err != nil {
-				return nil, err
-			}
-			ended = len(curses) > 0
+			ended, err = endCurses(ctx, tx, campaign, a.ID, encounter, func(c srd521.Curse) bool { return c.ID == roll.Curse })
 		} else {
-			ended = encounter.EndTurnEffect(roll.Curse, a.ID)
+			ended, err = endCreatureCurses(ctx, tx, campaign, a.ID, encounter, roll.Curse)
 		}
-		if ended {
+		if err != nil {
+			return nil, err
+		}
+		if len(ended) > 0 {
 			out = append(out, fmt.Sprintf("%s %s no curse from it", who, has))
 		}
 	}
@@ -276,12 +275,14 @@ func wishRedoTold(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 			encounter.SetHP(t.ID, min(t.MaxHP, t.HP+redone.Back))
 		}
 		entry.Outcome = fmt.Sprintf("has %d Hit Points back", redone.Back)
-	default:
-		if entry, err = healCohortTarget(ctx, tx, campaign, *t, redone.Back+redone.Heal, encounter, dice); err != nil {
+	case redone.Back > 0: // It never lost them, so this isn't healing.
+		if entry, err = raiseCohortTarget(ctx, tx, campaign, *t, redone.Back+redone.Heal, encounter, dice); err != nil {
 			return err
 		}
-		if redone.Back > 0 {
-			entry.Outcome = strings.Replace(entry.Outcome, "regains", "gets back", 1)
+		entry.Outcome = strings.Replace(entry.Outcome, "regains", "gets back", 1)
+	default:
+		if entry, err = healCohortTarget(ctx, tx, campaign, *t, redone.Heal, encounter, dice); err != nil {
+			return err
 		}
 	}
 	r.Results = append(r.Results, entry)

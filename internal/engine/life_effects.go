@@ -82,6 +82,24 @@ func ReduceHitPointMaximum(ctx context.Context, tx pgx.Tx, campaignID, actorID u
 	if _, err := uuid.Parse(reduction.ID); err != nil {
 		return nil, fmt.Errorf("a Hit Point maximum reduction needs a UUID")
 	}
+	_, _, stats, _, err := lockedCharacter(ctx, tx, campaignID, actorID)
+	if err != nil {
+		return nil, err
+	}
+	bonus, err := srd521.MaximumBonus(stats)
+	if err != nil {
+		return nil, err
+	}
+	now, err := damageClock(ctx, tx, campaignID, encounter)
+	if err != nil {
+		return nil, err
+	}
+	return lowerHPMaximum(ctx, tx, campaignID, actorID, encounter, reduction, bonus, now)
+}
+
+// lowerHPMaximum is ReduceHitPointMaximum at campaign second now, for a maximum of which
+// held ends by itself.
+func lowerHPMaximum(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, encounter *combat.Encounter, reduction srd521.HPMaxReduction, held, now int) (*srd521.HPMaxReductionReceipt, error) {
 	hp, maxHP, stats, saves, err := lockedCharacter(ctx, tx, campaignID, actorID)
 	if err != nil {
 		return nil, err
@@ -91,15 +109,7 @@ func ReduceHitPointMaximum(ctx context.Context, tx pgx.Tx, campaignID, actorID u
 	if saves.Dead && reduction.Amount < maxHP {
 		return nil, ErrLifeEffectActor
 	}
-	bonus, err := srd521.MaximumBonus(stats)
-	if err != nil {
-		return nil, err
-	}
 	stored, err := srd521.DecodeHPMaxReductions(stats)
-	if err != nil {
-		return nil, err
-	}
-	now, err := damageClock(ctx, tx, campaignID, encounter)
 	if err != nil {
 		return nil, err
 	}
@@ -111,17 +121,17 @@ func ReduceHitPointMaximum(ctx context.Context, tx pgx.Tx, campaignID, actorID u
 	if aura != nil {
 		cast = aura.CastID
 	}
-	receipt, err := srd521.ResolveHPMaxReduction(hp, maxHP, bonus, stored, reduction, cast)
+	receipt, err := srd521.ResolveHPMaxReduction(hp, maxHP, held, stored, reduction, cast)
 	if err != nil || receipt.Prevented {
 		return receipt, err
 	}
-	if err := saveHPMaximum(ctx, tx, campaignID, actorID, receipt.HPAfter, receipt.MaxHPAfter, append(stored, receipt.Reduction)); err != nil {
+	if err := saveHPMaximum(ctx, tx, campaignID, actorID, receipt.HPAfter, receipt.MaxHPAfter, srd521.AddHPMaxReduction(stored, receipt.Reduction)); err != nil {
 		return nil, err
 	}
 	// Without a Hit Point maximum a host's body or an astral form dies, not the character
 	// (settleHosts, settleAstral).
 	if receipt.MaxHPAfter == 0 && !saves.Dead && !srd521.BodySpared(stats) {
-		if err := killAtZeroMaximum(ctx, tx, campaignID, actorID, now, hp); err != nil {
+		if err := killAtZeroMaximum(ctx, tx, campaignID, actorID, now); err != nil {
 			return nil, err
 		}
 	}
@@ -141,8 +151,8 @@ func ReduceHitPointMaximum(ctx context.Context, tx pgx.Tx, campaignID, actorID u
 
 // killAtZeroMaximum kills a character whose maximum a reduction without damage
 // took to 0.
-func killAtZeroMaximum(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, now, hp int) error {
-	if _, err := ApplyConcentrationEvents(ctx, tx, campaignID, actorID, hp, []srd521.ConcentrationEvent{{Kind: srd521.ConcentrationDead}}, nil); err != nil {
+func killAtZeroMaximum(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, now int) error {
+	if _, err := ApplyConcentrationEvents(ctx, tx, campaignID, actorID, 0, []srd521.ConcentrationEvent{{Kind: srd521.ConcentrationDead}}, nil); err != nil {
 		return err
 	}
 	if err := endWardingBondAtZero(ctx, tx, campaignID, actorID); err != nil {

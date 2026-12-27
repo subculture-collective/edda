@@ -94,7 +94,7 @@ func TestPeriaptOfWoundClosure(t *testing.T) {
 		10: {"success", "d20 10", 0},
 		20: {"natural-20", "", 0},
 	} {
-		r, err := resolveDeathSave(DeathSaves{}, 40, "", &zeroFaces{face}, false, false, false, Wards{}, periapt.Mending(), nil)
+		r, err := resolveDeathSave(DeathSaves{}, 40, "", &zeroFaces{face}, false, false, false, false, Wards{}, periapt.Mending(), nil)
 		if err != nil {
 			t.Fatal(err)
 		}

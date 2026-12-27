@@ -226,7 +226,7 @@ func ResolveDeathSave(saves DeathSaves, maxHP int, dice Dice) (*ZeroHPReceipt, e
 // and a natural 20 keep their effects.
 // bonus is any fixed saving throw bonus, such as Warding Bond's.
 func ResolveBlessedDeathSave(saves DeathSaves, maxHP int, bless string, dice Dice, bonus ...Term) (*ZeroHPReceipt, error) {
-	return resolveDeathSave(saves, maxHP, bless, dice, false, false, false, Wards{}, "", nil, bonus...)
+	return resolveDeathSave(saves, maxHP, bless, dice, false, false, false, false, Wards{}, "", nil, bonus...)
 }
 
 // ResolveChampionDeathSave consumes only the sheet's qualified Defy Death
@@ -238,12 +238,13 @@ func ResolveChampionDeathSave(sheet *CharacterSheet, saves DeathSaves, maxHP int
 	if sheet != nil {
 		wards = sheet.Wards
 	}
-	return resolveDeathSave(saves, maxHP, bless, dice, HasDefyDeath(sheet), sheet != nil && sheet.BeaconOfHope, HasLuck(sheet), wards, sheet.Mending(), sheet.strained(), bonus...)
+	return resolveDeathSave(saves, maxHP, bless, dice, HasDefyDeath(sheet), sheet != nil && sheet.BeaconOfHope, HasLuck(sheet), sheet.NoHealing() != "", wards, sheet.Mending(), sheet.strained(), bonus...)
 }
 
 // resolveDeathSave rolls the save. mending is the source of the worn item that
-// makes a 9 or lower a 10, or "".
-func resolveDeathSave(saves DeathSaves, maxHP int, bless string, dice Dice, defy, beacon, lucky bool, wards Wards, mending string, disadvantage []string, bonus ...Term) (*ZeroHPReceipt, error) {
+// makes a 9 or lower a 10, or "". cursed says that the character can't regain Hit
+// Points, so the roll that would give it 1 is a success like any other.
+func resolveDeathSave(saves DeathSaves, maxHP int, bless string, dice Dice, defy, beacon, lucky, cursed bool, wards Wards, mending string, disadvantage []string, bonus ...Term) (*ZeroHPReceipt, error) {
 	if err := saves.Validate(); err != nil {
 		return nil, err
 	}
@@ -297,8 +298,9 @@ func resolveDeathSave(saves DeathSaves, maxHP int, bless string, dice Dice, defy
 	if r.Bless != nil || len(bonus) > 0 {
 		r.Total = total
 	}
+	regains := r.Die == 20 || (defy && r.Die >= 18)
 	switch {
-	case r.Die == 20 || (defy && r.Die >= 18):
+	case regains && !cursed:
 		r.Outcome, r.HPAfter, r.After = "regain-1-hp", 1, DeathSaves{}
 		r.Reason = "Death Saving Throw: natural 20. Regains 1 HP; Unconscious ends and Prone remains."
 		if defy {
@@ -332,6 +334,10 @@ func resolveDeathSave(saves DeathSaves, maxHP int, bless string, dice Dice, defy
 	default:
 		r.Reason += " (" + r.After.counts() + ")."
 	}
+	if regains {
+		r.Reason += " " + RottingFistNoHealing
+		r.SourceIDs = append(r.SourceIDs, RottingFistSource)
+	}
 	if defy || beacon {
 		r.Reason += deathSaveDiceNote(r)
 	}
@@ -340,8 +346,9 @@ func resolveDeathSave(saves DeathSaves, maxHP int, bless string, dice Dice, defy
 
 // ResolveStableRecovery is a Stable character that is not healed regaining
 // 1 Hit Point after 1d4 hours. The caller advances the campaign clock by
-// RecoveryHours and ends Unconscious.
-func ResolveStableRecovery(saves DeathSaves, maxHP int, dice Dice) (*ZeroHPReceipt, error) {
+// RecoveryHours and ends Unconscious. A cursed character that can't regain Hit
+// Points waits as long and stays Stable at 0.
+func ResolveStableRecovery(saves DeathSaves, maxHP int, cursed bool, dice Dice) (*ZeroHPReceipt, error) {
 	if err := saves.Validate(); err != nil {
 		return nil, err
 	}
@@ -351,6 +358,9 @@ func ResolveStableRecovery(saves DeathSaves, maxHP int, dice Dice) (*ZeroHPRecei
 	roll := dice.Intn(4)
 	if roll < 0 || roll >= 4 {
 		return nil, fmt.Errorf("invalid d4")
+	}
+	if cursed {
+		return &ZeroHPReceipt{RulesVersion: "srd-5.2.1", Event: ZeroHPStableRecovery, Die: roll + 1, RecoveryHours: roll + 1, Outcome: "stable", MaxHP: maxHP, Before: saves, After: saves, SourceIDs: []string{prefix + "damage/stabilizing-a-character", RottingFistSource}, Reason: fmt.Sprintf("Stable: 1d4 = %d hours pass. %s Still Unconscious at 0 HP.", roll+1, RottingFistNoHealing)}, nil
 	}
 	return &ZeroHPReceipt{RulesVersion: "srd-5.2.1", Event: ZeroHPStableRecovery, Die: roll + 1, RecoveryHours: roll + 1, Outcome: "regain-1-hp", HPAfter: 1, MaxHP: maxHP, Before: saves, SourceIDs: []string{prefix + "damage/stabilizing-a-character"}, Reason: fmt.Sprintf("Stable and not healed: after 1d4 = %d hours, regains 1 HP. Unconscious ends and Prone remains.", roll+1)}, nil
 }

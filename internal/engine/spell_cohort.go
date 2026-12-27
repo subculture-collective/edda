@@ -1302,7 +1302,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 				outcome = "is no longer attuned; the item keeps its curse, and other Attunements remain"
 				break
 			}
-			ended, err := endCurses(ctx, tx, campaignID, first.Holder, func(c srd521.Curse) bool { return c.ID == first.ID.String() })
+			ended, err := endCurses(ctx, tx, campaignID, first.Holder, enc, func(c srd521.Curse) bool { return c.ID == first.ID.String() })
 			if err != nil {
 				return nil, err
 			}
@@ -1513,24 +1513,31 @@ func confirmDragonBreathRecipient(ctx context.Context, tx pgx.Tx, campaignID uui
 	return r, nil
 }
 
-// healCohortTarget restores up to total Hit Points to one living target.
+// healCohortTarget restores up to total Hit Points to one living target, unless
+// something keeps it from regaining them.
 func healCohortTarget(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, t game.CohortTarget, total int, encounter *combat.Encounter, dice srd521.Dice) (srd521.CohortResult, error) {
 	entry := srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name}
-	active := encounter != nil && encounter.Status == "active"
-	// Another creature's Hit Points stay private.
 	if t.Kind == "creature" {
 		if copied, err := isSimulacrum(ctx, tx, campaignID, t); err != nil || copied {
 			entry.Outcome = onlyRepaired
 			return entry, err
 		}
-		blocked, err := cannotHeal(ctx, tx, campaignID, t.ID, encounter)
-		if err != nil {
-			return entry, err
-		}
-		if blocked {
-			entry.Outcome = stillHurt
-			return entry, nil
-		}
+	}
+	reason, err := cannotHeal(ctx, tx, campaignID, t.ID, encounter)
+	if err != nil || reason != "" {
+		entry.Outcome = reason
+		return entry, err
+	}
+	return raiseCohortTarget(ctx, tx, campaignID, t, total, encounter, dice)
+}
+
+// raiseCohortTarget adds up to total Hit Points to one living target, whether or not it
+// could regain them.
+func raiseCohortTarget(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, t game.CohortTarget, total int, encounter *combat.Encounter, dice srd521.Dice) (srd521.CohortResult, error) {
+	entry := srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name}
+	active := encounter != nil && encounter.Status == "active"
+	// Another creature's Hit Points stay private.
+	if t.Kind == "creature" {
 		tag, err := tx.Exec(ctx, `UPDATE npcs SET hp=LEAST($1,hp+$2),updated_at=clock_timestamp() WHERE id=$3 AND campaign_id=$4 AND alive`, t.MaxHP, total, t.ID, campaignID)
 		if err == nil && tag.RowsAffected() != 1 {
 			err = ErrActionRefresh
@@ -1636,12 +1643,12 @@ func healSpellRecipients(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 		if err != nil {
 			return err
 		}
-		if beacon != "" && entry.Outcome != onlyRepaired {
+		if beacon != "" && !unhealed(entry.Outcome) {
 			entry.Outcome += "; Beacon of Hope gives the maximum"
 		}
 		restored := entry.HPAfter != nil && entry.HPBefore != nil && *entry.HPAfter > *entry.HPBefore
 		if t.Kind == "creature" {
-			restored = t.HP < t.MaxHP && entry.Outcome != stillHurt && entry.Outcome != onlyRepaired
+			restored = t.HP < t.MaxHP && !unhealed(entry.Outcome)
 		}
 		if extra > 0 && restored {
 			entry.Outcome += fmt.Sprintf("; Disciple of Life adds %d", extra)

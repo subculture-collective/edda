@@ -35,7 +35,7 @@ func PrayerHitDiceAvailable(stats []byte) int {
 	var envelope struct {
 		Build Build `json:"srd521"`
 	}
-	if json.Unmarshal(stats, &envelope) != nil {
+	if json.Unmarshal(stats, &envelope) != nil || IsRotting(stats) {
 		return 0
 	}
 	b := &envelope.Build

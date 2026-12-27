@@ -196,6 +196,11 @@ func SceneEffects(ctx context.Context, database statedb.DBTX, campaign, actor uu
 			out = append(out, line)
 		}
 	}
+	cursed, err := curseLines(stats, now)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, cursed...)
 	out = append(out, plantLines(stats, location, now)...)
 	immune, err := immunityLines(ctx, database, campaign, actor, now)
 	if err != nil {
@@ -257,6 +262,11 @@ func SceneEffects(ctx context.Context, database statedb.DBTX, campaign, actor uu
 	if err != nil {
 		return nil, err
 	}
+	drained, err := wightLines(ctx, database, campaign, actor, now)
+	if err != nil {
+		return nil, err
+	}
+	undead = append(undead, drained...)
 	fleeting, err := fleetingLines(ctx, database, campaign, actor, now)
 	if err != nil {
 		return nil, err

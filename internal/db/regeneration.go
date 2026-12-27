@@ -21,7 +21,8 @@ SELECT COALESCE((SELECT data->>'status'='active' FROM (
 
 // A live Regenerate (srd521.RegenerateRecord) gives 1 Hit Point for every 6
 // seconds of campaign time up to its end. In a fight ($2) the turn start pays
-// it instead, so the time only counts as paid. The dead regain nothing.
+// it instead, so the time only counts as paid. The dead regain nothing, and neither does
+// anybody a Mummy's Rotting Fist cursed (srd521.RottingFistHolders).
 const (
 	regenerationTime = `
 WITH now AS (
@@ -30,7 +31,7 @@ WITH now AS (
 
 	regenerateCharactersSQL = regenerationTime + `held AS (
   SELECT p.id, now.s AS s, (p.stats#>>'{srd521_regenerate,ends_at}')::bigint AS ends, (p.stats#>>'{srd521_regenerate,paid_at}')::bigint AS paid,
-         $2::boolean OR COALESCE(p.stats#>'{srd521_death_saves,dead}'='true'::jsonb, false) AS idle, p.hp, p.max_hp
+         $2::boolean OR COALESCE(p.stats#>'{srd521_death_saves,dead}'='true'::jsonb, false) OR p.stats @> '{"srd521_curses":[{"source":"srd-5.2.1:content/monsters/mummy"}]}' AS idle, p.hp, p.max_hp
   FROM player_characters p CROSS JOIN now WHERE p.campaign_id = $1 AND p.stats ? 'srd521_regenerate'
 ), due AS (
   SELECT h.*, CASE WHEN h.idle THEN 0 ELSE GREATEST((LEAST(h.s, h.ends) - h.paid)/6, 0) END AS ticks FROM held h
@@ -52,7 +53,7 @@ WHERE p.id = pay.id AND p.campaign_id = $1 AND (pay.over OR pay.paid_to <> pay.p
 
 	regenerateCreaturesSQL = regenerationTime + `held AS (
   SELECT n.id, now.s AS s, (n.properties#>>'{srd521_regenerate,ends_at}')::bigint AS ends, (n.properties#>>'{srd521_regenerate,paid_at}')::bigint AS paid,
-         $2::boolean OR NOT n.alive AS idle, COALESCE(n.hp, 0) AS hp, (n.properties#>>'{srd521_regenerate,max_hp}')::int AS max_hp
+         $2::boolean OR NOT n.alive OR n.properties @> '{"srd521_curses":[{"source":"srd-5.2.1:content/monsters/mummy"}]}' AS idle, COALESCE(n.hp, 0) AS hp, (n.properties#>>'{srd521_regenerate,max_hp}')::int AS max_hp
   FROM npcs n CROSS JOIN now WHERE n.campaign_id = $1 AND n.properties ? 'srd521_regenerate'
 ), due AS (
   SELECT h.*, CASE WHEN h.idle THEN 0 ELSE GREATEST((LEAST(h.s, h.ends) - h.paid)/6, 0) END AS ticks FROM held h

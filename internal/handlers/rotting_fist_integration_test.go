@@ -56,7 +56,7 @@ func TestIntegrationMummyMultiattack(t *testing.T) {
 	before, calls := campaignSnapshot(t, e.campaign), e.dice.calls
 	p := e.prepare(end)
 	text := strings.Join(p.Options, " ")
-	for _, want := range []string{"moves 20 feet", "two Rotting Fist attacks, then Dreadful Glare", "+5, reach 5 ft", "DC 11 Wisdom", "turns to dust", "does not yet stop healing"} {
+	for _, want := range []string{"moves 20 feet", "two Rotting Fist attacks, then Dreadful Glare", "+5, reach 5 ft", "DC 11 Wisdom", "turns to dust", "falls by 3d6 every 24 hours"} {
 		if !p.Available || !strings.Contains(text, want) {
 			t.Fatalf("preview misses %q: %+v", want, p)
 		}

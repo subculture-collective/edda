@@ -119,6 +119,8 @@ type LayOnHandsTarget struct {
 	HP, MaxHP    int
 	DistanceFeet *int
 	Conditions   Conditions
+	// NoHealing is why the creature can't regain Hit Points, or "".
+	NoHealing string
 }
 
 // LayOnHandsReceipt records one Lay On Hands use. Spent is the whole pool cost:
@@ -212,6 +214,8 @@ func ResolveLayOnHandsPlan(b *Build, sheet *CharacterSheet, target LayOnHandsTar
 		return nil, fmt.Errorf("Restoring Touch needs Paladin level %d", RestoringTouchLevel)
 	case cost > pool:
 		return nil, fmt.Errorf("the Lay On Hands pool has %d points, not the %d this costs", pool, cost)
+	case plan.Healing > 0 && target.NoHealing != "":
+		return nil, fmt.Errorf("%s", target.NoHealing)
 	case plan.Healing > target.MaxHP-target.HP:
 		return nil, fmt.Errorf("the creature is missing only %d Hit Points", target.MaxHP-target.HP)
 	}

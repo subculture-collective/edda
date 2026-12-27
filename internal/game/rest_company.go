@@ -22,8 +22,9 @@ type RestingCreature struct {
 // RestingCompany lists the living creatures at the character's location that a
 // Long Rest heals: they have lost Hit Points or have a lowered maximum, and Edda
 // knows their stat block from the last fight, the caster's company ruling or the
-// spell that called them. A simulacrum heals only by being repaired, and a
-// creature at 0 Hit Points can't start a rest. It locks each row.
+// spell that called them. A simulacrum heals only by being repaired, one under the
+// curse of a Rotting Fist not at all, and a creature at 0 Hit Points can't start a
+// rest. It locks each row.
 func RestingCompany(ctx context.Context, db statedb.DBTX, campaign, character uuid.UUID) ([]RestingCreature, error) {
 	// knownCreature reads the character as $3.
 	rows, err := db.Query(ctx, `SELECT n.id,n.name,n.hp,COALESCE(n.properties,'{}'::jsonb),COALESCE(a.stat_block,''),COALESCE(p.stats->'`+companyKey+`'->'creatures'->(n.id::text)->>'stat_block',''),`+knownCreature+`
@@ -43,6 +44,9 @@ func RestingCompany(ctx context.Context, db statedb.DBTX, campaign, character uu
 		if err := rows.Scan(&c.ID, &c.Name, &hp, &properties, &fought, &ruled, &c.Known); err != nil {
 			return nil, err
 		}
+		if srd521.IsRotting(properties) {
+			continue
+		}
 		full, err := fullHitPoints(properties, fought, ruled)
 		if err != nil {
 			return nil, err
@@ -57,6 +61,31 @@ func RestingCompany(ctx context.Context, db statedb.DBTX, campaign, character uu
 		}
 	}
 	return out, rows.Err()
+}
+
+// CreatureMaximum is the Hit Point maximum of a creature that isn't a character, less
+// what lowers it, or 0 when Edda doesn't know it.
+func CreatureMaximum(ctx context.Context, db statedb.DBTX, campaign, id uuid.UUID) (int, error) {
+	var properties []byte
+	var fought, ruled string
+	if err := db.QueryRow(ctx, `SELECT COALESCE(n.properties,'{}'::jsonb),
+		COALESCE((SELECT a.stat_block FROM srd521_bandit_admissions a WHERE a.campaign_id=n.campaign_id AND a.npc_id=n.id AND a.admitted ORDER BY a.actor_id LIMIT 1),''),
+		COALESCE((SELECT p.stats->'`+companyKey+`'->'creatures'->(n.id::text)->>'stat_block' FROM player_characters p WHERE p.campaign_id=n.campaign_id AND p.stats->'`+companyKey+`'->'creatures' ? n.id::text ORDER BY p.id LIMIT 1),'')
+		FROM npcs n WHERE n.id=$1 AND n.campaign_id=$2`, id, campaign).Scan(&properties, &fought, &ruled); err != nil {
+		return 0, err
+	}
+	full, err := fullHitPoints(properties, fought, ruled)
+	if err != nil || full == 0 {
+		return 0, err
+	}
+	reduced, err := srd521.DecodeHPMaxReductions(properties)
+	if err != nil {
+		return 0, err
+	}
+	for _, r := range reduced {
+		full -= r.Amount
+	}
+	return max(1, full), nil
 }
 
 // fullHitPoints returns a creature's Hit Point maximum, or 0 when Edda doesn't

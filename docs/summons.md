@@ -106,15 +106,16 @@ Finger of Death, Giant Insect, Phantom Steed and Summon Dragon make them. SRD 5.
 - **What they do in a fight:**
   - A Ghoul or a Ghast makes one Claw attack, which paralyzes a foe that fails its save.
     It bites a foe that is Paralyzed or Undead: a Ghoul twice, a Ghast once.
-  - A Wight makes two Necrotic Sword attacks.
+  - A Wight makes a Necrotic Sword attack and uses Life Drain. A Humanoid that it drains to
+    death rises 24 hours later as a [Zombie](wight.md#the-zombies-of-a-wight-1706) that
+    obeys the Wight, and so its master. The Zombie obeys the command of this spell.
   - A Mummy uses two Rotting Fists and its Dreadful Glare on a foe beside it. A foe that a
-    Fist kills turns to dust, and one that lives can't regain Hit Points until the fight
-    ends.
+    Fist kills turns to dust, and one that lives has its
+    [curse](curses.md#what-rotting-fists-curse-does-1709).
   - A Ghast's [Stench](ghast-stench.md) reaches everyone who starts a turn beside it, its
     own master included.
 
-Limits: an ally makes no ranged attack. A Wight makes no Life Drain or Longbow attack.
-Rotting Fist doesn't lower a foe's Hit Point maximum. A general command, such as guarding a
+Limits: an ally makes no ranged attack. A general command, such as guarding a
 corridor, isn't modelled.
 
 Tests: `create_undead_test.go` in `internal/rules/srd521`, `mummy_test.go` in

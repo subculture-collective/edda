@@ -317,6 +317,13 @@ func TestPrismaticAndKnockRulingsStayPrivate(t *testing.T) {
 	}
 }
 
+func TestACreaturesHitPointMaximumStaysPrivate(t *testing.T) {
+	npc := npcToResponse(statedb.Npc{Properties: []byte(`{"srd521_curses":["private"],"srd521_hp_max_reductions":["private"],"known":true}`)})
+	if len(npc.Properties) != 1 || npc.Properties["known"] != true {
+		t.Fatalf("NPC leaked what lowers its maximum: %v", npc.Properties)
+	}
+}
+
 func TestHeartSightKnowledgeStaysWithTheSprite(t *testing.T) {
 	npc := npcToResponse(statedb.Npc{Properties: []byte(`{"srd521_heart_sight":{"alignment":"private"},"visible":"known"}`)})
 	if data := string(mustJSON(t, npc.Properties)); strings.Contains(data, "private") || !strings.Contains(data, "known") {

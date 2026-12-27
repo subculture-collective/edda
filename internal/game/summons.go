@@ -150,7 +150,7 @@ func readRaisedUndead(ctx context.Context, database statedb.DBTX, campaign domai
 		}
 		summon, ok := controlledSummon(facts, stored[srd521.SummonKey], pc.ID, now)
 		space := fixtureSpace(facts)
-		if !ok || summon.Source != spell.ID || space.Validate() != nil || *space.DistanceFeet > spell.RangeFeet || !*space.LineOfSight || space.Cover == "total" {
+		if !ok || summon.Source != spell.ID || summon.Wight != "" || space.Validate() != nil || *space.DistanceFeet > spell.RangeFeet || !*space.LineOfSight || space.Cover == "total" {
 			continue
 		}
 		t.Distance, t.Cover, t.Summon = *space.DistanceFeet, space.Cover, summon.Kind

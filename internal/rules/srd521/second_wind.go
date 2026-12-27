@@ -117,7 +117,7 @@ func UseSecondWind(b *Build, sheet *CharacterSheet, dice Dice) (*SecondWindRecei
 	_, level := hitDiceResource(sheet)
 	current, _ := SecondWindUsesLeft(sheet)
 	healing := v + 1 + level
-	hp := min(sheet.MaxHP.Value, sheet.HP.Value+healing)
+	hp := sheet.healed(healing)
 	b.Features.SecondWindSpent++
 	return &SecondWindReceipt{RulesVersion: "srd-5.2.1", Kind: FeatureSecondWind, Die: v + 1, FighterLevel: level, Healing: hp - sheet.HP.Value, HPBefore: sheet.HP.Value, HPAfter: hp, UsesBefore: current, UsesAfter: current - 1, SourceIDs: []string{secondWindSource}}, nil
 }

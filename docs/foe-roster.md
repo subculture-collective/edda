@@ -14,7 +14,7 @@ out.
 | `zombie` | Zombie (PDF pp. 343-344) | Undead | Slam within 5 feet; Undead Fortitude |
 | `ghoul` | Ghoul (PDF p. 288) | Undead | Claw (a Constitution save for Paralyzed) while you are not Paralyzed, otherwise two Bites (Piercing and Necrotic) |
 | `ghast` | Ghast (PDF p. 287) | Undead | Claw (a Constitution save for Paralyzed) while you are not Paralyzed, otherwise one Bite (Piercing and Necrotic); [Stench](ghast-stench.md); Necrotic Resistance, Poison Immunity |
-| `wight` | [Wight](wight.md) (PDF p. 341) | Undead | Two Necrotic Sword or Necrotic Bow attacks; Life Drain in place of one Sword attack; Sunlight Sensitivity |
+| `wight` | [Wight](wight.md) (PDF p. 341) | Undead | Two Necrotic Sword or Necrotic Bow attacks; Life Drain in place of one Sword attack, and the Humanoids it slays rise as Zombies; Sunlight Sensitivity |
 | `mummy` | [Mummy](mummy-glare.md) (PDF p. 309) | Undead | Two Rotting Fists and Dreadful Glare within 5 feet, otherwise Dreadful Glare alone |
 | `imp` | Imp (PDF p. 300) | Fiend | Sting (Piercing and Poison); Magic Resistance; Invisibility and Shape-Shift |
 | `quasit` | Quasit (PDF p. 317) | Fiend | Rend; Magic Resistance; Invisibility, Scare and Shape-Shift |

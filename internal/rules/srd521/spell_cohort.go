@@ -1566,6 +1566,17 @@ func decodeHPBonus(stats []byte, key string) (*AidEffect, error) {
 // its saved Hit Point maximum: Aid's bonus, Heroes' Feast's and a higher
 // Constitution's.
 func MaximumBonus(stats []byte) (int, error) {
+	items, err := DecodeItemHitPoints(stats)
+	if err != nil {
+		return 0, err
+	}
+	spells, err := MaximumHeldBySpells(stats)
+	return items + spells, err
+}
+
+// MaximumHeldBySpells is the part of it that Aid and Heroes' Feast lend, which ends with
+// them.
+func MaximumHeldBySpells(stats []byte) (int, error) {
 	aid, err := DecodeAid(stats)
 	if err != nil {
 		return 0, err
@@ -1574,10 +1585,7 @@ func MaximumBonus(stats []byte) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	bonus, err := DecodeItemHitPoints(stats)
-	if err != nil {
-		return 0, err
-	}
+	bonus := 0
 	for _, e := range []*AidEffect{aid, feast} {
 		if e != nil {
 			bonus += e.Bonus

@@ -116,7 +116,7 @@ func (w rollWatch) noteHit(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, e
 	}
 	if attack.Condition == srd521.RottingFistCursed {
 		var err error
-		if r.Curse, err = rottingCurse(ctx, tx, campaign, e, a); err != nil {
+		if r.Curse, err = rottingCurse(ctx, tx, campaign, a); err != nil {
 			return err
 		}
 	}
@@ -124,15 +124,17 @@ func (w rollWatch) noteHit(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, e
 }
 
 // rottingCurse is the ID of the curse that a Rotting Fist just put on a creature.
-func rottingCurse(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, e *combat.Encounter, a *combat.EncounterActor) (string, error) {
-	if !a.Player {
-		return e.RottingOn(a.ID), nil
+func rottingCurse(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, a *combat.EncounterActor) (string, error) {
+	var curses []srd521.Curse
+	var err error
+	if a.Player {
+		var stats []byte
+		if _, _, stats, _, err = lockedCharacter(ctx, tx, campaign, a.ID); err == nil {
+			curses, err = srd521.DecodeCurses(stats)
+		}
+	} else {
+		curses, err = creatureCurses(ctx, tx, campaign, a.ID)
 	}
-	_, _, stats, _, err := lockedCharacter(ctx, tx, campaign, a.ID)
-	if err != nil {
-		return "", err
-	}
-	curses, err := srd521.DecodeCurses(stats)
 	if err != nil {
 		return "", err
 	}

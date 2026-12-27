@@ -179,6 +179,21 @@ func DecodeHPMaxReductions(stats []byte) ([]HPMaxReduction, error) {
 	return out, nil
 }
 
+// grows says that the reduction's source takes from the maximum again and again: what
+// it takes is one reduction, with the curse's ID, which Greater Restoration ends as one.
+func (r HPMaxReduction) grows() bool { return r.Source == RottingFistSource }
+
+// AddHPMaxReduction is stored with one more reduction. A growing one adds to what the
+// same curse has taken.
+func AddHPMaxReduction(stored []HPMaxReduction, r HPMaxReduction) []HPMaxReduction {
+	out := slices.Clone(stored)
+	if i := slices.IndexFunc(out, func(o HPMaxReduction) bool { return o.ID == r.ID }); i >= 0 && r.grows() {
+		out[i].Amount += r.Amount
+		return out
+	}
+	return append(out, r)
+}
+
 func totalReduction(reductions []HPMaxReduction) int {
 	total := 0
 	for _, r := range reductions {
@@ -210,7 +225,7 @@ func ResolveHPMaxReduction(hp, maxHP, aidBonus int, stored []HPMaxReduction, r H
 	if err := r.Validate(); err != nil {
 		return nil, err
 	}
-	if slices.ContainsFunc(stored, func(o HPMaxReduction) bool { return o.ID == r.ID }) {
+	if slices.ContainsFunc(stored, func(o HPMaxReduction) bool { return o.ID == r.ID && (!r.grows() || o.Source != r.Source) }) {
 		return nil, fmt.Errorf("this Hit Point maximum reduction is already recorded")
 	}
 	out := &HPMaxReductionReceipt{RulesVersion: "srd-5.2.1", Reduction: r, MaxHPBefore: maxHP, MaxHPAfter: maxHP, HPBefore: hp, HPAfter: hp, SourceIDs: []string{r.Source}}

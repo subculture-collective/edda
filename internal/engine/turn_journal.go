@@ -135,6 +135,12 @@ func (e *Engine) journalTool(ctx context.Context, name string, args map[string]a
 		if err := e.explodeGlobes(workCtx, tx, j.tc.CampaignID, result); err != nil {
 			return nil, err
 		}
+		if err := e.witherCursed(workCtx, tx, j.tc.CampaignID, result); err != nil {
+			return nil, err
+		}
+		if err := riseInStory(workCtx, tx, j.tc.CampaignID, result); err != nil {
+			return nil, err
+		}
 	}
 	call, err := buildAppliedToolCall(llm.ToolCall{Name: name, Arguments: args}, result)
 	if err != nil {
@@ -295,6 +301,9 @@ func (e *Engine) finalizeAttempt(ctx context.Context, tc *TurnContext, id uuid.U
 			return err
 		}
 		if met, err = settleStagedFight(ctx, tx, tc, met); err != nil {
+			return err
+		}
+		if met, err = whoRose(ctx, tx, tc.CampaignID, id, met); err != nil {
 			return err
 		}
 		if err := settleAskedPayment(ctx, tx, tc); err != nil {

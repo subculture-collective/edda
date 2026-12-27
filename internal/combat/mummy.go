@@ -7,10 +7,6 @@ import (
 	"github.com/google/uuid"
 )
 
-// rottingFistRounds outlasts any fight: only something that ends curses ends this
-// one.
-const rottingFistRounds = 24 * 60 * 10
-
 // MummyGlareTarget is the creature the active Mummy can use Dreadful Glare on
 // as its Action, or uuid.Nil.
 func (e *Encounter) MummyGlareTarget() uuid.UUID {
@@ -52,20 +48,22 @@ func (e *Encounter) SpendMummyGlare(target uuid.UUID) error {
 	return nil
 }
 
-// CurseRotting puts a Rotting Fist's curse on a creature other than the player and
-// reports whether it is new.
-func (e *Encounter) CurseRotting(target, mummy uuid.UUID) bool {
-	if e.turnEffectOn(target, TurnEffectRottingFist) != nil {
-		return false
+// Rot records whether the curse of a Rotting Fist is on a creature, which keeps it from
+// regaining Hit Points. The curse itself is saved with the creature (srd521.Curse).
+func (e *Encounter) Rot(target uuid.UUID, cursed bool) {
+	if e == nil {
+		return
 	}
-	e.AddTurnEffect(TurnEffect{ID: uuid.NewString(), Kind: TurnEffectRottingFist, Spell: srd521.MummyRottingFist, CasterID: mummy, TargetID: target}, rottingFistRounds)
-	return true
+	if a := e.actor(target); a != nil {
+		a.Rotting = cursed
+	}
 }
 
-// RottingOn is the ID of the Rotting Fist curse on a creature that isn't the player, or "".
-func (e *Encounter) RottingOn(target uuid.UUID) string {
-	if t := e.turnEffectOn(target, TurnEffectRottingFist); t != nil {
-		return t.ID
+// Rots reports it.
+func (e *Encounter) Rots(target uuid.UUID) bool {
+	if e == nil {
+		return false
 	}
-	return ""
+	a := e.actor(target)
+	return a != nil && a.Rotting
 }

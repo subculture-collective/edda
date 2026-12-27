@@ -270,6 +270,9 @@ func steedLifeBond(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 	if feet > srd521.SteedLifeBondFeet || steed.Target.HP >= steed.Target.MaxHP {
 		return nil
 	}
+	if reason, err := cannotHeal(ctx, tx, campaignID, steed.Target.ID, encounter); err != nil || reason != "" {
+		return err
+	}
 	after := min(steed.Target.MaxHP, steed.Target.HP+hp-pc.HP)
 	if err := guarded(ctx, tx, `UPDATE npcs SET hp=$1,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 AND alive`, after, steed.Target.ID, campaignID); err != nil {
 		return err

@@ -240,6 +240,9 @@ type EncounterActor struct {
 	// Sunlit says that a live Daylight shines on this creature. It is read again each
 	// time, like Resized.
 	Sunlit bool `json:"-"`
+	// Rotting says that the curse of a Mummy's Rotting Fist keeps this creature from
+	// regaining Hit Points. It is read again each time, like Resized.
+	Rotting bool `json:"-"`
 	// BefuddlementCast is re-read from the NPC source ledger, never exposed on public encounter state.
 	BefuddlementCast string `json:"-"`
 	// FoeInvisibility is the Invisibility a roster foe cast on itself and

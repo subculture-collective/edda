@@ -88,6 +88,10 @@ func confirmRaising(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 			if tag, err := tx.Exec(ctx, `UPDATE npcs SET properties=jsonb_set(properties,'{`+srd521.SummonKey+`}',$1::jsonb),updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3 AND alive`, encoded, t.ID, campaignID); err != nil || tag.RowsAffected() != 1 {
 				return refreshOr(err)
 			}
+			// A Wight that still obeys keeps its Zombies obeying.
+			if _, err := tx.Exec(ctx, `UPDATE npcs SET properties=jsonb_set(properties,'{`+srd521.SummonKey+`,controlled_until}',to_jsonb($1::int)),updated_at=clock_timestamp() WHERE campaign_id=$2 AND properties#>>'{`+srd521.SummonKey+`,wight}'=$3::text`, renewed.ControlledUntil, campaignID, t.ID.String()); err != nil {
+				return err
+			}
 			r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: "your control is reasserted for another 24 hours"})
 			continue
 		}

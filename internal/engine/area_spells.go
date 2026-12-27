@@ -540,7 +540,7 @@ func confirmCreatureSave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 		outcome += flight
 	}
 	if spell.ID == srd521.HarmSpell && !ok && h.Taken > 0 && !h.Killed {
-		note, err := reduceCreatureHitPointMaximum(ctx, tx, campaignID, t, encounter, request.ActionID.String(), h.Taken)
+		note, err := reduceCreatureHitPointMaximum(ctx, tx, campaignID, t, encounter, srd521.HPMaxReduction{ID: request.ActionID.String(), Source: srd521.HarmSource, Amount: h.Taken})
 		if err != nil {
 			return err
 		}

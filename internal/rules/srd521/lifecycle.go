@@ -206,7 +206,7 @@ func Lifecycle(b *Build, sheet *CharacterSheet, kind, entry, actionID string, no
 		r.Reason = "Uninterrupted one-hour Short Rest; no spell slots recovered."
 		r.SourceIDs = append(r.SourceIDs, prefix+"rules-glossary/short-rest")
 		if entry == "hit-die" {
-			if b.HitDice < 1 || dice == nil {
+			if b.HitDice < 1 || dice == nil || HitDiceReason(sheet, 1) != "" {
 				return nil, fmt.Errorf("no Hit Die available")
 			}
 			v := sheet.HitDice(dice).Intn(8)
@@ -215,7 +215,7 @@ func Lifecycle(b *Build, sheet *CharacterSheet, kind, entry, actionID string, no
 			}
 			r.HealingDie = v + 1
 			b.HitDice--
-			r.HPAfter = min(sheet.MaxHP.Value, r.HPBefore+sheet.HitDieHeals(max(0, v+1+sheet.Abilities["constitution"].Modifier.Value)))
+			r.HPAfter = sheet.healed(sheet.HitDieHeals(max(0, v+1+sheet.Abilities["constitution"].Modifier.Value)))
 		}
 	case LongRest:
 		if entry != "" || (c.LastLongRest != nil && now-*c.LastLongRest < 16*3600) {
@@ -229,7 +229,7 @@ func Lifecycle(b *Build, sheet *CharacterSheet, kind, entry, actionID string, no
 		if c.Choices != nil {
 			c.Choices.FeatUses = 1
 		}
-		r.HPAfter = sheet.MaxHP.Value
+		r.HPAfter = sheet.healed(sheet.MaxHP.Value)
 		r.Reason = "Uninterrupted eight-hour Long Rest, including six hours of sleep; HP, Hit Die, Cleric slots and recorded Magic Initiate use recovered."
 		r.SourceIDs = append(r.SourceIDs, prefix+"rules-glossary/long-rest", prefix+"cleric/spellcasting", prefix+"feats/magic-initiate")
 	default:

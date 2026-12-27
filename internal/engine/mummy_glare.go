@@ -172,14 +172,23 @@ func (r *emanationRun) settleGlare(ctx context.Context, e *combat.Encounter, mum
 
 // npcRottingFist is what a Rotting Fist that hit does to a creature other than the
 // player: one it dropped to 0 Hit Points is dust, and any other is cursed.
-func npcRottingFist(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e *combat.Encounter, mummy, target uuid.UUID, hp int, attack *srd521.AttackReceipt) error {
+func npcRottingFist(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e *combat.Encounter, target uuid.UUID, hp int, attack *srd521.AttackReceipt) error {
 	if hp <= 0 {
 		attack.Condition = srd521.RottingFistDust
 		return dustCreature(ctx, tx, campaignID, target)
 	}
+	now, err := damageClock(ctx, tx, campaignID, e)
+	if err != nil {
+		return err
+	}
+	placed, err := curseCreature(ctx, tx, campaignID, target, srd521.Curse{ID: uuid.NewString(), Source: srd521.RottingFistSource, StartedAt: now})
+	if err != nil {
+		return err
+	}
 	attack.Condition = srd521.RottingFistHeld
-	if e.CurseRotting(target, mummy) {
+	if placed {
 		attack.Condition = srd521.RottingFistCursed
+		e.Rot(target, true)
 	}
 	return nil
 }
@@ -201,6 +210,7 @@ func applyRottingFist(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e *c
 	attack.Condition = srd521.RottingFistHeld
 	if placed {
 		attack.Condition = srd521.RottingFistCursed
+		e.Rot(target, true)
 	}
 	return nil
 }

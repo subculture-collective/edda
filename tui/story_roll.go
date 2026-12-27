@@ -166,6 +166,9 @@ func rewardNotices(applied []engine.AppliedToolCall) []string {
 			Name     string `json:"name"`
 			Quantity int    `json:"quantity"`
 			Reason   string `json:"reason"`
+			Curse    bool   `json:"curse"`
+			// Body is one that was destroyed before it could rise.
+			Body string `json:"body"`
 			// Results are what a ward did to each creature, or what became of a wall.
 			Results []string `json:"results"`
 		}
@@ -173,6 +176,11 @@ func rewardNotices(applied []engine.AppliedToolCall) []string {
 			continue
 		}
 		name := item.Name
+		if item.Curse {
+			verb = "A curse on you ends:"
+		} else if item.Body != "" {
+			verb, name = "Nothing is left of the body of", item.Body
+		}
 		if item.Quantity > 1 {
 			name = fmt.Sprintf("%s × %d", name, item.Quantity)
 		}

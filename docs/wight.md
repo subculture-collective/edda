@@ -16,23 +16,30 @@ your Hit Point maximum, Life Drain is not played when its largest result, 10,
 could leave the maximum above 0 only because of Aid. The Wight then makes two
 Sword attacks.
 
+Against another creature, a Wight attacks once with the Sword and then uses Life
+Drain, or attacks twice with the Sword when Necrotic damage can't hurt the target.
+That goes for a Wight that fights beside you, and for a foe that attacks somebody on
+your side.
+
 The Bow's long range (beyond 150, to 600 feet) is not played. An Opportunity
-Attack is one Sword attack. Against an ally it attacks twice with the Sword and
-never uses Life Drain.
+Attack is one Sword attack.
 
 ## Life Drain
 
-You make a Constitution saving throw against DC 13, with your Aura of
-Protection, Bless and Bane, and Holy Ward. It is not an attack roll, so it
-offers no Reaction and nothing that changes an attack roll applies.
+The target makes a Constitution saving throw against DC 13. You add your Aura of
+Protection, Bless and Bane, and Holy Ward. Another creature uses its stat block.
+Life Drain is not an attack roll, so it offers no Reaction and nothing that changes
+an attack roll applies.
 
-On a failure you take 1d8 + 2 Necrotic damage and your Hit Point maximum
-decreases by the damage you take, so Resistance lowers both. An Aura of Life
-keeps the maximum. On a success nothing happens. The turn's receipt
-(`life_drains`) and narrative show the save, the dice and the change.
+On a failure the target takes 1d8 + 2 Necrotic damage and its Hit Point maximum
+decreases by the damage it takes, so Resistance lowers both. An Aura of Life
+keeps your maximum, and not yet another creature's. On a success nothing happens.
+The turn's receipt (`life_drains`) and narrative show the save, the dice and the
+change. The receipt names a `target` that isn't you.
 
 The reduction is saved on your character like other Hit Point maximum
-reductions. Edda's Long Rest does not restore it yet.
+reductions. A completed Long Rest restores it, unless a Mummy's
+[curse](curses.md#what-rotting-fists-curse-does-1709) keeps it down.
 
 ## A maximum of 0 (#2071)
 
@@ -44,9 +51,38 @@ Protectors). The stored maximum is 0, never below. Revivify and Raise Dead
 refuse this death (cause `hit-point-maximum`), and a dead character can't rest.
 An Aura of Life keeps the maximum, so it prevents this death.
 
-The rule also sits in `engine.ReduceHitPointMaximum` for any later reducer.
-No published reducer can take a monster's maximum to 0: Harm stops at 1, and
-the Wight drains only you.
+The rule also sits in `engine.ReduceHitPointMaximum` for any later reducer. A
+creature that loses its last Hit Points to Life Drain simply dies.
+
+## The Zombies of a Wight (#1706)
+
+A Humanoid that Life Drain kills rises 24 hours later as a Zombie with 15 Hit
+Points, under the Wight's control. This counts when the damage of Life Drain is what
+kills it, or when Life Drain takes your maximum to 0. It doesn't count when a Sword
+kills it, or when you die later of failed Death Saving Throws.
+
+- **The body.** The one it killed carries the mark `srd521_rises` with the Wight and
+  the second it rises (`receipt.rises` is true). The mark goes when the creature lives
+  again, when nothing is left of the body, or when the time comes and a Gentle Repose
+  still protects it.
+- **Rising.** Edda settles it with whatever moves the campaign clock: a confirmed
+  action or a story tool. A body whose time comes during a fight rises after it. The
+  body is spent, so no spell that needs a body brings the dead back.
+- **Twelve at most.** The first to die is the first to rise. A body stays dead when its
+  Wight already controls twelve Zombies.
+- **Control.** Zombies of a Wight that obeys you through
+  [Create Undead](summons.md) obey you as long as it does. They take the same command,
+  and don't count as creatures of the spell. When the spell is cast again to keep the
+  Wight, it keeps them too. Zombies of any other Wight can be foes in a fight.
+- **A destroyed Wight** controls nobody. Its Zombies obey nobody after that, and a body
+  whose Wight is destroyed still rises. The SRD doesn't say what becomes of them, so
+  this is Edda's choice.
+- **In the story.** The storyteller reads which bodies here will rise, when, and which
+  Zombies belong to whom. When a body is burned or destroyed, it calls `end_magic` with
+  the spell “Life Drain” and the name of the dead. Edda tells who rose only when a
+  character is at the body's location.
+
+When you are the one who died, somebody else has to take the campaign past the 24 hours.
 
 ## Sunlight
 
@@ -55,11 +91,7 @@ facts. The Wight then has Disadvantage on attack rolls and ability checks,
 including Initiative, escaping a restraint and Detect Thoughts' Arcana check.
 Its saving throws do not change. Edda reads no passive Perception for a foe.
 
-## Not played
+## Tests
 
-A Humanoid slain by Life Drain does not rise as a Zombie (#1706). The Wight
-drains only your character, so the one Humanoid it can slay is you, and a slain
-character takes no further action that would pass the 24 hours. Raising the body
-needs a campaign event that runs without a living actor, a body record that can
-be destroyed or restored to life, and a count of the Wight's controlled Zombies
-(at most twelve).
+`wight_test.go` in `internal/rules/srd521`, and `undead_actions_integration_test.go` and
+`wight_zombies_integration_test.go` in `internal/handlers`.

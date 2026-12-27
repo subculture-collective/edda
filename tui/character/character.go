@@ -245,6 +245,9 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 	if sheet.Strain != "" {
 		add("%s", sheet.Strain)
 	}
+	for _, curse := range sheet.Curses {
+		add("Curse (%s): %s", curse.Name, curse.Effect)
+	}
 	for _, penalty := range sheet.ArmorPenalties {
 		add("%s", penalty)
 	}

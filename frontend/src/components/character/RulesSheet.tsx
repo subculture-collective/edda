@@ -62,6 +62,7 @@ export function RulesSheet({ sheet, receipts = [], campaignId, actorId, initialP
     {sheet.passive_perception.unavailable?.map(reason => <p key={reason} className="text-sm text-pewter">Passive Perception leaves out an unavailable contributor. {reason}</p>)}
     {!!sheet.raise_dead_penalty && <p className="text-sm text-ruby">Back from the dead: −{sheet.raise_dead_penalty} to D20 Tests. Each finished Long Rest takes 1 off.</p>}
     {sheet.strain && <p className="text-sm text-ruby">{sheet.strain}</p>}
+    {sheet.curses?.map(curse => <p key={curse.source_id} className="text-sm text-ruby">Curse ({curse.name}): {curse.effect}</p>)}
     {sheet.armor_penalties?.map(line => <p key={line} className="text-sm text-ruby">{line}</p>)}
     {!!sheet.feat_grants?.length && <section aria-label="Feats" className="space-y-1 text-sm">
       <h3 className="font-heading text-gold">Feats</h3>

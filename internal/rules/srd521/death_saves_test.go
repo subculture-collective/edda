@@ -89,12 +89,12 @@ func TestResolveDeathSave(t *testing.T) {
 
 func TestResolveStableRecovery(t *testing.T) {
 	dice := zeroFaces{3}
-	r, err := ResolveStableRecovery(DeathSaves{Stable: true}, 12, &dice)
+	r, err := ResolveStableRecovery(DeathSaves{Stable: true}, 12, false, &dice)
 	if err != nil || r.RecoveryHours != 3 || r.HPAfter != 1 || r.After != (DeathSaves{}) || !r.Regained() {
 		t.Fatalf("recovery %+v %v", r, err)
 	}
 	dice = zeroFaces{3}
-	if _, err := ResolveStableRecovery(DeathSaves{}, 12, &dice); err == nil {
+	if _, err := ResolveStableRecovery(DeathSaves{}, 12, false, &dice); err == nil {
 		t.Error("recovery without Stable accepted")
 	}
 }
