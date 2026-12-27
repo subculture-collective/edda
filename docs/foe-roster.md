@@ -64,6 +64,9 @@ owner's list of stat blocks (`not_played`) and the storyteller's answer
 (`fight_leaves_out`) show it, so nobody builds a scene on a breath that never
 comes. The Seahorse and the Shrieker Fungus have no attack at all.
 
+A fight [underwater](underwater-combat.md) changes how a creature swims and how its
+weapons work. There an Octopus releases its Ink Cloud.
+
 ## Ruling
 
 A living, already encountered NPC in the player's location carries an

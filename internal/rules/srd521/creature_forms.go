@@ -182,7 +182,9 @@ func (f CreatureForm) Unplayed() []string {
 		}
 	}
 	for _, a := range slices.Concat(f.Monster.BonusActions, f.Monster.Reactions) {
-		out = append(out, a.Name)
+		if a.ID != InkCloud || !f.Monster.ReleasesInk() {
+			out = append(out, a.Name)
+		}
 	}
 	if len(f.Monster.LegendaryActions) > 0 {
 		out = append(out, "legendary actions")

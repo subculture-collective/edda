@@ -22,10 +22,17 @@ func TestParseFightPlan(t *testing.T) {
 		args["allies"] = allies
 		return args
 	}
+	water := func(value any) map[string]any {
+		args := plan(30.0, "dim", here, fresh)
+		args["underwater"] = value
+		return args
+	}
 	for name, tc := range map[string]struct {
 		args map[string]any
 		fail string
 	}{
+		"underwater":                   {water("strong-current"), ""},
+		"in another water":             {water("lava"), "underwater must be calm or strong-current, or left out"},
 		"nobody beside the character":  {beside([]any{}, here, fresh), ""},
 		"allies that are not a list":   {beside("Bram", here), "a list of at most 1"},
 		"too many allies":              {beside([]any{fresh, fresh}, here), "a list of at most 1"},
@@ -53,7 +60,7 @@ func TestParseFightPlan(t *testing.T) {
 				return
 			}
 			if err != nil || got.DistanceFeet != 30 || got.Light != "dim" || got.Foes[0].NPCID != id || got.Foes[0].StatBlock != "wolf" ||
-				got.Foes[1].Name != "Reed Wolf" || got.Foes[1].StatBlock != "giant-wolf-spider" {
+				got.Foes[1].Name != "Reed Wolf" || got.Foes[1].StatBlock != "giant-wolf-spider" || (got.Water == srd521.StrongCurrent) != (name == "underwater") {
 				t.Fatalf("plan = %+v, %v", got, err)
 			}
 		})

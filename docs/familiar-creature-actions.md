@@ -47,16 +47,18 @@ Range 20 feet, once until the Quasit completes a Long Rest. You make a DC 10
 Wisdom saving throw. A failure gives the Frightened condition. You repeat the
 save at the end of each of your turns, and it ends after 1 minute.
 
-The use is saved on the Quasit as `srd521_scare`. It does not return at dawn or
-when a player rests. The player's Long Rest (#428) is for characters only, so
-the GM records the Quasit's own rest on the NPC:
+The use is saved on the Quasit as `srd521_scare`. It does not return at dawn. It
+returns when the Quasit itself completes a Long Rest, which is saved on the NPC:
 
 ```json
 "srd521_long_rest": {"completed_at": 36000}
 ```
 
 `completed_at` is campaign time in seconds. The use returns when the rest
-finished at least 8 hours after the Scare and is not in the future.
+finished at least 8 hours after the Scare and is not in the future. A character's
+completed Long Rest writes it for a creature that rests
+[at the same place](multi-creature-encounters.md#allies). For any other creature the
+GM records it.
 
 ## Invisibility
 
@@ -104,7 +106,8 @@ clients. The narrative says only that the save failed and the Sprite read you.
 
 - Protection from Poison gives no Advantage on the Sting's save.
 - The Unconscious condition from a Sting drops no held items.
-- The clients have no control that records an NPC's Long Rest.
+- The clients have no control that records the Long Rest of an NPC that rests
+  somewhere else.
 
 ## Verification
 

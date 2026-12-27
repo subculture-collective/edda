@@ -76,7 +76,8 @@ func (e *Encounter) vexAdvantage(target uuid.UUID) string {
 // PlayerWeaponAttack is PlayerAttack for an attack with w: it adds w's range
 // Disadvantage at the declared distance (a Ranged weapon beyond its normal
 // range, or within 5 feet of the foe while the foe is not Incapacitated) and
-// extra, such as the Heavy property's reason. It fails when w can't reach.
+// extra, such as the Heavy property's reason, and what a fight underwater does. It
+// fails when w can't reach.
 func (e *Encounter) PlayerWeaponAttack(w srd521.Weapon, extra ...string) (srd521.IncomingAttack, []string, error) {
 	facts, sources, err := e.PlayerAttack()
 	if err != nil {
@@ -95,6 +96,13 @@ func (e *Encounter) PlayerWeaponAttack(w srd521.Weapon, extra ...string) (srd521
 		}
 	}
 	facts.Disadvantage = append(facts.Disadvantage, r.Disadvantage...)
+	if e.Underwater() {
+		table, _ := srd521.LookupWeapon(w.ID)
+		if water := srd521.WaterDisadvantage(!w.Ranged() && !w.Thrown, e.Swims(e.player().ID), table.Damage.Type); water != "" {
+			facts.Disadvantage = append(facts.Disadvantage, water)
+			sources = append(sources, srd521.UnderwaterSource)
+		}
+	}
 	return facts, append(sources, r.SourceIDs...), nil
 }
 

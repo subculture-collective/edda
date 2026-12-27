@@ -162,6 +162,8 @@ func TestUnplayedNamesWhatIsLeftOut(t *testing.T) {
 		"ettin":             {"part of Morningstar"},
 		"merrow":            {"part of Harpoon"},
 		"troll":             {"Charge", "Loathsome Limbs", "Regeneration"},
+		"octopus":           nil,
+		"giant-octopus":     {"Ink Cloud"},
 	} {
 		f, err := CreatureFormRecord(slug)
 		if err != nil {

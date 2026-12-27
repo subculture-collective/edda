@@ -87,6 +87,9 @@ func (e *Encounter) distanceBetween(a, b uuid.UUID) int {
 // normally in both, magical Darkness included. Between two NPCs Edda keeps no
 // sight ruling, so only the zone counts.
 func (e *Encounter) obscurementSeenBy(target, observer uuid.UUID) string {
+	if e.inkHides(target, observer) {
+		return srd521.ObscurementHeavy
+	}
 	zone := e.Obscurement(target)
 	distance := e.distanceBetween(target, observer)
 	if distance < 0 {

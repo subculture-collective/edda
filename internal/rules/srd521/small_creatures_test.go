@@ -259,7 +259,7 @@ func TestSmallCreatureTraits(t *testing.T) {
 	if !crab.BreathesAir() || !crab.BreathesWater() || octopus.BreathesAir() || !octopus.BreathesWater() || piranha.BreathesAir() || seahorse.BreathesAir() || !creature(t, "rat").BreathesAir() || creature(t, "rat").BreathesWater() {
 		t.Error("breathing")
 	}
-	if !octopus.SqueezesThrough(1) || octopus.SqueezesThrough(0.5) || crab.SqueezesThrough(1) || len(octopus.Record.Reactions) != 1 || OctopusInkCloudRuns {
+	if !octopus.SqueezesThrough(1) || octopus.SqueezesThrough(0.5) || crab.SqueezesThrough(1) || !octopus.Record.ReleasesInk() || crab.Record.ReleasesInk() {
 		t.Error("Compression")
 	}
 	deer, rat, owl := creature(t, "deer"), creature(t, "rat"), creature(t, "owl")

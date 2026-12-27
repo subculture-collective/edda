@@ -538,6 +538,8 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, err
 		}
+		encounter.Submerge(game.FightWater(slices.Concat(prepared.Targets, prepared.Allies)))
+		encounter.Swim(pc.ID, swimFeet(sheet, pc.Stats, pc.ID, prepared.Clock))
 		if a := encounterActor(encounter, pc.ID); a.InitiativeRoll != nil {
 			a.InitiativeRoll.SourceIDs = append(a.InitiativeRoll.SourceIDs, sheet.HinderedBy("dexterity", "")...)
 		}

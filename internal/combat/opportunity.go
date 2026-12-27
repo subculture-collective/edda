@@ -106,8 +106,16 @@ func (e *Encounter) WouldFlee() bool {
 // from the player as its Speed and the declared path allow (Dissonant Whispers).
 // It returns the feet moved and whether it had a Reaction to use.
 func (e *Encounter) FleeByReaction(id uuid.UUID) (int, bool) {
+	if !e.Living(id) {
+		return 0, false
+	}
+	return e.flee(id)
+}
+
+// flee is FleeByReaction for a creature on either side.
+func (e *Encounter) flee(id uuid.UUID) (int, bool) {
 	a := e.actor(id)
-	if !e.Living(id) || a.ReactionSpent || a.IsIncapacitated() {
+	if a.ReactionSpent || a.IsIncapacitated() {
 		return 0, false
 	}
 	a.ReactionSpent = true
@@ -148,6 +156,9 @@ func (e *Encounter) fleeWay(a *EncounterActor) (Space, int) {
 		open = true
 	}
 	if a.IsProne() {
+		cost++
+	}
+	if e.wades(id) {
 		cost++
 	}
 	space, moved := *e.SpaceOf(id), 0

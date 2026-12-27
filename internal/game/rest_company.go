@@ -10,21 +10,26 @@ import (
 )
 
 // RestingCreature is a creature that slept where a character finished a Long
-// Rest. MaxHP is its full Hit Point maximum.
+// Rest.
 type RestingCreature struct {
-	ID    uuid.UUID
-	Name  string
+	ID   uuid.UUID
+	Name string
+	// Heals says that the rest gives it back all its Hit Points, MaxHP, and ends what
+	// lowers that maximum.
+	Heals bool
 	MaxHP int
+	// Uses says that the rest gives it back the daily uses it spent.
+	Uses bool
 	// Known says that the story has shown the character this creature.
 	Known bool
 }
 
 // RestingCompany lists the living creatures at the character's location that a
-// Long Rest heals: they have lost Hit Points or have a lowered maximum, and Edda
-// knows their stat block from the last fight, the caster's company ruling or the
-// spell that called them. A simulacrum heals only by being repaired, one under the
-// curse of a Rotting Fist not at all, and a creature at 0 Hit Points can't start a
-// rest. It locks each row.
+// Long Rest helps. It heals those that have lost Hit Points or have a lowered
+// maximum, when Edda knows their stat block from the last fight, the caster's
+// company ruling or the spell that called them, and it gives back spent daily uses.
+// A simulacrum heals only by being repaired, one under the curse of a Rotting Fist
+// not at all, and a creature at 0 Hit Points can't start a rest. It locks each row.
 func RestingCompany(ctx context.Context, db statedb.DBTX, campaign, character uuid.UUID) ([]RestingCreature, error) {
 	// knownCreature reads the character as $3.
 	rows, err := db.Query(ctx, `SELECT n.id,n.name,n.hp,COALESCE(n.properties,'{}'::jsonb),COALESCE(a.stat_block,''),COALESCE(p.stats->'`+companyKey+`'->'creatures'->(n.id::text)->>'stat_block',''),`+knownCreature+`
@@ -44,9 +49,11 @@ func RestingCompany(ctx context.Context, db statedb.DBTX, campaign, character uu
 		if err := rows.Scan(&c.ID, &c.Name, &hp, &properties, &fought, &ruled, &c.Known); err != nil {
 			return nil, err
 		}
-		if srd521.IsRotting(properties) {
-			continue
+		var stored map[string]json.RawMessage
+		if err := json.Unmarshal(properties, &stored); err != nil {
+			return nil, err
 		}
+		c.Uses = srd521.SpentDailyUses(stored)
 		full, err := fullHitPoints(properties, fought, ruled)
 		if err != nil {
 			return nil, err
@@ -55,8 +62,10 @@ func RestingCompany(ctx context.Context, db statedb.DBTX, campaign, character uu
 		if err != nil {
 			return nil, err
 		}
-		if c.MaxHP = full; hp < full || full > 0 && len(reduced) > 0 {
-			c.MaxHP = max(hp, full)
+		if !srd521.IsRotting(properties) && (hp < full || full > 0 && len(reduced) > 0) {
+			c.Heals, c.MaxHP = true, max(hp, full)
+		}
+		if c.Heals || c.Uses {
 			out = append(out, c)
 		}
 	}
@@ -118,7 +127,7 @@ func fullHitPoints(properties []byte, slugs ...string) (int, error) {
 func RestNote(company []RestingCreature) string {
 	var names []string
 	for _, c := range company {
-		if c.Known {
+		if c.Heals && c.Known {
 			names = append(names, c.Name)
 		}
 	}
@@ -126,4 +135,15 @@ func RestNote(company []RestingCreature) string {
 		return ""
 	}
 	return " The night's rest heals " + joinNames(names) + " too."
+}
+
+// spentUses names the daily uses that a creature's own properties say it has spent and
+// not yet recovered.
+func spentUses(stored map[string]json.RawMessage, now int) (out []string) {
+	for _, use := range []struct{ key, name string }{{srd521.ScareKey, srd521.FoeTacticScare}, {srd521.InkKey, srd521.InkCloud}} {
+		if srd521.CreatureUseSpent(stored[use.key], stored[srd521.CreatureLongRestKey], now) {
+			out = append(out, use.name)
+		}
+	}
+	return out
 }

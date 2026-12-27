@@ -19,8 +19,9 @@ import (
 // #1677). Each record is pinned to its printed numbers in smallCreatureSpecs
 // and refused when anything differs, so a drifted record fails closed before
 // any roll. A record's other mechanics stay retained data here: the Octopus's
-// Ink Cloud runs nowhere, and the Imp's Invisibility and the Pseudodragon's
-// Sting run only for a roster foe (creature_actions.go).
+// Ink Cloud runs in fights underwater (combat/ink.go), and the Imp's
+// Invisibility and the Pseudodragon's Sting run only for a roster foe
+// (creature_actions.go).
 
 //go:embed testdata/monsters_154.json testdata/monsters_156.json testdata/monsters_157.json testdata/monsters_158.json testdata/monsters_159.json testdata/monsters_161.json testdata/monsters_163.json testdata/monsters_164.json testdata/monsters_165.json testdata/monsters_166.json testdata/monsters_168.json testdata/monsters_169.json testdata/monsters_170.json testdata/monsters_171.json testdata/monsters_172.json testdata/monsters_173.json testdata/monsters_175.json testdata/monsters_176.json
 var smallCreatureData embed.FS
@@ -90,7 +91,7 @@ var smallCreatureSpecs = []creatureSpec{
 		traits: []string{"trait/spider-climb"}, attacks: []creatureAttack{{"bite", "Bite", 2, "1", "piercing", ""}}},
 	{slug: "octopus", file: "168", typ: "beast", size: "small", cr: "0", ac: 12, initiative: 2, passive: 12, hp: "1d6", speeds: "walk 5 swim 30", scores: "4 15 11 3 10 4", skills: "perception 2 stealth 6", senses: "darkvision 30",
 		traits: []string{"trait/compression", "trait/water-breathing"}, attacks: []creatureAttack{{"tentacles", "Tentacles", 4, "1", "bludgeoning", ""}},
-		reactions: []string{"ink-cloud"}, deferred: []string{"action/reaction", "limit/per-day", "reaction/trigger", "effect/ink-cloud", "effect/move-swim-speed", "effect/heavily-obscured"}},
+		reactions: []string{InkCloud}},
 	{slug: "owl", file: "169", typ: "beast", size: "tiny", cr: "0", ac: 11, initiative: 1, passive: 15, hp: "1d4-1", speeds: "walk 5 fly 60", scores: "3 13 8 2 12 7", skills: "perception 5 stealth 5", senses: "darkvision 120",
 		traits: []string{"trait/flyby"}, attacks: []creatureAttack{{"talons", "Talons", 3, "1", "slashing", ""}}},
 	{slug: "piranha", file: "169", typ: "beast", size: "tiny", cr: "0", ac: 13, initiative: 3, passive: 8, hp: "1d4-1", speeds: "walk 5 swim 40", scores: "2 16 9 1 7 2", senses: "darkvision 60",
@@ -130,8 +131,8 @@ var smallCreatureSpecs = []creatureSpec{
 // deferred list.
 var smallCreatureImplemented = []string{"action/melee-attack", "action/multiattack", "action/reaction", "action/special", "attack/advantage", "attack/advantage-against-target-missing-hit-points", "attack/advantage-with-nearby-ally",
 	"check/wis-insight", "damage/fixed", "defense/condition-immunity", "defense/damage-immunity", "defense/damage-resistance", "effect/add-to-roll", "effect/bludgeoning-damage", "effect/breathe-air-and-water",
-	"effect/breathe-only-underwater", "effect/charge-bludgeoning-damage", "effect/climb-without-check", "effect/equipment-not-transformed", "effect/fire-damage", "effect/ignore-web-restrictions",
-	"effect/jump-distance-limits", "effect/jump-without-running-start", "effect/know-web-contacts", "effect/mimic-sounds", "effect/no-opportunity-attack-flying-out", "effect/no-opportunity-attack-leaving-reach",
+	"effect/breathe-only-underwater", "effect/charge-bludgeoning-damage", "effect/climb-without-check", "effect/equipment-not-transformed", "effect/fire-damage", "effect/heavily-obscured", "effect/ignore-web-restrictions", "effect/ink-cloud",
+	"effect/jump-distance-limits", "effect/jump-without-running-start", "effect/know-web-contacts", "effect/mimic-sounds", "effect/move-swim-speed", "effect/no-opportunity-attack-flying-out", "effect/no-opportunity-attack-leaving-reach",
 	"effect/no-opportunity-attack-moving-out", "effect/no-opportunity-attacks", "effect/piercing-damage", "effect/poison-damage", "effect/radiant-damage", "effect/shape-shift", "effect/shapechange-form-limits", "effect/shed-light",
 	"effect/slashing-damage", "limit/per-day", "monster/skills", "monster/stat-block", "movement/burrow", "movement/climb", "movement/fly", "movement/jump-uses-dexterity", "movement/squeeze", "movement/swim",
 	"movement/swim-speed-move", "reaction/trigger", "requirement/ally-not-incapacitated", "requirement/ally-within-5-feet", "requirement/charge-distance", "requirement/underwater", "save/advantage-against-magic",

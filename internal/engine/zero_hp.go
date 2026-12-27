@@ -136,7 +136,8 @@ func wakeStung(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, en
 }
 
 // encounterResistances are the Resistances the encounter itself gives the
-// player: Rage, Superior Defense, a Fire Shield, Superior Hunter's Defense and a Hallow.
+// player: Rage, Superior Defense, a Fire Shield, Superior Hunter's Defense, a Hallow and
+// water.
 func encounterResistances(encounter *combat.Encounter, actorID uuid.UUID) []srd521.ResistanceSource {
 	var out []srd521.ResistanceSource
 	if rage := encounter.RageOf(actorID); rage != nil {
@@ -151,7 +152,7 @@ func encounterResistances(encounter *combat.Encounter, actorID uuid.UUID) []srd5
 	if defense := encounter.DefenseOf(actorID); defense != nil {
 		out = append(out, srd521.HuntersDefenseResistance(defense))
 	}
-	return append(out, hallowResistance(encounter, actorID)...)
+	return append(out, placeResistances(encounter, actorID)...)
 }
 
 // applyPlayerDamage is damagePlayer. shared marks the damage a Warding Bond

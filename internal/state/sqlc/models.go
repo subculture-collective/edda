@@ -405,6 +405,7 @@ type Srd521BanditAdmission struct {
 	Light             string
 	StatBlock         string
 	Ally              bool
+	Water             string
 }
 
 type Srd521BanditDisclosure struct {

@@ -19,6 +19,7 @@ func (e *Encounter) JoinAlly(a EncounterActor) {
 	i := slices.IndexFunc(e.Actors, func(p EncounterActor) bool { return p.Player })
 	a.Initiative = e.Actors[i].Initiative
 	e.Actors = slices.Insert(e.Actors, i+1, a)
+	e.sink(&e.Actors[i+1])
 	e.renumberTurns(i+1, 1)
 }
 

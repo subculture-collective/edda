@@ -252,6 +252,17 @@ const (
 	CreatureLongRestKey = "srd521_long_rest"
 )
 
+// SpentDailyUses reports a creature with a record of a daily use it spent, which its next
+// Long Rest gives back.
+func SpentDailyUses(properties map[string]json.RawMessage) bool {
+	for _, key := range []string{ScareKey, BurstKey, InkKey} {
+		if len(properties[key]) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // CreatureUseSpent reads those two records and reports a use that has not yet
 // come back. A record it cannot read leaves the use spent.
 func CreatureUseSpent(spent, rest []byte, now int) bool {

@@ -32,6 +32,8 @@ type FightPlan struct {
 	Allies       []PlannedFoe
 	DistanceFeet int
 	Light        string
+	// Water says that they fight underwater, and in which water, or is "".
+	Water string
 }
 
 // PlannedFoe is a creature of either side that is here already, or a new one with
@@ -90,6 +92,11 @@ func StageFightTool(blocks []FightStatBlock, maxFoes, maxAllies int) llm.Tool {
 					"type":        "string",
 					"enum":        []string{"bright", "dim"},
 					"description": "The light there.",
+				},
+				"underwater": map[string]any{
+					"type":        "string",
+					"enum":        srd521.Water(),
+					"description": "Give this only when everybody fights underwater: strong-current where the water would sweep ink away, else calm. Edda then plays the rules for it: worse attacks with most weapons, half damage from fire and slower movement for creatures that don't swim well. Who can breathe there is yours to tell.",
 				},
 			},
 			"required":             []string{"foes", "distance_feet", "light"},
@@ -179,6 +186,10 @@ func parseFightPlan(args map[string]any, maxFoes, maxAllies int) (FightPlan, err
 	plan.DistanceFeet, plan.Light = distance, optionalText(args, "light")
 	if plan.Light != "bright" && plan.Light != "dim" {
 		return plan, errors.New("light must be bright or dim")
+	}
+	plan.Water = optionalText(args, "underwater")
+	if plan.Water != "" && !slices.Contains(srd521.Water(), plan.Water) {
+		return plan, fmt.Errorf("underwater must be %s, or left out", strings.Join(srd521.Water(), " or "))
 	}
 	return plan, nil
 }

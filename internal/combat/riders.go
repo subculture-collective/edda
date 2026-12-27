@@ -146,7 +146,7 @@ func (e *Encounter) CanSee(observer, target uuid.UUID) bool {
 		seen, known := e.Sees(observer.String(), target.String())
 		return known && seen && srd521.CanSee(e.seenBy(*o, *t), e.seenBy(*t, *o))
 	}
-	return srd521.CanSee(e.combatant(*o), e.combatant(*t))
+	return !e.inkHides(observer, target) && srd521.CanSee(e.combatant(*o), e.combatant(*t))
 }
 
 // HypnotizedWithin lists the foes held by Hypnotic Pattern that stand within

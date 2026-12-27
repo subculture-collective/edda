@@ -1041,6 +1041,9 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 					option.ReachFeet = weapon.ReachFeet()
 					if weapon.Ranged() || weapon.Thrown {
 						option.ReachFeet = weapon.Range.LongFeet
+						if active && encounter.Underwater() {
+							option.ReachFeet = weapon.Range.NormalFeet
+						}
 					}
 					if _, spatialErr = WeaponSpace(target.Space, weapon, true); spatialErr == nil && active {
 						spatialErr = encounter.Shoots(weapon, target.ID)
@@ -1144,6 +1147,10 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			return unavailable("An encounter is already active.")
 		}
 		p.Options = []string{"Two-actor encounter; tied initiative: player first. Confirm to roll initiative."}
+		if rules := waterRules(FightWater(slices.Concat(result.Targets, result.Allies))); rules != nil {
+			p.Options = append(p.Options, rules...)
+			p.SourceIDs = append(p.SourceIDs, srd521.UnderwaterSource, srd521.SwimmingSource)
+		}
 		groups := map[string][]string{}
 		var order []string
 		for _, target := range result.Targets {
@@ -1240,7 +1247,7 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 				if err != nil {
 					return unavailable(err.Error())
 				}
-				p.Options = append(p.Options, foeStartOptions(target, m)...)
+				p.Options = append(p.Options, foeStartOptions(target, m, FightWater(slices.Concat(result.Targets, result.Allies)))...)
 			} else if target.Beast != nil {
 				m, attacks, err := target.Beast.Record()
 				if err != nil {
@@ -1833,6 +1840,10 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 					p.SourceIDs = append(p.SourceIDs, "srd-5.2.1:content/rules-glossary/"+map[string]string{"climb": "climbing", "swim": "swimming"}[ruled.Mode])
 				}
 			}
+			if note := swimNote(encounter); note != "" {
+				p.Options = append(p.Options, note)
+				p.SourceIDs = append(p.SourceIDs, srd521.SwimmingSource)
+			}
 			if ruled != nil && ruled.Ice != "" {
 				p.Options = append(p.Options, "GM-ruled ice transition: "+ruled.Ice+". A DC 10 Dexterity saving throw against Prone is required on first entry per turn or own turn start on ice.")
 				if encounter.IceEntryDue(ruled.Ice) {
@@ -2092,6 +2103,9 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			p.Options = append(p.Options, name+" stands up from Prone as its turn starts, if it can.")
 		}
 	}
+	if intent.Kind == combat.EncounterEndTurn {
+		p.Options, p.SourceIDs = inkForecast(encounter, p.Options, p.SourceIDs)
+	}
 	if intent.Kind == combat.EncounterEndTurn && encounter.AtPeace() {
 		p.Options = append(p.Options, "Nobody left standing fights you. You can end the fight instead.")
 	}
@@ -2264,8 +2278,20 @@ func disadvantageNote(reasons, options, sources []string) ([]string, []string) {
 }
 
 // npcTurn copies the encounter and advances the copy to the NPC's turn, so a
-// preview can move the NPC without changing the stored encounter.
+// preview can move the NPC without changing the stored encounter. An Octopus that the
+// ending turn leaves an enemy beside swims away first.
 func npcTurn(encounter *combat.Encounter) *combat.Encounter {
+	turn := turnCopy(encounter)
+	for _, id := range turn.InkDue() {
+		turn.ReleaseInk(id)
+	}
+	turn.Advance()
+	turn.ExpireEmanation()
+	return turn
+}
+
+// turnCopy copies the encounter and the facts of its creatures.
+func turnCopy(encounter *combat.Encounter) *combat.Encounter {
 	turn := *encounter
 	turn.Actors = append([]combat.EncounterActor(nil), encounter.Actors...)
 	for i := range turn.Actors {
@@ -2279,8 +2305,7 @@ func npcTurn(encounter *combat.Encounter) *combat.Encounter {
 		turn.Reaction = &reaction
 	}
 	turn.Emanation = encounter.Emanation.Clone()
-	turn.Advance()
-	turn.ExpireEmanation()
+	turn.Afflictions = slices.Clone(encounter.Afflictions)
 	return &turn
 }
 

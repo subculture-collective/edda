@@ -219,7 +219,11 @@ func stagedFightSection(fight *game.StagedFight) string {
 		return ""
 	}
 	var sb strings.Builder
-	fmt.Fprintf(&sb, "## Staged Fight\nYou staged this fight, and the player has not started it. The creatures are %d feet away in %s light:\n", fight.DistanceFeet, fight.Light)
+	water := ""
+	if fight.Water != "" {
+		water = fmt.Sprintf(", underwater (%s)", fight.Water)
+	}
+	fmt.Fprintf(&sb, "## Staged Fight\nYou staged this fight, and the player has not started it. The creatures are %d feet away in %s light%s:\n", fight.DistanceFeet, fight.Light, water)
 	list := func(creatures []game.StagedFoe) {
 		for _, c := range creatures {
 			fmt.Fprintf(&sb, "- %s (npc_id %s, stat block %s)\n", c.Name, c.ID, c.StatBlock)

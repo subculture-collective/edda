@@ -46,6 +46,8 @@ type StagedFight struct {
 	Allies       []StagedFoe
 	DistanceFeet int
 	Light        string
+	// Water says that the fight takes place underwater, and in which water, or is "".
+	Water string
 }
 
 // StagedFoe is one creature of a staged fight.
@@ -179,6 +181,9 @@ func (s *StoryService) StageFight(ctx context.Context, campaign, actor uuid.UUID
 	answer := map[string]any{
 		"foes": staged[:len(plan.Foes)], "distance_feet": plan.DistanceFeet, "light": plan.Light,
 		"xp": xp, "difficulty": fightDifficulty(budget, xp),
+	}
+	if plan.Water != "" {
+		answer["underwater"] = plan.Water
 	}
 	if len(plan.Allies) > 0 {
 		answer["allies"] = staged[len(plan.Foes):]
@@ -339,12 +344,12 @@ func (s *StoryService) admitStaged(ctx context.Context, campaign, actor, locatio
  ON CONFLICT(campaign_id,actor_id,location_id,npc_id,basis) DO UPDATE SET name=EXCLUDED.name`, db.ToPgUUID(campaign), actor, location, npc, basis, name); err != nil {
 		return fmt.Errorf("show %s: %w", name, err)
 	}
-	if _, err := s.db.Exec(ctx, `INSERT INTO srd521_bandit_admissions(campaign_id,actor_id,location_id,npc_id,revision,basis,bandit_version,admitted,distance_feet,cover,light,fresh_uninjured,stat_block,ally)
- VALUES($1,$2,$3,$4,gen_random_uuid(),$5,$6,true,$7,'none',$8,false,$9,$10)
+	if _, err := s.db.Exec(ctx, `INSERT INTO srd521_bandit_admissions(campaign_id,actor_id,location_id,npc_id,revision,basis,bandit_version,admitted,distance_feet,cover,light,fresh_uninjured,stat_block,ally,water)
+ VALUES($1,$2,$3,$4,gen_random_uuid(),$5,$6,true,$7,'none',$8,false,$9,$10,$11)
  ON CONFLICT(campaign_id,actor_id,npc_id) DO UPDATE SET location_id=EXCLUDED.location_id,revision=EXCLUDED.revision,basis=EXCLUDED.basis,
   bandit_version=EXCLUDED.bandit_version,admitted=true,distance_feet=EXCLUDED.distance_feet,cover='none',light=EXCLUDED.light,
-  fresh_uninjured=false,stat_block=EXCLUDED.stat_block,ally=EXCLUDED.ally,joined_encounter_id=NULL`,
-		db.ToPgUUID(campaign), actor, location, npc, basis, version, distance, plan.Light, slug, ally); err != nil {
+  fresh_uninjured=false,stat_block=EXCLUDED.stat_block,ally=EXCLUDED.ally,water=EXCLUDED.water,joined_encounter_id=NULL`,
+		db.ToPgUUID(campaign), actor, location, npc, basis, version, distance, plan.Light, slug, ally, plan.Water); err != nil {
 		return fmt.Errorf("stage %s: %w", name, err)
 	}
 	return nil
@@ -354,7 +359,7 @@ func (s *StoryService) admitStaged(ctx context.Context, campaign, actor, locatio
 // player has not started, or nil. Leaving the place or the creature's death
 // takes it away.
 func ReadStagedFight(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID) (*StagedFight, error) {
-	rows, err := database.Query(ctx, `SELECT n.id,n.name,a.stat_block,a.bandit_version,a.distance_feet,a.light,a.ally FROM srd521_bandit_admissions a
+	rows, err := database.Query(ctx, `SELECT n.id,n.name,a.stat_block,a.bandit_version,a.distance_feet,a.light,a.ally,a.water FROM srd521_bandit_admissions a
  JOIN npcs n ON n.id=a.npc_id AND n.campaign_id=a.campaign_id AND n.location_id=a.location_id AND n.alive AND n.hp>0
  JOIN player_characters p ON p.id=a.actor_id AND p.campaign_id=a.campaign_id AND p.current_location_id=a.location_id
  WHERE a.campaign_id=$1 AND a.actor_id=$2 AND a.admitted AND a.joined_encounter_id IS NULL AND starts_with(a.basis,$3)
@@ -367,10 +372,10 @@ func ReadStagedFight(ctx context.Context, database statedb.DBTX, campaign, actor
 	fight := &StagedFight{}
 	for rows.Next() {
 		var foe StagedFoe
-		var version, light string
+		var version, light, water string
 		var distance int
 		var ally bool
-		if err := rows.Scan(&foe.ID, &foe.Name, &foe.StatBlock, &version, &distance, &light, &ally); err != nil {
+		if err := rows.Scan(&foe.ID, &foe.Name, &foe.StatBlock, &version, &distance, &light, &ally, &water); err != nil {
 			return nil, fmt.Errorf("read the staged fight: %w", err)
 		}
 		// The sheet doesn't offer a creature whose stat block has changed since.
@@ -381,7 +386,7 @@ func ReadStagedFight(ctx context.Context, database statedb.DBTX, campaign, actor
 			fight.Allies = append(fight.Allies, foe)
 			continue
 		}
-		fight.DistanceFeet, fight.Light = distance, light
+		fight.DistanceFeet, fight.Light, fight.Water = distance, light, water
 		fight.Foes = append(fight.Foes, foe)
 	}
 	// Allies alone are no fight.

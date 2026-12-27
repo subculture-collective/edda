@@ -369,6 +369,7 @@ func confirmFormAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 		if facts.Struck, err = struck(ctx, tx, campaignID, encounter, pc.ID, target.ID); err != nil {
 			return nil, err
 		}
+		waterHinders(encounter, pc.ID, nil, block, id, &facts)
 		attack, err := srd521.ResolveFoeAttack(*block, id, ac, *encounter.Space.DistanceFeet, facts, dice)
 		if err != nil {
 			return nil, ErrActionRefresh
@@ -380,6 +381,7 @@ func confirmFormAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 		encounter.SpendAdvantageAgainst(target.ID, pc.ID)
 		encounter.EndHide(srd521.HideEndAttack)
 		attack.SourceIDs = append(attack.SourceIDs, conditionSources...)
+		attack.CiteWater()
 		attack.TargetID, attack.Target = r.TargetID, r.Target
 		r.Attacks = append(r.Attacks, attack)
 		text := fmt.Sprintf("%s %s against %s: %s (total %d)", m.Name, part.Name, target.Name, attack.Outcome, attack.Total)

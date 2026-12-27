@@ -306,8 +306,9 @@ Octopus, Owl, Piranha, Rat, Raven, Scorpion, Seahorse, Spider, Vulture and
 Weasel), the Imp, the Pseudodragon, the Venomous Snake and the Sphinx of
 Wonder. A table holds each block's printed
 values; the record loads only when it matches them and every mechanic key it
-requires is either run or listed as deferred. The Octopus's Ink Cloud runs
-nowhere. The Imp's Invisibility and Shape-Shift and the Pseudodragon's Sting run
+requires is either run or listed as deferred. The Octopus releases its
+[Ink Cloud](underwater-combat.md#ink-cloud) in a fight underwater, as a foe, a
+companion or a familiar. The Imp's Invisibility and Shape-Shift and the Pseudodragon's Sting run
 only for a [roster foe](familiar-creature-actions.md).
 
 - `ResolveCreatureAttack` rolls one attack at an actual Armor Class. It reads
@@ -460,9 +461,8 @@ uses it: no offered form forces a saving throw.
 ## Not done
 
 - The other Pact of the Chain forms (Imp, Pseudodragon, Quasit, Skeleton,
-  Slaad Tadpole and Sprite, #1535), giving up an attack for the familiar's, and
-  the Octopus's Ink Cloud (#1717). The Imp's Invisibility and the
-  Pseudodragon's Sting run only for a
+  Slaad Tadpole and Sprite, #1535) and giving up an attack for the familiar's.
+  The Imp's Invisibility and the Pseudodragon's Sting run only for a
   [roster foe](familiar-creature-actions.md), not for a familiar.
 - The Skeleton's Shortbow is a rule function only: allies make no ranged attack.
 - The TUI has no command entry for a familiar's attack. The web offers it to a Warlock with
@@ -501,8 +501,9 @@ throw (#1688). The choice is made on the preview, before any die: tick "Add
 Burst of Ingenuity" on an ability check, a saving throw or a declared saving
 throw. The sphinx must be alive, within 30 feet and able to act. It has two uses
 a day, and they come back only when the sphinx itself completes a Long Rest
-after them. The Warlock's own rest, dawn and a new day return nothing. A save
-that fails without a die spends none.
+after them, which it does when it rests
+[beside the Warlock](multi-creature-encounters.md#allies). Dawn and a new day
+return nothing. A save that fails without a die spends none.
 
 Not covered: the sphinx's own checks and saves, other characters' rolls,
 checks and saves inside an encounter, and the named checks with their own

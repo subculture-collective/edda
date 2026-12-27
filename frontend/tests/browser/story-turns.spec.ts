@@ -102,7 +102,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
   test(`a story turn brings a fight that starts on the sheet at ${viewport.width}px`, async ({ page, game }) => {
     void game;
     await page.setViewportSize(viewport);
-    const wolves: StagedFight = { foes: [{ id: 'wolf-1', name: 'Reed Wolf' }, { id: 'wolf-2', name: 'Reed Wolf 2' }], allies: [{ id: 'guide', name: 'Mara' }], distance_feet: 30, light: 'dim' };
+    const wolves: StagedFight = { foes: [{ id: 'wolf-1', name: 'Reed Wolf' }, { id: 'wolf-2', name: 'Reed Wolf 2' }], allies: [{ id: 'guide', name: 'Mara' }], distance_feet: 30, light: 'dim', ...(viewport.width === 390 && { underwater: 'calm' as const }) };
     let staged: StagedFight | undefined;
     let confirmed: unknown;
     const intents: string[] = [];
@@ -135,7 +135,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     await input.fill('I step onto the bridge'); await input.press('Enter');
     const card = page.getByRole('region', { name: 'A fight is at hand' });
     await expect(card).toContainText('A fight is at hand: Reed Wolf, Reed Wolf 2');
-    await expect(card).toContainText('30 feet away, in dim light. Beside you: Mara.');
+    await expect(card).toContainText(`30 feet away, in dim light${viewport.width === 390 ? ', underwater' : ''}. Beside you: Mara.`);
     const last = page.locator('.narrative-entry').last();
     await expect(last.getByText('Experience: 75 XP · Find the ferryman · enough for the next level')).toBeVisible();
     await expect(last.getByText('Coins: 5 GP · The ferryman\'s thanks')).toBeVisible();
