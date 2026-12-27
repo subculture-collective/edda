@@ -26,6 +26,10 @@ type SavageWindow struct {
 	// Shillelagh and PoisonersKit are the prepared attack's facts.
 	Shillelagh   bool `json:"shillelagh,omitempty"`
 	PoisonersKit bool `json:"poisoners_kit,omitempty"`
+	// PactWeapon and MartialArts say the attack was made with the bonded pact
+	// weapon, or with a Monk weapon that Martial Arts changed.
+	PactWeapon  bool `json:"pact_weapon,omitempty"`
+	MartialArts bool `json:"martial_arts,omitempty"`
 	// Attack is the rolled hit, its damage the first roll's until chosen.
 	Attack *srd521.AttackReceipt `json:"attack"`
 }

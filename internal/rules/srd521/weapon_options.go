@@ -31,8 +31,13 @@ import (
 //	two-hands                   a Versatile weapon gripped in both hands: its two-handed die
 //	throw                       a Thrown weapon thrown at its Thrown range; it leaves the hand
 //	knock-out                   a melee hit that would drop the creature knocks it out instead
+//	finesse-strength, finesse-dexterity   the ability a Finesse weapon's attack uses
+//	reckless                    declares a Barbarian's Reckless Attack with this first attack roll of the turn
+//	brutal-<effect>             a Brutal Strike effect; from Barbarian level 17 a second, different one
+//	follow-<feet>               the move toward a creature that Forceful Blow pushed
+//	stun                        a Monk weapon's hit also uses Stunning Strike
 type WeaponOptions struct {
-	// Finesse chooses the Dagger's physical ability before the roll.
+	// Finesse chooses a Finesse weapon's physical ability before the roll.
 	TrueStrike     string
 	Finesse        string
 	NoMastery      bool
@@ -87,6 +92,14 @@ type WeaponOptions struct {
 	// KnockOut leaves the creature Unconscious at 1 Hit Point when a melee hit
 	// would reduce it to 0 (knock_out.go).
 	KnockOut bool
+	// Reckless declares a Reckless Attack with this attack roll.
+	Reckless bool
+	// Brutal lists the chosen Brutal Strike effects, in order, and Follow is
+	// the move toward the target after a Forceful Blow, in feet.
+	Brutal []string
+	Follow int
+	// Stun uses Stunning Strike if the attack hits.
+	Stun bool
 }
 
 // Extra reports the Light property's extra attack.
@@ -103,8 +116,9 @@ func ParseWeaponEntry(entry string) (string, WeaponOptions, bool) {
 	seen := map[string]bool{}
 	for _, part := range parts[1:] {
 		kind, _, _ := strings.Cut(part, "-")
-		// Cunning Strike may repeat: Improved Cunning Strike pays for two.
-		if seen[kind] && kind != "cunning" {
+		// Cunning Strike and Brutal Strike may repeat: Improved Cunning Strike
+		// pays for two effects, and a level 17 Barbarian chooses two.
+		if seen[kind] && kind != "cunning" && kind != "brutal" {
 			return "", o, false
 		}
 		seen[kind] = true
@@ -123,6 +137,22 @@ func ParseWeaponEntry(entry string) (string, WeaponOptions, bool) {
 			o.KnockOut = true
 		case "finesse-strength", "finesse-dexterity":
 			o.Finesse = strings.TrimPrefix(part, "finesse-")
+		case "reckless":
+			o.Reckless = true
+		case UnarmedStun:
+			o.Stun = true
+		case unarmedBrutal + strings.TrimPrefix(part, unarmedBrutal):
+			effect := strings.TrimPrefix(part, unarmedBrutal)
+			if !slices.Contains(BrutalStrikeEffects, effect) || slices.Contains(o.Brutal, effect) || len(o.Brutal) == 2 {
+				return "", o, false
+			}
+			o.Brutal = append(o.Brutal, effect)
+		case followPrefix + strings.TrimPrefix(part, followPrefix):
+			feet, ok := parseFollow(part)
+			if !ok {
+				return "", o, false
+			}
+			o.Follow = feet
 		case "light":
 			o.Light = true
 		case "nick":
@@ -172,6 +202,9 @@ func ParseWeaponEntry(entry string) (string, WeaponOptions, bool) {
 		default:
 			return "", o, false
 		}
+	}
+	if o.Follow > 0 && !slices.Contains(o.Brutal, BrutalForcefulBlow) {
+		return "", o, false
 	}
 	if o.TrueStrike != "" {
 		for _, other := range parts[1:] {

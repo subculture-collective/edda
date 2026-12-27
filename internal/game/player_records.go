@@ -36,6 +36,8 @@ type CharacterRecord struct {
 	// for other rules, and when SheetError says why it could not be derived.
 	Sheet      *srd521.CharacterSheet
 	SheetError error
+	// Waiting is the choice that the character's last roll left open, or nil.
+	Waiting *WaitingChoice
 	// Crunch holds the feats and skill points in a crunch campaign. It is nil in
 	// other rules modes, and without a database to read them from.
 	Crunch *Allocations
@@ -110,6 +112,11 @@ func LoadPlayerRecords(ctx context.Context, queries statedb.Querier, database st
 		}
 		if campaign.RulesVersion == string(domain.RulesVersionSRD521) {
 			character.Sheet, character.SheetError = ProjectCharacterSheet(ctx, database, pc)
+			if database != nil && character.SheetError == nil {
+				if character.Waiting, err = ReadWaitingChoice(ctx, database, campaignToDomain(campaign), character.PlayerCharacter); err != nil {
+					return nil, fmt.Errorf("read waiting choice: %w", err)
+				}
+			}
 		}
 		if campaign.RulesMode == string(domain.RulesModeCrunch) && database != nil {
 			if character.Crunch, err = loadAllocations(ctx, database, character.ID); err != nil {

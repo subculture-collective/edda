@@ -17,7 +17,7 @@ func TestViewShowsClassFeatureSupportResistancesAndTheDeclaredSave(t *testing.T)
 	}{
 		"barbarian7":  {7, 68, 23000, []string{"Danger Sense (supported on /saving-throw; roll other Dexterity saves in the web client)", "Feral Instinct (applies to the Initiative that /fight rolls)"}},
 		"monk7":       {7, 52, 23000, []string{"Evasion (supported on /saving-throw)"}},
-		"barbarian18": {18, 185, 265000, []string{"Rage 6/6", "Rage (use /feature)", "Indomitable Might (supported on Strength checks and saves)", "Brutal Strike (an Unarmed Strike in the web app; the terminal has no option for it)"}},
+		"barbarian18": {18, 185, 265000, []string{"Rage 6/6", "Rage (use /feature)", "Indomitable Might (supported on Strength checks and saves)", "Brutal Strike (/weapon-attack or /unarmed with brutal-forceful-blow or"}},
 	} {
 		stats, err := os.ReadFile("../../internal/rules/srd521/testdata/" + fixture + "_features.json")
 		if err != nil {
@@ -123,7 +123,7 @@ func TestViewShowsWhereTheRogueFeaturesArePlayed(t *testing.T) {
 		"Evasion (supported on /saving-throw)",
 		"Slippery Mind (Wisdom and Charisma saving throw proficiency) (supported)",
 		"Stroke of Luck 1/1",
-		"Stroke of Luck (a failed declared saving throw's d20 counts as 20) (supported on a declared",
+		"Stroke of Luck (a failed declared saving throw's d20 counts as 20) (use /answer after a",
 	)
 }
 

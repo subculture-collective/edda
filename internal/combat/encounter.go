@@ -466,6 +466,9 @@ type TurnBudget struct {
 	// FrenzyDealt says a Berserker's Frenzy damaged its first target this
 	// turn.
 	FrenzyDealt bool `json:"frenzy_dealt,omitempty"`
+	// BrutalUsed says the Barbarian chose its one Brutal Strike of this turn,
+	// whether or not the attack hit.
+	BrutalUsed bool `json:"brutal_used,omitempty"`
 	// DivineStrikeUsed says the Cleric's Divine Strike dealt damage this turn.
 	DivineStrikeUsed bool `json:"divine_strike_used,omitempty"`
 	// PactExtra says the second attack of this Attack action is Thirsting
@@ -1608,6 +1611,16 @@ func (e *Encounter) PlayerReckless() bool {
 	return p != nil && p.Reckless
 }
 
+// RecklessAdvantage adds a Reckless Attack's Advantage to the player's attack
+// roll with ability: only rolls that use Strength have it. PlayerAttack leaves
+// it out, because it doesn't know the ability.
+func (e *Encounter) RecklessAdvantage(facts *srd521.IncomingAttack, sources *[]string, ability string) {
+	if e.PlayerReckless() && ability == "strength" {
+		facts.Advantage = append(facts.Advantage, srd521.RecklessAdvantage)
+		*sources = append(*sources, srd521.RecklessSource)
+	}
+}
+
 // PlayerRage is the player's active Rage, or nil.
 func (e *Encounter) PlayerRage() *srd521.RageState {
 	if p := e.player(); p != nil {
@@ -1738,11 +1751,6 @@ func (e *Encounter) PlayerAttackFrom(distance int) (srd521.IncomingAttack, []str
 	if e.StudiedTarget() {
 		facts.Advantage = append(facts.Advantage, srd521.StudiedAdvantage)
 		facts.SourceIDs = append(facts.SourceIDs, srd521.StudiedSource)
-	}
-	// Every attack the player can make uses Strength.
-	if e.player().Reckless {
-		facts.Advantage = append(facts.Advantage, srd521.RecklessAdvantage)
-		facts.SourceIDs = append(facts.SourceIDs, srd521.RecklessSource)
 	}
 	if e.Active().Player && e.Budget.SteadyAim {
 		facts.Advantage = append(facts.Advantage, srd521.SteadyAimAdvantage)

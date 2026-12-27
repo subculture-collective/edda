@@ -214,7 +214,8 @@ const (
 	byFeature    = "use /feature"
 	onItsOwn     = "applies by itself"
 	byWeapon     = "an option of /weapon-attack"
-	webStrike    = "an Unarmed Strike in the web app; the terminal has no option for it"
+	byStrike     = "/weapon-attack or /unarmed with "
+	byUnarmed    = "/unarmed with "
 	webSavedRoll = "supported on a declared save in the web client only"
 )
 
@@ -270,17 +271,19 @@ var classSupport = map[string]string{
 	srd521.FeatureSupremeSneak:   "Stealth Attack is " + byWeapon + ": cunning-" + srd521.CunningStealth,
 
 	srd521.FeaturePrimalKnowledge:        "use /fight escape acrobatics strength; its skill checks are in the web app",
-	srd521.FeatureBrutalStrike:           webStrike,
-	srd521.FeatureImprovedBrutalStrike:   webStrike,
-	srd521.FeatureImprovedBrutalStrike17: webStrike,
-	srd521.FeatureFrenzy:                 webStrike,
-	srd521.FeatureMartialArts:            webStrike,
-	srd521.FeatureFlurryOfBlows:          webStrike,
-	srd521.FeatureStunningStrike:         webStrike,
-	srd521.FeatureQuiveringPalm:          "placed with an Unarmed Strike in the web app; use /feature to end or detonate it",
-	srd521.FeatureFleetStep:              "supported in web client encounters; the TUI has none",
+	srd521.FeatureRecklessAttack:         "/weapon-attack with reckless, or /unarmed with damage-reckless",
+	srd521.FeatureBrutalStrike:           byStrike + "brutal-forceful-blow or brutal-hamstring-blow",
+	srd521.FeatureImprovedBrutalStrike:   byStrike + "brutal-staggering-blow or brutal-sundering-blow",
+	srd521.FeatureImprovedBrutalStrike17: byStrike + "two brutal options",
+	srd521.FeatureFrenzy:                 "applies to your first hit after a Reckless Attack in a Rage",
+	srd521.FeatureMartialArts:            "applies to Monk weapons; " + byUnarmed + "martial-arts+dex, and +bonus for the Bonus Action",
+	srd521.FeatureFlurryOfBlows:          byUnarmed + "martial-arts+dex+flurry",
+	srd521.FeatureStunningStrike:         byStrike + "stun",
+	srd521.FeatureQuiveringPalm:          byUnarmed + "palm; use /feature to end or detonate it",
+	srd521.FeatureFleetStep:              "use /feature for Step of the Wind right after another Bonus Action",
 	srd521.FeatureDisciplinedSurvivor:    webSavedRoll,
-	srd521.FeatureStrokeOfLuck:           webSavedRoll,
+	srd521.FeatureStrokeOfLuck:           "use /answer after a missed attack or a failed Hide or escape check; for a declared save use the web client",
+	srd521.FeaturePeerlessSkill:          "use /answer after a failed Hide or escape check",
 }
 
 // rulesLines shows the server-derived values; it computes none of them.
@@ -525,7 +528,7 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 			case capability.Playable && capability.ID == srd521.TraitRelentlessEndurance:
 				support = "applies by itself wherever you take damage"
 			case capability.ID == "tactical-mind":
-				support = "saved failed-check window only"
+				support = "use /answer after a failed Hide or escape check"
 			case capability.Playable:
 				support = "supported"
 			}

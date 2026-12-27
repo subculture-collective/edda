@@ -78,6 +78,7 @@ func applyCleave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 	}
 	// Slow takes 2 off its Armor Class.
 	ac -= encounter.ArmorPenalty(second.ID)
+	encounter.RecklessAdvantage(&facts, &sources, srd521.AttackAbility(sheet, weapon, facts))
 	attack, err := srd521.ResolveCleaveAttack(sheet, weapon, ac, facts, dice)
 	if err != nil {
 		return err

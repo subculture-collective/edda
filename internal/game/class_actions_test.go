@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 )
 
@@ -74,6 +75,11 @@ func TestClassActionsFollowTheCharacter(t *testing.T) {
 		if got := ClassActions(warlock, nil); len(got) != 1 || strings.Contains(got[0].Label, "all your expended") != master {
 			t.Errorf("Eldritch Master %v: %+v", master, got)
 		}
+	}
+	// Two of the Epic Boons have an action.
+	boons := &srd521.CharacterSheet{Scope: "fighter-19-feat-selection-isolated-fixture", Capabilities: []srd521.Capability{{ID: "feat-" + srd521.FeatBoonOfFate}, {ID: "feat-" + srd521.FeatBoonOfTheNightSpirit}, {ID: "feat-" + srd521.FeatBoonOfDimensionalTravel}}}
+	if got := ClassActions(boons, nil); len(got) != 2 || got[0].Kind != combat.EncounterNightSpirit || got[1].Kind != combat.EncounterBlinkSteps {
+		t.Errorf("Epic Boons: %+v", got)
 	}
 	// Another rules record has no class features to list.
 	if got := ClassActions(&srd521.CharacterSheet{Scope: "ordinary-level-1", Capabilities: []srd521.Capability{{ID: srd521.FeatureRage, Playable: true}}}, nil); got != nil {

@@ -68,4 +68,3 @@ windows: Improve Fate is not a Reaction and can turn the hit into a miss. See
 - Retaliation with an Unarmed Strike is not offered.
 - Damage that is not a foe's attack roll (a spell area, a turn effect) opens
   no window.
-- The TUI has no command for any encounter Reaction.

@@ -152,7 +152,9 @@ type StoredAction struct {
 	// Shillelagh says the attacking Club or Quarterstaff carries the
 	// attacker's live Shillelagh; PoisonersKit that the attacker has a
 	// Poisoner's Kit on its person.
-	Shillelagh   bool
+	Shillelagh bool
+	// MartialArts says a Monk's Martial Arts changes this Monk weapon's attack.
+	MartialArts  bool
 	PoisonersKit bool
 	// PactWeapon says the attacking weapon is the Warlock's bonded Pact of
 	// the Blade weapon.
@@ -464,6 +466,20 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		preview.Reason = reason
 		return result, nil
 	}
+	// A Monk that wields only Monk weapons attacks with Martial Arts.
+	martialNote := ""
+	if srd521.IsMonkFixture(sheet) {
+		martialNote = srd521.MartialArtsReason(sheet, weapon, held.notMonkWeapon() == nil)
+		if result.MartialArts = martialNote == ""; result.MartialArts {
+			weapon = srd521.MonkAttack(sheet, weapon)
+			martialNote = fmt.Sprintf("Martial Arts: this Monk weapon rolls your Martial Arts die (1d%d) when it is larger than the weapon's own, and uses the higher of Strength and Dexterity.", srd521.MartialArtsDie(sheet.MonkLevel))
+		}
+		data, err := json.Marshal([]any{preview.ExpectedRevision, result.MartialArts})
+		if err != nil {
+			return nil, err
+		}
+		preview.ExpectedRevision = fmt.Sprintf("martial-arts-v1:%x", sha256.Sum256(data))
+	}
 	pact := srd521.ReadPactMark(properties)
 	if pact.Bonded && srd521.DecodePactAway(properties).Lapsed(now) {
 		// More than 5 feet away for a minute ends the bond: a conjured weapon is gone.
@@ -567,6 +583,10 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		preview.Reason = reason
 		return result, nil
 	}
+	if reason := srd521.WeaponStrikeReason(sheet, weapon, options, srd521.AttackAbility(sheet, weapon, srd521.IncomingAttack{PactWeapon: result.PactWeapon, SpellAbility: result.attackSpell(sheet, intent.EntryID)})); reason != "" {
+		preview.Reason = reason
+		return result, nil
+	}
 	minorSlot := srd521.MinorElementalsSlot(sheet.Concentration, now)
 	if options.Elemental != "" && minorSlot == 0 {
 		preview.Reason = "Conjure Minor Elementals' extra damage needs the spell live: cast it and keep concentrating on it."
@@ -576,6 +596,9 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	preview.Available = true
 	preview.Reason = ""
 	preview.Options = []string{weaponOption(sheet, weapon)}
+	if martialNote != "" {
+		preview.Options = append(preview.Options, martialNote)
+	}
 	if bow := sheet.BowItem(weapon); bow.Value > 0 {
 		preview.Options = append(preview.Options, fmt.Sprintf("%s: +%d to the damage roll.", bow.Label, bow.Value))
 	}
@@ -611,6 +634,9 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	preview.SourceIDs = []string{"srd-5.2.1:content/d20-tests/attack-rolls", weapon.SourceID, "srd-5.2.1:content/damage/critical-hits"}
 	if bow := sheet.BowItem(weapon); bow.Value > 0 {
 		preview.SourceIDs = append(preview.SourceIDs, bow.SourceID)
+	}
+	if result.MartialArts {
+		preview.SourceIDs = append(preview.SourceIDs, "srd-5.2.1:content/monk/martial-arts")
 	}
 	if options.TrueStrike != "" {
 		preview.SourceIDs = append(preview.SourceIDs, srd521.SourceID(srd521.TrueStrikeSpell))

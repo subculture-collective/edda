@@ -129,13 +129,13 @@ func aimedMove(encounter *combat.Encounter, p *ActionPreview) {
 	p.Options = append(p.Options, "The step is measured from "+facing+" unless you name another foe.")
 }
 
-// ClassActions are the actions the character's class features give, for a
-// client's menu: the kind and entry to preview, and what each does. A preview
-// says whether one can be taken now. held are the weapons in the character's
-// hands that Sacred Weapon can imbue. Spells, rests, attacks and the weapons of
-// Pact of the Blade have controls of their own.
+// ClassActions are the actions the character's class features and Epic Boons
+// give, for a client's menu: the kind and entry to preview, and what each does.
+// A preview says whether one can be taken now. held are the weapons in the
+// character's hands that Sacred Weapon can imbue. Spells, rests, attacks and the
+// weapons of Pact of the Blade have controls of their own.
 func ClassActions(sheet *srd521.CharacterSheet, held []HeldWeapon) []srd521.ClassAction {
-	if !srd521.IsClassFeatureFixture(sheet) {
+	if !srd521.IsClassFeatureFixture(sheet) && !srd521.IsFeatSelectionFixture(sheet) {
 		return nil
 	}
 	var out []srd521.ClassAction
@@ -350,6 +350,14 @@ func ClassActions(sheet *srd521.CharacterSheet, held []HeldWeapon) []srd521.Clas
 			slots = "all your expended"
 		}
 		add(srd521.FeatureMagicalCunning, "", "Magical Cunning: a 1-minute rite regains "+slots+" Pact Magic slots (once per Long Rest)")
+	}
+
+	// Epic Boons.
+	if srd521.HasFeat(sheet, srd521.FeatBoonOfTheNightSpirit) {
+		add(combat.EncounterNightSpirit, "", "Merge with Shadows: Invisible in Dim Light or Darkness (Bonus Action)")
+	}
+	if srd521.HasFeat(sheet, srd521.FeatBoonOfDimensionalTravel) {
+		add(combat.EncounterBlinkSteps, "", "Blink Steps: teleport up to 30 feet right after an Attack or Magic action (no action)")
 	}
 	return out
 }

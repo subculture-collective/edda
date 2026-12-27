@@ -19,10 +19,29 @@ type HeldItem struct {
 	// Focus is the kind of Spellcasting Focus the item is, if any.
 	Focus      string `json:",omitempty"`
 	properties []byte
+	weapon     bool
 }
 
 // pactWeapon reports the weapon a Warlock's Pact of the Blade bonds.
 func (h HeldItem) pactWeapon() bool { return srd521.ReadPactMark(h.properties).Bonded }
+
+// notMonkWeapon is the first thing in the character's hands that keeps Martial
+// Arts away, or nil: a Shield, or a weapon that isn't a Monk weapon. Other held
+// objects, such as a torch or a focus, are not wielded.
+func (h HeldObjects) notMonkWeapon() *HeldItem {
+	for i, item := range h.Drop {
+		if item.Shield {
+			return &h.Drop[i]
+		}
+		if !item.weapon {
+			continue
+		}
+		if w, ok := srd521.HandWeapon(item.properties); !ok || !srd521.MonkWeapon(w.ItemWeapon) {
+			return &h.Drop[i]
+		}
+	}
+	return nil
+}
 
 // HeldObjects is what becoming Unconscious does to a character's equipped
 // items (SRD 5.2.1 p. 191: an Unconscious creature drops whatever it is
@@ -59,7 +78,7 @@ func ReadHeldObjects(ctx context.Context, database statedb.DBTX, campaignID, act
 		item.Shield = kind == "armor" && (key == "shield" || key == "" && strings.Contains(strings.ToLower(item.Name), "shield"))
 		known, isHandItem := srd521.ReadHandItem(properties)
 		magic, isMagic := srd521.ReadMagicItem(properties)
-		item.Focus, item.properties = known.Focus, properties
+		item.Focus, item.properties, item.weapon = known.Focus, properties, kind == "weapon"
 		switch {
 		case kind == "weapon", item.Shield, kind == "misc" && isHandItem && quantity == 1:
 			h.Drop = append(h.Drop, item)

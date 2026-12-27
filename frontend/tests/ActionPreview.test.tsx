@@ -1107,9 +1107,9 @@ it('offers what named magic weapons do', async () => {
   expect(values.filter(value => value.endsWith('+speed'))).toEqual(['martial-attack:speed+speed']);
 });
 
-// The Epic Boons' actions and weapon options appear only with the feat.
-it('offers the Epic Boon actions and weapon options only to a sheet that has them', async () => {
-  const boons = ['boon-of-combat-prowess', 'boon-of-dimensional-travel', 'boon-of-the-night-spirit'].map(id => ({ id: `feat-${id}`, label: id, source_id: 's', playable: true }));
+// The Epic Boons' weapon options appear only with the feat.
+it('offers the Epic Boon weapon options only to a sheet that has them', async () => {
+  const boons = [{ id: 'feat-boon-of-combat-prowess', label: 'Boon of Combat Prowess', source_id: 's', playable: true }];
   const offense = { id: 'boon-of-irresistible-offense-ability-strength', label: 'Overwhelming Strike', source_id: 's', playable: true };
   const withBoons = { ...sheet, scope: 'fighter-19-feat-selection-isolated-fixture', capabilities: [...boons, offense] } as unknown as CharacterSheetProjection;
   const item = { id: 'sword', campaign_id: 'c', name: 'Longsword', description: '', rarity: 'common', item_type: 'weapon', properties: { srd521_id: 'longsword' }, equipped: true, quantity: 1 };
@@ -1121,9 +1121,9 @@ it('offers the Epic Boon actions and weapon options only to a sheet that has the
     cleanup();
     return values;
   };
-  expect(await optionValues(withBoons)).toEqual(expect.arrayContaining(['martial-attack:sword+peerless', 'martial-attack:sword+overwhelming', 'combat-night-spirit', 'combat-blink-steps']));
+  expect(await optionValues(withBoons)).toEqual(expect.arrayContaining(['martial-attack:sword+peerless', 'martial-attack:sword+overwhelming']));
   const plain = await optionValues(sheet);
-  expect(plain.some(value => value.includes('peerless') || value.includes('overwhelming') || value.includes('night-spirit') || value.includes('blink-steps'))).toBe(false);
+  expect(plain.some(value => value.includes('peerless') || value.includes('overwhelming'))).toBe(false);
 });
 
 // Any equipped SRD weapon is offered, with the choices the sheet's features add.
@@ -1149,6 +1149,35 @@ it('offers every equipped weapon with Divine Strike and Cunning Strike choices',
   await userEvent.selectOptions(screen.getByLabelText('Character action'), 'martial-attack:mace+divine-radiant');
   await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
   expect(previewCharacterAction).toHaveBeenLastCalledWith('c', { actor_id: 'hero', kind: 'martial-attack', entry_id: 'mace+divine-radiant' });
+});
+
+// A Barbarian's and a Monk's class features go with any weapon attack; the
+// server checks the weapon and the turn.
+it('adds Reckless Attack, Brutal Strike and Stunning Strike to a weapon attack', async () => {
+  vi.mocked(getCampaignCharacterInventory).mockResolvedValueOnce([
+    { id: 'blade', campaign_id: 'c', name: 'Shortsword', description: '', rarity: 'common', item_type: 'weapon', properties: { srd521_id: 'shortsword' }, equipped: true, quantity: 1 },
+  ]);
+  const capabilities = ['reckless-attack', 'brutal-strike', 'improved-brutal-strike', 'improved-brutal-strike-17', 'stunning-strike'].map(id => ({ id, label: id, source_id: id, playable: true }));
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="c" actorId="hero" sheet={{ ...sheet, capabilities }} /></QueryClientProvider>);
+  await screen.findByRole('option', { name: 'Shortsword' });
+  const menu = screen.getByLabelText('Character action');
+  const feature = () => screen.queryByLabelText('Class feature on this attack');
+  expect(feature()).toBeNull();
+  await userEvent.selectOptions(menu, 'martial-attack:blade+finesse-strength');
+  // Four effects and six pairs, each with or after a Reckless Attack, four
+  // follows, Reckless Attack, Stunning Strike and none.
+  expect(within(feature()!).getAllByRole('option')).toHaveLength(27);
+  await userEvent.selectOptions(feature()!, 'Reckless Attack and Brutal Strike (Hamstring Blow and Staggering Blow)');
+  await userEvent.click(screen.getByLabelText('Knock the creature out instead of killing it (melee only)'));
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce(ready);
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('c', { actor_id: 'hero', kind: 'martial-attack', entry_id: 'blade+finesse-strength+reckless+brutal-hamstring-blow+brutal-staggering-blow+knock-out' });
+
+  // Another action starts without it, and an Unarmed Strike lists its own.
+  await userEvent.selectOptions(menu, 'martial-attack:blade');
+  expect(feature()).toHaveValue('');
+  await userEvent.selectOptions(menu, 'combat-unarmed-strike:damage-reckless+brutal-forceful-blow+follow-10');
+  expect(feature()).toBeNull();
 });
 
 // Knocking a creature out is part of the attack request itself. The server

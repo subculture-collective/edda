@@ -415,8 +415,8 @@ func AttackWeapon(w Weapon, o WeaponOptions) Weapon {
 // WeaponChoiceReason names why w can't be gripped or thrown as o asks, or "".
 func WeaponChoiceReason(w Weapon, o WeaponOptions) string {
 	switch {
-	case o.Finesse != "" && (w.ID != "dagger" || !w.Has("finesse") || (o.Finesse != "strength" && o.Finesse != "dexterity")):
-		return "An explicit physical ability is supported only for a Dagger."
+	case o.Finesse != "" && !w.Has("finesse"):
+		return fmt.Sprintf("The %s doesn't have the Finesse property, so you can't choose its ability.", w.Name)
 	case o.TwoHands && o.Throw:
 		return "Choose to throw the weapon or to grip it in two hands, not both."
 	case o.TwoHands && (!w.Has("versatile") || w.VersatileDamage.Dice < 1):

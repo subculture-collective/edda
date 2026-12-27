@@ -28,6 +28,9 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	}
 	// +two-hands and +throw change the weapon this attack rolls.
 	weapon := srd521.AttackWeapon(table, options).ForRider(prepared.MountedLance)
+	if prepared.MartialArts {
+		weapon = srd521.MonkAttack(sheet, weapon)
+	}
 	ac, err := targetArmorClass(ctx, tx, campaignID, target, prepared.Clock)
 	if err != nil {
 		return nil, "", err
@@ -44,13 +47,17 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	if extra && (!own || request.Intent.Kind != srd521.MartialAttack || encounter.Budget.LightWeapon == "" || encounter.Budget.LightWeapon == item && !encounter.OtherOfStack(options.Throw, prepared.Spare) || !weapon.Has("light")) {
 		return nil, "", ErrActionRefresh
 	}
+	// A Barbarian's and a Monk's choices need their own turn in an encounter.
+	if (options.Reckless || len(options.Brutal) > 0 || options.Stun) && !own {
+		return nil, "", ErrActionRefresh
+	}
 	var facts srd521.IncomingAttack
 	var factSources []string
 	if active {
 		if facts, factSources, err = encounter.PlayerWeaponAttack(weapon, heavy); err != nil {
 			return nil, "", ErrActionRefresh
 		}
-		if err := encounter.PlayerAttackRoll(true, false); err != nil {
+		if err := encounter.PlayerAttackRoll(true, options.Reckless); err != nil {
 			return nil, "", ErrActionRefresh
 		}
 		// The roll spends an open Vex on this creature.
@@ -128,6 +135,23 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	}
 	// An arrow, bolt, bullet or thrown weapon crossing Wind Wall misses.
 	facts.WindWall = active && (weapon.Ranged() || weapon.Thrown) && slices.Contains(encounter.Walled, target.ID) && srd521.WindDeflects(weapon.Name, weapon.Damage.Type)
+	ability := srd521.AttackAbility(sheet, weapon, facts)
+	if srd521.WeaponStrikeReason(sheet, weapon, options, ability) != "" || options.Stun && encounter.Budget.StunUsed {
+		return nil, "", ErrActionRefresh
+	}
+	if active {
+		encounter.RecklessAdvantage(&facts, &factSources, ability)
+	}
+	if len(options.Brutal) > 0 {
+		// Brutal Strike forgoes every Advantage on a roll without Disadvantage.
+		hindered := facts
+		hindered.Disadvantage = slices.Clone(facts.Disadvantage)
+		sheet.HinderWeaponAttack(&hindered, weapon)
+		if err := chooseBrutal(sheet, encounter, pc.ID, options.Brutal, hindered.Disadvantage); err != nil {
+			return nil, "", err
+		}
+		facts.Advantage = nil
+	}
 	attack, err := resolve(sheet, weapon, ac, facts, dice)
 	if err != nil {
 		return nil, "", err
@@ -162,7 +186,7 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 			return nil, "", ErrActionRefresh
 		}
 		if choices := srd521.RollOptions(sheet, roll, rollFacts); choices != nil {
-			window = &combat.RollWindow{Action: combat.RollWeaponAttack, Options: choices, TargetID: target.ID, Entry: request.Intent.EntryID, Kind: request.Intent.Kind, Weapon: prepared.Weapon, Shillelagh: prepared.Shillelagh, PoisonersKit: prepared.PoisonersKit, MagicWeapon: facts.MagicWeapon, MagicItem: facts.MagicItem != "", PactWeapon: facts.PactWeapon, SpellAbility: facts.SpellAbility, CriticalOnHit: facts.CriticalOnHit, Attack: attack}
+			window = &combat.RollWindow{Action: combat.RollWeaponAttack, Options: choices, TargetID: target.ID, Entry: request.Intent.EntryID, Kind: request.Intent.Kind, Weapon: prepared.Weapon, Shillelagh: prepared.Shillelagh, PoisonersKit: prepared.PoisonersKit, MagicWeapon: facts.MagicWeapon, MagicItem: facts.MagicItem != "", PactWeapon: facts.PactWeapon, MartialArts: prepared.MartialArts, SpellAbility: facts.SpellAbility, CriticalOnHit: facts.CriticalOnHit, Attack: attack}
 		}
 	}
 	if own {
@@ -220,7 +244,7 @@ func holdOrFinishHit(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc do
 		if err := srd521.OpenSavageAttacker(sheet, weapon, attack, dice); err != nil {
 			return nil, "", err
 		}
-		if encounter.OpenSavage(combat.SavageWindow{TargetID: target.ID, Entry: entry, Kind: kind, Weapon: prepared.Weapon, Shillelagh: prepared.Shillelagh, PoisonersKit: prepared.PoisonersKit, Attack: attack}) {
+		if encounter.OpenSavage(combat.SavageWindow{TargetID: target.ID, Entry: entry, Kind: kind, Weapon: prepared.Weapon, Shillelagh: prepared.Shillelagh, PoisonersKit: prepared.PoisonersKit, PactWeapon: prepared.PactWeapon, MartialArts: prepared.MartialArts, Attack: attack}) {
 			rolls := attack.SavageAttacker.Rolls
 			return attack, fmt.Sprintf("%s attack against %s: %s (total %d). Savage Attacker: you rolled the weapon's damage dice twice, %s and %s. Choose which roll to use; no damage has applied yet.", weapon.Name, target.Name, attack.Outcome, attack.Total, joinFaces(rolls[0].Dice), joinFaces(rolls[1].Dice)), nil
 		}
@@ -239,9 +263,25 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			return nil, "", err
 		}
 	}
-	ability := srd521.WeaponAbility(sheet, weapon)
-	if active && encounter.PlayerRage() != nil && ability == "strength" {
+	rolled := srd521.IncomingAttack{PactWeapon: prepared.PactWeapon}
+	if prepared.Shillelagh {
+		rolled.SpellAbility = srd521.ShillelaghAbility(sheet)
+	}
+	ability := srd521.AttackAbility(sheet, weapon, rolled)
+	raging := active && encounter.PlayerRage() != nil
+	if raging && ability == "strength" {
 		srd521.ApplyRageDamage(sheet, attack)
+	}
+	if len(options.Brutal) > 0 {
+		if err := srd521.ApplyBrutalStrikes(sheet, attack, options.Brutal, dice); err != nil {
+			return nil, "", err
+		}
+	}
+	if active && srd521.FrenzyApplies(sheet, attack, raging, encounter.PlayerReckless(), own, !encounter.Budget.FrenzyDealt, ability) {
+		if err := srd521.ApplyFrenzy(sheet, attack, dice); err != nil {
+			return nil, "", err
+		}
+		encounter.Budget.FrenzyDealt = true
 	}
 	// Sneak Attack needs a turn to count once in, so only an encounter has
 	// one. Every target is a creature. Cunning Strike forgoes its die first.
@@ -467,6 +507,14 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	if attack.RageDamage > 0 {
 		text += fmt.Sprintf(" It includes %d Rage Damage.", attack.RageDamage)
 	}
+	if b := attack.BrutalStrike; b != nil {
+		text += fmt.Sprintf(" Brutal Strike adds %d (%s) and applies %s.", b.Damage, joinFaces(b.Dice), brutalNames(options.Brutal))
+	} else if len(options.Brutal) > 0 {
+		text += " Brutal Strike missed: no extra damage and no effect."
+	}
+	if f := attack.Frenzy; f != nil {
+		text += fmt.Sprintf(" Frenzy adds %d (%s).", f.Damage, joinFaces(f.Dice))
+	}
 	if sneak := attack.SneakAttack; sneak != nil {
 		text += fmt.Sprintf(" Sneak Attack added %d (%dd6); it is spent for this turn.", sneak.Damage, len(sneak.Dice))
 	}
@@ -528,6 +576,32 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			text += fmt.Sprintf(" Tactical Master replaces %s with %s for this attack.", ordinaryMastery, mastery)
 		}
 		text += " " + attack.Mastery.Effect
+	}
+	if b := attack.BrutalStrike; b != nil && live {
+		for _, effect := range options.Brutal {
+			note, err := applyBrutalEffect(encounter, pc.ID, target.ID, effect, options.Follow)
+			if err != nil {
+				// The weapon's mastery moved the creature first.
+				note = srd521.BrutalEffectNames[effect] + " can't move it any farther."
+			}
+			text += " " + note
+		}
+		if slices.Contains(options.Brutal, srd521.BrutalForcefulBlow) {
+			b.FollowFeet = options.Follow
+		}
+	}
+	if options.Stun && attack.Outcome != "miss" && live && !knockOut.landed() {
+		focus := newFocusLedger(ctx, tx, campaignID, pc.ID, sheet)
+		receipt, note, err := resolveStun(ctx, tx, campaignID, request.ActionID, pc, sheet, target, encounterActor(encounter, target.ID), encounter, focus, dice)
+		if err != nil {
+			return nil, "", err
+		}
+		attack.Stun, attack.Focus = receipt, focus.spent()
+		attack.SourceIDs = append(attack.SourceIDs, srd521.StunningStrikeSource)
+		text += note
+	}
+	if options.Reckless {
+		text += recklessText
 	}
 	if len(options.Cunning) > 0 {
 		c, err := applyCunningStrike(ctx, tx, campaignID, pc, sheet, attack, options.Cunning, encounter, target, live, request.ActionID.String(), dice)
@@ -863,6 +937,9 @@ func resolveSavageChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	if !known || !ok || target == nil || srd521.ChooseSavageAttacker(window.Attack, srd521.SavageChoiceNumber(request.Intent.EntryID)) != nil {
 		return nil, "", ErrActionRefresh
 	}
+	if window.MartialArts {
+		weapon = srd521.MonkAttack(sheet, weapon)
+	}
 	if window.Shillelagh {
 		weapon = srd521.ShillelaghAttack(weapon, pc.Level, options.Force)
 	}
@@ -870,7 +947,7 @@ func resolveSavageChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 		weapon.Damage.Type = "radiant"
 	}
 	encounter.CloseSavage()
-	prepared.PoisonersKit = window.PoisonersKit
+	prepared.PoisonersKit, prepared.PactWeapon, prepared.MartialArts, prepared.Shillelagh = window.PoisonersKit, window.PactWeapon, window.MartialArts, window.Shillelagh
 	attack, text, err := finishWeaponAttack(ctx, tx, campaignID, pc, prepared, sheet, encounter, request, target, window.Entry, weapon, options, window.Attack, dice)
 	if err != nil {
 		return nil, "", err

@@ -262,7 +262,5 @@ location, because nothing stops you from walking to them.
 
 ## Not covered
 
-- The web panel offers Escape; the TUI has no encounter actions, like the rest
-  of this fixture.
 - Acid Arrow reads only Disadvantage from conditions, not Advantage.
 - No release action or multi-creature encounter.

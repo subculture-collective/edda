@@ -59,11 +59,12 @@ dependent reactions and never open from an unknown outcome.
 
 - **Web.** A character who holds the flag has a "Heroic Inspiration" group in the
   action menu: reroll or keep the roll just made.
-- **TUI.** No command yet.
+- **TUI.** The terminal offers the reroll after the roll; `/answer 1` takes it and
+  `/answer 2` keeps the roll.
 
 ## Not covered
 
 - The other die roles above, and a window in an active encounter (ordinary
   checks do not run there).
-- A TUI command, and a browser journey for the reconnect case.
+- A browser journey for the reconnect case.
 - Any source of the flag.

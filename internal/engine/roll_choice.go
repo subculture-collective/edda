@@ -72,6 +72,9 @@ func resolveRollChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 		if !known || !ok || creature == nil {
 			return nil, "", "", "", ErrActionRefresh
 		}
+		if window.MartialArts {
+			weapon = srd521.MonkAttack(sheet, weapon)
+		}
 		if window.Shillelagh {
 			weapon = srd521.ShillelaghAttack(weapon, pc.Level, options.Force)
 		}
@@ -108,6 +111,7 @@ func resolveRollChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 	case combat.RollWeaponAttack:
 		attack := window.Attack
 		attack.RollChoice = r
+		prepared.MartialArts = window.MartialArts
 		prepared.Weapon, prepared.Shillelagh, prepared.PoisonersKit, prepared.PactWeapon, prepared.MagicWeapon, prepared.MagicItem = window.Weapon, window.Shillelagh, window.PoisonersKit, window.PactWeapon, window.MagicWeapon, magicFamily(window)
 		var text string
 		if r.Success {

@@ -116,22 +116,23 @@ Monk with Strength 16 and a d6 face of 4 deals 4 + 3 = 7, where the ordinary
 strike deals 1 + 3 = 4. A Critical Hit rolls the die twice and doubles no
 modifier. The ordinary `damage` choice stays, so the normal damage is always a
 choice. Martial Arts needs no armor and no Shield (the capability is withheld
-otherwise) and refuses while a weapon is equipped, because no record states
-whether an equipped weapon is a Monk weapon. Dexterity in place of Strength and
+otherwise), and every weapon in hand must be a Monk weapon; otherwise the refusal
+names what to put away. Dexterity in place of Strength and
 the Bonus Action strike are below.
 
 `srd521.MonkWeapon` says which weapons count: a Simple melee weapon, or a
-Martial melee weapon with the Light property. `srd521.MartialArtsWeaponDie`
-picks the die of one weapon attack. A two-handed Spear keeps its d8 when the
-Monk chooses not to use Martial Arts, and takes the Monk's d6 when it does. No
-player attack in Edda uses a Monk weapon yet (the only weapon attack is the
-Longsword, which is neither), so that rule has unit tests only.
+Martial melee weapon with the Light property. A weapon attack with one needs no
+option (`srd521.MonkAttack`): it rolls the larger of the weapon's own die and the
+Martial Arts die, and uses the higher of Strength and Dexterity. A level 1 Monk's
+Greatclub keeps its d8 and its Dagger deals a d6. `+finesse-strength` still
+chooses Strength for a Finesse weapon. The preview says when Martial Arts
+applies. Beside a Longsword, a Quarterstaff is an ordinary weapon again.
 
 ### Dexterity and the Bonus Action strike (#787, #788)
 
 An Unarmed Strike entry may add modifiers in this order: `+dex`, then `+bonus`,
 as in `martial-arts+dex+bonus` or `grapple+dex`. Both need Martial Arts: no
-armor, no Shield and no equipped weapon.
+armor, no Shield and nothing but Monk weapons in hand.
 
 - `+dex` uses Dexterity in place of Strength for the attack roll, the damage
   and the Grapple or Shove DC. A Monk with Dexterity 16, Strength 10 and
@@ -231,8 +232,9 @@ Every choice here is for the isolated Monk only.
   stat block, which gives its Constitution save. It saves against the Focus save
   DC. A failure applies Stunned (source `monk/stunning-strike`) until the start
   of the Monk's next turn. A success halves its Speed and gives the next attack
-  roll against it Advantage, both until the start of the Monk's next turn. Only
-  an Unarmed Strike can carry it: no player attack uses a Monk weapon yet. In a
+  roll against it Advantage, both until the start of the Monk's next turn. A
+  weapon attack takes the same `+stun` with a Monk weapon. An Opportunity Attack
+  can't carry it yet. In a
   Flurry it applies to the first hit, and the second strike then benefits from
   the Stunned condition or the Advantage.
 - **Uncanny Metabolism** (level 2, `combat-start` with `entry_id`

@@ -50,8 +50,8 @@ var actorCommands = map[string]bool{
 	"/mounts": false, "/load": false, "/hitch": false, "/repair": false,
 	"/craft": false, "/make": false, "/workday": false,
 	"/choices": true, "/choose": false,
-	"/feature": false,
-	"/fight":   false, "/champion-initiative": true, "/unarmed": false, "/champion-unarmed": false, "/champion-end-turn": true, "/heroic-warrior": true, "/action-surge": true, "/easy-athletics": true, "/tactical-mind": true, "/decline-tactical-mind": true,
+	"/feature": false, "/answer": false,
+	"/fight": false, "/champion-initiative": true, "/unarmed": false, "/champion-unarmed": false, "/champion-end-turn": true, "/heroic-warrior": true, "/action-surge": true, "/easy-athletics": true, "/tactical-mind": true, "/decline-tactical-mind": true,
 }
 
 // parseActorCommand splits "/as <name> <command>". The name runs to the first

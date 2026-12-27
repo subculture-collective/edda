@@ -506,11 +506,7 @@ type championUnarmedMock struct {
 	target uuid.UUID
 }
 
-func (m *championUnarmedMock) PreviewUnarmed(_ context.Context, _ uuid.UUID, knockOut bool) (*game.ActionPreview, error) {
-	entry := srd521.UnarmedDamage
-	if knockOut {
-		entry += "+" + srd521.KnockOutOption
-	}
+func (m *championUnarmedMock) PreviewUnarmed(_ context.Context, _ uuid.UUID, entry string) (*game.ActionPreview, error) {
 	return &game.ActionPreview{Available: true, ExpectedRevision: "champion", Intent: game.ActionIntent{Kind: "combat-unarmed-strike", EntryID: entry}, Options: []string{"Superior Critical"}, Targets: []game.ActionTarget{{ID: m.target, Label: "Known rival"}, {ID: uuid.New(), Label: "Ineligible rival", UnavailableReason: "No line of sight"}}}, nil
 }
 func TestTUIChampionUnarmed(t *testing.T) {
@@ -545,6 +541,18 @@ func TestTUIChampionUnarmed(t *testing.T) {
 		t.Fatalf("knock-out choice lost: %+v", a.records.pack)
 	}
 	send("/cancel-unarmed")
+	// Every other option of the strike goes through as it is typed.
+	for _, entry := range []string{"martial-arts+dex+flurry+stun", "grapple+dex", "damage-reckless+brutal-forceful-blow+follow-10"} {
+		send("/unarmed " + m.target.String() + " " + entry)
+		if a.records.pack == nil || a.records.pack.Intent.EntryID != entry || a.records.pack.TargetID != m.target {
+			t.Fatalf("%s: %+v", entry, a.records.pack)
+		}
+		send("/cancel-unarmed")
+	}
+	send("/unarmed " + m.target.String() + " headbutt")
+	if a.records.pack != nil || !strings.Contains(a.narrativeView().View(), "martial-arts+dex+bonus") {
+		t.Fatal("an unknown option was previewed, or the usage is missing")
+	}
 	send("/unarmed " + m.target.String())
 	send("/confirm-unarmed")
 	m.fail = false

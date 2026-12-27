@@ -90,6 +90,32 @@ func (c UnarmedChoice) Ability() string {
 	return "strength"
 }
 
+// BrutalEffects are the Brutal Strike effects the strike chose, in order.
+func (c UnarmedChoice) BrutalEffects() []string {
+	switch {
+	case c.Brutal == "":
+		return nil
+	case c.Brutal2 != "":
+		return []string{c.Brutal, c.Brutal2}
+	}
+	return []string{c.Brutal}
+}
+
+// UnarmedEntry is the entry typed options stand for: a whole one, such as
+// "grapple" or "martial-arts+dex", or what they add to a damaging strike, such
+// as "stun". No options are the damaging strike.
+func UnarmedEntry(options string) (string, bool) {
+	if options == "" {
+		return UnarmedDamage, true
+	}
+	for _, entry := range []string{options, UnarmedDamage + "+" + options} {
+		if _, ok := ParseUnarmedEntry(entry); ok {
+			return entry, true
+		}
+	}
+	return "", false
+}
+
 // ParseUnarmedEntry reads an entry: a base choice followed by "+dex",
 // "+bonus" and "+brutal-<effect>", each at most once and in that order. A
 // Reckless Attack uses Strength, and only an attack roll is a Brutal Strike.

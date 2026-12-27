@@ -19,8 +19,9 @@ Melee weapons in the character's hands. An entry with a spell slot is listed onl
 for the levels that still have one. The list doesn't say whether an action can be
 taken now: its preview does, with the reason when it can't.
 
-Spells, weapon attacks, rests, Reactions and Pact of the Blade have controls of
-their own and are not in the list.
+The actions of the Boon of the Night Spirit and the Boon of Dimensional Travel
+are in the list too. Spells, weapon attacks, rests, Reactions and Pact of the
+Blade have controls of their own and are not.
 
 ## What a preview asks for
 
@@ -98,13 +99,39 @@ list` (or `mastery`, `fighter-mastery`, `paladin-mastery`, `rogue-mastery`) show
 the weapons. A Barbarian's masteries are kept in
 `features.barbarian_choices.masteries`, where level 4 and level 10 add one.
 
-## Not covered
+## Attack options
 
-`/unarmed` in the terminal is the damaging strike only; Grapple, Shove, Martial
-Arts, Flurry of Blows, Stunning Strike and Reckless Attack are in the web app's
-Unarmed Strikes. The terminal can't answer the [failed roll](failed-roll-window.md), [Savage
-Attacker](savage-attacker.md) or Alert windows, or use the Epic Boons' own
-actions; the web can.
+Class features that change one attack are options of that attack, not class
+actions. A weapon attack takes `+reckless`, `+brutal-EFFECT` (two from level 17),
+`+follow-FEET` and `+stun`; the web lists them under "Class feature on this
+attack". In the terminal, `/weapon-attack ITEM-ID TARGET-ID reckless+brutal-forceful-blow`
+and `/unarmed TARGET-ID martial-arts+dex+bonus` take them as typed: `/unarmed`
+accepts every entry of the web app's Unarmed Strikes, Grapple and Shove included.
+See the [Barbarian](barbarian-rage-and-rest.md) and [Monk](monk-and-unarmed-strike.md)
+pages.
+
+## Choices that wait, in the terminal
+
+Some rolls stop until the player chooses. `game.ReadWaitingChoice` reads the one
+that waits, with its answers; each answer is the kind and entry of an action to
+preview, like the entries of `class_actions`.
+
+| What waits | Page |
+|---|---|
+| Alert's Initiative Swap | [Feats](feat-selection.md#alerts-initiative-swap-385) |
+| A missed attack or a failed Hide or escape check that a feature can still change | [Failed roll window](failed-roll-window.md) |
+| Damage dice that Empowered Spell can reroll, or a missed spell attack that Seeking Spell can | [Empowered Spell](empowered-spell.md), [Seeking Spell](seeking-spell.md) |
+| Savage Attacker's two damage rolls | [Savage Attacker](savage-attacker.md) |
+| Heroic Inspiration on the d20 just rolled | [Heroic Inspiration](heroic-inspiration.md) |
+| New Temporary Hit Points while the character still has some | [Temporary Hit Points](spell-cohort.md#temporary-hit-points) |
+
+- The terminal tells the player as soon as one appears, also after a restart.
+- `/answer` lists it again. `/answer NUMBER` previews an answer; several numbers
+  reroll several damage dice, such as `/answer 1 3`. `/confirm-answer` or
+  `/cancel-answer` ends it.
+- A creature's attack or spell that waits for a Reaction is answered with
+  `/fight`, Improve Fate with `/fight improve-fate`. A failed declared save is
+  answered with `/saving-throw`.
 
 ## Verification
 
@@ -116,5 +143,9 @@ actions; the web can.
   terminal gets the same list.
 - `internal/handlers/mastery_swap_integration_test.go` (PostgreSQL): a Barbarian
   and a Rogue replace a mastered weapon.
-- `tui/features_test.go`, `tui/exploration_test.go`: the commands.
+- `internal/game/waiting_choice_test.go` and
+  `internal/handlers/waiting_choice_integration_test.go` (PostgreSQL): what waits
+  after each kind of roll, and that every listed answer can be given.
+- `tui/features_test.go`, `tui/answer_test.go`, `tui/exploration_test.go`: the
+  commands.
 - `frontend/tests/browser/class-actions.spec.ts` and `mastery-swap.spec.ts`.
