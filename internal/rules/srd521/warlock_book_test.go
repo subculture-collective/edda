@@ -260,10 +260,17 @@ func TestBookPage(t *testing.T) {
 	if err != nil || r.Action != BookWrite || !slices.Equal(r.Names, []string{firstBit}) || r.Capacity != 2 {
 		t.Fatalf("write: %+v %v", r, err)
 	}
+	// A plain "write" asks who does it, and takes no line of its own.
+	if reason := BookPageReason(&b, sheet, "write"); reason != "" {
+		t.Fatalf("an open page: %s", reason)
+	}
+	if _, err := ApplyBookPage(&b, sheet, "write"); err == nil || !strings.Contains(err.Error(), "nobody writes") {
+		t.Fatalf("a page nobody writes on: %v", err)
+	}
 	if _, err := ApplyBookPage(&b, sheet, "write/"+nextBit); err != nil {
 		t.Fatal(err)
 	}
-	for entry, want := range map[string]string{"write/" + thirdBit: "full", "write/" + firstBit: "already", "erase/" + thirdBit: "not on the page", "write": "Choose", "wipe/" + firstBit: "Choose", "write/": "Choose"} {
+	for entry, want := range map[string]string{"write/" + thirdBit: "full", "write/" + firstBit: "already", "erase/" + thirdBit: "not on the page", "write": "full", "wipe/" + firstBit: "Choose", "write/": "Choose"} {
 		if _, err := ApplyBookPage(&b, sheet, entry); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: %v", entry, err)
 		}

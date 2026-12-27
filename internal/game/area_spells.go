@@ -1,6 +1,7 @@
 package game
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -642,7 +643,7 @@ func ScenePose(location *uuid.UUID, enc *combat.Encounter) string {
 				continue
 			}
 			pose = append(pose, a.ID)
-			if s := enc.SpaceOf(a.ID); s != nil {
+			if s := enc.HomeSpace(a.ID); s != nil {
 				pose = append(pose, s.DistanceFeet, s.LineOfSight, s.Cover)
 			}
 		}
@@ -651,7 +652,9 @@ func ScenePose(location *uuid.UUID, enc *combat.Encounter) string {
 	if err != nil {
 		return ""
 	}
-	return fmt.Sprintf("scene-pose-v1:%x", sha256.Sum256(raw))
+	// What was ruled for a spell cast from another space says nothing about one cast
+	// from here.
+	return fmt.Sprintf("scene-pose-v1:%x", sha256.Sum256(raw)) + castFromMark(enc.CastsFrom())
 }
 
 // Stands reports a ruling whose creatures are still where they stood when it
@@ -696,7 +699,7 @@ func readCohortArea(ctx context.Context, database statedb.DBTX, campaign domain.
 		}
 		ruling = derived
 	}
-	if area.FromCaster && slices.Contains(ruling.Creatures, pc.ID) {
+	if start := cmp.Or(enc.CastsFrom(), pc.ID); area.FromCaster && slices.Contains(ruling.Creatures, start) {
 		return nil, unresolvedArea, nil
 	}
 	if spell.ID == srd521.WallOfFireSpell && ruling.Near == nil {

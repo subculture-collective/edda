@@ -191,7 +191,7 @@ func prepareGaze(ctx context.Context, db statedb.DBTX, campaign domain.Campaign,
 	p.ExpectedRevision = fmt.Sprintf("gaze-v1:%x", sha256.Sum256(payload))
 	p.Available = true
 	p.Reason = ""
-	p.Options = []string{"Perceive through the authorized creature until the end of your next turn. Borrowed casting origin is unavailable."}
+	p.Options = []string{"Perceive through the authorized creature until the end of your next turn."}
 	p.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}
 	p.SourceIDs = []string{srd521.GazeTwoMindsSource}
 	return res, nil

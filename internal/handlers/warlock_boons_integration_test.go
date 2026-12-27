@@ -125,7 +125,7 @@ func TestIntegrationBookOfShadowsIsConjuredAsARestFinishes(t *testing.T) {
 	for _, entry := range []string{"+book=mending,minor-illusion:identify,alarm", "+book=mending,minor-illusion,message:identify", "+book=mending,mending,message:identify,alarm", "+book=eldritch-blast,minor-illusion,message:identify,alarm", "+book=mending,minor-illusion,message:identify,magic-missile", "+book=mending", "+book="} {
 		f.refused(short(entry), "")
 	}
-	f.refused(game.ActionIntent{Kind: srd521.WarlockBookAction, EntryID: "conjure/mending"}, "Choose a character")
+	f.refused(game.ActionIntent{Kind: srd521.WarlockBookAction, EntryID: "conjure/mending"}, "Choose who writes")
 	f.refused(game.ActionIntent{Kind: srd521.WarlockBookAction, EntryID: "write/" + f.actor.String() + "+book=" + newBook}, "")
 	if f.savedNames() == nil || f.ledger().Invocations[0] != boonTome {
 		t.Fatal("a refused rest changed the book")

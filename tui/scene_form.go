@@ -16,7 +16,7 @@ import (
 	"github.com/google/uuid"
 )
 
-const sceneFormHelp = "/gm scene [SPELL[:OPTION]|teleport-space|natures-sanctuary|wild-shape-wear:FORM|sleight-of-hand:TASK|divine-sense|company|bodies] [slot=LEVEL] [item=ITEM-ID] (what a spell asks about the scene, such as who stands in its area; wild-shape-wear is what a Beast form can wear, divine-sense is what a Paladin's Divine Sense finds, company is who spells and class features can reach outside a fight, and bodies whose remains; without a name, the spell you previewed last), then /gm answer NUMBER=ANSWER; NUMBER=ANSWER, or /gm ask [YOUR AIM] to have the storyteller answer"
+const sceneFormHelp = "/gm scene [SPELL[:OPTION]|teleport-space|natures-sanctuary|wild-shape-wear:FORM|sleight-of-hand:TASK|divine-sense|company|bodies] [slot=LEVEL] [item=ITEM-ID] [from=CREATURE-ID] (what a spell asks about the scene, such as who stands in its area; wild-shape-wear is what a Beast form can wear, divine-sense is what a Paladin's Divine Sense finds, company is who spells and class features can reach outside a fight, and bodies whose remains; without a name, the spell you previewed last), then /gm answer NUMBER=ANSWER; NUMBER=ANSWER, or /gm ask [YOUR AIM] to have the storyteller answer"
 
 const sceneAnswerHelp = "Answer with /gm answer NUMBER=ANSWER; NUMBER=ANSWER, such as /gm answer 1=1,2; 2=15. Several choices take commas, and none chooses nobody or leaves a question blank. A question you leave out keeps its present answer."
 
@@ -45,6 +45,9 @@ func sceneCommand(s game.SceneSubject) string {
 	}
 	if s.Item != uuid.Nil {
 		command += " item=" + s.Item.String()
+	}
+	if s.From != uuid.Nil {
+		command += " from=" + s.From.String()
 	}
 	return command
 }
@@ -132,10 +135,16 @@ func (a *App) gmSceneForm(ctx context.Context, campaign, owner uuid.UUID, args [
 		subject = game.SceneSubject{}
 		subject.Spell, subject.Choice, _ = strings.Cut(strings.ToLower(args[0]), ":")
 	}
-	if len(args) > 1 {
-		var err error
-		if id, isItem := strings.CutPrefix(args[len(args)-1], "item="); isItem {
-			subject.Item, err = uuid.Parse(id)
+	for _, last := range []struct {
+		prefix string
+		id     *uuid.UUID
+	}{{"from=", &subject.From}, {"item=", &subject.Item}} {
+		if len(args) < 2 {
+			break
+		}
+		if raw, named := strings.CutPrefix(args[len(args)-1], last.prefix); named {
+			var err error
+			*last.id, err = uuid.Parse(raw)
 			ok = ok && err == nil
 			args = args[:len(args)-1]
 		}

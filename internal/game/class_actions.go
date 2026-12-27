@@ -53,7 +53,9 @@ func ApplyClassActions(ctx context.Context, database statedb.DBTX, campaign uuid
 		sheet.ClassActions = append(sheet.ClassActions, srd521.ClassAction{Kind: combat.EncounterChannelDivinity, EntryID: srd521.SacredWeaponEnd,
 			Label: "End the Sacred Weapon on your " + imbued.Name + ", " + srd521.TimeLeft(imbued.Effect.ExpiresAt-now) + " left (no action)"})
 	}
-	return nil
+	book, err := bookActions(ctx, database, campaign, pc.Stats, sheet)
+	sheet.ClassActions = append(sheet.ClassActions, book...)
+	return err
 }
 
 // Whether a confirmation names one of a preview's targets.
@@ -80,8 +82,12 @@ func targetChoice(prepared *StoredAction) string {
 	case srd521.FirstAid, srd521.ConsumableUse, srd521.MartialAttack, srd521.TravelHour, srd521.AllyAid, srd521.TradeSell,
 		srd521.BardicInspirationGive, DismissJump, srd521.OilDouse,
 		combat.EncounterStart, combat.EncounterLayOnHands, combat.EncounterUnarmed, combat.EncounterFamiliarAttack, combat.EncounterGiantBoon,
-		combat.EncounterPresence, combat.EncounterEndPalm, combat.EncounterHelp:
+		combat.EncounterPresence, combat.EncounterEndPalm, combat.EncounterHelp, combat.EncounterGaze:
 		return TargetRequired
+	case srd521.WarlockBookAction:
+		if p.Intent.EntryID == srd521.BookWrite {
+			return TargetRequired
+		}
 	case srd521.ItemUse:
 		if p.MaxTargets > 0 || prepared.Item.NamesTarget() {
 			return TargetRequired
@@ -365,6 +371,11 @@ func ClassActions(sheet *srd521.CharacterSheet, held []HeldWeapon, wears bool) [
 			slots = "all your expended"
 		}
 		add(srd521.FeatureMagicalCunning, "", "Magical Cunning: a 1-minute rite regains "+slots+" Pact Magic slots (once per Long Rest)")
+	}
+
+	if has(srd521.FeatureGazeTwoMinds) {
+		add(combat.EncounterGaze, combat.GazeLink, "Gaze of Two Minds: touch a companion and perceive through its senses until the end of your next turn (Bonus Action)")
+		add(combat.EncounterGaze, combat.GazeKeep, "Gaze of Two Minds: keep your link until the end of your next turn (Bonus Action)")
 	}
 
 	// Epic Boons.

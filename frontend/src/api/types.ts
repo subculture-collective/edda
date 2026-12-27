@@ -1005,6 +1005,8 @@ export interface ActionIntent {
   entry_id?: string;
   /** The owned item a spell is cast from. */
   item_id?: string;
+  /** The linked companion whose space a spell is cast from; the caster's own when absent. */
+  cast_from?: string;
   slot_level?: number;
   quantity?: number;
   coins?: CoinTender;
@@ -1022,6 +1024,8 @@ export interface SceneForm {
   slot_level?: number;
   // The item the spell is cast from, when it changes the size of the area.
   item_id?: string;
+  // The linked companion whose space the spell is cast from.
+  cast_from?: string;
   title: string;
   help: string;
   revision: string;
@@ -1061,6 +1065,8 @@ export interface ActionPreview {
   targets: { id: string; label: string; distance_feet?: number; reach_feet?: number; unavailable_reason?: string; prayer_hit_dice?: number }[];
   // Set when the action takes several of the offered targets.
   max_targets?: number;
+  /** The spaces this spell can be cast from, when there is more than the caster's own. */
+  origins?: { id: string; label: string; unavailable_reason?: string }[];
   // Whether the confirmation names one of the targets; absent on an action without one.
   target_choice?: 'required' | 'optional';
   // Hit Points the entry divides among the offered targets: Preserve Life.

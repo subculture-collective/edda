@@ -585,8 +585,8 @@ its observer were Blinded when trying to see it:
 - a creature inside still sees out of the zone.
 
 A Lightly Obscured zone changes no attack roll, and its Disadvantage on
-sight-based Perception checks is not read in encounters. Blindsight that
-sees through an area is not read yet; Truesight sees in Darkness, not through fog. Membership is the ruling,
+sight-based Perception checks is not read in encounters. Blindsight sees through
+an area within its range; Truesight sees in Darkness, not through fog. Membership is the ruling,
 as for every zone.
 
 **Not modelled.** A ranged spell attack outside an
@@ -624,7 +624,7 @@ before. Between two NPCs Edda keeps no sight ruling, so light doesn't change
 their attacks. [Dancing Lights and Mage Hand](wizard-cantrips.md) use
 explicit scene positions, for any class that has the cantrip.
 Sunburst ends a Darkness that lies within its area (#1413).
-**Not played:** Blindsight in the dark. Truesight (True Seeing, or a stat block's) sees in Darkness and magical
+Blindsight sees within its range whatever the light, for every creature whose stat block has it. Truesight (True Seeing, or a stat block's) sees in Darkness and magical
 Darkness within its range, and See Invisibility and Truesight see Invisible
 creatures: see the [second wave](#second-spell-coverage-wave).
 

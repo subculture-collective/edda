@@ -44,12 +44,25 @@ func (e *Encounter) seesInvisible(a, other uuid.UUID) bool {
 	if e.Light == nil {
 		return false
 	}
-	if p := e.player(); slices.Contains(e.Light.SeesInvisible, a) || e.Light.Spiked != uuid.Nil && e.Light.Spiked == other && p != nil && a == p.ID {
+	if p := e.player(); e.Light.Spiked != uuid.Nil && e.Light.Spiked == other && p != nil && a == p.ID {
 		return true
 	}
-	feet := e.Light.Truesight[a]
-	d := e.distanceBetween(a, other)
-	return feet > 0 && d >= 0 && d <= feet
+	sees := func(a uuid.UUID, d int) bool {
+		feet := e.Light.Truesight[a]
+		return slices.Contains(e.Light.SeesInvisible, a) || feet > 0 && d >= 0 && d <= feet
+	}
+	linked, d := e.alsoSenses(a, other)
+	return sees(a, e.distanceBetween(a, other)) || linked != uuid.Nil && sees(linked, d)
+}
+
+// alsoSenses is the companion whose senses a shares through Gaze of Two Minds, and how
+// far the other creature is from it. It is uuid.Nil for everyone but the player.
+func (e *Encounter) alsoSenses(a, other uuid.UUID) (uuid.UUID, int) {
+	p, linked := e.player(), e.secondSight()
+	if linked == uuid.Nil || p == nil || a != p.ID || other == a || other == linked {
+		return uuid.Nil, -1
+	}
+	return linked, e.apart(linked, other)
 }
 
 // blindsees reports whether a perceives the other creature with Blindsight: it
@@ -58,9 +71,12 @@ func (e *Encounter) blindsees(a, other uuid.UUID) bool {
 	if e.Light == nil {
 		return false
 	}
-	feet := e.Light.Blindsight[a]
-	d := e.distanceBetween(a, other)
-	return feet > 0 && d >= 0 && d <= feet
+	senses := func(a uuid.UUID, d int) bool {
+		feet := e.Light.Blindsight[a]
+		return feet > 0 && d >= 0 && d <= feet
+	}
+	linked, d := e.alsoSenses(a, other)
+	return senses(a, e.distanceBetween(a, other)) || linked != uuid.Nil && senses(linked, d)
 }
 
 // distanceBetween is the declared distance between two creatures, one of them
@@ -87,11 +103,21 @@ func (e *Encounter) distanceBetween(a, b uuid.UUID) int {
 // normally in both, magical Darkness included. Between two NPCs Edda keeps no
 // sight ruling, so only the zone counts.
 func (e *Encounter) obscurementSeenBy(target, observer uuid.UUID) string {
+	own := e.obscuredFrom(target, observer, e.distanceBetween(target, observer))
+	if linked, d := e.alsoSenses(observer, target); linked != uuid.Nil {
+		if theirs := e.obscuredFrom(target, linked, d); obscurementLevel[theirs] < obscurementLevel[own] {
+			return theirs
+		}
+	}
+	return own
+}
+
+// obscuredFrom is how obscured a creature is for an observer this far from it.
+func (e *Encounter) obscuredFrom(target, observer uuid.UUID, distance int) string {
 	if e.inkHides(target, observer) {
 		return srd521.ObscurementHeavy
 	}
 	zone := e.Obscurement(target)
-	distance := e.distanceBetween(target, observer)
 	if distance < 0 {
 		return zone
 	}

@@ -31,6 +31,8 @@ type SceneSubject struct {
 	// Item is the item the spell is cast from, when that changes the size of the
 	// spell's area, or the sapphire that Instant Summons crushes.
 	Item uuid.UUID `json:"item_id,omitzero"`
+	// From is the linked companion whose space the spell is cast from.
+	From uuid.UUID `json:"cast_from,omitzero"`
 }
 
 // SceneForm is what the campaign owner answers about the scene so that a spell
@@ -369,8 +371,11 @@ func SceneFormFor(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	if !sceneFormsOpen(campaign, pc) {
 		return nil, nil
 	}
+	if subject.From != uuid.Nil {
+		ctx = CastingFrom(ctx, subject.From)
+	}
 	b, err := newSceneBuilder(ctx, database, campaign, pc, lock)
-	if err != nil || b == nil {
+	if err != nil || b == nil || b.enc.CastsFrom() != subject.From {
 		return nil, err
 	}
 	return b.finished(subject)
@@ -489,6 +494,7 @@ func (b *sceneBuilder) finished(s SceneSubject) (*SceneForm, error) {
 	if err != nil || form == nil {
 		return nil, err
 	}
+	b.fromElsewhere(form)
 	form.SceneSubject, form.Actor, form.Location = s, b.pc.ID, *b.pc.CurrentLocationID
 	encoded, err := json.Marshal([]any{form, ScenePose(b.pc.CurrentLocationID, b.enc)})
 	if err != nil {
@@ -692,6 +698,10 @@ func SceneFormSubject(intent ActionIntent) SceneSubject {
 		}
 	case srd521.BardicInspirationGive, combat.EncounterLayOnHands, combat.EncounterLandsAid:
 		return SceneSubject{Spell: SceneCompany}
+	case srd521.WarlockBookAction:
+		if intent.EntryID == srd521.BookWrite {
+			return SceneSubject{Spell: SceneCompany}
+		}
 	case combat.EncounterChannelDivinity:
 		if srd521.ChannelEntryBase(intent.EntryID) == srd521.ChannelDivineSense {
 			return SceneSubject{Spell: SceneDivineSense}
@@ -705,7 +715,7 @@ func SceneFormSubject(intent ActionIntent) SceneSubject {
 			if srd521.FreeCast(choice) && choice != srd521.ContactPatronChoice {
 				choice = ""
 			}
-			return SceneSubject{Spell: spell.ID, Choice: choice, SlotLevel: intent.SlotLevel, Item: intent.ItemID}
+			return SceneSubject{Spell: spell.ID, Choice: choice, SlotLevel: intent.SlotLevel, Item: intent.ItemID, From: intent.CastFrom}
 		}
 	}
 	return SceneSubject{}

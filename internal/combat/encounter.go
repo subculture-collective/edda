@@ -714,6 +714,10 @@ type Encounter struct {
 	Water string `json:"water,omitempty"`
 	// Ink is the ink that creatures released in this fight (ink.go).
 	Ink []Ink `json:"ink,omitempty"`
+	// Gaze is the player's link to a companion's senses, and from the place a spell is
+	// cast from while it is not the player's own (gaze.go).
+	Gaze *Gaze `json:"gaze,omitempty"`
+	from *lookout
 	// AlertSwap is Alert's Initiative Swap window, open between rolling
 	// Initiative and the first turn (alert.go).
 	AlertSwap bool `json:"alert_swap,omitempty"`
@@ -747,6 +751,9 @@ type Encounter struct {
 	foeSpells []*srd521.FoeSpellReceipt
 	// foeFortitude are the Undead Fortitude saves this confirmation rolled.
 	foeFortitude []*srd521.UndeadFortitudeReceipt
+	// protected are the creatures that Gift of the Protectors kept at 1 Hit Point in
+	// this confirmation.
+	protected []uuid.UUID
 }
 
 // NewEncounter rolls the ordinary fixture's initiative without model input.
@@ -1003,7 +1010,7 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 		if kind == EncounterDisengage {
 			e.Budget.Disengaged = true
 		}
-	case srd521.ConsumableUse, srd521.ItemUseBonus, srd521.EndGaseousFormBonus, srd521.EndAnimalShape, srd521.BardicInspirationGive, srd521.SpeciesAction, srd521.FlexibleToSlot, srd521.FeaturePactOfTheBlade, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterSpeedAttack, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterNaturesVeil, EncounterDragonWings, EncounterDraconicFlight, EncounterWildShape, EncounterCommandUndead, EncounterCommandFamiliar, EncounterChannelBonus, EncounterHolyNimbus, EncounterNightSpirit, EncounterPresence, EncounterSanctuaryMove, EncounterCloudsJaunt, EncounterLargeForm, srd521.FeatureGazeTwoMinds:
+	case srd521.ConsumableUse, srd521.ItemUseBonus, srd521.EndGaseousFormBonus, srd521.EndAnimalShape, srd521.BardicInspirationGive, srd521.SpeciesAction, srd521.FlexibleToSlot, srd521.FeaturePactOfTheBlade, EncounterRage, EncounterSecondWind, EncounterBonusUnarmed, EncounterSpeedAttack, EncounterWholeness, EncounterLayOnHands, EncounterInnateSorcery, EncounterNaturesVeil, EncounterDragonWings, EncounterDraconicFlight, EncounterWildShape, EncounterCommandUndead, EncounterCommandFamiliar, EncounterChannelBonus, EncounterHolyNimbus, EncounterNightSpirit, EncounterPresence, EncounterSanctuaryMove, EncounterCloudsJaunt, EncounterLargeForm, srd521.FeatureGazeTwoMinds, EncounterGaze:
 		if !e.Budget.BonusAction {
 			return fmt.Errorf("bonus action already spent")
 		}
@@ -1376,6 +1383,7 @@ func (e *Encounter) Advance() {
 	if e.Status != "active" {
 		return
 	}
+	e.fadeGaze()
 	e.markDue()
 	e.settleStealthAttack()
 	e.expireStudied()

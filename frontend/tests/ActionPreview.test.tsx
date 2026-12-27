@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
@@ -645,21 +645,26 @@ it('sends a Warlock choice whole and offers Pact of the Blade only with the invo
   render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="pact" actorId="hero" sheet={{ ...warlock, capabilities: [], creation_choices: [] }} /></QueryClientProvider>);
   expect(Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options, option => option.value).some(value => value.startsWith('pact-of-the-blade'))).toBe(false);
 });
-it('offers the page of the Book of Shadows only with Gift of the Protectors', async () => {
+it('lets a companion write its name in the Book of Shadows', async () => {
   const warlock = {
     ...sheet, scope: 'warlock-9-features-isolated-fixture',
-    capabilities: [{ id: 'gift-of-the-protectors', label: 'Gift of the Protectors', source_id: 's', playable: true }],
+    class_actions: [
+      { kind: 'warlock-book', entry_id: 'write', label: 'Gift of the Protectors: let someone write its name' },
+      { kind: 'warlock-book', entry_id: 'erase/hero', label: "Gift of the Protectors: erase Mira's name from the page" },
+    ],
   } as unknown as CharacterSheetProjection;
-  vi.mocked(previewCharacterAction).mockResolvedValue({ ...ready, intent: { actor_id: 'hero', kind: 'warlock-book', entry_id: 'write/hero' } });
-  const { unmount } = render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="pact" actorId="hero" sheet={warlock} /></QueryClientProvider>);
+  vi.mocked(previewCharacterAction).mockResolvedValue({
+    ...ready, intent: { actor_id: 'hero', kind: 'warlock-book', entry_id: 'write' }, target_choice: 'required',
+    targets: [{ id: 'mara', label: 'Mara' }, { id: 'hound', label: 'Hound', unavailable_reason: 'It has no language to write its name in.' }],
+  });
+  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="pact" actorId="hero" sheet={warlock} /></QueryClientProvider>);
   const menu = screen.getByLabelText('Character action');
-  await userEvent.selectOptions(menu, 'warlock-book:write/hero');
-  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
-  expect(previewCharacterAction).toHaveBeenLastCalledWith('pact', { actor_id: 'hero', kind: 'warlock-book', entry_id: 'write/hero' });
   expect(Array.from((menu as HTMLSelectElement).options, option => option.value)).toContain('warlock-book:erase/hero');
-  unmount();
-  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="pact" actorId="hero" sheet={{ ...warlock, capabilities: [] }} /></QueryClientProvider>);
-  expect(Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options, option => option.value).some(value => value.startsWith('warlock-book'))).toBe(false);
+  await userEvent.selectOptions(menu, 'warlock-book:write');
+  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('pact', { actor_id: 'hero', kind: 'warlock-book', entry_id: 'write' });
+  await userEvent.selectOptions(await screen.findByLabelText('Who writes its name'), 'mara');
+  expect(screen.getByRole('option', { name: /Hound/ })).toBeDisabled();
 });
 it('lets a Circle of the Land Druid replace a known form and choose a land as a Long Rest finishes', async () => {
   const druid = {
@@ -1026,6 +1031,29 @@ it('offers Draconic Spirit orders only with Summon Dragon and sends no target', 
   unmount();
   render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="plain" actorId="hero" sheet={sheet} /></QueryClientProvider>);
   expect(Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options).map(option => option.value)).not.toContain('combat-command-undead:summon-dragon:attack');
+});
+
+it('casts a spell from the space of a linked companion, and from its own again', async () => {
+  const own = '00000000-0000-0000-0000-000000000000';
+  const intent = { actor_id: 'hero', kind: 'spell-cast', entry_id: 'cure-wounds', slot_level: 1 };
+  const origins = [{ id: own, label: 'Your own space' }, { id: 'mara', label: "Mara's space" }];
+  const { expected_revision: here } = ready;
+  mount('gaze', 'hero', { ...ready, intent, target_choice: 'required', targets: [{ id: 'hero', label: 'You' }], origins });
+  await userEvent.selectOptions(screen.getByLabelText('Spell target'), 'hero');
+  expect(screen.getByLabelText('Cast from')).toHaveValue(own);
+
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, expected_revision: 'cast-from-v1:mara', intent: { ...intent, cast_from: 'mara' }, target_choice: 'required', targets: [{ id: 'foe', label: 'Bram' }], origins });
+  await userEvent.selectOptions(screen.getByLabelText('Cast from'), 'mara');
+  expect(previewCharacterAction).toHaveBeenLastCalledWith('gaze', { ...intent, cast_from: 'mara' });
+  expect(await screen.findByRole('option', { name: 'Bram' })).toBeInTheDocument();
+  expect(screen.getByLabelText('Cast from')).toHaveValue('mara');
+  expect(screen.getByLabelText('Spell target')).toHaveValue('');
+
+  // A link that ended says so, and the caster can go back to its own space.
+  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, expected_revision: here, intent, target_choice: 'required', targets: [{ id: 'hero', label: 'You' }] });
+  await userEvent.selectOptions(screen.getByLabelText('Cast from'), own);
+  expect(vi.mocked(previewCharacterAction).mock.lastCall?.[1].cast_from).toBeUndefined();
+  await waitFor(() => { expect(screen.queryByLabelText('Cast from')).not.toBeInTheDocument(); });
 });
 
 it('helps an ally against a foe and names the foe that the familiar goes to', async () => {

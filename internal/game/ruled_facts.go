@@ -226,7 +226,14 @@ func ruledFightArea(ctx context.Context, database statedb.DBTX, campaignID uuid.
 		reach += spell.RangeFeet
 	}
 	var near []uuid.UUID
+	from := enc.CastsFrom()
 	for _, a := range enc.Actors {
+		if a.Player && from != uuid.Nil && enc.HomeDistance(from) <= reach {
+			near = append(near, a.ID)
+		}
+		if a.ID == from && area.FromCaster {
+			continue
+		}
 		if space := enc.SpaceOf(a.ID); !a.Player && a.HP > 0 && !enc.Away(a.ID) && (space == nil || space.DistanceFeet == nil || *space.DistanceFeet <= reach) {
 			near = append(near, a.ID)
 		}
@@ -269,6 +276,10 @@ func EmanationArea(location *uuid.UUID, enc *combat.Encounter, spell srd521.Coho
 	if enc != nil && enc.Status == "active" {
 		for _, a := range enc.Actors {
 			if d := enc.DistanceTo(a.ID); enc.Living(a.ID) && d >= 0 && d <= size {
+				r.Creatures = append(r.Creatures, a.ID)
+			}
+			// Cast from a companion's space, it can hold the caster itself.
+			if from := enc.CastsFrom(); a.Player && from != uuid.Nil && enc.HomeDistance(from) <= size {
 				r.Creatures = append(r.Creatures, a.ID)
 			}
 		}

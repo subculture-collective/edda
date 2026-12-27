@@ -95,13 +95,8 @@ func (r *emanationRun) sceneLight(ctx context.Context, encounter *combat.Encount
 		}
 		var monster srd521.Monster
 		if facts, ok := encounter.FactsOf(a.ID); ok && a.HP > 0 && a.Ally && facts.Summon != nil {
-			own, err := facts.Summon.Record()
-			if err == nil {
+			if own, err := facts.Summon.Record(); err == nil {
 				monster = own
-			}
-			sees := facts.Summon.ChainForm && facts.Summon.Controls(caster.ID.String(), now) || facts.Summon.Draconic()
-			if feet := own.Senses.Special["blindsight"]; err == nil && sees && feet > 0 {
-				light.Blindsight[a.ID] = feet
 			}
 		}
 		bandit, beast := encounter.FoeProfile(a.ID)
@@ -113,10 +108,8 @@ func (r *emanationRun) sceneLight(ctx context.Context, encounter *combat.Encount
 		case encounter.RosterOf(a.ID) != nil:
 			monster, _ = encounter.RosterOf(a.ID).Record()
 		}
-		if roster := encounter.RosterOf(a.ID); roster != nil && (roster.Slug == srd521.FoeVenomousSnake || roster.Body() != nil) {
-			if feet := monster.Senses.Special["blindsight"]; feet > 0 && a.HP > 0 {
-				light.Blindsight[a.ID] = feet
-			}
+		if feet := monster.Senses.Special["blindsight"]; feet > 0 && a.HP > 0 {
+			light.Blindsight[a.ID] = feet
 		}
 		if feet := monster.Senses.Special["darkvision"]; feet > 0 {
 			light.Darkvision[a.ID] = feet

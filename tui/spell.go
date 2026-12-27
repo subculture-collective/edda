@@ -42,7 +42,10 @@ type spellConfirmedMsg struct {
 	err    error
 }
 
-const spellUsage = "Use /spell <spell>[:<option>] [slot=<level>] to list targets, then add their numbers. A scroll is /spell scroll:<item ID>[:<option>], with no slot, and a charged wand /spell item:<item ID>:<spell>[:<option>] [slot=<level>]. A Wish duplicates a spell with /spell wish:<spell>[:<option>], from its scroll with /spell scroll:<item ID>:<spell>[:<option>], or from a ring with /spell item:<item ID>:<spell>[:<option>]. Careful Spell: append +careful-spell and use protect=1,2 to choose listed recipients. With active Sorcery Incarnate, append +careful-spell+heightened-spell to burning-hands and add heighten=N. Prefix one option with free- to request Arcane Apotheosis on your own turn. Heightened Hold: append +heightened-spell and use heighten=1. An Evoker may add sculpt=1,2 to protect listed creatures, and overchannel; then /confirm-spell or /cancel-spell."
+// fromCompanion casts from the space of the companion that the Warlock is linked to.
+const fromCompanion = "from=companion"
+
+const spellUsage = "Use /spell <spell>[:<option>] [slot=<level>] to list targets, then add their numbers. Linked to a companion with Gaze of Two Minds, add from=companion to cast from its space. A scroll is /spell scroll:<item ID>[:<option>], with no slot, and a charged wand /spell item:<item ID>:<spell>[:<option>] [slot=<level>]. A Wish duplicates a spell with /spell wish:<spell>[:<option>], from its scroll with /spell scroll:<item ID>:<spell>[:<option>], or from a ring with /spell item:<item ID>:<spell>[:<option>]. Careful Spell: append +careful-spell and use protect=1,2 to choose listed recipients. With active Sorcery Incarnate, append +careful-spell+heightened-spell to burning-hands and add heighten=N. Prefix one option with free- to request Arcane Apotheosis on your own turn. Heightened Hold: append +heightened-spell and use heighten=1. An Evoker may add sculpt=1,2 to protect listed creatures, and overchannel; then /confirm-spell or /cancel-spell."
 
 // updateSpell handles the spell cohort commands and their results. It reports
 // whether the message belonged to them.
@@ -161,8 +164,12 @@ func (a *App) submitSpell(fields []string) tea.Cmd {
 	pair := strings.HasSuffix(bareOptions, "+careful-spell+heightened-spell")
 	heightened := 0
 	var sculpt []int
-	overchannel := false
+	overchannel, borrowed := false, false
 	for _, arg := range args[1:] {
+		if arg == fromCompanion && !borrowed {
+			borrowed = true
+			continue
+		}
 		if arg == srd521.OverchannelOption && !overchannel {
 			overchannel = true
 			continue
@@ -266,8 +273,36 @@ func (a *App) submitSpell(fields []string) tea.Cmd {
 				preview, err = se.PreviewSpellCohort(ctx, campaign, entry+"="+preview.Targets[heightened-1].ID.String(), slot)
 			}
 		}
+		if err == nil && preview != nil && borrowed {
+			preview, err = previewBorrowed(ctx, a.engine, campaign, preview)
+		}
 		return spellPreparedMsg{preview: preview, picks: picks, prayerDice: prayerDice, err: err}
 	}
+}
+
+// previewBorrowed previews the same casting from the space of the linked companion.
+func previewBorrowed(ctx context.Context, source any, campaign uuid.UUID, own *game.ActionPreview) (*game.ActionPreview, error) {
+	se, ok := source.(fightEngine)
+	i := slices.IndexFunc(own.Origins, func(o game.CastOrigin) bool { return o.ID != uuid.Nil })
+	if !ok || i < 0 {
+		return &game.ActionPreview{Intent: own.Intent, Reason: "You can't cast this from a companion's space now. /feature lists Gaze of Two Minds when you can link to one."}, nil
+	}
+	intent := own.Intent
+	intent.CastFrom = own.Origins[i].ID
+	return se.PreviewFight(ctx, campaign, intent)
+}
+
+// borrowedLine says that a spell can also be cast from a companion's space.
+func borrowedLine(preview *game.ActionPreview) []string {
+	if preview.Intent.CastFrom != uuid.Nil {
+		return nil
+	}
+	for _, o := range preview.Origins {
+		if o.ID != uuid.Nil && o.UnavailableReason == "" {
+			return []string{"Add " + fromCompanion + " to cast it from " + o.Label + "."}
+		}
+	}
+	return nil
 }
 
 // numbered reads a list of different line numbers such as "1,2".
@@ -368,7 +403,7 @@ func (a *App) spellPrepared(msg spellPreparedMsg) {
 		if srd521.EvokerEntry(preview.Intent.EntryID).Sculpting {
 			lines = append(lines, evokerLines(preview)...)
 		}
-		a.systemSay(strings.Join(lines, "\n"))
+		a.systemSay(strings.Join(append(lines, borrowedLine(preview)...), "\n"))
 		return
 	}
 	if preview.Intent.Kind == combat.EncounterRollChoice && len(preview.Targets) == 0 {
@@ -392,7 +427,7 @@ func (a *App) spellPrepared(msg spellPreparedMsg) {
 			}
 			lines = append(lines, fmt.Sprintf("%d. %s", i+1, label))
 		}
-		lines = append(lines, evokerLines(preview)...)
+		lines = append(append(lines, evokerLines(preview)...), borrowedLine(preview)...)
 		a.systemSay(strings.Join(lines, "\n") + "\nNothing spent. " + spellUsage)
 		return
 	}

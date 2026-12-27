@@ -224,7 +224,7 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if !slices.ContainsFunc(preview.Targets, func(t game.ActionTarget) bool { return t.ID == request.TargetID }) {
 			return nil, ErrActionRefresh
 		}
-	} else if request.Intent.Kind == combat.EncounterHelp {
+	} else if request.Intent.Kind == combat.EncounterHelp || request.Intent.Kind == combat.EncounterGaze && request.Intent.EntryID == combat.GazeLink {
 		if !slices.ContainsFunc(preview.Targets, func(t game.ActionTarget) bool { return t.ID == request.TargetID }) {
 			return nil, ErrActionRefresh
 		}
@@ -269,6 +269,11 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	} else if request.Intent.Kind == combat.EncounterGiantBoon {
 		// The benefit names the creature that was hit.
 		if preparedTarget(prepared, request.TargetID) == nil {
+			return nil, ErrActionRefresh
+		}
+	} else if request.Intent.Kind == srd521.WarlockBookAction && request.Intent.EntryID == srd521.BookWrite {
+		// The target writes its name.
+		if !prepared.CanWriteInBook(request.TargetID) {
 			return nil, ErrActionRefresh
 		}
 	} else if request.Intent.Kind == combat.EncounterDash && request.TargetID != uuid.Nil {
@@ -1067,6 +1072,16 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		tool, label = "srd_encounter", "Help"
 		narrative = fmt.Sprintf("Help: you distract %s. The next attack roll against it by one of your allies has Advantage, until the start of your next turn.", actorName(encounter, request.TargetID))
+	} else if request.Intent.Kind == combat.EncounterGaze {
+		if encounter == nil || encounter.Link(request.TargetID) != nil {
+			return nil, ErrActionRefresh
+		}
+		linked := encounter.LinkedTo().Name
+		tool, label = "srd_encounter", "Gaze of Two Minds"
+		narrative = fmt.Sprintf("Gaze of Two Minds: you touch %s and perceive through its senses until the end of your next turn.", linked)
+		if request.Intent.EntryID == combat.GazeKeep {
+			narrative = fmt.Sprintf("Gaze of Two Minds: you keep perceiving through %s until the end of your next turn.", linked)
+		}
 	} else if request.Intent.Kind == combat.EncounterFamiliarAttack {
 		// The attack of the Attack action was spent above.
 		attacks, told, err := familiarExchange(ctx, tx, campaignID, pc, sheet, encounter, request, dice)
@@ -1448,15 +1463,15 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label, narrative = bond, "srd_encounter", "Pact of the Blade", bond.Narrative()
 	} else if request.Intent.Kind == srd521.WarlockBookAction {
-		page, err := resolveWarlockBook(ctx, tx, campaignID, pc, request.Intent.EntryID)
+		page, err := resolveWarlockBook(ctx, tx, campaignID, pc, request.Intent.EntryID, request.TargetID)
 		if err != nil {
 			return nil, err
 		}
 		receipt, tool, label = page, "srd_encounter", "Gift of the Protectors"
 		if page.Action == srd521.BookWrite {
-			narrative = fmt.Sprintf("Gift of the Protectors: with your permission a name is written on the page of your Book of Shadows (%d of %d names).", len(page.Names), page.Capacity)
+			narrative = fmt.Sprintf("Gift of the Protectors: with your permission %s is written on the page of your Book of Shadows (%d of %d names).", page.Name, len(page.Names), page.Capacity)
 		} else {
-			narrative = fmt.Sprintf("Gift of the Protectors: as a Magic action you touch a name on the page and erase it (%d of %d names left).", len(page.Names), page.Capacity)
+			narrative = fmt.Sprintf("Gift of the Protectors: as a Magic action you touch %s on the page and erase it (%d of %d names left).", page.Name, len(page.Names), page.Capacity)
 		}
 	} else if request.Intent.Kind == srd521.FontOfInspirationUse {
 		font, err := resolveFontOfInspiration(ctx, tx, campaignID, pc, sheet, request.Intent.SlotLevel)
@@ -2117,9 +2132,17 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label, narrative = wand, "srd_missile_wand", "Wand of Magic Missiles", wand.Reason
 	} else if prepared.IsCohortCast() {
-		cast, err := confirmSpellCohort(ctx, tx, campaignID, pc, prepared, sheet, cohortTargets, encounter, request, dice)
+		cast, err := confirmSpellCohort(game.CastingFrom(ctx, request.Intent.CastFrom), tx, campaignID, pc, prepared, sheet, cohortTargets, encounter, request, dice)
 		if err != nil {
 			return nil, err
+		}
+		if err := encounter.LookBack(); err != nil {
+			return nil, err
+		}
+		if from := request.Intent.CastFrom; from != uuid.Nil {
+			if err := game.SettleCastFrom(ctx, tx, campaignID, pc.ID, from); err != nil {
+				return nil, err
+			}
 		}
 		// An answer about one casting is spent with it.
 		if key := game.SpentScene(prepared.Cohort.Spell.ID, prepared.Cohort.Choice); key != "" && !failedScroll(cast) {
@@ -3013,6 +3036,9 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			}
 		}
 		narrative += moved
+		if encounter.CastsFrom() != uuid.Nil {
+			return nil, fmt.Errorf("the fight is still measured from a linked creature's space")
+		}
 		payload["encounter"] = encounter
 		if spells := encounter.FoeSpells(); len(spells) > 0 {
 			payload["foe_spells"] = spells
@@ -3275,6 +3301,13 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 	}
 	narrative += *inspired
+	// Companions that a page of the Book of Shadows kept from dropping.
+	if saved := encounter.Protected(); len(saved) > 0 {
+		payload["protected"] = saved
+		for _, id := range saved {
+			narrative += fmt.Sprintf(" Gift of the Protectors: %s's name is on the page, so it drops to 1 Hit Point instead of 0. The page works again after its Warlock's next Long Rest.", actorName(encounter, id))
+		}
+	}
 	// An Undead Fortitude save the damage of this action called for.
 	if saves := encounter.Fortitudes(); len(saves) > 0 {
 		payload["foe_fortitude"] = saves

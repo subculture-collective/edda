@@ -93,5 +93,5 @@ func confirmGaze(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.P
 	if err = guarded(ctx, tx, "UPDATE player_characters SET stats=jsonb_set(stats,ARRAY[$3::text],$4::jsonb),updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2", pc.ID, campaign, game.GazeLinkKey, raw); err != nil {
 		return nil, err
 	}
-	return &game.GazeReceipt{Link: link, Outcome: "The authorized connection lasts through the end of your next turn. Read the recipient's current senses privately; borrowed casting origin is unavailable.", Sources: []string{srd521.GazeTwoMindsSource}}, nil
+	return &game.GazeReceipt{Link: link, Outcome: "The authorized connection lasts through the end of your next turn. Read the recipient's current senses privately.", Sources: []string{srd521.GazeTwoMindsSource}}, nil
 }

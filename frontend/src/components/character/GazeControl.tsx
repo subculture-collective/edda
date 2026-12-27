@@ -30,7 +30,7 @@ export function GazeControl({campaignId,actorId}:{campaignId:string;actorId:stri
  {open&&<>
  <details><summary>Authorize contact and current recipient senses</summary>
  <label>GM Gaze facts (JSON)<textarea className={field} value={ruling} onChange={e=>setRuling(e.target.value)} /></label>
- <p>Provide recipient_id, caster_location_id, recipient_location_id, same_plane, willing, touch, and optional view with space and visual. The latter stays private. Borrowed casting origin is unavailable.</p>
+ <p>Provide recipient_id, caster_location_id, recipient_location_id, same_plane, willing, touch, and optional view with space and visual. The latter stays private. In a fight, link to a companion with the class action instead: that needs no ruling, and you can cast from its space.</p>
  <button type="button" className={button} disabled={!ruling||record.isPending} onClick={()=>record.mutate()}>Authorize Gaze facts</button>
  {record.isSuccess&&<p role="status">Gaze facts authorized.</p>}{record.isError&&<p role="alert">Gaze authorization unavailable.</p>}
  </details>
