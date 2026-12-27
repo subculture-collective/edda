@@ -105,6 +105,9 @@ func sheetLines(c *game.CharacterRecord) []string {
 		vitals += fmt.Sprintf("/%d", nextXP)
 	}
 	lines = append(lines, styles.Body.Render(vitals))
+	if c.Sheet != nil && len(c.Sheet.Classes) > 0 {
+		lines = append(lines, styles.Body.Render("Classes: "+srd521.ClassesText(c.Sheet)))
+	}
 	if c.Location != "" {
 		lines = append(lines, styles.Body.Render("Location: "+c.Location))
 	}
@@ -424,6 +427,23 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 				add("  OLD: %s", strings.Join(g.Replace, ", "))
 			}
 			add("  %s", strings.Join(g.Options, ", "))
+		}
+	}
+
+	if len(sheet.ClassOptions) > 0 {
+		several := len(sheet.Classes) > 0
+		heading := "Next level in another class"
+		if several {
+			heading = "Next level"
+		}
+		lines = section(lines, heading+" (/advance CLASS lists what it asks for)")
+		for _, o := range sheet.ClassOptions {
+			switch {
+			case o.Reason != "":
+				add("%s", o.Reason)
+			case several || o.Level == 1:
+				add("/advance %s: %s level %d, d%d Hit Die", o.Class, o.Label, o.Level, o.HitDie)
+			}
 		}
 	}
 

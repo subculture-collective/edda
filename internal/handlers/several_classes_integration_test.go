@@ -3,6 +3,7 @@
 package handlers_test
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -114,6 +115,77 @@ func TestIntegrationLevelsInSeveralClasses(t *testing.T) {
 				t.Fatalf("classes %+v", sheet.Classes)
 			}
 			p.fight(p.ready())
+		})
+	}
+}
+
+// offers lists the class actions a sheet has, with whether each can be used now
+// or why not.
+func (p *playthrough) offers(sheet *srd521.CharacterSheet) map[string]string {
+	p.t.Helper()
+	out := map[string]string{}
+	for _, a := range sheet.ClassActions {
+		preview := p.prepare(game.ActionIntent{Kind: a.Kind, EntryID: a.EntryID, SlotLevel: a.SlotLevel})
+		text := preview.Reason
+		if preview.Available {
+			text = "available: " + strings.Join(preview.Options, " ")
+		}
+		out[a.Kind+":"+a.EntryID+":"+a.Label] = text
+	}
+	return out
+}
+
+// One level in another class takes nothing from what the first class can do.
+func TestIntegrationClassActionsStayWithAnotherClass(t *testing.T) {
+	for _, tc := range []struct {
+		class, other, species, lineage string
+		die                            int
+	}{
+		{"barbarian", "sorcerer", "orc", "", 12}, {"bard", "wizard", "tiefling", "infernal", 8}, {"cleric", "paladin", "dwarf", "", 8},
+		{"druid", "cleric", "gnome", "forest-gnome", 8}, {"fighter", "warlock", "goliath", "stone", 10}, {"monk", "rogue", "human", "", 8},
+		{"paladin", "cleric", "dragonborn", "red", 10}, {"ranger", "monk", "elf", "wood-elf", 10}, {"rogue", "bard", "halfling", "", 8},
+		{"sorcerer", "druid", "tiefling", "abyssal", 6}, {"warlock", "barbarian", "elf", "drow", 8}, {"wizard", "ranger", "elf", "high-elf", 6},
+	} {
+		t.Run(tc.class+" "+tc.other, func(t *testing.T) {
+			table, _, _ := newSpeciesTable(t, tc.class, tc.species, tc.lineage)
+			p := &playthrough{classTable: table}
+			p.confirm(p.request(game.ActionIntent{Kind: srd521.ChooseStartingEquipment, EntryID: "a"}, uuid.Nil))
+			p.eligible()
+			p.toLevel(19, tc.class, tc.die)
+			// The new level raises the maximum, and beside another class Pact Magic's slots have a name of their own.
+			maximum := regexp.MustCompile(`maximum of \d+`)
+			before := p.sheet()
+			offered := p.offers(before)
+			after := p.take(tc.other)
+			still := p.offers(after)
+			for key, text := range offered {
+				if got, ok := still[key]; !ok {
+					t.Errorf("%s is gone", key)
+				} else if maximum.ReplaceAllString(got, "") != maximum.ReplaceAllString(text, "") {
+					t.Errorf("%s:\n  before %s\n  after  %s", key, text, got)
+				}
+			}
+			for _, r := range before.Resources {
+				if tc.class == "warlock" {
+					r.ID = strings.Replace(r.ID, "spell-slot-", "pact-slot-", 1)
+				}
+				if !slices.ContainsFunc(after.Resources, func(a srd521.Resource) bool { return a.ID == r.ID && a.Maximum >= r.Maximum && a.Current >= r.Current }) {
+					t.Errorf("%+v isn’t in %+v", r, after.Resources)
+				}
+			}
+			if before.Spellcasting == nil {
+				return
+			}
+			for _, spell := range before.Spellcasting.Spells {
+				i := slices.IndexFunc(after.Spellcasting.Spells, func(s srd521.Spell) bool { return s.ID == spell.ID })
+				if i < 0 {
+					t.Errorf("%s is gone", spell.ID)
+					continue
+				}
+				if got := after.Spellcasting.Spells[i]; got.Playable != spell.Playable || got.Prepared != spell.Prepared || len(got.SlotLevels) < len(spell.SlotLevels) {
+					t.Errorf("%s: %+v, was %+v", spell.ID, got, spell)
+				}
+			}
 		})
 	}
 }

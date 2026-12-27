@@ -67,7 +67,7 @@ func ArcaneRecoveryRecoverReason(b *Build, sheet *CharacterSheet, levels []int) 
 	if len(levels) == 0 {
 		return ""
 	}
-	level := levelIn(sheet, "wizard")
+	level := LevelIn(sheet, "wizard")
 	if b == nil || b.Features == nil || !b.Is("wizard") || b.Features.Spellbook == nil || !HasFeature(sheet, ResourceArcaneRecovery) || level < 1 {
 		return "Arcane Recovery needs a Wizard studying its own spellbook."
 	}

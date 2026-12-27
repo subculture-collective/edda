@@ -91,7 +91,7 @@ func ResolveCuttingWords(b *Build, sheet *CharacterSheet, attack *AttackReceipt,
 	if (roll != CuttingWordsAttack && roll != CuttingWordsDamage) || dice == nil {
 		return nil, fmt.Errorf("Cutting Words unavailable: choose the attack roll or the damage roll")
 	}
-	level := levelIn(sheet, "bard")
+	level := LevelIn(sheet, "bard")
 	sides := BardicInspirationDie(level)
 	face := dice.Intn(sides)
 	if face < 0 || face >= sides {

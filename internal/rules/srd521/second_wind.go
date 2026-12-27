@@ -114,7 +114,7 @@ func UseSecondWind(b *Build, sheet *CharacterSheet, dice Dice) (*SecondWindRecei
 	if v < 0 || v >= 10 {
 		return nil, fmt.Errorf("invalid d10")
 	}
-	level := levelIn(sheet, "fighter")
+	level := LevelIn(sheet, "fighter")
 	current, _ := SecondWindUsesLeft(sheet)
 	healing := v + 1 + level
 	hp := sheet.healed(healing)

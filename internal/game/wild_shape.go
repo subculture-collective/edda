@@ -175,7 +175,7 @@ func wildShapeGate(ctx context.Context, database statedb.DBTX, campaignID uuid.U
 		return "", err
 	}
 	if intent.Kind == srd521.SpellCast {
-		return srd521.BeastSpellsReason(pc.Level, intent.EntryID), nil
+		return srd521.BeastSpellsReason(envelope.Build.LevelIn("druid", pc.Level), intent.EntryID), nil
 	}
 	return "In a Wild Shape form you attack with the form's actions, not with weapons or your own Unarmed Strike.", nil
 }

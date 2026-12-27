@@ -78,7 +78,7 @@ func NaturalRecoveryRecoverReason(b *Build, sheet *CharacterSheet, levels []int)
 	if len(levels) == 0 {
 		return ""
 	}
-	level := levelIn(sheet, "druid")
+	level := LevelIn(sheet, "druid")
 	if b == nil || b.Features == nil || !b.Is("druid") || b.subclassOf("druid") != CircleOfTheLand || level < NaturalRecoveryLevel {
 		return "Natural Recovery needs a Circle of the Land Druid of level 6 or higher."
 	}

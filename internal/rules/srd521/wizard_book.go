@@ -47,6 +47,7 @@ func CopyFoundSpell(b *Build, level int, spell string, hours, gold int) (*SpellC
 	if err := s.awayError(); err != nil {
 		return nil, err
 	}
+	level = b.LevelIn("wizard", level)
 	entry, ok := WizardListSpell(spell)
 	switch {
 	case !ok || entry.Level < 1:
@@ -266,7 +267,7 @@ func applyLongRestChoices(b *Build, sheet *CharacterSheet, c LongRestChoices) er
 		}
 		// A refused choice changes nothing: the Druid's ledger is restored.
 		saved := b.Features.clone()
-		if err := applyDruidLongRestChoices(b, levelIn(sheet, "druid"), c); err != nil {
+		if err := applyDruidLongRestChoices(b, LevelIn(sheet, "druid"), c); err != nil {
 			*b.Features = saved
 			return err
 		}
@@ -274,7 +275,7 @@ func applyLongRestChoices(b *Build, sheet *CharacterSheet, c LongRestChoices) er
 	if !c.wizard() {
 		return nil
 	}
-	level := levelIn(sheet, "wizard")
+	level := LevelIn(sheet, "wizard")
 	s, err := wizardSpellbook(b, level)
 	if err != nil {
 		return fmt.Errorf("only a Wizard changes its spells on a Long Rest")
@@ -414,7 +415,7 @@ func MemorizeReason(b *Build, sheet *CharacterSheet, entry string) string {
 	features := *b.Features
 	features.Spellbook = b.Features.Spellbook.clone()
 	probe.Features = &features
-	if err := MemorizeSpell(&probe, levelIn(sheet, "wizard"), m.Old, m.New); err != nil {
+	if err := MemorizeSpell(&probe, LevelIn(sheet, "wizard"), m.Old, m.New); err != nil {
 		return err.Error()
 	}
 	return ""

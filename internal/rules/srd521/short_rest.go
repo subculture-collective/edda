@@ -434,7 +434,7 @@ func FeatureShortRest(b *Build, sheet *CharacterSheet, entry, actionID string, n
 		r.Reason += fmt.Sprintf(" Arcane Recovery: studied your spellbook and recovered %d expended spell slot(s).", len(arcane))
 	}
 	if memorize != (MemorizeSwap{}) {
-		if err := MemorizeSpell(b, levelIn(sheet, "wizard"), memorize.Old, memorize.New); err != nil {
+		if err := MemorizeSpell(b, LevelIn(sheet, "wizard"), memorize.Old, memorize.New); err != nil {
 			return nil, fmt.Errorf("Memorize Spell refused: %w", err)
 		}
 		r.SourceIDs = append(r.SourceIDs, memorizeSpellSource)

@@ -377,7 +377,7 @@ func ClassLevelText(b *Build, sheet *CharacterSheet, level int, entry string) (l
 	class, choices := AdvancementClass(entry)
 	method, rest, _ := strings.Cut(choices, "+")
 	if method != "fixed" && method != "roll" {
-		return nil, nil, playerError("Choose fixed or rolled Hit Points.")
+		return nil, nil, playerError(classLevelNeeds(ClassOptions(b, sheet, level), class))
 	}
 	fixed := class + classEntrySeparator + "fixed"
 	if rest != "" {
@@ -410,6 +410,31 @@ func ClassLevelText(b *Build, sheet *CharacterSheet, level int, entry string) (l
 		hp = fmt.Sprintf("Rolled HP: d%d + Constitution (minimum 1); roll only on confirmation and save the result.", die)
 	}
 	return []string{text, hp}, r.SourceIDs, nil
+}
+
+// classLevelNeeds says how to take the next level in class and lists what it
+// asks for.
+func classLevelNeeds(options []ClassOption, class string) string {
+	i := slices.IndexFunc(options, func(o ClassOption) bool { return o.Class == class })
+	if i < 0 {
+		return "Choose one of the twelve classes for this level."
+	}
+	o := options[i]
+	if o.Reason != "" {
+		return o.Reason
+	}
+	text := fmt.Sprintf("%s level %d: choose fixed or rolled Hit Points", o.Label, o.Level)
+	for _, g := range o.Choices {
+		count := fmt.Sprintf("choose %d", g.Count)
+		if len(g.Replace) > 0 {
+			count = "optional, OLD/NEW; OLD: " + strings.Join(g.Replace, ", ")
+		}
+		if g.Needs != "" {
+			count += ", with " + g.Needs
+		}
+		text += fmt.Sprintf(".\n%s (%s; %s): %s", g.Label, g.Verb, count, strings.Join(g.Options, ", "))
+	}
+	return text + "."
 }
 
 // gainedFeatures names what the class has at this character level and before,

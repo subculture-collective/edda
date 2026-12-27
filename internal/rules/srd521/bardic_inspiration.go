@@ -188,7 +188,7 @@ func GiveInspiration(b *Build, sheet *CharacterSheet, bardID, targetID, targetNa
 	if existing.Live(now) || targetID == "" || targetID == bardID {
 		return nil, nil, fmt.Errorf("Bardic Inspiration unavailable: choose another creature that holds no die")
 	}
-	level := levelIn(sheet, "bard")
+	level := LevelIn(sheet, "bard")
 	held := &HeldInspiration{Die: BardicInspirationDie(level), GivenBy: bardID, GivenAt: now, ExpiresAt: now + BardicInspirationSeconds}
 	current, _ := BardicInspirationUsesLeft(sheet)
 	b.Features.InspirationSpent++

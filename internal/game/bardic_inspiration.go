@@ -107,7 +107,7 @@ func prepareBardicInspiration(ctx context.Context, database statedb.DBTX, campai
 	if len(result.Inspiration) == 0 {
 		return refuse("Nobody else within 60 feet who can see or hear you is without a Bardic Inspiration die.")
 	}
-	level := srd521.CharacterLevel(sheet)
+	level := srd521.LevelIn(sheet, "bard")
 	current, maximum := srd521.BardicInspirationUsesLeft(sheet)
 	for _, t := range result.Inspiration {
 		d := t.Distance
@@ -319,7 +319,7 @@ func applyCuttingWords(pc domain.PlayerCharacter, result *StoredAction, encounte
 		refuse(reason)
 		return
 	}
-	level := srd521.CharacterLevel(sheet)
+	level := srd521.LevelIn(sheet, "bard")
 	current, maximum := srd521.BardicInspirationUsesLeft(sheet)
 	roll := "attack roll, which can turn the hit into a miss (a natural 20 still hits)"
 	if choice == srd521.CuttingWordsDamage {

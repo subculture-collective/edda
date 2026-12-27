@@ -25,9 +25,9 @@ type SheetClass struct {
 	casting *Spellcasting
 }
 
-// levelIn is the character's level in class. A sheet of one class, or of one
+// LevelIn is the character's level in class. A sheet of one class, or of one
 // class of several, gives the level its features go by.
-func levelIn(sheet *CharacterSheet, class string) int {
+func LevelIn(sheet *CharacterSheet, class string) int {
 	if len(sheet.Classes) > 0 {
 		return fixtureClassLevel(sheet, class)
 	}
@@ -254,8 +254,9 @@ func (s *CharacterSheet) As(class string) *CharacterSheet {
 	if i < 0 {
 		return s
 	}
-	c, out := s.Classes[i], *s
-	out.Classes, out.total, out.levels, out.whole = nil, CharacterLevel(s), c.Level, s
+	// A caller may put the result in s's own place, so whole is a copy.
+	c, out, whole := s.Classes[i], *s, *s
+	out.Classes, out.total, out.levels, out.whole = nil, CharacterLevel(s), c.Level, &whole
 	out.Resources = s.resourcesOf(class)
 	out.Scope = fmt.Sprintf("%s-%d%s", class, c.Level, featureScopeSuffix)
 	xp := classXP(s.Progression.CurrentXP, out.total, c.Level)

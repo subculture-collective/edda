@@ -28,6 +28,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { getCampaignCharacter } from '../../api/characters';
 import type { ActionPreview } from '../../api/types';
+import { classLevel, fighterMasteries } from '../../lib/advancement';
 import { CampaignContext } from '../../context/CampaignContext';
 import { cn } from '../../lib/cn';
 import { HudPanel } from '../layout/HudPanel';
@@ -107,14 +108,14 @@ export function CharacterSheet({ campaignId, className, initialPreview }: Charac
       {character.sheet && activeCampaignId && <ElementalsAttack key={'elementals:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} live={character.sheet.concentration?.spell === 'conjure-minor-elementals'} />}
       {activeCampaignId && character.sheet?.spellcasting &&
         <TrueStrike key={'true-strike:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} known={character.sheet.spellcasting.spells.some(spell => spell.id === 'true-strike' && spell.playable)} />}
-      {activeCampaignId && character.sheet?.scope.startsWith('paladin-') && character.level >= 2 &&
+      {activeCampaignId && classLevel(character.sheet, 'paladin') >= 2 &&
         <PaladinStyle key={'paladin-style:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
-      {activeCampaignId && character.sheet?.scope.startsWith('paladin-') && character.sheet.capabilities.some(entry => entry.id === 'blessed-warrior') &&
+      {activeCampaignId && classLevel(character.sheet, 'paladin') > 0 && character.sheet?.capabilities.some(entry => entry.id === 'blessed-warrior') &&
         <StyleCantrips key={'blessed:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} source="blessed"
           swap={!character.sheet.creation_choices?.some(choice => choice.kind === 'paladin-style-choice')} />}
       {activeCampaignId && character.sheet?.paladin_replacement &&
         <PaladinSpellSwap key={'paladin-spell-swap:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} replacement={character.sheet.paladin_replacement} />}
-      {activeCampaignId && character.sheet?.scope.startsWith('ranger-') && (character.sheet.capabilities.some(entry => entry.id === 'druidic-warrior') || character.sheet.creation_choices?.some(choice => choice.kind === 'ranger-style-choice')) &&
+      {activeCampaignId && classLevel(character.sheet, 'ranger') > 0 && character.sheet && (character.sheet.capabilities.some(entry => entry.id === 'druidic-warrior') || character.sheet.creation_choices?.some(choice => choice.kind === 'ranger-style-choice')) &&
         <StyleCantrips key={'druidic:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} source="druidic"
           swap={character.sheet.capabilities.some(entry => entry.id === 'druidic-warrior')} />}
       {character.sheet && activeCampaignId && <DaggerAttack key={'dagger:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
@@ -129,22 +130,22 @@ export function CharacterSheet({ campaignId, className, initialPreview }: Charac
       {character.sheet?.scope.startsWith('multiclass-') && activeCampaignId && <MulticlassAdvancement key={'multiclassadvancement:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {activeCampaignId && character.sheet?.capabilities.some(c => c.id === 'tactical-master' && c.playable) &&
         <TacticalMasterAttack key={'tactical-master:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
-      {activeCampaignId && character.sheet?.scope.startsWith('fighter-') && character.sheet.capabilities.some(entry => entry.id === 'weapon-mastery' && entry.source_id?.endsWith('/fighter/weapon-mastery')) &&
-        <HunterChoices mastery masteryClass="Fighter" fighterMasteryCount={character.level >= 16 ? 6 : character.level >= 10 ? 5 : character.level >= 4 ? 4 : 3} key={'fighter-mastery:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
-      {character.sheet?.scope.startsWith('paladin-') && character.sheet.scope.endsWith('-features-isolated-fixture') &&
+      {activeCampaignId && classLevel(character.sheet, 'fighter') > 0 && character.sheet?.capabilities.some(entry => entry.id === 'weapon-mastery' && (character.sheet?.classes?.length || entry.source_id?.endsWith('/fighter/weapon-mastery'))) &&
+        <HunterChoices mastery masteryClass="Fighter" fighterMasteryCount={fighterMasteries(classLevel(character.sheet, 'fighter'))} key={'fighter-mastery:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
+      {classLevel(character.sheet, 'paladin') > 0 && character.sheet?.scope.endsWith('-features-isolated-fixture') &&
         character.sheet.capabilities.some(entry => entry.id === 'weapon-mastery') &&
         <HunterChoices mastery masteryClass="Paladin" key={'paladin-mastery:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
-      {activeCampaignId && (['Barbarian', 'Rogue'] as const).filter(name => character.sheet?.scope.startsWith(`${name.toLowerCase()}-`) && character.sheet.scope.endsWith('-features-isolated-fixture') &&
+      {activeCampaignId && (['Barbarian', 'Rogue'] as const).filter(name => classLevel(character.sheet, name.toLowerCase()) > 0 && character.sheet?.scope.endsWith('-features-isolated-fixture') &&
         character.sheet.capabilities.some(entry => entry.id === 'weapon-mastery')).map(name =>
         <HunterChoices mastery masteryClass={name} key={`${name}-mastery:${activeCampaignId}:${character.id}`} campaignId={activeCampaignId} actorId={character.id} />)}
-      {character.sheet?.scope.startsWith('ranger-') && character.sheet.scope.endsWith('-features-isolated-fixture') &&
+      {classLevel(character.sheet, 'ranger') > 0 && character.sheet?.scope.endsWith('-features-isolated-fixture') &&
         character.sheet.capabilities.some(entry => entry.id === 'weapon-mastery') &&
         <HunterChoices mastery key={'mastery:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
-      {character.sheet?.scope.startsWith('ranger-') && character.sheet.scope.endsWith('-features-isolated-fixture') &&
+      {classLevel(character.sheet, 'ranger') > 0 && character.sheet?.scope.endsWith('-features-isolated-fixture') &&
         character.sheet.capabilities.some(entry => entry.id === 'hunters-prey') &&
         <HunterChoices key={'hunter:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id}
           choices={['colossus-slayer', 'horde-breaker', ...(character.sheet.capabilities.some(entry => entry.id === 'defensive-tactics') ? ['escape-the-horde', 'multiattack-defense'] : [])]} />}
-      {character.sheet?.scope.startsWith('ranger-') && character.sheet.capabilities.some(entry => entry.id === 'deft-explorer') &&
+      {classLevel(character.sheet, 'ranger') > 0 && character.sheet?.capabilities.some(entry => entry.id === 'deft-explorer') &&
         <DeftExplorer key={'deft:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
       {character.sheet ? <RulesSheet sheet={localPaces && !character.sheet.travel_paces?.length ? { ...character.sheet, travel_paces: localPaces } : character.sheet} campaignId={activeCampaignId} actorId={character.id} initialPreview={initialPreview} /> : <p role="status">{character.sheet_unavailable ?? 'Edda can’t work out this character’s rules sheet.'}</p>}
     </HudPanel>;

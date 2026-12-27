@@ -192,7 +192,7 @@ func sorcererFieldsEmpty(f *FeatureFixture) bool {
 
 // sorcererLevel is the Sorcerer level the sheet's Hit Dice give.
 func sorcererLevel(sheet *CharacterSheet) int {
-	return levelIn(sheet, "sorcerer")
+	return LevelIn(sheet, "sorcerer")
 }
 
 // SorcerousRestorationMax is the most Sorcery Points a Short Rest can give
