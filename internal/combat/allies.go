@@ -152,5 +152,5 @@ func (e *Encounter) AwareOfPlayer(id uuid.UUID) bool {
 		return false
 	}
 	c := e.conditionsOf(*a)
-	return !c.IsUnconscious() && !(c.Has(srd521.ConditionBlinded) && c.Has(srd521.ConditionDeafened))
+	return !c.IsUnconscious() && (!c.Has(srd521.ConditionBlinded) || !c.Has(srd521.ConditionDeafened))
 }

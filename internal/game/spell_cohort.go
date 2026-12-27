@@ -1602,7 +1602,7 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 			return t.Kind != "item"
 		case srd521.CureWoundsSpell:
 			touching := encounter.Space != nil && encounter.Space.DistanceFeet != nil && *encounter.Space.DistanceFeet <= 5
-			return t.ID != pc.ID && !(other && touching) && !healed(t.ID, false)
+			return t.ID != pc.ID && (!other || !touching) && !healed(t.ID, false)
 		case srd521.DispelMagicLow:
 			// Areas, lasting spells and carried objects are here with the caster. An ally that
 			// a spell only binds to its caster stays in the fight.

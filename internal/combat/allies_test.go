@@ -78,7 +78,7 @@ func TestAnAllyIsAwareOfThePlayerBySightOrHearing(t *testing.T) {
 		a := e.actor(ally)
 		a.Conditions = srd521.Conditions{}
 		for _, c := range x.conditions {
-			a.Conditions.Instances = append(a.Conditions.Instances, srd521.ConditionInstance{ID: c, Condition: c, Source: srd521.StormSource})
+			a.Instances = append(a.Instances, srd521.ConditionInstance{ID: c, Condition: c, Source: srd521.StormSource})
 		}
 		if e.AwareOfPlayer(ally) != x.aware {
 			t.Errorf("%v: %v", x.conditions, !x.aware)

@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
-	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
+	"git.subcult.tv/subculture-collective/edda/internal/db"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
@@ -213,7 +213,7 @@ func ClearStagedFight(ctx context.Context, database statedb.DBTX, campaign uuid.
 func (s *StoryService) withdrawFights(ctx context.Context, campaign, actor uuid.UUID) error {
 	_, err := s.db.Exec(ctx, `UPDATE srd521_bandit_admissions SET admitted=false,fresh_uninjured=false,revision=gen_random_uuid()
  WHERE campaign_id=$1 AND admitted AND joined_encounter_id IS NULL AND (actor_id=$2 OR starts_with(basis,$3))`,
-		dbutil.ToPgtype(campaign), actor, storyFightPrefix)
+		db.ToPgUUID(campaign), actor, storyFightPrefix)
 	if err != nil {
 		return fmt.Errorf("withdraw the waiting fight: %w", err)
 	}
@@ -289,7 +289,7 @@ func (s *StoryService) stageCreature(ctx context.Context, campaign, location uui
 		}
 		var id uuid.UUID
 		if err := s.db.QueryRow(ctx, `INSERT INTO npcs(campaign_id,name,description,disposition,location_id,hp) VALUES($1,$2,$3,$6,$4,$5) RETURNING id`,
-			dbutil.ToPgtype(campaign), name, foe.Description, location, block.monster.HP.Average, disposition).Scan(&id); err != nil {
+			db.ToPgUUID(campaign), name, foe.Description, location, block.monster.HP.Average, disposition).Scan(&id); err != nil {
 			return uuid.Nil, "", fmt.Errorf("create %s: %w", name, err)
 		}
 		return id, name, nil
@@ -305,7 +305,7 @@ func (s *StoryService) creatures(ctx context.Context, campaign, location, id uui
 		byID = id
 	}
 	rows, err := s.db.Query(ctx, `SELECT id,name,COALESCE(location_id=$2,false),alive,hp,properties,stats FROM npcs
- WHERE campaign_id=$1 AND (id=$3 OR $3::uuid IS NULL AND lower(name)=lower($4)) ORDER BY id FOR UPDATE`, dbutil.ToPgtype(campaign), location, byID, name)
+ WHERE campaign_id=$1 AND (id=$3 OR $3::uuid IS NULL AND lower(name)=lower($4)) ORDER BY id FOR UPDATE`, db.ToPgUUID(campaign), location, byID, name)
 	if err != nil {
 		return nil, fmt.Errorf("read creatures: %w", err)
 	}
@@ -318,7 +318,7 @@ func (s *StoryService) creatures(ctx context.Context, campaign, location, id uui
 
 func (s *StoryService) fillHP(ctx context.Context, campaign, id uuid.UUID, block ruledFoe) error {
 	if _, err := s.db.Exec(ctx, `UPDATE npcs SET hp=$1,updated_at=clock_timestamp() WHERE campaign_id=$2 AND id=$3 AND hp IS NULL`,
-		block.monster.HP.Average, dbutil.ToPgtype(campaign), id); err != nil {
+		block.monster.HP.Average, db.ToPgUUID(campaign), id); err != nil {
 		return fmt.Errorf("set Hit Points: %w", err)
 	}
 	return nil
@@ -336,7 +336,7 @@ func (s *StoryService) admitStaged(ctx context.Context, campaign, actor, locatio
 	}
 	basis := storyFightBasis(campaign, actor, location, npc)
 	if _, err := s.db.Exec(ctx, `INSERT INTO srd521_bandit_disclosures(campaign_id,actor_id,location_id,npc_id,basis,name) VALUES($1,$2,$3,$4,$5,$6)
- ON CONFLICT(campaign_id,actor_id,location_id,npc_id,basis) DO UPDATE SET name=EXCLUDED.name`, dbutil.ToPgtype(campaign), actor, location, npc, basis, name); err != nil {
+ ON CONFLICT(campaign_id,actor_id,location_id,npc_id,basis) DO UPDATE SET name=EXCLUDED.name`, db.ToPgUUID(campaign), actor, location, npc, basis, name); err != nil {
 		return fmt.Errorf("show %s: %w", name, err)
 	}
 	if _, err := s.db.Exec(ctx, `INSERT INTO srd521_bandit_admissions(campaign_id,actor_id,location_id,npc_id,revision,basis,bandit_version,admitted,distance_feet,cover,light,fresh_uninjured,stat_block,ally)
@@ -344,7 +344,7 @@ func (s *StoryService) admitStaged(ctx context.Context, campaign, actor, locatio
  ON CONFLICT(campaign_id,actor_id,npc_id) DO UPDATE SET location_id=EXCLUDED.location_id,revision=EXCLUDED.revision,basis=EXCLUDED.basis,
   bandit_version=EXCLUDED.bandit_version,admitted=true,distance_feet=EXCLUDED.distance_feet,cover='none',light=EXCLUDED.light,
   fresh_uninjured=false,stat_block=EXCLUDED.stat_block,ally=EXCLUDED.ally,joined_encounter_id=NULL`,
-		dbutil.ToPgtype(campaign), actor, location, npc, basis, version, distance, plan.Light, slug, ally); err != nil {
+		db.ToPgUUID(campaign), actor, location, npc, basis, version, distance, plan.Light, slug, ally); err != nil {
 		return fmt.Errorf("stage %s: %w", name, err)
 	}
 	return nil
@@ -359,7 +359,7 @@ func ReadStagedFight(ctx context.Context, database statedb.DBTX, campaign, actor
  JOIN player_characters p ON p.id=a.actor_id AND p.campaign_id=a.campaign_id AND p.current_location_id=a.location_id
  WHERE a.campaign_id=$1 AND a.actor_id=$2 AND a.admitted AND a.joined_encounter_id IS NULL AND starts_with(a.basis,$3)
   AND EXISTS(SELECT 1 FROM srd521_bandit_disclosures d WHERE d.campaign_id=a.campaign_id AND d.actor_id=a.actor_id AND d.location_id=a.location_id AND d.npc_id=a.npc_id AND d.basis=a.basis AND d.name=n.name)
- ORDER BY n.name,n.id`, dbutil.ToPgtype(campaign), actor, storyFightPrefix)
+ ORDER BY n.name,n.id`, db.ToPgUUID(campaign), actor, storyFightPrefix)
 	if err != nil {
 		return nil, fmt.Errorf("read the staged fight: %w", err)
 	}
@@ -406,7 +406,7 @@ func PreviewFightAction(ctx context.Context, database statedb.DBTX, c domain.Cam
 	if err != nil || p.Preview.Available || intent.Kind != combat.EncounterStart || intent.EntryID != "" {
 		return p, err
 	}
-	rows, err := database.Query(ctx, `SELECT id::text FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND item_type='weapon' AND equipped AND quantity>0 ORDER BY name,id`, dbutil.ToPgtype(c.ID), dbutil.ToPgtype(pc.ID))
+	rows, err := database.Query(ctx, `SELECT id::text FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND item_type='weapon' AND equipped AND quantity>0 ORDER BY name,id`, db.ToPgUUID(c.ID), db.ToPgUUID(pc.ID))
 	if err != nil {
 		return nil, err
 	}

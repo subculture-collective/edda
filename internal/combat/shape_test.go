@@ -211,7 +211,7 @@ func TestBesetIsPackTactics(t *testing.T) {
 		t.Error("the player 10 feet from the foe counts")
 	}
 	e.Place(foes[0], 5)
-	if e.player().Conditions.Incapacitated = true; e.Beset(ally, foes[0]) {
+	if e.player().Incapacitated = true; e.Beset(ally, foes[0]) {
 		t.Error("an Incapacitated player counts")
 	}
 }
