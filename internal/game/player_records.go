@@ -395,8 +395,16 @@ func applySavedEffects(ctx context.Context, database statedb.DBTX, pc statedb.Pl
 		}
 		sheet.PassivePerception = srd521.ProjectPassivePerception(sheet.Skills["perception"], sources...)
 	}
+	// Freedom of Movement slips a restraint for 5 feet of movement; a Ring of
+	// Free Action does not.
+	if free, ring := srd521.Unhindered(pc.Stats, now); free && !ring {
+		sheet.Capabilities = append(sheet.Capabilities, srd521.Capability{ID: srd521.FreedomOfMovementSpell, Label: "Freedom of Movement", SourceID: srd521.SourceID(srd521.FreedomOfMovementSpell), Playable: true})
+	}
 	if err := ApplySpeciesActions(ctx, database, campaignID, actor, sheet, now); err != nil {
 		return fmt.Errorf("read species actions: %w", err)
+	}
+	if err := ApplyClassActions(ctx, database, campaignID, actor, sheet); err != nil {
+		return fmt.Errorf("read class actions: %w", err)
 	}
 	if err := ApplyExploration(ctx, database, domain.Campaign{ID: campaignID}, actor, sheet); err != nil {
 		return fmt.Errorf("read exploration choices: %w", err)

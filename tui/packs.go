@@ -236,6 +236,11 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			a.fightPrepared(m)
 		}
 		return nil, true
+	case featurePreparedMsg:
+		if m.campaign == db.FromPgUUID(a.campaign.ID) {
+			a.featurePrepared(m)
+		}
+		return nil, true
 	case packPreparedMsg:
 		if m.campaign != dbutil.FromPgtype(a.campaign.ID) {
 			return nil, true
@@ -278,7 +283,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			return nil, false
 		}
 		switch f[0] {
-		case "/fight", "/confirm-fight", "/cancel-fight", "/pact-blade", "/confirm-pact-blade", "/cancel-pact-blade", "/ally-aid", "/confirm-ally-aid", "/cancel-ally-aid", "/first-aid", "/confirm-first-aid", "/cancel-first-aid", "/purchased-healers-kit", "/confirm-purchased-healers-kit", "/cancel-purchased-healers-kit", "/drink-greater-potion", "/confirm-drink-greater-potion", "/cancel-drink-greater-potion", "/healers-kit", "/confirm-healers-kit", "/cancel-healers-kit", "/ammo-store", "/recover-ammo", "/confirm-ammo", "/cancel-ammo", "/tinderbox-fire", "/confirm-tinderbox-fire", "/cancel-tinderbox-fire", "/oil-douse", "/confirm-oil-douse", "/cancel-oil-douse", "/berry-eat", "/berry-give", "/confirm-berry", "/cancel-berry", "/crush-summons", "/confirm-crush-summons", "/cancel-crush-summons", "/oil-space", "/confirm-oil-space", "/cancel-oil-space", "/lamp", "/confirm-lamp", "/cancel-lamp", "/don", "/doff", "/hold", "/stow", "/confirm-equipment", "/cancel-equipment", "/attune", "/unattune", "/confirm-attune", "/cancel-attune", "/drink", "/confirm-drink", "/cancel-drink", "/consult", "/confirm-consult", "/cancel-consult", "/write-pages", "/confirm-write-pages", "/cancel-write-pages", "/unpack", "/confirm-unpack", "/cancel-unpack", "/item", "/confirm-item", "/cancel-item", "/utilize", "/confirm-utilize", "/cancel-utilize", "/advance", "/confirm-advance", "/cancel-advance", "/weapon-attack", "/confirm-weapon-attack", "/cancel-weapon-attack", "/champion-initiative", "/confirm-champion-initiative", "/cancel-champion-initiative", "/unarmed", "/confirm-unarmed", "/cancel-unarmed", "/champion-unarmed", "/champion-critical-move", "/confirm-champion-critical-move", "/cancel-champion-critical-move", "/champion-end-turn", "/confirm-champion-end-turn", "/cancel-champion-end-turn", "/heroic-warrior", "/confirm-heroic-warrior", "/cancel-heroic-warrior":
+		case "/fight", "/confirm-fight", "/cancel-fight", "/feature", "/confirm-feature", "/cancel-feature", "/pact-blade", "/confirm-pact-blade", "/cancel-pact-blade", "/ally-aid", "/confirm-ally-aid", "/cancel-ally-aid", "/first-aid", "/confirm-first-aid", "/cancel-first-aid", "/purchased-healers-kit", "/confirm-purchased-healers-kit", "/cancel-purchased-healers-kit", "/drink-greater-potion", "/confirm-drink-greater-potion", "/cancel-drink-greater-potion", "/healers-kit", "/confirm-healers-kit", "/cancel-healers-kit", "/ammo-store", "/recover-ammo", "/confirm-ammo", "/cancel-ammo", "/tinderbox-fire", "/confirm-tinderbox-fire", "/cancel-tinderbox-fire", "/oil-douse", "/confirm-oil-douse", "/cancel-oil-douse", "/berry-eat", "/berry-give", "/confirm-berry", "/cancel-berry", "/crush-summons", "/confirm-crush-summons", "/cancel-crush-summons", "/oil-space", "/confirm-oil-space", "/cancel-oil-space", "/lamp", "/confirm-lamp", "/cancel-lamp", "/don", "/doff", "/hold", "/stow", "/confirm-equipment", "/cancel-equipment", "/attune", "/unattune", "/confirm-attune", "/cancel-attune", "/drink", "/confirm-drink", "/cancel-drink", "/consult", "/confirm-consult", "/cancel-consult", "/write-pages", "/confirm-write-pages", "/cancel-write-pages", "/unpack", "/confirm-unpack", "/cancel-unpack", "/item", "/confirm-item", "/cancel-item", "/utilize", "/confirm-utilize", "/cancel-utilize", "/advance", "/confirm-advance", "/cancel-advance", "/weapon-attack", "/confirm-weapon-attack", "/cancel-weapon-attack", "/champion-initiative", "/confirm-champion-initiative", "/cancel-champion-initiative", "/unarmed", "/confirm-unarmed", "/cancel-unarmed", "/champion-unarmed", "/champion-critical-move", "/confirm-champion-critical-move", "/cancel-champion-critical-move", "/champion-end-turn", "/confirm-champion-end-turn", "/cancel-champion-end-turn", "/heroic-warrior", "/confirm-heroic-warrior", "/cancel-heroic-warrior":
 		default:
 			return nil, false
 		}
@@ -306,6 +311,9 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 		}
 		if f[0] == "/fight" {
 			return a.previewFight(ctx, campaign, f), true
+		}
+		if f[0] == "/feature" {
+			return a.previewFeature(ctx, campaign, f[1:]), true
 		}
 		if f[0] == "/pact-blade" {
 			return a.previewPactBlade(ctx, campaign, strings.Fields(m.Input)), true
@@ -786,7 +794,9 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 					}, true
 				}
 			}
-			a.systemSay("Use /weapon-attack WEAPON-ID [KNOWN-TARGET-ID] [two-hands|throw|light|nick|speed|elemental-fire|elemental-cold|elemental-acid|elemental-lightning|tactical-push|tactical-sap|tactical-slow|true-strike-normal|true-strike-radiant|knock-out]. Join choices with +. Add +scroll:SCROLL-ID to cast True Strike from a Spell Scroll. On your turn an attack draws a weapon you aren't holding. Omit the target ID to list eligible targets.")
+			a.systemSay("Use /weapon-attack WEAPON-ID [KNOWN-TARGET-ID] [two-hands|throw|light|nick|speed|elemental-fire|elemental-cold|elemental-acid|elemental-lightning|tactical-push|tactical-sap|tactical-slow|true-strike-normal|true-strike-radiant|no-mastery|knock-out]. Join choices with +. " +
+				"Your features and spells add more: cunning-poison, cunning-trip, cunning-withdraw, cunning-daze, cunning-knock-out, cunning-obscure or cunning-stealth-attack; divine-radiant or divine-necrotic; primal-cold, -fire, -lightning or -thunder; sacred-radiant; pact-necrotic, -psychic or -radiant; eldritch-smite[-prone]; lifedrinker[-heal]; hurl-through-hell[-slot]; shillelagh-force; peerless; overwhelming; and cleave-, horde- or superior- followed by another creature's ID. " +
+				" Add +scroll:SCROLL-ID to cast True Strike from a Spell Scroll. On your turn an attack draws a weapon you aren't holding. Omit the target ID to list eligible targets.")
 			return nil, true
 		}
 		if f[0] == "/advance" {
@@ -878,17 +888,9 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 }
 
 func validTerminalWeaponMode(mode string) bool {
-	mode, _, valid := engine.SplitScrollMode(mode)
-	if !valid {
-		return false
+	mode, _, ok := engine.SplitScrollMode(mode)
+	if ok {
+		_, _, ok = srd521.ParseWeaponEntry("item+" + mode)
 	}
-	for _, part := range strings.Split(mode, "+") {
-		switch part {
-		case "light", "nick", srd521.SpeedOption, "throw", "finesse-strength", "finesse-dexterity", "elemental-acid", "elemental-cold", "elemental-fire", "elemental-lightning", "tactical-push", "tactical-sap", "tactical-slow", "two-hands", srd521.KnockOutOption, "true-strike-normal", "true-strike-radiant":
-		default:
-			return false
-		}
-	}
-	_, _, ok := srd521.ParseWeaponEntry("item+" + mode)
 	return ok
 }

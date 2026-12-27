@@ -192,6 +192,9 @@ func TestIntegrationRogueCunningStrike(t *testing.T) {
 	if !p.Available || !strings.Contains(strings.Join(p.Options, " "), "2d6") {
 		t.Fatalf("trip preview: %+v", p)
 	}
+	if terminal, err := f.featureEngine().PreviewWeaponAttack(t.Context(), f.campaign, rapier, "cunning-trip"); err != nil || terminal.ExpectedRevision != p.ExpectedRevision {
+		t.Fatalf("the terminal's trip: %+v %v", terminal, err)
+	}
 	request := f.request(p, f.target)
 	faces := []int{15, 3, 2, 3, 4, 2}
 	f.rollsBack(request, faces, actionStages[1:]...)

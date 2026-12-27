@@ -349,13 +349,15 @@ Focus choices the Monk has, Wholeness of Body, the rests, Slow Fall, Self-Restor
 and, for a waiting hit, Deflect Attacks or decline. The rules sheet shows Focus
 Points and the Focus save DC. The TUI supports Acrobatic Movement through
 `/step` and Slow Fall through `/fall slow-fall`, then `/confirm-fall`. Its Character
-tab lists Focus Points, the Focus save DC and Wholeness of Body uses.
+tab lists Focus Points, the Focus save DC and Wholeness of Body uses. `/feature`
+uses the Focus choices, Wholeness of Body, Superior Defense and Quivering Palm
+([class actions](class-actions.md)).
 
 ## Not covered
 
 - The browser tests show Focus and confirm Wholeness of Body. Flurry of
-  Blows, Patient Defense and Step of the Wind still lack TUI controls and
-  browser reconnect tests.
+  Blows has no TUI control, and Flurry of Blows, Patient Defense and Step of the
+  Wind have no browser reconnect tests.
 - A Quivering Palm can't be ended or detonated outside an encounter, or off the
   Monk's turn, and only a creature in the encounter can be detonated.
 - Releasing a grapple, an NPC choosing to escape one, and encounters with more

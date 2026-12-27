@@ -1,8 +1,8 @@
 # Fighter, Bard, Cleric, Druid and Paladin class resources (#859; #510, #514, #558, #639, #643, #644, #646, #653, #654, #662, #663, #665 to #669, #736, #737, #741, #742, #743)
 
 These run on the isolated [class feature fixtures](class-features.md): an
-entitled Fighter, Bard, Cleric or Druid of any level from 1 to 20. No player can
-reach them, and nothing here adds class creation or production eligibility.
+entitled Fighter, Bard, Cleric or Druid of any level from 1 to 20.
+Characters [made in play](class-creation.md) use the same rules.
 The shared [advancement](character-advancement.md) moves one up a level once.
 
 ## Entry
@@ -274,8 +274,8 @@ shared attack facts. The Fighter level 13 fixture lists `studied-attacks`.
   Rest and the Long Rest entries. Rest receipts and previews list only what each
   rest recovers.
 - **TUI.** The Character tab lists each resource and capability and says where it
-  is played. The TUI has no rest or encounter command; `/saving-throw indomitable`
-  settles a waiting failed save.
+  is played. `/feature` uses the [class actions](class-actions.md), `/rest` rests,
+  and `/saving-throw indomitable` settles a waiting failed save.
 
 ## Verification
 

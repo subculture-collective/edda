@@ -5,19 +5,21 @@ import { confirmCharacterAction, publishConfirmedAction, readActionReceipt, type
 import { previewCharacterAction } from '../../api/characters';
 import type { TurnResponse } from '../../api/types';
 
-export function HunterChoices({ campaignId, actorId, choices = [], mastery = false, fighterMasteryCount = 0, paladinMastery = false }: { campaignId: string; actorId: string; choices?: string[]; mastery?: boolean; fighterMasteryCount?: number; paladinMastery?: boolean }) {
+export function HunterChoices({ campaignId, actorId, choices = [], mastery = false, fighterMasteryCount = 0, masteryClass = 'Ranger' }: { campaignId: string; actorId: string; choices?: string[]; mastery?: boolean; fighterMasteryCount?: number; masteryClass?: 'Ranger' | 'Fighter' | 'Paladin' | 'Barbarian' | 'Rogue' }) {
   const client = useQueryClient();
   const label = mastery ? "Weapon Mastery" : "Hunter choice";
-  const initial = fighterMasteryCount ? "fighter-mastery-choice" : paladinMastery ? "paladin-mastery-choice" : mastery ? "ranger-mastery-choice" : "hunter-choice";
+  const initial = mastery ? `${masteryClass.toLowerCase()}-mastery-choice` : "hunter-choice";
   const key = `edda:${initial}:${campaignId}:${actorId}`;
-  const [mode, setMode] = useState(initial);
+  // A Barbarian and a Rogue master their first weapons when they are created.
+  const madeAtCreation = masteryClass === 'Barbarian' || masteryClass === 'Rogue';
+  const [mode, setMode] = useState(madeAtCreation ? 'rest-long' : initial);
   const [option, setOption] = useState('');
   const [second, setSecond] = useState('');
   const [fighterKinds, setFighterKinds] = useState<string[]>([]);
   const choosingFighter = fighterMasteryCount > 0 && mode === initial;
   const selected = choosingFighter ? Array.from({ length: fighterMasteryCount }, (_, index) => fighterKinds[index]?.trim() ?? '').join('>') : mastery ? option.trim() + '>' + second.trim() : option;
   const invalidDraft = choosingFighter ? selected.split('>').some(name => !name) : !option.trim() || (mastery && !second.trim());
-  const sectionLabel = fighterMasteryCount ? "Fighter Weapon Mastery" : paladinMastery ? "Paladin Weapon Mastery" : mastery ? "Ranger Weapon Mastery" : "Hunter choices";
+  const sectionLabel = mastery ? `${masteryClass} Weapon Mastery` : "Hunter choices";
   const [saved, setSaved] = useState<TurnResponse>();
   const [pending, setPending] = useState<PreparedAction | null>(() => {
     try { return JSON.parse(sessionStorage.getItem(key) ?? 'null') as PreparedAction | null; } catch { return null; }
@@ -65,14 +67,14 @@ export function HunterChoices({ campaignId, actorId, choices = [], mastery = fal
           setFighterKinds(values => Array.from({ length: fighterMasteryCount }, (_unused, position) => position === index ? event.target.value : values[position] ?? '')); preview.reset();
         }} />
       </label>) : mastery ? <>
-      <label>First weapon name <input value={option} onChange={event => { setOption(event.target.value); preview.reset(); }} /></label>
-      <label>Second weapon name <input value={second} onChange={event => { setSecond(event.target.value); preview.reset(); }} /></label>
+      <label>{mode === initial ? 'First weapon name' : 'Weapon to replace'} <input value={option} onChange={event => { setOption(event.target.value); preview.reset(); }} /></label>
+      <label>{mode === initial ? 'Second weapon name' : 'New weapon'} <input value={second} onChange={event => { setSecond(event.target.value); preview.reset(); }} /></label>
       </> : <label>Hunter option <select value={option} onChange={event => { setOption(event.target.value); preview.reset(); }}>
         <option value="">Choose one</option>
         {choices.map(choice => <option key={choice} value={choice}>{choice.replaceAll('-', ' ')}</option>)}
       </select></label>}
       <label>{mastery ? "Weapon Mastery timing" : "Hunter choice timing"} <select value={mode} onChange={event => { setMode(event.target.value); preview.reset(); }}>
-        <option value={initial}>Initial choice</option>{!mastery && <option value="rest-short">After Short Rest</option>}<option value="rest-long">After Long Rest</option>
+        {masteryClass !== 'Barbarian' && <option value={initial}>Initial choice</option>}{!mastery && <option value="rest-short">After Short Rest</option>}<option value="rest-long">After Long Rest</option>
       </select></label>
       {mastery && <button className={button} type="button" onClick={() => preview.mutate(true)}>List proficient weapon kinds</button>}
       <button className={button} type="submit" disabled={invalidDraft || preview.isPending}>Preview {label}</button>

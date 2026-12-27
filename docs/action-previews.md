@@ -10,7 +10,9 @@ omit their ability in the request; the server returns the canonical pairing.
 (`ability-check` or `saving-throw`), `ability`, `skill` and `entry_id`. It returns
 the shared `game.ActionPreview` / `api.ActionPreview` with a typed intent,
 `rules_version`, `expected_revision`, availability/reason, known targets,
-options, direct resource costs and source identifiers. Unknown or repeated query
+options, direct resource costs and source identifiers. `target_choice`,
+`max_targets`, `share_pool` and `choices` say [what the confirmation must
+name](class-actions.md#what-a-preview-asks-for). Unknown or repeated query
 parameters are rejected, including difficulty, disclosure flags and modifiers.
 Responses use `Cache-Control: no-store`.
 

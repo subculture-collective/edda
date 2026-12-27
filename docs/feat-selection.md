@@ -266,8 +266,8 @@ answer costs nothing; the first turn then starts in the new order. Without an
 ally, or without Alert, no window opens.
 
 The web shows the window in place of the combat menu, with one preview button
-per ally and one to keep the order. The terminal has no encounter commands, so
-it can't answer the window.
+per ally and one to keep the order. The terminal can't
+answer the window.
 
 ## Grappler (#390)
 
@@ -422,8 +422,8 @@ except the encounter state named below.
 
 The web action menu offers the Boons' actions (`combat-night-spirit`,
 `combat-blink-steps`) and the weapon attack's `+peerless` and `+overwhelming`
-options when the sheet has the feat. The terminal has no encounter commands, so
-it can't play them. The web sheet has a Feats section listing each grant with its saved feat and
+options when the sheet has the feat. The terminal has no
+command for them. The web sheet has a Feats section listing each grant with its saved feat and
 choice, `open`, or the reason it is unavailable, and the action menu groups the
 open options under "Feats (each grant taken once)". The terminal sheet shows the
 same list and the entry shapes of linked choices; `/choices`, `/choose <entry>`,

@@ -2,8 +2,8 @@
 
 Part of #2159. These run on the isolated [class feature fixtures](class-features.md):
 an entitled Cleric of any level from 1 to 20, built as in [class
-resources](class-resources.md). No player can reach one, and nothing here adds
-class creation, production multiclass entry or other production eligibility.
+resources](class-resources.md). Characters [made in play](class-creation.md) use the same rules;
+multiclassing isn't open to them.
 Source facts are adapted from SRD 5.2.1 PDF pp. 36-40 and 97-106.
 
 ## Spellcasting (#556, #503)

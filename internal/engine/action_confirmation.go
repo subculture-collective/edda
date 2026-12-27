@@ -199,7 +199,7 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if len(prepared.JumpCasts[request.TargetID]) == 0 {
 			return nil, ErrActionRefresh
 		}
-	} else if prepared.Item != nil && (prepared.Item.Goodberry != nil && prepared.Item.Goodberry.Give || prepared.Item.Potion != nil && prepared.Item.Potion.ID == srd521.OilOfSharpnessID) {
+	} else if prepared.Item.NamesTarget() {
 		if !slices.ContainsFunc(preview.Targets, func(t game.ActionTarget) bool { return t.ID == request.TargetID && t.UnavailableReason == "" }) {
 			return nil, ErrActionRefresh
 		}
@@ -2234,9 +2234,9 @@ func (e *Engine) ConfirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err != nil {
 			return nil, err
 		}
-		receipt, tool, label = change, "srd_ranger_mastery", "Ranger Weapon Mastery"
+		receipt, tool, label = change, "srd_ranger_mastery", srd521.MasteryLabel(request.Intent.Kind)
 		if request.Intent.Kind == srd521.FighterMasteryChoice {
-			tool, label = "srd_fighter_mastery", "Fighter Weapon Mastery"
+			tool = "srd_fighter_mastery"
 		}
 		narrative = "Mastered weapon kinds: " + strings.Join(change.After, " and ") + "."
 	} else if request.Intent.Kind == srd521.HunterChoice {

@@ -175,6 +175,13 @@ func TestViewShowsSpellcastingEffects(t *testing.T) {
 		"No concentration effect active.", "No Light active.")
 }
 
+// The numbers are the ones /feature takes.
+func TestViewListsWhatClassFeaturesDo(t *testing.T) {
+	sheet := &srd521.CharacterSheet{ClassActions: []srd521.ClassAction{{Kind: "combat-rage", Label: "Rage"}, {Kind: "combat-second-wind", Label: "Second Wind"}}}
+	assertShows(t, screen(&game.CharacterRecord{RulesVersion: "srd-5.2.1", Sheet: sheet}),
+		"What your class features can do (/feature NUMBER)", "1. Rage", "2. Second Wind")
+}
+
 func TestViewShowsThePaladinSpellReplacement(t *testing.T) {
 	sheet := &srd521.CharacterSheet{PaladinReplacement: &srd521.PaladinReplacement{
 		From: []srd521.SpellChoice{{ID: "heroism"}, {ID: "bless"}},

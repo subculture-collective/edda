@@ -709,6 +709,20 @@ func TestTUIHeroicWarriorChoice(t *testing.T) {
 	}
 }
 
+// /weapon-attack takes every option that the rules know for an attack.
+func TestTUIWeaponOptions(t *testing.T) {
+	other := uuid.NewString()
+	for mode, want := range map[string]bool{
+		"cunning-trip": true, "cunning-trip+cunning-poison": true, "cunning-stealth-attack": true, "divine-radiant": true, "sacred-radiant": true,
+		"eldritch-smite-prone": true, "pact-necrotic+two-hands": true, "no-mastery": true, "cleave-" + other: true, "horde-" + other: true,
+		"true-strike-radiant+scroll:" + other: true, "": false, "cunning-tickle": false, "light+nick": false, "throw+throw": false, "scroll:" + other: false,
+	} {
+		if got := validTerminalWeaponMode(mode); got != want {
+			t.Errorf("%q: %v, want %v", mode, got, want)
+		}
+	}
+}
+
 func TestTUITacticalMasterWeapons(t *testing.T) {
 	m := &packMock{}
 	m.fail = true

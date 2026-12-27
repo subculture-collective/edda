@@ -15,9 +15,10 @@ fixtures without those choices.
 
 ## Entry and authority
 
-**No player can reach these characters.** Each is projected only from a stored
-test build. No creation, advancement, import or public API writes one, and
-catalogue records grant nothing. `stats.srd521` is a `barbarian` or `monk`
+These characters are stored test builds. Characters [made in
+play](class-creation.md) use the same rules and the same `features` object, and
+both clients list what the features can do as [class actions](class-actions.md).
+Catalogue records grant nothing. `stats.srd521` is a `barbarian` or `monk`
 build with a `features` object:
 
 | Field | Meaning |

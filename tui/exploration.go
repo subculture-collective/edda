@@ -72,21 +72,26 @@ const (
 )
 
 var explorationUsage = map[string]string{
-	seemingStudyControl:      "Use /study-seeming OBSERVER_UUID RECIPIENT_UUID then /confirm-study-seeming or /cancel-study-seeming.",
-	seemingTouchControl:      "Use /touch-seeming OBSERVER_UUID RECIPIENT_UUID then matching confirm/cancel.",
-	seemingDismissControl:    "Use /dismiss-seeming CAST_UUID then matching confirm/cancel.",
-	seemingObserveControl:    "Use /observe-seeming [owned observer UUID]; read-only.",
-	majorStudyControl:        "Use /study-major-image [owned observer UUID], then /confirm-study-major-image or /cancel-study-major-image.",
-	majorTouchControl:        "Use /touch-major-image [owned observer UUID], then /confirm-touch-major-image or /cancel-touch-major-image.",
-	majorObserveControl:      "Use /observe-major-image [owned observer UUID]; read-only.",
-	illusionControl:          "Use /study-sound [owned observer UUID], then /confirm-study-sound or /cancel-study-sound.",
-	imageStudyControl:        "Use /study-image [owned observer UUID], then /confirm-study-image or /cancel-study-image.",
-	imageTouchControl:        "Use /touch-image [owned observer UUID], then /confirm-touch-image or /cancel-touch-image.",
-	swimControl:              "Use /swim-hour to preview the declared continuous swimming interval, then /confirm-swim-hour or /cancel-swim-hour.",
-	burnControl:              "Use /extinguish-burning to preview rolling on the ground; /confirm-extinguish-burning or /cancel-extinguish-burning.",
-	doorControl:              "Use /door to list the doors you know here, /door <number> to preview opening one; then /confirm-door or /cancel-door.",
-	travelControl:            "Use /travel slow|normal|fast for ordinary segments up to one hour, or /travel scaled:slow|scaled:normal|scaled:fast for an enrolled exact minute/hour/day route, or /travel extended:slow|extended:normal|extended:fast for explicit Extended Travel, or /travel special:slow|special:normal|special:fast for a sustained special movement leg, or /travel mounted:slow|mounted:normal|mounted:fast for a whole-hour increased mounted route. Add the destination number to preview; then /confirm-travel or /cancel-travel.",
-	restControl:              "Use /rest short or /rest long, optionally book=CANTRIP,CANTRIP,CANTRIP:RITUAL,RITUAL, hunter=OPTION, (Short Rest only) arcane-recovery=1,2 or (Long Rest only) weapon-mastery=OLD>NEW or (High Elf, Long Rest only) lineage-cantrip=CANTRIP. Use /rest hunter OPTION or /rest mastery FIRST SECOND for initial Ranger choices; /rest paladin-mastery FIRST SECOND or /rest fighter-mastery WEAPON WEAPON WEAPON [WEAPON ...] for the exact Fighter count; /rest mastery list shows weapons; use underscores for spaces in weapon names, then /confirm-rest or /cancel-rest.",
+	seemingStudyControl:   "Use /study-seeming OBSERVER_UUID RECIPIENT_UUID then /confirm-study-seeming or /cancel-study-seeming.",
+	seemingTouchControl:   "Use /touch-seeming OBSERVER_UUID RECIPIENT_UUID then matching confirm/cancel.",
+	seemingDismissControl: "Use /dismiss-seeming CAST_UUID then matching confirm/cancel.",
+	seemingObserveControl: "Use /observe-seeming [owned observer UUID]; read-only.",
+	majorStudyControl:     "Use /study-major-image [owned observer UUID], then /confirm-study-major-image or /cancel-study-major-image.",
+	majorTouchControl:     "Use /touch-major-image [owned observer UUID], then /confirm-touch-major-image or /cancel-touch-major-image.",
+	majorObserveControl:   "Use /observe-major-image [owned observer UUID]; read-only.",
+	illusionControl:       "Use /study-sound [owned observer UUID], then /confirm-study-sound or /cancel-study-sound.",
+	imageStudyControl:     "Use /study-image [owned observer UUID], then /confirm-study-image or /cancel-study-image.",
+	imageTouchControl:     "Use /touch-image [owned observer UUID], then /confirm-touch-image or /cancel-touch-image.",
+	swimControl:           "Use /swim-hour to preview the declared continuous swimming interval, then /confirm-swim-hour or /cancel-swim-hour.",
+	burnControl:           "Use /extinguish-burning to preview rolling on the ground; /confirm-extinguish-burning or /cancel-extinguish-burning.",
+	doorControl:           "Use /door to list the doors you know here, /door <number> to preview opening one; then /confirm-door or /cancel-door.",
+	travelControl:         "Use /travel slow|normal|fast for ordinary segments up to one hour, or /travel scaled:slow|scaled:normal|scaled:fast for an enrolled exact minute/hour/day route, or /travel extended:slow|extended:normal|extended:fast for explicit Extended Travel, or /travel special:slow|special:normal|special:fast for a sustained special movement leg, or /travel mounted:slow|mounted:normal|mounted:fast for a whole-hour increased mounted route. Add the destination number to preview; then /confirm-travel or /cancel-travel.",
+	restControl: "Use /rest short or /rest long, then any options with spaces between them; then /confirm-rest or /cancel-rest. " +
+		"Short Rest: dice=N (Hit Dice to spend), arcane-recovery=1,2 or natural-recovery=1,2 (levels of the spell slots to regain), restore=N (Sorcery Points), memorize=OLD>NEW. " +
+		"Long Rest: prepare=SPELL,SPELL, cantrip=OLD>NEW, mastery=OLD>NEW (Spell Mastery), form=OLD>NEW, land=LAND, weapon-mastery=OLD>NEW, lineage-cantrip=CANTRIP, resumed=N, stopped-after=HOURS. " +
+		"Either rest: hunter=OPTION, resilience=DAMAGE-TYPE, book=CANTRIP,CANTRIP,CANTRIP:RITUAL,RITUAL. " +
+		"First choices: /rest hunter OPTION, /rest mastery WEAPON WEAPON (Ranger), /rest fighter-mastery WEAPON WEAPON WEAPON [WEAPON ...], /rest paladin-mastery or /rest rogue-mastery WEAPON WEAPON. " +
+		"/rest mastery list, or the same with fighter-, paladin-, barbarian- or rogue-mastery, shows the weapons. Write _ for a space in a weapon's name.",
 	mountControl:             "Use /mount ride, independent, dismount, move, dash, dodge or disengage, then /confirm-mount or /cancel-mount.",
 	dropControl:              "Use /drop-prone, then /confirm-drop-prone or /cancel-drop-prone.",
 	stepControl:              "Use /step, then /confirm-step or /cancel-step.",
@@ -111,6 +116,32 @@ var explorationUsage = map[string]string{
 }
 
 var explorationLabel = map[string]string{gazeObserveControl: "Read Gaze", terrainStudyControl: "Study terrain", terrainTouchControl: "Examine terrain", terrainObserveControl: "Observe terrain", programmedObserveControl: "Read current programmed performance", programmedStudyControl: "Study programmed image", programmedTouchControl: "Interact with programmed image", seemingStudyControl: "Study one appearance", seemingTouchControl: "Physically inspect one body", seemingDismissControl: "Dismiss Seeming", seemingObserveControl: "Read current bodily appearances", disguiseObserveControl: "Read appearance", disguiseStudyControl: "Study appearance", disguiseTouchControl: "Inspect apparent body", silentObserveControl: "Read visual depiction", silentStudyControl: "Study visual depiction", silentTouchControl: "Interact with visual depiction", majorStudyControl: "Study scene depiction", majorTouchControl: "Interact with scene depiction", majorObserveControl: "Read scene depiction", illusionControl: "Study audible sound", imageStudyControl: "Study visible object", imageTouchControl: "Interact with visible object", burnControl: "Extinguish Burning", swimControl: "Swimming hour", restControl: "Rest", mountControl: "Mounted action", doorControl: "Opening the door", travelControl: "Travel", dropControl: "Dropping Prone", stepControl: "Moving", jumpControl: "Jump", crawlControl: "Crawling", standControl: "Standing up"}
+
+// masteryCommands are the words after /rest that name a Weapon Mastery choice.
+var masteryCommands = map[string]string{
+	"mastery": srd521.RangerMasteryChoice, "fighter-mastery": srd521.FighterMasteryChoice, "paladin-mastery": srd521.PaladinMasteryChoice,
+	"barbarian-mastery": srd521.BarbarianMasteryChoice, "rogue-mastery": srd521.RogueMasteryChoice,
+}
+
+// restChoice reads what follows /rest: a rest with its options, a Hunter
+// option, or the weapons to master. The engine checks what it names.
+func restChoice(args []string) (string, bool) {
+	if len(args) == 0 {
+		return "", false
+	}
+	if args[0] == "hunter" {
+		return srd521.HunterChoice + "+" + strings.Join(args[1:], ""), len(args) == 2
+	}
+	if kind := masteryCommands[args[0]]; kind != "" {
+		list := len(args) == 2 && args[1] == "list"
+		return kind + "+" + strings.Join(args[1:], ">"), list || len(args) >= 3 && len(args) <= 7
+	}
+	kind := "rest-" + args[0]
+	if _, ok := srd521.RestEntry(kind, args[1:]); !ok {
+		return "", false
+	}
+	return strings.Join(append([]string{kind}, args[1:]...), "+"), true
+}
 
 // explorationPreparedMsg answers one preview command. number is the 1-based
 // door or destination chosen; zero lists the choices.
@@ -306,26 +337,12 @@ func (a *App) submitExploration(control, command string, args []string) tea.Cmd 
 	}
 	choice := ""
 	if control == restControl {
-		if len(args) == 2 && args[0] == "hunter" {
-			choice, numbers = srd521.HunterChoice+"+"+args[1], nil
-		} else if len(args) >= 2 && args[0] == "fighter-mastery" && (len(args) == 2 && args[1] == "list" || len(args) >= 4 && len(args) <= 7) {
-			choice, numbers = srd521.FighterMasteryChoice+"+"+strings.Join(args[1:], ">"), nil
-		} else if (len(args) == 2 && args[1] == "list" || len(args) == 3) && args[0] == "paladin-mastery" {
-			choice, numbers = srd521.PaladinMasteryChoice+"+"+strings.Join(args[1:], ">"), nil
-		} else if len(args) == 2 && args[0] == "mastery" && args[1] == "list" {
-			choice, numbers = srd521.RangerMasteryChoice+"+list", nil
-		} else if len(args) == 3 && args[0] == "mastery" {
-			choice, numbers = srd521.RangerMasteryChoice+"+"+args[1]+">"+args[2], nil
-		} else {
-			if len(args) < 1 || len(args) > 2 || (args[0] != "short" && args[0] != "long") || (len(args) == 2 && !strings.HasPrefix(args[1], "book=") && !strings.HasPrefix(args[1], "hunter=") && !strings.HasPrefix(args[1], "weapon-mastery=") && (args[0] != "long" || !strings.HasPrefix(args[1], "lineage-cantrip=")) && (args[0] != "short" || !strings.HasPrefix(args[1], "arcane-recovery="))) {
-				a.systemSay(usage)
-				return nil
-			}
-			choice, numbers = "rest-"+args[0], nil
-			if len(args) == 2 {
-				choice += "+" + args[1]
-			}
+		var ok bool
+		if choice, ok = restChoice(args); !ok {
+			a.systemSay(usage)
+			return nil
 		}
+		numbers = nil
 	}
 	if control == mountControl {
 		if len(args) != 1 || game.MountChoice(args[0]) == "" {

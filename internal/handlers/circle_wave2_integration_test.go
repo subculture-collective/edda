@@ -12,9 +12,11 @@ import (
 	"testing"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
+	"git.subcult.tv/subculture-collective/edda/internal/dbutil"
 	"git.subcult.tv/subculture-collective/edda/internal/engine"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 	"github.com/google/uuid"
 )
 
@@ -683,6 +685,9 @@ func TestIntegrationFreedomOfMovementInEncounter(t *testing.T) {
 		t.Fatalf("with movement already spent: %+v", p)
 	}
 	grapple(0)
+	if !e.offersFreeEscape() {
+		t.Fatal("the sheet does not offer the free escape")
+	}
 	p := e.prepare(free)
 	if !p.Available || len(p.Costs) != 1 || p.Costs[0].ResourceID != "movement-feet" || p.Costs[0].Amount != 5 || p.Modifier != nil {
 		t.Fatalf("free escape: %+v", p)
@@ -746,4 +751,19 @@ func TestIntegrationRageAllowsNoSpellcasting(t *testing.T) {
 	if p := e.prepare(e.spell("fire-bolt", 0)); !p.Available {
 		t.Fatalf("Fire Bolt after the Rage: %+v", p)
 	}
+}
+
+// offersFreeEscape reports whether Mira's sheet says that Freedom of Movement
+// holds, which is how a client knows to offer the escape without a check.
+func (e *circleEnv) offersFreeEscape() bool {
+	e.t.Helper()
+	row, err := statedb.New(testPool).GetPlayerCharacterByID(e.t.Context(), dbutil.ToPgtype(e.mira))
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	sheet, err := game.ProjectCharacterSheet(e.t.Context(), testPool, row)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return slices.ContainsFunc(sheet.Capabilities, func(c srd521.Capability) bool { return c.ID == srd521.FreedomOfMovementSpell && c.Playable })
 }

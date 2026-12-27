@@ -28,6 +28,8 @@ const (
 	NaturalRecoveryMaxSlotLevel = 5
 
 	shortRestNaturalRecovery = "+natural-recovery="
+	// FeatureNaturalRecovery is the feature's capability on the sheet.
+	FeatureNaturalRecovery = "natural-recovery"
 )
 
 // NaturalRecoveryBudget is the combined slot level a Druid of this level

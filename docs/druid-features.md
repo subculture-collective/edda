@@ -2,8 +2,8 @@
 
 Part of #2157. These run on the isolated [class feature fixtures](class-features.md):
 an entitled Druid of any level from 1 to 20, built as in [class
-resources](class-resources.md). No player can reach one, and nothing here adds
-class creation, production multiclass entry or other production eligibility.
+resources](class-resources.md). Characters [made in play](class-creation.md) use the same rules;
+multiclassing isn't open to them.
 Source facts are adapted from SRD 5.2.1 PDF pp. 41–46 and 97–106.
 
 ## Spellcasting (#637)
@@ -105,8 +105,8 @@ option has none, and level 15 improves only the chosen one.
   the free cast above. An entry with a level of 6 or more, an unordered list or
   a Long Rest takes no choice, and a rest that does not finish recovers nothing.
   The preview names the levels and writes nothing; the receipt lists each level's
-  slots before and after. Isolated Druid fixtures only; the web rest panel has no
-  control for it, so it is an API entry.
+  slots before and after. The web's Short Rest form offers
+  it, and the terminal takes `/rest short natural-recovery=1,2`.
 - **Nature's Ward** (level 10): immune to the Poisoned condition (a new
   Poisoned instance is refused through the shared condition adapter in an
   encounter; one already held stays) and Resistance to the current land's
@@ -129,8 +129,9 @@ level 10 and 4d6 from level 14, for both. Damage, healing, the Wild Shape use an
 the encounter records save in one transaction, and the receipt lists no
 creature's Hit Points. Edda keeps no map, so the point and the 10-foot-radius
 Sphere are the creatures the encounter rules within 60 feet; nothing is
-filtered for friends. It is not the Aid spell. The web menu lists the action;
-naming the creature to heal is an API entry.
+filtered for friends. It is not the Aid spell. The [class actions](class-actions.md)
+list it; the preview offers the creatures to harm and, as other forms of the
+action, whom to heal.
 
 ## Feat offers (#652, #661)
 
@@ -168,8 +169,8 @@ The GM says who stands in the Cube. The ruling is saved on the Druid as
 To move the Cube the GM rules a new `point_id` with `move_feet` from the old
 point. The ruling alone does not move it: the Druid spends the Bonus Action.
 In Edda foes attack only the player, so an ally gets the Cover and Resistance
-against area effects and saving throws. The web lists both actions. The
-terminal has none.
+against area effects and saving throws. Both clients list both
+[actions](class-actions.md).
 
 ## Not covered
 

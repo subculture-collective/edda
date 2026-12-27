@@ -3,7 +3,7 @@
 Part of #2155. These run on the isolated [class feature fixtures](class-features.md):
 an entitled Ranger of any level from 1 to 20, built the same way as the Fighter,
 Bard, Cleric, Druid, Wizard and Sorcerer in [class resources](class-resources.md).
-No player can reach one, and nothing here adds production eligibility. A Ranger
+Characters [made in play](class-creation.md) use the same rules. A Ranger
 with the cast entitlement also casts, prepares and gains levels (see [Casting
 Ranger](#casting-ranger-984-990-998-1015-to-1034)).
 
@@ -137,8 +137,8 @@ casting Ranger's own spell that damages the marked creature
 between all three. A spell that needs other Concentration would end the Mark, so
 it is not offered the choice.
 
-The web action preview offers the choice while a living foe is marked. The TUI
-has no weapon attack command.
+The web action preview offers the choice while a living foe is marked. In the
+terminal it is the `/weapon-attack` option `superior-TARGET-ID`.
 
 ## Defensive Tactics (#1009, #1010)
 
@@ -179,7 +179,8 @@ slot, no entry. The window opens only for a hit of one damage type that dealt
 damage the Ranger had no Resistance to. `Encounter.Defense` holds the Resistance
 (damage type, round and turn); every later damage of that type the same turn
 meets it, and the turn ending clears it. Temporary Hit Points the hit spent stay
-spent. The web reaction panel offers it; the TUI has no reaction panel.
+spent. The web reaction panel offers it, and the terminal takes
+`/fight hunters-defense`.
 
 ## Favored Enemy (#985)
 
@@ -214,8 +215,7 @@ never saved as one. It hides nothing else: it makes no Hide check, keeps no
 location secret, and a creature that perceives the Ranger another way (Blindsight,
 Truesight) still sees it. A Long Rest restores every use; the `natures_veil_spent`
 counter is in the features object. It is not played outside an encounter, which
-has no turns. The web action panel offers it under Class features; the TUI has no class
-feature actions.
+has no turns. Both clients list it as a [class action](class-actions.md).
 
 ## Feral Senses (#997)
 
@@ -291,8 +291,8 @@ Action Surge's extra action can't pay for it). It rolls 1d8, adds the Wisdom
 modifier (at least 1 in total) and grants that many
 [Temporary Hit Points](spell-cohort.md#temporary-hit-points). The features
 object saves `tireless_spent`. A Long Rest restores every use; a Short Rest
-restores none. The web action panel offers it under Class features; the TUI
-has no class feature actions. Finishing a Short Rest also removes one
+restores none. Both clients list it as a [class
+action](class-actions.md). Finishing a Short Rest also removes one
 Exhaustion level.
 
 ## Verification

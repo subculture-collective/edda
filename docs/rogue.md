@@ -2,8 +2,7 @@
 
 Part of #2158. The Rogue runs on the isolated
 [class feature fixtures](class-features.md): an entitled Rogue of any level
-from 1 to 20. No player can reach it, and nothing here adds class creation,
-advancement or production eligibility.
+from 1 to 20. Characters [made in play](class-creation.md) use the same rules.
 
 ## Entry
 
@@ -55,10 +54,10 @@ Intelligence. The one saved counter is `luck_spent` (Stroke of Luck, level 20).
   `ValidateRogueMastery` checks two different weapons by their Weapons table
   name, each one the Rogue is proficient with and whose mastery property Edda
   plays; the shared `WeaponMastery` lookup then applies that property from the
-  table. `ReplaceRogueMastery` swaps one weapon only when a Long Rest has
-  finished. No Long Rest or creation choice writes the record yet: the
-  choices live where the other classes keep them
-  (`stats.srd521_creation.weapon_mastery`).
+  table. A Rogue chooses the two weapons at creation and may
+  [replace one](class-actions.md#mastered-weapons) when a Long Rest has finished;
+  `SelectMastery` checks both. The choices live where the other classes keep
+  them (`stats.srd521_creation.weapon_mastery`).
 
 ## Features
 
@@ -144,7 +143,9 @@ the modifiers meets the DC. A Short or Long Rest gives the use back.
 - **Web.** The action menu lists each equipped weapon, with the Cunning Strike
   effects (and pairs, from level 11) its features allow (a Thief's [Stealth Attack](thief.md#supreme-sneak-1130) too), Cunning Action's Dash, Disengage and Hide, Steady Aim, the Uncanny
   Dodge reaction and the Stroke of Luck saving throw entry.
-- **TUI.** The Character tab lists each feature and where it is played.
+- **TUI.** The Character tab lists each feature and where it is played;
+  `/feature` uses Cunning Action and Steady Aim, `/weapon-attack` takes the
+  Cunning Strike effects, and `/fight uncanny-dodge` answers a hit.
 
 ## Verification
 

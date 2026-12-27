@@ -90,8 +90,6 @@ no hearing, language or charm-immunity condition.
   checks keep the DC hidden and the player's attack resolves in one step.
 - Cutting Words against an ability check, or against a roll other than a foe's
   hit in the two-actor encounter.
-- Any TUI command: the terminal can't give a die. Its character tab lists the features as
-  web client only.
 
 ## Verification
 

@@ -155,7 +155,7 @@ func TestIntegrationRingOfFreeAction(t *testing.T) {
 		}
 		enc.ResetBudget()
 	})
-	if p := e.prepare(game.ActionIntent{ActorID: e.mira, Kind: combat.EncounterEscape, Skill: srd521.FreeEscapeSkill}); p.Available {
+	if p := e.prepare(game.ActionIntent{ActorID: e.mira, Kind: combat.EncounterEscape, Skill: srd521.FreeEscapeSkill}); p.Available || e.offersFreeEscape() {
 		t.Fatalf("the ring opened a grip: %+v", p)
 	}
 }

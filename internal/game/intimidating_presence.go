@@ -2,7 +2,6 @@ package game
 
 import (
 	"fmt"
-	"slices"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
@@ -51,7 +50,7 @@ func prepareIntimidatingPresence(pc domain.PlayerCharacter, intent ActionIntent,
 			p.Targets = append(p.Targets, channelOffer(encounter, a.ID, encounterActorName(encounter, a.ID), srd521.IntimidatingPresenceFeet, false))
 		}
 	}
-	if !slices.ContainsFunc(p.Targets, func(t ActionTarget) bool { return t.UnavailableReason == "" }) {
+	if p.MaxTargets = offeredTargets(p); p.MaxTargets == 0 {
 		unavailable("No creature is ruled within 30 feet of you.")
 		return
 	}

@@ -5,9 +5,17 @@ import { confirmCharacterAction, publishConfirmedAction, readActionReceipt, type
 import { previewCharacterAction } from '../../api/characters';
 import type { TurnResponse } from '../../api/types';
 
-export function ArcaneRecovery({ campaignId, actorId }: { campaignId: string; actorId: string }) {
+const features = {
+  'arcane-recovery': { name: 'Arcane Recovery', heading: 'Study your spellbook as a Short Rest ends' },
+  'natural-recovery': { name: 'Natural Recovery', heading: 'Commune with nature as a Short Rest ends' },
+};
+
+// The spell slots a Wizard's Arcane Recovery or a Circle of the Land Druid's
+// Natural Recovery brings back as a Short Rest finishes.
+export function SlotRecovery({ campaignId, actorId, feature }: { campaignId: string; actorId: string; feature: keyof typeof features }) {
   const client = useQueryClient();
-  const key = `edda:arcane-recovery-rest:${campaignId}:${actorId}`;
+  const { name, heading } = features[feature];
+  const key = `edda:${feature}-rest:${campaignId}:${actorId}`;
   const [slots, setSlots] = useState('');
   const [saved, setSaved] = useState<TurnResponse>();
   const [pending, setPending] = useState<PreparedAction | null>(() => {
@@ -15,7 +23,7 @@ export function ArcaneRecovery({ campaignId, actorId }: { campaignId: string; ac
   });
   const restored = useRef(pending?.action_id);
   const preview = useMutation({ mutationFn: () => previewCharacterAction(campaignId, {
-    actor_id: actorId, kind: "rest-short", entry_id: `+arcane-recovery=${slots.replace(/\s/g, '')}`,
+    actor_id: actorId, kind: "rest-short", entry_id: `+${feature}=${slots.replace(/\s/g, '')}`,
   }) });
   const clear = useCallback(() => {
     setPending(null);
@@ -25,9 +33,9 @@ export function ArcaneRecovery({ campaignId, actorId }: { campaignId: string; ac
   const finish = useCallback((result: TurnResponse) => {
     clear();
     setSaved(result);
-    publishConfirmedAction(campaignId, result, 'Rest with Arcane Recovery');
+    publishConfirmedAction(campaignId, result, `Rest with ${name}`);
     void client.invalidateQueries({ queryKey: ['campaign', campaignId] });
-  }, [campaignId, clear, client]);
+  }, [campaignId, clear, client, name]);
   useEffect(() => {
     if (!pending || restored.current !== pending.action_id) return;
     let active = true;
@@ -45,20 +53,20 @@ export function ArcaneRecovery({ campaignId, actorId }: { campaignId: string; ac
   });
   const p = preview.data;
   const button = 'min-h-11 border border-gold px-4 text-gold disabled:opacity-50';
-  return <section className="mb-3 space-y-2" aria-label="Arcane Recovery">
-    <h3>Study your spellbook as a Short Rest ends</h3>
-    {saved && <section role="region" aria-label="Saved Arcane Recovery rest">{saved.narrative}</section>}
+  return <section className="mb-3 space-y-2" aria-label={name}>
+    <h3>{heading}</h3>
+    {saved && <section role="region" aria-label={`Saved ${name} rest`}>{saved.narrative}</section>}
     {!pending && !p?.available && <form className="space-y-2" onSubmit={event => {
       event.preventDefault(); setSaved(undefined); confirm.reset(); preview.mutate();
     }}>
       <label className="block">Expended slot levels, comma-separated in ascending order<input className="block w-full" required value={slots} onChange={event => { setSlots(event.target.value); preview.reset(); }} /></label>
-      <button type="submit" className={button} disabled={preview.isPending}>Preview Arcane Recovery rest</button>
+      <button type="submit" className={button} disabled={preview.isPending}>Preview {name} rest</button>
     </form>}
     {preview.isError && <p role="alert">Could not preview this rest.</p>}
     {p && !p.available && <p>{p.reason}</p>}
     {p?.available && <>
       <p>{p.options.join(' ')}</p>
-      <button type="button" className={button} onClick={() => preview.reset()}>Cancel Arcane Recovery rest</button>
+      <button type="button" className={button} onClick={() => preview.reset()}>Cancel {name} rest</button>
     </>}
     {confirm.isError && <p role="alert">{pending ? 'Could not confirm delivery. Retry the same action.' : 'Action changed. Preview again.'}</p>}
     {(pending || p?.available) && <button type="button" className={button} disabled={confirm.isPending} onClick={() => {
@@ -69,6 +77,6 @@ export function ArcaneRecovery({ campaignId, actorId }: { campaignId: string; ac
       try { sessionStorage.setItem(key, JSON.stringify(request)); } catch { /* In-memory retry still works. */ }
       preview.reset();
       confirm.mutate(request);
-    }}>{pending ? 'Retry' : 'Confirm'} Arcane Recovery rest</button>}
+    }}>{pending ? 'Retry' : 'Confirm'} {name} rest</button>}
   </section>;
 }

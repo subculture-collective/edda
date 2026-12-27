@@ -1,0 +1,120 @@
+# Using class features
+
+The server makes one list of what a character's class features can do. The web
+app and the terminal both show that list, so a feature added to it appears in
+both.
+
+## The list
+
+`class_actions` on the character sheet (`srd521.CharacterSheet`) holds one entry
+for each action the class and subclass features give:
+
+| Field | Meaning |
+|---|---|
+| `kind`, `entry_id`, `slot_level` | What to send as the intent of an [action preview](action-previews.md) |
+| `label` | What the action does and what it costs |
+
+`game.ClassActions` builds it from the sheet and, for Sacred Weapon, from the
+Melee weapons in the character's hands. An entry with a spell slot is listed only
+for the levels that still have one. The list doesn't say whether an action can be
+taken now: its preview does, with the reason when it can't.
+
+Spells, weapon attacks, rests, Reactions and Pact of the Blade have controls of
+their own and are not in the list.
+
+## What a preview asks for
+
+`game.PreviewStoredAction` adds these fields to an available preview. A client
+needs no list of its own of which actions take a target:
+
+| Field | Meaning |
+|---|---|
+| `target_choice` | `required`: the confirmation must name one of `targets`. `optional`: it may. Absent: the action takes no target |
+| `max_targets` | More than one target may be named, up to this many, in `target_ids` |
+| `share_pool` | Hit Points to divide among `targets` (Preserve Life). The shares go into the entry |
+| `choices` | Other forms of the same action. Each has an entry ID to preview instead |
+
+A saving throw lists the character itself, and a Reaction's attack the creature
+that provoked it. Neither is a choice, so neither has a `target_choice`.
+
+**Moving among several foes.** Approach, Retreat and Dash list the living foes
+when there are at least two, with `target_choice: "optional"`. Without a target
+the step is measured from the foe the character faces.
+
+A confirmation must match the preview it came from. After a change to the shares
+or to an option of the entry, preview again; the web turns Confirm off until
+then.
+
+## Web
+
+The Character tab's action menu shows the list under "Class features". The
+preview shows a target list, a list with several choices, or number fields for a
+shared pool, as the fields above ask. Rests are under "Rests".
+
+## Terminal
+
+- `/feature` lists the actions with numbers; the Character tab shows the same
+  numbers. `/feature NUMBER` previews one.
+- When it asks for creatures, add their numbers: `/feature 4 1 2`. One required
+  target with only one creature to choose is filled in.
+- Preserve Life takes shares: `/feature 6 1=10 2=5`.
+- `option=NUMBER` takes another form of the action.
+- `/confirm-feature` or `/cancel-feature` ends it.
+- `/weapon-attack WEAPON-ID TARGET-ID OPTIONS` takes every option of a weapon
+  attack, joined with `+`, such as `cunning-trip` or `divine-radiant`.
+- `/fight approach TARGET-ID` and `/fight retreat TARGET-ID` aim a move.
+  `/fight escape athletics`, `escape acrobatics` and, with Freedom of Movement,
+  `escape free` leave a grapple or a restraint.
+
+## Rests in the terminal
+
+`/rest short` and `/rest long` take options in any order;
+`srd521.RestEntry` writes the rest's entry from them. An option the rest doesn't
+have, or one given twice, is refused before the preview. Whether a choice is
+allowed is the rest's own check.
+
+| Option | Rest | Meaning |
+|---|---|---|
+| `dice=N` | Short | Hit Dice to spend |
+| `arcane-recovery=1,2`, `natural-recovery=1,2` | Short | Levels of the spell slots to regain |
+| `restore=N` | Short | Sorcery Points (Sorcerous Restoration) |
+| `memorize=OLD>NEW` | Short | Memorize Spell |
+| `prepare=SPELL,SPELL` | Long | Prepared spells |
+| `cantrip=OLD>NEW`, `mastery=OLD>NEW` | Long | Replace a cantrip or a Spell Mastery spell |
+| `form=OLD>NEW`, `land=LAND` | Long | Wild Shape form, Circle of the Land |
+| `weapon-mastery=OLD>NEW` | Long | Replace a mastered weapon |
+| `lineage-cantrip=CANTRIP` | Long | A species' cantrip |
+| `resumed=N`, `stopped-after=HOURS` | Long | Interruptions, or a rest stopped early |
+| `hunter=OPTION`, `resilience=DAMAGE-TYPE`, `book=…` | Either | Hunter's options, Fiendish Resilience, Book of Shadows |
+
+Write `_` for a space in a weapon's name.
+
+## Mastered weapons
+
+Barbarians, Fighters, Paladins, Rangers and Rogues may replace one mastered
+weapon when they finish a Long Rest. The web offers it on the character sheet,
+the terminal as `/rest long weapon-mastery=OLD>NEW`; `/rest barbarian-mastery
+list` (or `mastery`, `fighter-mastery`, `paladin-mastery`, `rogue-mastery`) shows
+the weapons. A Barbarian's masteries are kept in
+`features.barbarian_choices.masteries`, where level 4 and level 10 add one.
+
+## Not covered
+
+`/unarmed` in the terminal is the damaging strike only; Grapple, Shove, Martial
+Arts, Flurry of Blows, Stunning Strike and Reckless Attack are in the web app's
+Unarmed Strikes. The terminal can't answer the [failed roll](failed-roll-window.md), [Savage
+Attacker](savage-attacker.md) or Alert windows, or use the Epic Boons' own
+actions; the web can.
+
+## Verification
+
+- `internal/game/class_actions_test.go`: how the list follows what is spent,
+  running or created.
+- `internal/rules/srd521/rest_options_test.go`: the options of each rest.
+- `internal/handlers/class_actions_integration_test.go` (PostgreSQL): every
+  action listed for each class has a preview and the target fields above, and the
+  terminal gets the same list.
+- `internal/handlers/mastery_swap_integration_test.go` (PostgreSQL): a Barbarian
+  and a Rogue replace a mastered weapon.
+- `tui/features_test.go`, `tui/exploration_test.go`: the commands.
+- `frontend/tests/browser/class-actions.spec.ts` and `mastery-swap.spec.ts`.

@@ -2,9 +2,9 @@
 
 Part of #2156. These run on the isolated [class feature
 fixtures](class-features.md): an entitled Paladin of any level from 1 to 20,
-built like the Fighter in [class resources](class-resources.md). No player can
-reach one, and nothing here adds class creation, production multiclass entry,
-spellcasting or other production eligibility. Source facts are adapted from SRD 5.2.1 PDF pp. 23,
+built like the Fighter in [class resources](class-resources.md). Characters
+[made in play](class-creation.md) use the same rules; multiclassing isn't open
+to them. Source facts are adapted from SRD 5.2.1 PDF pp. 23,
 53–56 and 92–99.
 
 ## Entry
@@ -396,6 +396,6 @@ The Bless extension (#905; [Bless](bless-recipients.md) itself is played),
 Banishment, Magic Circle and the other feature and level applications of #846
 stay in their own items. The [Paladin wave 3 spells](spell-cohort.md#paladin-tracker-spells-wave-3)
 and the [later items](spell-cohort.md#paladin-tracker-spells-later-items)
-are in the spell cohort document. The web offers Lay On Hands
-and the cohort spell panel; the terminal lists the capabilities, casts through
-`/spell` and says it has no encounter command.
+are in the spell cohort document. Both clients list Lay On
+Hands, Channel Divinity and Holy Nimbus as [class actions](class-actions.md). The
+web casts through the cohort spell panel, the terminal through `/spell`.

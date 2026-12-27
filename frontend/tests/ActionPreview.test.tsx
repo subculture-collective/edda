@@ -1,11 +1,11 @@
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ActionPreviewPanel } from '../src/components/character/ActionPreviewPanel';
 import { confirmCharacterAction, readActionReceipt } from '../src/api/actions';
 import { getCampaignCharacterInventory, previewCharacterAction } from '../src/api/characters';
-import type { ActionPreview, CharacterSheetProjection, Encounter, ItemResponse } from '../src/api/types';
+import type { ActionPreview, CharacterSheetProjection, ClassAction, Encounter, ItemResponse } from '../src/api/types';
 import fixture from './fixtures/srd-check-sheet.json';
 
 vi.mock('../src/api/actions', () => ({ confirmCharacterAction: vi.fn(), readActionReceipt: vi.fn().mockResolvedValue(null), publishConfirmedAction: vi.fn() }));
@@ -494,30 +494,17 @@ it('offers Punch and Grab only with the Grappler feat', async () => {
   render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="plain" actorId="hero" sheet={sheet} /></QueryClientProvider>);
   expect(Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options, option => option.value)).not.toContain('combat-unarmed-strike:damage+grab');
 });
-it('offers the Martial Arts Bonus Action and Dexterity strikes and Wholeness of Body to a Monk who has them', async () => {
-  const monk = { ...sheet, capabilities: [{ id: 'martial-arts', label: 'Martial Arts', source_id: 's', playable: true }, { id: 'wholeness-of-body', label: 'Wholeness of Body', source_id: 's', playable: true }] };
+it('offers the Martial Arts Bonus Action and Dexterity strikes to a Monk who has them', async () => {
+  const monk = { ...sheet, capabilities: [{ id: 'martial-arts', label: 'Martial Arts', source_id: 's', playable: true }] };
   vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'combat-unarmed-strike', entry_id: 'martial-arts+dex+bonus' } });
   render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="monk" actorId="hero" sheet={monk} /></QueryClientProvider>);
   const values = Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options, option => option.value);
-  expect(values).toEqual(expect.arrayContaining(['combat-unarmed-strike:martial-arts+bonus', 'combat-unarmed-strike:grapple+dex', 'combat-unarmed-strike:martial-arts+dex+bonus', 'combat-wholeness-of-body']));
+  expect(values).toEqual(expect.arrayContaining(['combat-unarmed-strike:martial-arts+bonus', 'combat-unarmed-strike:grapple+dex', 'combat-unarmed-strike:martial-arts+dex+bonus']));
   expect(values).not.toContain('combat-unarmed-strike:damage-reckless+dex');
   expect(values.some(value => value.includes('brutal'))).toBe(false);
   await userEvent.selectOptions(screen.getByLabelText('Character action'), 'combat-unarmed-strike:martial-arts+dex+bonus');
   await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
   expect(previewCharacterAction).toHaveBeenLastCalledWith('monk', { actor_id: 'hero', kind: 'combat-unarmed-strike', entry_id: 'martial-arts+dex+bonus' });
-});
-it('offers Innate Sorcery only to a Sorcerer who has it', async () => {
-  const sorcerer = { ...sheet, capabilities: [{ id: 'innate-sorcery', label: 'Innate Sorcery', source_id: 's', playable: true }] };
-  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'combat-innate-sorcery' } });
-  const { unmount } = render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="sorcerer" actorId="hero" sheet={sorcerer} /></QueryClientProvider>);
-  const values = () => Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options, option => option.value);
-  expect(values()).toContain('combat-innate-sorcery');
-  await userEvent.selectOptions(screen.getByLabelText('Character action'), 'combat-innate-sorcery');
-  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
-  expect(previewCharacterAction).toHaveBeenLastCalledWith('sorcerer', { actor_id: 'hero', kind: 'combat-innate-sorcery' });
-  unmount();
-  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="plain" actorId="hero" sheet={sheet} /></QueryClientProvider>);
-  expect(values()).not.toContain('combat-innate-sorcery');
 });
 it('offers Sorcerous Restoration only for expended points, up to half the level, once', async () => {
   const resource = (id: string, current: number, maximum: number) => ({ id, label: id, current, maximum, source_id: 's' });
@@ -531,27 +518,6 @@ it('offers Sorcerous Restoration only for expended points, up to half the level,
   const used = { ...sorcerer, resources: [resource('hit-dice', 5, 5), resource('sorcery-points', 2, 5), resource('sorcerous-restoration', 0, 1)] };
   render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="used" actorId="hero" sheet={used} /></QueryClientProvider>);
   expect(values().filter(v => v.includes('restore'))).toEqual([]);
-});
-it('offers Dragon Wings to manifest, dismiss and restore only when each applies', async () => {
-  const resource = (id: string, current: number, maximum: number) => ({ id, label: id, current, maximum, source_id: 's' });
-  const wings = { id: 'dragon-wings', label: 'Dragon Wings', source_id: 's', playable: true };
-  const draconic = { ...sheet, capabilities: [wings], resources: [resource('sorcery-points', 14, 14), resource('dragon-wings', 1, 1)] };
-  const values = () => Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options, option => option.value);
-  const { unmount } = render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="wings" actorId="hero" sheet={draconic} /></QueryClientProvider>);
-  expect(values().filter(v => v.startsWith('combat-dragon-wings'))).toEqual(['combat-dragon-wings']);
-  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'combat-dragon-wings' } });
-  await userEvent.selectOptions(screen.getByLabelText('Character action'), 'combat-dragon-wings');
-  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
-  expect(previewCharacterAction).toHaveBeenLastCalledWith('wings', { actor_id: 'hero', kind: 'combat-dragon-wings', ability: undefined });
-  unmount();
-  // Manifested wings can be dismissed; a spent use with 3 points can be restored.
-  const out = { ...draconic, capabilities: [wings, { id: 'dragon-wings-active', label: 'Dragon Wings manifested', source_id: 's', playable: false }], resources: [resource('sorcery-points', 3, 14), resource('dragon-wings', 0, 1)] };
-  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="wings-out" actorId="hero" sheet={out} /></QueryClientProvider>);
-  expect(values().filter(v => v.startsWith('combat-dragon-wings'))).toEqual(['combat-dragon-wings', 'combat-dragon-wings:dismiss', 'combat-dragon-wings:restore']);
-  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'combat-dragon-wings', entry_id: 'restore' } });
-  await userEvent.selectOptions(screen.getByLabelText('Character action'), 'combat-dragon-wings:restore');
-  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
-  expect(previewCharacterAction).toHaveBeenLastCalledWith('wings-out', { actor_id: 'hero', kind: 'combat-dragon-wings', entry_id: 'restore' });
 });
 it('offers the Dragonborn and Orc traits a character has', async () => {
   const trait = (id: string, playable = true) => ({ id, label: id, source_id: 's', playable });
@@ -659,78 +625,6 @@ it('offers Heroic Inspiration only to a character who holds it, naming only its 
   await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
   expect(previewCharacterAction).toHaveBeenLastCalledWith('heroic', { actor_id: 'hero', kind: 'heroic-inspiration', entry_id: 'use' });
 });
-it('offers a Bard its Bardic Inspiration and one Font entry for each unspent slot level', async () => {
-  const bard = {
-    ...sheet, scope: 'bard-5-features-isolated-fixture',
-    capabilities: [{ id: 'bardic-inspiration', label: 'Bardic Inspiration', source_id: 's', playable: true }, { id: 'font-of-inspiration', label: 'Font of Inspiration', source_id: 's', playable: true }],
-    resources: [{ id: 'hit-dice', label: 'Hit Dice (d8)', current: 5, maximum: 5, source_id: 's' }, { id: 'spell-slot-1', label: 'Level 1 spell slots', current: 4, maximum: 4, source_id: 's' }, { id: 'spell-slot-2', label: 'Level 2 spell slots', current: 0, maximum: 3, source_id: 's' }, { id: 'spell-slot-3', label: 'Level 3 spell slots', current: 2, maximum: 2, source_id: 's' }],
-  } as unknown as CharacterSheetProjection;
-  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'font-of-inspiration', slot_level: 3 } });
-  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="bard" actorId="hero" sheet={bard} /></QueryClientProvider>);
-  const menu = screen.getByLabelText('Character action');
-  const values = Array.from((menu as HTMLSelectElement).options, option => option.value);
-  expect(values).toEqual(expect.arrayContaining(['bardic-inspiration', 'font-of-inspiration:1', 'font-of-inspiration:3']));
-  expect(values).not.toContain('font-of-inspiration:2');
-  await userEvent.selectOptions(menu, 'font-of-inspiration:3');
-  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
-  expect(previewCharacterAction).toHaveBeenLastCalledWith('bard', { actor_id: 'hero', kind: 'font-of-inspiration', slot_level: 3 });
-});
-it('offers a Sorcerer Flexible Casting for each unspent slot level and each creatable level', async () => {
-  const sorcerer = {
-    ...sheet, scope: 'sorcerer-5-features-isolated-fixture',
-    capabilities: [{ id: 'font-of-magic', label: 'Font of Magic', source_id: 's', playable: true }],
-    resources: [{ id: 'hit-dice', label: 'Hit Dice (d6)', current: 5, maximum: 5, source_id: 's' }, { id: 'spell-slot-1', label: 'Level 1 spell slots', current: 0, maximum: 4, source_id: 's' }, { id: 'spell-slot-2', label: 'Level 2 spell slots', current: 1, maximum: 3, source_id: 's' }, { id: 'created-slot-1', label: 'Created level 1 spell slots', current: 1, maximum: 1, source_id: 's' }],
-  } as unknown as CharacterSheetProjection;
-  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'flexible-casting-slot', slot_level: 3 } });
-  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="sorc" actorId="hero" sheet={sorcerer} /></QueryClientProvider>);
-  const menu = screen.getByLabelText('Character action');
-  const values = Array.from((menu as HTMLSelectElement).options, option => option.value);
-  expect(values).toEqual(expect.arrayContaining(['flexible-casting-points:1', 'flexible-casting-points:2', 'flexible-casting-slot:1', 'flexible-casting-slot:5']));
-  expect(values).not.toContain('flexible-casting-points:3');
-  expect(values).not.toContain('flexible-casting-slot:6');
-  await userEvent.selectOptions(menu, 'flexible-casting-slot:3');
-  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
-  expect(previewCharacterAction).toHaveBeenLastCalledWith('sorc', { actor_id: 'hero', kind: 'flexible-casting-slot', slot_level: 3 });
-});
-it('offers a Druid Wild Resurgence for each unspent slot level and Nature Magician at level 20', async () => {
-  const druid = {
-    ...sheet, scope: 'druid-20-features-isolated-fixture',
-    capabilities: [{ id: 'wild-resurgence', label: 'Wild Resurgence', source_id: 's', playable: true }, { id: 'nature-magician', label: 'Nature Magician', source_id: 's', playable: true }],
-    resources: [{ id: 'hit-dice', label: 'Hit Dice (d8)', current: 20, maximum: 20, source_id: 's' }, { id: 'spell-slot-1', label: 'Level 1 spell slots', current: 0, maximum: 4, source_id: 's' }, { id: 'spell-slot-2', label: 'Level 2 spell slots', current: 2, maximum: 3, source_id: 's' }, { id: 'created-slot-4', label: 'Created level 4 spell slots', current: 1, maximum: 1, source_id: 's' }],
-  } as unknown as CharacterSheetProjection;
-  vi.mocked(previewCharacterAction).mockResolvedValue({ ...ready, intent: { actor_id: 'hero', kind: 'nature-magician', slot_level: 4 } });
-  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="druid" actorId="hero" sheet={druid} /></QueryClientProvider>);
-  const menu = screen.getByLabelText('Character action');
-  const values = Array.from((menu as HTMLSelectElement).options, option => option.value);
-  expect(values).toEqual(expect.arrayContaining(['wild-resurgence-use:2', 'wild-resurgence-use:4', 'wild-resurgence-slot', 'nature-magician:2', 'nature-magician:8']));
-  expect(values).not.toContain('wild-resurgence-use:1');
-  expect(values).not.toContain('nature-magician:3');
-  await userEvent.selectOptions(menu, 'nature-magician:4');
-  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
-  expect(previewCharacterAction).toHaveBeenLastCalledWith('druid', { actor_id: 'hero', kind: 'nature-magician', slot_level: 4 });
-  await userEvent.selectOptions(menu, 'wild-resurgence-slot');
-  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
-  expect(previewCharacterAction).toHaveBeenLastCalledWith('druid', { actor_id: 'hero', kind: 'wild-resurgence-slot' });
-  await userEvent.selectOptions(menu, 'wild-resurgence-use:4');
-  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
-  expect(previewCharacterAction).toHaveBeenLastCalledWith('druid', { actor_id: 'hero', kind: 'wild-resurgence-use', slot_level: 4 });
-});
-it('offers a Warlock Magical Cunning only with the playable capability', async () => {
-  const warlock = {
-    ...sheet, scope: 'warlock-11-features-isolated-fixture',
-    capabilities: [{ id: 'magical-cunning', label: 'Magical Cunning', source_id: 's', playable: true }],
-    resources: [{ id: 'hit-dice', label: 'Hit Dice (d8)', current: 11, maximum: 11, source_id: 's' }, { id: 'spell-slot-5', label: 'Pact Magic slots (level 5)', current: 0, maximum: 3, source_id: 's' }],
-  } as unknown as CharacterSheetProjection;
-  vi.mocked(previewCharacterAction).mockResolvedValue({ ...ready, intent: { actor_id: 'hero', kind: 'magical-cunning' } });
-  const { unmount } = render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="pact" actorId="hero" sheet={warlock} /></QueryClientProvider>);
-  const menu = screen.getByLabelText('Character action');
-  await userEvent.selectOptions(menu, 'magical-cunning');
-  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
-  expect(previewCharacterAction).toHaveBeenLastCalledWith('pact', { actor_id: 'hero', kind: 'magical-cunning' });
-  unmount();
-  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="pact" actorId="hero" sheet={{ ...warlock, capabilities: [] }} /></QueryClientProvider>);
-  expect(Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options, option => option.value)).not.toContain('magical-cunning');
-});
 it('sends a Warlock choice whole and offers Pact of the Blade only with the invocation', async () => {
   const warlock = {
     ...sheet, scope: 'warlock-3-features-isolated-fixture',
@@ -785,7 +679,7 @@ it('lets a Circle of the Land Druid replace a known form and choose a land as a 
   expect(previewCharacterAction).toHaveBeenLastCalledWith('circle', { actor_id: 'hero', kind: 'rest-long', entry_id: '+form=wolf>brown-bear+land=polar' });
 });
 it('lets the Bard choose one offered creature for a Bardic Inspiration die', async () => {
-  const bard = { ...sheet, scope: 'bard-1-features-isolated-fixture', capabilities: [{ id: 'bardic-inspiration', label: 'Bardic Inspiration', source_id: 's', playable: true }] } as unknown as CharacterSheetProjection;
+  const bard = { ...sheet, scope: 'bard-1-features-isolated-fixture', class_actions: [{ kind: 'bardic-inspiration', label: 'Bardic Inspiration' }] } as unknown as CharacterSheetProjection;
   vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'bardic-inspiration' }, targets: [{ id: 'friend', label: 'Friend (can see or hear you)', distance_feet: 30 }] });
   render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="bard1" actorId="hero" sheet={bard} /></QueryClientProvider>);
   await userEvent.selectOptions(screen.getByLabelText('Character action'), 'bardic-inspiration');
@@ -793,7 +687,7 @@ it('lets the Bard choose one offered creature for a Bardic Inspiration die', asy
   expect(previewCharacterAction).toHaveBeenLastCalledWith('bard1', { actor_id: 'hero', kind: 'bardic-inspiration' });
   const confirm = await screen.findByRole('button', { name: 'Confirm action' });
   expect(confirm).toBeDisabled();
-  await userEvent.selectOptions(screen.getByLabelText(/target/i), 'friend');
+  await userEvent.selectOptions(screen.getByLabelText('Creature to inspire'), 'friend');
   expect(screen.getByRole('button', { name: 'Confirm action' })).toBeEnabled();
 });
 it('does not offer Heroic Inspiration without it', () => {
@@ -853,26 +747,22 @@ it('offers Deflect Attacks, not an opportunity attack, for a waiting hit', async
 });
 
 it("offers a Monk the Focus choices it has and names only their entries", async () => {
-  const ids = ['martial-arts', 'monks-focus', 'flurry-of-blows', 'stunning-strike', 'uncanny-metabolism', 'disciplined-survivor', 'superior-defense', 'quivering-palm', 'open-hand-technique'];
+  const ids = ['martial-arts', 'monks-focus', 'flurry-of-blows', 'stunning-strike', 'disciplined-survivor', 'quivering-palm', 'open-hand-technique'];
   const monk = {
     ...sheet, scope: 'monk-18-features-isolated-fixture', monk_level: 18,
     capabilities: ids.map(id => ({ id, label: id, source_id: 's', playable: true })),
-    resources: [{ id: 'monks-focus', label: 'Focus Points', current: 5, maximum: 18, source_id: 's' }, { id: 'uncanny-metabolism', label: 'Uncanny Metabolism', current: 1, maximum: 1, source_id: 's' }],
+    resources: [{ id: 'monks-focus', label: 'Focus Points', current: 5, maximum: 18, source_id: 's' }],
     save_damage: { id: 's1', ability: 'dexterity', dc: 15, damage_type: 'fire', dice_count: 2, die_sides: 6 },
-    quivering_palm: { target_id: 'wolf', target: 'Wolf', started_at: 0, expires_at: 86400 },
   } as unknown as CharacterSheetProjection;
   render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="monk" actorId="hero" sheet={monk} /></QueryClientProvider>);
   const menu = screen.getByLabelText('Character action');
   const values = Array.from((menu as HTMLSelectElement).options, option => option.value);
-  expect(values).toEqual(expect.arrayContaining(['combat-unarmed-strike:martial-arts+flurry', 'combat-unarmed-strike:martial-arts+dex+flurry+stun', 'combat-unarmed-strike:damage+stun', 'combat-unarmed-strike:martial-arts+palm', 'combat-unarmed-strike:martial-arts+flurry+hand-push+hand-push+hand-push', 'combat-unarmed-strike:damage+flurry+hand-topple+hand-topple+hand-topple', 'combat-end-quivering-palm:detonate', 'combat-end-quivering-palm:detonate-attack', 'combat-superior-defense', 'combat-end-quivering-palm', 'combat-start:uncanny-metabolism', 'save-damage-resolve:survivor']));
+  expect(values).toEqual(expect.arrayContaining(['combat-unarmed-strike:martial-arts+flurry', 'combat-unarmed-strike:martial-arts+dex+flurry+stun', 'combat-unarmed-strike:damage+stun', 'combat-unarmed-strike:martial-arts+palm', 'combat-unarmed-strike:martial-arts+flurry+hand-push+hand-push+hand-push', 'combat-unarmed-strike:damage+flurry+hand-topple+hand-topple+hand-topple', 'save-damage-resolve:survivor']));
   // A strike that is not an attack roll takes no Focus choice.
   expect(values.some(value => /grapple|shove/.test(value) && /flurry|stun|palm/.test(value))).toBe(false);
   for (const [value, intent] of [
     ['combat-unarmed-strike:martial-arts+flurry+stun', { kind: 'combat-unarmed-strike', entry_id: 'martial-arts+flurry+stun' }],
     ['combat-unarmed-strike:martial-arts+flurry+hand-addle+hand-addle+hand-addle', { kind: 'combat-unarmed-strike', entry_id: 'martial-arts+flurry+hand-addle+hand-addle+hand-addle' }],
-    ['combat-end-quivering-palm:detonate', { kind: 'combat-end-quivering-palm', entry_id: 'detonate' }],
-    ['combat-superior-defense', { kind: 'combat-superior-defense' }],
-    ['combat-start:uncanny-metabolism', { kind: 'combat-start', entry_id: 'uncanny-metabolism' }],
     ['save-damage-resolve:survivor', { kind: 'save-damage-resolve', entry_id: 's1:survivor' }],
   ] as const) {
     vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', ...intent } });
@@ -888,18 +778,17 @@ it('hides the Monk Focus choices from a Monk that lacks them or the Focus to spe
   expect(values.some(value => /flurry|stun|palm|superior|survivor|metabolism/.test(value))).toBe(false);
 });
 
-// The isolated Fighter fixture's Second Wind, Action Surge and Indomitable.
-it('offers a Fighter its class features and Indomitable after a failed save', async () => {
+it('offers a Fighter rests and Indomitable after a failed save', async () => {
   const fighter = {
     ...sheet, scope: 'fighter-17-features-isolated-fixture',
-    capabilities: [{ id: 'second-wind', label: 'Second Wind', source_id: 's', playable: true }, { id: 'action-surge', label: 'Action Surge', source_id: 's', playable: true }, { id: 'indomitable', label: 'Indomitable', source_id: 's', playable: true }],
+    capabilities: [{ id: 'action-surge', label: 'Action Surge', source_id: 's', playable: true }, { id: 'indomitable', label: 'Indomitable', source_id: 's', playable: true }],
     resources: [{ id: 'hit-dice', label: 'Hit Dice (d10)', current: 17, maximum: 17, source_id: 's' }, { id: 'indomitable', label: 'Indomitable', current: 1, maximum: 3, source_id: 's' }],
     failed_save: { ability: 'dexterity', total: 10, dc: 15 },
   } as unknown as CharacterSheetProjection;
   render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="fighter" actorId="hero" sheet={fighter} /></QueryClientProvider>);
   const menu = screen.getByLabelText('Character action');
   const values = Array.from((menu as HTMLSelectElement).options).map(option => option.value);
-  expect(values).toEqual(expect.arrayContaining(['combat-second-wind', 'action-surge', 'rest-short', 'rest-long', 'failed-save-choice:indomitable', 'failed-save-choice:bardic-inspiration', 'failed-save-choice:accept']));
+  expect(values).toEqual(expect.arrayContaining(['rest-short', 'rest-long', 'failed-save-choice:indomitable', 'failed-save-choice:bardic-inspiration', 'failed-save-choice:accept']));
   expect(values).not.toContain('save-damage-resolve:indomitable');
   // The older level two Fighter group is not repeated for the fixture.
   expect(values.filter(value => value === 'rest-short')).toHaveLength(1);
@@ -958,26 +847,105 @@ it('lets a Wizard of level 5 memorize one book spell for a finished Short Rest',
   expect(screen.queryByText('Memorize a spell as this Short Rest finishes (optional)')).toBeNull();
 });
 
-// The isolated Paladin's Lay On Hands and its shared advancement.
-it('offers a Paladin Lay On Hands with its choice as the entry', async () => {
-  const paladin = {
-    ...sheet, scope: 'paladin-6-features-isolated-fixture',
-    capabilities: [{ id: 'lay-on-hands', label: 'Lay On Hands', source_id: 's', playable: true }],
-    resources: [{ id: 'hit-dice', label: 'Hit Dice (d10)', current: 6, maximum: 6, source_id: 's' }, { id: 'lay-on-hands', label: 'Lay On Hands (pool)', current: 30, maximum: 30, source_id: 's' }],
-  } as unknown as CharacterSheetProjection;
-  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="paladin" actorId="hero" sheet={paladin} /></QueryClientProvider>);
-  const menu = screen.getByLabelText('Character action');
-  const values = Array.from((menu as HTMLSelectElement).options).map(option => option.value);
-  expect(values).toEqual(expect.arrayContaining(['combat-lay-on-hands:heal-max', 'combat-lay-on-hands:poison', 'combat-lay-on-hands:heal-max+poison']));
-  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'combat-lay-on-hands', entry_id: 'heal-max+poison' } });
-  await userEvent.selectOptions(menu, 'combat-lay-on-hands:heal-max+poison');
-  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
-  expect(previewCharacterAction).toHaveBeenLastCalledWith('paladin', { actor_id: 'hero', kind: 'combat-lay-on-hands', entry_id: 'heal-max+poison' });
+
+describe('class actions', () => {
+  // The server lists them; the panel sends each back as it is named there.
+  const acting = (...class_actions: ClassAction[]) => ({ ...sheet, scope: 'cleric-20-features-isolated-fixture', class_actions }) as unknown as CharacterSheetProjection;
+  const show = (campaign: string, ...actions: ClassAction[]) => render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId={campaign} actorId="hero" sheet={acting(...actions)} /></QueryClientProvider>);
+  const offer = async (value: string, preview: Partial<ActionPreview>) => {
+    vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, ...preview } as ActionPreview);
+    await userEvent.selectOptions(screen.getByLabelText('Character action'), value);
+    await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+    return screen.findByRole('button', { name: 'Confirm action' });
+  };
+  const confirmed = async () => {
+    vi.mocked(confirmCharacterAction).mockResolvedValueOnce({ action_id: 'done', turn_number: 1, narrative: 'Done.', state_changes: [], combat_active: true, resolution_events: [] });
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm action' }));
+    expect(await screen.findByText('Action saved.')).toBeVisible();
+    return vi.mocked(confirmCharacterAction).mock.lastCall![1];
+  };
+  const foes = [{ id: 'wolf', label: 'Wolf', distance_feet: 5 }, { id: 'ghoul', label: 'Ghoul', distance_feet: 20 }, { id: 'far', label: 'Bat', distance_feet: 90, unavailable_reason: 'too far away' }];
+
+  it('sends the entry or the slot level the list names', async () => {
+    show('list', { kind: 'combat-rage', label: 'Rage' }, { kind: 'font-of-inspiration', slot_level: 3, label: 'Font of Inspiration' }, { kind: 'combat-channel-divinity', entry_id: 'divine-spark:heal', label: 'Divine Spark' });
+    for (const [value, intent] of [
+      ['combat-rage', { kind: 'combat-rage' }],
+      ['font-of-inspiration:3', { kind: 'font-of-inspiration', slot_level: 3 }],
+      ['combat-channel-divinity:divine-spark:heal', { kind: 'combat-channel-divinity', entry_id: 'divine-spark:heal' }],
+    ] as const) {
+      await offer(value, { intent: { actor_id: 'hero', ...intent }, targets: [] });
+      expect(previewCharacterAction).toHaveBeenLastCalledWith('list', { actor_id: 'hero', ...intent });
+    }
+  });
+  it('offers the escape without a check only under Freedom of Movement', async () => {
+    const free = 'combat-escape:free-movement';
+    show('held');
+    expect(screen.queryByRole('option', { name: /Slip out of a grapple/ })).toBeNull();
+    cleanup();
+    render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="free" actorId="hero" sheet={{ ...acting(), capabilities: [{ id: 'freedom-of-movement', label: 'Freedom of Movement', playable: true, source_id: 'spell' }] }} /></QueryClientProvider>);
+    await offer(free, { intent: { actor_id: 'hero', kind: 'combat-escape', skill: 'free-movement' }, targets: [] });
+    expect(previewCharacterAction).toHaveBeenLastCalledWith('free', { actor_id: 'hero', kind: 'combat-escape', skill: 'free-movement' });
+  });
+  it('asks for the target an action needs', async () => {
+    show('needs', { kind: 'combat-end-quivering-palm', entry_id: 'detonate', label: 'Detonate' });
+    const button = await offer('combat-end-quivering-palm:detonate', { intent: { actor_id: 'hero', kind: 'combat-end-quivering-palm', entry_id: 'detonate' }, targets: foes, target_choice: 'required' });
+    expect(button).toBeDisabled();
+    await userEvent.selectOptions(screen.getByLabelText('Attack target'), 'wolf');
+    expect(await confirmed()).toMatchObject({ target_id: 'wolf', intent: { entry_id: 'detonate' } });
+  });
+  it('confirms without a target the action can do without', async () => {
+    show('may', { kind: 'combat-dash', entry_id: 'step-of-the-wind', label: 'Step of the Wind' });
+    expect(await offer('combat-dash:step-of-the-wind', { intent: { actor_id: 'hero', kind: 'combat-dash', entry_id: 'step-of-the-wind' }, targets: foes, target_choice: 'optional' })).toBeEnabled();
+    expect(screen.getByLabelText('Willing creature to take along (optional)')).toHaveValue('');
+    expect(await confirmed()).not.toHaveProperty('target_id');
+  });
+  it('lets an action take several creatures in reach, and another option of it', async () => {
+    show('several', { kind: 'combat-lands-aid', label: "Land's Aid" });
+    const choices = [{ kind: 'combat-lands-aid', entry_id: '', label: 'Heal nobody' }, { kind: 'combat-lands-aid', entry_id: 'heal:self', label: 'Heal yourself' }];
+    await offer('combat-lands-aid', { intent: { actor_id: 'hero', kind: 'combat-lands-aid' }, targets: foes, target_choice: 'required', max_targets: 2, choices });
+    const group = screen.getByRole('group', { name: 'Targets (one to 2)' });
+    expect(within(group).getByLabelText(/Bat/)).toBeDisabled();
+    vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'combat-lands-aid', entry_id: 'heal:self' }, targets: foes, target_choice: 'optional', max_targets: 2, choices } as ActionPreview);
+    await userEvent.selectOptions(screen.getByLabelText('Option'), 'Heal yourself');
+    expect(previewCharacterAction).toHaveBeenLastCalledWith('several', { actor_id: 'hero', kind: 'combat-lands-aid', entry_id: 'heal:self' });
+    const free = await screen.findByRole('group', { name: 'Targets (up to 2)' });
+    expect(screen.getByRole('button', { name: 'Confirm action' })).toBeEnabled();
+    await userEvent.click(within(free).getByLabelText(/Wolf/));
+    await userEvent.click(within(free).getByLabelText(/Ghoul/));
+    expect(await confirmed()).toMatchObject({ target_ids: ['wolf', 'ghoul'], intent: { entry_id: 'heal:self' } });
+  });
+  it("divides Preserve Life's Hit Points before it can be confirmed", async () => {
+    show('shares', { kind: 'combat-channel-divinity', entry_id: 'preserve-life', label: 'Preserve Life' });
+    const intent = { actor_id: 'hero', kind: 'combat-channel-divinity', entry_id: 'preserve-life' };
+    vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, available: false, reason: 'Choose how to share the Hit Points.', intent, targets: foes, share_pool: 20 } as ActionPreview);
+    await userEvent.selectOptions(screen.getByLabelText('Character action'), 'combat-channel-divinity:preserve-life');
+    await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
+    const wolf = await screen.findByLabelText(/^Wolf/);
+    expect(screen.getByLabelText(/^Bat/)).toBeDisabled();
+    const share = screen.getByRole('button', { name: 'Preview these shares' });
+    expect(share).toBeDisabled();
+    await userEvent.type(wolf, '15');
+    await userEvent.type(screen.getByLabelText(/^Ghoul/), '6');
+    expect(share).toBeDisabled();
+    await userEvent.clear(wolf);
+    await userEvent.type(wolf, '14');
+    expect(screen.getByText('Shared: 20 of 20.')).toBeVisible();
+    const entry_id = 'preserve-life:wolf=14,ghoul=6';
+    vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { ...intent, entry_id }, targets: foes, share_pool: 20 } as ActionPreview);
+    await userEvent.click(share);
+    expect(previewCharacterAction).toHaveBeenLastCalledWith('shares', { ...intent, entry_id });
+    expect(await screen.findByRole('button', { name: 'Confirm action' })).toBeEnabled();
+    // Shares written since the preview need one of their own.
+    await userEvent.type(screen.getByLabelText(/^Ghoul/), '{backspace}5');
+    expect(screen.getByRole('button', { name: 'Confirm action' })).toBeDisabled();
+    await userEvent.type(screen.getByLabelText(/^Ghoul/), '{backspace}6');
+    expect((await confirmed()).intent.entry_id).toBe(entry_id);
+  });
 });
 
 // The touched creature is chosen from the preview: the Paladin or an ally.
 it('asks which creature Lay On Hands touches', async () => {
-  const paladin = { ...sheet, scope: 'paladin-5-features-isolated-fixture', capabilities: [{ id: 'lay-on-hands', label: 'Lay On Hands', source_id: 's', playable: true }], resources: [{ id: 'lay-on-hands', label: 'Lay On Hands (pool)', current: 25, maximum: 25, source_id: 's' }] } as unknown as CharacterSheetProjection;
+  const paladin = { ...sheet, scope: 'paladin-5-features-isolated-fixture', class_actions: [{ kind: 'combat-lay-on-hands', entry_id: 'heal-5', label: 'Lay On Hands: heal 5 Hit Points' }] } as unknown as CharacterSheetProjection;
   vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'combat-lay-on-hands', entry_id: 'heal-5' }, targets: [{ id: 'hero', label: 'Yourself', unavailable_reason: 'the creature is missing only 0 Hit Points' }, { id: 'hound', label: 'Hound', distance_feet: 5 }], costs: [{ resource_id: 'bonus-action', amount: 1 }, { resource_id: 'lay-on-hands', amount: 5 }] });
   vi.mocked(confirmCharacterAction).mockResolvedValueOnce({ action_id: 'laid', turn_number: 1, narrative: 'Lay On Hands with a Bonus Action on Hound.', state_changes: [], combat_active: true, resolution_events: [] });
   render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="paladin" actorId="hero" sheet={paladin} /></QueryClientProvider>);
@@ -990,28 +958,17 @@ it('asks which creature Lay On Hands touches', async () => {
   expect(vi.mocked(confirmCharacterAction).mock.calls[0][1]).toMatchObject({ target_id: 'hound', intent: { kind: 'combat-lay-on-hands', entry_id: 'heal-5' } });
 });
 
-it('hides Lay On Hands from a sheet without the feature', () => {
-  render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="fighter" actorId="hero" sheet={{ ...sheet, scope: 'fighter-3-features-isolated-fixture' } as unknown as CharacterSheetProjection} /></QueryClientProvider>);
-  const values = Array.from((screen.getByLabelText('Character action') as HTMLSelectElement).options).map(option => option.value);
-  expect(values.some(value => value.startsWith('combat-lay-on-hands'))).toBe(false);
-});
-
-// The isolated Rogue's Steady Aim, Dagger attack and Stroke of Luck.
-it('offers a Rogue Steady Aim, its Dagger and Stroke of Luck', async () => {
+it('offers a Rogue Stroke of Luck', async () => {
   const rogue = {
     ...sheet, scope: 'rogue-20-features-isolated-fixture',
-    capabilities: ['sneak-attack', 'steady-aim', 'stroke-of-luck'].map(id => ({ id, label: id, source_id: 's', playable: true })),
+    capabilities: ['sneak-attack', 'stroke-of-luck'].map(id => ({ id, label: id, source_id: 's', playable: true })),
     resources: [{ id: 'hit-dice', label: 'Hit Dice (d8)', current: 20, maximum: 20, source_id: 's' }, { id: 'stroke-of-luck', label: 'Stroke of Luck', current: 1, maximum: 1, source_id: 's' }],
     save_damage: { id: 's1', ability: 'wisdom', dc: 20, damage_type: 'psychic', dice_count: 2, die_sides: 6 },
   } as unknown as CharacterSheetProjection;
   render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="rogue" actorId="hero" sheet={rogue} /></QueryClientProvider>);
   const menu = screen.getByLabelText('Character action');
   const values = Array.from((menu as HTMLSelectElement).options).map(option => option.value);
-  expect(values).toEqual(expect.arrayContaining(['combat-steady-aim', 'save-damage-resolve:stroke-of-luck']));
-  vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'combat-steady-aim' } });
-  await userEvent.selectOptions(menu, 'combat-steady-aim');
-  await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));
-  expect(previewCharacterAction).toHaveBeenLastCalledWith('rogue', { actor_id: 'hero', kind: 'combat-steady-aim' });
+  expect(values).toEqual(expect.arrayContaining(['save-damage-resolve:stroke-of-luck']));
   vi.mocked(previewCharacterAction).mockResolvedValueOnce({ ...ready, intent: { actor_id: 'hero', kind: 'save-damage-resolve', entry_id: 's1:stroke-of-luck' } });
   await userEvent.selectOptions(menu, 'save-damage-resolve:stroke-of-luck');
   await userEvent.click(screen.getByRole('button', { name: 'Preview action' }));

@@ -273,22 +273,24 @@ func TestRogueWeaponMastery(t *testing.T) {
 		}
 	}
 	current := []string{"Dagger", "Shortbow"}
-	next, err := ReplaceRogueMastery(current, "Shortbow", "Rapier", true)
-	if err != nil || !slices.Equal(next, []string{"Dagger", "Rapier"}) || !slices.Equal(current, []string{"Dagger", "Shortbow"}) {
-		t.Fatalf("%v %v %v", err, next, current)
+	master := rogueBuild(t, 1).sheet()
+	next, source, err := SelectMastery(master, current, "", "Shortbow>Rapier", true)
+	if err != nil || source != rogueMasterySource || !slices.Equal(next, []string{"Dagger", "Rapier"}) || !slices.Equal(current, []string{"Dagger", "Shortbow"}) {
+		t.Fatalf("%v %v %v %v", err, next, source, current)
 	}
-	for name, tc := range map[string]struct {
-		drop, add string
-		finished  bool
-	}{
-		"a rest only started":   {"Shortbow", "Rapier", false},
-		"a weapon not mastered": {"Rapier", "Shortsword", true},
-		"a duplicate":           {"Shortbow", "Dagger", true},
-		"an unproficient add":   {"Shortbow", "Longsword", true},
+	for name, choice := range map[string]string{
+		"a weapon not mastered": "Rapier>Shortsword", "a duplicate": "Shortbow>Dagger", "an unproficient add": "Shortbow>Longsword",
 	} {
-		if _, err := ReplaceRogueMastery(current, tc.drop, tc.add, tc.finished); err == nil {
+		if _, _, err := SelectMastery(master, current, "", choice, true); err == nil {
 			t.Errorf("%s accepted", name)
 		}
+	}
+	// An older Rogue without a recorded choice makes it once.
+	if first, _, err := SelectMastery(master, nil, RogueMasteryChoice, "Dagger>Shortbow", false); err != nil || !slices.Equal(first, current) {
+		t.Errorf("first choice: %v %v", first, err)
+	}
+	if _, _, err := SelectMastery(master, current, RogueMasteryChoice, "Rapier>Shortbow", false); err == nil {
+		t.Error("the first choice was made twice")
 	}
 
 	// The Rogue sheet has the feature, and the shared lookup applies the

@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -15,7 +16,7 @@ import (
 )
 
 const fightUsage = "Use /fight to list creatures, or /fight TARGET-ID [WEAPON-ID] to roll Initiative.\n" +
-	"On your turn: /fight approach, retreat, move, dash, dodge, disengage, hide or end-turn. When a charm or a suggestion holds everyone left, or they are objects: /fight stop.\n" +
+	"On your turn: /fight approach [TARGET-ID], retreat [TARGET-ID], move, dash, dodge, disengage, hide or end-turn. To leave a grapple or a restraint: /fight escape athletics|acrobatics, or escape free with Freedom of Movement. What your class features do is under /feature. When a charm or a suggestion holds everyone left, or they are objects: /fight stop.\n" +
 	"When a creature gives you a reaction: /fight react [WEAPON-ID], shield SLOT, counterspell SLOT, rebuke [SLOT], deflect, uncanny-dodge, cutting-words attack|damage, countercharm, hunters-defense, stones-endurance or storms-thunder; /fight decline turns it down. To cast from a Spell Scroll, give scroll:ITEM-ID in place of SLOT.\n" +
 	"Dragonborn: /fight breath cone|line, or wings [dismiss]. Orc: /fight rush. Goliath: /fight boon [TARGET-ID] after a hit, jaunt, or large-form [end].\n" +
 	"Undead you raised: /fight animate-dead attack|dodge or create-undead attack|dodge commands them with a Bonus Action, and finger-of-death attack|dodge orders Zombies with no action. Objects you animated: /fight animate-objects attack|dodge. A giant insect: /fight giant-insect attack|dodge, and a Draconic Spirit: /fight summon-dragon attack|dodge, both with no action. An object that True Polymorph made a creature: /fight true-polymorph attack|dodge, with no action. Your servants: /fight planar-ally attack|dodge, planar-binding attack|dodge and simulacrum attack|dodge, also with no action.\n" +
@@ -27,16 +28,21 @@ const fightUsage = "Use /fight to list creatures, or /fight TARGET-ID [WEAPON-ID
 
 // fightMoves are the steps /fight previews that name nothing else.
 var fightMoves = map[string]game.ActionIntent{
-	"dash":                 {Kind: combat.EncounterDash},
-	"dodge":                {Kind: combat.EncounterDodge},
-	"disengage":            {Kind: combat.EncounterDisengage},
-	"hide":                 {Kind: combat.EncounterHide},
-	"deflect":              {Kind: combat.EncounterDeflect},
-	"uncanny-dodge":        {Kind: combat.EncounterUncannyDodge},
-	"cutting-words attack": {Kind: combat.EncounterCuttingWords, EntryID: "attack"},
-	"cutting-words damage": {Kind: combat.EncounterCuttingWords, EntryID: "damage"},
-	"countercharm":         {Kind: srd521.CountercharmAction},
-	"hunters-defense":      {Kind: combat.EncounterHuntersDefense},
+	"dash":              {Kind: combat.EncounterDash},
+	"dodge":             {Kind: combat.EncounterDodge},
+	"disengage":         {Kind: combat.EncounterDisengage},
+	"hide":              {Kind: combat.EncounterHide},
+	"escape athletics":  {Kind: combat.EncounterEscape, Skill: "athletics"},
+	"escape acrobatics": {Kind: combat.EncounterEscape, Skill: "acrobatics"},
+	// A raging Barbarian's Primal Knowledge.
+	"escape acrobatics strength": {Kind: combat.EncounterEscape, Skill: "acrobatics", Ability: "strength"},
+	"escape free":                {Kind: combat.EncounterEscape, Skill: srd521.FreeEscapeSkill},
+	"deflect":                    {Kind: combat.EncounterDeflect},
+	"uncanny-dodge":              {Kind: combat.EncounterUncannyDodge},
+	"cutting-words attack":       {Kind: combat.EncounterCuttingWords, EntryID: "attack"},
+	"cutting-words damage":       {Kind: combat.EncounterCuttingWords, EntryID: "damage"},
+	"countercharm":               {Kind: srd521.CountercharmAction},
+	"hunters-defense":            {Kind: combat.EncounterHuntersDefense},
 	// An Infernal Tiefling casts Hellish Rebuke once without a slot.
 	"rebuke":           {Kind: combat.EncounterHellishRebuke, EntryID: srd521.CohortSpecies, SlotLevel: 1},
 	"breath cone":      {Kind: combat.EncounterBreathWeapon, EntryID: srd521.BreathWeaponCone},
@@ -84,8 +90,8 @@ var fightMoves = map[string]game.ActionIntent{
 // fightSpells are the reaction spells /fight casts with a slot or a scroll.
 var fightSpells = map[string]string{"rebuke": combat.EncounterHellishRebuke, "shield": combat.EncounterShield, "counterspell": combat.EncounterCounterspell}
 
-// fightIntent reads the words after /fight. target is the creature to fight or
-// to use a Goliath's boon on.
+// fightIntent reads the words after /fight. target is the creature to fight, to
+// step toward or away from, or to use a Goliath's boon on.
 func fightIntent(words []string) (intent game.ActionIntent, target uuid.UUID, ok bool) {
 	if len(words) == 0 {
 		return game.ActionIntent{Kind: combat.EncounterStart}, uuid.Nil, true
@@ -121,6 +127,9 @@ func fightIntent(words []string) (intent game.ActionIntent, target uuid.UUID, ok
 	case kind != "":
 		slot, err := strconv.Atoi(last)
 		return game.ActionIntent{Kind: kind, SlotLevel: slot}, uuid.Nil, err == nil && slot >= 1 && slot <= 9
+	case words[0] == "approach" || words[0] == "retreat":
+		target, err := uuid.Parse(last)
+		return game.ActionIntent{Kind: guardiansMoves[words[0]]}, target, err == nil && target != uuid.Nil
 	case words[0] == "react":
 		return game.ActionIntent{Kind: combat.EncounterReact, EntryID: last}, uuid.Nil, last == "" || uuid.Validate(last) == nil || strings.HasPrefix(last, srd521.FormAttackPrefix)
 	case words[0] == "boon":
@@ -236,6 +245,23 @@ func (a *App) fightPrepared(m fightPreparedMsg) {
 		case m.target == uuid.Nil:
 			a.systemSay("Creatures ready to fight: " + strings.Join(known, ", ") + ". Run /fight TARGET-ID to roll Initiative.")
 			return
+		}
+	}
+	// A step among several foes may name the one it is measured from.
+	if kind := m.p.Intent.Kind; (kind == combat.EncounterApproach || kind == combat.EncounterRetreat) && len(m.p.Targets) > 0 {
+		i := slices.IndexFunc(m.p.Targets, func(t game.ActionTarget) bool { return t.ID == m.target })
+		switch {
+		case i >= 0:
+			request.TargetID, label = m.target, m.p.Targets[i].Label+": "
+		case m.target != uuid.Nil:
+			a.systemSay("That target is unavailable.")
+			return
+		default:
+			known := make([]string, len(m.p.Targets))
+			for i, t := range m.p.Targets {
+				known[i] = t.Label + " (" + t.ID.String() + ")"
+			}
+			label = "Your foes: " + strings.Join(known, ", ") + ". "
 		}
 	}
 	a.records.pack = request

@@ -13,6 +13,7 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
+	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 )
 
 // confirmCreationChoice saves the previewed choice on the isolated build and,
@@ -465,6 +466,27 @@ func (e *Engine) CreationChoices(ctx context.Context, campaignID uuid.UUID) ([]s
 		return nil, err
 	}
 	return e.openCreationChoices(ctx, campaignID, pc)
+}
+
+// ClassActions lists what the acting character's class features give, for the
+// terminal's /feature.
+func (e *Engine) ClassActions(ctx context.Context, campaignID uuid.UUID) ([]srd521.ClassAction, error) {
+	if e.baseDB == nil {
+		return nil, ErrActionRefresh
+	}
+	_, pc, err := e.actingSnapshot(ctx, campaignID)
+	if err != nil {
+		return nil, err
+	}
+	row, err := statedb.New(e.baseDB).GetPlayerCharacterByID(ctx, db.ToPgUUID(pc.ID))
+	if err != nil {
+		return nil, err
+	}
+	sheet, err := game.ProjectCharacterSheet(ctx, e.baseDB, row)
+	if err != nil {
+		return nil, err
+	}
+	return sheet.ClassActions, nil
 }
 
 // PreviewCreationChoice previews the open option an entry ID names. It returns

@@ -399,6 +399,7 @@ func PreviewStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 			prepared.Preview.SceneForm = form
 		}
 	}
+	prepared.Preview.TargetChoice = targetChoice(prepared)
 	return prepared, nil
 }
 

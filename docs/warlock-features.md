@@ -2,8 +2,8 @@
 
 Part of #2154. These run on the isolated [class feature fixtures](class-features.md):
 an entitled Warlock of any level from 1 to 20, built as in [class
-resources](class-resources.md). No player can reach one, and nothing here adds
-class creation, production multiclass entry or other production eligibility.
+resources](class-resources.md). Characters [made in play](class-creation.md) use the same rules;
+multiclassing isn't open to them.
 Source facts are adapted from SRD 5.2.1 PDF pp. 71-76, 97 and 104-106.
 
 ## Entry
@@ -77,8 +77,8 @@ refused with no slot expended, after it was used, and during an active
 encounter, whose 6-second turns can't hold a 1-minute rite. It is not casting.
 From Warlock level 20, Eldritch Master (#1496) makes the rite restore every
 expended slot: a Warlock 20 with four spent regains four. It is still a
-1-minute rite once per Long Rest. The web client offers it with the other class features; the TUI lists it but
-has no command.
+1-minute rite once per Long Rest. Both clients list it as a [class
+action](class-actions.md).
 
 ## Eldritch Blast (#1593)
 
@@ -371,7 +371,8 @@ replaces the earlier one, and the rest receipt records both under
 or a list of types refuses the whole rest before anything changes. A rest
 without a choice keeps the old type. A Long Rest stopped early gives a Short
 Rest's benefits, so it may choose too. The web client's Short and Long Rest
-forms offer the twelve types; the TUI has no rest command.
+forms offer the twelve types; the terminal takes `resilience=DAMAGE-TYPE` after
+`/rest short` or `/rest long`.
 
 ## Fiend Patron: Dark One's Blessing (#1497)
 

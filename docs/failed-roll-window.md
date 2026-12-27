@@ -67,8 +67,8 @@ Action `combat-roll-choice` with `entry_id`:
 
 - **Web.** While the window waits, the combat view shows the failed roll and
   one button per choice; each opens the ordinary preview and confirmation.
-- **TUI.** The terminal has no encounter weapon attack, Hide or Escape command,
-  so it has no control for this window.
+- **TUI.** The terminal has no control for this window. A player who gets one
+  answers it in the web app.
 
 ## Not covered
 

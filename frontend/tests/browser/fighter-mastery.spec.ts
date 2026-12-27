@@ -39,8 +39,8 @@ for (const [width,level,count] of [[390,1,3],[1440,16,6]] as const) {
     await preview.click();await confirm.press('Enter');
     await expect(control.getByRole('status')).toContainText('Initial Fighter masteries');
     await control.getByRole('combobox',{name:'Weapon Mastery timing',exact:true}).selectOption('rest-long');
-    await control.getByRole('textbox',{name:'First weapon name'}).fill('Dagger');
-    await control.getByRole('textbox',{name:'Second weapon name'}).fill('Greatsword');
+    await control.getByRole('textbox',{name:'Weapon to replace'}).fill('Dagger');
+    await control.getByRole('textbox',{name:'New weapon'}).fill('Greatsword');
     await preview.click();await confirm.press('Enter');
     await expect(control.getByRole('alert')).toContainText('Could not confirm delivery');
     await page.reload();await tab.click();

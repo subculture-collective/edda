@@ -55,7 +55,7 @@ for (const width of [1440, 390]) {
 test("A Circle of the Land Druid previews Nature's Sanctuary and its move", async ({ page, game }) => {
   await page.route('**/api/v1/campaigns/alpha/character', route => route.fulfill({ json: {
     ...character(), rules_version: 'srd-5.2.1',
-    sheet: { ...fixture.sheet, scope: 'druid-14-features-isolated-fixture', capabilities: [{ id: 'natures-sanctuary', label: "Nature's Sanctuary", source_id: 'srd', playable: true }] },
+    sheet: { ...fixture.sheet, scope: 'druid-14-features-isolated-fixture', capabilities: [{ id: 'natures-sanctuary', label: "Nature's Sanctuary", source_id: 'srd', playable: true }], class_actions: [{ kind: 'combat-natures-sanctuary', label: "Nature's Sanctuary" }, { kind: 'combat-move-natures-sanctuary', label: "Move your Nature's Sanctuary" }] },
   } }));
   const kinds: string[] = [];
   await page.route('**/api/v1/campaigns/alpha/character/action-preview?*', route => {

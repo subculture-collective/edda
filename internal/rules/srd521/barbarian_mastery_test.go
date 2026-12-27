@@ -2,6 +2,7 @@ package srd521
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -41,29 +42,43 @@ func TestBarbarianWeaponMasteryChoices(t *testing.T) {
 	}
 }
 
-// A completed Long Rest allows replacing exactly one choice.
+// A completed Long Rest replaces exactly one mastered weapon, and the attacks
+// read what the Barbarian's own choices say, not only the two from creation.
 func TestBarbarianWeaponMasteryReplacement(t *testing.T) {
 	current := []string{"Greataxe", "Handaxe", "Spear"}
-	next, err := ReplaceBarbarianMastery(4, current, "Spear", "Maul", true)
-	if err != nil || !slices.Equal(next, []string{"Greataxe", "Handaxe", "Maul"}) || !slices.Equal(current, []string{"Greataxe", "Handaxe", "Spear"}) {
-		t.Fatalf("replace: %v %v", next, err)
+	f := barbarianAdvancer(t, 5)
+	sheet := f.sheet()
+	next, source, err := SelectMastery(sheet, current, "", "Spear>Maul", true)
+	if err != nil || source != barbarianMasterySource || !slices.Equal(next, []string{"Greataxe", "Handaxe", "Maul"}) || !slices.Equal(current, []string{"Greataxe", "Handaxe", "Spear"}) {
+		t.Fatalf("replace: %v %s %v", next, source, err)
 	}
-	for name, tc := range map[string]struct {
-		drop, add string
-		finished  bool
-	}{
-		"no finished rest":      {"Spear", "Maul", false},
-		"not a mastered weapon": {"Maul", "Dagger", true},
-		"already mastered":      {"Spear", "Handaxe", true},
-		"a ranged weapon":       {"Spear", "Longbow", true},
-		"an unknown weapon":     {"Spear", "Lightsaber", true},
+	for name, choice := range map[string]string{
+		"not a mastered weapon": "Maul>Dagger", "already mastered": "Spear>Handaxe", "a ranged weapon": "Spear>Longbow",
+		"an unknown weapon": "Spear>Lightsaber", "two at once": "Spear>Maul>Dagger",
 	} {
-		if _, err := ReplaceBarbarianMastery(4, current, tc.drop, tc.add, tc.finished); err == nil {
+		if _, _, err := SelectMastery(sheet, current, "", choice, true); err == nil {
 			t.Errorf("%s accepted", name)
 		}
 	}
-	// A saved list that no longer fits its row can't be replaced from.
-	if _, err := ReplaceBarbarianMastery(3, current, "Spear", "Maul", true); err == nil {
-		t.Error("replaced from a list that is too long for the row")
+	if _, _, err := SelectMastery(sheet, current[:2], "", "Greataxe>Maul", true); err == nil {
+		t.Error("replaced from a list that is too short for the level")
+	}
+	if _, options, ok := MasteryList(sheet, BarbarianMasteryChoice, current); !ok || !strings.Contains(options[0], "Maul") || strings.Contains(options[0], "Longbow") || !strings.Contains(options[1], "Spear") {
+		t.Errorf("list: %v %v", options, ok)
+	}
+	if _, _, ok := MasteryList(sheet, RogueMasteryChoice, current); ok {
+		t.Error("a Barbarian was offered the Rogue's list")
+	}
+
+	stats := f.stats(map[string]any{"srd521_creation": map[string]any{"weapon_mastery": current[:2]}})
+	for weapon, want := range map[string]string{"greataxe": MasteryCleave, "spear": MasterySap, "maul": ""} {
+		if got, err := WeaponMastery(sheet, stats, weapon); err != nil || got != want {
+			t.Errorf("%s: %q %v, want %q", weapon, got, err, want)
+		}
+	}
+	// A mastery picked just before the level that gives it doesn't work yet.
+	early := barbarianAdvancer(t, 3)
+	if got, err := WeaponMastery(early.sheet(), early.stats(nil), "spear"); err != nil || got != "" {
+		t.Errorf("next level's mastery: %q %v", got, err)
 	}
 }

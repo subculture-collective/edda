@@ -2,8 +2,7 @@
 
 Part of #2159 (Cleric) and #2156 (Paladin). These run on the isolated [class
 feature fixtures](class-features.md): an entitled Cleric or Paladin of any level
-from 1 to 20. No player can reach one, and nothing here adds class creation,
-production eligibility. A Cleric's spellcasting is in [Cleric features](cleric-features.md). Source facts are adapted
+from 1 to 20. Characters [made in play](class-creation.md) use the same rules. A Cleric's spellcasting is in [Cleric features](cleric-features.md). Source facts are adapted
 from SRD 5.2.1 PDF pp. 36-40 and 53-57.
 
 ## The pool (#561, #864)
@@ -163,8 +162,8 @@ roster](foe-roster.md#holy-ward).
   [played](#sacred-weapon-878).
 - Disciple of Life, Blessed Healer, Supreme Healing, Divine Intervention and
   Potent Spellcasting are in [Cleric features](cleric-features.md).
-- The web and terminal clients do not offer these actions yet; they are API
-  intents. The terminal lists the capabilities.
+- The web and the terminal offer the options in their list of [class
+  actions](class-actions.md).
 
 ## Sacred Weapon (#878)
 
@@ -192,5 +191,5 @@ start, 10 minutes). While it is live:
 **Limits.** The weapon's Bright Light (20 feet) and Dim Light (20 feet more) are
 stated in the previews and the receipt; the encounter's light model does not
 change. Ending it by choice with no action is not played. It runs in an encounter
-on the Paladin's turn only, and the web and terminal clients do not offer it yet
-(it is an API intent).
+on the Paladin's turn only. The [class actions](class-actions.md) list one entry
+for each Melee weapon in the Paladin's hands.

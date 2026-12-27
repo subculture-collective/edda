@@ -148,6 +148,9 @@ func (e *Encounter) standing(id uuid.UUID) bool {
 	return e.Living(id) && e.actor(id).Standing()
 }
 
+// Facing is the foe the player's move is measured from when it names none.
+func (e *Encounter) Facing() uuid.UUID { return e.npc().ID }
+
 // FocusOn makes foe id the focus: the current focus's facts move to its actor
 // and id's facts become the encounter's. It refuses a creature that is not a
 // foe here.
