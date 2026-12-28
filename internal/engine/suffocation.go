@@ -60,6 +60,9 @@ func (e *Engine) DeclareAir(ctx context.Context, campaign, owner uuid.UUID, d ga
 	if active != nil && active.StartedAt > now {
 		return nil, conflict("Suffocation history is ahead of the clock.")
 	}
+	if name, _ := srd521.WornImmunity(pc.Stats, srd521.WithoutAir, now); name != "" && d.Mode != srd521.BreathingMode {
+		return nil, RulingRefusal{Reason: "With the " + name + ", " + pc.Name + " breathes normally in any environment."}
+	}
 	receipt := &srd521.SuffocationReceipt{RulesVersion: "srd-5.2.1", Kind: "air-ruling", Mode: d.Mode, At: now, SourceIDs: []string{srd521.SuffocationSource}}
 	if d.Mode == srd521.BreathingMode {
 		if active == nil {
@@ -190,18 +193,11 @@ func (r *emanationRun) suffocationTurnEnd(ctx context.Context, enc *combat.Encou
 		receipt.Reason = fmt.Sprintf("Suffocating at own turn end: Exhaustion %d → %d.", receipt.Exhaustion.Before, receipt.Exhaustion.After)
 		if receipt.Exhaustion.Died {
 			receipt.Reason += " Exhaustion level 6: died."
-			concentration, err := applyConcentrationEvents(ctx, r.tx, r.campaignID, actor, 0, []srd521.ConcentrationEvent{{Kind: srd521.ConcentrationDead}}, enc, r.dice)
+			ended, err := smothered(ctx, r.tx, r.campaignID, actor, now, enc, r.dice)
 			if err != nil {
 				return err
 			}
-			r.concentration = append(r.concentration, concentration...)
-			if err := endWardingBondAtZero(ctx, r.tx, r.campaignID, actor); err != nil {
-				return err
-			}
-			if _, err := endMist(ctx, r.tx, r.campaignID, actor, now, enc); err != nil {
-				return err
-			}
-			enc.Status = "completed"
+			r.concentration = append(r.concentration, ended...)
 		}
 	} else {
 		receipt.Reason = fmt.Sprintf("Holding breath at own turn end: %d seconds remain.", receipt.Remaining)

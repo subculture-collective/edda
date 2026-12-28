@@ -23,7 +23,7 @@ func (g MagicGift) Permanent() bool {
 
 // magicGiftLevels is the character level from which the storyteller can give
 // each rarity. The source names no levels: they are Edda's own.
-var magicGiftLevels = map[string]int{"common": 1, "uncommon": 1, "rare": 5, "very-rare": 11, "legendary": 17}
+var magicGiftLevels = map[string]int{"common": 1, "uncommon": 1, "rare": 5, "very-rare": 11, "legendary": 17, rarityArtifact: 17}
 
 // FromLevel is the lowest character level the storyteller gives the item to.
 func (g MagicGift) FromLevel() int { return magicGiftLevels[g.Item.Listing.Rarity] }
@@ -178,6 +178,9 @@ func MagicGiftNamed(name string) (gift MagicGift, found bool, err error) {
 		family, _, _ := strings.Cut(listing.Name, " (")
 		if listing.family == healingPotionSlug || key != EquipmentNameKey(listing.Name) && key != EquipmentNameKey(family) {
 			continue
+		}
+		if kindsOf[listing.family] == family && key != EquipmentNameKey(listing.Name) {
+			return MagicGift{}, true, fmt.Errorf("name the kind, such as %s", listing.Name)
 		}
 		switch rowSlug(listing.Identity) {
 		case RingOfResistanceID, ArmorOfResistanceID:

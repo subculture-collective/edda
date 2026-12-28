@@ -86,6 +86,7 @@ var weaponItems = map[string]weaponItem{
 	HolyAvengerID:       {attune: true, classes: []string{"paladin"}, bonus: 3, dice: 2, sides: 10, damage: "radiant", against: []string{"fiend", "undead"}, name: "Holy Avenger %s", gives: "+3 to attack and damage rolls made with it, and 2d10 extra Radiant damage to a Fiend or an Undead it hits; its aura against magic is not played yet"},
 	MaceOfDisruptionID:  {attune: true, dice: 2, sides: 6, damage: "radiant", against: []string{"fiend", "undead"}, held: wornEffect{attune: true, bright: 20, dim: 20}, gives: "2d6 extra Radiant damage to a Fiend or an Undead it hits; one left with 25 Hit Points or fewer makes a DC 15 Wisdom saving throw or is destroyed, and is Frightened until the end of your next turn if it succeeds; it sheds Bright Light for 20 feet and Dim Light for 20 feet more while you hold it"},
 	MaceOfSmitingID:     {bonus: 1, twenty: 7, twentyType: "bludgeoning", gives: "+1 to attack and damage rolls made with it, or +3 against a Construct; a 20 on the d20 deals 7 extra Bludgeoning damage, or 14 to a Construct, which is destroyed if that leaves it with 25 Hit Points or fewer"},
+	MaceOfTerrorID:      {attune: true, gives: "while you hold it, " + maceGives},
 	NineLivesStealerID:  {attune: true, bonus: 2, name: "Nine Lives Stealer %s", gives: "+2 to attack and damage rolls made with it; a creature with fewer than 100 Hit Points that you attack with a 20 on the d20 makes a DC 15 Constitution saving throw or is slain, once for each of its 1d8 + 1 charges"},
 	ScimitarOfSpeedID:   {attune: true, bonus: 2, gives: "+2 to attack and damage rolls made with it, and one attack with it as a Bonus Action on each of your turns"},
 	SwordOfLifeStealing: {attune: true, twenty: 15, twentyType: "necrotic", spares: []string{"construct", "undead"}, name: "%s of Life Stealing", gives: "a 20 on the d20 deals 15 extra Necrotic damage, and you gain as many Temporary Hit Points as the creature takes; Constructs and Undead are spared"},
@@ -218,15 +219,6 @@ func ApplyWeaponItem(r *AttackReceipt, weaponType, creatureType string, dice Dic
 // headless are the creature types Edda rules have no head they need: a Vorpal
 // Sword deals its extra damage to them instead.
 var headless = []string{"construct", "elemental", "ooze", "plant", "undead"}
-
-// FlamesReason names why the actor can't light or put out a Flame Tongue now, or
-// "": their own, in the hand and attuned to.
-func FlamesReason(item ItemFacts) string {
-	if !item.Owned || item.ID != FlameTongueID || !item.Held || !item.Attuned {
-		return "You must hold the weapon and be attuned to it."
-	}
-	return ""
-}
 
 // SpeedAttackReason names why the weapon has no Bonus Action attack of its own,
 // or "".

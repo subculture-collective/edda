@@ -37,6 +37,8 @@ type Concentration struct {
 	// spell was cast from, which its later saves and attacks keep.
 	ItemDC     int `json:"item_dc,omitempty"`
 	ItemAttack int `json:"item_attack,omitempty"`
+	// ItemStored is who first cast the spell, when the item stored it.
+	ItemStored *StoredSpell `json:"item_stored,omitempty"`
 }
 
 // EffectReceipt is a public, saved account of timing, costs and required checks.

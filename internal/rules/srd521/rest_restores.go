@@ -81,6 +81,17 @@ func LongRestRestores(stats []byte) (RestRestoration, error) {
 // RestRestores is what a Long Rest would put back for the character.
 func (s *CharacterSheet) RestRestores() RestRestoration { return s.restored }
 
+// FinishedShortRest reports an effect that is a completed Short Rest.
+func FinishedShortRest(effect *EffectReceipt) bool {
+	switch {
+	case effect == nil:
+		return false
+	case effect.Recharge != nil:
+		return effect.Recharge.Event == RestCompleted
+	}
+	return effect.Kind == ShortRest
+}
+
 // FinishedLongRest reports an effect that is a completed Long Rest.
 func FinishedLongRest(effect *EffectReceipt) bool {
 	switch {

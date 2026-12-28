@@ -90,7 +90,11 @@ func confirmItemActivation(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 			if _, err := srd521.Attune(sheet, plan.Attuned, srd521.AttuneRequest{ItemFacts: item.ItemFacts, FocusedShortRest: true}); err != nil {
 				return nil, ErrActionRefresh
 			}
-			if err := setItemProperties(ctx, tx, campaignID, pc.ID, plan.ItemID, map[string]any{srd521.ItemAttunedKey: true}); err != nil {
+			keys := map[string]any{srd521.ItemAttunedKey: true}
+			if item.ID == srd521.DragonOrbID {
+				keys[srd521.ItemControlKey] = "" // The struggle for it begins anew.
+			}
+			if err := setItemProperties(ctx, tx, campaignID, pc.ID, plan.ItemID, keys); err != nil {
 				return nil, err
 			}
 			r.AttunedAfter++
@@ -126,20 +130,6 @@ func confirmItemActivation(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 		}
 		r.Whistle, r.SourceIDs = whistle, whistle.SourceIDs
 		r.Reason = fmt.Sprintf("%s blows the Signal Whistle; it can be heard out to %d feet.", pc.Name, srd521.SignalWhistleFeet)
-	case item.ID == srd521.WandOfMagicDetectionID:
-		cast, err := srd521.UseWand(sheet, item.ItemFacts, srd521.ActionMagic, dice)
-		if err != nil {
-			return nil, ErrActionRefresh
-		}
-		if err := setItemProperties(ctx, tx, campaignID, pc.ID, plan.ItemID, map[string]any{srd521.ItemChargesKey: cast.ChargesAfter}); err != nil {
-			return nil, err
-		}
-		sensed := len(srd521.SensedDetectMagic(prepared.Magic)) > 0
-		r.Wand, r.MagicSensed, r.SourceIDs = cast, &sensed, cast.SourceIDs
-		r.Reason = fmt.Sprintf("%s casts Detect Magic from the wand: charges %d to %d. %s", pc.Name, cast.ChargesBefore, cast.ChargesAfter, sensedText(sensed))
-		if cast.Charge.Conserved {
-			r.Reason += " Use Magic Device rolled a 6: no charge expended."
-		}
 	case item.ID == srd521.RingOfJumpingID:
 		jump, err := srd521.CastRingOfJumping(item.ItemFacts, true, pc.ID.String(), pc.ID.String(), actionID, now)
 		if err != nil {
@@ -151,8 +141,8 @@ func confirmItemActivation(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 		r.Jump = &jump
 		r.SourceIDs = []string{"srd-5.2.1:content/items/ring-of-jumping", "srd-5.2.1:content/spells/jump"}
 		r.Reason = fmt.Sprintf("%s casts Jump from the Ring of Jumping: for 1 minute, once on each turn, a jump of up to 30 feet for 10 feet of movement.", pc.Name)
-	case item.ID == srd521.FlameTongueID:
-		if srd521.FlamesReason(item.ItemFacts) != "" {
+	case item.ID == srd521.FlameTongueID || item.ID == srd521.GemOfBrightnessID:
+		if srd521.LightToggleReason(item.ItemFacts) != "" {
 			return nil, ErrActionRefresh
 		}
 		magic, _ := srd521.ReadMagicItem(plan.Properties)
@@ -160,10 +150,13 @@ func confirmItemActivation(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 		if err := setItemProperties(ctx, tx, campaignID, pc.ID, plan.ItemID, map[string]any{srd521.ItemLitKey: lit}); err != nil {
 			return nil, err
 		}
-		r.Lit, r.SourceIDs = &lit, []string{"srd-5.2.1:content/items/" + srd521.FlameTongueID}
+		r.Lit, r.SourceIDs = &lit, []string{"srd-5.2.1:content/items/" + item.ID}
 		r.Reason = fmt.Sprintf("%s says the command word, and the %s goes out.", pc.Name, item.Name)
-		if lit {
+		switch {
+		case lit && item.ID == srd521.FlameTongueID:
 			r.Reason = fmt.Sprintf("%s says the command word, and flames engulf the %s: 2d6 extra Fire damage on each hit.", pc.Name, item.Name)
+		case lit:
+			r.Reason = fmt.Sprintf("%s says the command word, and the %s sheds Bright Light in a 30-foot radius and Dim Light for 30 feet more.", pc.Name, item.Name)
 		}
 	case item.ID == srd521.PeriaptOfHealthID || item.ID == srd521.PearlOfPowerID:
 		if err := useWornItem(ctx, tx, campaignID, pc, sheet, prepared, r, dice); err != nil {
@@ -177,13 +170,6 @@ func confirmItemActivation(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 		r.Reason += " Fast Hands: the Bonus Action."
 	}
 	return r, nil
-}
-
-func sensedText(sensed bool) string {
-	if sensed {
-		return "You sense magic within 30 feet."
-	}
-	return "You sense no magic within 30 feet."
 }
 
 // consumeItem uses up one of an owned stack whose size the preparation read.

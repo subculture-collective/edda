@@ -75,6 +75,12 @@ type ItemRecord struct {
 	// Left are the seconds Boots of Speed still have, or nil for all of them.
 	Left   *int
 	Scroll *ScrollFacts
+	// Size is which size a Carpet of Flying has, or 0. Strained says that a Ring of X-ray
+	// Vision was used since its wearer's last Long Rest.
+	Size     int
+	Strained bool
+	// Sides are the planes that a Cubic Gate's sides are keyed to, or nil.
+	Sides []string
 	// Scribe is what a scribed scroll saved of its scribe. A found scroll has
 	// none.
 	Scribe *ScribeValues
@@ -100,6 +106,12 @@ func DecodeItemRecord(instance string, properties []byte, owned, equipped bool) 
 			Level *int   `json:"level"`
 		} `json:"srd521_scroll"`
 		Scribe json.RawMessage `json:"srd521_scroll_scribe"`
+		Stored json.RawMessage `json:"srd521_stored"`
+		Parts  map[string]int  `json:"srd521_parts"`
+		Size   int             `json:"srd521_size"`
+		Strain bool            `json:"srd521_used_since_rest"`
+		Rules  string          `json:"srd521_control"`
+		Waits  *PendingSpell   `json:"srd521_pending"`
 	}
 	if json.Unmarshal(properties, &p) != nil {
 		return ItemRecord{}, false
@@ -107,9 +119,25 @@ func DecodeItemRecord(instance string, properties []byte, owned, equipped bool) 
 	// A magic item is known by its own family, also when its record names the
 	// armor or weapon it is made from.
 	magic, isMagic := ReadMagicItem(properties)
-	r := ItemRecord{ItemFacts: ItemFacts{Instance: instance, ID: p.ID, Owned: owned, Attuned: p.Attuned, Charges: p.Charges, Recharged: p.Recharged, Spent: p.Spent}, Name: ItemLabel(p.ID), Cursed: p.Cursed, ReadyAt: p.ReadyAt, Left: p.Left}
+	r := ItemRecord{ItemFacts: ItemFacts{Instance: instance, ID: p.ID, Owned: owned, Attuned: p.Attuned, Charges: p.Charges, Recharged: p.Recharged, Spent: p.Spent}, Name: ItemLabel(p.ID), Cursed: p.Cursed, ReadyAt: p.ReadyAt, Left: p.Left, Size: p.Size, Strained: p.Strain}
 	if isMagic && magic.Playable() {
-		r.ID, r.Name = magic.Family, magic.Name
+		r.ID, r.Name, r.Sides = magic.castID(), magic.Name, magic.Sides
+		if magic.Family == IounStoneID {
+			r.Type = magic.Variant
+		}
+	}
+	var held bool
+	if r.Stored, held = decodeStored(r.ID, p.Stored); !held {
+		return ItemRecord{}, false
+	}
+	if r.Parts, held = partsOf(r.ID, p.Parts); !held {
+		return ItemRecord{}, false
+	}
+	if p.Attuned {
+		r.Control = p.Rules
+	}
+	if r.Pending = p.Waits; r.pending() == nil {
+		r.Pending = nil
 	}
 	if p.Scroll != nil && p.Scroll.Level != nil {
 		r.Scroll = &ScrollFacts{Spell: p.Scroll.Spell, Level: *p.Scroll.Level}
@@ -149,6 +177,8 @@ func UnattuneReason(item ItemRecord) string {
 		return "You are not attuned to that item."
 	case !AttunementEnds(AttunementEvent{Kind: AttunementShortRest, Cursed: item.Cursed}):
 		return "A cursed item's attunement can't be ended by a Short Rest."
+	case item.Control == OrbCharms:
+		return "The " + item.Name + " has you Charmed, and you can't end your Attunement to it."
 	}
 	return ""
 }
@@ -263,10 +293,7 @@ type ItemReceipt struct {
 	Whistle       *SignalWhistleResult `json:"whistle,omitempty"`
 	// Effect is the lasting effect of a worn item that the use started or ended.
 	Effect *PotionEffect `json:"effect,omitempty"`
-	Wand   *WandCast     `json:"wand,omitempty"`
-	// MagicSensed says whether a Detect Magic from the item senses magic.
-	MagicSensed *bool         `json:"magic_sensed,omitempty"`
-	Jump        *RangerEffect `json:"jump,omitempty"`
+	Jump   *RangerEffect `json:"jump,omitempty"`
 	// Study is one session with a manual or tome that raises an ability score.
 	Study *StudyReceipt `json:"study,omitempty"`
 	// Lit says whether a Flame Tongue burns now.
@@ -292,8 +319,6 @@ func ItemLabel(id string) string {
 	switch id {
 	case SignalWhistleID:
 		return "Signal Whistle"
-	case WandOfMagicDetectionID:
-		return "Wand of Magic Detection"
 	case RingOfJumpingID:
 		return "Ring of Jumping"
 	case SpellScrollID:

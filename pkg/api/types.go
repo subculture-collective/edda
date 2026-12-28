@@ -262,6 +262,20 @@ type MagicItemResponse struct {
 	MaxCharges int  `json:"max_charges,omitempty"`
 	// Usable says it has a use of its own: an item-use action.
 	Usable bool `json:"usable,omitempty"`
+	// HeavyLoad is the weight in pounds above which a flying item is slower; a player
+	// says so by ending the use's entry in ":laden".
+	HeavyLoad int `json:"heavy_load,omitempty"`
+	// Stores is what an item that stores spells holds. A player casts a spell into it by
+	// naming it as the action's into_item.
+	Stores *SpellStoreResponse `json:"stores,omitempty"`
+}
+
+// SpellStoreResponse is what an item that stores spells holds: up to Levels levels of
+// spells, with room for Room more.
+type SpellStoreResponse struct {
+	Levels int      `json:"levels"`
+	Room   int      `json:"room"`
+	Spells []string `json:"spells"`
 }
 
 // SessionLogEntry describes a single turn in the campaign history.

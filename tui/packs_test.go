@@ -32,6 +32,11 @@ func (m *packMock) PreviewItemUse(_ context.Context, _, id uuid.UUID) (*game.Act
 	return &game.ActionPreview{Available: true, ExpectedRevision: "ring", Intent: game.ActionIntent{Kind: srd521.ItemUse, EntryID: id.String()}}, nil
 }
 
+// PreviewFight previews an item's use in the way that its entry names.
+func (m *packMock) PreviewFight(_ context.Context, _ uuid.UUID, intent game.ActionIntent) (*game.ActionPreview, error) {
+	return &game.ActionPreview{Available: true, ExpectedRevision: "way", Intent: intent}, nil
+}
+
 func (m *packMock) PreviewAttune(_ context.Context, _, id uuid.UUID, end bool) (*game.ActionPreview, error) {
 	kind := srd521.ItemAttune
 	if end {
@@ -65,6 +70,8 @@ func TestTUIMagicItems(t *testing.T) {
 		{"/drink " + id, "/confirm-drink", srd521.ConsumableUse, drinker},
 		{"/drink " + id + " " + ally.String(), "/confirm-drink", srd521.ConsumableUse, ally},
 		{"/item " + id, "/confirm-item", srd521.ItemUse, uuid.Nil},
+		{"/item " + id + " laden", "/confirm-item", srd521.ItemUse, uuid.Nil},
+		{"/item " + id + " fast-hands", "/confirm-item", srd521.ItemUse, uuid.Nil},
 		{"/item " + sharpness.String() + " " + blade.String(), "/confirm-item", srd521.ItemUse, blade},
 	} {
 		m.requests = nil
@@ -76,7 +83,11 @@ func TestTUIMagicItems(t *testing.T) {
 				a = model.(App)
 			}
 		}
-		if len(m.requests) != 1 || m.requests[0].Intent.Kind != c.kind || m.requests[0].Intent.EntryID != strings.Fields(c.send)[1] || m.requests[0].TargetID != c.target || a.records.pack != nil {
+		entry := strings.Fields(c.send)[1]
+		if words := strings.Fields(c.send); len(words) == 3 && c.target == uuid.Nil {
+			entry += ":" + words[2]
+		}
+		if len(m.requests) != 1 || m.requests[0].Intent.Kind != c.kind || m.requests[0].Intent.EntryID != entry || m.requests[0].TargetID != c.target || a.records.pack != nil {
 			t.Fatalf("%s: %+v", c.send, m.requests)
 		}
 	}

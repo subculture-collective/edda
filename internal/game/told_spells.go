@@ -46,9 +46,12 @@ type ToldRuling struct {
 	// Encounter is the fight that Foes is about: what each enemy makes of the illusion.
 	Encounter uuid.UUID   `json:"encounter_id,omitzero"`
 	Foes      []foeNotice `json:"foes,omitempty"`
-	// Save is what the creature that a spell is about adds to its saving throw. Resists says
-	// that it tries to break a probe of its mind off, and Arcana what it adds to that check.
+	// Save is what the creature that a spell is about adds to its saving throw, or the number
+	// that an item's own check must reach. Eased says that the creature has Advantage. Resists
+	// says that it tries to break a probe of its mind off, and Arcana what it adds to that
+	// check.
 	Save    int  `json:"save,omitempty"`
+	Eased   bool `json:"eased,omitempty"`
 	Resists bool `json:"resists,omitempty"`
 	Arcana  int  `json:"arcana,omitempty"`
 	// Area is the target that a Magic Aura was on before, or none.
@@ -84,7 +87,10 @@ type ToldRecord struct {
 	Known []ToldOne `json:"known,omitempty"`
 	// Hat is the Hat of Disguise or the wand that the effect ends with when it is put away.
 	Hat uuid.UUID `json:"hat_id,omitzero"`
-	// Note is what a Crystal Ball adds to the Scrying that it cast.
+	// Item is the item whose own power this is, for as long as its user has it.
+	Item uuid.UUID `json:"item_id,omitzero"`
+	// Note is what a Crystal Ball adds to the Scrying that it cast, or what the table of an
+	// item gave.
 	Note string `json:"note,omitempty"`
 	// Area is the target of a Magic Aura, and Days on how many days in a row it was cast
 	// on it.
@@ -94,6 +100,10 @@ type ToldRecord struct {
 	// that they went deeper, which its creature knows.
 	Read   *ToldRead `json:"read,omitempty"`
 	Probed bool      `json:"probed,omitempty"`
+	// Gone is how many of the lightning spheres have discharged.
+	Gone int `json:"gone,omitempty"`
+	// Beside is the creature that a floating whip lashed at last.
+	Beside uuid.UUID `json:"beside_id,omitzero"`
 }
 
 // ToldRead is the round of a fight on which a mind was read, or nothing outside one.
@@ -131,7 +141,7 @@ func (m StoryMagic) Knows(id uuid.UUID) bool {
 
 // illusionAt reports an illusion that creatures at a location can take for real.
 func (m StoryMagic) illusionAt(location *uuid.UUID) bool {
-	return m.Contract().Illusion && location != nil && (m.Location == *location || slices.Contains(storyFollows, m.Spell))
+	return m.Contract().Illusion && location != nil && (m.Location == *location || m.follows())
 }
 
 // toldNotes are what the sheet says of a told spell besides.
@@ -151,6 +161,9 @@ func (m StoryMagic) toldNotes(now int) []string {
 		out = append(out, "until dispelled")
 	case m.Told.Days > 1:
 		out = append(out, fmt.Sprintf("day %d of %d in a row", m.Told.Days, m.renewed().Needs()))
+	}
+	if left := m.spheresLeft(); left > 0 {
+		out = append(out, srd521.CountOf("sphere", left)+" left")
 	}
 	if who := namesOfTold(m.Told.Who); who != "" {
 		out = append(out, who)
@@ -183,6 +196,9 @@ func (m StoryMagic) toldLine(now int) string {
 	}
 	if who := namesOfTold(m.Told.Who); who != "" {
 		out += " It changes how " + who + " look."
+	}
+	if left := m.spheresLeft(); left > 0 {
+		out += " It has " + srd521.CountOf("sphere", left) + " left."
 	}
 	if m.Told.Message != "" {
 		out += " The message is: “" + m.Told.Message + "”."
@@ -385,6 +401,10 @@ func (b *sceneBuilder) told(s SceneSubject) (*SceneForm, error) {
 			what.Value = b.saidOf(spell.ID)
 		}
 		add(what)
+		form.own = func(v SceneAnswers) error {
+			_, err := srd521.PowerScroll(spell.ID, v.one("what"))
+			return err
+		}
 	}
 	if spell.ID == srd521.MagicAuraSpell {
 		area := uuid.Nil
@@ -449,8 +469,13 @@ func (b *sceneBuilder) told(s SceneSubject) (*SceneForm, error) {
 	case spell.ID == srd521.SeemingSpell:
 		unwilling := SceneField{ID: "unwilling", Within: "who", Label: "Which of them don't want it", Kind: SceneMany, Options: form.Fields[0].Options, Optional: true}
 		ask(unwilling)
+	case spell.Breaks != "":
+		ask(SceneField{ID: "save", Label: spell.Breaks, Kind: SceneNumber, Min: 1, Max: 40})
 	case spell.Saves != "":
 		ask(modifier("save", "What that creature adds to a "+srd521.AbilityLabel(spell.Saves)+" saving throw"))
+		if spell.Eased != "" {
+			ask(SceneField{ID: "eased", Label: spell.Eased + " Then it has Advantage.", Kind: SceneOne, Options: yesNo()})
+		}
 	case spell.ID == srd521.SendingSpell, spell.ID == srd521.StoneSending:
 		ask(SceneField{ID: "elsewhere", Label: "Is that creature on another plane?", Kind: SceneOne, Options: yesNo()})
 	case spell.ID == srd521.AnimalMessengerSpell:
@@ -496,7 +521,7 @@ func (b *sceneBuilder) told(s SceneSubject) (*SceneForm, error) {
 		r := storyRuling{Profile: storyRulingProfile, Location: *b.pc.CurrentLocationID, Spell: spell.ID, Choice: choice, Slot: storySlot(spell, s.SlotLevel),
 			What: said(v), Possible: check == "" || v.one("possible") == yes, Why: v.one("why"), Tells: v.one("tells"),
 			Told: &ToldRuling{Message: v.one("message"), Elsewhere: v.one("elsewhere") == yes, Beast: v.one("beast"), Miles: miles, Who: v.ids("who"), Unwilling: v.ids("unwilling"),
-				Save: v.number("save"), Resists: v.one("resists") == yes, Arcana: v.number("arcana")}}
+				Save: v.number("save"), Eased: v.one("eased") == yes, Resists: v.one("resists") == yes, Arcana: v.number("arcana")}}
 		if modifier, ok := srd521.ScryingModifier(v.one("known"), v.one("tie")); ok {
 			r.Told.Save += modifier
 		}
@@ -716,6 +741,9 @@ func prepareTold(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 		return "Say what you want to do with " + spell.Label + ", and ask the storyteller whether it can be done.", nil
 	case !story.Ruling.Possible && spell.Fails == "":
 		return "The storyteller says that can't be done: " + sentence(story.Ruling.Why), nil
+	}
+	if plan.Scribed, err = srd521.PowerScroll(spell.ID, story.Ruling.What); err != nil {
+		return err.Error(), nil
 	}
 	if spell.ID == srd521.SeemingSpell {
 		if blocked, err := prepareSeemingTold(ctx, database, campaign, pc, story, lock); blocked != "" || err != nil {

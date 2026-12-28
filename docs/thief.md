@@ -42,17 +42,19 @@ sheet; the rules below read them from it.
   the tools and the storyteller's ruling are the same for both; see
   [locks, traps and pockets](jumps-and-sleight-of-hand.md#locks-traps-and-pockets).
   Expertise and Reliable Talent apply as to any skill check.
-- **Use an Object.** `FastHandsObjectReason` accepts only the Utilize action for
-  a Signal Whistle and the Magic action for a Wand of Magic Detection
-  (`ItemActivation`); a wrong action, an unsupported item and a spent Bonus
-  Action are refused. It is not any spell's Magic action.
+- **Use an Object.** `FastHandsObjectReason` accepts the Utilize action for an item and
+  the Magic action that using a magic item takes, also for a Spell Scroll or a spell
+  [cast from an item](item-activation.md#casting-from-an-item)
+  (`ItemCasting.FastHands`). A Reaction, a casting time other than the Magic action and a
+  spent Bonus Action are refused. It is not the Magic action of a spell of your own.
 - **Signal Whistle** (`UseSignalWhistle`): the actor's own whistle, with the
   Utilize action and a trusted distance, is heard up to 600 feet (601 is not). It
   is not consumed.
-- **Wand of Magic Detection** (`UseWand`): held, with a known charge, the Magic
-  action spends 1 of 3 charges and casts Detect Magic with no slot, no
-  component, no attunement; the last charge does not destroy it. It regains 1d3
-  at dawn, never above 3, [as every item does](item-activation.md#dawn).
+- **Wand of Magic Detection**: held, 1 of its 3 charges casts Detect Magic with no slot, no
+  component and no attunement; the last charge does not destroy it. The spell is the
+  ordinary [Detect Magic](detect-magic.md), with Concentration and the later study of what
+  you sense. It regains 1d3 at dawn, never above 3, [as every item
+  does](item-activation.md#dawn).
 
 ## Supreme Sneak (#1130)
 

@@ -117,10 +117,16 @@ func (r *packRequest) command() string {
 	if strings.Contains(r.Intent.EntryID, ":utilize-") {
 		return "utilize"
 	}
-	if r.Intent.Kind == srd521.ItemUse && uuid.Validate(r.Intent.EntryID) == nil {
+	if usesItem(r.Intent) {
 		return "item"
 	}
 	return "unpack"
+}
+
+// usesItem reports an item's own use, also one in a way that /item names.
+func usesItem(intent game.ActionIntent) bool {
+	entry := strings.TrimSuffix(strings.TrimSuffix(intent.EntryID, srd521.LadenEntry), ":"+withFastHands)
+	return intent.Kind == srd521.ItemUse && uuid.Validate(entry) == nil
 }
 
 type packEngine interface {
@@ -252,7 +258,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			defer a.sceneAsked(m.p)
 		}
 		if m.err != nil || m.p == nil || !m.p.Available {
-			if m.p != nil && (strings.HasSuffix(m.p.Intent.EntryID, game.InstantSummonsCrushSuffix) || m.p.Intent.Kind == srd521.AmmoStoreAction || m.p.Intent.Kind == srd521.AmmoRecoverAction || strings.HasSuffix(m.p.Intent.EntryID, game.TinderboxFireSuffix) || m.p.Intent.Kind == srd521.ItemUse && uuid.Validate(m.p.Intent.EntryID) == nil || strings.HasSuffix(m.p.Intent.EntryID, srd521.OilSquarePour) || strings.HasSuffix(m.p.Intent.EntryID, srd521.OilSquareIgnite) || srd521.IsEquipment(m.p.Intent.Kind) || srd521.IsItemActivation(m.p.Intent.Kind) && m.p.Intent.Kind != srd521.ItemUse || m.p.Intent.Kind == srd521.AdvanceLevel || m.p.Intent.Kind == combat.EncounterEndTurn || m.p.Intent.Kind == srd521.HeroicWarrior || strings.HasSuffix(m.p.Intent.EntryID, ":consult") || strings.Contains(m.p.Intent.EntryID, ":write-") || strings.HasSuffix(m.p.Intent.EntryID, ":eat") || strings.HasSuffix(m.p.Intent.EntryID, ":give") || strings.Contains(m.p.Intent.EntryID, ":lamp-")) {
+			if m.p != nil && (strings.HasSuffix(m.p.Intent.EntryID, game.InstantSummonsCrushSuffix) || m.p.Intent.Kind == srd521.AmmoStoreAction || m.p.Intent.Kind == srd521.AmmoRecoverAction || strings.HasSuffix(m.p.Intent.EntryID, game.TinderboxFireSuffix) || usesItem(m.p.Intent) || strings.HasSuffix(m.p.Intent.EntryID, srd521.OilSquarePour) || strings.HasSuffix(m.p.Intent.EntryID, srd521.OilSquareIgnite) || srd521.IsEquipment(m.p.Intent.Kind) || srd521.IsItemActivation(m.p.Intent.Kind) && m.p.Intent.Kind != srd521.ItemUse || m.p.Intent.Kind == srd521.AdvanceLevel || m.p.Intent.Kind == combat.EncounterEndTurn || m.p.Intent.Kind == srd521.HeroicWarrior || strings.HasSuffix(m.p.Intent.EntryID, ":consult") || strings.Contains(m.p.Intent.EntryID, ":write-") || strings.HasSuffix(m.p.Intent.EntryID, ":eat") || strings.HasSuffix(m.p.Intent.EntryID, ":give") || strings.Contains(m.p.Intent.EntryID, ":lamp-")) {
 				a.systemSay(m.p.Reason)
 			} else {
 				a.systemSay("Action unavailable. Refresh and preview again.")
@@ -844,13 +850,20 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			}); ok {
 				id, err := uuid.Parse(f[1])
 				target := uuid.Nil
+				way := ""
 				if err == nil && len(f) == 3 {
-					target, err = uuid.Parse(f[2])
+					if way = ":" + f[2]; way != srd521.LadenEntry && f[2] != withFastHands {
+						way = ""
+						target, err = uuid.Parse(f[2])
+					}
 				}
 				if err == nil {
 					a.turnBusy = true
 					return func() tea.Msg {
 						p, err := service.PreviewItemUse(ctx, campaign, id)
+						if fighter, ok := a.engine.(fightEngine); ok && way != "" {
+							p, err = fighter.PreviewFight(ctx, campaign, game.ActionIntent{Kind: srd521.ItemUse, EntryID: id.String() + way})
+						}
 						// An Oil of Sharpness coats one of the weapons its preview offers.
 						if err == nil && p != nil && slices.Contains(p.SourceIDs, srd521.OilOfSharpnessSource) {
 							return weaponAttackPreparedMsg{packPreparedMsg{campaign, p, nil}, target}
@@ -860,7 +873,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 				}
 			}
 		}
-		a.systemSay("Use /item ITEM-ID, /item OIL-ID WEAPON-ID, /unpack ITEM-ID or /utilize ITEM-ID TASK-NUMBER from inventory.")
+		a.systemSay("Use /item ITEM-ID [laden|fast-hands], /item OIL-ID WEAPON-ID, /unpack ITEM-ID or /utilize ITEM-ID TASK-NUMBER from inventory.")
 	default:
 		return nil, false
 	}

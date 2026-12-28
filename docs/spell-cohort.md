@@ -1800,6 +1800,9 @@ questions in `internal/game/travel_spells.go` and the journey in
 - **Planes.** `properties.srd521_plane` names the plane of a location. Without it the
   location is on the Material Plane. A location the storyteller creates is on the
   plane where the party is.
+- **From an item or a scroll**, Plane Shift needs no forked rod, and nothing asks about it.
+  The [Amulet of the Planes, the Cubic Gate and the Well of Many
+  Worlds](magic-item-powers.md#items-between-planes) use these journeys.
 - **The forked metal rod** carries the same key. The first Plane Shift attunes a rod
   that has none to the plane it goes to. From then on it serves that plane only.
 - **Teleport's table.** Each mishap deals every traveller 3d10 Force damage of their own

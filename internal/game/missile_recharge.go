@@ -33,6 +33,15 @@ func (r MissileDawn) Events(before, after int) []srd521.WandRechargeEvent {
 	return events
 }
 
+// EventsFor are the times at which the item regains what it holds: each dawn, or for a Robe
+// of Stars each dusk.
+func (r MissileDawn) EventsFor(item string, before, after int) []srd521.WandRechargeEvent {
+	if r.PlaneHasDawn && srd521.AtDusk(item) {
+		before, after = before+srd521.DuskShift, after+srd521.DuskShift
+	}
+	return r.Events(before, after)
+}
+
 type MissileClock struct {
 	Before int
 	Ruling MissileDawn

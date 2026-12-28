@@ -192,10 +192,11 @@ func (r *emanationRun) fearTurn(ctx context.Context, encounter *combat.Encounter
 	return nil
 }
 
-// fearHolds reports a creature still Frightened by this cast of Fear.
+// fearHolds reports a creature still Frightened by this cast of Fear, or by a mace that
+// makes it flee.
 func fearHolds(a *combat.EncounterActor, t combat.TurnEffect) bool {
 	for _, i := range a.Instances {
-		if i.ID == t.Choice && i.Source == srd521.FearSource {
+		if i.ID == t.Choice && i.Source == srd521.SourceID(t.Spell) {
 			return true
 		}
 	}

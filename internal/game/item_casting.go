@@ -59,6 +59,18 @@ func (p *CohortPlan) costly(ctx context.Context, database statedb.DBTX, campaign
 	return readCostlyItem(ctx, database, campaign, actor, id, minGP, lock)
 }
 
+// fastHandsNote says what the Bonus Action of a Thief's Fast Hands does.
+const fastHandsNote = "Fast Hands: it takes your Bonus Action instead of the Magic action."
+
+// quickly uses the item with Fast Hands when the player asks for that, and says why it
+// can't, or "".
+func (c *ItemCast) quickly(intent ActionIntent, sheet *srd521.CharacterSheet, spell srd521.CohortSpell) string {
+	if !intent.FastHands {
+		return ""
+	}
+	return c.Casting.FastHands(sheet, spell)
+}
+
 // readItemCast reads the owned item a spell is to be cast from and says why it
 // can't be, or "". level is the level a charged item is to cast it at, or 0 for
 // its lowest.
@@ -74,8 +86,14 @@ func readItemCast(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		return nil, "That is not one of your items.", nil
 	}
 	srd521.BindItemCaster(build, sheet)
+	if reason, err := itemRests(ctx, database, campaign.ID, pc, c, spell.ID); err != nil || reason != "" {
+		return nil, reason, err
+	}
 	if c.Record.ID != srd521.SpellScrollID {
 		casting, reason := srd521.SpellItemCasting(c.Record.ItemFacts, spell, level)
+		if reason == "" {
+			casting.Fit(sheet)
+		}
 		if reason == "" && casting.Dose == srd521.CastingTenMinutes {
 			now, err := ReadSpellClock(ctx, database, campaign.ID)
 			if err != nil {
@@ -92,8 +110,29 @@ func readItemCast(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		if reason == "" && casting.Dose == "" && c.Quantity != 1 {
 			reason = "Edda can't tell which " + casting.Label + " of the stack you hold."
 		}
+		if reason == "" && casting.Dark {
+			now, err := ReadSpellClock(ctx, database, campaign.ID)
+			if err != nil {
+				return nil, "", err
+			}
+			if reason, err = needsShadow(ctx, database, campaign.ID, pc, casting.Label, now); err != nil {
+				return nil, "", err
+			}
+		}
 		if reason == "" && casting.Wish {
 			reason = wishReason(pc.Stats, spell)
+		}
+		if reason == "" && casting.Pulled {
+			reason = srd521.PullReason(build, sheet, c.Record, spell)
+		}
+		if reason == "" && casting.Pending != nil {
+			now, err := ReadSpellClock(ctx, database, campaign.ID)
+			if err != nil {
+				return nil, "", err
+			}
+			if now > casting.Pending.Until {
+				reason = "The magic that came out of the " + casting.Label + " is lost."
+			}
 		}
 		if reason != "" {
 			return nil, reason, nil
@@ -124,6 +163,16 @@ func readItemCast(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	return c, reason, nil
 }
 
+// needsShadow refuses an item that works only in Dim Light or Darkness where the light is
+// ruled to be Bright.
+func needsShadow(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, pc domain.PlayerCharacter, name string, now int) (string, error) {
+	light, ruled, err := PlayerLight(ctx, database, campaign, pc.ID, pc.Stats, pc.CurrentLocationID, now)
+	if err != nil || !ruled || srd521.InShadow(light) {
+		return "", err
+	}
+	return "The " + name + " needs Dim Light or Darkness, and you are in Bright Light.", nil
+}
+
 // readOwnItem reads one item of the character, or nil when it has none with
 // that ID. An item whose record Edda can't read has an empty Record.
 func readOwnItem(ctx context.Context, database statedb.DBTX, campaign, actor, itemID uuid.UUID, lock bool) (*ItemCast, error) {
@@ -144,6 +193,63 @@ func readOwnItem(ctx context.Context, database statedb.DBTX, campaign, actor, it
 		c.Record = record
 	}
 	return c, nil
+}
+
+// itemRests says why an item can't do this now, or "": what it did the last time isn't over,
+// or it rests since then.
+func itemRests(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, pc domain.PlayerCharacter, c *ItemCast, power string) (string, error) {
+	item, well := c.Record, c.Record.ID == srd521.WellOfManyWorldsID
+	if !srd521.IsItemPower(power) {
+		return "", nil
+	}
+	now, err := ReadSpellClock(ctx, database, campaign)
+	if err != nil {
+		return "", err
+	}
+	if srd521.StrikeBinds(power) {
+		left, err := srd521.DecodeLeftGear(pc.Stats)
+		if err != nil {
+			return "", err
+		}
+		for _, g := range left {
+			switch {
+			case g.ItemID != c.ID.String():
+			case g.Holds != "":
+				return "Your " + item.Name + " holds " + g.Holder + ". Release it first.", nil
+			default:
+				return "Your " + item.Name + " lies where a creature got out of it. Call it back first.", nil
+			}
+		}
+	}
+	atWork := StoryMagicOn(pc.Stats, pc.CurrentLocationID, now)
+	if reason := srd521.StrikeUnmet(power, func(need string) bool {
+		return slices.ContainsFunc(atWork, func(m StoryMagic) bool { return m.Spell == need })
+	}); reason != "" {
+		return reason, nil
+	}
+	for _, m := range atWork {
+		switch {
+		case well && m.Spell == power:
+			return "Your " + item.Name + " lies open at " + m.Place + ". Fold it up there first.", nil
+		case m.Spell == power && m.Told != nil && m.Told.Item == c.ID && !m.Contract().Once && !m.Contract().Many:
+			return "Your " + item.Name + " is at work already: “" + m.What + "”.", nil
+		}
+	}
+	switch {
+	case item.ReadyAt <= now || !srd521.ItemRests(item.ID, power):
+		return "", nil
+	case well:
+		return "Your " + item.Name + " can't open another portal for " + srd521.TimeLeft(item.ReadyAt-now) + ".", nil
+	}
+	return "Your " + item.Name + " can't do that again for " + srd521.TimeLeft(item.ReadyAt-now) + ".", nil
+}
+
+// FoldWell takes the cloth of a Well of Many Worlds back from where it lay open.
+func FoldWell(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID) error {
+	if _, err := database.Exec(ctx, `UPDATE items SET properties=properties-$3::text,updated_at=clock_timestamp() WHERE campaign_id=$1 AND player_character_id=$2 AND properties ? $3::text`, campaign, actor, srd521.ItemOpenKey); err != nil {
+		return fmt.Errorf("fold up the well: %w", err)
+	}
+	return nil
 }
 
 // ItemSpells are the spells this character can cast from an owned item, as its
@@ -188,16 +294,16 @@ func CanCast(ctx context.Context, database statedb.DBTX, pc domain.PlayerCharact
 	return ownsItemSpell(ctx, database, pc, spell, append(srd521.SpellItems(), srd521.SpellScrollID))
 }
 
-// HoldsScroll reports a character that owns a Spell Scroll of the spell and can
-// read it.
-func HoldsScroll(ctx context.Context, database statedb.DBTX, pc domain.PlayerCharacter, spell string) (bool, error) {
-	return ownsItemSpell(ctx, database, pc, spell, []string{srd521.SpellScrollID})
+// ItemReacts reports a character that owns an item which casts the Reaction spell for them
+// now: a Spell Scroll of it that they can read, or an item with the charges.
+func ItemReacts(ctx context.Context, database statedb.DBTX, pc domain.PlayerCharacter, spell string) (bool, error) {
+	return ownsItemSpell(ctx, database, pc, spell, append(srd521.SpellItems(), srd521.SpellScrollID))
 }
 
 // ownsItemSpell reports a character that can cast the spell now from an item
 // with one of these ids.
 func ownsItemSpell(ctx context.Context, database statedb.DBTX, pc domain.PlayerCharacter, spell string, ids []string) (bool, error) {
-	rows, err := database.Query(ctx, `SELECT id,properties,equipped FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 AND properties->>'srd521_id'=ANY($3) ORDER BY id`, dbutil.ToPgtype(pc.CampaignID), dbutil.ToPgtype(pc.ID), ids)
+	rows, err := database.Query(ctx, `SELECT id,properties,equipped FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 AND (split_part(split_part(properties->>'srd521_item','/items/',2),'/',1)=ANY($3::text[]) OR properties->>'srd521_id'=ANY($3::text[])) ORDER BY id`, dbutil.ToPgtype(pc.CampaignID), dbutil.ToPgtype(pc.ID), ids)
 	if err != nil {
 		return false, err
 	}
@@ -217,15 +323,18 @@ func ownsItemSpell(ctx context.Context, database statedb.DBTX, pc domain.PlayerC
 
 func itemSpells(pc domain.PlayerCharacter, itemID uuid.UUID, properties []byte, equipped bool) []srd521.Spell {
 	record, ok := srd521.DecodeItemRecord(itemID.String(), properties, true, equipped)
-	if ok && srd521.IsSpellItem(record.ID) && castsFromItems(pc.Stats) {
+	hat := ok && record.ID == srd521.HatOfManySpellsID
+	if ok && srd521.IsSpellItem(record.ID) && castsFromItems(pc.Stats) && !hat {
 		return srd521.SpellItemSpells(record.ItemFacts)
 	}
-	if !ok || record.ID != srd521.SpellScrollID || record.Scroll == nil || !castsFromItems(pc.Stats) {
+	if !ok || !hat && (record.ID != srd521.SpellScrollID || record.Scroll == nil) || !castsFromItems(pc.Stats) {
 		return nil
 	}
-	spell, ok := srd521.ItemSpell(record.Scroll.Spell, record.Scroll.Level)
-	if !ok {
-		return nil
+	var spell srd521.Spell
+	if !hat {
+		if spell, ok = srd521.ItemSpell(record.Scroll.Spell, record.Scroll.Level); !ok {
+			return nil
+		}
 	}
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
 	if err != nil {
@@ -234,7 +343,13 @@ func itemSpells(pc domain.PlayerCharacter, itemID uuid.UUID, properties []byte, 
 	var envelope struct {
 		Build srd521.Build `json:"srd521"`
 	}
-	if json.Unmarshal(pc.Stats, &envelope) != nil || srd521.ScrollReason(sheet, scrollRequest(record, &envelope.Build, sheet, true)) != "" {
+	if json.Unmarshal(pc.Stats, &envelope) != nil {
+		return nil
+	}
+	if hat {
+		return append(srd521.SpellItemSpells(record.ItemFacts), srd521.PullSpells(&envelope.Build, sheet, record)...)
+	}
+	if srd521.ScrollReason(sheet, scrollRequest(record, &envelope.Build, sheet, true)) != "" {
 		return nil
 	}
 	if r := readLoreRuling(pc.Stats, pc.CurrentLocationID); spell.ID == srd521.LegendLoreSpell && r != nil {
@@ -271,6 +386,10 @@ func castCommand(intent ActionIntent, item *ItemCast, spell srd521.CohortSpell, 
 func init() {
 	cohortRules[srd521.WandOfParalysisID] = "A thin blue ray streaks toward a creature you can see within 60 feet. It makes a Constitution saving throw or is Paralyzed for 1 minute, and saves again at the end of each of its turns. It is the wand's own power: no spell is cast. Edda's limit: a creature in the active encounter."
 	cohortEncounterSpells = append(cohortEncounterSpells, srd521.WandOfParalysisID)
+	for id, rule := range srd521.ItemStrikes() {
+		cohortRules[id] = rule
+		cohortEncounterSpells = append(cohortEncounterSpells, id)
+	}
 }
 
 // scrollNote says what reading a scroll costs and rolls.
@@ -296,6 +415,14 @@ func scrollNote(sheet *srd521.CharacterSheet, req srd521.ScrollRequest) string {
 
 // itemNote says what casting from the item costs and rolls.
 func (c *ItemCast) itemNote(sheet *srd521.CharacterSheet, spell srd521.CohortSpell) string {
+	note := c.castNote(sheet, spell)
+	if c.Casting.Quick {
+		note += " " + fastHandsNote
+	}
+	return note
+}
+
+func (c *ItemCast) castNote(sheet *srd521.CharacterSheet, spell srd521.CohortSpell) string {
 	duplicates := "Wish duplicates " + spell.Label
 	if c.Casting.Level > 0 {
 		duplicates += fmt.Sprintf(" at level %d", c.Casting.Level)
@@ -303,6 +430,8 @@ func (c *ItemCast) itemNote(sheet *srd521.CharacterSheet, spell srd521.CohortSpe
 	duplicates += ". It takes the Wish's own action and spoken words: the spell's casting time, components and other requirements don't matter. It causes no stress."
 	const spends = " It spends Divine Intervention, which comes back after 2d4 Long Rests."
 	switch {
+	case c.Casting.Pulled:
+		return c.Casting.CastNote(c.Record.ItemFacts, spell)
 	case c.slotted():
 		return duplicates + fmt.Sprintf(" It spends a level %d spell slot.", c.Casting.PaidSlot)
 	case c.Own() && c.Casting.Wish:
@@ -375,7 +504,7 @@ func readReactionSpell(ctx context.Context, database statedb.DBTX, campaign doma
 		return "", err
 	}
 	if intent.EntryID != "" {
-		return "That casting is your own. Choose the scroll's spell instead.", nil
+		return "That casting is your own. Choose the item's spell instead.", nil
 	}
 	srd521.BindClassCasting(&envelope.Build, sheet, spell.ID)
 	item, reason, err := readItemCast(ctx, database, campaign, pc, &envelope.Build, sheet, spell, intent.ItemID, 0, lock)
@@ -393,7 +522,7 @@ func readReactionSpell(ctx context.Context, database statedb.DBTX, campaign doma
 	if err != nil {
 		return "", err
 	}
-	p.ExpectedRevision = fmt.Sprintf("scroll-v1:%x", sha256.Sum256(encoded))
+	p.ExpectedRevision = fmt.Sprintf("reaction-item-v1:%x", sha256.Sum256(encoded))
 	p.Intent.SlotLevel = item.Casting.Level
 	p.SourceIDs = append(p.SourceIDs, item.Casting.Source)
 	result.Scroll = item
@@ -404,7 +533,11 @@ func readReactionSpell(ctx context.Context, database statedb.DBTX, campaign doma
 func (s *StoredAction) reactionCasting(sheet *srd521.CharacterSheet) (string, []ActionCost) {
 	slot := s.Preview.Intent.SlotLevel
 	if s.Scroll != nil {
-		return fmt.Sprintf("level %d Spell Scroll", slot), []ActionCost{{ResourceID: "reaction", Amount: 1}, {ResourceID: "item:" + s.Scroll.ID.String(), Amount: 1}}
+		with := fmt.Sprintf("level %d %s", slot, srd521.SpellScrollItem)
+		if s.Scroll.Charged() {
+			with = s.Scroll.Casting.Paid()
+		}
+		return with, append([]ActionCost{{ResourceID: "reaction", Amount: 1}}, s.Scroll.cost(sheet)...)
 	}
 	return fmt.Sprintf("level %d slot", slot), []ActionCost{{ResourceID: "reaction", Amount: 1}, {ResourceID: srd521.SlotResource(sheet, slot), Amount: 1}}
 }
@@ -413,6 +546,10 @@ func (s *StoredAction) reactionCasting(sheet *srd521.CharacterSheet) (string, []
 func (s *StoredAction) scrollOption(sheet *srd521.CharacterSheet) []string {
 	if s.Scroll == nil {
 		return nil
+	}
+	if s.Scroll.Charged() {
+		spell, _ := srd521.CohortSpellByID(s.Scroll.Casting.Spell)
+		return []string{s.Scroll.itemNote(sheet, spell)}
 	}
 	return []string{scrollNote(sheet, *s.Scroll.Scroll)}
 }
@@ -446,4 +583,28 @@ func refusedAction(ctx context.Context, campaign domain.Campaign, pc domain.Play
 	preview.Intent, preview.Available, preview.Modifier = intent, false, nil
 	preview.Reason = reason
 	return &StoredAction{Preview: preview}, nil
+}
+
+// tooBigForBands says why the Iron Bands can't close around a creature, or "".
+func tooBigForBands(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, pc domain.PlayerCharacter, enc *combat.Encounter, t CohortTarget) (string, error) {
+	size := ""
+	if enc != nil && enc.Status == "active" {
+		facts, _ := enc.FactsOf(t.ID)
+		if block, ok := BlockOf(facts); ok {
+			size = enc.SizeNow(t.ID, srd521.LargestSize(block.Sizes))
+		}
+	}
+	if size == "" {
+		facts, err := ReadCreatureFacts(ctx, database, campaign, t.ID, pc.ID, pc.CurrentLocationID, false)
+		if err != nil || facts == nil {
+			return "", err
+		}
+		if size, err = creatureSizeNow(ctx, database, campaign, t.ID, facts.Properties); err != nil {
+			return "", nil // A size that nobody stated is the storyteller's to judge.
+		}
+	}
+	if size == "gargantuan" {
+		return t.Name + " is Gargantuan, too big for the Iron Bands.", nil
+	}
+	return "", nil
 }

@@ -58,7 +58,7 @@ func DisintegrateMagic(ctx context.Context, database statedb.DBTX, campaign uuid
 		return "a 10-foot Cube of it turns to dust, and creatures can go through there", SaveStoryMagic(ctx, database, campaign, o.Caster, live)
 	}
 	outcome := "it turns to dust"
-	if m.Spell == srd521.ResilientSphereSpell {
+	if m.Spell == srd521.ResilientSphereSpell || m.Spell == srd521.BeadOfForceID {
 		outcome = "it is destroyed, and what is inside is unharmed"
 	}
 	return outcome, endStoryMagic(ctx, database, campaign, o.Caster, live, i)

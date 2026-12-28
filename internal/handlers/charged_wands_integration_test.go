@@ -368,8 +368,8 @@ func TestIntegrationWandNeedsASpellcaster(t *testing.T) {
 		}
 		wand := f.item(srd521.ItemLabel(id), fmt.Sprintf(`{"srd521_id":%q}`, id), false)
 		p := f.previewIntent(game.ActionIntent{Kind: srd521.ItemAttune, EntryID: wand.String()})
-		anyone, refused := id == srd521.WandOfBindingID || id == srd521.WandOfFearID || id == srd521.WandOfEnemyDetectionID, "Only a spellcaster"
-		if id == srd521.WandOfSecretsID {
+		anyone, refused := id == srd521.WandOfBindingID || id == srd521.WandOfFearID || id == srd521.WandOfEnemyDetectionID || id == srd521.WandOfWonderID, "Only a spellcaster"
+		if id == srd521.WandOfSecretsID || id == srd521.WandOfMagicDetectionID {
 			refused = "needs no attunement"
 		}
 		if p.Available != anyone || !anyone && !strings.Contains(p.Reason, refused) {

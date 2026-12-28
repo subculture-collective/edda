@@ -16,6 +16,14 @@ func confirmBackpack(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, 
 	if p == nil {
 		return nil, ErrActionRefresh
 	}
+	if p.Rift != nil {
+		where, err := confirmRift(ctx, tx, campaign, actor, p.Rift)
+		if err != nil {
+			return nil, err
+		}
+		p.Receipt.Reason += where
+		return &p.Receipt, nil
+	}
 	ids := p.Contents
 	if ids == nil {
 		ids = []uuid.UUID{}

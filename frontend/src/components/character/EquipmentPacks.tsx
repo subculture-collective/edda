@@ -59,7 +59,7 @@ function InventoryAction({ campaignId, actorId, dying, mode }: InventoryProps & 
       if (!slug || !['arrows', 'bolts', 'bullets-firearm', 'bullets-sling', 'needles'].includes(slug)) return [];
       if (slug !== 'arrows' && slug !== 'bolts' && item.properties.srd521_ammunition_unit !== 'piece') return [];
       if (typeof item.properties.srd521_ammo_store === 'string') return [{ entry: item.id + ':remove', label: 'Remove ' + item.name + ' from store' }];
-      return owned.filter(store => store.quantity === 1 && itemSlug(store) === (slug === 'arrows' ? 'quiver' : slug === 'bolts' ? 'case-crossbow-bolt' : 'pouch')).map(store => ({ entry: item.id + ':' + store.id, label: item.name + ' into ' + store.name }));
+      return owned.filter(store => store.quantity === 1 && [slug === 'arrows' ? 'quiver' : slug === 'bolts' ? 'case-crossbow-bolt' : 'pouch', ...(slug.startsWith('bullets-') ? [] : ['efficient-quiver'])].includes(itemSlug(store) ?? '')).map(store => ({ entry: item.id + ':' + store.id, label: item.name + ' into ' + store.name }));
     }
     if (mode === 'healers kit') {
       const p = item.properties;

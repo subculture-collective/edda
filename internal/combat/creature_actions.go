@@ -167,8 +167,13 @@ func (e *Encounter) Unshift(id uuid.UUID) bool {
 // a lost Concentration does. It reports whether there was one.
 func (e *Encounter) RevealFoe(id uuid.UUID) bool {
 	a := e.actor(id)
-	if a == nil || a.FoeInvisibility == nil {
+	if a == nil {
 		return false
+	}
+	var gone []srd521.ConditionInstance
+	a.Conditions, gone = a.Without(func(i srd521.ConditionInstance) bool { return i.Source == srd521.SourceID(srd521.VanishingDustID) })
+	if a.FoeInvisibility == nil {
+		return len(gone) > 0
 	}
 	a.FoeInvisibility, a.FoeInvisibilityHits = nil, nil
 	return true

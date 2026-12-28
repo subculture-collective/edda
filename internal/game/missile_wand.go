@@ -48,6 +48,10 @@ func prepareMissileWand(ctx context.Context, db statedb.DBTX, campaign domain.Ca
 	p.Options = []string{fmt.Sprintf("Cast level %d Magic Missile from the wand. Choose one target for all %d darts or one target per dart. No spell slot or components. Spending the last charge risks destroying the wand.", level, plan.Strikes)}
 	p.Costs = []ActionCost{{ResourceID: "action", Amount: 1}, {ResourceID: "wand-charges", Amount: level}}
 	p.SourceIDs = []string{srd521.MissileWandSource, srd521.SourceID(spell.ID)}
+	if item.FastHands {
+		p.Costs[0].ResourceID = "bonus-action"
+		p.Options, p.SourceIDs = append(p.Options, fastHandsNote), append(p.SourceIDs, srd521.FastHandsSource)
+	}
 	p.CostStatus = "fixture-only"
 	item.MissileLevel, item.Encounter = level, true
 	a.Cohort = plan

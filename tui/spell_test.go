@@ -2550,6 +2550,36 @@ func TestTUIPrismaticSpray(t *testing.T) {
 }
 
 // A Warlock casts from the space of the companion that it is linked to.
+// TestTUISpellWithFastHands uses a wand with the Bonus Action of a Thief.
+func TestTUISpellWithFastHands(t *testing.T) {
+	bram := uuid.New()
+	m := &spellMock{max: 1, targets: []game.ActionTarget{{ID: uuid.New(), Label: "Iona"}, {ID: bram, Label: "Bram"}}}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 200, Height: 60})
+	a = model.(App)
+	send := func(input string) game.ActionIntent {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+		if a.spellRequest == nil {
+			t.Fatalf("%s: no request:\n%s", input, a.narrativeView().View())
+		}
+		return a.spellRequest.Intent
+	}
+	wand := uuid.New()
+	if intent := send("/spell item:" + wand.String() + ":fireball fast-hands 1"); !intent.FastHands {
+		t.Fatalf("the wand's intent: %+v", intent)
+	}
+	a.spellRequest = nil
+	if intent := send("/spell wand:" + wand.String() + " fast-hands 1"); intent.FastHands || intent.EntryID != wand.String()+":fast-hands:missiles-1" {
+		t.Fatalf("the missiles' intent: %+v", intent)
+	}
+}
+
 func TestTUISpellFromACompanion(t *testing.T) {
 	mara, bram := uuid.New(), uuid.New()
 	m := &spellMock{max: 1, targets: []game.ActionTarget{{ID: uuid.New(), Label: "Iona"}, {ID: bram, Label: "Bram"}}}

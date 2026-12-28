@@ -244,4 +244,8 @@ func TestIntegrationShopRollsWhatItSells(t *testing.T) {
 	if kind, _ := arrows[srd521.ItemSlaysKey].(string); kind == "" || quantity != 10 || !strings.HasSuffix(name, "Slaying") {
 		t.Fatalf("arrows: %s ×%d %v", name, quantity, arrows)
 	}
+	name, gate, _ := buy(itemVariant(srd521.CubicGateID, "standard"), "")
+	if sides, _ := gate[srd521.ItemPlanesKey].([]any); name != "Cubic Gate" || len(sides) != 6 || sides[0] != srd521.MaterialPlane {
+		t.Fatalf("gate: %s %v", name, gate)
+	}
 }

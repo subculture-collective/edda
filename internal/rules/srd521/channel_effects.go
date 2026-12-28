@@ -122,7 +122,7 @@ func ChannelTargetCount(charisma int) int { return max(1, charisma) }
 // the Proficiency Bonus plus the spellcasting ability modifier, Wisdom for the
 // Cleric and Charisma for the Paladin.
 func ChannelSaveDC(sheet *CharacterSheet, ability string) int {
-	return 8 + sheet.Proficiency.Value + sheet.Abilities[ability].Modifier.Value
+	return 8 + sheet.Proficiency.Value + sheet.Abilities[ability].Modifier.Value + SpellDCBonus(sheet)
 }
 
 // IsDivineSenseType reports a creature type Divine Sense locates.

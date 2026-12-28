@@ -24,6 +24,10 @@ type ActionIntent struct {
 	SlotLevel int       `json:"slot_level,omitempty"`
 	// ItemID is the owned item a spell is cast from, such as a Spell Scroll.
 	ItemID uuid.UUID `json:"item_id,omitzero"`
+	// Into is the owned item that stores spells and takes this one instead of its effect.
+	Into uuid.UUID `json:"into_item,omitzero"`
+	// FastHands uses the item with the Bonus Action of a Thief's Fast Hands.
+	FastHands bool `json:"fast_hands,omitempty"`
 	// CastFrom is the linked companion whose space a spell is cast from (Gaze of Two
 	// Minds). uuid.Nil is the caster's own space.
 	CastFrom uuid.UUID `json:"cast_from,omitzero"`

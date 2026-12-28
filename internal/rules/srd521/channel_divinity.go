@@ -143,7 +143,7 @@ func PreserveLifePool(level int) int { return PreserveLifePerLevel * level }
 // ChannelSpellDC is the Channel Divinity save DC: the Cleric's spell save DC,
 // 8 plus Proficiency Bonus plus Wisdom.
 func ChannelSpellDC(sheet *CharacterSheet) int {
-	return 8 + sheet.Proficiency.Value + sheet.Abilities["wisdom"].Modifier.Value
+	return 8 + sheet.Proficiency.Value + sheet.Abilities["wisdom"].Modifier.Value + SpellDCBonus(sheet)
 }
 
 // IsChannelSubclass reports a subclass the Cleric or Paladin fixture may

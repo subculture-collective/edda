@@ -79,6 +79,11 @@ const (
 	// Haste's extra action first, otherwise the action. It is never an intent's
 	// kind.
 	EncounterUtilize = "utilize-action"
+	// EncounterRecall is the Reaction that calls a magic item back.
+	EncounterRecall = "recall-item"
+	// EncounterStonesDown is one Utilize action a turn, however many Ioun Stones it
+	// takes down.
+	EncounterStonesDown = "ioun-stones-down"
 	// EncounterSleight picks a lock or a pocket, or disarms a trap (srd521.ParseSleight), with
 	// the Utilize action or a Thief's Bonus Action.
 	EncounterSleight = "combat-sleight-of-hand"
@@ -230,6 +235,8 @@ type EncounterActor struct {
 	// Aura is the player's Aura of Protection, from its sheet at the encounter
 	// start. The auras above cover the allies that it covers.
 	Aura *Aura `json:"aura,omitempty"`
+	// Glow is the light of the player's planted Rod of Alertness, which guards allies in it.
+	Glow *Aura `json:"glow,omitempty"`
 	// PoisonImmune says the player is a Circle of the Land Druid of level 10
 	// or more with Nature's Ward, from its sheet at the encounter start: the
 	// Poisoned condition can't be applied to it.
@@ -333,6 +340,9 @@ type EncounterActor struct {
 	// its next turn.
 	Worn            srd521.WornMagic `json:"worn,omitzero"`
 	DisplacementOff bool             `json:"displacement_off,omitempty"`
+	// Shimmers is the turn in which its Robe of Scintillating Colors began to dazzle, until
+	// the end of its next turn.
+	Shimmers *TurnMark `json:"shimmers,omitempty"`
 	// Foe holds this foe's own facts while another foe is the encounter's
 	// focus (foes.go). An ally's facts always stay here.
 	Foe *FoeFacts `json:"foe,omitempty"`
@@ -437,7 +447,10 @@ type TurnBudget struct {
 	LaterUse string `json:"later_use,omitempty"`
 	// Quickened says the actor used Quickened Spell this turn: no level 1 or
 	// higher spell follows on it.
-	Quickened      bool `json:"quickened,omitempty"`
+	Quickened bool `json:"quickened,omitempty"`
+	// Motes is how many more motes of light a Ring of Shooting Stars sends with the Magic
+	// action it was used with.
+	Motes          int  `json:"motes,omitempty"`
 	ApotheosisUsed bool `json:"apotheosis_used,omitempty"`
 	Action         bool `json:"action"`
 	// PunchAndGrab says the Grappler's Punch and Grab was used this turn.
@@ -462,6 +475,8 @@ type TurnBudget struct {
 	// left of it. Follow is the attack that a Beast's charge added to it, or "".
 	Reshaped bool   `json:"reshaped,omitempty"`
 	Follow   string `json:"follow,omitempty"`
+	// StonesDown says a Utilize action went into taking down Ioun Stones this turn.
+	StonesDown bool `json:"stones_down,omitempty"`
 	// JumpUsed records Jump's one jump on each of the affected creature's turns.
 	JumpUsed bool `json:"jump_used,omitempty"`
 	// StrideUsed says Tree Stride took the caster through its trees this turn.
@@ -1002,6 +1017,14 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 		if kind == EncounterStepDashDisengage {
 			e.Budget.JumpDoubled = true
 		}
+	case EncounterStonesDown:
+		if e.Budget.StonesDown {
+			return nil
+		}
+		if err := e.Spend(actor, EncounterUtilize); err != nil {
+			return err
+		}
+		e.Budget.StonesDown = true
 	case EncounterCollectSelf, srd521.SpellCast, srd521.ItemUse, srd521.FirstAid, EncounterUtilize, EncounterDash, EncounterDodge, EncounterHide, EncounterEscape, EncounterDisengage, EncounterHelp:
 		if kind == EncounterEscape && e.escapable() == nil {
 			return fmt.Errorf("You are not Grappled.")
@@ -1027,6 +1050,11 @@ func (e *Encounter) spend(actor uuid.UUID, kind string) error {
 			return fmt.Errorf("bonus action already spent")
 		}
 		e.Budget.BonusAction = false
+	case EncounterRecall:
+		if e.Reaction == nil || !e.Reaction.Available || e.Reaction.Pending != nil {
+			return fmt.Errorf("reaction already spent")
+		}
+		e.Reaction.Available = false
 	case EncounterLightAttack, EncounterNickAttack:
 		switch {
 		case e.Budget.LightWeapon == "":
@@ -1740,6 +1768,9 @@ func (e *Encounter) IncomingAttack() (srd521.IncomingAttack, error) {
 	if player.displaced() {
 		target.Disadvantage = append(target.Disadvantage, srd521.DisplacementDisadvantage)
 	}
+	if e.dazzled(npc.ID, *player) {
+		target.Disadvantage = append(target.Disadvantage, srd521.ShimmerDisadvantage)
+	}
 	if player.Reckless {
 		target.Advantage = append(target.Advantage, srd521.RecklessTarget)
 	}
@@ -2120,6 +2151,9 @@ func (e *Encounter) NPCAttackDisadvantage() []string {
 			}
 			if a.displaced() {
 				reasons = append(reasons, srd521.DisplacementDisadvantage)
+			}
+			if e.dazzled(e.Active().ID, a) {
+				reasons = append(reasons, srd521.ShimmerDisadvantage)
 			}
 		}
 	}

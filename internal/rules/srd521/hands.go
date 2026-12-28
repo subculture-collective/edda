@@ -12,6 +12,8 @@ const (
 	FocusArcane  = "arcane"
 	FocusDruidic = "druidic"
 	FocusBook    = "spellbook"
+	// FocusHat is a Hat of Many Spells, which serves the Wizard who is attuned to it.
+	FocusHat = "hat"
 )
 
 // HandItem is what an item record is once it is in a hand: a weapon, a
@@ -141,7 +143,7 @@ func ClassFoci(class string) []string {
 	case "sorcerer", "warlock":
 		return []string{FocusArcane}
 	case "wizard":
-		return []string{FocusArcane, FocusBook}
+		return []string{FocusArcane, FocusBook, FocusHat}
 	}
 	return nil
 }

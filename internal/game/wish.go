@@ -39,7 +39,7 @@ func init() {
 func (c *ItemCast) Own() bool { return c != nil && c.Casting.Own() }
 
 // slotted reports the caster's own Wish that a spell slot pays for.
-func (c *ItemCast) slotted() bool { return c.Own() && c.Casting.PaidSlot > 0 }
+func (c *ItemCast) slotted() bool { return c != nil && c.Casting.PaidSlot > 0 }
 
 // OwnWish is what an action names as the item for this character's own Wish: WishSource,
 // InterventionSource, or nothing for a character without one.

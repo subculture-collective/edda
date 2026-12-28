@@ -81,20 +81,41 @@ func (l MagicListing) Pieces() int {
 }
 
 // RollsType says what the source leaves to the GM's choice or a roll on a table about an item:
-// the damage type of a Ring or Armor of Resistance, and what Ammunition of Slaying slays. It
-// is "" for any other item.
+// the damage type of a Ring or Armor of Resistance, what Ammunition of Slaying slays, and the
+// planes of a Cubic Gate. It is "" for any other item.
 func (l MagicListing) RollsType() string {
 	switch rowSlug(l.Identity) {
 	case RingOfResistanceID, ArmorOfResistanceID:
 		return "damage type"
 	case AmmunitionOfSlayingID:
 		return "creature type"
+	case CubicGateID:
+		return "set of planes"
+	case CarpetOfFlyingID:
+		return "size"
+	}
+	if item := spellItems[l.powerID()]; item.rolls != "" {
+		return item.rolls
 	}
 	return ""
 }
 
+// powerID is the ID by which spellItems knows the item: its family and variant, or its
+// family.
+func (l MagicListing) powerID() string {
+	family := rowSlug(l.Identity)
+	_, variant, _ := strings.Cut(strings.TrimPrefix(l.Identity, itemIdentityPrefix), "/variant/")
+	if id := family + "/" + variant; IsSpellItem(id) {
+		return id
+	}
+	return family
+}
+
 // RollType rolls that on the item's table. It returns what goes in the item's record.
 func (l MagicListing) RollType(dice Dice) (map[string]any, error) {
+	if rolled, err := RollContents(l.powerID(), dice); rolled != nil || err != nil {
+		return rolled, err
+	}
 	sides := len(itemResistances)
 	if rowSlug(l.Identity) == AmmunitionOfSlayingID {
 		sides = slaying().TableDieSides

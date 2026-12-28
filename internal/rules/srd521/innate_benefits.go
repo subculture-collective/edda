@@ -49,7 +49,7 @@ func SpellSaveDC(sheet *CharacterSheet) int {
 	if item := sheet.Spellcasting.Item; item != nil {
 		return item.SaveDC
 	}
-	return 8 + sheet.Proficiency.Value + sheet.Spellcasting.Modifier.Value + InnateSorceryBonus(sheet)
+	return 8 + sheet.Proficiency.Value + sheet.Spellcasting.Modifier.Value + InnateSorceryBonus(sheet) + SpellDCBonus(sheet)
 }
 
 // SpellAttackModifier is the caster's spell attack bonus: the spellcasting

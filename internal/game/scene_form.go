@@ -1,6 +1,7 @@
 package game
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -487,14 +488,14 @@ func (b *sceneBuilder) apart(id uuid.UUID) bool {
 
 // finished is a subject's form with its scene and fingerprint.
 func (b *sceneBuilder) finished(s SceneSubject) (*SceneForm, error) {
-	feet, err := b.itemArea(s)
+	casting, err := b.itemArea(s)
 	if err != nil {
 		return nil, err
 	}
-	if feet == 0 && s.Choice != srd521.SummonsCrush {
+	if casting.AreaFeet == 0 && casting.Reach == 0 && s.Choice != srd521.SummonsCrush && !itemTravels(s) {
 		s.Item = uuid.Nil
 	}
-	form, err := b.form(s, feet)
+	form, err := b.form(s, casting)
 	if err != nil || form == nil {
 		return nil, err
 	}
@@ -510,7 +511,7 @@ func (b *sceneBuilder) finished(s SceneSubject) (*SceneForm, error) {
 
 // form is the subject's form. feet is the size the caster's item gives the
 // spell's area, or 0 for its own.
-func (b *sceneBuilder) form(s SceneSubject, feet int) (*SceneForm, error) {
+func (b *sceneBuilder) form(s SceneSubject, casting srd521.ItemCasting) (*SceneForm, error) {
 	if len(s.Choice) > 200 {
 		return nil, nil
 	}
@@ -619,9 +620,9 @@ func (b *sceneBuilder) form(s SceneSubject, feet int) (*SceneForm, error) {
 		}
 		return b.story(s)
 	}
-	spell.AreaFeet = feet
+	spell.AreaFeet, spell.RangeFeet = casting.AreaFeet, cmp.Or(casting.Reach, spell.RangeFeet)
 	area, isArea := srd521.AreaSpellByID(spell.ID)
-	isArea = isArea && area.Shape != "creature" && area.Shape != "emanation" && s.Choice != srd521.GiveGlobe
+	isArea = isArea && area.Shape != "creature" && (area.Shape != "emanation" || srd521.IsItemStrike(spell.ID)) && s.Choice != srd521.GiveGlobe
 	if isArea && spell.ID != srd521.AlarmSpell || slices.Contains(companySpells, spell.ID) || s.Choice == srd521.HeatObject || srd521.HeldAsks(spell.ID, s.Choice) {
 		if form, err := b.companyFirst(); form != nil || err != nil {
 			return form, err
@@ -653,22 +654,23 @@ func (b *sceneBuilder) form(s SceneSubject, feet int) (*SceneForm, error) {
 	return b.company()
 }
 
-// itemArea is the size the item the subject names gives the spell's area, or 0
-// when it changes nothing.
-func (b *sceneBuilder) itemArea(s SceneSubject) (int, error) {
+// itemArea is how the item that the subject names casts the spell: it can change its area and
+// its range. It is empty without an item.
+func (b *sceneBuilder) itemArea(s SceneSubject) (srd521.ItemCasting, error) {
+	none := srd521.ItemCasting{}
 	spell, ok := srd521.CohortSpellByID(s.Spell)
 	if s.Item == uuid.Nil || !ok {
-		return 0, nil
+		return none, nil
 	}
 	item, err := readOwnItem(b.ctx, b.db, b.campaign.ID, b.pc.ID, s.Item, b.lock)
 	if err != nil || item == nil {
-		return 0, err
+		return none, err
 	}
 	casting, _ := srd521.SpellItemCasting(item.Record.ItemFacts, spell, s.SlotLevel)
 	if casting == nil {
-		return 0, nil
+		return none, nil
 	}
-	return casting.AreaFeet, nil
+	return *casting, nil
 }
 
 // companySpells ask a question of their own about the creatures here.
@@ -677,6 +679,9 @@ var companySpells = []string{srd521.MassCureWoundsSpell, srd521.ChainLightningSp
 // SceneFormSubject is the subject whose form an action's preview shows. Its
 // spell is "" for an action that reads no scene ruling.
 func SceneFormSubject(intent ActionIntent) SceneSubject {
+	if intent.Into != uuid.Nil {
+		return SceneSubject{} // The spell goes into an item and touches nothing here.
+	}
 	switch intent.Kind {
 	case combat.EncounterBreathWeapon:
 		return SceneSubject{Spell: srd521.TraitDragonbornBreath + "-" + intent.EntryID}

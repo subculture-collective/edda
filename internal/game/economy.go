@@ -526,6 +526,9 @@ func (e *economyPreparation) magicOffer(ctx context.Context, facts OfferFacts) (
 	if facts.PriceCP <= 0 || facts.PriceCP > srd521.MaxCoinPriceCP {
 		return nil, false, e.refuse(noMagicPriceReason)
 	}
+	if harm := srd521.HarmsHolder(listing.Slug()); harm != "" {
+		return nil, false, e.refuse(harm + ".")
+	}
 	var base *srd521.EquipmentListing
 	if listing.NeedsBase() || facts.Base != "" {
 		if base, err = listing.Incorporated(facts.Base); err != nil {
@@ -713,6 +716,8 @@ func (e *economyPreparation) sale(ctx context.Context) error {
 			item.Reason = "Its acquisition record cannot be read."
 		case identity.Crafted:
 			item.Reason = "Its acquisition record names a crafting receipt; the sale of a crafted item is unavailable."
+		case identity.Lent != "":
+			item.Reason = identity.Lent
 		case identity.AmmunitionPieces:
 			item.Reason = "These are individual ammunition pieces, not a listed bundle for sale."
 		case identity.CoinRecord:
@@ -807,10 +812,12 @@ type ItemIdentity struct {
 	Equipment bool
 	// Base is the Equipment a magic item incorporates, and Barding the armor a
 	// barding record is derived from. Bought marks one unit of a listed row.
-	Base       string
-	Barding    string
-	Bought     bool
-	Crafted    bool
+	Base    string
+	Barding string
+	Bought  bool
+	Crafted bool
+	// Lent says why an item that magic is at work on isn't the character's to sell, or "".
+	Lent       string
 	CoinRecord bool
 	Unreadable bool
 }
@@ -840,6 +847,16 @@ func readItemIdentity(properties []byte) ItemIdentity {
 		var worth int
 		_ = json.Unmarshal(members["value_gp"], &worth)
 		out.Identity = cmp.Or(srd521.ComponentIdentity(slug, worth), srd521.EquipmentIdentityForSlug(slug))
+	}
+	for key, reason := range map[string]string{
+		srd521.ItemFadesKey:   "It came out of the Hat of Many Spells and disappears within the hour.",
+		srd521.ItemPendingKey: "Magic is still coming out of it.",
+		srd521.ItemOpenKey:    "It lies open somewhere. Fold it up first.",
+		srd521.ItemWorksKey:   "Its magic is still at work.",
+	} {
+		if raw, ok := members[key]; ok && string(raw) != "null" {
+			out.Lent = reason
+		}
 	}
 	if raw, ok := members["srd521_acquisition"]; ok {
 		var acquisition map[string]json.RawMessage
@@ -974,6 +991,8 @@ func sheetOffers(ctx context.Context, database statedb.DBTX, campaignID uuid.UUI
 				offer.Unavailable = magicPolicyOffReason
 			case facts.PriceCP <= 0:
 				offer.Unavailable = noMagicPriceReason
+			case srd521.HarmsHolder(magic.Slug()) != "":
+				offer.Unavailable = srd521.HarmsHolder(magic.Slug()) + "."
 			case offer.Unavailable == "":
 				offer.PriceCP = facts.PriceCP
 			}

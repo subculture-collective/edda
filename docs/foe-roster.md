@@ -225,6 +225,10 @@ needs no components, so nothing answers it.
 | Shield | Reaction and a spell slot or a Spell Scroll | no damage, and +5 Armor Class until your next turn starts |
 | Counterspell, save fails | Reaction and a spell slot or a Spell Scroll | no damage; its Action is wasted |
 | Counterspell, save succeeds | the same | the darts strike |
+| [Ioun Stone of Absorption](magic-item-powers.md#ioun-stones) | Reaction | the spell is canceled, with no save |
+
+A magic item that casts Shield or Counterspell answers like a Spell Scroll, for its own
+cost. Counterspell cast with a spell slot needs a free hand.
 
 A foe with Magic Resistance, such as the hag, rolls its save against Counterspell with
 Advantage.

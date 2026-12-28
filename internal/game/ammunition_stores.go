@@ -88,7 +88,7 @@ func readAmmoRows(ctx context.Context, db statedb.DBTX, campaign, actor uuid.UUI
 	if lock {
 		suffix = " FOR UPDATE OF i"
 	}
-	rows, err := db.Query(ctx, `SELECT i.id,i.name,i.quantity,i.properties,i.updated_at,COALESCE((p.stats->'srd521_backpack_volumes'->>i.id::text)::bigint,0) FROM items i JOIN player_characters p ON p.id=i.player_character_id AND p.campaign_id=i.campaign_id WHERE i.campaign_id=$1 AND i.player_character_id=$2 AND i.item_type='misc' AND (i.rarity='common' OR i.properties->>'srd521_item' LIKE '%/ammunition-%') AND i.quantity>=0 ORDER BY i.id`+suffix, campaign, actor)
+	rows, err := db.Query(ctx, `SELECT i.id,i.name,i.quantity,i.properties,i.updated_at,COALESCE((p.stats->'srd521_backpack_volumes'->>i.id::text)::bigint,0) FROM items i JOIN player_characters p ON p.id=i.player_character_id AND p.campaign_id=i.campaign_id WHERE i.campaign_id=$1 AND i.player_character_id=$2 AND i.item_type='misc' AND (i.rarity='common' OR i.properties->>'srd521_item' LIKE '%/ammunition-%' OR i.properties->>'srd521_item' LIKE '%/efficient-quiver/%') AND i.quantity>=0 ORDER BY i.id`+suffix, campaign, actor)
 	if err != nil {
 		return nil, err
 	}
@@ -107,7 +107,7 @@ func readAmmoRows(ctx context.Context, db statedb.DBTX, campaign, actor uuid.UUI
 		if i := ReadItemIdentity(r.Props); !i.Unreadable && !i.CoinRecord && i.Base == "" && i.Barding == "" {
 			r.Identity = i.Identity
 		}
-		if r.Slug != "" || r.Identity == srd521.EquipmentIdentityForSlug("quiver") || r.Identity == srd521.EquipmentIdentityForSlug("case-crossbow-bolt") || r.Identity == srd521.PouchIdentity || r.Store != uuid.Nil || r.Encounter != uuid.Nil {
+		if r.Slug != "" || srd521.MixesAmmunition(r.Identity) || r.Identity == srd521.EquipmentIdentityForSlug("quiver") || r.Identity == srd521.EquipmentIdentityForSlug("case-crossbow-bolt") || r.Identity == srd521.PouchIdentity || r.Store != uuid.Nil || r.Encounter != uuid.Nil {
 			out = append(out, r)
 		}
 	}
@@ -170,7 +170,7 @@ func ammoStoreFits(rows []ammoRow, ammo ammoRow, store uuid.UUID) bool {
 		if r.Store != store || r.ID == ammo.ID {
 			continue
 		}
-		if r.Slug != ammo.Slug || r.Malformed || r.Cargo {
+		if r.Slug != ammo.Slug && !srd521.MixesAmmunition(s.Identity) || r.Malformed || r.Cargo {
 			return false
 		}
 		total += r.Qty
@@ -275,6 +275,8 @@ func prepareAmmoAction(ctx context.Context, db statedb.DBTX, campaign domain.Cam
 			if e != nil || store == uuid.Nil || ammo.Store != uuid.Nil || !ammoStoreFits(rows, *ammo, store) {
 				if srd521.PouchAmmunition(ammo.Slug) {
 					p.Reason = "That owned Pouch cannot hold this whole stack within 6 lb. and one fifth cubic foot; each verified piece needs measured volume."
+				} else if s := ammoRowByID(rows, store); s != nil && srd521.MixesAmmunition(s.Identity) {
+					p.Reason = fmt.Sprintf("The %s holds %d Arrows, Bolts and things like them in all.", s.Name, srd521.AmmunitionCapacity(s.Identity, "arrows"))
 				} else {
 					p.Reason = "That known quiver or bolt case cannot hold this whole stack within its 20-piece limit."
 				}

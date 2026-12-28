@@ -3,9 +3,12 @@ package game
 import (
 	"cmp"
 	"context"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"math/rand"
 	"slices"
 	"strings"
 
@@ -293,7 +296,10 @@ func (s *StoryService) GiveItem(ctx context.Context, campaign, actor uuid.UUID, 
 	if err != nil {
 		return nil, err
 	}
-	if gift.From != uuid.Nil {
+	switch {
+	case gift.From != uuid.Nil && len(gift.Spells) > 0:
+		return s.storeFor(ctx, campaign, pc, gift)
+	case gift.From != uuid.Nil:
 		return s.takeBack(ctx, campaign, pc, gift)
 	}
 	receipt := uuid.New()
@@ -303,9 +309,12 @@ func (s *StoryService) GiveItem(ctx context.Context, campaign, actor uuid.UUID, 
 	if err != nil {
 		return nil, err
 	}
-	written, err := bookGift(gift)
-	if err != nil {
-		return nil, err
+	stores := isMagic && gift.Equipment != "" && magic.Item.StoresSpells()
+	var written []string
+	if !stores {
+		if written, err = bookGift(gift); err != nil {
+			return nil, err
+		}
 	}
 	if gift.Equipment != "" && isSpellbook(gift.Equipment) {
 		if written == nil {
@@ -319,10 +328,34 @@ func (s *StoryService) GiveItem(ctx context.Context, campaign, actor uuid.UUID, 
 		}
 		name, itemType, rarity, description = magic.Item.Name, magic.Item.Listing.ItemType(), magic.Item.Listing.Rarity, nil
 		properties = magic.Properties
+		// Nobody named what an item holds, or the planes of a cube's sides, so they are rolled.
+		dice := rand.New(rand.NewSource(int64(binary.BigEndian.Uint64(receipt[8:])))) //nolint:gosec // The receipt is random.
+		contents, err := magic.Item.Contents(dice)
+		if err != nil {
+			return nil, err
+		}
+		if len(contents) > 0 {
+			maps.Copy(properties, contents)
+			encoded, err := json.Marshal(properties)
+			if err != nil {
+				return nil, err
+			}
+			magic.Item, _ = srd521.ReadMagicItem(encoded)
+		}
+		if stores && len(gift.Spells) > 0 {
+			if magic.Item.Stored, err = magic.Item.Found(gift.Spells); err != nil {
+				return nil, err
+			}
+			properties[srd521.ItemStoredKey] = magic.Item.Stored
+		}
 		if poisoned = magic.Item.Family == srd521.PotionOfPoisonID; poisoned {
 			// The character takes it for what it looks, smells and tastes like.
 			name, properties = srd521.FalseHealing()
 			rarity = "common"
+		}
+		if magic.Item.Family == srd521.ChokingDustID {
+			// So does Identify.
+			name, properties = srd521.FalseDust()
 		}
 		properties["srd521_acquisition"] = map[string]any{"kind": givenItemKind, "receipt": receipt}
 	} else if isMagic {
@@ -382,6 +415,12 @@ func (s *StoryService) GiveItem(ctx context.Context, campaign, actor uuid.UUID, 
 		if poisoned {
 			result["note"] = "this is the Potion of Poison. The character takes it for a Potion of Healing, and so does the player's sheet: hint at nothing until somebody drinks it or casts Identify on it"
 		}
+		if magic.Item.Family == srd521.ChokingDustID {
+			result["note"] = "this is the Dust of Sneezing and Choking. The character takes it for a Dust of Disappearance, and so do the player's sheet and Identify: hint at nothing until somebody throws it"
+		}
+		if stores && len(gift.Spells) == 0 {
+			result["note"] = "it holds no spell. Whoever finds one that was used before finds spells in it: name them in spells when you give it"
+		}
 		if magic.Permanent() {
 			operands[permanentGiftKey] = true
 		}
@@ -402,7 +441,7 @@ func bookGift(gift tools.ItemGift) ([]string, error) {
 	case len(gift.Spells) == 0:
 		return nil, nil
 	case gift.Equipment != "" && !isSpellbook(gift.Equipment):
-		return nil, errors.New("only a Spellbook, or a story object with a name and a description, holds spells")
+		return nil, errors.New("only a Ring of Spell Storing, an Ioun Stone of Reserve, a Spellbook, or a story object with a name and a description, holds spells")
 	}
 	return srd521.WizardBookSpells(gift.Spells)
 }
@@ -447,11 +486,11 @@ func giftNote(pc domain.PlayerCharacter, id uuid.UUID, item srd521.MagicItem, pr
 	switch {
 	case item.Scroll != nil && len(itemSpells(pc, id, properties, false)) == 0:
 		return "this character can't cast it: the spell isn't on the character's class list"
-	case !srd521.IsSpellItem(item.Family):
+	case !item.CastsSpells():
 		return ""
 	}
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)
-	if err != nil || srd521.CanAttuneTo(sheet, item.Family) != "" {
+	if err == nil && srd521.CanAttuneTo(sheet, item.Family) != "" {
 		return "this character can't attune to it: only a spellcaster can"
 	}
 	return ""
@@ -474,6 +513,9 @@ const (
 // starts at a character level, and the story gives at most as many permanent
 // magic items as the character has levels.
 func (s *StoryService) magicGiftAllowed(ctx context.Context, campaign uuid.UUID, pc domain.PlayerCharacter, gift srd521.MagicGift, quantity int) error {
+	if harm := srd521.HarmsHolder(gift.Item.Family); harm != "" {
+		return fmt.Errorf("%s. Let it lie where it is with place_object, or let a Fiend or an Undead carry it", harm)
+	}
 	if from := gift.FromLevel(); pc.Level < from {
 		return fmt.Errorf("%s is %s: it is for characters of level %d or higher, and this one is level %d", gift.Item.Name, gift.Rarity(), from, pc.Level)
 	}
@@ -556,7 +598,7 @@ func (s *StoryService) itemsWhere(ctx context.Context, owned string, args ...any
 // magicItemKeys are the further ones of a magic item Edda plays.
 var (
 	storyItemKeys = []string{"srd521_id", "srd521_item", "srd521_acquisition", "value_gp", AmmunitionUnitKey, StoryItemKey, srd521.InstantSummonsObjectKey, srd521.InstantSummonsGemKey, srd521.WizardOwnerKey, srd521.BookSpellsKey, srd521.BookReadersKey}
-	magicItemKeys = []string{"srd521_base", srd521.ItemResistanceKey, srd521.ItemSlaysKey, srd521.ItemChargesKey, srd521.ItemRechargedKey, srd521.ItemSpentKey, srd521.ItemDawnsKey, srd521.ItemRegeneratedKey, srd521.ItemReadyKey, srd521.ItemLeftKey, srd521.ItemLitKey, srd521.ItemScrollKey, srd521.BookStudyKey, srd521.BookSpentKey, srd521.FalsePotionKey, srd521.LampFuelKey}
+	magicItemKeys = []string{"srd521_base", srd521.ItemResistanceKey, srd521.ItemSlaysKey, srd521.ItemPlanesKey, srd521.ItemPartsKey, srd521.ItemStoredKey, srd521.ItemAbsorbedKey, srd521.ItemChargesKey, srd521.ItemRechargedKey, srd521.ItemSpentKey, srd521.ItemDawnsKey, srd521.ItemRegeneratedKey, srd521.ItemReadyKey, srd521.ItemLeftKey, srd521.ItemLitKey, srd521.ItemScrollKey, srd521.BookStudyKey, srd521.BookSpentKey, srd521.FalsePotionKey, srd521.LampFuelKey, srd521.ItemSizeKey, srd521.ItemStrainKey, srd521.ItemControlKey}
 )
 
 // TakeItem removes an item the character gave away, used up or dropped.
@@ -726,6 +768,41 @@ func (s *StoryService) takeBack(ctx context.Context, campaign uuid.UUID, pc doma
 	return map[string]any{"item_id": moved[0]["item_id"], "name": name, "quantity": gift.Quantity, "person": holder, "reason": gift.Reason}, nil
 }
 
+// storeFor lets a person who is here cast spells into an item of the character's that
+// stores them.
+func (s *StoryService) storeFor(ctx context.Context, campaign uuid.UUID, pc domain.PlayerCharacter, gift tools.ItemGift) (map[string]any, error) {
+	caster, err := s.personHere(ctx, campaign, pc, gift.From, true)
+	if err != nil {
+		return nil, err
+	}
+	all, err := s.carriedItems(ctx, campaign, pc.ID)
+	if err != nil {
+		return nil, err
+	}
+	name := cmp.Or(gift.Equipment, gift.Name)
+	for _, item := range itemsNamed(all, name) {
+		magic, ok := srd521.ReadMagicItem(item.properties)
+		if !ok || !magic.StoresSpells() || item.quantity != 1 {
+			continue
+		}
+		if magic.Stored, err = magic.Found(gift.Spells); err != nil {
+			return nil, err
+		}
+		encoded, err := json.Marshal(magic.Stored)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := s.db.Exec(ctx, `UPDATE items SET properties=jsonb_set(properties,ARRAY[$1::text],$2::jsonb),updated_at=clock_timestamp() WHERE id=$3`, srd521.ItemStoredKey, encoded, item.id); err != nil {
+			return nil, fmt.Errorf("cast into the %s: %w", item.name, err)
+		}
+		if err := s.itemReceipt(ctx, campaign, pc.ID, uuid.New(), StoryItemReceipt, map[string]any{"item_id": item.id, "name": item.name, "quantity": 1, "stored": json.RawMessage(encoded), "holder": gift.From, "reason": gift.Reason}); err != nil {
+			return nil, err
+		}
+		return map[string]any{"item_id": item.id.String(), "name": item.name, "quantity": 1, "person": caster, "gives": magic.Gives(), "reason": gift.Reason}, nil
+	}
+	return nil, fmt.Errorf("the character carries no %s that stores spells", name)
+}
+
 // heldNames lists items with how many there are of each.
 func heldNames(items []carriedItem) []string {
 	var out []string
@@ -787,8 +864,8 @@ func (s *StoryService) keptItems(ctx context.Context, campaign, actor uuid.UUID,
 		magic, isMagic := srd521.ReadMagicItem(item.properties)
 		isMagic = isMagic && magic.Playable()
 		ordinary := (item.rarity == "common" || isMagic) && !item.identity.Unreadable && !item.identity.Crafted
-		for key := range keys {
-			ordinary = ordinary && (slices.Contains(storyItemKeys, key) || isMagic && slices.Contains(magicItemKeys, key))
+		for key, value := range keys {
+			ordinary = ordinary && (string(value) == "null" || slices.Contains(storyItemKeys, key) || isMagic && slices.Contains(magicItemKeys, key))
 		}
 		packed, err := BackpackItemReason(gear, item.id)
 		if err != nil {

@@ -40,7 +40,7 @@ func (t *traveller) project(story *game.StoryPlan, slot int) error {
 			return err
 		}
 	}
-	if err := t.arrive(to, "your body stays behind in "+story.Place+", in suspended animation. Your astral form is on the "+to.Plane+" now, in or near "); err != nil {
+	if err := t.arrive(to, "your body stays behind in "+story.Place+", in suspended animation. Your astral form is "+srd521.InPlane(to.Plane)+" now, in or near "); err != nil {
 		return err
 	}
 	return game.AddStoryMagic(t.ctx, t.tx, t.campaign, t.pc.ID, now, cast)

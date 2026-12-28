@@ -169,9 +169,9 @@ func TestFastHandsUseAnObject(t *testing.T) {
 		ok           bool
 	}{
 		{SignalWhistleID, ActionUtilize, true, true},
-		{WandOfMagicDetectionID, ActionMagic, true, true},
+		{MissileWandID, ActionMagic, true, true},
 		{SignalWhistleID, ActionMagic, true, false},
-		{WandOfMagicDetectionID, ActionUtilize, true, false},
+		{MissileWandID, ActionUtilize, true, false},
 		{"torch", ActionUtilize, true, false},
 		{SignalWhistleID, "cast-spell", true, false},
 		{SignalWhistleID, ActionUtilize, false, false},
@@ -183,7 +183,7 @@ func TestFastHandsUseAnObject(t *testing.T) {
 	if FastHandsObjectReason(rogueBuild(t, 3).sheet(), true, SignalWhistleID, ActionUtilize) == "" {
 		t.Error("a plain Rogue used an object with Fast Hands")
 	}
-	if ItemActivation(SignalWhistleID) != ActionUtilize || ItemActivation(WandOfMagicDetectionID) != ActionMagic || ItemActivation("spell-scroll") != "" {
+	if ItemActivation(SignalWhistleID) != ActionUtilize || ItemActivation(MissileWandID) != ActionMagic || ItemActivation("spell-scroll") != "" {
 		t.Error("item activation table")
 	}
 }

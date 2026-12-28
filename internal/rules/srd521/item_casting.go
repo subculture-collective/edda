@@ -27,6 +27,8 @@ type ItemCasting struct {
 	Level  int
 	SaveDC int
 	Attack int
+	// Thrown says that the attack roll has the user's Dexterity modifier and Proficiency Bonus.
+	Thrown bool
 	// Scroll says it is a Spell Scroll's, which waives only Material components.
 	Scroll bool
 	// Charges is what the casting takes from the item's charges, and Daily says
@@ -35,21 +37,45 @@ type ItemCasting struct {
 	Daily   bool
 	// AreaFeet is the size of the spell's area where the item changes it.
 	AreaFeet int
+	// Reach is the spell's range in feet where the item changes it.
+	Reach int
 	// Choices are the only options the item gives the spell, or empty for all.
 	Choices []string
 	// Self limits the spell to its user, and Beasts to Beasts.
 	Self, Beasts bool
+	// Dark says it works only in Dim Light or Darkness, and Mind that whoever changes shape
+	// with it keeps their Intelligence, Wisdom and Charisma.
+	Dark, Mind bool
 	// Dose is the casting time of a potion or an oil that casts the spell as it is used up, or
 	// "". Free says that its spell needs no Concentration, and Seconds how long it lasts
 	// where the item says so.
-	Dose    string
+	Dose string
+	// Time is the casting time where the item changes it, or "".
+	Time    string
 	Free    bool
 	Seconds int
+	// CheckDC is the DC of the Intelligence (Arcana) check that decides whether the item casts
+	// it, or 0.
+	CheckDC int
+	// Fails is what a failure of that check does, or "" for an Amulet of the Planes.
+	Fails string
 	// Note is what the item adds to the spell.
 	Note string
+	// Stored is the spell that somebody cast into the item, whose spellcasting ability the
+	// casting has. It is nil for the item's own.
+	Stored *StoredSpell
 	// Later marks a follow-up of a live spell the item already cast, which
 	// casts nothing again.
 	Later bool
+	// Wears is the chance in percent that an item worn by its earlier uses fails and is
+	// destroyed. Gaze is the DC of the Charisma saving throw that its user makes for control
+	// of the item, or 0.
+	Wears, Gaze int
+	// GP is what the supplies cost, and Scholar says that it takes somebody who can use a
+	// Manual of Golems. Harms is the number of d6 of Psychic damage to anybody else.
+	GP      int
+	Scholar bool
+	Harms   int
 	// Contingent marks the spell that a Contingency held: its caster cast it
 	// earlier, and it takes effect now, even on a caster with 0 Hit Points.
 	Contingent bool
@@ -60,16 +86,46 @@ type ItemCasting struct {
 	// Intervention marks a Wish that a Cleric casts with Divine Intervention
 	// (cleric_wish.go).
 	Intervention bool
+	// Pulled marks a spell that a Wizard tries to pull out of a Hat of Many Spells, with the
+	// spell slot PaidSlot, and Pending one that has come out of an item and takes no action.
+	Pulled bool
+	// Quick says that a Thief's Fast Hands uses the item with a Bonus Action.
+	Quick   bool
+	Pending *PendingSpell
 }
 
 // Own reports the caster's own Wish, which their spell slot or Divine Intervention pays for.
-func (c *ItemCasting) Own() bool { return c != nil && (c.PaidSlot > 0 || c.Intervention) }
+func (c *ItemCasting) Own() bool { return c != nil && (c.PaidSlot > 0 && !c.Pulled || c.Intervention) }
+
+// Paid says what an item that stays gives for the casting: “1 charge of the Cube of Force”.
+func (c *ItemCasting) Paid() string {
+	if c.Charges == 0 {
+		return "the " + c.Label
+	}
+	return spellItem{}.count(c.Charges) + " of the " + c.Label
+}
 
 // ScrollCasting is a Spell Scroll's casting: the printed table's values, or its
 // scribe's saved ones.
 func ScrollCasting(req ScrollRequest) *ItemCasting {
 	return &ItemCasting{Scroll: true, Label: SpellScrollItem, Source: spellScrollSource, Spell: req.Spell, Level: req.Level, SaveDC: req.SaveDC(), Attack: req.AttackBonus()}
 }
+
+// FastHands makes the use of the item take the Bonus Action of a Thief's Fast Hands, which is
+// for a magic item that takes the Magic action. It says why that can't be, or "".
+func (c *ItemCasting) FastHands(sheet *CharacterSheet, spell CohortSpell) string {
+	if reason := FastHandsReason(sheet, true); reason != "" {
+		return reason
+	}
+	if c.Own() || c.Pulled || c.Contingent || c.Pending != nil || spell.NoAction || cmp.Or(c.Dose, c.Time, spell.Casting) != CastingAction {
+		return FastHandsNeedsAction
+	}
+	c.Quick = true
+	return ""
+}
+
+// FastHandsNeedsAction refuses Fast Hands for anything but an item that takes the Magic action.
+const FastHandsNeedsAction = "Fast Hands uses a magic item that takes the Magic action."
 
 // Supplied is the spell with only the components the item's casting still needs.
 // A scroll waives the Material ones; a spell from any other item needs none. A Wish
@@ -86,12 +142,19 @@ func (c *ItemCasting) Supplied(spell CohortSpell) CohortSpell {
 	if c.AreaFeet > 0 {
 		spell.AreaFeet = c.AreaFeet
 	}
-	if c.Dose != "" {
-		spell.Casting = c.Dose
+	if c.Reach > 0 {
+		spell.RangeFeet = c.Reach
+	}
+	if time := cmp.Or(c.Dose, c.Time); time != "" {
+		spell.Casting = time
+	}
+	if c.Quick {
+		spell.Casting = CastingBonusAction
 	}
 	if c.Free {
 		spell.Concentration = 0
 	}
+	spell.NoAction = spell.NoAction || c.Pending != nil
 	return spell
 }
 
@@ -113,6 +176,7 @@ func (c *ItemCasting) Told(spell StorySpell) StorySpell {
 // the entry is that spell's follow-up, so its later saves and attacks keep the
 // item's values. Call it after BindWizardCasting and before InitiateCastSheet.
 func BindItemCasting(b *Build, sheet *CharacterSheet, entry string, item *ItemCasting) {
+	b.raise(sheet)
 	spell, choice, ok := ParseCohortEntry(entry)
 	later := ok && (laterChoice(choice) || storyUseOf(spell.ID, choice) || ToldUse(spell.ID, choice))
 	// Whoever cast a spell from an item has its later uses, and can rest off the stress
@@ -136,7 +200,14 @@ func BindItemCasting(b *Build, sheet *CharacterSheet, entry string, item *ItemCa
 		}
 		// An item that states no save DC or attack bonus uses the user's own.
 		own := sheet.Proficiency.Value + sheet.Spellcasting.Modifier.Value
-		item.SaveDC, item.Attack = cmp.Or(item.SaveDC, 8+own), cmp.Or(item.Attack, own)
+		if item.Thrown {
+			item.Attack = sheet.Proficiency.Value + sheet.Abilities["dexterity"].Modifier.Value
+		}
+		item.SaveDC, item.Attack = cmp.Or(item.SaveDC, 8+own+SpellDCBonus(sheet)), cmp.Or(item.Attack, own)
+	}
+	if item != nil && item.Stored != nil {
+		sheet.Spellcasting.Ability = item.Stored.Ability
+		sheet.Spellcasting.Modifier = Value{Value: item.Stored.Modifier, Derivation: []Term{{Label: abilityLabels[item.Stored.Ability] + " of whoever cast the spell into the item", Value: item.Stored.Modifier, SourceID: item.Source}}}
 	}
 	b.Casting.Item, sheet.Spellcasting.Item = item, item
 	// Use Magic Device reads any scroll with Intelligence.
@@ -158,6 +229,8 @@ type ItemEffect struct {
 	Level  int    `json:"level"`
 	SaveDC int    `json:"save_dc"`
 	Attack int    `json:"attack"`
+	// Stored is who first cast it into an item that stored it, or nil.
+	Stored *StoredSpell `json:"stored,omitempty"`
 	// ExpiresAt is the campaign second the later uses end, or 0 when only the
 	// spell itself tells.
 	ExpiresAt int `json:"expires_at,omitempty"`
@@ -177,7 +250,7 @@ func (f *SpellCohortFixture) keepItemEffect(spell CohortSpell, item *ItemCasting
 		return e.Spell == spell.ID || e.ExpiresAt > 0 && e.ExpiresAt <= now
 	})
 	if item != nil && !spell.Concentrates(item.Level) && HasLaterUses(spell) {
-		e := ItemEffect{Spell: spell.ID, Level: item.Level, SaveDC: item.SaveDC, Attack: item.Attack}
+		e := ItemEffect{Spell: spell.ID, Level: item.Level, SaveDC: item.SaveDC, Attack: item.Attack, Stored: item.Stored}
 		if seconds := cmp.Or(item.Seconds, itemEffectSeconds[spell.ID]); seconds > 0 {
 			e.ExpiresAt = now + seconds
 		}
@@ -214,14 +287,14 @@ func liveItemCasting(b *Build, spell string) *ItemCasting {
 	}
 	for _, e := range b.Casting.SpellCohort.ItemEffects {
 		if e.Spell == spell {
-			return laterCasting(spell, e.Level, e.SaveDC, e.Attack)
+			return laterCasting(spell, e.Level, e.SaveDC, e.Attack, e.Stored)
 		}
 	}
 	return nil
 }
 
-func laterCasting(spell string, level, dc, attack int) *ItemCasting {
-	return &ItemCasting{Label: "item it was cast from", Source: prefix + "spells/" + spell, Spell: spell, Level: level, SaveDC: dc, Attack: attack, Later: true}
+func laterCasting(spell string, level, dc, attack int, stored *StoredSpell) *ItemCasting {
+	return &ItemCasting{Label: "item it was cast from", Source: prefix + "spells/" + spell, Spell: spell, Level: level, SaveDC: dc, Attack: attack, Stored: stored, Later: true}
 }
 
 // ItemCastLives reports a live spell an item cast, whose later uses remain.
@@ -232,7 +305,7 @@ func (c *Concentration) itemCasting(spell string) *ItemCasting {
 	if c == nil || c.ItemDC == 0 || c.Spell != spell {
 		return nil
 	}
-	return laterCasting(spell, c.CastSlotLevel, c.ItemDC, c.ItemAttack)
+	return laterCasting(spell, c.CastSlotLevel, c.ItemDC, c.ItemAttack, c.ItemStored)
 }
 
 // LaterDC is the save DC an effect the item cast keeps for its later saves, or
@@ -320,7 +393,7 @@ func ItemCastChoices(id string) []SpellChoice {
 // path plays, and Bless, which has a path of its own.
 func itemSpellRecord(id string) (CohortSpell, bool) {
 	if id == BlessSpell {
-		return CohortSpell{ID: BlessSpell, Label: "Bless", Level: 1, RangeFeet: BlessRangeFeet, Somatic: true, Concentration: BlessDurationSeconds}, true
+		return CohortSpell{ID: BlessSpell, Label: "Bless", Level: 1, RangeFeet: BlessRangeFeet, MaxTargets: 3, Casting: CastingAction, Somatic: true, Concentration: BlessDurationSeconds}, true
 	}
 	return CohortSpellByID(id)
 }
@@ -411,20 +484,13 @@ func ItemCastGap(id string) string {
 // FailedScrollCast is the receipt of a reading whose check failed: the spell is
 // lost and nothing else changes.
 func FailedScrollCast(b *Build, sheet *CharacterSheet, entry string, scroll *ScrollReceipt, now int) *CohortCastReceipt {
-	spell, choice, ok := ParseCohortEntry(entry)
-	if !ok {
-		spell, _ = itemSpellRecord(entry)
-	}
-	slots := totalCastSlots(sheet)
-	r := &CohortCastReceipt{RulesVersion: "srd-5.2.1", Kind: SpellCast, Spell: spell.ID, Label: spell.Label, Choice: choice, SlotsBefore: slots, SlotsAfter: slots, TimeBefore: now, TimeAfter: now, Scroll: scroll, Results: []CohortResult{}, SourceIDs: slices.Clone(scroll.SourceIDs)}
-	if b != nil && b.Casting != nil {
-		r.Before, r.After = b.Casting.Concentration, b.Casting.Concentration
-	}
+	r := failedCast(b, sheet, entry, now)
+	r.Scroll, r.SourceIDs = scroll, slices.Clone(scroll.SourceIDs)
 	lost := "the spell vanishes from it"
 	if scroll.Outcome == ScrollDisintegrate {
 		lost = "it disintegrates"
 	}
-	r.Reason = fmt.Sprintf("%s: %s check %d vs DC %d fails. The Spell Scroll has no effect and %s.", spell.Label, AbilityLabel(scroll.Check.Ability), scroll.Check.Total, scroll.CheckDC, lost)
+	r.Reason = fmt.Sprintf("%s: %s check %d vs DC %d fails. The Spell Scroll has no effect and %s.", r.Label, AbilityLabel(scroll.Check.Ability), scroll.Check.Total, scroll.CheckDC, lost)
 	return r
 }
 
@@ -443,8 +509,24 @@ func (c *ItemCasting) costLine() string {
 		return fmt.Sprintf("; your %s held it, cast with a level %d slot", c.Label, c.Level)
 	case IsItemPower(c.Spell):
 		return "; a power of the " + c.Label
+	case c.Pulled:
+		return fmt.Sprintf("; pulled out of the %s, one level %d slot, no component", c.Label, c.PaidSlot)
 	case !c.Scroll && !c.Later:
 		return "; cast from the " + c.Label + ", no spell slot or component"
 	}
 	return "; cast from a " + c.Label + ", no spell slot or Material component"
+}
+
+// failedCast is the receipt of a cast from an item that casts nothing.
+func failedCast(b *Build, sheet *CharacterSheet, entry string, now int) *CohortCastReceipt {
+	spell, choice, ok := ParseCohortEntry(entry)
+	if !ok {
+		spell, _ = itemSpellRecord(entry)
+	}
+	slots := totalCastSlots(sheet)
+	r := &CohortCastReceipt{RulesVersion: "srd-5.2.1", Kind: SpellCast, Spell: spell.ID, Label: spell.Label, Choice: choice, SlotsBefore: slots, SlotsAfter: slots, TimeBefore: now, TimeAfter: now, Results: []CohortResult{}}
+	if b != nil && b.Casting != nil {
+		r.Before, r.After = b.Casting.Concentration, b.Casting.Concentration
+	}
+	return r
 }

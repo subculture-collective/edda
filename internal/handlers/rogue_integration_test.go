@@ -174,10 +174,10 @@ func TestIntegrationRogueStrokeOfLuck(t *testing.T) {
 	}
 }
 
-// kit gives the Rogue a Poisoner's Kit on its person, unequipped.
+// kit gives the Rogue a bought Poisoner's Kit on its person, unequipped.
 func (f *featureTable) kit() {
 	f.t.Helper()
-	f.exec(`INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,equipped,properties)VALUES($1,$2,'Poisoner''s Kit','misc','common',false,'{"srd521_id":"poisoners-kit"}')`, f.campaign, f.actor)
+	f.exec(`INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,equipped,properties)VALUES($1,$2,'Poisoner''s Kit','misc','common',false,'{"srd521_item":"srd-5.2.1:content/items/poisoners-kit/variant/standard"}')`, f.campaign, f.actor)
 }
 
 // foeHas reports a condition on the foe now.

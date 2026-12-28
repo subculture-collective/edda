@@ -41,7 +41,7 @@ func TestWornPowers(t *testing.T) {
 		}
 		var stats map[string]any
 		_ = json.Unmarshal(f.wearingStats(magicRecord(t, family, "standard", "", attuned)), &stats)
-		stats[PotionsKey] = []PotionEffect{power.Start(uuid.NewString(), ItemRecord{ItemFacts: ItemFacts{Instance: "item-0"}}, now)}
+		stats[PotionsKey] = []PotionEffect{power.Start(uuid.NewString(), ItemRecord{ItemFacts: ItemFacts{Instance: "item-0"}}, now, false)}
 		raw, _ := json.Marshal(stats)
 		return raw
 	}
@@ -70,10 +70,10 @@ func TestWornPowers(t *testing.T) {
 		}) {
 			t.Errorf("%s: the sheet says %+v", family, on.Capabilities)
 		}
-		if ended := EndedWornPowers(stats, now); len(ended) != 0 {
+		if ended := EndedWornPowers(stats, now, false); len(ended) != 0 {
 			t.Errorf("%s ended while it is worn: %+v", family, ended)
 		}
-		if ended := EndedWornPowers(wearing(family, false), now); len(ended) != 1 {
+		if ended := EndedWornPowers(wearing(family, false), now, false); len(ended) != 1 {
 			t.Errorf("%s goes on without the attunement", family)
 		}
 	}
@@ -119,18 +119,18 @@ func TestWornPowersEndInWildShape(t *testing.T) {
 	stats := func() []byte {
 		var all map[string]any
 		_ = json.Unmarshal(f.wearingStats(item), &all)
-		all[PotionsKey] = []PotionEffect{power.Start(uuid.NewString(), ItemRecord{ItemFacts: ItemFacts{Instance: "item-0"}}, 10)}
+		all[PotionsKey] = []PotionEffect{power.Start(uuid.NewString(), ItemRecord{ItemFacts: ItemFacts{Instance: "item-0"}}, 10, false)}
 		raw, _ := json.Marshal(all)
 		return raw
 	}
-	if ended := EndedWornPowers(stats(), 20); len(ended) != 0 {
+	if ended := EndedWornPowers(stats(), 20, false); len(ended) != 0 {
 		t.Fatalf("ended: %+v", ended)
 	}
 	f.build.Features.KnownForms = []string{"wolf"}
 	f.build.Features.WildShape = &WildShapeState{Form: "wolf", Revision: beastRevision(t, "wolf"), StartedAt: 15, Until: 7215, Equipment: EquipmentMerge}
 	record, _ := DecodeItemRecord("item-0", item, true, false)
 	record.Worn = true
-	if ended := EndedWornPowers(stats(), 20); len(ended) != 1 || !strings.Contains(WornPowerReason(f.sheet(), stats(), record, 20), "merged") {
+	if ended := EndedWornPowers(stats(), 20, false); len(ended) != 1 || !strings.Contains(WornPowerReason(f.sheet(), stats(), record, 20), "merged") {
 		t.Fatalf("in the form: %+v", ended)
 	}
 }

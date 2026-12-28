@@ -719,6 +719,9 @@ func resolveArea(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 		return nil, "", err
 	}
 	gone := map[uuid.UUID]bool{}
+	if area, _ := srd521.AreaSpellByID(spell.ID); area.User && !slices.Contains(ruling.Creatures, pc.ID) {
+		ruling.Creatures = append(slices.Clone(ruling.Creatures), pc.ID)
+	}
 	ruled := slices.Concat(ruling.Creatures, ruling.beside())
 	rows, err := database.Query(ctx, `SELECT id FROM npcs WHERE campaign_id=$1 AND id=ANY($2) AND NOT alive UNION ALL SELECT id FROM player_characters WHERE campaign_id=$1 AND id=ANY($2) AND stats#>'{srd521_death_saves,dead}'='true'::jsonb`, campaign.ID, ruled)
 	if err != nil {
@@ -955,7 +958,7 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 			break
 		}
 		fight := encounter != nil && encounter.Status == "active"
-		if !fight && !srd521.IsHeldSpell(spell.ID) {
+		if !fight && !srd521.AfflictsOutside(spell.ID) {
 			return spell.Label + " needs an active encounter: an affected creature's turns are tracked only there.", nil
 		}
 		if blocked := prepareHeld(pc, plan, slot, fight); blocked != "" {
@@ -1068,6 +1071,17 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 			}
 			plan.MaxTargets = plan.Strikes
 		}
+		if spell.ID == srd521.WhipStrike {
+			if plan.Whip = liveWhip(pc, now); plan.Whip == nil {
+				return srd521.StrikeUnmet(spell.ID, func(string) bool { return false }), nil
+			}
+		}
+		if spell.ID == srd521.SpheresStrike {
+			if plan.Spheres = liveSpheres(pc, now); plan.Spheres == nil {
+				return srd521.StrikeUnmet(spell.ID, func(string) bool { return false }), nil
+			}
+			plan.Strikes, plan.MaxTargets = plan.Spheres.Left, plan.Spheres.Left
+		}
 		if spell.ID == srd521.AcidArrowSpell {
 			var encounter *combat.Encounter
 			if encounter, err = ReadEncounter(ctx, database, campaign.ID); err != nil {
@@ -1118,6 +1132,11 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 				return reason, err
 			}
 		}
+		if plan.Whip != nil {
+			if reason, err := whipReaches(ctx, database, campaign, pc, plan); reason != "" || err != nil {
+				return reason, err
+			}
+		}
 		if spell.ID == srd521.ViciousMockerySpell {
 			contacts, err := privateMockeryTargets(ctx, database, campaign, pc, rangeFeet, lock)
 			if err != nil {
@@ -1158,6 +1177,11 @@ func prepareCircle(ctx context.Context, database statedb.DBTX, campaign domain.C
 		var reason string
 		if plan.Area, reason, err = readCohortArea(ctx, database, campaign, pc, spell, slot, needDefense, lock); err != nil || plan.Area == nil {
 			return reason, err
+		}
+		if spell.ID == srd521.VanishingDustID && plan.Item != nil && srd521.ChokingInTruth(plan.Item.Properties) {
+			if plan.Choking, reason, err = chokingArea(ctx, database, campaign, pc, plan.Area, lock); reason != "" || err != nil {
+				return reason, err
+			}
 		}
 		if spell.ID == srd521.PrismaticSpraySpell {
 			if reason, err := preparePrismatic(ctx, database, campaign.ID, pc.Stats, plan.Area, lock); reason != "" || err != nil {
@@ -1560,4 +1584,29 @@ func ReadWebFire(stats []byte, location *uuid.UUID, castID string) (WebFireRulin
 	ok := json.Unmarshal(stats, &stored) == nil && exactFields(stored[webFireKey], "profile", "location_id", "cast_id", "cube_id", "creatures") &&
 		json.Unmarshal(stored[webFireKey], &f) == nil && f.Profile == webFireProfile && location != nil && f.Location == *location && f.Cast == castID && castID != "" && f.Cube != ""
 	return f, ok
+}
+
+// chokingArea is whom a Dust of Sneezing and Choking reaches that its user takes for a Dust
+// of Disappearance, whose area is seen. Outside a fight that is all the company, when nobody
+// in it is farther than 30 feet away.
+func chokingArea(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, seen *CohortArea, lock bool) (*CohortArea, string, error) {
+	enc, err := ReadEncounter(ctx, database, campaign.ID)
+	if err != nil {
+		return nil, "", err
+	}
+	spell, _ := srd521.CohortSpellByID(srd521.ChokingDustID)
+	area, _ := spell.Area()
+	ruling := seen.Ruling
+	if enc != nil && enc.Status == "active" {
+		ruling, _, _ = strikeAround(pc, enc, spell, 0)
+	} else if company, ok := readCompany(pc.Stats, pc.CurrentLocationID, enc); ok {
+		ruling.Creatures = slices.Clone(ruling.Creatures)
+		for id, c := range company.Creatures {
+			if c.Distance <= area.SizeFeet && !slices.Contains(ruling.Creatures, id) {
+				ruling.Creatures = append(ruling.Creatures, id)
+			}
+		}
+		slices.SortFunc(ruling.Creatures, func(a, b uuid.UUID) int { return strings.Compare(a.String(), b.String()) })
+	}
+	return resolveArea(ctx, database, campaign, pc, spell, ruling, enc, true, lock)
 }

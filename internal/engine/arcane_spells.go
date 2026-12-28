@@ -31,6 +31,13 @@ func confirmSpellAttacks(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 		if _, err := confirmSpellAttack(ctx, tx, campaignID, pc, sheet, plan, targets[0], encounter, request, r, dice); err != nil {
 			return err
 		}
+		if plan.Whip != nil {
+			now, err := game.ReadSpellClock(ctx, tx, campaignID)
+			if err != nil {
+				return err
+			}
+			return game.LashedAt(ctx, tx, campaignID, pc.ID, now, plan.Whip, targets[0].ID)
+		}
 		if _, strikes := srd521.StrikerOf(plan.Spell.ID); !strikes {
 			return nil
 		}
@@ -107,7 +114,7 @@ func confirmChainLightning(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 // encounter records what ends it.
 func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, plan *game.CohortPlan, targets []game.CohortTarget, encounter *combat.Encounter, request PreparedAction, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
 	spell, fight := plan.Spell, activeEncounter(encounter)
-	if !fight && !srd521.IsHeldSpell(spell.ID) {
+	if !fight && !srd521.AfflictsOutside(spell.ID) {
 		return ErrActionRefresh
 	}
 	a, _ := srd521.AfflictionByID(spell.ID)
@@ -154,6 +161,16 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 				continue
 			}
 		}
+		if a.Spares > 0 {
+			still, err := spared(ctx, tx, campaignID, t.ID, spell.ID, r.TimeAfter)
+			if err != nil {
+				return err
+			}
+			if still {
+				say("is still immune to it: no effect")
+				continue
+			}
+		}
 		saved, noSave := false, a.NoSave
 		construct, sleepless := false, false
 		if a.ConstructSucceeds {
@@ -168,6 +185,9 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 			saver, err := saverFor(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, t.ID, a.Ability, "none", dc, encounter)
 			if err != nil || saver.Defense == nil {
 				return cmpErr(err)
+			}
+			if srd521.IsItemStrike(spell.ID) {
+				saver.notSpell()
 			}
 			// The target saves with Advantage while the caster or its allies are
 			// fighting it, which an active encounter means.
@@ -186,6 +206,12 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 					return err
 				}
 				outcome += ", and the spell can't affect it for the next 24 hours"
+			}
+			if a.Spares > 0 {
+				if err := spare(ctx, tx, campaignID, t.ID, spell.ID, r.TimeAfter+a.Spares); err != nil {
+					return err
+				}
+				outcome += sparedLine(a.Spares)
 			}
 			if construct {
 				outcome = "is a Construct and succeeds on the " + abilityLabel(a.Ability) + " save without rolling"
@@ -241,6 +267,23 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 					return err
 				}
 				outcome += ": it " + srd521.AlteredMemory{Choice: plan.Choice, What: holds.What}.Line()
+			case spell.ID == srd521.WonderStone:
+				// Nobody's turns are tracked here, so the second save is made at once.
+				if one.Until, err = holds.repeats(ctx, tx, campaignID, pc.CurrentLocationID, one, a.Ability, srd521.SaveSeconds, dice); err != nil {
+					return err
+				}
+				spared, err := game.ConditionImmune(ctx, tx, campaignID, t.ID, srd521.ConditionPetrified)
+				if err != nil {
+					return err
+				}
+				if one.Until > 0 || spared {
+					outcome += ": it is Restrained and begins to turn to stone, but a few seconds later it is free again"
+					break
+				}
+				if err := persistPrismaticPetrified(ctx, tx, campaignID, t.ID, srd521.WonderPetrified(request.ActionID.String())); err != nil {
+					return err
+				}
+				outcome += ": it is Restrained, fails its second save a few seconds later, and is Petrified until an effect such as Greater Restoration ends it"
 			case spell.ID == srd521.SleepSpell:
 				// Nobody's turns are tracked here, so the second save is made at once.
 				if one.Until, err = holds.repeats(ctx, tx, campaignID, pc.CurrentLocationID, one, a.Ability, srd521.SaveSeconds, dice); err != nil {
@@ -261,6 +304,11 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 				if a.Repeat {
 					if one.Until, err = holds.repeats(ctx, tx, campaignID, pc.CurrentLocationID, one, a.Ability, span, dice); err != nil {
 						return err
+					}
+					if a.Spares > 0 && one.Until > 0 {
+						if err := spare(ctx, tx, campaignID, t.ID, spell.ID, one.Until+a.Spares); err != nil {
+							return err
+						}
 					}
 				}
 				holds.Held, took = append(holds.Held, one), true
@@ -315,6 +363,9 @@ func confirmAffliction(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 			encounter.StartAffliction(record, span/srd521.SaveSeconds)
 			if sent {
 				encounter.Banish(t.ID, record.CastID)
+			}
+			if a.Flees {
+				encounter.AddTurnEffect(combat.TurnEffect{ID: record.CastID, Kind: combat.TurnEffectFear, Spell: spell.ID, CasterID: pc.ID, TargetID: t.ID, At: combat.TurnStart, Choice: instance.ID}, span/srd521.SaveSeconds)
 			}
 			if spell.ID == srd521.ModifyMemorySpell {
 				if err := stunByMemory(ctx, tx, campaignID, encounter, record, dice); err != nil {
@@ -436,7 +487,8 @@ func (r *emanationRun) afflictionRepeat(ctx context.Context, encounter *combat.E
 	if saver == nil {
 		return ErrActionRefresh
 	}
-	if a.Source == srd521.QuasitScareSource || a.Source == srd521.RobeOfEyesSource {
+	strike := srd521.IsItemStrike(a.Spell)
+	if a.Source == srd521.QuasitScareSource || a.Source == srd521.RobeOfEyesSource || strike {
 		saver.notSpell()
 	}
 	if actor != nil {
@@ -445,6 +497,9 @@ func (r *emanationRun) afflictionRepeat(ctx context.Context, encounter *combat.E
 				saver.against(instance.Condition)
 			}
 		}
+	}
+	if a.Spell == srd521.ChokingDustID {
+		(&choking{character: saver.Character, levels: a.Failures}).weakens(saver)
 	}
 	// Damage in a fight means the caster's side is still fighting the target.
 	saver.Save.Advantage = saver.Save.Advantage || damaged
@@ -465,6 +520,16 @@ func (r *emanationRun) afflictionRepeat(ctx context.Context, encounter *combat.E
 	receipt := &srd521.AreaSaveReceipt{RulesVersion: "srd-5.2.1", CastID: a.CastID, Spell: a.Spell, CreatureID: a.TargetID.String(), Creature: name, Trigger: "repeat", Success: ok, SourceIDs: []string{source}}
 	if a.Spell == srd521.FleshToStoneSpell {
 		return r.stoneRepeat(ctx, encounter, a, receipt, ok)
+	}
+	if a.Spell == srd521.WonderStone && !ok {
+		receipt.Dice = save.Dice
+		receipt.Reason = fmt.Sprintf("%s fails the repeated %s save%s.", name, abilityLabel(a.Ability), saver.from())
+		r.areaSaves = append(r.areaSaves, receipt)
+		return r.turnToStone(ctx, encounter, a, srd521.WonderPetrified(a.CastID), receipt, "the magic")
+	}
+	if a.Spell == srd521.ChokingDustID {
+		receipt.Dice = save.Dice
+		return r.chokeRepeat(ctx, encounter, a, receipt, saver, ok)
 	}
 	if a.Spell == srd521.ContagionSpell {
 		r.contagionRepeat(encounter, a, receipt, saver, ok)
@@ -504,9 +569,19 @@ func (r *emanationRun) afflictionRepeat(ctx context.Context, encounter *combat.E
 	} else if ok {
 		encounter.EndAffliction(a.TargetID, a.CastID)
 		receipt.Reason = fmt.Sprintf("%s succeeds on the repeated %s save%s: %s ends on it.", name, abilityLabel(a.Ability), saver.from(), label)
+		if hold, _ := srd521.AfflictionByID(a.Spell); hold.Spares > 0 {
+			now, err := r.now(ctx, encounter)
+			if err != nil {
+				return err
+			}
+			if err := spare(ctx, r.tx, r.campaignID, a.TargetID, a.Spell, now+hold.Spares); err != nil {
+				return err
+			}
+			receipt.Reason = strings.TrimSuffix(receipt.Reason, ".") + sparedLine(hold.Spares) + "."
+		}
 	} else {
 		held := "the spell stays on it"
-		if a.Source == srd521.QuasitScareSource {
+		if a.Source == srd521.QuasitScareSource || strike {
 			held = label + " stays on it"
 		}
 		if srd521.IsHoldSpell(id) {

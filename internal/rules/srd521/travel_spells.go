@@ -106,6 +106,8 @@ func travelUses(id string) (step, send string) {
 		return "Step through the plant (5 feet of movement)", "Others go through the plant, and you stay (no action)"
 	case GateSpell:
 		return "Go through the front of the portal (movement)", "Others go through the portal, and you stay (no action)"
+	case WellOfManyWorldsID:
+		return "Go through the portal (movement)", "Others go through the portal, and you stay (no action)"
 	case TeleportCircleSpell:
 		return "Step into the circle (5 feet of movement)", "Others go into the circle, and you stay (no action)"
 	}
@@ -132,8 +134,16 @@ type Trip struct {
 	Plane string
 	// Rod goes only to the plane that a forked metal rod is attuned to.
 	Rod bool
+	// Keyed are the only planes that a Cubic Gate goes to, or nil for any plane.
+	Keyed []string
+	// Strays is how near a creature has to be to go along when the check with an Amulet of
+	// the Planes fails, or 0 for a trip without a check.
+	Strays int
 	// Portal is a Gate: it has a width and a front, and shows what is behind it.
 	Portal bool
+	// Fated says that nobody chooses where it goes: the storyteller decides, and the player
+	// finds out.
+	Fated bool
 	// Named names a creature on another plane, not a place, and brings it here.
 	Named bool
 	// Others sends the company through and leaves the caster where they are.
@@ -185,6 +195,15 @@ func (s StorySpell) Trip(choice string, slot int) (Trip, bool) {
 		case GateName:
 			return Trip{Link: true, Feet: GateFeet, Chosen: true, Planes: true, Portal: true, Named: true}, true
 		}
+	case WellOfManyWorldsID:
+		switch choice {
+		case StoryStep:
+			return Trip{Planes: true, Portal: true}, true
+		case StorySend:
+			return Trip{Planes: true, Portal: true, Others: true}, true
+		case "":
+			return Trip{Link: true, Feet: 5, Chosen: true, Planes: true, Portal: true, Fated: true}, true
+		}
 	case WordOfRecallSpell:
 		if choice == RecallReturn {
 			return Trip{Company: 5, Feet: 5}, true
@@ -210,6 +229,8 @@ func (t Trip) Thing() string {
 	switch {
 	case t.Object:
 		return "The object you send"
+	case t.Fated:
+		return "The solid surface where you lay the cloth, within 5 feet"
 	case t.Link && t.Portal:
 		return "Where the portal stands, within 60 feet, and which way its front faces"
 	case t.Link:
@@ -226,6 +247,8 @@ func (t Trip) Asks() string {
 		return "Does the character know that place, and is it on the plane they are on? Is the object Large or smaller, in sight within 10 feet, and not held or carried by an unwilling creature?"
 	case t.Named:
 		return "Is that the creature's own name, not a pseudonym, a title or a nickname, and is the creature on another plane? Can the character see the space for the portal, within 60 feet and unoccupied? Say no if a god or another ruler of a plane keeps such portals from opening where the creature is."
+	case t.Fated:
+		return fmt.Sprintf("Is there a solid surface within 5 feet of the character with room for a cloth %d feet across?", WellFeet)
 	case t.Link && t.Portal:
 		return "Is that one precise place on another plane? Can the character see the space for the portal, within 60 feet and unoccupied? Say no if a god or another ruler of a plane is there, or rules there, and keeps such portals from opening."
 	case t.Link:
@@ -234,6 +257,10 @@ func (t Trip) Asks() string {
 		return "Can astral bodies leave for the " + t.Plane + " from here? Say no only if something keeps creatures from travelling between planes."
 	case t.Rod:
 		return "Does the character name a place on another plane, and is a forked metal rod they have attuned to that plane?"
+	case t.Strays > 0:
+		return "Is that place on another plane, and is the character familiar with it?"
+	case t.Chosen && t.Planes:
+		return "Does the character name a place on another plane?"
 	case t.Exact:
 		return fmt.Sprintf("Is that spot within %d feet of the character, on the plane they are on? Does the character see it or picture it, or do they say how far away it is and in which direction?", DimensionDoorRange)
 	case t.Chosen:

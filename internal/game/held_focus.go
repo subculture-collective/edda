@@ -95,14 +95,40 @@ func materialOnHand(ctx context.Context, database statedb.DBTX, campaign uuid.UU
 	all, err := gearAtHand(ctx, database, campaign, pc.ID, lock, func(id ItemIdentity) bool {
 		return srd521.IsComponentPouch(id.Identity) || serves && srd521.CarriedFocus(b.Class, id.Identity)
 	})
-	if err != nil || len(all) == 0 {
+	if err != nil {
 		return HeldFocus{}, err
+	}
+	if serves && srd521.EmblemOnShield(b.Class) {
+		symbols, err := talismansOf(ctx, database, campaign, pc.ID, lock)
+		if err != nil {
+			return HeldFocus{}, err
+		}
+		all = append(symbols, all...)
+	}
+	if len(all) == 0 {
+		return HeldFocus{}, nil
 	}
 	// A focus of the class goes before the pouch.
 	slices.SortStableFunc(all, func(a, b GearItem) int {
 		return cmp.Compare(btoi(srd521.IsComponentPouch(a.Identity)), btoi(srd521.IsComponentPouch(b.Identity)))
 	})
 	return HeldFocus{ID: all[0].ID, Name: all[0].Name, Source: all[0].Identity, Carried: true}, nil
+}
+
+// talismansOf reads the magic items that serve this character as a Holy Symbol.
+func talismansOf(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, lock bool) ([]GearItem, error) {
+	locking := ""
+	if lock {
+		locking = " FOR UPDATE"
+	}
+	rows, err := database.Query(ctx, `SELECT id,name,properties->>'srd521_item' FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 AND `+attunedTalisman("$3")+` ORDER BY id`+locking, campaign, actor, srd521.HolyTalismans)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (GearItem, error) {
+		var g GearItem
+		return g, row.Scan(&g.ID, &g.Name, &g.Identity)
+	})
 }
 
 func btoi(b bool) int {

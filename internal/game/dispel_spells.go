@@ -229,7 +229,7 @@ func (plan *CohortPlan) dispelWhere(ctx context.Context, database statedb.DBTX, 
 					plan.ongoing(held.ID, one)
 				}
 				continue
-			case m.Location != *pc.CurrentLocationID && (!with || !slices.Contains(storyFollows, m.Spell)):
+			case m.Location != *pc.CurrentLocationID && (!with || !m.follows()):
 				continue
 			}
 			if c.id != pc.ID {

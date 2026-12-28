@@ -164,6 +164,12 @@ func applyLastingAreaCondition(ctx context.Context, tx pgx.Tx, campaignID uuid.U
 	if !applied.Applied {
 		return fmt.Sprintf("; it is immune to the %s condition", area.Condition), nil
 	}
-	encounter.StartAffliction(combat.Affliction{CastID: request.ActionID.String(), Spell: spellID, CasterID: pc.ID, TargetID: t.ID, InstanceID: instance.ID, Source: instance.Source, Ability: area.Ability, DC: dc}, area.ConditionSeconds/6)
+	record := combat.Affliction{CastID: request.ActionID.String(), Spell: spellID, CasterID: pc.ID, TargetID: t.ID, InstanceID: instance.ID, Source: instance.Source, Ability: area.Ability, DC: dc}
+	if area.Steady {
+		record.Ability = ""
+		encounter.StartAffliction(record, area.ConditionSeconds/srd521.SaveSeconds)
+		return fmt.Sprintf("; it has the %s condition for 1 minute", area.Condition), nil
+	}
+	encounter.StartAffliction(record, area.ConditionSeconds/6)
 	return fmt.Sprintf("; it has the %s condition for up to 1 minute and saves again at the end of each of its turns", area.Condition), nil
 }

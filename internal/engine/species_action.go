@@ -24,7 +24,7 @@ func confirmSpeciesAction(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc
 	r := &srd521.SpeciesActionReceipt{RulesVersion: "srd-5.2.1", Kind: srd521.SpeciesAction, EntryID: request.Intent.EntryID, Device: plan.Device, TimeBefore: now, TimeAfter: now, SourceIDs: prepared.Preview.SourceIDs}
 	switch plan.Verb {
 	case srd521.StonecunningEntry:
-		if srd521.UseStonecunning(plan.Build, pc.Level, now) != nil {
+		if srd521.UseStonecunning(plan.Build, sheet, pc.Level, now) != nil {
 			return nil, ErrActionRefresh
 		}
 		left := srd521.SpeciesUsesLeft(sheet, srd521.TraitStonecunning) - 1

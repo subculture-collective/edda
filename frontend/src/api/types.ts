@@ -531,6 +531,10 @@ export interface ItemResponse {
     charges?: number;
     max_charges?: number;
     usable?: boolean;
+    /** The pounds above which this broom or carpet flies slower. */
+    heavy_load?: number;
+    /** What an item that stores spells holds, with room for more levels. */
+    stores?: { levels: number; room: number; spells: string[] };
   };
 }
 
@@ -1013,6 +1017,10 @@ export interface ActionIntent {
   item_id?: string;
   /** The linked companion whose space a spell is cast from; the caster's own when absent. */
   cast_from?: string;
+  /** The owned item that takes the spell instead of its effect, such as a Ring of Spell Storing. */
+  into_item?: string;
+  /** Uses the item with the Bonus Action of a Thief's Fast Hands. */
+  fast_hands?: boolean;
   slot_level?: number;
   quantity?: number;
   coins?: CoinTender;
@@ -1279,7 +1287,7 @@ export interface Encounter {
  // or with familiar_ward a hit on the player's familiar waiting for Investment of the Chain Master's Resistance,
  // or with charm an effect the player failed to save against, which waits for a Bard's Countercharm.
  // With leaving, the hit is the Opportunity Attack the player's own step provoked, on the player's turn and before that step.
- reaction?: { available: boolean; pending?: { id: string; target_id: string; weapon_id: string; form?: string; space_revision: string; leaving?: boolean; /** Gloves of Missile Snaring can answer the hit that waits. */ snare?: boolean; damaged?: { index: number; taken: number; hellish_rebuke?: boolean; retaliation?: boolean; hunters_defense?: boolean; storms_thunder?: boolean; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } }; deflect?: { index: number; feature?: string; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } }; cutting_words?: { index: number; armor_class: number; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } }; shield?: { index: number; armor_class: number; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } }; improve_fate?: { index: number; armor_class: number; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } }; foe_spell?: { spell: string; shield?: boolean; uncountered?: boolean }; familiar_ward?: { index: number; ally_id: string; /** An Arrow-Catching Shield can turn the hit to the player. */ arrow_shield?: boolean; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string; target: string } }; charm?: { effect: string; condition: string; ability: string; hindered?: boolean; save: { total: number; dc: number } } } };
+ reaction?: { available: boolean; pending?: { id: string; target_id: string; weapon_id: string; form?: string; space_revision: string; leaving?: boolean; /** Gloves of Missile Snaring can answer the hit that waits. */ snare?: boolean; damaged?: { index: number; taken: number; hellish_rebuke?: boolean; retaliation?: boolean; hunters_defense?: boolean; storms_thunder?: boolean; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } }; deflect?: { index: number; feature?: string; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } }; cutting_words?: { index: number; armor_class: number; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } }; shield?: { index: number; armor_class: number; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } }; improve_fate?: { index: number; armor_class: number; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string } }; foe_spell?: { spell: string; shield?: boolean; uncountered?: boolean; /** The Ioun Stone that can cancel it, and the spell's level. */ stone?: string; level?: number }; familiar_ward?: { index: number; ally_id: string; /** An Arrow-Catching Shield can turn the hit to the player. */ arrow_shield?: boolean; attack: { weapon: string; outcome: string; die: number; total: number; damage: number; damage_type: string; target: string } }; charm?: { effect: string; condition: string; ability: string; hindered?: boolean; save: { total: number; dc: number } } } };
  npc_tactic?: string;
  /** Walls a spell of the player keeps between creatures: shut are those inside it (around) or on its far side; a broken one is open. */
  walls?: { cast_id: string; label: string; shut?: string[]; around?: boolean; hp?: number; open?: boolean }[];

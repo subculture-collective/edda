@@ -95,3 +95,27 @@ it('hides True Strike from a character with no way to cast it', async () => {
   await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
   expect(screen.queryByRole('region', { name: 'True Strike' })).not.toBeInTheDocument();
 });
+
+it('answers a hit with Shield beside the features that lower its damage', async () => {
+  const asked = serve([{ ...scroll('shield', 'Shield', 1), id: 'cube', name: 'Cube of Force', properties: { srd521_id: 'cube-of-force' }, magic_item: { id: 'cube-of-force', gives: '' } }]);
+  const slots = { ...sheet, capabilities: [{ id: 'uncanny-dodge', label: 'Uncanny Dodge', playable: true, source_id: 'x' }], resources: [{ id: 'spell-slot-1', current: 1 }] } as unknown as CharacterSheetProjection;
+  show(<ReactionChoice campaignId="c" actorId="a" sheet={slots} encounter={fight({ deflect: { attack, index: 0, feature: 'uncanny-dodge' }, shield: { attack, armor_class: 12 } })} />);
+  expect(await screen.findByText(/Uncanny Dodge to halve it, spending your reaction, cast Shield for \+5 Armor Class.*a spell slot or a magic item, or decline/)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Preview Uncanny Dodge' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Preview Shield' })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Preview Shield from Cube of Force' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Preview action' }));
+  expect(await screen.findByText('Asked.')).toBeInTheDocument();
+  expect(asked).toEqual([{ actor_id: 'a', kind: 'combat-shield', item_id: 'cube' }]);
+});
+
+it('offers the Ioun Stone that cancels a spell, also when nothing can counter it', async () => {
+  const asked = serve([]);
+  show(<ReactionChoice campaignId="c" actorId="a" sheet={sheet} encounter={fight({ foe_spell: { spell: 'hold-person', stone: 'Ioun Stone of Absorption', uncountered: true } })} />);
+  expect(await screen.findByText(/casting Hold Person/)).toHaveTextContent('Ioun Stone of Absorption');
+  expect(screen.queryByRole('button', { name: 'Preview Counterspell' })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Preview Ioun Stone of Absorption' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Preview action' }));
+  expect(await screen.findByText('Asked.')).toBeInTheDocument();
+  expect(asked).toEqual([{ actor_id: 'a', kind: 'combat-absorb-spell' }]);
+});

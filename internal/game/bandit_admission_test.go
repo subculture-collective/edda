@@ -30,7 +30,7 @@ func TestBanditAdmissionExplicitGeometryAndRevocation(t *testing.T) {
 	if !eligibleBanditCandidate([]byte(`{}`)) {
 		t.Fatal("ordinary disclosed identity rejected")
 	}
-	if !eligibleBanditCandidate([]byte(`{"srd521_conditions":{},"srd521_geas":{},"srd521_experience_awarded":"x"}`)) {
+	if !eligibleBanditCandidate([]byte(`{"srd521_conditions":{},"srd521_geas":{},"srd521_spared":{},"srd521_experience_awarded":"x"}`)) {
 		t.Fatal("a creature marked by a spell and a fight rejected")
 	}
 	for _, facts := range []string{`{"hidden":true}`, `{"srd521_object":{}}`, `{"srd521_target":{"profile":"bandit-v1"}}`, `{"srd521_ally":{}}`} {

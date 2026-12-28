@@ -201,6 +201,23 @@ type AreaSpell struct {
 	// Waits marks an area that forces no save as it appears: its damage comes
 	// later, or when the spell ends.
 	Waits bool
+	// Steady marks a condition for ConditionSeconds that no later save ends.
+	Steady bool
+	// User marks an area that always catches whoever makes it.
+	User bool
+	// Topples marks a failed save that also knocks a creature Prone.
+	Topples bool
+	// Obliterates marks damage that leaves nothing of a creature it drops to 0 Hit Points.
+	Obliterates bool
+	// Swallows marks a failed save that destroys the creature and leaves nothing of it. The
+	// damage is for one that saves.
+	Swallows bool
+	// Kinds are the creature types that it harms, or none for all of them.
+	Kinds []string
+	// Hinders are the creature types that have Disadvantage on the save.
+	Hinders []string
+	// Spares are the creature types that succeed on the save without a roll.
+	Spares []string
 }
 
 // Area effects (see AreaSpell.Effect).
@@ -218,6 +235,8 @@ const (
 	// binding (spell_coverage4.go).
 	EffectGrease = "grease"
 	EffectTruth  = "truth"
+	// EffectVanish is the Invisible condition of a Dust of Disappearance.
+	EffectVanish = "vanish"
 )
 
 var areaSpells = map[string]AreaSpell{
@@ -289,7 +308,7 @@ func IsCircleSpell(id string) bool {
 // SourceID is a spell's source ID, or that of the item whose power it is.
 func SourceID(spell string) string {
 	if IsItemPower(spell) {
-		return itemSource(spell)
+		return itemSource(powerItem(spell))
 	}
 	return prefix + "spells/" + itemCasts(spell)
 }
@@ -394,7 +413,9 @@ func RollAreaDamageWith(spell CohortSpell, level, slot, extra int, dice Dice) ([
 	out := make([]DamageRoll, 0, len(area.Damage))
 	for i, d := range area.Damage {
 		count := d.Count
-		if spell.Level == 0 {
+		if IsItemPower(spell.ID) && spell.Level == 0 {
+			count = d.Count // It is no cantrip.
+		} else if spell.Level == 0 {
 			count *= CantripTier(level)
 		} else if (i == 0 || area.SlotAll) && !area.Fixed {
 			count += (slot - spell.Level) * max(1, area.SlotDice)
@@ -417,7 +438,7 @@ func RollAreaDamageWith(spell CohortSpell, level, slot, extra int, dice Dice) ([
 // SaveDamage is what one creature takes of a roll after its saving throw.
 func (a AreaSpell) SaveDamage(total int, success bool) int {
 	switch {
-	case !success:
+	case success && a.Swallows, !success && !a.Swallows:
 		return total
 	case a.HalfOnSave:
 		return total / 2
@@ -591,6 +612,8 @@ type AttackSpell struct {
 	// AddModifier marks a spell whose damage adds the spellcasting ability
 	// modifier (Flame Blade).
 	AddModifier bool
+	// Plus is what an item adds to the damage.
+	Plus int
 }
 
 var attackSpells = map[string]AttackSpell{
@@ -688,6 +711,9 @@ func finishSpellAttackDamage(sheet *CharacterSheet, spell CohortSpell, cantrip A
 		attack.Damage /= 2
 		return attack, err
 	}
+	if StrikeBinds(spell.ID) {
+		return attack, nil
+	}
 	count := CantripTier(level)
 	if cantrip.Fixed {
 		count = cantrip.Dice
@@ -705,6 +731,7 @@ func finishSpellAttackDamage(sheet *CharacterSheet, spell CohortSpell, cantrip A
 		}
 	}
 	attack.DamageDice, attack.Damage, err = RollCohortDice(count, cantrip.Sides, damageDice(dice))
+	attack.Damage += cantrip.Plus
 	if err == nil && spell.ID == SorcerousBurstSpell {
 		attack.DamageDice, attack.Damage, err = ExplodingBurst(attack.DamageDice, sheet.Spellcasting.Modifier.Value, dice)
 	}

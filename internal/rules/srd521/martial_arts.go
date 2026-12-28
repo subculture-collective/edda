@@ -159,9 +159,25 @@ func ResolveSelfRestoration(sheet *CharacterSheet, before Conditions, condition 
 }
 
 // ForgoingFoodAndDrinkCausesExhaustion reports whether going without food and
-// drink gives the character Exhaustion. A Monk with Self-Restoration is exempt.
-// The exemption neither removes Exhaustion the character has nor stops any
-// other cause of it.
+// drink gives the character Exhaustion. A Monk with Self-Restoration is exempt, and so
+// is whoever needs neither. The exemption neither removes Exhaustion the character has
+// nor stops any other cause of it.
 func ForgoingFoodAndDrinkCausesExhaustion(sheet *CharacterSheet) bool {
-	return !HasFeature(sheet, FeatureSelfRestoration)
+	return Sustenance(sheet) == ""
 }
+
+// Sustenance names what spares the character the Exhaustion of going without food and
+// drink, or "".
+func Sustenance(sheet *CharacterSheet) string {
+	if Nourished(sheet) {
+		return sheet.nourished
+	}
+	if HasFeature(sheet, FeatureSelfRestoration) {
+		return "Self-Restoration"
+	}
+	return ""
+}
+
+// Nourished reports a character that needs no food or drink at all, so a day without
+// them is no day of hunger.
+func Nourished(sheet *CharacterSheet) bool { return sheet != nil && sheet.nourished != "" }

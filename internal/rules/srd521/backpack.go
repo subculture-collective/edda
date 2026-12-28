@@ -27,6 +27,23 @@ type Container struct {
 	Sheets bool
 	// Soft gear folds up when it is empty. Another container takes as much room as it holds.
 	Soft bool
+
+	// The rest is for magic containers (magic_containers.go). Space is room outside the
+	// container itself, so that it always weighs Weighs pounds.
+	Space  bool
+	Weighs int64
+	// Rift is a space that is torn open when another one is put into it.
+	Rift bool
+	// Long takes things that are too long for any other container.
+	Long bool
+	// AtHand has whatever is sought lying on top, a Bonus Action away.
+	AtHand bool
+	// Unfolds has to lie open before anybody reaches into it.
+	Unfolds bool
+	// pockets are parts with limits of their own, and shafts and longs count what an
+	// Efficient Quiver holds.
+	pockets       []pocket
+	shafts, longs int
 }
 
 // caseSheets is what fills a Map or Scroll Case, in sheets of paper. A sheet of parchment
@@ -55,18 +72,25 @@ var containers = []Container{
 
 // ContainerOf is the container that a catalogue identity names.
 func ContainerOf(identity string) (Container, bool) {
-	i := slices.IndexFunc(containers, func(c Container) bool { return EquipmentIdentityForSlug(c.Slug) == identity })
-	if i < 0 {
-		return Container{}, false
+	for _, all := range [][]Container{containers, magicContainers} {
+		if i := slices.IndexFunc(all, func(c Container) bool { return EquipmentIdentityForSlug(c.Slug) == identity }); i >= 0 {
+			return all[i], true
+		}
 	}
-	return containers[i], true
+	return Container{}, false
 }
 
 // Packs reports a container that things can be put into.
-func (c Container) Packs() bool { return c.Volume > 0 || c.Sheets }
+func (c Container) Packs() bool { return c.Volume > 0 || c.Sheets || c.longs > 0 }
 
 // Limits names what it holds.
 func (c Container) Limits() string {
+	switch {
+	case c.pockets != nil:
+		return "200 lb. and 25 cubic feet in each of its two side pouches, and 500 lb. and 64 cubic feet in the middle"
+	case c.longs > 0:
+		return fmt.Sprintf("%d Arrows or Bolts, loaded as ammunition, %d Javelins or things like them, and %d long things such as bows, staffs and Spears", quiverShots, c.shafts, c.longs)
+	}
 	var out []string
 	if c.Pounds > 0 {
 		out = append(out, fmt.Sprintf("%d lb.", c.Pounds))
@@ -117,6 +141,9 @@ type BackpackContentMeasure struct {
 	VolumeMilliCuFt int64
 	// Sheets is what it takes of a Map or Scroll Case, or 0 when it doesn't go in one.
 	Sheets int
+	// Identity is the listing that says how long it is, and Quantity how many there are.
+	Identity string
+	Quantity int
 }
 
 // CaseSheets is how much of a Map or Scroll Case the records of an identity take.
@@ -152,7 +179,7 @@ var tooLong = []string{"ladder", "pole", "quarterstaff", "spear", "javelin", "tr
 
 // TooLong reports gear that is too long to pack.
 func TooLong(identity string) bool {
-	slug := strings.TrimSuffix(strings.TrimPrefix(identity, itemIdentityPrefix), "/variant/standard")
+	slug := packSlug(identity)
 	w, ok := LookupWeapon(slug)
 	return slices.Contains(tooLong, slug) || ok && (w.Has("heavy") || w.Has("reach"))
 }
@@ -180,9 +207,15 @@ func (c Container) Holds(items []BackpackContentMeasure) (Pounds, int64, error) 
 		if c.Pounds > 0 && total.Over(c.Pounds) {
 			return total, volume, fmt.Errorf("%s contents exceed %d lb.", c.Name, c.Pounds)
 		}
-		if volume > c.Volume {
+		if c.Volume > 0 && volume > c.Volume {
 			return total, volume, fmt.Errorf("%s contents exceed %s.", c.Name, cubicFeet(c.Volume))
 		}
+	}
+	switch {
+	case c.pockets != nil:
+		return total, volume, c.inPockets(items)
+	case c.longs > 0:
+		return total, volume, c.inQuiver(items)
 	}
 	return total, volume, nil
 }

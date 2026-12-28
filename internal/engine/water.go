@@ -33,7 +33,7 @@ func applyWaterDay(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, d 
 	r.SourceIDs = append(r.SourceIDs, srd521.DehydrationSource)
 	w.Reason = fmt.Sprintf("Day %d: drank %d of 8 required pints of actual water.", r.Day, n)
 	if n < 4 && !srd521.ForgoingFoodAndDrinkCausesExhaustion(plan.Sheet) {
-		w.Reason += " Self-Restoration: going without drink gives no Exhaustion."
+		w.Reason += " " + srd521.Sustenance(plan.Sheet) + ": going without drink gives no Exhaustion."
 	} else if n < 4 {
 		// A simultaneous fatal food loss has already reached the rules' maximum level.
 		if r.Exhaustion != nil && r.Exhaustion.Died {

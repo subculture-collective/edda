@@ -947,7 +947,7 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 			attack.SourceIDs = append(attack.SourceIDs, srd521.SourceID(srd521.MagicCircleSpell))
 		case srd521.EscapeTheHordeDisadvantage, srd521.MultiattackDefenseDisadvantage:
 			attack.SourceIDs = append(attack.SourceIDs, srd521.DefensiveTacticsSources(reason)...)
-		case srd521.DisplacementDisadvantage, srd521.SpeedBootsDisadvantage:
+		case srd521.DisplacementDisadvantage, srd521.SpeedBootsDisadvantage, srd521.ShimmerDisadvantage:
 			attack.SourceIDs = append(attack.SourceIDs, srd521.WornAttackSource(reason))
 		case srd521.ForesightDisadvantage, srd521.HolyAuraDisadvantage:
 			attack.SourceIDs = append(attack.SourceIDs, srd521.WardSource(reason))
@@ -989,9 +989,15 @@ func offerHit(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *c
 		return false, nil
 	}
 	snare := false
+	// Shield is another answer in every window about the hit. shield is nil while the player
+	// can't cast it.
+	var shield *combat.ShieldTrigger
 	wait := func(trigger combat.ReactionTrigger) (bool, error) {
 		trigger.ID, trigger.TargetID, trigger.SpaceRevision, trigger.Leaving = uuid.New(), npc.ID, encounter.Space.Revision, encounter.Active().Player
 		trigger.Snare = snare && trigger.Fate == nil
+		if trigger.Fate == nil {
+			trigger.Shield = shield
+		}
 		encounter.Reaction.Pending = &trigger
 		return true, nil
 	}
@@ -1013,6 +1019,15 @@ func offerHit(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *c
 			return false, err
 		}
 	}
+	// A Sorcerer, a Wizard or the bearer of an item that casts it may cast Shield against any
+	// hit while it has no Shield.
+	if attack.Outcome != "miss" && !encounter.Shielded(player.ID) {
+		if ready, err := shieldReady(ctx, tx, campaignID, encounter, player.ID); err != nil {
+			return false, err
+		} else if ready {
+			shield = &combat.ShieldTrigger{Attack: attack, Index: index, ArmorClass: ac}
+		}
+	}
 	if !mist && srd521.CanDeflect(sheet, attack) {
 		return wait(combat.ReactionTrigger{Deflect: &combat.DeflectTrigger{Attack: attack, Index: index}})
 	}
@@ -1024,13 +1039,8 @@ func offerHit(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *c
 	if !mist && srd521.CanCuttingWords(sheet, attack) && encounter.Space.SeenWithin(srd521.CuttingWordsRangeFeet) {
 		return wait(combat.ReactionTrigger{CuttingWords: &combat.CuttingWordsTrigger{Attack: attack, Index: index, ArmorClass: ac}})
 	}
-	// A Sorcerer or Wizard may cast Shield against any hit while it has no Shield.
-	if attack.Outcome != "miss" && !encounter.Shielded(player.ID) {
-		if ready, err := shieldReady(ctx, tx, campaignID, encounter, player.ID); err != nil {
-			return false, err
-		} else if ready {
-			return wait(combat.ReactionTrigger{Shield: &combat.ShieldTrigger{Attack: attack, Index: index, ArmorClass: ac}})
-		}
+	if shield != nil {
+		return wait(combat.ReactionTrigger{})
 	}
 	// A Goliath's Stone's Endurance lowers any hit's damage. The windows above
 	// take it as another answer.
@@ -1291,7 +1301,7 @@ func offerDamaged(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounte
 	// A Wild Shape form casts no Hellish Rebuke, not even from a scroll that merged into it.
 	rebuke := player.Shape == nil && game.RebukeReady(pc.Stats, sheet, encounter.ReactionCastReason(true) == "")
 	if !rebuke && player.Shape == nil {
-		if rebuke, err = game.HoldsScroll(ctx, tx, pc, srd521.HellishRebukeSpell); err != nil {
+		if rebuke, err = game.ItemReacts(ctx, tx, pc, srd521.HellishRebukeSpell); err != nil {
 			return false, err
 		}
 	}

@@ -113,6 +113,10 @@ type Affliction struct {
 	// PlainSave marks a spell the caster's damage ends whose save a fight gives
 	// no Advantage on (Suggestion).
 	PlainSave bool
+	// Spares is how many seconds a creature that succeeds is immune to it.
+	Spares int
+	// Flees marks a Frightened creature that spends its turns fleeing.
+	Flees bool
 }
 
 var afflictions = map[string]Affliction{
@@ -202,7 +206,7 @@ func AfflictionCondition(spell, choice string) string {
 			return ConditionUnconscious
 		}
 	}
-	return ""
+	return itemStrikes[spell].condition
 }
 
 // AfflictionInstance is the source-bound condition instance one creature gets.
@@ -258,6 +262,9 @@ func AfflictionLine(spell, choice string) string {
 		return line + "; your or your allies' damage ends it"
 	case DominateBeastSpell, DominatePersonSpell, DominateMonsterSpell:
 		return "is Charmed by you while you concentrate, for the span your slot gives, and saves again each time it takes damage"
+	}
+	if line := itemStrikes[spell].line; line != "" {
+		return line
 	}
 	return saveLine(spell, choice)
 }

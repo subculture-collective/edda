@@ -80,16 +80,16 @@ func TestWildShapeWearsWhatFits(t *testing.T) {
 	live := func() []byte {
 		var all map[string]any
 		_ = json.Unmarshal(f.wearingStats(items...), &all)
-		all[PotionsKey] = []PotionEffect{power.Start("0b7c2f5e-7d6a-4a52-8a3d-5d3d0c2f9a11", ItemRecord{ItemFacts: ItemFacts{Instance: "item-2"}}, 90)}
+		all[PotionsKey] = []PotionEffect{power.Start("0b7c2f5e-7d6a-4a52-8a3d-5d3d0c2f9a11", ItemRecord{ItemFacts: ItemFacts{Instance: "item-2"}}, 90, false)}
 		raw, _ := json.Marshal(all)
 		return raw
 	}
-	if ended := EndedWornPowers(live(), 200); len(ended) != 0 {
+	if ended := EndedWornPowers(live(), 200, false); len(ended) != 0 {
 		t.Fatalf("ended: %+v", ended)
 	}
 	f.build.Features.WildShape.Equipment, f.build.Features.WildShape.Worn = EquipmentMerge, nil
 	stats = f.wearingStats(items...)
-	if ac := project().Defenses["armor-class"].Value; ac != 12 || len(EndedWornPowers(live(), 200)) != 1 {
+	if ac := project().Defenses["armor-class"].Value; ac != 12 || len(EndedWornPowers(live(), 200, false)) != 1 {
 		t.Fatalf("merged: Armor Class %d", ac)
 	}
 	f.build.Features.WildShape.Worn = []string{"item-0"}

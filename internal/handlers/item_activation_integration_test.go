@@ -123,21 +123,36 @@ func TestIntegrationItemAttunementAndWornItems(t *testing.T) {
 func TestIntegrationWandChargesAndDawnRecharge(t *testing.T) {
 	f := newThiefTable(t, 13, true)
 	wand := f.item("Wand of Magic Detection", `{"srd521_id":"wand-of-magic-detection"}`, true)
-	// Use Magic Device rolls 2: the charge is spent (3 to 2).
-	got := f.itemOnce(srd521.ItemUse, wand.String(), []int{2}, itemStages...)
-	if got.Wand == nil || got.Wand.ChargesBefore != 3 || got.Wand.ChargesAfter != 2 || got.Wand.Charge.Roll != 2 || got.MagicSensed == nil || *got.MagicSensed || got.Action != srd521.ActionMagic || f.itemProperty(wand, srd521.ItemChargesKey) != "2" {
+	detect := chargeIntent(srd521.DetectMagicID, wand, 0)
+	use := func(f *featureTable, intent game.ActionIntent, faces ...int) srd521.CohortCastReceipt {
+		t.Helper()
+		p := f.previewIntent(intent)
+		return receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(p, f.actor), faces...))
+	}
+	// Use Magic Device rolls 2: the charge is spent (3 to 2). The spell is an ordinary Detect
+	// Magic, which its caster concentrates on.
+	got := use(f, detect, 2)
+	if got.Charges == nil || got.Charges.Before != 3 || got.Charges.After != 2 || got.Charges.Charge.Roll != 2 || got.After == nil || got.After.Spell != srd521.DetectMagicID || f.itemProperty(wand, srd521.ItemChargesKey) != "2" {
 		t.Fatalf("wand: %+v", got)
 	}
+	if p := f.previewIntent(game.ActionIntent{Kind: srd521.DetectMagicStudy}); p.Available || !strings.Contains(p.Reason, "is sensed within 30 feet") {
+		t.Fatalf("a study of the wand's Detect Magic: %q", p.Reason)
+	}
 	// A 6 saves it.
-	if r := receiptAs[srd521.ItemReceipt](t, f.act(srd521.ItemUse, wand.String(), uuid.Nil, 6)); !r.Wand.Charge.Conserved || r.Wand.ChargesAfter != 2 {
-		t.Fatalf("conserved: %+v", r.Wand)
+	if r := use(f, detect, 6); !r.Charges.Charge.Conserved || r.Charges.After != 2 {
+		t.Fatalf("conserved: %+v", r.Charges)
 	}
 	// Fast Hands takes it with the Bonus Action.
-	if r := receiptAs[srd521.ItemReceipt](t, f.act(srd521.ItemUse, wand.String()+":fast-hands", uuid.Nil, 1)); !r.FastHands || r.Action != "bonus" || r.Wand.ChargesAfter != 1 {
+	quick := detect
+	quick.FastHands = true
+	if p := f.previewIntent(quick); !containsCost(p.Costs, "bonus-action", 1) || containsCost(p.Costs, "magic-action", 1) || !strings.Contains(strings.Join(p.Options, " "), "Fast Hands: it takes your Bonus Action") {
+		t.Fatalf("fast hands: %+v", p)
+	}
+	if r := use(f, quick, 1); r.Charges.After != 1 {
 		t.Fatalf("fast hands: %+v", r)
 	}
 	f.exec(`UPDATE items SET properties=properties||'{"srd521_charges":0}' WHERE id=$1`, wand)
-	f.refused(game.ActionIntent{Kind: srd521.ItemUse, EntryID: wand.String()}, "no charges")
+	f.refused(detect, "has 0 charges left, and this takes 1")
 	// A Long Rest from 23:00 passes dawn: the wand regains 1d3 (2).
 	f.exec(`UPDATE campaign_time SET day=1,hour=23,minute=0,second=0 WHERE campaign_id=$1`, f.campaign)
 	p := f.previewIntent(game.ActionIntent{Kind: srd521.LongRest})
@@ -149,28 +164,36 @@ func TestIntegrationWandChargesAndDawnRecharge(t *testing.T) {
 	}
 	// A wand that is not held, and a wand in an encounter, are refused.
 	f.exec(`UPDATE items SET equipped=false WHERE id=$1`, wand)
-	f.refused(game.ActionIntent{Kind: srd521.ItemUse, EntryID: wand.String()}, "hold the wand")
+	f.refused(detect, "You must hold the Wand of Magic Detection.")
 	// Without Fast Hands there is no Bonus Action use.
 	g := newThiefTable(t, 13, false)
 	other := g.item("Wand of Magic Detection", `{"srd521_id":"wand-of-magic-detection"}`, true)
-	g.refused(game.ActionIntent{Kind: srd521.ItemUse, EntryID: other.String() + ":fast-hands"}, "Fast Hands")
+	quick.ItemID = other
+	g.refused(quick, "Fast Hands needs a Thief")
 	// A Rogue without Use Magic Device rolls nothing and spends the charge.
-	if r := receiptAs[srd521.ItemReceipt](t, g.act(srd521.ItemUse, other.String(), uuid.Nil)); r.Wand.Charge.Roll != 0 || r.Wand.ChargesAfter != 2 {
-		t.Fatalf("no device: %+v", r.Wand)
+	if r := use(g, chargeIntent(srd521.DetectMagicID, other, 0)); r.Charges.Charge.Roll != 0 || r.Charges.After != 2 {
+		t.Fatalf("no device: %+v", r.Charges)
 	}
 }
 
 // #1126, #1127, #1139, #1146: in an encounter the Signal Whistle takes the
 // Utilize action, or the Bonus Action with Fast Hands, and the Ring of
-// Jumping casts Jump with the Bonus Action. The wand waits for the encounter
-// to end.
+// Jumping casts Jump with the Bonus Action. Fast Hands casts from a wand as well.
 func TestIntegrationItemsInAnEncounter(t *testing.T) {
 	f := newThiefTable(t, 9, true)
 	whistle := f.item("Signal Whistle", `{"srd521_id":"signal-whistle"}`, false)
 	jumping := f.item("Ring of Jumping", `{"srd521_id":"ring-of-jumping","srd521_attuned":true}`, true)
 	wand := f.item("Wand of Magic Detection", `{"srd521_id":"wand-of-magic-detection"}`, true)
 	f.act(combat.EncounterStart, "", f.target, 18, 1)
-	f.refused(game.ActionIntent{Kind: srd521.ItemUse, EntryID: wand.String()}, "outside encounters")
+	// The Bonus Action casts Detect Magic, and the action is still there. The Wolf misses.
+	detect := chargeIntent(srd521.DetectMagicID, wand, 0)
+	detect.FastHands = true
+	cast := receiptAs[srd521.CohortCastReceipt](t, f.roll(f.request(f.previewIntent(detect), f.actor)))
+	if b := f.encounter().Budget; cast.Charges.After != 2 || b.BonusAction || !b.Action || !b.LeveledCast || b.SpellSlotSpent {
+		t.Fatalf("the wand with Fast Hands: %+v, %+v", cast.Charges, b)
+	}
+	f.refused(detect, "bonus action already spent")
+	f.act(combat.EncounterEndTurn, "", uuid.Nil, 2)
 	f.refused(game.ActionIntent{Kind: srd521.ItemUnattune, EntryID: jumping.String()}, "outside encounters")
 	r := receiptAs[srd521.ItemReceipt](t, f.act(srd521.ItemUse, whistle.String()+":fast-hands", uuid.Nil))
 	if r.Whistle == nil || !r.Whistle.Heard || r.Whistle.DistanceFeet != srd521.SignalWhistleFeet || r.Whistle.Consumed || f.encounter().Budget.BonusAction {

@@ -45,7 +45,25 @@ type spellConfirmedMsg struct {
 // fromCompanion casts from the space of the companion that the Warlock is linked to.
 const fromCompanion = "from=companion"
 
-const spellUsage = "Use /spell <spell>[:<option>] [slot=<level>] to list targets, then add their numbers. Linked to a companion with Gaze of Two Minds, add from=companion to cast from its space. A scroll is /spell scroll:<item ID>[:<option>], with no slot, and a charged wand /spell item:<item ID>:<spell>[:<option>] [slot=<level>]. A Wish duplicates a spell with /spell wish:<spell>[:<option>], from its scroll with /spell scroll:<item ID>:<spell>[:<option>], or from a ring with /spell item:<item ID>:<spell>[:<option>]. Careful Spell: append +careful-spell and use protect=1,2 to choose listed recipients. With active Sorcery Incarnate, append +careful-spell+heightened-spell to burning-hands and add heighten=N. Prefix one option with free- to request Arcane Apotheosis on your own turn. Heightened Hold: append +heightened-spell and use heighten=1. An Evoker may add sculpt=1,2 to protect listed creatures, and overchannel; then /confirm-spell or /cancel-spell."
+const spellUsage = "Use /spell <spell>[:<option>] [slot=<level>] to list targets, then add their numbers. Linked to a companion with Gaze of Two Minds, add from=companion to cast from its space. A scroll is /spell scroll:<item ID>[:<option>], with no slot, and a charged wand /spell item:<item ID>:<spell>[:<option>] [slot=<level>]. Add fast-hands to use the item with a Thief's Bonus Action, and into=<item ID> to cast your own spell into an item that stores spells. A Wish duplicates a spell with /spell wish:<spell>[:<option>], from its scroll with /spell scroll:<item ID>:<spell>[:<option>], or from a ring with /spell item:<item ID>:<spell>[:<option>]. Careful Spell: append +careful-spell and use protect=1,2 to choose listed recipients. With active Sorcery Incarnate, append +careful-spell+heightened-spell to burning-hands and add heighten=N. Prefix one option with free- to request Arcane Apotheosis on your own turn. Heightened Hold: append +heightened-spell and use heighten=1. An Evoker may add sculpt=1,2 to protect listed creatures, and overchannel; then /confirm-spell or /cancel-spell."
+
+// withFastHands uses an item with the Bonus Action of a Thief's Fast Hands.
+const withFastHands = srd521.FastHandsEntry
+
+// previewQuick previews the same use of an item with Fast Hands.
+func previewQuick(ctx context.Context, source any, campaign uuid.UUID, own *game.ActionPreview) (*game.ActionPreview, error) {
+	se, ok := source.(fightEngine)
+	if !ok {
+		return own, nil
+	}
+	intent := own.Intent
+	if item, missiles, wand := strings.Cut(intent.EntryID, ":missiles-"); wand {
+		intent.EntryID = item + ":" + srd521.FastHandsEntry + ":missiles-" + missiles
+	} else {
+		intent.FastHands = true
+	}
+	return se.PreviewFight(ctx, campaign, intent)
+}
 
 // updateSpell handles the spell cohort commands and their results. It reports
 // whether the message belonged to them.
@@ -164,10 +182,23 @@ func (a *App) submitSpell(fields []string) tea.Cmd {
 	pair := strings.HasSuffix(bareOptions, "+careful-spell+heightened-spell")
 	heightened := 0
 	var sculpt []int
-	overchannel, borrowed := false, false
+	overchannel, borrowed, quick := false, false, false
+	var into uuid.UUID
 	for _, arg := range args[1:] {
+		if value, storing := strings.CutPrefix(arg, "into="); storing && into == uuid.Nil {
+			var err error
+			if into, err = uuid.Parse(value); err != nil {
+				a.systemSay(spellUsage)
+				return nil
+			}
+			continue
+		}
 		if arg == fromCompanion && !borrowed {
 			borrowed = true
+			continue
+		}
+		if arg == withFastHands && !quick {
+			quick = true
 			continue
 		}
 		if arg == srd521.OverchannelOption && !overchannel {
@@ -240,6 +271,10 @@ func (a *App) submitSpell(fields []string) tea.Cmd {
 	a.turnBusy = true
 	return func() tea.Msg {
 		preview, err := se.PreviewSpellCohort(ctx, campaign, entry, slot)
+		if err == nil && preview != nil && into != uuid.Nil {
+			preview, err = previewStoring(ctx, a.engine, campaign, preview, entry, slot, into)
+			return spellPreparedMsg{preview: preview, picks: picks, err: err}
+		}
 		if err == nil && preview != nil && (overchannel || sculpt != nil) {
 			preview, err = se.PreviewSpellCohort(ctx, campaign, evokerEntry(entry, preview, sculpt, overchannel), slot)
 		}
@@ -273,6 +308,9 @@ func (a *App) submitSpell(fields []string) tea.Cmd {
 				preview, err = se.PreviewSpellCohort(ctx, campaign, entry+"="+preview.Targets[heightened-1].ID.String(), slot)
 			}
 		}
+		if err == nil && preview != nil && quick {
+			preview, err = previewQuick(ctx, a.engine, campaign, preview)
+		}
 		if err == nil && preview != nil && borrowed {
 			preview, err = previewBorrowed(ctx, a.engine, campaign, preview)
 		}
@@ -290,6 +328,15 @@ func previewBorrowed(ctx context.Context, source any, campaign uuid.UUID, own *g
 	intent := own.Intent
 	intent.CastFrom = own.Origins[i].ID
 	return se.PreviewFight(ctx, campaign, intent)
+}
+
+// previewStoring previews casting a spell into an item that stores spells.
+func previewStoring(ctx context.Context, source any, campaign uuid.UUID, own *game.ActionPreview, entry string, slot int, into uuid.UUID) (*game.ActionPreview, error) {
+	se, ok := source.(fightEngine)
+	if !ok {
+		return own, nil
+	}
+	return se.PreviewFight(ctx, campaign, game.ActionIntent{ActorID: own.Intent.ActorID, Kind: srd521.SpellCast, EntryID: entry, SlotLevel: slot, Into: into})
 }
 
 // borrowedLine says that a spell can also be cast from a companion's space.

@@ -180,6 +180,13 @@ func (g gearRecord) weigh() (srd521.Pounds, string, error) {
 	case g.Equipped:
 		return srd521.Pounds{}, "Unequip it before loading it.", nil
 	}
+	if c, ok := g.container(); ok && c.Space {
+		return srd521.WholePounds(c.Weighs).Times(int64(max(g.Quantity, 1))), "", nil
+	}
+	// A magic weapon, armor or staff weighs what the ordinary one does.
+	if as, ok := srd521.PackedAs(g.Properties); ok {
+		identity.Identity, identity.Bought = as, true
+	}
 	weight, err := srd521.CargoWeight(srd521.CargoRecord{Identity: identity.Identity, Barding: identity.Barding, ListedUnit: identity.Bought, Quantity: g.Quantity})
 	if errors.Is(err, srd521.ErrUnknownWeight) || errors.Is(err, srd521.ErrNoBarding) {
 		return srd521.Pounds{}, "Its weight is unknown: no catalogue row gives this record an exact weight.", nil

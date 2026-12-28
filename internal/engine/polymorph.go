@@ -37,6 +37,9 @@ func fighter(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.Pla
 		}
 		a.Aura = &combat.Aura{Feet: srd521.AuraRadius(source.Level), Bonus: bonus.Bonus}
 	}
+	if srd521.Glows(pc.Stats, now) {
+		a.Glow = &combat.Aura{Feet: srd521.GlowFeet, Bonus: srd521.GlowBonus}
+	}
 	if a.LargeForm {
 		a.Size = "large"
 	}
@@ -224,13 +227,14 @@ func polymorphTakes(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 }
 
 // polymorph saves the shape on the target of a cast that took hold, gives it the
-// Beast's Hit Points as Temporary Hit Points, and says what became of it.
-func polymorph(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, build *srd521.Build, target game.CohortTarget, held *srd521.Concentration, encounter *combat.Encounter, now int) (string, error) {
+// Beast's Hit Points as Temporary Hit Points, and says what became of it. mind says that
+// it keeps its own Intelligence, Wisdom and Charisma.
+func polymorph(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, build *srd521.Build, target game.CohortTarget, held *srd521.Concentration, mind bool, encounter *combat.Encounter, now int) (string, error) {
 	form, err := srd521.BeastFormRecord(held.Choice)
 	if err != nil {
 		return "", ErrActionRefresh
 	}
-	shape := &srd521.Polymorphed{Cast: held.ID, Caster: pc.ID.String(), Form: form.Slug, Revision: form.Revision, Until: held.ExpiresAt}
+	shape := &srd521.Polymorphed{Cast: held.ID, Caster: pc.ID.String(), Form: form.Slug, Revision: form.Revision, Until: held.ExpiresAt, Mind: mind}
 	pool, err := takeShape(ctx, tx, campaignID, pc.ID, build, target.ID, target.Shape.Own == nil, shape, true, now)
 	if err != nil {
 		return "", err

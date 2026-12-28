@@ -70,8 +70,8 @@ type ReactionTrigger struct {
 	// CuttingWords is set instead when the hit waits for the Bard's Cutting
 	// Words decision. TargetID is then the attacker.
 	CuttingWords *CuttingWordsTrigger `json:"cutting_words,omitempty"`
-	// Shield is set instead when the hit waits for the caster's Shield
-	// decision. TargetID is then the attacker.
+	// Shield is set when the player can cast Shield against the hit that waits:
+	// alone, or beside Deflect or CuttingWords. TargetID is then the attacker.
 	Shield *ShieldTrigger `json:"shield,omitempty"`
 	// Fate is set instead when the hit waits for the player's Improve Fate
 	// decision, before any Reaction. TargetID is then the attacker.
@@ -306,7 +306,7 @@ func (e *Encounter) SpendShield() error {
 	return nil
 }
 
-// ShieldPending reports an NPC hit waiting for the Shield decision.
+// ShieldPending reports an NPC hit that Shield can answer.
 func (e *Encounter) ShieldPending() bool {
 	return e.Reaction != nil && e.Reaction.Pending != nil && e.Reaction.Pending.Shield != nil
 }

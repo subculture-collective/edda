@@ -23,7 +23,7 @@ func TestIntegrationShieldAgainstMagicMissile(t *testing.T) {
 	hp := e.playerHP()
 	turn, story := e.turnWith(3)
 	enc := e.encounter()
-	if len(turn.NPC) != 0 || !enc.FoeSpellPending() || *enc.Reaction.Pending.FoeSpell != (combat.FoeSpellTrigger{Spell: srd521.MagicMissileSpell, Shield: true}) || enc.Reaction.Pending.TargetID != hag || e.playerHP() != hp {
+	if len(turn.NPC) != 0 || !enc.FoeSpellPending() || *enc.Reaction.Pending.FoeSpell != (combat.FoeSpellTrigger{Spell: srd521.MagicMissileSpell, Shield: true, Level: 4}) || enc.Reaction.Pending.TargetID != hag || e.playerHP() != hp {
 		t.Fatalf("window: %+v; %s", enc.Reaction, story)
 	}
 	has(t, story, "Hag is casting Magic Missile at you. Cast Shield or Counterspell or decline")

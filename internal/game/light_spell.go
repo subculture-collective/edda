@@ -49,7 +49,7 @@ func (s *StoredAction) LightObject(id uuid.UUID) *LightObject {
 
 // IsLightIntent reports whether the intent casts or dismisses Light.
 func IsLightIntent(intent ActionIntent) bool {
-	return intent.Kind == srd521.DismissLight || isLightCover(intent.Kind) || (intent.Kind == srd521.SpellCast && (intent.EntryID == srd521.LightSpell || strings.HasPrefix(intent.EntryID, LightEntryPrefix)))
+	return intent.Kind == srd521.DismissLight || isLightCover(intent.Kind) || (intent.Kind == srd521.SpellCast && intent.Into == uuid.Nil && (intent.EntryID == srd521.LightSpell || strings.HasPrefix(intent.EntryID, LightEntryPrefix)))
 }
 
 func isLightCover(kind string) bool {
@@ -210,6 +210,9 @@ func prepareLight(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		if result.Scroll, reason, err = readItemCast(ctx, database, campaign, pc, &envelope.Build, sheet, srd521.CohortSpell{ID: srd521.LightSpell, Label: "Light"}, intent.ItemID, 0, lock); err != nil {
 			return nil, err
 		}
+		if reason == "" {
+			reason = result.Scroll.quickly(intent, sheet, srd521.CohortSpell{ID: srd521.LightSpell, Casting: srd521.CastingAction})
+		}
 		if reason != "" {
 			result.Scroll, p.Reason = nil, reason
 			return result, nil
@@ -345,6 +348,9 @@ func prepareLight(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	p.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
 	if fromItem {
 		p.Options = []string{result.Scroll.itemNote(sheet, srd521.CohortSpell{Label: "Light"}), option}
+		if result.Scroll.Casting.Quick {
+			p.Costs[0].ResourceID = "bonus-action"
+		}
 		p.Costs = append(p.Costs, result.Scroll.cost(sheet)...)
 	}
 	if note := strainNote(pc.Stats, result.CastLevels(intent)); note != "" {

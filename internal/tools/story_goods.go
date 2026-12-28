@@ -36,7 +36,7 @@ type ItemGift struct {
 	Equipment         string
 	Name, Description string
 	// Spells are the Wizard spells written in a text or in another Wizard's
-	// spellbook.
+	// spellbook, or the ones in an item that stores spells.
 	Spells   []string
 	Quantity int
 	// From is the person who hands back what it carries for the character.
@@ -104,16 +104,16 @@ func OfferGoodsTool() llm.Tool {
 func GiveItemTool() llm.Tool {
 	return llm.Tool{
 		Name:        domain.GiveItemTool,
-		Description: "Put an item in the character's inventory, when they actually take or accept it. Give either equipment, for a thing in the SRD equipment list, a spell component with its worth, a Potion of Healing or one of the magic items it names, or name and description, for an object that matters only to the story, such as a letter or a key. A story object has no effect in the rules. A text can hold Wizard spells for a Wizard to copy: name them in spells. Give the equipment Spellbook with spells for another Wizard's spellbook, and without spells to give the character's own lost spellbook back. A magic item is a rare find or a great reward: uncommon ones from level 1, rare from level 5, very rare from level 11 and legendary from level 17, and at most one lasting magic item for each character level. When a person hands back something that it carries for the character, give from and the item's name alone.",
+		Description: "Put an item in the character's inventory, when they actually take or accept it. Give either equipment, for a thing in the SRD equipment list, a spell component with its worth, a Potion of Healing or one of the magic items it names, or name and description, for an object that matters only to the story, such as a letter or a key. A story object has no effect in the rules. A text can hold Wizard spells for a Wizard to copy: name them in spells. Give the equipment Spellbook with spells for another Wizard's spellbook, and without spells to give the character's own lost spellbook back. A magic item is a rare find or a great reward: uncommon ones from level 1, rare from level 5, very rare from level 11 and legendary from level 17, and at most one lasting magic item for each character level. When a person hands back something that it carries for the character, give from and the item's name alone. A Ring of Spell Storing or an Ioun Stone of Reserve that somebody used before holds spells: name them in spells, up to 4 levels in the ring and 1 to 4 in the stone. When a person present casts spells into the one that the character has, give from, its name and the spells.",
 		Parameters: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
 				"equipment":   map[string]any{"type": "string", "description": "The item's name in the SRD equipment list, such as Dagger, Torch, Arrows or Healer's Kit, a spell component, such as Pearl (100 GP), or a magic item: " + srd521.PlayedMagicItems() + "."},
 				"name":        map[string]any{"type": "string", "maxLength": goodsNameLimit, "description": "What a story object is called."},
 				"description": map[string]any{"type": "string", "maxLength": goodsDescriptionLimit, "description": "What a story object looks like and says. The player can read it."},
-				"spells":      map[string]any{"type": "array", "maxItems": srd521.BookSpellsMax, "items": map[string]any{"type": "string"}, "description": "The Wizard spells of level 1 or higher that a story object, such as a page of notes, or a Spellbook holds."},
+				"spells":      map[string]any{"type": "array", "maxItems": srd521.BookSpellsMax, "items": map[string]any{"type": "string"}, "description": "The Wizard spells of level 1 or higher that a story object, such as a page of notes, or a Spellbook holds. Or the spells in a Ring of Spell Storing or an Ioun Stone of Reserve, each with its level when that is higher than the spell's own, such as Fireball (level 4)."},
 				"quantity":    map[string]any{"type": "integer", "minimum": 1, "description": fmt.Sprintf("How many, 1 by default: at most %d, or %d pieces of ammunition.", MaxGivenItems, MaxGivenPieces)},
-				"from":        map[string]any{"type": "string", "description": "The id of the person present who hands back something it carries for the character, as NPCs Present lists it. Leave it out for anything else."},
+				"from":        map[string]any{"type": "string", "description": "The id of the person present who hands back something it carries for the character, as NPCs Present lists it. With spells, the person who casts them into the character's own Ring of Spell Storing or Ioun Stone of Reserve. Leave it out for anything else."},
 				"reason":      map[string]any{"type": "string", "description": "Where it comes from, in a few words. The player sees it."},
 			},
 			"required":             []string{"reason"},
@@ -270,10 +270,12 @@ func parseItemGift(args map[string]any) (ItemGift, error) {
 		return gift, err
 	}
 	if gift.From != uuid.Nil {
-		if (gift.Equipment == "") == (gift.Name == "") || gift.Description != "" || args["spells"] != nil {
-			return gift, errors.New("give only the item's name for something that a person hands back")
+		if (gift.Equipment == "") == (gift.Name == "") || gift.Description != "" {
+			return gift, errors.New("give only the item's name for something that a person hands back or casts a spell into")
 		}
-		return gift, nil
+		if args["spells"] == nil {
+			return gift, nil
+		}
 	}
 	raw, ok := args["spells"].([]any)
 	if !ok && args["spells"] != nil || len(raw) > srd521.BookSpellsMax {
@@ -287,9 +289,11 @@ func parseItemGift(args map[string]any) (ItemGift, error) {
 		gift.Spells = append(gift.Spells, name)
 	}
 	if len(gift.Spells) > 0 && gift.Quantity != 1 {
-		return gift, errors.New("give one text that holds spells at a time")
+		return gift, errors.New("give one thing that holds spells at a time")
 	}
 	switch {
+	case gift.From != uuid.Nil:
+		return gift, nil
 	case gift.Equipment != "" && gift.Name == "" && gift.Description == "":
 		return gift, nil
 	case gift.Equipment != "" || gift.Name == "" || gift.Description == "":

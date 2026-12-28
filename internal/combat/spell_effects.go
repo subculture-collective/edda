@@ -209,6 +209,7 @@ func (e *Encounter) EndTimed() []srd521.ConditionInstance {
 		}
 	}
 	e.Timed = keep
+	e.endShimmer()
 	return ended
 }
 

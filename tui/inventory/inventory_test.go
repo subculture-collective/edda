@@ -1,6 +1,7 @@
 package inventory
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -268,6 +269,29 @@ func TestChargedWandLines(t *testing.T) {
 }
 
 // A scroll a Wizard can copy names the command and what it takes.
+// TestManySpellsShareOneLine lists the spells of a Hat of Many Spells together, and says
+// what a carpet and a ring that stores spells take.
+func TestManySpellsShareOneLine(t *testing.T) {
+	id := uuid.New()
+	item := domain.Item{ID: id, PlayerCharacterID: &id, Quantity: 1, Equipped: true, Name: "Hat", Properties: []byte(`{"srd521_id":"hat-of-many-spells","srd521_attuned":true}`)}
+	for i := range manyCasts + 1 {
+		item.Casts = append(item.Casts, domain.ItemCastOption{ID: fmt.Sprintf("spell-%d", i), Label: "Spell", Level: 1})
+	}
+	view := strings.Join(itemLines(item), "\n")
+	if want := "/spell item:" + id.String() + ":SPELL takes one of these: spell-0, spell-1, "; !strings.Contains(view, want) || strings.Count(view, "/spell item:") != 1 {
+		t.Fatalf("missing %q:\n%s", want, view)
+	}
+	for properties, want := range map[string]string{
+		`{"srd521_id":"carpet-of-flying"}`:                            "/item " + id.String() + " uses it. Add laden when more than ",
+		`{"srd521_id":"ring-of-spell-storing","srd521_attuned":true}`: "/spell SPELL slot=1 into=" + id.String() + " casts one of your spells into it, with a slot of level 1 to 5.",
+	} {
+		item := domain.Item{ID: id, PlayerCharacterID: &id, Quantity: 1, Equipped: true, Name: "Item", Properties: []byte(properties)}
+		if view := strings.Join(itemLines(item), "\n"); !strings.Contains(view, want) {
+			t.Errorf("missing %q:\n%s", want, view)
+		}
+	}
+}
+
 func TestSpellbookCopyLine(t *testing.T) {
 	id := uuid.New()
 	item := domain.Item{ID: id, Quantity: 1, Name: "Spell Scroll of Fireball", Properties: []byte(`{"srd521_id":"spell-scroll","srd521_scroll":{"spell":"fireball","level":3}}`)}

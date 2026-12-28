@@ -101,8 +101,10 @@ func (t *traveller) through(to game.TripPlace, others bool) error {
 	}
 	how := "you step into the plant and out of the other. You are at "
 	switch t.spell.ID {
+	case srd521.WellOfManyWorldsID:
+		how = "you go through the portal. You are " + srd521.InPlane(to.Plane) + " now, in or near "
 	case srd521.GateSpell:
-		how = "you go through the front of the portal. You are on the " + to.Plane + " now, in or near "
+		how = "you go through the front of the portal. You are " + srd521.InPlane(to.Plane) + " now, in or near "
 	case srd521.TeleportCircleSpell:
 		how = "you step into the circle. You are at "
 	}
@@ -170,6 +172,9 @@ func (t *traveller) confirm() error {
 	if t.plan.Trip.Familiar {
 		return t.teleport()
 	}
+	if use := t.receipt.Charges; use != nil && use.Failed {
+		return t.stray()
+	}
 	to, err := t.destination()
 	if err != nil {
 		return err
@@ -182,9 +187,39 @@ func (t *traveller) confirm() error {
 	}
 	how := "you are at once at "
 	if t.plan.Trip.Planes {
-		how = "you are on the " + to.Plane + " now, in or near "
+		how = "you are " + srd521.InPlane(to.Plane) + " now, in or near "
 	}
 	return t.arrive(to, how)
+}
+
+// stray takes the wearer of an Amulet of the Planes whose check failed, with everybody near
+// enough, to a random place on the plane that the amulet's table rolls.
+func (t *traveller) stray() error {
+	plane := t.plan.Ruling.Plane
+	if t.plan.To != nil {
+		plane = t.plan.To.Plane
+	}
+	stray, err := srd521.RollStray(plane, t.dice)
+	if err != nil {
+		return err
+	}
+	rolled := fmt.Sprintf("1d100 shows %d", stray.D100)
+	if stray.Die > 0 {
+		rolled += fmt.Sprintf(", and the second die %d", stray.Die)
+	}
+	where := srd521.InPlane(stray.Plane)
+	to, err := game.UnknownPlace(t.ctx, t.tx, t.campaign, stray.Plane)
+	if err != nil {
+		return err
+	}
+	t.plan.Who = t.plan.Caught
+	if err := t.arrive(to, rolled+". You are at a random place "+where+" now, called "); err != nil {
+		return err
+	}
+	if len(t.plan.Caught) > 0 {
+		t.receipt.Results[len(t.receipt.Results)-1].Outcome += fmt.Sprintf(". Everybody within %d feet of you came along, willing or not", srd521.AmuletFeet)
+	}
+	return nil
 }
 
 // door takes everyone to the exact spot of a Dimension Door. When it is taken, they are

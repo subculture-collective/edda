@@ -95,6 +95,9 @@ func spellArmor(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter 
 	if faith != nil {
 		change += srd521.FaithACTerm().Value
 	}
+	if glow := encounter.GlowOn(target); glow != nil {
+		change += glow.Bonus
+	}
 	return change, nil
 }
 

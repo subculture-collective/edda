@@ -2,6 +2,7 @@ package srd521
 
 import (
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -18,7 +19,7 @@ func windWalkStats(t *testing.T, w WindWalk) []byte {
 func TestWindWalkCompany(t *testing.T) {
 	spell := travelSpell(t, WindWalkSpell)
 	for _, slot := range []int{6, 9} {
-		if got, goes := spell.Trip("", slot); !goes || got != (Trip{Stay: true, Company: 10, Feet: 30}) {
+		if got, goes := spell.Trip("", slot); !goes || !reflect.DeepEqual(got, Trip{Stay: true, Company: 10, Feet: 30}) {
 			t.Errorf("slot %d: %+v %v", slot, got, goes)
 		}
 		if spell.Span("", slot, false) != 8*storyHour {

@@ -12,68 +12,78 @@ import (
 // Speeds and immunities. Those that set a score or an Armor Class are in
 // magic_items.go, and those that cast are in spell_items.go.
 const (
-	AdamantineArmorID    = "adamantine-armor"
-	BootsOfElvenkindID   = "boots-of-elvenkind"
-	BootsOfWinterlandsID = "boots-of-the-winterlands"
-	BootsOfStridingID    = "boots-of-striding-and-springing"
-	BracersOfArcheryID   = "bracers-of-archery"
-	BroochOfShieldingID  = "brooch-of-shielding"
-	CloakOfElvenkindID   = "cloak-of-elvenkind"
-	DwarvenPlateID       = "dwarven-plate"
-	ElvenChainID         = "elven-chain"
-	EyesOfMinuteSeeingID = "eyes-of-minute-seeing"
-	EyesOfTheEagleID     = "eyes-of-the-eagle"
-	GlamouredLeatherID   = "glamoured-studded-leather"
-	GlovesOfSwimmingID   = "gloves-of-swimming-and-climbing"
-	GlovesOfThieveryID   = "gloves-of-thievery"
-	GogglesOfNightID     = "goggles-of-night"
-	IounStoneID          = "ioun-stone"
-	LuckstoneID          = "stone-of-good-luck-luckstone"
-	MithralArmorID       = "mithral-armor"
-	MantleOfResistanceID = "mantle-of-spell-resistance"
-	AmuletAgainstMagicID = "amulet-of-proof-against-detection-and-location"
-	PearlOfPowerID       = "pearl-of-power"
-	PeriaptAgainstPoison = "periapt-of-proof-against-poison"
-	PeriaptOfHealthID    = "periapt-of-health"
-	PeriaptOfWoundsID    = "periapt-of-wound-closure"
-	RingOfEvasionID      = "ring-of-evasion"
-	ScarabOfProtectionID = "scarab-of-protection"
-	RingOfFeatherFallID  = "ring-of-feather-falling"
-	RingOfFreeActionID   = "ring-of-free-action"
-	RingOfRegenerationID = "ring-of-regeneration"
-	RingOfSwimmingID     = "ring-of-swimming"
-	RingOfWarmthID       = "ring-of-warmth"
-	RobeOfEyesID         = "robe-of-eyes"
-	RobeOfStarsID        = "robe-of-stars"
-	SentinelShieldID     = "sentinel-shield"
-	SpiderSlippersID     = "slippers-of-spider-climbing"
+	AdamantineArmorID      = "adamantine-armor"
+	BootsOfElvenkindID     = "boots-of-elvenkind"
+	BootsOfWinterlandsID   = "boots-of-the-winterlands"
+	BootsOfStridingID      = "boots-of-striding-and-springing"
+	BracersOfArcheryID     = "bracers-of-archery"
+	BroochOfShieldingID    = "brooch-of-shielding"
+	CloakOfElvenkindID     = "cloak-of-elvenkind"
+	DwarvenPlateID         = "dwarven-plate"
+	ElvenChainID           = "elven-chain"
+	EyesOfMinuteSeeingID   = "eyes-of-minute-seeing"
+	EyesOfTheEagleID       = "eyes-of-the-eagle"
+	GlamouredLeatherID     = "glamoured-studded-leather"
+	GlovesOfSwimmingID     = "gloves-of-swimming-and-climbing"
+	GlovesOfThieveryID     = "gloves-of-thievery"
+	GogglesOfNightID       = "goggles-of-night"
+	IounStoneID            = "ioun-stone"
+	LuckstoneID            = "stone-of-good-luck-luckstone"
+	MithralArmorID         = "mithral-armor"
+	MantleOfResistanceID   = "mantle-of-spell-resistance"
+	AmuletAgainstMagicID   = "amulet-of-proof-against-detection-and-location"
+	PearlOfPowerID         = "pearl-of-power"
+	PeriaptAgainstPoison   = "periapt-of-proof-against-poison"
+	PeriaptOfHealthID      = "periapt-of-health"
+	PeriaptOfWoundsID      = "periapt-of-wound-closure"
+	RingOfEvasionID        = "ring-of-evasion"
+	ScarabOfProtectionID   = "scarab-of-protection"
+	RingOfFeatherFallID    = "ring-of-feather-falling"
+	RingOfFreeActionID     = "ring-of-free-action"
+	RingOfRegenerationID   = "ring-of-regeneration"
+	RingOfSwimmingID       = "ring-of-swimming"
+	RingOfWarmthID         = "ring-of-warmth"
+	RobeOfEyesID           = "robe-of-eyes"
+	CloakOfMantaRayID      = "cloak-of-the-manta-ray"
+	NecklaceOfAdaptationID = "necklace-of-adaptation"
+	RobeOfStarsID          = "robe-of-stars"
+	SentinelShieldID       = "sentinel-shield"
+	SpiderSlippersID       = "slippers-of-spider-climbing"
 
 	// An Ioun Stone raises a score by iounRaise, to iounHighest at most, and
 	// MaxIounStones orbit a head at once.
 	iounRaise, iounHighest = 2, 20
-	MaxIounStones          = 3
+	// masteryRaise is what an Ioun Stone of Mastery adds to the Proficiency Bonus.
+	masteryRaise = 1
+	// raisedProficiency ends the label of what it adds to a number.
+	raisedProficiency = " (Proficiency Bonus)"
+	MaxIounStones     = 3
 
 	slotFeet = "pair of boots"
 
 	// AdvantageInitiative is the roll beside a skill, or beside what a check
 	// involves (check_circumstances.go), that an item gives Advantage on.
 	AdvantageInitiative = "initiative"
+	// TalismanOfTheSphereID gives Advantage on the checks that a Sphere of Annihilation asks.
+	TalismanOfTheSphereID = "talisman-of-the-sphere"
 )
 
 func init() {
 	for id, effect := range map[string]wornEffect{
-		LuckstoneID:          {attune: true, saves: 1, checks: 1, gives: "+1 to ability checks and saving throws while you carry it"},
-		BootsOfElvenkindID:   {slot: slotFeet, advantage: []string{"stealth"}, gives: "Advantage on Dexterity (Stealth) checks while you wear them, and silent steps", tells: "the character's steps make no sound, whatever it walks on"},
-		CloakOfElvenkindID:   {slot: slotCloak, attune: true, elusive: true, advantage: []string{"stealth"}, gives: "Advantage on Dexterity (Stealth) checks while you wear it, and Wisdom (Perception) checks made to perceive you have Disadvantage", tells: "Wisdom (Perception) checks made to perceive the character have Disadvantage"},
-		EyesOfTheEagleID:     {slot: slotLenses, advantage: []string{InvolvesSight}, gives: "Advantage on Wisdom (Perception) checks that rely on sight while you wear them"},
-		GlovesOfThieveryID:   {slot: slotGloves, skill: "sleight-of-hand", skillBonus: 5, gives: "+5 to Dexterity (Sleight of Hand) checks while you wear them, which nobody can perceive"},
-		EyesOfMinuteSeeingID: {slot: slotLenses, advantage: []string{InvolvesCloseLook}, sight: 1, gives: "Darkvision and Advantage on Intelligence (Investigation) checks to examine something, both within 1 foot, while you wear them"},
-		GogglesOfNightID:     {slot: slotLenses, darkvision: 60, gives: "Darkvision out to 60 feet while you wear them, or 60 feet farther than your own"},
-		RingOfSwimmingID:     {swim: 40, gives: "a Swim Speed of 40 feet while you wear it"},
-		PeriaptAgainstPoison: {attune: true, immune: []string{"poison", ConditionPoisoned}, gives: "Immunity to the Poisoned condition and Poison damage while you wear it"},
-		BroochOfShieldingID:  {attune: true, damage: "force", immune: []string{MagicMissileSpell}, gives: "Resistance to Force damage and Immunity to damage from Magic Missile while you wear it"},
-		BootsOfWinterlandsID: {slot: slotFeet, attune: true, damage: "cold", iceWalk: true, immune: []string{AgainstExtremeCold}, gives: "Resistance to Cold damage while you wear them; ice and snow are no Difficult Terrain to you, and temperatures of 0 degrees Fahrenheit or lower don't harm you", tells: "ice and snow don't slow the character, and extreme cold doesn't harm it"},
-		RobeOfStarsID:        {attune: true, saves: 1, gives: "+1 to saving throws while you wear it; its stars and its way to the Astral Plane are not played yet"},
+		TalismanOfTheSphereID:  {attune: true, advantage: []string{sphereControl}, gives: "Advantage on the check to take control of a Sphere of Annihilation, and while you control one, you can take a Magic action to move it 10 feet and another 10 feet for each point of your Intelligence modifier, not only in a straight line"},
+		LuckstoneID:            {attune: true, saves: 1, checks: 1, gives: "+1 to ability checks and saving throws while you carry it"},
+		BootsOfElvenkindID:     {slot: slotFeet, advantage: []string{"stealth"}, gives: "Advantage on Dexterity (Stealth) checks while you wear them, and silent steps", tells: "the character's steps make no sound, whatever it walks on"},
+		CloakOfElvenkindID:     {slot: slotCloak, attune: true, elusive: true, advantage: []string{"stealth"}, gives: "Advantage on Dexterity (Stealth) checks while you wear it, and Wisdom (Perception) checks made to perceive you have Disadvantage", tells: "Wisdom (Perception) checks made to perceive the character have Disadvantage"},
+		EyesOfTheEagleID:       {slot: slotLenses, advantage: []string{InvolvesSight}, gives: "Advantage on Wisdom (Perception) checks that rely on sight while you wear them"},
+		GlovesOfThieveryID:     {slot: slotGloves, skill: "sleight-of-hand", skillBonus: 5, gives: "+5 to Dexterity (Sleight of Hand) checks while you wear them, which nobody can perceive"},
+		EyesOfMinuteSeeingID:   {slot: slotLenses, advantage: []string{InvolvesCloseLook}, sight: 1, gives: "Darkvision and Advantage on Intelligence (Investigation) checks to examine something, both within 1 foot, while you wear them"},
+		GogglesOfNightID:       {slot: slotLenses, darkvision: 60, gives: "Darkvision out to 60 feet while you wear them, or 60 feet farther than your own"},
+		CloakOfMantaRayID:      {slot: slotCloak, attune: true, swim: 60, gives: "you can breathe underwater while you wear it, and have a Swim Speed of 60 feet", tells: "the character can breathe underwater"},
+		NecklaceOfAdaptationID: {attune: true, saveAgainst: ConditionPoisoned, immune: []string{WithoutAir}, gives: "you can breathe normally in any environment while you wear it, and you have Advantage on saving throws made to avoid or end the Poisoned condition", tells: "the character breathes normally in any environment, such as underwater, in smoke or where there is no air"},
+		RingOfSwimmingID:       {swim: 40, gives: "a Swim Speed of 40 feet while you wear it"},
+		PeriaptAgainstPoison:   {attune: true, immune: []string{"poison", ConditionPoisoned}, gives: "Immunity to the Poisoned condition and Poison damage while you wear it"},
+		BroochOfShieldingID:    {attune: true, damage: "force", immune: []string{MagicMissileSpell}, gives: "Resistance to Force damage and Immunity to damage from Magic Missile while you wear it"},
+		BootsOfWinterlandsID:   {slot: slotFeet, attune: true, damage: "cold", iceWalk: true, immune: []string{AgainstExtremeCold}, gives: "Resistance to Cold damage while you wear them; ice and snow are no Difficult Terrain to you, and temperatures of 0 degrees Fahrenheit or lower don't harm you", tells: "ice and snow don't slow the character, and extreme cold doesn't harm it"},
 
 		BootsOfStridingID:  {slot: slotFeet, attune: true, striding: true, gives: "no armor reduces your Speed while you wear them, and once on each of your turns you can jump up to 30 feet for 10 feet of movement"},
 		SpiderSlippersID:   {slot: slotFeet, attune: true, climbs: true, gives: "a Climb Speed equal to your Speed while you wear them; you move on walls and ceilings with your hands free, but not on a slippery surface, such as one covered by ice or oil", tells: "the character walks on walls and ceilings with its hands free, but not on ice, oil or another slippery surface"},
@@ -110,6 +120,9 @@ func init() {
 		IounStoneID + "/regeneration": {attune: true, gives: "you regain 15 Hit Points at the end of each hour it orbits your head, if you have at least 1 Hit Point"},
 		IounStoneID + "/awareness":    {attune: true, advantage: []string{AdvantageInitiative, "perception"}, gives: "Advantage on Initiative rolls and Wisdom (Perception) checks while it orbits your head"},
 
+		IounStoneID + "/mastery":    {attune: true, proficiency: masteryRaise, gives: "+1 to your Proficiency Bonus while it orbits your head"},
+		IounStoneID + "/sustenance": {attune: true, nourishes: true, gives: "you need no food or drink while it orbits your head", tells: "the character needs no food or drink"},
+
 		AmuletOfHealthID: {attune: true, ability: "constitution", score: 19},
 		// readWornItems adds what the belt gives a wearer who is no dwarf.
 		BeltOfDwarvenkindID: {attune: true, ability: "constitution", raise: iounRaise, language: "Dwarvish", advantage: []string{InvolvesDwarves}, gives: "+2 to your Constitution, to a maximum of 20, you know Dwarvish, and you have Advantage on Charisma (Persuasion) checks to interact with dwarves and duergar while you wear it; if you aren't a dwarf, also Darkvision out to 60 feet, Resistance to Poison damage and Advantage on saving throws to avoid or end the Poisoned condition; while you are attuned to it, there is a 50 percent chance at each dawn that it grows you a full beard, or a thicker one"},
@@ -119,6 +132,63 @@ func init() {
 	for variant, ability := range map[string]string{"agility": "dexterity", "fortitude": "constitution", "insight": "wisdom", "intellect": "intelligence", "leadership": "charisma", "strength": "strength"} {
 		wornEffects[IounStoneID+"/"+variant] = wornEffect{attune: true, ability: ability, raise: iounRaise, gives: "+2 to your " + abilityLabels[ability] + ", to a maximum of 20, while it orbits your head"}
 	}
+}
+
+// raiseProficiency adds n to the Proficiency Bonus and to every number on the sheet it
+// is part of. Whatever is worked out from the sheet later reads the raised bonus.
+func raiseProficiency(sheet *CharacterSheet, n int, name, source string) {
+	before := sheet.Proficiency.Value
+	name += raisedProficiency
+	raised := func(v Value) Value {
+		more := 0
+		for _, t := range v.Derivation {
+			label := strings.ToLower(t.Label)
+			switch {
+			case t.SourceID == jackOfAllTradesSource:
+				more += (before+n)/2 - before/2
+			case !strings.Contains(label, "proficiency") && !strings.Contains(label, "expertise"):
+			case t.Value == 2*before:
+				more += 2 * n
+			case t.Value == before:
+				more += n
+			}
+		}
+		if more == 0 {
+			return v
+		}
+		return derived(append(slices.Clone(v.Derivation), Term{Label: name, Value: more, SourceID: source})...)
+	}
+	for id, v := range sheet.Skills {
+		sheet.Skills[id] = raised(v)
+	}
+	for id, v := range sheet.Saves {
+		sheet.Saves[id] = raised(v)
+	}
+	if v, ok := sheet.Defenses["initiative"]; ok {
+		sheet.Defenses["initiative"] = raised(v)
+	}
+	sheet.PassivePerception.Value = raised(sheet.PassivePerception.Value)
+	if sheet.FocusSaveDC != nil {
+		dc := raised(*sheet.FocusSaveDC)
+		sheet.FocusSaveDC = &dc
+	}
+	sheet.Proficiency = derived(append(slices.Clone(sheet.Proficiency.Derivation), Term{Label: name, Value: n, SourceID: source})...)
+}
+
+// proficiencyRaise is what the magic items a character wears add to its Proficiency
+// Bonus.
+func proficiencyRaise(stats []byte) int {
+	items, err := readWornItems(stats)
+	if err != nil {
+		return 0
+	}
+	w := readWearing(stats)
+	for _, i := range items {
+		if i.effect.proficiency > 0 && i.on(w) {
+			return i.effect.proficiency
+		}
+	}
+	return 0
 }
 
 // applyWornBonuses adds what a worn item gives beside its Armor Class, saving
@@ -137,6 +207,12 @@ func applyWornBonuses(sheet *CharacterSheet, i wornItem, source string) {
 		}
 		sheet.PassivePerception.Value = add(sheet.PassivePerception.Value, e.checks)
 		sheet.checkBonus = append(sheet.checkBonus, Term{Label: i.Name, Value: e.checks, SourceID: source})
+	}
+	if e.proficiency > 0 {
+		raiseProficiency(sheet, e.proficiency, i.Name, source)
+	}
+	if e.nourishes {
+		sheet.nourished = i.Name
 	}
 	if e.skill != "" {
 		sheet.Skills[e.skill] = add(sheet.Skills[e.skill], e.skillBonus)
@@ -276,15 +352,15 @@ type ItemLight struct {
 // HeldLights are the lights of the magic items in the character's hands, for as long
 // as it holds them.
 func HeldLights(stats []byte, now int) []ItemLight {
+	lights := glows(stats, now)
 	b := readBuild(stats)
 	if _, wears := formWears(b); GearAway(b, now) && !wears {
-		return nil
+		return lights
 	}
 	items, err := readWornItems(stats)
 	if err != nil {
-		return nil
+		return lights
 	}
-	var lights []ItemLight
 	w := readWearing(stats)
 	for _, i := range items {
 		if i.effect.bright+i.effect.dim > 0 && (i.Lit || !i.effect.lit) && i.on(w) {

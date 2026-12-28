@@ -351,6 +351,12 @@ func useStory(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.Play
 			return err
 		}
 		live = slices.Delete(live, i, i+1)
+	case srd521.StoryFold:
+		if err := game.FoldWell(ctx, tx, campaign, pc.ID); err != nil {
+			return err
+		}
+		outcome = "the cloth is folded up, and the portal is closed"
+		live = slices.Delete(live, i, i+1)
 	case srd521.StoryHome:
 		// settleAstral puts everybody back into their body.
 		outcome = "is over for everybody"

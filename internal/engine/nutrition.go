@@ -99,6 +99,9 @@ func (e *Engine) DeclareNutritionDay(ctx context.Context, campaign, owner uuid.U
 			return nil, err
 		}
 		r.Quarters = *d.Quarters
+		if srd521.Nourished(plan.Sheet) {
+			r.Sustained, rule.ZeroStreak = true, 0
+		}
 		r.ZeroStreak = rule.ZeroStreak
 		r.SourceIDs = []string{srd521.MalnutritionSource}
 		if d.GoodberryNourished {
@@ -116,6 +119,9 @@ func (e *Engine) DeclareNutritionDay(ctx context.Context, campaign, owner uuid.U
 			if ration == nil {
 				return nil, ErrRulingNotFound
 			}
+			if ration.Bead && r.Quarters != 4 {
+				return nil, conflict("A Bead of Nourishment dissolves whole and is the food of a full day.")
+			}
 			query := `UPDATE items SET quantity=quantity-1,updated_at=clock_timestamp()`
 			if ration.Quantity == 1 {
 				query = "DELETE FROM items"
@@ -128,17 +134,26 @@ func (e *Engine) DeclareNutritionDay(ctx context.Context, campaign, owner uuid.U
 				return nil, ErrActionRefresh
 			}
 			r.RationID = &ration.ID
-			r.RationSource = &ration.Source
+			if ration.Source != uuid.Nil {
+				r.RationSource = &ration.Source
+			}
 			r.Discarded = 4 - r.Quarters
 			r.SourceIDs = append(r.SourceIDs, srd521.EquipmentIdentityForSlug("rations"))
 			r.Reason = fmt.Sprintf("Day %d: ate %d/4 of one actual day-ration; discarded %d/4.", r.Day, r.Quarters, r.Discarded)
+			if ration.Bead {
+				r.SourceIDs[len(r.SourceIDs)-1] = srd521.EquipmentIdentityForSlug(srd521.BeadOfNourishmentID)
+				r.Reason = fmt.Sprintf("Day %d: a Bead of Nourishment was the day's food.", r.Day)
+			}
 		} else {
 			r.Reason = fmt.Sprintf("Day %d: no food eaten; %d consecutive days without food.", r.Day, r.ZeroStreak)
+			if r.Sustained {
+				r.Reason = fmt.Sprintf("Day %d: no food eaten.", r.Day)
+			}
 		}
 		failed := false
 		if !srd521.ForgoingFoodAndDrinkCausesExhaustion(plan.Sheet) && (r.Quarters == 0 || rule.RequiresSave) {
 			rule.RequiresSave, rule.AutomaticExhaustion = false, false
-			r.Reason += " Self-Restoration: going without food gives no Exhaustion."
+			r.Reason += " " + srd521.Sustenance(plan.Sheet) + ": going without food gives no Exhaustion."
 		} else if rule.RequiresSave {
 			// The check occurs at the actual day boundary, not the review time.
 			sheet, bless := plan.Sheet, plan.Bless

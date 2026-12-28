@@ -86,7 +86,7 @@ func (m StoryMagic) Live(held *srd521.Concentration, now int) bool {
 	if spell.Concentration > 0 && !m.permanent() {
 		return held != nil && held.ID == m.Cast.String() && held.Spell == m.Spell && held.ExpiresAt > now
 	}
-	return spell.Dispelled || spell.Stays || m.permanent() || m.Until > now
+	return spell.Endless() || spell.Stays || m.permanent() || m.Until > now
 }
 
 // HeldMagic is a character whose spells hold creatures, with all their lasting

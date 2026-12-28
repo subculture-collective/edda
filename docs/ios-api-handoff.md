@@ -541,6 +541,17 @@ To write spells in a book, preview `spellbook-copy` with `entry_id`
 item. When `wizard_book.use` is true, `<item ID>=use` makes that book the current
 spellbook. For a scroll, `entry_id` is the item's ID alone.
 
+### Magic items with choices
+
+- A `spell-cast` with `into_item` set to an item with `magic_item.stores` puts the spell
+  into that item instead of casting it. `slot_level` is the spell slot, as usual.
+- A `spell-cast` with an `item_id` can carry `fast_hands: true` for a Thief, who then uses
+  the item with the Bonus Action.
+- When `magic_item.heavy_load` is there, offer `item-use` with `entry_id` `<item ID>:laden`
+  too, for flying with more than that many pounds.
+
+[Magic items with powers of their own](magic-item-powers.md#for-clients) has the rest.
+
 ### Casting from another space
 
 While a Warlock is linked to a companion with Gaze of Two Minds, the preview of a
@@ -818,6 +829,8 @@ interface ItemResponse {
     needs_attunement: boolean;
     attuned: boolean;
     usable: boolean; // has an action of its own (item-use)
+    heavy_load?: number; // pounds above which a broom or carpet flies slower
+    stores?: { levels: number; room: number; spells: string[] }; // stores spells
   };
   wizard_book?: { // a book or notes a Wizard can work with
     work?: "new" | "backup" | "add" | "write" | "found";

@@ -59,6 +59,17 @@ func (r *emanationRun) sceneLight(ctx context.Context, encounter *combat.Encount
 			}
 		}
 	}
+	if a := encounterActor(encounter, caster.ID); a != nil && a.Shimmers != nil {
+		for id, level := range light.Levels {
+			feet := encounter.DistanceTo(id)
+			if id == caster.ID {
+				feet = 0
+			}
+			if lit, raised := (combat.Space{DistanceFeet: &feet, Light: level}).Illuminated(srd521.ShimmerBright, srd521.ShimmerDim); raised {
+				light.Levels[id] = lit.Light
+			}
+		}
+	}
 	for id, level := range light.Levels {
 		if encounter.HallowOn(id, srd521.HallowDarkness) == nil {
 			light.Levels[id] = game.LitOn(caster.Stats, caster.Location, now, id, level)

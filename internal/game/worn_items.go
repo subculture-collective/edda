@@ -5,8 +5,10 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
@@ -115,6 +117,9 @@ func prepareWorn(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 	if err != nil {
 		return refuse("This character's saved record can't be read with what it wears.")
 	}
+	if on && item.Family == srd521.IounStoneID && !item.Attuned {
+		return refuse(fmt.Sprintf("The %s orbits only the head of whoever is attuned to it: spend a Short Rest attuning to it first.", item.Name))
+	}
 	r.Worn = &WornPlan{Item: item, On: on}
 	r.Equipment = &srd521.EquipmentReceipt{RulesVersion: "srd-5.2.1", Kind: intent.Kind, ItemID: id.String(), Equipment: item.Slug(), Name: item.Name, EquippedBefore: selected.Equipped, EquippedAfter: on, ACBefore: before, ACAfter: after, TimeBefore: now, TimeAfter: now, SourceIDs: []string{item.Listing.Identity, srd521.WearingItemsSource}}
 	encoded, err := json.Marshal([]any{p.ExpectedRevision, records, now, intent})
@@ -125,7 +130,7 @@ func prepareWorn(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 	p.Available, p.Reason = true, ""
 	p.CostStatus, p.Costs = "fixture-only", []ActionCost{}
 	p.SourceIDs = r.Equipment.SourceIDs
-	p.Options = []string{fmt.Sprintf("%s the %s. AC %d to %d. It takes no time.", wearVerb(on), item.Name, before, after)}
+	p.Options = []string{fmt.Sprintf("%s the %s. AC %d to %d. It takes no time.", wearVerb(item, on), item.Name, before, after)}
 	if stats, err := srd521.WithWorn(pc.Stats, id.String(), selected.Properties, on); err == nil {
 		p.Options = append(p.Options, maximumNote(pc, stats, now)...)
 	}
@@ -143,8 +148,17 @@ func prepareWorn(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 	return r, nil
 }
 
-func wearVerb(on bool) string {
-	if on {
+func wearVerb(item srd521.MagicItem, on bool) string {
+	switch stone, flies := item.Family == srd521.IounStoneID, item.HeavyLoad() > 0; {
+	case stone && on:
+		return "Toss up"
+	case stone:
+		return "Take down and stow"
+	case flies && on:
+		return "Take out"
+	case flies:
+		return "Put away"
+	case on:
 		return "Put on"
 	}
 	return "Take off"
@@ -180,4 +194,22 @@ func wearable(rarity string, properties []byte) (slug, name string, ok bool) {
 		return "", "", false
 	}
 	return item.Slug(), "the " + item.Name, true
+}
+
+// stoneCost charges for an Ioun Stone in a fight: a Magic action tosses one up, and one
+// Utilize action takes down any number of them.
+func stoneCost(result *StoredAction, encounter *combat.Encounter) {
+	p := result.Preview
+	p.Options[0] = strings.TrimSuffix(p.Options[0], " It takes no time.")
+	switch {
+	case result.Worn.On:
+		p.Costs = []ActionCost{{ResourceID: "magic-action", Amount: 1}}
+		p.Options = append(p.Options, "It takes a Magic action.")
+	case encounter.Budget.StonesDown:
+		p.Costs = []ActionCost{}
+		p.Options = append(p.Options, "It comes down with the Utilize action you already took for your Ioun Stones this turn.")
+	default:
+		p.Costs = []ActionCost{{ResourceID: srd521.ActionUtilize + "-action", Amount: 1}}
+		p.Options = append(p.Options, "It takes the Utilize action, with which you can take down your other Ioun Stones this turn too.")
+	}
 }

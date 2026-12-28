@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -70,8 +71,8 @@ const (
 // recharge is what an item holds and what it regains each dawn, up to max.
 type recharge struct {
 	max, die, plus int
-	// full says it regains everything.
-	full bool
+	// full says it regains everything, and dusk that it does so at dusk.
+	full, dusk bool
 }
 
 // dawns reports an item that regains charges at dawn.
@@ -79,15 +80,19 @@ func (r recharge) dawns() bool { return r.max > 0 && (r.full || r.die > 0 || r.p
 
 // text is what the item regains, in words.
 func (r recharge) text() string {
+	when := "dawn"
+	if r.dusk {
+		when = "dusk"
+	}
 	switch {
 	case r.full:
-		return "regains them all each dawn"
+		return "regains them all each " + when
 	case r.die > 0 && r.plus > 0:
-		return fmt.Sprintf("regains 1d%d + %d each dawn", r.die, r.plus)
+		return fmt.Sprintf("regains 1d%d + %d each %s", r.die, r.plus, when)
 	case r.die > 0:
-		return fmt.Sprintf("regains 1d%d each dawn", r.die)
+		return fmt.Sprintf("regains 1d%d each %s", r.die, when)
 	case r.plus > 0:
-		return fmt.Sprintf("regains %d each dawn", r.plus)
+		return fmt.Sprintf("regains %d each %s", r.plus, when)
 	}
 	return "regains none"
 }
@@ -130,8 +135,134 @@ type spellItem struct {
 	// plain says it then loses its magic and stays as an ordinary object.
 	plain bool
 	// also is what else the item gives, which Edda tells and doesn't play.
-	also   string
+	also string
+	// power is what the item gives in its own words, for one whose power is no spell.
+	power  string
 	spells []itemSpell
+	// wild are the spells that can come out of an item whose magic a die decides.
+	wild []itemSpell
+	// stores is how many levels of spells it holds that others cast into it. It casts those
+	// and no others.
+	stores int
+	// unit is what the item holds in place of charges: beads. gone says that it is used up
+	// with the last one, and found how many whoever finds or buys it gets.
+	unit  string
+	gone  bool
+	found foundDice
+	// parts are what is on or in the item: gems, or patches. Each is known by its name.
+	parts []itemPart
+	// rolls names what is rolled when somebody gets the item, for a preview: "number of
+	// beads".
+	rolls string
+	// contents rolls the parts, for an item whose parts come from a table.
+	contents func(dice Dice) (map[string]int, error)
+}
+
+// foundDice are the dice that say how many of something an item holds.
+type foundDice struct{ count, die, plus int }
+
+// roll is how many it holds.
+func (f foundDice) roll(dice Dice) (int, error) {
+	if f.die == 0 {
+		return f.plus, nil
+	}
+	_, total, err := RollCohortDice(f.count, f.die, dice)
+	return total + f.plus, err
+}
+
+// itemPart is one kind of part: its name, the plural, how many an item is found with, and
+// the most that it can have.
+type itemPart struct {
+	name, plural string
+	found        foundDice
+	most         int
+	// rare is a part that an item has none of unless somebody rolled its contents.
+	rare bool
+}
+
+// ItemPartsKey holds what is on or in an item.
+const ItemPartsKey = "srd521_parts"
+
+// partsOf reads the parts of an item. An item with parts and none saved has the most of
+// each. It is false for parts that the item can't have.
+func partsOf(id string, saved map[string]int) (map[string]int, bool) {
+	kinds := spellItems[id].parts
+	if len(kinds) == 0 {
+		return nil, len(saved) == 0
+	}
+	out := map[string]int{}
+	for _, kind := range kinds {
+		n, ok := saved[kind.name]
+		if saved == nil && !kind.rare {
+			n = kind.most
+		} else if ok && (n < 0 || n > kind.most) {
+			return nil, false
+		}
+		out[kind.name] = n
+	}
+	for name := range saved {
+		if !slices.ContainsFunc(kinds, func(p itemPart) bool { return p.name == name }) {
+			return nil, false
+		}
+	}
+	return out, true
+}
+
+// partsText says what an item still has on or in it, for whoever owns it.
+func partsText(id string, parts map[string]int) string {
+	var has []string
+	for _, kind := range spellItems[id].parts {
+		if n := parts[kind.name]; n > 0 {
+			has = append(has, kind.count(n))
+		}
+	}
+	switch {
+	case len(spellItems[id].parts) == 0:
+		return ""
+	case len(has) == 0:
+		return "; nothing is left of what it held"
+	}
+	return "; it has " + joinWords(has)
+}
+
+func (p itemPart) count(n int) string {
+	if p.name == p.plural { // "13 cards" counts itself
+		return p.name
+	}
+	if n == 1 {
+		return "1 " + p.name
+	}
+	return fmt.Sprintf("%d %s", n, cmp.Or(p.plural, p.name+"s"))
+}
+
+// RollContents rolls what the item holds when somebody finds or buys it, as its record
+// keeps it. It is nil for an item that always holds the same.
+func RollContents(id string, dice Dice) (map[string]any, error) {
+	item := spellItems[id]
+	switch {
+	case id == CubicGateID:
+		planes, err := RollSides(dice)
+		return map[string]any{ItemPlanesKey: planes}, err
+	case id == CarpetOfFlyingID:
+		return rollCarpet(dice)
+	case item.contents != nil:
+		parts, err := item.contents(dice)
+		return map[string]any{ItemPartsKey: parts}, err
+	case item.found != foundDice{}:
+		n, err := item.found.roll(dice)
+		return map[string]any{ItemChargesKey: n}, err
+	case len(item.parts) > 0:
+		parts := map[string]int{}
+		for _, kind := range item.parts {
+			n, err := kind.found.roll(dice)
+			if err != nil {
+				return nil, err
+			}
+			parts[kind.name] = n
+		}
+		return map[string]any{ItemPartsKey: parts}, nil
+	}
+	return nil, nil
 }
 
 // itemSpell is one spell an item casts, or a power of its own.
@@ -145,10 +276,14 @@ type itemSpell struct {
 	daily bool
 	// dc is the item's save DC and attack its attack bonus.
 	dc, attack int
-	// feet is the size of the spell's area where the item changes it.
-	feet int
+	// thrown says that its attack roll uses the user's Dexterity and Proficiency Bonus.
+	thrown bool
+	// feet is the size of the spell's area where the item changes it, and reach its range.
+	feet, reach int
 	// choices are the only options the item gives the spell, or empty for all.
 	choices []string
+	// time is the casting time where the item changes it, or "".
+	time string
 	// at is the level the item casts it at, or 0 for the spell's own. free says that it
 	// needs no Concentration, and seconds how long it lasts where the item says so.
 	at      int
@@ -156,8 +291,38 @@ type itemSpell struct {
 	seconds int
 	// self limits it to its user, and beasts to Beasts.
 	self, beasts bool
+	// dark says it works only in Dim Light or Darkness, and mind that whoever changes shape
+	// with it keeps their Intelligence, Wisdom and Charisma.
+	dark, mind bool
+	// check is the DC of the Intelligence (Arcana) check that its user makes first, or 0. A
+	// failure casts nothing, and does what fails says, or what an Amulet of the Planes does.
+	check int
+	fails string
+	// rest is the die of the hours before the item can do it again, and hours are added to
+	// that. Both are 0 for one that needs no rest.
+	rest, hours int
+	// part names what of the item this takes, or "" for nothing: one of it is used up, or
+	// with daily, one of it does nothing more until the next dawn. stays says that it is not
+	// used up either way.
+	part  string
+	stays bool
 	// note is what the item adds to the spell.
 	note string
+	// wears is the percentage by which each use raises the chance that the next one before
+	// a dawn fails, which destroys the item.
+	wears int
+	// gaze is the DC of the Charisma saving throw that its user makes for control of the
+	// item, or 0, and ruled says that it takes that control.
+	gaze  int
+	ruled bool
+	// gp is what the supplies cost, scholar says that it needs somebody who can read a
+	// Manual of Golems, and burns that the item is gone afterwards.
+	gp             int
+	scholar, burns bool
+	// stored is the spell that somebody cast into the item, or nil.
+	stored *StoredSpell
+	// pending is what the item keeps of a spell that has come out of it, or nil.
+	pending *PendingSpell
 }
 
 // castingWand is a wand of 7 charges that can crumble.
@@ -193,7 +358,7 @@ var (
 	// staffClasses are the full casters, who alone attune to most staffs.
 	staffClasses = []string{"bard", "cleric", "druid", "sorcerer", "warlock", "wizard"}
 	// spellItems are the items Edda plays, by catalogue family.
-	spellItems = map[string]spellItem{
+	spellItems = merge(wildItems, wonderItems, strikeItems, regalia, willfulItems, holeItems, usefulItems, map[string]spellItem{
 		WandOfBindingID:        castingWand(false, itemSpell{id: HoldMonsterSpell, cost: 5, dc: 17}, itemSpell{id: HoldPersonSpell, cost: 2, dc: 17}),
 		WandOfFearID:           castingWand(false, itemSpell{id: CommandSpell, cost: 1, dc: 15, choices: []string{CommandFlee, CommandGrovel}}, itemSpell{id: FearSpell, cost: 3, dc: 15, feet: wandFearFeet}),
 		WandOfFireballsID:      castingWand(true, itemSpell{id: FireballSpell, cost: 1, most: 3, dc: 15}),
@@ -205,6 +370,8 @@ var (
 		BootsOfLevitationID: {place: placeWorn, slot: slotFeet, spells: []itemSpell{{id: LevitateSpell, choices: []string{FloatSelf}}}},
 		CloakOfArachnidaID: {place: placeWorn, slot: slotCloak, held: wornEffect{damage: "poison", climbs: true, immune: []string{WebSource}},
 			spells: []itemSpell{{id: WebSpell, daily: true, dc: 13, note: "The webs fill twice the spell's normal area: two 20-foot Cubes side by side."}}},
+		CloakOfTheBatID: {place: placeWorn, slot: slotCloak, held: wornEffect{advantage: []string{"stealth"}},
+			spells: []itemSpell{{id: PolymorphSpell, daily: true, self: true, dark: true, mind: true, choices: []string{"bat"}, note: "You keep your Intelligence, Wisdom and Charisma as a Bat."}}},
 		CapeOfTheMountebankID: {place: placeWorn, slot: slotCloak, open: true, spells: []itemSpell{{id: DimensionDoorSpell, daily: true, note: "You leave a cloud of smoke: the space you left is Lightly Obscured until the end of your next turn."}}},
 		ChimeOfOpeningID:      {recharge: recharge{max: 10}, place: placeTouched, open: true, uses: true, ends: "cracks and is useless", spells: []itemSpell{{id: KnockSpell, cost: 1, note: "The chime's clear tone, audible out to 300 feet, replaces the spell's knock."}}},
 		CircletOfBlastingID:   {place: placeWorn, slot: slotHeadwear, open: true, spells: []itemSpell{{id: ScorchingRaySpell, daily: true, attack: 5}}},
@@ -212,6 +379,13 @@ var (
 		HatOfDisguiseID:       {place: placeWorn, slot: slotHeadwear, spells: []itemSpell{{id: DisguiseSelfSpell, note: "The spell ends if you take off the hat."}}},
 		HelmOfLanguagesID:     {place: placeWorn, slot: slotHeadwear, open: true, spells: []itemSpell{{id: ComprehendLanguagesSpell}}},
 		HelmOfTelepathyID:     {place: placeWorn, slot: slotHeadwear, also: "you have telepathy out to 30 feet", spells: []itemSpell{{id: DetectThoughtsSpell, daily: true}, {id: SuggestionSpell, daily: true, dc: 13}}},
+		AmuletOfThePlanesID:   {place: placeWorn, spells: []itemSpell{{id: PlaneShiftSpell, check: AmuletDC}}},
+		CubeOfForceID: {recharge: recharge{max: 10, die: 6}, place: placeTouched, spells: []itemSpell{{id: MageArmorSpell, cost: 1}, {id: ShieldSpell, cost: 1}, {id: TinyHutSpell, cost: 3},
+			{id: PrivateSanctumSpell, cost: 4}, {id: ResilientSphereSpell, cost: 4, dc: 17}, {id: WallOfForceSpell, cost: 5}}},
+		CubicGateID: {recharge: detectionCharges, place: placeTouched, open: true, spells: []itemSpell{{id: GateSpell, cost: 1}, {id: PlaneShiftSpell, cost: 1}}},
+		WellOfManyWorldsID: {place: placeTouched, open: true,
+			power:  fmt.Sprintf("you can take a Magic action to unfold it on a solid surface, where it is a portal, %d feet across, to a place on another plane or world that the GM chooses; it stays open until somebody folds the cloth up, and it can't open another portal for 1d%d hours", WellFeet, wellRestDie),
+			spells: []itemSpell{{id: WellOfManyWorldsID, rest: wellRestDie}}},
 		HelmOfTeleportationID: {recharge: recharge{max: 3, die: 3}, place: placeWorn, slot: slotHeadwear, spells: []itemSpell{{id: TeleportSpell, cost: 1}}},
 		MedallionOfThoughtsID: {recharge: recharge{max: 5, die: 4}, place: placeWorn, spells: []itemSpell{{id: DetectThoughtsSpell, cost: 1, dc: 13}}},
 		RingOfAnimalsID:       {recharge: recharge{max: 3, die: 3}, place: placeWorn, open: true, spells: []itemSpell{{id: AnimalFriendshipSpell, cost: 1, dc: 13}, {id: FearSpell, cost: 1, dc: 13, beasts: true, note: "It affects only Beasts."}, {id: SpeakWithAnimalsSpell, cost: 1}}},
@@ -243,15 +417,17 @@ var (
 		CrystalBallOfTruthID:    crystalBall("have Truesight with a range of 120 feet centered on its sensor"),
 
 		SendingStonesID:        {place: placeTouched, open: true, also: "the stones are a pair, and whoever bears the other one hears you", spells: []itemSpell{{id: StoneSending, daily: true}}},
+		WandOfMagicDetectionID: {recharge: detectionCharges, open: true, spells: []itemSpell{{id: DetectMagicID, cost: 1}}},
 		WandOfSecretsID:        {recharge: detectionCharges, open: true, spells: []itemSpell{{id: WandOfSecretsID, cost: 1}}},
 		WandOfEnemyDetectionID: castingWand(false, itemSpell{id: WandOfEnemyDetectionID, cost: 1}),
-	}
+	})
 )
 
 // itemPowers are powers of items that play like a spell and are none: nothing
 // is cast, and no class has them.
 var itemPowers = map[string]CohortSpell{
-	WandOfParalysisID: {ID: WandOfParalysisID, Label: "Paralyzing Ray", Casting: CastingAction, RangeFeet: 60, NoVerbal: true},
+	WandOfParalysisID:  {ID: WandOfParalysisID, Label: "Paralyzing Ray", Casting: CastingAction, RangeFeet: 60, NoVerbal: true},
+	WellOfManyWorldsID: {ID: WellOfManyWorldsID, Label: "Well of Many Worlds", Casting: CastingAction, RangeFeet: 5, NoVerbal: true},
 }
 
 func init() {
@@ -270,8 +446,6 @@ func rechargeOf(id string) recharge {
 	switch id {
 	case MissileWandID:
 		return wandCharges
-	case WandOfMagicDetectionID:
-		return detectionCharges
 	}
 	if worn := wornEffects[id].charges; worn.max > 0 {
 		return worn
@@ -279,20 +453,33 @@ func rechargeOf(id string) recharge {
 	return spellItems[id].recharge
 }
 
-// daily reports an item with a spell it casts once until the next dawn.
+// daily reports an item whose uses since the last dawn count: it casts a spell once until
+// the next one, or wears out with each.
 func (i spellItem) daily() bool {
-	return slices.ContainsFunc(i.spells, func(s itemSpell) bool { return s.daily })
+	return slices.ContainsFunc(i.spells, func(s itemSpell) bool { return s.daily || s.wears > 0 })
 }
 
 // SpellItems are the ids of the items that cast spells.
-func SpellItems() []string { return slices.Sorted(maps.Keys(spellItems)) }
+func SpellItems() []string {
+	ids := slices.Collect(maps.Keys(spellItems))
+	for i, id := range ids {
+		ids[i], _, _ = strings.Cut(id, "/")
+	}
+	slices.Sort(ids)
+	return slices.Compact(ids)
+}
 
 // ClockItems are the ids of the items that campaign time changes: those a dawn
 // recharges, the Belt of Dwarvenkind and the Ring of Regeneration.
 func ClockItems() []string {
-	ids := append(slices.DeleteFunc(SpellItems(), func(id string) bool { return !spellItems[id].dawns() && !spellItems[id].daily() }), MissileWandID, WandOfMagicDetectionID, BeltOfDwarvenkindID, RingOfRegenerationID)
+	ids := append(slices.DeleteFunc(SpellItems(), func(id string) bool { return !spellItems[id].dawns() && !spellItems[id].daily() }), MissileWandID, BeltOfDwarvenkindID, RingOfRegenerationID)
 	for _, id := range slices.Sorted(maps.Keys(wornEffects)) {
 		if wornEffects[id].charges.dawns() {
+			ids = append(ids, id)
+		}
+	}
+	for _, id := range slices.Sorted(maps.Keys(wornPowers)) {
+		if wornPowers[id].Daily {
 			ids = append(ids, id)
 		}
 	}
@@ -360,6 +547,7 @@ func itemSource(id string) string {
 	if id == MissileWandID {
 		return MissileWandSource
 	}
+	id, _, _ = strings.Cut(id, "/")
 	return prefix + "magic-items/" + id
 }
 
@@ -369,9 +557,32 @@ func (s itemSpell) level() int {
 	return cmp.Or(s.at, spell.Level)
 }
 
+// spent reports a spell that the item can't cast before the next dawn, or for which nothing
+// of it is left.
+func (s itemSpell) spent(item ItemFacts) bool {
+	times := 1
+	if s.part != "" {
+		if times = item.Parts[s.part]; times == 0 {
+			return true
+		}
+	}
+	return s.daily && s.used(item) >= times
+}
+
+// used is how often the item did this since the last dawn.
+func (s itemSpell) used(item ItemFacts) int {
+	used := 0
+	for _, id := range item.Spent {
+		if id == s.id {
+			used++
+		}
+	}
+	return used
+}
+
 // levels are the spell levels the item can cast it at with what it has left.
 func (s itemSpell) levels(item ItemFacts) []int {
-	if s.daily && slices.Contains(item.Spent, s.id) {
+	if s.spent(item) || s.refuses(item) != "" {
 		return nil
 	}
 	if s.cost == 0 {
@@ -395,6 +606,9 @@ func spellItemReason(item ItemFacts) string {
 	case use.place == placeHeld && !item.Held:
 		return "You must hold the " + name + "."
 	case use.place == placeWorn && !item.Worn:
+		if item.ID == ReserveStoneID {
+			return "The " + name + " must orbit your head."
+		}
 		return "You must wear the " + name + "."
 	case use.max > 0 && (item.Charges == nil || *item.Charges < 0 || *item.Charges > use.max):
 		return "The charges of the " + name + " are not known."
@@ -408,8 +622,11 @@ func SpellItemCasting(item ItemFacts, spell CohortSpell, level int) (casting *It
 	if reason := spellItemReason(item); reason != "" {
 		return nil, reason
 	}
-	name, known := itemLabel(item.ID), spellItems[item.ID].spells
-	i := slices.IndexFunc(known, func(s itemSpell) bool { return s.id == spell.ID })
+	name, known := itemLabel(item.ID), item.casts()
+	// An item can hold the same spell twice, at different levels.
+	i := slices.IndexFunc(known, func(s itemSpell) bool {
+		return s.id == spell.ID && (s.stored == nil || level == 0 || s.at == level)
+	})
 	// An item that casts Wish duplicates other spells with it, at their own level.
 	wish := i < 0 && spell.ID != WishSpell && slices.ContainsFunc(known, func(s itemSpell) bool { return s.id == WishSpell })
 	if wish {
@@ -418,8 +635,16 @@ func SpellItemCasting(item ItemFacts, spell CohortSpell, level int) (casting *It
 		}
 		i = slices.IndexFunc(known, func(s itemSpell) bool { return s.id == WishSpell })
 	}
+	if i < 0 && item.ID == HatOfManySpellsID {
+		return &ItemCasting{Label: name, Source: itemSource(item.ID), Spell: spell.ID, Level: spell.Level, PaidSlot: spell.Level, Pulled: true, CheckDC: 10 + spell.Level,
+			Fails: "the spell doesn't come out of the hat, and 1d100 decides what does"}, ""
+	}
 	if i < 0 {
-		return nil, "The " + name + " does not cast " + spell.Label + "."
+		does := "cast "
+		if SpellStoreSize(item.ID) > 0 {
+			does = "hold "
+		}
+		return nil, "The " + name + " does not " + does + spell.Label + "."
 	}
 	s := known[i]
 	lowest := s.level()
@@ -430,17 +655,25 @@ func SpellItemCasting(item ItemFacts, spell CohortSpell, level int) (casting *It
 		level = lowest
 	}
 	cost := s.cost + level - lowest
+	if reason := s.refuses(item); reason != "" {
+		return nil, reason
+	}
 	switch {
 	case cost < s.cost || cost > max(s.cost, s.most):
 		return nil, "The " + name + " does not cast " + spell.Label + " at that level."
-	case s.daily && slices.Contains(item.Spent, s.id):
+	case s.spent(item) && !s.daily, s.part != "" && item.Parts[s.part] == 0:
+		return nil, "The " + name + " has no " + s.part + " left."
+	case s.spent(item) && IsItemPower(spell.ID):
+		return nil, "The " + name + " can't do that again until the next dawn."
+	case s.spent(item):
 		return nil, "The " + name + " can't cast " + spell.Label + " again until the next dawn."
-	case cost > 0 && cost > *item.Charges && !item.Attuned:
+	case cost > 0 && cost > *item.Charges && !item.countsShown():
 		return nil, "The " + name + " has too few " + strings.TrimPrefix(spellItems[item.ID].count(0), "0 ") + " left for this."
 	case cost > 0 && cost > *item.Charges:
 		return nil, fmt.Sprintf("The %s has %s left, and this takes %d.", name, spellItems[item.ID].count(*item.Charges), cost)
 	}
-	return &ItemCasting{Label: name, Source: itemSource(item.ID), Spell: spell.ID, Wish: wish, Level: level, SaveDC: s.dc, Attack: s.attack, Charges: cost, Daily: s.daily, AreaFeet: s.feet, Choices: s.choices, Dose: spellItems[item.ID].dose, Free: s.free, Seconds: s.seconds, Self: s.self, Beasts: s.beasts, Note: s.note}, ""
+	return &ItemCasting{Label: name, Source: itemSource(item.ID), Spell: spell.ID, Wish: wish, Level: level, SaveDC: s.dc, Attack: s.attack, Thrown: s.thrown, Charges: cost, Daily: s.daily, AreaFeet: s.feet, Reach: s.reach, Choices: s.choices, Dose: spellItems[item.ID].dose, Time: s.time, Free: s.free, Seconds: s.seconds, Self: s.self, Beasts: s.beasts, CheckDC: s.check, Fails: s.fails, Note: s.note, Stored: s.stored, Dark: s.dark, Mind: s.mind,
+		Wears: min(100, s.wears*s.used(item)), Gaze: s.gaze, GP: s.gp, Scholar: s.scholar, Pending: s.pending}, ""
 }
 
 // SpellItemSpells are the spells the item can cast now, as a caster's sheet lists
@@ -450,7 +683,7 @@ func SpellItemSpells(item ItemFacts) []Spell {
 		return nil
 	}
 	var out []Spell
-	for _, s := range spellItems[item.ID].spells {
+	for _, s := range item.casts() {
 		levels := s.levels(item)
 		spell, ok := ItemSpell(s.id, s.level())
 		if !ok || len(levels) == 0 {
@@ -463,10 +696,21 @@ func SpellItemSpells(item ItemFacts) []Spell {
 		if len(s.choices) > 0 {
 			spell.Choices = slices.DeleteFunc(spell.Choices, func(c SpellChoice) bool { return !slices.Contains(s.choices, c.ID) })
 		}
+		if i := slices.IndexFunc(out, func(o Spell) bool { return o.ID == spell.ID }); i >= 0 {
+			// The item holds it twice.
+			out[i].SlotLevels = append(out[i].SlotLevels, levels...)
+			slices.Sort(out[i].SlotLevels)
+			out[i].SlotLevels = slices.Compact(out[i].SlotLevels)
+			continue
+		}
 		out = append(out, spell)
 	}
 	return out
 }
+
+// countsShown reports that the item's holder knows how many charges are left: whoever is
+// attuned to an item learns that. A Wand of Magic Detection, which needs no Attunement, tells it.
+func (i ItemFacts) countsShown() bool { return i.Attuned || i.ID == WandOfMagicDetectionID }
 
 // CastNote says what casting the spell from the item costs and rolls.
 func (c *ItemCasting) CastNote(item ItemFacts, spell CohortSpell) string {
@@ -487,19 +731,32 @@ func (c *ItemCasting) CastNote(item ItemFacts, spell CohortSpell) string {
 	}
 	if IsItemPower(spell.ID) {
 		cast = fmt.Sprintf("Use the %s: %s, which casts no spell", c.Label, spell.Label)
+		if spell.Label == c.Label {
+			cast = fmt.Sprintf("Use the %s, which casts no spell", c.Label)
+		}
 	}
 	if area, ok := spell.Area(); ok && c.AreaFeet > 0 {
 		cast += fmt.Sprintf(", in a %d-foot %s", c.AreaFeet, titleWord(area.Shape))
 	}
 	use, takes := spellItems[item.ID], "no spell slot and no component"
 	switch {
-	case c.Charges > 0 && item.Attuned:
+	case c.Charges > 0 && item.countsShown():
 		takes = fmt.Sprintf("%s of the %d left, no spell slot and no component", use.count(c.Charges), *item.Charges)
 	case c.Charges > 0:
 		takes = use.count(c.Charges) + ", no spell slot and no component"
+	case c.Pulled:
+		cast, takes = "Try to pull "+spell.Label+" out of the "+c.Label, fmt.Sprintf("a level %d spell slot and no component", c.PaidSlot)
+	case c.Pending != nil:
+		cast, takes = "Aim "+spell.Label+", which has come out of the "+c.Label, "no action, no spell slot and no component"
 	}
 	note := cast + ". It takes " + takes
-	if i := slices.IndexFunc(use.spells, func(s itemSpell) bool { return s.id == spell.ID }); i >= 0 {
+	if c.Stored != nil {
+		note += fmt.Sprintf("; save DC %d; %+d to hit; %s modifier %+d, all of whoever cast it into the %s. It leaves the %s", c.SaveDC, c.Attack, abilityLabels[c.Stored.Ability], c.Stored.Modifier, c.Label, c.Label)
+	} else if waits := item.pending(); c.Pending != nil && waits != nil {
+		if waits.dc > 0 {
+			note += fmt.Sprintf("; save DC %d", c.SaveDC)
+		}
+	} else if i := slices.IndexFunc(use.spells, func(s itemSpell) bool { return s.id == spell.ID }); i >= 0 {
 		// The caster's own values go without saying.
 		if use.spells[i].dc > 0 {
 			note += fmt.Sprintf("; save DC %d", c.SaveDC)
@@ -509,8 +766,22 @@ func (c *ItemCasting) CastNote(item ItemFacts, spell CohortSpell) string {
 		}
 	}
 	note += "."
-	if c.Daily {
+	power := IsItemPower(spell.ID)
+	i := slices.IndexFunc(use.spells, func(s itemSpell) bool { return s.id == spell.ID })
+	switch {
+	case i >= 0 && use.spells[i].part != "" && c.Daily:
+		note += " That " + use.spells[i].part + " can't cast it again until the next dawn."
+	case c.Daily && power:
+		note += " It can't do that again until the next dawn."
+	case c.Daily:
 		note += " It can't cast it again until the next dawn."
+	case i >= 0 && use.spells[i].part != "" && !use.spells[i].stays:
+		note += " It uses up one " + use.spells[i].part + "."
+	}
+	if i >= 0 && item.ID != WellOfManyWorldsID {
+		if s := use.spells[i]; s.hours > 0 && s.rest == 0 {
+			note += " It can't do that again for " + TimeLeft(s.hours*3600) + "."
+		}
 	}
 	if c.Dose != "" {
 		note += " It is used up."
@@ -521,10 +792,31 @@ func (c *ItemCasting) CastNote(item ItemFacts, spell CohortSpell) string {
 			note += " It lasts " + TimeLeft(c.Seconds) + "."
 		}
 	}
+	if c.CheckDC > 0 {
+		if c.Fails != "" {
+			return note + fmt.Sprintf(" Make a DC %d Intelligence (Arcana) check first. On a failure %s.", c.CheckDC, c.Fails)
+		}
+		note += fmt.Sprintf(" Make a DC %d Intelligence (Arcana) check first. On a failure it casts nothing: you and each creature and object within %d feet of you go to a random place, most often on the plane you named.", c.CheckDC, AmuletFeet)
+	}
+	switch {
+	case c.Harms > 0:
+		return note + fmt.Sprintf(" But %s for %dd6 Psychic damage, and makes nothing.", c.Fails, c.Harms)
+	case c.Gaze > 0:
+		note += fmt.Sprintf(" Make a DC %d Charisma saving throw first. On a success you control the %s for as long as you are attuned to it. On a failure it has you Charmed for as long, and you can't end the Attunement.", c.Gaze, c.Label)
+	case c.GP > 0:
+		note += fmt.Sprintf(" The supplies cost %s, and you work without interruption for %d days with the book at hand, resting no more than 8 hours a day. Then it %s.", FormatCoinValue(int64(c.GP)*GoldValueCP), WorkDays(c.Time), use.ends)
+	case c.Wears > 0:
+		note += fmt.Sprintf(" It was used since the last dawn, so there is a %d percent chance that it doesn't work and tears.", c.Wears)
+	case i >= 0 && use.spells[i].wears > 0:
+		note += fmt.Sprintf(" Each further use before the next dawn adds a %d percent chance that it doesn't work and tears.", use.spells[i].wears)
+	}
 	if c.Note != "" {
 		note += " " + c.Note
 	}
-	if c.Charges > 0 && c.Charges == *item.Charges && item.Attuned && use.ends != "" {
+	if c.Charges > 0 && c.Charges == *item.Charges && item.countsShown() && use.ends != "" {
+		if use.gone {
+			return note + " That is the last of them, and the " + c.Label + " is used up."
+		}
 		if use.uses {
 			return note + " That is the last of them: the " + c.Label + " " + use.ends + "."
 		}
@@ -538,20 +830,34 @@ func (c *ItemCasting) CastNote(item ItemFacts, spell CohortSpell) string {
 
 // count words a number of the item's charges or uses.
 func (i spellItem) count(n int) string {
-	unit := "charge"
+	return countOf(i.word(), n)
+}
+
+// word is what the item holds: charges, uses or beads.
+func (i spellItem) word() string {
 	if i.uses {
-		unit = "use"
+		return cmp.Or(i.unit, "use")
 	}
-	if n == 1 {
+	return cmp.Or(i.unit, "charge")
+}
+
+func countOf(unit string, n int) string {
+	switch {
+	case n == 1:
 		return "1 " + unit
+	case strings.HasSuffix(unit, "ch"):
+		return fmt.Sprintf("%d %ses", n, unit)
 	}
 	return fmt.Sprintf("%d %ss", n, unit)
 }
 
 // gives says what the item casts, for a preview and for whoever gives it.
 func (i spellItem) gives() string {
+	if i.stores > 0 {
+		return i.storing()
+	}
 	var casts []string
-	dc := 0
+	dc, check := 0, 0
 	for _, s := range i.spells {
 		spell, _ := itemSpellRecord(s.id)
 		text := spell.Label
@@ -593,16 +899,23 @@ func (i spellItem) gives() string {
 		case s.daily:
 			text += " once until the next dawn"
 		}
-		casts, dc = append(casts, text), max(dc, s.dc)
+		casts, dc, check = append(casts, text), max(dc, s.dc), max(check, s.check)
+	}
+	// The Hat of Many Spells casts only what it holds this time.
+	var first itemSpell
+	if len(i.spells) > 0 {
+		first = i.spells[0]
 	}
 	verb := "casts"
-	if IsItemPower(i.spells[0].id) {
+	if IsItemPower(first.id) {
 		verb = "makes"
 	}
 	out := verb + " " + strings.Join(casts, " or ")
-	power := toldItems[i.spells[0].id].gives
-	if power != "" {
-		out = "you can take a Magic action and spend " + i.count(i.spells[0].cost) + ": " + power
+	power := toldItems[first.id].gives
+	if i.power != "" {
+		power, out = i.power, i.power
+	} else if power != "" {
+		out = "you can take a Magic action and spend " + i.count(first.cost) + ": " + power
 	}
 	switch i.dose {
 	case CastingBonusAction:
@@ -610,7 +923,9 @@ func (i spellItem) gives() string {
 	case CastingTenMinutes:
 		out = "applied to its user in 10 minutes, it " + out
 	case CastingAction:
-		out = "poured on the ground, it " + out
+		if i.power == "" {
+			out = "poured on the ground, it " + out
+		}
 	}
 	switch i.place {
 	case placeHeld:
@@ -624,9 +939,20 @@ func (i spellItem) gives() string {
 	if power == "" {
 		out += ", with no spell slot or component"
 	}
+	if wears := first.wears; wears > 0 {
+		out += fmt.Sprintf("; each further use before the next dawn adds a %d percent chance that it doesn't work and tears for good", wears)
+	}
+	if check > 0 && i.power == "" {
+		out += fmt.Sprintf(", if you succeed on a DC %d Intelligence (Arcana) check; a failure takes you and everything within %d feet of you to a random place", check, AmuletFeet)
+	}
 	if i.max > 0 {
 		out += fmt.Sprintf("; it holds %s and %s", i.count(i.max), i.text())
+		if i.found.die > 0 {
+			out = strings.TrimSuffix(out, i.count(i.max)+" and "+i.text()) + "at most " + i.count(i.max)
+		}
 		switch {
+		case i.gone:
+			out += ", and is used up with the last one"
 		case i.uses:
 			out += ", and spending the last one leaves it useless"
 		case i.sure:
@@ -665,6 +991,8 @@ func CanAttuneTo(sheet *CharacterSheet, id string) string {
 	item := spellItems[id]
 	if w, ok := weaponItems[id]; ok {
 		item.classes = w.classes
+	} else if only := wornEffects[id].classes; only != nil {
+		item.classes = only
 	}
 	switch {
 	case (item.caster || wornEffects[id].caster || id == WandOfTheWarMageID) && !castsOwnSpells(sheet):
@@ -704,17 +1032,48 @@ type SpellItemUse struct {
 	// stays as an ordinary object.
 	Ends  string `json:"ends,omitempty"`
 	Plain bool   `json:"plain,omitempty"`
+	// Check is the ability check that the item asks of its user first, against CheckDC, and
+	// Failed says it failed: then the item casts nothing.
+	Check   *CheckReceipt `json:"check,omitempty"`
+	CheckDC int           `json:"check_dc,omitempty"`
+	Failed  bool          `json:"failed,omitempty"`
+	// Percent is the d100 that shows whether an item worn by its earlier uses fails, which it
+	// does up to Wears.
+	Percent int `json:"percent,omitempty"`
+	Wears   int `json:"wears,omitempty"`
+	// Save is its user's own saving throw for control of the item, and Control who has it.
+	Save    *SaveRoll `json:"save,omitempty"`
+	Control string    `json:"control,omitempty"`
+	// Became is what came of that, for whoever used the item.
+	Became string `json:"-"`
+	// RestHours is how many hours pass before the item can do it again, or 0.
+	RestHours int `json:"rest_hours,omitempty"`
+	// Parts are what is left on or in an item that gave one of them for this, and Part names
+	// that one.
+	Parts map[string]int `json:"parts,omitempty"`
+	Part  string         `json:"part,omitempty"`
+	// Left are the spells still in an item that stored this one, which has room for Room
+	// more levels of its Size.
+	Left []StoredSpell `json:"-"`
+	Room int           `json:"room,omitempty"`
+	Size int           `json:"size,omitempty"`
+	// Wild says that something else than the spell came out of the item.
+	Wild bool `json:"wild,omitempty"`
 
-	hidden, uses bool
-	// dose says that the item was used up as it cast.
-	dose bool
+	hidden bool
+	// unit is what the item holds.
+	unit string
+	// dose says that the item was used up as it cast, and gone that nothing of it is left.
+	dose, gone bool
+	// portal says that it opened one.
+	portal bool
 }
 
 // Dose reports a potion or an oil, of which one is used up.
 func (u SpellItemUse) Dose() bool { return u.dose }
 
 // Destroyed reports an item its last charge destroyed.
-func (u SpellItemUse) Destroyed() bool { return u.LastRoll == 1 && !u.Plain }
+func (u SpellItemUse) Destroyed() bool { return u.LastRoll == 1 && !u.Plain || u.gone }
 
 // held is the spell that the item holds for this casting: Wish for one that it duplicates.
 func (c *ItemCasting) held() string {
@@ -724,16 +1083,107 @@ func (c *ItemCasting) held() string {
 	return c.Spell
 }
 
+// itemRest is the die of the hours that an item rests after a power, or 0, and the hours
+// added to it.
+func itemRest(item, spell string) (die, hours int) {
+	for _, s := range spellItems[item].spells {
+		if s.id == spell {
+			return s.rest, s.hours
+		}
+	}
+	return 0, 0
+}
+
+// ItemRests reports a power after which the item rests for hours.
+func ItemRests(item, spell string) bool {
+	die, hours := itemRest(item, spell)
+	return die+hours > 0
+}
+
+// itemPartFor is what of the item a casting takes, or "".
+func itemPartFor(item, spell string) string {
+	for _, s := range spellItems[item].spells {
+		if s.id == spell {
+			return s.part
+		}
+	}
+	return ""
+}
+
+// partStays reports a casting that needs a part of the item and doesn't use it up.
+func partStays(item, spell string) bool {
+	return slices.ContainsFunc(spellItems[item].spells, func(s itemSpell) bool { return s.id == spell && s.stays })
+}
+
 // UseSpellItem takes what the casting costs from the item. A Thief's Use
 // Magic Device can keep the charges; when the last one is spent, 1d20 decides
 // whether the item is destroyed.
 func UseSpellItem(sheet *CharacterSheet, item ItemFacts, casting *ItemCasting, dice Dice) (*SpellItemUse, error) {
-	if reason := spellItemReason(item); reason != "" || casting == nil || casting.Charges < 0 || casting.Charges > 0 && casting.Charges > *item.Charges || casting.Daily && slices.Contains(item.Spent, casting.held()) || dice == nil {
+	if reason := spellItemReason(item); reason != "" || casting == nil || casting.Charges < 0 || casting.Charges > 0 && casting.Charges > *item.Charges || casting.Daily && itemPartFor(item.ID, casting.Spell) == "" && slices.Contains(item.Spent, casting.held()) || dice == nil {
 		return nil, fmt.Errorf("the item can't cast that now")
 	}
-	use := &SpellItemUse{ItemID: item.Instance, Item: casting.Label, Spent: item.Spent, hidden: !item.Attuned, uses: spellItems[item.ID].uses, dose: casting.Dose != ""}
+	use := &SpellItemUse{ItemID: item.Instance, Item: casting.Label, Spent: item.Spent, hidden: !item.countsShown() && spellItems[item.ID].unit == "", unit: spellItems[item.ID].word(), dose: casting.Dose != ""}
+	if casting.Pending != nil {
+		if casting.Pending.Last {
+			use.gone, use.Ends = true, spellItems[item.ID].ends
+		}
+		return use, nil
+	}
 	if casting.Daily {
 		use.Spent = append(slices.Clone(item.Spent), casting.held())
+	}
+	if i := slices.IndexFunc(spellItems[item.ID].spells, func(s itemSpell) bool { return s.id == casting.Spell }); i >= 0 {
+		s := spellItems[item.ID].spells[i]
+		if casting.Harms > 0 {
+			use.Failed = true
+			return use, nil
+		}
+		if s.wears > 0 {
+			use.Spent, use.Wears = append(slices.Clone(item.Spent), s.id), casting.Wears
+		}
+		if casting.Wears > 0 {
+			_, percent, err := RollCohortDice(1, 100, dice)
+			if err != nil {
+				return nil, err
+			}
+			if use.Percent = percent; percent <= casting.Wears {
+				use.Failed, use.gone, use.Ends = true, true, "tears into useless, nonmagical tatters"
+				return use, nil
+			}
+		}
+		if s.burns {
+			use.gone, use.Ends = true, spellItems[item.ID].ends
+			return use, nil
+		}
+	}
+	if die, hours := itemRest(item.ID, casting.Spell); die+hours > 0 {
+		if die > 0 {
+			_, rolled, err := RollCohortDice(1, die, dice)
+			if err != nil {
+				return nil, err
+			}
+			hours += rolled
+		}
+		use.RestHours, use.portal = hours, casting.Spell == WellOfManyWorldsID
+	}
+	if part := itemPartFor(item.ID, casting.Spell); part != "" {
+		if item.Parts[part] < 1 {
+			return nil, fmt.Errorf("the item has no %s left", part)
+		}
+		if !casting.Daily && !partStays(item.ID, casting.Spell) {
+			use.Part, use.Parts = part, maps.Clone(item.Parts)
+			use.Parts[part]--
+		}
+	}
+	if by := casting.Stored; by != nil {
+		i := slices.Index(item.Stored, *by)
+		if i < 0 {
+			return nil, fmt.Errorf("the item doesn't hold that spell")
+		}
+		use.Left = slices.Delete(slices.Clone(item.Stored), i, i+1)
+		use.Size = SpellStoreSize(item.ID)
+		use.Room = use.Size - storedLevels(use.Left)
+		return use, nil
 	}
 	if casting.Charges == 0 {
 		return use, nil
@@ -745,9 +1195,12 @@ func UseSpellItem(sheet *CharacterSheet, item ItemFacts, casting *ItemCasting, d
 	use.Charge, use.Before, use.After = spend, *item.Charges, *item.Charges-spend.Spent
 	spec := spellItems[item.ID]
 	switch {
-	case spend.Spent == 0 || use.After > 0 || spec.ends == "":
+	case spend.Spent == 0 || use.After > 0 || spec.ends == "" && !spec.gone:
+	case spec.gone:
+		use.gone, use.Ends = true, "is used up"
 	case spec.uses, spec.sure:
 		use.Ends, use.Plain = spec.ends, spec.plain
+		use.gone = spec.sure && !spec.plain
 	default:
 		roll := dice.Intn(lastChargeDie)
 		if roll < 0 || roll >= lastChargeDie {
@@ -768,17 +1221,42 @@ func (u *SpellItemUse) Line() string {
 		left = ""
 	}
 	line := ""
+	if u.Size > 0 && u.Room == u.Size {
+		return fmt.Sprintf(" The spell leaves the %s, which holds none now.", u.Item)
+	}
+	if u.Size > 0 {
+		return fmt.Sprintf(" The spell leaves the %s, which has room for %d of its %s now.", u.Item, u.Room, levelsText(u.Size))
+	}
+	if u.portal {
+		line = fmt.Sprintf(" The %s can't open another portal for %s.", u.Item, TimeLeft(u.RestHours*3600))
+	} else if u.RestHours > 0 {
+		line = fmt.Sprintf(" The %s can't do that again for %s.", u.Item, TimeLeft(u.RestHours*3600))
+	}
+	if u.Part != "" {
+		left := "none"
+		if n := u.Parts[u.Part]; n > 0 {
+			left = strconv.Itoa(n)
+		}
+		line += fmt.Sprintf(" That takes one %s from the %s, which has %s left.", u.Part, u.Item, left)
+	}
+	if u.Check != nil {
+		how := "succeeds"
+		if u.Failed {
+			how = "fails"
+		}
+		line += fmt.Sprintf(" Intelligence (Arcana) check %d vs DC %d %s.", u.Check.Total, u.CheckDC, how)
+	}
 	switch {
 	case u.dose:
 		return " The " + u.Item + " is used up."
 	case u.Charge.Conserved:
-		line = fmt.Sprintf(" Use Magic Device: a %d on the d6 spends no charge from the %s", u.Charge.Roll, u.Item)
+		line += fmt.Sprintf(" Use Magic Device: a %d on the d6 spends no charge from the %s", u.Charge.Roll, u.Item)
 		if !u.hidden {
 			line += fmt.Sprintf("; it has %d left", u.After)
 		}
 		line += "."
 	case u.Charge.Spent > 0:
-		line = fmt.Sprintf(" The %s spends %s%s.", u.Item, spellItem{uses: u.uses}.count(u.Charge.Spent), left)
+		line += fmt.Sprintf(" The %s spends %s%s.", u.Item, countOf(cmp.Or(u.unit, "charge"), u.Charge.Spent), left)
 	}
 	switch {
 	case u.LastRoll > 0:
@@ -787,6 +1265,12 @@ func (u *SpellItemUse) Line() string {
 			return line + ", and the " + u.Item + " " + u.Ends + "."
 		}
 		line += ", so it survives."
+	case u.Wears > 0 && !u.Failed:
+		line += fmt.Sprintf(" It was used since the last dawn: 1d100 shows %d, over %d, so it works.", u.Percent, u.Wears)
+	case u.Wears > 0:
+		line += fmt.Sprintf(" It was used since the last dawn: 1d100 shows %d, and on %d or less it fails: the %s %s.", u.Percent, u.Wears, u.Item, u.Ends)
+	case u.Ends != "" && u.Charge.Spent == 0:
+		line += " The " + u.Item + " " + u.Ends + "."
 	case u.Ends != "":
 		line += " That was the last: the " + u.Item + " " + u.Ends + "."
 	}

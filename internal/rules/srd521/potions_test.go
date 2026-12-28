@@ -305,8 +305,8 @@ func TestPotionGifts(t *testing.T) {
 	if _, _, err := MagicGiftNamed("Potion of Giant Strength"); err == nil || !strings.Contains(err.Error(), "Potion of Hill Giant Strength") {
 		t.Errorf("no giant named: %v", err)
 	}
-	if _, _, err := MagicGiftNamed("Marvelous Pigments"); err == nil || !strings.Contains(err.Error(), "doesn't play") {
-		t.Errorf("pigments: %v", err)
+	if _, _, err := MagicGiftNamed("Rod of Lordly Might"); err == nil || !strings.Contains(err.Error(), "doesn't play") {
+		t.Errorf("a rod that Edda doesn't play: %v", err)
 	}
 	named := PlayedMagicItems()
 	for _, name := range []string{"Potion of Flying", "Oil of Slipperiness", "Elixir of Health", "Belt or Potion of Hill Giant Strength"} {

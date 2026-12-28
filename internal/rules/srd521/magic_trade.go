@@ -46,6 +46,9 @@ type MagicListing struct {
 	excluded    []string
 }
 
+// Slug names the item in the catalogue, without its variant.
+func (l MagicListing) Slug() string { return l.family }
+
 // ItemType is the inventory type a bought copy is stored with.
 func (l MagicListing) ItemType() string {
 	if l.ammunition {
@@ -115,12 +118,18 @@ func listMagic[D any](index map[string]MagicListing, load func() (ItemSourceBatc
 				if listing.family == IounStoneID {
 					listing.Name = "Ioun Stone of " + v.Name
 				}
+				if kinds := kindsOf[listing.family]; kinds != "" {
+					listing.Name = kinds + " (" + v.Name + ")"
+				}
 				index[v.ID] = listing
 			}
 		}
 		return nil
 	}
 }
+
+// kindsOf are the items whose variants the source names only by their kind.
+var kindsOf = map[string]string{"feather-token": "Feather Token", "figurine-of-wondrous-power": "Figurine of Wondrous Power", "horn-of-valhalla": "Horn of Valhalla"}
 
 // ErrNoMagicListing reports an identity that is no catalogued magic item.
 var ErrNoMagicListing = errors.New("this identity is no catalogued magic item")

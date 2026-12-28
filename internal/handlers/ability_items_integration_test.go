@@ -120,9 +120,9 @@ func TestIntegrationIounRegeneration(t *testing.T) {
 	f := newThiefTable(t, 5, false)
 	f.exec(`UPDATE player_characters SET hp=1 WHERE id=$1`, f.actor)
 	stone := f.magic("Ioun Stone", "misc", "legendary", boughtMagic(srd521.IounStoneID, "regeneration", ""))
-	f.act(srd521.EquipmentEquip, stone.String(), uuid.Nil)
-	// Attuning takes an hour, but the stone gives nothing for it.
+	// Attuning takes an hour, but the stone gives nothing for it: it doesn't orbit yet.
 	f.act(srd521.ItemAttune, stone.String(), uuid.Nil)
+	f.act(srd521.EquipmentEquip, stone.String(), uuid.Nil)
 	if f.hp() != 1 {
 		t.Fatalf("hp %d", f.hp())
 	}

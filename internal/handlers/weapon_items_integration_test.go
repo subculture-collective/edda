@@ -335,6 +335,7 @@ func TestIntegrationFlameTongue(t *testing.T) {
 	if r := receiptAs[srd521.ItemReceipt](t, result); r.Action != "bonus" || r.Lit == nil || !*r.Lit || r.TimeAfter != r.TimeBefore || f.encounter().Budget.BonusAction || f.itemProperty(blade, srd521.ItemLitKey) != "true" {
 		t.Fatalf("lit: %+v", r)
 	}
+	f.shines(40)
 	f.refused(flames, "bonus action already spent")
 	f.passTurn(1)
 	if hit, _ := f.strikes(blade, 15, 4, 3, 5); hit.WeaponItem == nil || hit.WeaponItem.Extra.Taken != 8 || hit.WeaponItem.Extra.DamageType != "fire" || wolfHP(f) != 93-15 {
@@ -343,6 +344,7 @@ func TestIntegrationFlameTongue(t *testing.T) {
 	if r := receiptAs[srd521.ItemReceipt](t, f.roll(f.request(f.previewIntent(flames), uuid.Nil))); r.Lit == nil || *r.Lit || f.itemProperty(blade, srd521.ItemLitKey) != "false" {
 		t.Fatalf("out: %+v", r)
 	}
+	f.shines(0)
 
 	// Outside the hand it goes out, and can't be lit there.
 	f.exec(`UPDATE items SET properties=properties||'{"srd521_lit":true}' WHERE id=$1`, blade)

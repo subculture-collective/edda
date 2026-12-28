@@ -247,6 +247,12 @@ func TestIntegrationClericChannelsOutsideAFight(t *testing.T) {
 	}
 	s.exec(`UPDATE items SET quantity=0 WHERE id=ANY($1)`, symbol)
 	s.refused(channel(spark), "needs a Holy Symbol")
+	// A Talisman of Pure Good is one too.
+	talisman := s.holdsWonder("talisman-of-pure-good", 0, true)
+	if p := s.offered(channel(spark)); !p.Available {
+		t.Fatalf("with a talisman: %q", p.Reason)
+	}
+	s.exec(`DELETE FROM items WHERE id=$1`, talisman)
 	s.exec(`UPDATE items SET quantity=1 WHERE id=ANY($1)`, symbol)
 
 	if p := s.offered(channel(spark)); !p.Available || len(p.Targets) != 2 {

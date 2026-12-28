@@ -9,7 +9,7 @@ import {itemSlug} from './handItems';
 interface Bag{ id:string;name:string;contents:string[];weight?:string;volume_milli_cuft:number;unavailable?:string;limits?:string }
 interface Gear{ id:string;name:string;quantity:number;weight?:string;volume_milli_cuft:number;unavailable?:string;packed_in?:string }
 interface State{bags:Bag[];gear:Gear[]}
-const containers=['backpack','barrel','basket','bucket','case-map-or-scroll','chest','pouch','sack'];
+const containers=['backpack','bag-of-holding','barrel','basket','bucket','case-map-or-scroll','chest','efficient-quiver','handy-haversack','portable-hole','pouch','sack'];
 export function BackpackPanel({campaignId,actorId}:{campaignId:string;actorId:string}){
  const client=useQueryClient();
  const inventory=useQuery({queryKey:['campaign',campaignId,'inventory'],queryFn:()=>getCampaignCharacterInventory(campaignId)});

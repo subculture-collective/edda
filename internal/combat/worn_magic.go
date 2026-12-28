@@ -33,6 +33,38 @@ func (e *Encounter) StopDisplacement(id uuid.UUID) {
 	}
 }
 
+// TurnMark names a turn of the encounter.
+type TurnMark struct {
+	Round int `json:"round"`
+	Turn  int `json:"turn"`
+	Extra int `json:"extra,omitempty"`
+}
+
+// Shimmer makes the actor's Robe of Scintillating Colors dazzle until the end of its next
+// turn.
+func (e *Encounter) Shimmer(id uuid.UUID) {
+	if a := e.actor(id); a != nil {
+		a.Shimmers = &TurnMark{Round: e.Round, Turn: e.Turn, Extra: e.Extra}
+	}
+}
+
+// endShimmer ends that at the end of the active actor's turn, but not of the turn in which
+// it began.
+func (e *Encounter) endShimmer() {
+	if a := e.actor(e.Active().ID); a != nil && a.Shimmers != nil && *a.Shimmers != (TurnMark{Round: e.Round, Turn: e.Turn, Extra: e.Extra}) {
+		a.Shimmers = nil
+	}
+}
+
+// dazzled reports an attacker that sees an actor whose robe dazzles.
+func (e *Encounter) dazzled(attacker uuid.UUID, a EncounterActor) bool {
+	if a.Shimmers == nil {
+		return false
+	}
+	seen, known := e.Sees(attacker.String(), a.ID.String())
+	return seen || !known
+}
+
 // QuickNote says for a preview what the player's Boots of Speed do to an Opportunity
 // Attack, or "".
 func (e *Encounter) QuickNote() string {

@@ -164,6 +164,7 @@ func settleFlight(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID,
 		flight = 0
 	}
 	encounter.Swim(actorID, swimFeet(sheet, stats, actorID, now))
+	encounter.Shine(srd521.Glows(stats, now))
 	walk := a.Speed
 	if a.WalkBeforeFlight > 0 {
 		walk = a.WalkBeforeFlight

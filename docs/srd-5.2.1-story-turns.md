@@ -191,7 +191,10 @@ it:
   it on, hold it, attune to it, drink it or
   [cast from it](item-activation.md#casting-from-a-spell-scroll) on the sheet. The
   storyteller is told when your character can't cast a scroll's spell. It is also told
-  what each magic item you carry does.
+  what each magic item you carry does. Items such as a Wand of Wonder, a Bag of Holding or
+  an Immovable Rod are among them; for [many of their
+  powers](magic-item-powers.md#who-decides-what), the sheet asks the storyteller what
+  happens.
 - A [spell component](#spell-components-with-a-price), within the same limit of
   worth.
 - An object that matters only to the story, such as a letter or a key. It has a
@@ -209,7 +212,7 @@ The SRD leaves treasure to the GM, so these limits on magic items are Edda's:
 | Uncommon | 1 |
 | Rare | 5 |
 | Very rare | 11 |
-| Legendary | 17 |
+| Legendary, artifact | 17 |
 
 The story gives lasting magic items one at a time, and never more of them than the
 character has levels. One gift holds at most two potions, two copies of a scroll or 20

@@ -508,6 +508,17 @@ func (g *gearRun) tell() error {
 // takeBack gets gear back from the ground or off the creature it holds.
 func (g *gearRun) takeBack() error {
 	back := *g.plan.Back
+	if back.Kept {
+		g.r.Reason = fmt.Sprintf("You say the command word, and the %s coils up in your hand.", back.Name)
+		if creature, err := uuid.Parse(back.Holds); err == nil {
+			g.r.Target = back.Holder
+			g.r.Reason = fmt.Sprintf("You say the command word and release %s from the %s.", back.Holder, back.Name)
+			if g.encounter != nil {
+				g.encounter.FreeOfGear(creature, back.ID)
+			}
+		}
+		return changeOneGear(g.ctx, g.tx, g.campaign, g.pc.ID, back.ID, func(*srd521.LeftGear) bool { return false })
+	}
 	rule, _ := srd521.GroundGearOf(back.Slug)
 	if back.Holds != "" {
 		creature, err := uuid.Parse(back.Holds)
@@ -808,6 +819,15 @@ func (r *emanationRun) slipsGear(ctx context.Context, encounter *combat.Encounte
 		return false, nil
 	}
 	id := srd521.HeldGear(held)
+	if hold.Once > 0 {
+		now, err := r.now(ctx, encounter)
+		if err != nil {
+			return false, err
+		}
+		if barred, err := spared(ctx, r.tx, r.campaignID, creature.ID, hold.Slug, now); err != nil || barred {
+			return false, err
+		}
+	}
 	best, odds, modifier := srd521.GearEscape{}, 0.0, game.CreatureCheck{}
 	for _, way := range hold.Escapes {
 		check, ok := game.FoeCheck(encounter, creature.ID, way.Skill, way.Ability[:3])
@@ -854,6 +874,16 @@ func (r *emanationRun) slipsGear(ctx context.Context, encounter *combat.Encounte
 			receipt.Damage = taken
 			receipt.Reason += fmt.Sprintf(" The trap deals it %d Piercing damage%s.", taken, srd521.ResistanceNote(resisted))
 		}
+		if hold.Once > 0 {
+			now, err := r.now(ctx, encounter)
+			if err != nil {
+				return false, err
+			}
+			if err := spare(ctx, r.tx, r.campaignID, creature.ID, hold.Slug, now+hold.Once); err != nil {
+				return false, err
+			}
+			receipt.Reason += " It can't try again for " + srd521.TimeLeft(hold.Once) + "."
+		}
 		r.areaSaves = append(r.areaSaves, receipt)
 		return true, nil
 	}
@@ -884,10 +914,22 @@ func settleGearEscape(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID,
 
 // letGo records that a piece of gear holds nobody any more, or is broken.
 func (r *emanationRun) letGo(ctx context.Context, owner uuid.UUID, id string, broken bool) error {
-	return changeOneGear(ctx, r.tx, r.campaignID, owner, id, func(g *srd521.LeftGear) bool {
+	magic := ""
+	err := changeOneGear(ctx, r.tx, r.campaignID, owner, id, func(g *srd521.LeftGear) bool {
 		g.Holds, g.Holder, g.Fixed = "", "", false
+		if g.Kept && broken {
+			magic = g.ItemID
+		}
 		return !broken
 	})
+	if err != nil || magic == "" {
+		return err
+	}
+	item, err := uuid.Parse(magic)
+	if err != nil {
+		return ErrActionRefresh
+	}
+	return destroyItem(ctx, r.tx, r.campaignID, owner, item)
 }
 
 // cutsNet is a creature that attacks the Net it is in, when that is likelier to free it than

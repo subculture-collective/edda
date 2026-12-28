@@ -126,7 +126,7 @@ func circleAsk(ctx context.Context, database statedb.DBTX, campaign domain.Campa
 	}
 	options, _, err := b.reachable(state, *here)
 	if len(options) == 0 {
-		return "Your character knows no other teleportation circle on the " + here.Plane + ".", err
+		return "Your character knows no other teleportation circle " + srd521.InPlane(here.Plane) + ".", err
 	}
 	return "Say which circle the new one leads to, and ask the storyteller whether it can be drawn here.", nil
 }
@@ -142,7 +142,7 @@ func (b *sceneBuilder) drawCircle(state srd521.CircleState, here TripPlace) (*Sc
 		return nil, err
 	}
 	form := &SceneForm{Title: "Where the circle leads",
-		Help: "The character draws a circle with a radius of 5 feet on the ground within 10 feet. It links this place to a permanent teleportation circle whose sigils the character knows, on the same plane. The character is at " + here.Name + ", on the " + here.Plane + "." + barred}
+		Help: "The character draws a circle with a radius of 5 feet on the ground within 10 feet. It links this place to a permanent teleportation circle whose sigils the character knows, on the same plane. The character is at " + here.Name + ", " + srd521.InPlane(here.Plane) + "." + barred}
 	to := SceneField{ID: "to", Player: true, Label: "The circle it leads to", Kind: SceneOne, Options: options}
 	possible := SceneField{ID: "possible", Label: "Is there open ground here for a circle 10 feet across, within 10 feet of the character, and does the other circle still stand?", Kind: SceneOne, Options: yesNo()}
 	why := SceneField{ID: "why", When: &SceneWhen{Field: "possible", Option: no}, Label: "What stands in the way", Kind: SceneText, Max: storyTextMax}
@@ -184,7 +184,7 @@ func (b *sceneBuilder) drawCircle(state srd521.CircleState, here TripPlace) (*Sc
 // studyCircle asks what sigils the character has before them, and where their circle is.
 func (b *sceneBuilder) studyCircle(state srd521.CircleState, here TripPlace) (*SceneForm, error) {
 	form := &SceneForm{Title: "The sigils that the character studies",
-		Help: "A character who studies the sigils of a permanent teleportation circle for 1 minute knows them from then on. They can be on the circle itself, or on a copy. The character is at " + here.Name + ", on the " + here.Plane + "."}
+		Help: "A character who studies the sigils of a permanent teleportation circle for 1 minute knows them from then on. They can be on the circle itself, or on a copy. The character is at " + here.Name + ", " + srd521.InPlane(here.Plane) + "."}
 	where := SceneField{ID: "where", When: &SceneWhen{Field: "possible", Option: yes}, Label: "Where the circle is that they belong to", Kind: SceneOne, Options: []SceneOption{
 		{ID: circleHere, Label: "Here, at " + here.Name}, {ID: travelOther, Label: "Somewhere else. The character sees a copy of its sigils"}}}
 	floors, err := CircleAuthoringFloors(b.ctx, b.db, b.campaign.ID, here.ID)

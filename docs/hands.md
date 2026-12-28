@@ -9,8 +9,8 @@ and 176; see [attribution](srd-5.2.1-conformance.md)).
 - A weapon, ordinary or [magic](item-activation.md#magic-items-you-wear-and-hold).
   A Two-Handed weapon, or a Versatile one used with two hands, needs the other
   hand empty when it attacks.
-- A Wand of Magic Detection, Magic Missiles, Binding, Fear, Fireballs, Lightning
-  Bolts, Paralysis, the War Mage or Web, or a Rod of Resurrection.
+- A wand, a rod, a Rope of Entanglement, a Wind Fan, a Hat of Many Spells, or another item
+  that [works while you hold it](magic-item-powers.md).
 - A Staff of Charming, Fire, Frost, Healing, Swarming Insects or the Woodlands,
   which is also a Quarterstaff.
 - A Shield, which is put on and taken off as armor is.

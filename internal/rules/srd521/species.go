@@ -39,6 +39,43 @@ type SpeciesRecord struct {
 	// character's creation.
 	Reborn bool     `json:"reborn,omitempty"`
 	Skills []string `json:"skills,omitempty"`
+
+	// raised is what a worn magic item adds to the Proficiency Bonus, and so to the
+	// uses that are as many as it. It is read from the item, never saved here.
+	raised int
+}
+
+// limits are the uses of each trait and spell at that level.
+func (r SpeciesRecord) limits(level int) map[string]int {
+	limits := map[string]int{}
+	for _, t := range r.traits(level) {
+		if t.uses != nil {
+			limits[t.id] = r.most(t.uses, level)
+		}
+	}
+	for _, s := range r.spells(level) {
+		if s.uses != nil {
+			limits[ResourceSpeciesSpellPrefix+s.id] = r.most(s.uses, level)
+		}
+	}
+	return limits
+}
+
+// raise gives b what a worn magic item adds to the sheet's Proficiency Bonus, and with it to
+// the uses of a trait.
+func (b *Build) raise(sheet *CharacterSheet) {
+	if b != nil && b.Species != nil && sheet != nil && sheet.species != nil {
+		b.Species.raised = sheet.species.raised
+	}
+}
+
+// most are the uses of a trait or spell at that level.
+func (r SpeciesRecord) most(uses func(int) int, level int) int {
+	n := uses(level)
+	if n > 1 {
+		n += r.raised
+	}
+	return n
 }
 
 const (
@@ -382,17 +419,11 @@ func (r SpeciesRecord) validate(level int) error {
 	if r.TremorsenseUntil < 0 || r.TremorsenseUntil > 0 && r.ID != "dwarf" {
 		return fmt.Errorf("only a Dwarf has Stonecunning")
 	}
-	limits := map[string]int{}
-	for _, t := range r.traits(level) {
-		if t.uses != nil {
-			limits[t.id] = t.uses(level)
-		}
-	}
-	for _, s := range r.spells(level) {
-		if s.uses != nil {
-			limits[ResourceSpeciesSpellPrefix+s.id] = s.uses(level)
-		}
-	}
+	// The uses spent while a magic item raised the Proficiency Bonus stay spent without
+	// it.
+	raised := r
+	raised.raised = max(r.raised, masteryRaise)
+	limits := raised.limits(level)
 	for id, used := range r.Used {
 		if used < 1 || used > limits[id] {
 			return fmt.Errorf("invalid saved uses of %q", id)
@@ -440,6 +471,7 @@ func SpeciesTraitReason(b *Build, sheet *CharacterSheet, id, name, needs string,
 	case SpeciesUsesLeft(sheet, id) < 1:
 		return "You have no use of " + name + " left until you finish a rest that restores it."
 	}
+	b.raise(sheet) // For SpendSpecies, which follows.
 	return ""
 }
 
@@ -565,7 +597,7 @@ func SpendSpecies(b *Build, level int, id string) error {
 		next.Used = map[string]int{}
 	}
 	next.Used[id]++
-	if err := next.validate(level); err != nil {
+	if limits := next.limits(level); next.Used[id] > limits[id] || next.validate(level) != nil {
 		return fmt.Errorf("no use of that trait is left")
 	}
 	b.Species = &next
@@ -631,6 +663,7 @@ func applySpecies(sheet *CharacterSheet, stats []byte, level int) error {
 	if r == nil {
 		return nil
 	}
+	r.raised = proficiencyRaise(stats)
 	if err := r.validate(level); err != nil {
 		return err
 	}
@@ -654,8 +687,8 @@ func applySpecies(sheet *CharacterSheet, stats []byte, level int) error {
 	for _, t := range r.traits(level) {
 		sheet.Capabilities = append(sheet.Capabilities, Capability{t.id, t.label, r.source(), t.playable})
 		if t.uses != nil {
-			most := t.uses(level)
-			sheet.Resources = append(sheet.Resources, Resource{t.id, t.label, most - r.Used[t.id], most, r.source()})
+			most := r.most(t.uses, level)
+			sheet.Resources = append(sheet.Resources, Resource{t.id, t.label, max(0, most-r.Used[t.id]), most, r.source()})
 		}
 	}
 	return nil

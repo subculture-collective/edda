@@ -93,6 +93,12 @@ func TestIntegrationWornCheckItems(t *testing.T) {
 	wear := func(family, variant string, attune bool) uuid.UUID {
 		t.Helper()
 		id := f.magic(family, "misc", "uncommon", boughtMagic(family, variant, ""))
+		if family == srd521.IounStoneID {
+			// A stone orbits only the head of whoever is attuned to it.
+			f.act(srd521.ItemAttune, id.String(), uuid.Nil)
+			f.act(srd521.EquipmentEquip, id.String(), uuid.Nil)
+			return id
+		}
 		f.act(srd521.EquipmentEquip, id.String(), uuid.Nil)
 		if attune {
 			f.act(srd521.ItemAttune, id.String(), uuid.Nil)
@@ -113,7 +119,7 @@ func TestIntegrationWornCheckItems(t *testing.T) {
 	if r := check("stealth", 11, 12); r.Mode != "advantage" || r.Total != before.Total+1 {
 		t.Fatalf("boots: %+v, before %+v", r, before)
 	}
-	wear(srd521.LuckstoneID, "standard", true)
+	luck := wear(srd521.LuckstoneID, "standard", true)
 	if r := check("athletics", 11); r.Total != 11+plain.Skills["athletics"].Value+1 {
 		t.Fatalf("Luckstone: %+v", r)
 	}
@@ -121,8 +127,9 @@ func TestIntegrationWornCheckItems(t *testing.T) {
 	if s := f.sheet(); s.Abilities["strength"].Score != min(20, plain.Abilities["strength"].Score+2) || s.Saves["wisdom"].Value != plain.Saves["wisdom"].Value+1 {
 		t.Fatalf("stone: %+v", s.Abilities["strength"])
 	}
+	f.act(srd521.ItemUnattune, luck.String(), uuid.Nil)
 	for _, variant := range []string{"agility", "insight"} {
-		wear(srd521.IounStoneID, variant, false)
+		wear(srd521.IounStoneID, variant, true)
 	}
 	fourth := f.magic("Stone", "misc", "rare", boughtMagic(srd521.IounStoneID, "protection", ""))
 	f.refused(f.wear(fourth), "3 Ioun Stones can orbit your head at once")

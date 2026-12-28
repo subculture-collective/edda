@@ -46,8 +46,9 @@ type ItemPlan struct {
 	// Bonus says the use takes the Bonus Action; FastHands that the Thief's
 	// Fast Hands makes it one.
 	Bonus, FastHands bool
-	// Free says the use takes no action.
-	Free bool
+	// Free says the use takes no action, and Laden that something that flies has a heavy
+	// load on it.
+	Free, Laden bool
 	// Encounter says the use is open in an active encounter.
 	Encounter bool
 }
@@ -87,7 +88,8 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 	if giveBerry || eatBerry {
 		return prepareGoodberry(ctx, database, campaign, pc, intent, result, rawBerry, giveBerry, lock)
 	}
-	rawEntry, consult := strings.CutSuffix(intent.EntryID, ":consult")
+	rawEntry, laden := strings.CutSuffix(intent.EntryID, srd521.LadenEntry)
+	rawEntry, consult := strings.CutSuffix(rawEntry, ":consult")
 	if consult && (strings.Contains(rawEntry, ":") || intent != (ActionIntent{ActorID: pc.ID, Kind: srd521.ItemUse, EntryID: intent.EntryID})) {
 		return result, nil
 	}
@@ -108,7 +110,7 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 	level := 0
 	if missiles {
 		level = map[string]int{"1": 1, "2": 2, "3": 3}[charges]
-		if level == 0 || intent != (ActionIntent{Kind: srd521.ItemUse, ActorID: pc.ID, EntryID: intent.EntryID}) || strings.Contains(itemEntry, ":") {
+		if level == 0 || intent != (ActionIntent{Kind: srd521.ItemUse, ActorID: pc.ID, EntryID: intent.EntryID}) || strings.Contains(strings.TrimSuffix(itemEntry, ":"+srd521.FastHandsEntry), ":") {
 			return result, nil
 		}
 	}
@@ -130,7 +132,7 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 		return nil, err
 	}
 	var seen []any
-	plan := &ItemPlan{ItemID: itemID, FastHands: fastHands}
+	plan := &ItemPlan{ItemID: itemID, FastHands: fastHands, Laden: laden}
 	var supplies []writingItem
 	if writing {
 		if rawEntry != itemID.String() {
@@ -183,7 +185,7 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 				plan.Pack = OwnedPack(properties, kind, rarity, quantity, equipped)
 			}
 		} else if record.Attuned {
-			plan.Attuned = append(plan.Attuned, srd521.Attunement{Instance: record.Instance, Item: record.ID})
+			plan.Attuned = append(plan.Attuned, srd521.Attunement{Instance: record.Instance, Item: record.CopyOf()})
 		}
 	}
 	rows.Close()
@@ -203,13 +205,6 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 		return result, nil
 	}
 	item := plan.Record
-	magic := item.ID == srd521.WandOfMagicDetectionID
-	revision := "no-detect-magic"
-	if magic && intent.Kind == srd521.ItemUse {
-		if result.Magic, revision, err = readDetectMagicSubjects(ctx, database, campaign, pc, lock); err != nil {
-			return nil, err
-		}
-	}
 	if writing {
 		e, err := ReadEncounter(ctx, database, campaign.ID)
 		if err != nil {
@@ -232,7 +227,7 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 		}
 		seen = append(seen, intent.EntryID, plan.Writing)
 	}
-	encoded, err := json.Marshal([]any{preview.ExpectedRevision, itemID, fastHands, seen, result.Clock, revision})
+	encoded, err := json.Marshal([]any{preview.ExpectedRevision, itemID, fastHands, seen, result.Clock})
 	if err != nil {
 		return nil, err
 	}
@@ -303,6 +298,12 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 		return result, nil
 	}
 	if missiles {
+		if fastHands {
+			if preview.Reason = srd521.FastHandsObjectReason(sheet, true, item.ID, srd521.ActionMagic); preview.Reason != "" {
+				return result, nil
+			}
+			plan.Bonus = true
+		}
 		return prepareMissileWand(ctx, database, campaign, pc, result, level, lock)
 	}
 	preview.Targets = []ActionTarget{{ID: pc.ID, Label: pc.Name + " (self)"}}
@@ -351,6 +352,11 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 			break
 		}
 		reason = prepareItemUse(pc, sheet, plan, result)
+		if power, ok := srd521.WornPowerOf(item.ID); reason == "" && ok && power.Dark && srd521.LiveWornPower(pc.Stats, item.Instance, result.Clock) == nil {
+			if reason, err = needsShadow(ctx, database, campaign.ID, pc, item.Name, result.Clock); err != nil {
+				return nil, err
+			}
+		}
 	default:
 		return result, nil
 	}
@@ -371,7 +377,9 @@ func prepareItemUse(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, pla
 		potion, isPotion := srd521.ReadPotion(plan.Properties)
 		power, _ := srd521.WornPowerOf(item.ID)
 		ending := srd521.LiveWornPower(pc.Stats, item.Instance, result.Clock) != nil
-		if item.ID == srd521.RingOfJumpingID || item.ID == srd521.FlameTongueID || isPotion && potion.Apply == 0 || ending && power.End == srd521.EndsWithBonus || !ending && power.Bonus {
+		magic, _ := srd521.ReadMagicItem(plan.Properties)
+		toggle, _, _ := srd521.LightToggle(item.ID, magic.Lit)
+		if item.ID == srd521.RingOfJumpingID || toggle == "bonus" || isPotion && potion.Apply == 0 || ending && power.End == srd521.EndsWithBonus || !ending && power.Bonus {
 			return "It already takes a Bonus Action."
 		}
 		if ending && power.End == srd521.EndsFreely {
@@ -405,8 +413,18 @@ func prepareItemUse(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, pla
 		}
 		plan.Encounter = true
 		p.SourceIDs = []string{power.Source()}
+		if plan.Laden && !power.Loads() {
+			return "Choose one of your items."
+		}
 		if power.End == "" || srd521.LiveWornPower(pc.Stats, item.Instance, result.Clock) == nil {
-			p.Options = []string{fmt.Sprintf("%s: %s.", item.Name, power.Does())}
+			p.Options = append([]string{fmt.Sprintf("%s: %s.", item.Name, power.Does())}, power.LoadText(item.Size, plan.Laden)...)
+			if power.Free {
+				plan.Free, p.Costs = true, []ActionCost{}
+				return ""
+			}
+			if power.Strains && item.Strained {
+				p.Options = append(p.Options, fmt.Sprintf("You used it since your last Long Rest: make a DC %d Constitution saving throw or gain 1 Exhaustion level.", srd521.XRaySaveDC))
+			}
 			if item.Charges != nil {
 				p.Costs = []ActionCost{{ResourceID: "item-charge:" + plan.ItemID.String(), Amount: 1}}
 			}
@@ -420,6 +438,9 @@ func prepareItemUse(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, pla
 			}
 			cost(srd521.ActionMagic)
 			return ""
+		}
+		if plan.Laden {
+			return "You use it already: end that first."
 		}
 		p.Options = []string{fmt.Sprintf("%s: %s.", item.Name, power.Ends())}
 		if power.Spell == srd521.FlySpell && HasFlyLanding(pc.Stats) {
@@ -446,18 +467,6 @@ func prepareItemUse(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, pla
 		p.Options = []string{fmt.Sprintf("Blow the Signal Whistle: a high-pitched sound audible out to %d feet, which ends Hide. The whistle is not used up.", srd521.SignalWhistleFeet)}
 		p.SourceIDs = []string{"srd-5.2.1:content/items/signal-whistle", "srd-5.2.1:content/rules-glossary/utilize"}
 		cost(srd521.ActionUtilize)
-	case srd521.WandOfMagicDetectionID:
-		if reason := srd521.WandReason(item.ItemFacts, srd521.ActionMagic); reason != "" {
-			return reason
-		}
-		p.Options = []string{fmt.Sprintf("Wand of Magic Detection: expend 1 of its %d charges to cast Detect Magic (no slot, no components): sense magic within 30 feet for up to 10 minutes. It regains 1d3 charges each dawn.", *item.Charges)}
-		if srd521.HasUseMagicDevice(sheet) {
-			p.Options = append(p.Options, "Use Magic Device: roll 1d6; on a 6 the charge is not expended.")
-		}
-		p.Options = append(p.Options, itemDetectMagicNote)
-		p.Costs = []ActionCost{{ResourceID: "item-charge:" + plan.ItemID.String(), Amount: srd521.WandChargeCost}}
-		p.SourceIDs = []string{"srd-5.2.1:content/items/wand-of-magic-detection", "srd-5.2.1:content/spells/detect-magic"}
-		cost(srd521.ActionMagic)
 	case srd521.RingOfJumpingID:
 		if reason := srd521.RingOfJumpingReason(item.ItemFacts, true, pc.ID.String(), pc.ID.String()); reason != "" {
 			return reason
@@ -466,18 +475,16 @@ func prepareItemUse(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, pla
 		p.Options = []string{"Ring of Jumping: cast Jump on yourself, no slot or components. For 1 minute you can jump up to 30 feet once on each of your turns by spending 10 feet of movement."}
 		p.SourceIDs = []string{"srd-5.2.1:content/items/ring-of-jumping", "srd-5.2.1:content/spells/jump"}
 		cost("bonus")
-	case srd521.FlameTongueID:
-		if reason := srd521.FlamesReason(item.ItemFacts); reason != "" {
+	case srd521.FlameTongueID, srd521.GemOfBrightnessID:
+		if reason := srd521.LightToggleReason(item.ItemFacts); reason != "" {
 			return reason
 		}
-		plan.Bonus, plan.Encounter = true, true
-		if magic, _ := srd521.ReadMagicItem(plan.Properties); magic.Lit {
-			p.Options = []string{item.Name + ": say its command word and its flames go out."}
-		} else {
-			p.Options = []string{item.Name + ": say its command word and flames engulf it: 2d6 extra Fire damage on each hit, until you put them out or put the weapon away."}
-		}
-		p.SourceIDs = []string{"srd-5.2.1:content/items/" + srd521.FlameTongueID}
-		cost("bonus")
+		magic, _ := srd521.ReadMagicItem(plan.Properties)
+		takes, does, _ := srd521.LightToggle(item.ID, magic.Lit)
+		plan.Bonus, plan.Encounter = plan.Bonus || takes == "bonus", true
+		p.Options = []string{item.Name + ": " + does + "."}
+		p.SourceIDs = []string{"srd-5.2.1:content/items/" + item.ID}
+		cost(takes)
 	case srd521.PeriaptOfHealthID, srd521.PearlOfPowerID:
 		if reason := srd521.WornUseReason(sheet, pc.Stats, item, result.Clock); reason != "" {
 			return reason
@@ -514,9 +521,6 @@ func noItemAction(properties []byte) string {
 	}
 	return "This item has no action of its own: " + item.Gives() + "."
 }
-
-// itemDetectMagicNote says what an item's Detect Magic keeps.
-const itemDetectMagicNote = "The confirmation reports whether magic is sensed now. Edda does not hold an item's Detect Magic as your concentration, so it ends no concentration of yours and offers no follow-up study."
 
 // scrollUseReason says how the scroll's spell is cast, or why this character
 // can't. A scroll is no item action: its spell is cast from it
@@ -563,8 +567,17 @@ func (s *StoredAction) SpendKind(intent ActionIntent) string {
 	if s.Hands != nil {
 		return s.Hands.spendKind()
 	}
+	if s.Worn != nil && s.Worn.Item.Family == srd521.IounStoneID {
+		if s.Worn.On {
+			return srd521.ItemUse
+		}
+		return combat.EncounterStonesDown
+	}
 	if s.Gear != nil {
 		return s.Gear.spendKind()
+	}
+	if s.Backpack != nil && s.Backpack.Spends != "" {
+		return s.Backpack.Spends
 	}
 	return SpendKind(intent)
 }
