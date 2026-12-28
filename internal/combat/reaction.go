@@ -34,6 +34,12 @@ const (
 	// EncounterFamiliarWard takes the Reaction of Investment of the Chain
 	// Master: Resistance for the familiar against a hit that waits.
 	EncounterFamiliarWard = "combat-familiar-ward"
+	// EncounterCatchArrow takes the Reaction of an Arrow-Catching Shield: the player
+	// becomes the target of a hit on somebody close by, which waits as a familiar's does.
+	EncounterCatchArrow = "combat-catch-arrow"
+	// EncounterSnare takes the Reaction of Gloves of Missile Snaring against a waiting
+	// hit with a ranged or thrown weapon.
+	EncounterSnare = "combat-snare-missile"
 )
 
 // ReactionTrigger suspends the NPC immediately before its voluntary withdrawal
@@ -83,6 +89,9 @@ type ReactionTrigger struct {
 	// Charm is set instead when an effect that would charm or frighten the player waits
 	// for the Bard's Countercharm. TargetID is then the creature whose effect it is.
 	Charm *CharmTrigger `json:"charm,omitempty"`
+	// Snare says that Gloves of Missile Snaring can answer the hit that waits, beside
+	// whatever else does.
+	Snare bool `json:"snare,omitempty"`
 }
 
 // Striker is the creature whose hit waits, in the pending trigger, for the
@@ -150,6 +159,9 @@ type FamiliarWardTrigger struct {
 	Attack *srd521.AttackReceipt `json:"attack"`
 	Index  int                   `json:"index"`
 	Ally   uuid.UUID             `json:"ally_id"`
+	// Shield says that an Arrow-Catching Shield can turn the hit to the player, and
+	// not that the familiar can resist it.
+	Shield bool `json:"arrow_shield,omitempty"`
 }
 
 // FamiliarWardPending reports a hit on the familiar waiting for the player.
@@ -219,7 +231,8 @@ type DeflectTrigger struct {
 	Index  int                   `json:"index"`
 	// Feature is srd521.FeatureUncannyDodge when the Rogue's Uncanny Dodge,
 	// not the Monk's Deflect Attacks, answers the hit, and
-	// srd521.TraitStonesEndurance when only the Goliath's trait does.
+	// srd521.TraitStonesEndurance when only the Goliath's trait does, and
+	// srd521.GlovesOfSnaringID when only the gloves do.
 	Feature string `json:"feature,omitempty"`
 }
 

@@ -195,6 +195,17 @@ func (e *Encounter) SpendStormsThunder() error {
 	return e.spendGiantReaction(e.DamagedPending() && e.Reaction.Pending.Damaged.Thunder)
 }
 
+// SnarePending reports a hit that waits only for Gloves of Missile Snaring.
+func (e *Encounter) SnarePending() bool {
+	return e.DeflectPending() && e.Reaction.Pending.Deflect.Feature == srd521.GlovesOfSnaringID
+}
+
+// SpendSnare spends the player's Reaction on the missile that waits.
+func (e *Encounter) SpendSnare() error {
+	attack, _ := e.WaitingHit()
+	return e.spendGiantReaction(attack != nil && e.Reaction.Pending.Snare)
+}
+
 func (e *Encounter) spendGiantReaction(waiting bool) error {
 	if !waiting || !e.answerable() {
 		return fmt.Errorf("no eligible reaction is pending")

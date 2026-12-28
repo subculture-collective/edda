@@ -149,8 +149,9 @@ func ThoughtArcanaCheck(e *combat.Encounter, id uuid.UUID) (CreatureCheck, bool)
 // CreatureCheck is what a creature's stat block gives its check with a skill.
 type CreatureCheck struct {
 	Modifier int
-	// Advantage is a Commoner's for the skill it is trained in.
-	Advantage bool
+	// Advantage is a Commoner's for the skill it is trained in, and Disadvantage what
+	// the thing it checks for gives it.
+	Advantage, Disadvantage bool
 }
 
 // blockCheck is a stat block's check with skill: the skill it lists, or the modifier of

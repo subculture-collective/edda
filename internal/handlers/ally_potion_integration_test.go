@@ -439,7 +439,7 @@ func TestIntegrationAllyPotionAction(t *testing.T) {
 	if !sameTurnResult(first, saved.Result) {
 		t.Fatal("reload receipt differs")
 	}
-	t.Run("two actor combat keeps self and omits ally", func(t *testing.T) {
+	t.Run("two actor combat reaches only the two", func(t *testing.T) {
 		_, err := testPool.Exec(ctx, `UPDATE items SET quantity=1 WHERE id=$1`, item)
 		must(err)
 		var foe uuid.UUID
@@ -452,7 +452,7 @@ func TestIntegrationAllyPotionAction(t *testing.T) {
 		_, err = testPool.Exec(ctx, `INSERT INTO session_logs(campaign_id,turn_number,player_input,input_type,llm_response,npcs_involved,tool_calls) SELECT $1,MAX(turn_number)+1,'Fight','game_action','Fight',ARRAY[$2]::uuid[],$3 FROM session_logs WHERE campaign_id=$1`, campaign, foe, calls)
 		must(err)
 		fresh := prepare()
-		if !fresh.Available || len(fresh.Targets) != 1 || fresh.Targets[0].ID != actor {
+		if !fresh.Available || len(fresh.Targets) != 2 || fresh.Targets[0].ID != actor || fresh.Targets[1].ID != foe {
 			t.Fatalf("combat preview=%+v", fresh)
 		}
 		_, err = makeEngine().ConfirmAction(ctx, campaign, engine.PreparedAction{ActionID: uuid.New(), ExpectedRevision: fresh.ExpectedRevision, Intent: intent, TargetID: ally})

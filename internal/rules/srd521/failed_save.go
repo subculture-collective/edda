@@ -32,6 +32,8 @@ import (
 //     reroll the save's one d20, and the new number counts.
 //   - ring-of-evasion: a worn Ring of Evasion turns a failed Dexterity save
 //     into a success. It takes a Reaction and spends one of its charges.
+//   - scarab-of-protection: a Scarab of Protection does the same for a save against a
+//     Necromancy spell or an Undead, and crumbles with its last charge.
 //   - accept: the failure stands. Nothing is rolled or spent.
 //
 // A save that succeeds, one with a hidden DC, and one that failed without a
@@ -50,6 +52,7 @@ const (
 	FailedSaveFate        = FeatBoonOfFate
 	FailedSaveHeroic      = RollHeroic
 	FailedSaveRing        = RingOfEvasionID
+	FailedSaveScarab      = ScarabOfProtectionID
 	FailedSaveAccept      = "accept"
 
 	// FailedSaveKey holds the open window in the character's stats.
@@ -115,19 +118,22 @@ type WaitingFailedSave struct {
 	Choices []ClassAction `json:"choices"`
 }
 
-// EvasionRing is a worn Ring of Evasion with a charge left, and its item record.
+// EvasionRing is a worn Ring of Evasion, or a Scarab of Protection, with a charge left,
+// and its item record.
 type EvasionRing struct {
 	ItemID  string
 	Name    string
 	Charges int
 }
 
-// RingSave is a failed save a Ring of Evasion turned into a success.
+// RingSave is a failed save a Ring of Evasion or a Scarab of Protection turned into a
+// success. Gone says the item was destroyed.
 type RingSave struct {
 	Item   string      `json:"item"`
 	Charge ChargeSpend `json:"charge"`
 	Before int         `json:"before"`
 	After  int         `json:"after"`
+	Gone   bool        `json:"gone,omitempty"`
 }
 
 // Note says what the ring did and what it has left.
@@ -139,17 +145,20 @@ func (r *RingSave) Note(total int) string {
 	if r.Charge.Conserved {
 		spent = fmt.Sprintf("spends no charge (Use Magic Device: a %d on the d6)", r.Charge.Roll)
 	}
+	if r.Gone {
+		return fmt.Sprintf(" Reaction: the %s turns the failed save (total %d) into a success, spends its last charge and crumbles into powder.", r.Item, total)
+	}
 	return fmt.Sprintf(" Reaction: the %s turns the failed save (total %d) into a success, %s and has %d left.", r.Item, total, spent, r.After)
 }
 
 // SaveFacts are what a character has for a failed save beside its features: the
 // Bardic Inspiration die it holds at campaign second Now, Heroic Inspiration, and
-// a Ring of Evasion that can answer this save. Single says the save rolled one
-// d20.
+// a Ring of Evasion or a Scarab of Protection that can answer this save. Single says
+// the save rolled one d20.
 type SaveFacts struct {
 	RollFacts
-	Single bool
-	Ring   *EvasionRing
+	Single       bool
+	Ring, Scarab *EvasionRing
 }
 
 // FailedSaveOptions are the choices a character has on a known failed save: each
@@ -179,6 +188,9 @@ func FailedSaveOptions(sheet *CharacterSheet, f SaveFacts) []string {
 	}
 	if f.Ring != nil && f.Ring.Charges > 0 {
 		options = append(options, FailedSaveRing)
+	}
+	if f.Scarab != nil && f.Scarab.Charges > 0 {
+		options = append(options, FailedSaveScarab)
 	}
 	if len(options) == 0 {
 		return nil
@@ -309,6 +321,8 @@ func ResolveFailedSave(sheet *CharacterSheet, w FailedSave, choice string, condi
 		}
 		r.Heroic, r.Check, success = &HeroicSave{Original: original, NewDie: faces[0]}, check, saved
 		r.SourceIDs = append(r.SourceIDs, heroicInspirationSource)
+	case FailedSaveScarab:
+		return nil, fmt.Errorf("a Scarab of Protection answers a Necromancy spell or an Undead creature, which a declared effect doesn't name")
 	case FailedSaveRing:
 		if r.Ability != "dexterity" {
 			return nil, fmt.Errorf("a Ring of Evasion answers only a Dexterity saving throw")
@@ -350,6 +364,8 @@ func FailedSaveLabel(choice string) string {
 		return "Heroic Inspiration"
 	case FailedSaveRing:
 		return "the Ring of Evasion"
+	case FailedSaveScarab:
+		return "the Scarab of Protection"
 	case NearbyCut, NearbyCutDamage:
 		return "Cutting Words"
 	}

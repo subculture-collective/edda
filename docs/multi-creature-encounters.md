@@ -81,6 +81,8 @@ player's attacks and gives no XP. Without a foe there is no fight to join.
     moves away or is dragged off, and follows on its next turn.
   - Any ruling of who stood near the ally ends when it moves.
   - A Riding Horse and the mount you ride go nowhere by themselves.
+- A foe with a ranged attack that has no attack on the player on its turn, because the
+  player is out of range or out of sight, shoots at the nearest ally it can see.
 - Limits of closing in: foes don't turn aside for an ally they pass, allies make no
   ranged attack, and an ally that walks into or out of a spell's area doesn't change who
   the storyteller ruled inside it.

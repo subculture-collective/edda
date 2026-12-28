@@ -399,3 +399,9 @@ func OverchannelPreview(b *Build, slot int) string {
 	}
 	return text + " This first use since your last Long Rest is free."
 }
+
+// Necromancy reports a spell on the Wizard's list from that school.
+func Necromancy(id string) bool {
+	listed, ok := WizardListSpell(id)
+	return ok && strings.EqualFold(listed.School, "necromancy")
+}

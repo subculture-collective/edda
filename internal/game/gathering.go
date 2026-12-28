@@ -90,10 +90,9 @@ func (s *StoredAction) Scene() *combat.Encounter {
 	return s.Encounter
 }
 
-// gather prepares the Gathering in which a class feature acts outside a fight, with every
-// companion within reach.
-func gather(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, result *StoredAction, lock bool) error {
-	feet, sight, _ := gathersWithin(intent)
+// gather prepares the Gathering in which a class feature or a healing potion acts outside a
+// fight, with every companion within reach.
+func gather(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, feet int, sight bool, result *StoredAction, lock bool) error {
 	conditions, err := srd521.DecodeConditions(pc.Stats)
 	if err != nil {
 		return err
@@ -166,7 +165,8 @@ func creatureProperties(ctx context.Context, database statedb.DBTX, campaign uui
 
 // prepareGathered previews a class feature outside a fight.
 func prepareGathered(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, result *StoredAction, lock bool) error {
-	if err := gather(ctx, database, campaign, pc, intent, result, lock); err != nil {
+	feet, sight, _ := gathersWithin(intent)
+	if err := gather(ctx, database, campaign, pc, feet, sight, result, lock); err != nil {
 		return err
 	}
 	p, scene := result.Preview, result.Gathering

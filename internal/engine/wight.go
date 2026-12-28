@@ -35,7 +35,7 @@ func (r *emanationRun) lifeDrain(ctx context.Context, e *combat.Encounter, wight
 	if err != nil {
 		return err
 	}
-	save, err := saver.Save.Roll(r.dice)
+	save, err := saver.notSpell().Save.Roll(r.dice)
 	if err != nil {
 		return err
 	}

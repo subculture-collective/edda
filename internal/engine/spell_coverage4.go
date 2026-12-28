@@ -137,10 +137,13 @@ func slicesContainsInstance(a *combat.EncounterActor, id, source string) bool {
 // applyGrease makes each standing creature in the ruled square save (Dexterity)
 // when the grease appears. A creature that fails falls Prone; one the
 // encounter doesn't track has no condition to keep, so the receipt says so.
-func applyGrease(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, area srd521.AreaSpell, ruled *game.CohortArea, encounter *combat.Encounter, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
+func applyGrease(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain.PlayerCharacter, item *game.ItemCast, area srd521.AreaSpell, ruled *game.CohortArea, encounter *combat.Encounter, r *srd521.CohortCastReceipt, dc int, dice srd521.Dice) error {
 	duration := "1 minute"
 	if r.Metamagic.ExtendsSpell(srd521.GreaseSpell) {
 		duration = "2 minutes"
+	}
+	if item != nil && item.Casting.Seconds > 0 {
+		duration = srd521.TimeLeft(item.Casting.Seconds)
 	}
 	r.Results = append(r.Results, srd521.CohortResult{Target: "Grease", Outcome: "nonflammable grease covers the ruled 10-foot square of ground, Difficult Terrain, for " + duration + "; a creature that enters first on a turn or ends its turn there saves or falls Prone; ruled in it: " + ruled.Names()})
 	for _, t := range ruled.Creatures {

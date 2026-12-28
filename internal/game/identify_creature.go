@@ -13,7 +13,8 @@ import (
 )
 
 // identifiable are the creatures that Identify can be cast on: the caster and whoever is
-// willing beside it. Nondetection keeps a creature from being the target of a Divination
+// willing beside it. Nondetection, or an Amulet of Proof against Detection and Location,
+// keeps a creature from being the target of a Divination
 // spell, and under Mind Blank no spell gathers information about it.
 func identifiable(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, now int, lock bool) ([]CohortTarget, error) {
 	needs := cohortNeeds{rangeFeet: 5, willing: true}
@@ -23,6 +24,9 @@ func identifiable(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	}
 	characters = append([]CohortTarget{{ID: pc.ID, Kind: "self", Name: pc.Name, HP: pc.HP, MaxHP: pc.MaxHP, Raw: pc.Stats}}, living(characters)...)
 	out := slices.DeleteFunc(characters, func(t CohortTarget) bool {
+		if _, amulet := srd521.WornRing(t.Raw, srd521.AmuletAgainstMagicID, now); amulet != "" {
+			return true
+		}
 		effects, err := srd521.DecodeRangerEffects(t.Raw)
 		return err != nil || slices.ContainsFunc(effects, func(e srd521.RangerEffect) bool {
 			return (e.Spell == srd521.NondetectionSpell || e.Spell == srd521.MindBlankSpell) && e.StartedAt <= now && now < e.ExpiresAt

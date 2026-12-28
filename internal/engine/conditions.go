@@ -274,14 +274,17 @@ func conditionImmunities(ctx context.Context, tx pgx.Tx, campaignID, creatureID 
 			immunities = []string{instance.Condition}
 		}
 	}
-	// A worn magic item, such as a Periapt of Proof against Poison.
+	// A worn magic item, such as a Periapt of Proof against Poison, or a Cloak of
+	// Arachnida against webs.
 	if player {
-		item, _, err := wornImmunity(ctx, tx, campaignID, creatureID, instance.Condition)
-		if err != nil {
-			return nil, err
-		}
-		if item != "" {
-			immunities = append(immunities, instance.Condition)
+		for _, to := range []string{instance.Condition, instance.Source} {
+			item, _, err := wornImmunity(ctx, tx, campaignID, creatureID, to)
+			if err != nil {
+				return nil, err
+			}
+			if item != "" {
+				immunities = append(immunities, instance.Condition)
+			}
 		}
 	}
 	// Aura of Courage: a Paladin of level 10 or more that is not Incapacitated

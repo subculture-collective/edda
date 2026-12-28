@@ -28,6 +28,8 @@ const (
 	PotionOfHeroismID         = "potion-of-heroism"
 	PotionOfInvisibilityID    = "potion-of-invisibility"
 	PotionOfInvulnerabilityID = "potion-of-invulnerability"
+	PotionOfLongevityID       = "potion-of-longevity"
+	PhilterOfLoveID           = "philter-of-love"
 	PotionOfResistanceID      = "potion-of-resistance"
 	PotionOfSpeedID           = "potion-of-speed"
 	PotionOfVitalityID        = "potion-of-vitality"
@@ -39,6 +41,8 @@ const (
 	// PotionOfHeroismSource is the source of that potion's Temporary Hit Points,
 	// which end with it.
 	PotionOfHeroismSource = itemIdentityPrefix + PotionOfHeroismID
+	// PhilterOfLoveSource is the source of that potion's Charmed condition.
+	PhilterOfLoveSource = itemIdentityPrefix + PhilterOfLoveID
 	// OilOfSharpnessSource marks the one item use that chooses a weapon.
 	OilOfSharpnessSource = itemIdentityPrefix + OilOfSharpnessID
 	// PotionHeroismHP is how many Temporary Hit Points it gives.
@@ -85,12 +89,14 @@ var potions = map[string]Potion{
 	PotionOfHeroismID:                           {Seconds: potionHour, Spell: BlessSpell, gives: fmt.Sprintf("%d Temporary Hit Points and the effect of Bless, both for 1 hour, with no Concentration", PotionHeroismHP)},
 	PotionOfInvisibilityID:                      {Seconds: potionHour, Spell: InvisibilitySpell, gives: "the Invisible condition for 1 hour; it ends early if you make an attack roll, deal damage or cast a spell"},
 	PotionOfInvulnerabilityID:                   {Seconds: 60, gives: "Resistance to all damage for 1 minute"},
+	PotionOfLongevityID:                         {gives: "a body 1d6 + 6 years younger, though never younger than 13; each one after the first has a 10 percent greater chance to age it by as much instead"},
+	PhilterOfLoveID:                             {Seconds: 600, gives: "the Charmed condition for 1 hour from the next creature you see within 10 minutes"},
 	PotionOfResistanceID:                        {Seconds: potionHour},
 	PotionOfSpeedID:                             {Seconds: 60, Spell: HasteSpell, gives: "the effect of Haste for 1 minute, with no Concentration and no lethargy afterwards"},
 	PotionOfVitalityID:                          {Seconds: 24 * potionHour, gives: "an end to your Exhaustion and to the Poisoned condition, and for 24 hours each Hit Point Die you spend gives its maximum"},
 	PotionOfWaterBreathingID:                    {Seconds: 24 * potionHour, Spell: WaterBreathingSpell, gives: "the ability to breathe underwater for 24 hours"},
 	ElixirOfHealthID:                            {gives: "an end to every magical contagion and to the Blinded, Deafened, Paralyzed and Poisoned conditions"},
-	OilOfSharpnessID:                            {Apply: 60, gives: "one nonmagical Melee weapon that deals Slashing or Piercing damage becomes a +3 weapon for good"},
+	OilOfSharpnessID:                            {Apply: 60, gives: "it becomes a +3 weapon, or +3 ammunition, for good"},
 	AntitoxinID:                                 {Seconds: potionHour, gives: "Advantage on saving throws to avoid or end the Poisoned condition for 1 hour"},
 	PerfumeID:                                   {Seconds: potionHour, gives: "Advantage on Charisma (Persuasion) checks to influence an Indifferent Humanoid within 5 feet for 1 hour"},
 	OilOfSlipperinessID:                         {Apply: 600, Seconds: 8 * potionHour, Spell: FreedomOfMovementSpell, gives: "the effect of Freedom of Movement for 8 hours, for a creature no larger than Medium"},
@@ -316,9 +322,15 @@ func applyPotions(sheet *CharacterSheet, stats []byte) error {
 	if err != nil {
 		return err
 	}
+	if age := ReadLongevity(stats); age.Drunk > 0 {
+		sheet.Capabilities = append(sheet.Capabilities, Capability{ID: PotionOfLongevityID, Label: "Potion of Longevity: " + age.Text(), SourceID: itemIdentityPrefix + PotionOfLongevityID})
+	}
 	for _, e := range live {
 		if power, worn := e.Power(); worn {
 			if e.WornStill(stats) {
+				if power.Truesight > 0 {
+					sheet.Senses = append(sheet.Senses, SheetSense{ID: TruesightSense, Label: "Truesight (" + power.Name + ")", Feet: power.Truesight, Source: power.Source()})
+				}
 				sheet.Capabilities = append(sheet.Capabilities, Capability{ID: "worn-power:" + e.Potion, Label: power.Name + " in use: " + power.lasts(), SourceID: power.Source()})
 			}
 			continue
@@ -384,6 +396,27 @@ func Coatable(properties []byte) bool {
 	}
 	weapon, ok := HandWeapon(properties)
 	return ok && !weapon.Ranged() && (weapon.Damage.Type == "slashing" || weapon.Damage.Type == "piercing")
+}
+
+// CoatedPieces is how much ammunition one vial of Oil of Sharpness coats.
+const CoatedPieces = 20
+
+// CoatedAmmunition is what an Oil of Sharpness writes on ordinary ammunition of a kind, which
+// must pierce or cut: the record of +3 ammunition.
+func CoatedAmmunition(slug string) (map[string]any, bool) {
+	LookupWeapon("") // fills the table
+	for _, w := range weaponsTable {
+		if slices.Contains(AmmunitionIDs(w), slug) && (w.Damage.Type == "slashing" || w.Damage.Type == "piercing") {
+			return map[string]any{"srd521_item": itemIdentityPrefix + AmmunitionBonusID + "/variant/plus-3", "srd521_base": AmmunitionVariantPrefix + slug}, true
+		}
+	}
+	return nil, false
+}
+
+// OilVials is how many vials of an oil cover a creature of the size: one up to Medium, and
+// one more for each size above.
+func OilVials(size string) int {
+	return max(1, slices.Index([]string{"medium", "large", "huge", "gargantuan"}, size)+1)
 }
 
 // SharpenedKeys are what an Oil of Sharpness writes on the weapon it coats: the

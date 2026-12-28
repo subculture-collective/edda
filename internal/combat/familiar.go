@@ -128,12 +128,12 @@ func (e *Encounter) ShapeShiftFamiliar(id uuid.UUID, form string) error {
 	return nil
 }
 
-// ShotAt is the ranged attack that familiar id can make at a foe from where it is, and how
-// far away the foe is. It is "" without one: the foe is beside it, out of sight or range,
-// or behind something.
+// ShotAt is the ranged attack that id, a familiar or a foe, can make at an enemy from where
+// it is, and how far away the enemy is. It is "" without one: the enemy is beside it, out
+// of sight or range, or behind something.
 func (e *Encounter) ShotAt(id, foe uuid.UUID) (string, int) {
-	a := e.actor(id)
-	if a == nil || a.Foe == nil || a.Foe.Foe == nil || !e.standing(foe) || e.Away(foe) || e.within5(id, foe) ||
+	a, t := e.actor(id), e.actor(foe)
+	if a == nil || t == nil || t.Player || t.Ally == a.Ally || !t.Standing() || e.Away(foe) || e.within5(id, foe) ||
 		e.Parted(id, foe) || e.shelled(id, foe) || e.Mirage.parts(id, foe) || !e.CanSee(id, foe) {
 		return "", 0
 	}
@@ -142,9 +142,9 @@ func (e *Encounter) ShotAt(id, foe uuid.UUID) (string, int) {
 	if along < 0 {
 		return "", 0
 	}
-	for _, attack := range a.Foe.Foe.Attacks() {
-		_, action, err := a.Foe.Foe.FoeAttack(attack)
-		if err != nil || action.Attack.Kind == "melee" || !srd521.FoeAttackLegal(action, feet) || !e.armed(id, attack) ||
+	for _, action := range e.shots(id) {
+		attack := action.ID
+		if !srd521.FoeAttackLegal(action, feet) || !e.armed(id, attack) ||
 			srd521.WeaponDamage(action.Attack.DamageType) && (e.StormWind(id, foe) || slices.Contains(e.Walled, id) != slices.Contains(e.Walled, foe)) ||
 			e.Underwater() && action.ByWeapon() && feet > action.Attack.Range {
 			continue
@@ -152,6 +152,46 @@ func (e *Encounter) ShotAt(id, foe uuid.UUID) (string, int) {
 		return attack, feet
 	}
 	return "", 0
+}
+
+// shots are the ranged attacks in creature id's stat block.
+func (e *Encounter) shots(id uuid.UUID) []srd521.MonsterAction {
+	var played []srd521.MonsterAction
+	facts, _ := e.FactsOf(id)
+	switch {
+	case facts.Foe != nil:
+		for _, attack := range facts.Foe.Attacks() {
+			if _, a, err := facts.Foe.FoeAttack(attack); err == nil {
+				played = append(played, a)
+			}
+		}
+	case facts.Bandit != nil:
+		if m, _, err := facts.Bandit.Record(); err == nil {
+			played = m.Actions
+		}
+	}
+	return slices.DeleteFunc(slices.Clone(played), func(a srd521.MonsterAction) bool { return a.Attack == nil || a.Attack.Kind == "melee" })
+}
+
+// AllyShot is the companion that a foe with no attack on the player shoots at from where it
+// is, the nearest one, or nil. A foe that a companion Charmed can't attack that one.
+func (e *Encounter) AllyShot() *EncounterActor {
+	foe := e.Active()
+	if foe.Player || foe.Ally || !e.Budget.Action || e.Budget.Turned || e.Budget.Commanded != "" || foe.CantTakeActions() {
+		return nil
+	}
+	var nearest *EncounterActor
+	least := 0
+	for i := range e.Actors {
+		a := &e.Actors[i]
+		if !a.Ally || a.HP <= 0 || foe.HasFrom(srd521.ConditionCharmed, a.ID.String()) {
+			continue
+		}
+		if shot, feet := e.ShotAt(foe.ID, a.ID); shot != "" && (nearest == nil || feet < least) {
+			nearest, least = a, feet
+		}
+	}
+	return nearest
 }
 
 // Shot is the nearest foe that familiar id can shoot at from where it is, the first of

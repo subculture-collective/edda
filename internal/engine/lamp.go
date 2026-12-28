@@ -29,14 +29,8 @@ func confirmLamp(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, p *g
 	lit := p.Lamp
 	if p.Stack > 0 {
 		// One Candle or Torch comes off the stack, and the others stay unlit.
-		tag, err := tx.Exec(ctx, `UPDATE items SET quantity=quantity-1,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND player_character_id=$3 AND quantity=$4`, p.Lamp, campaign, actor, p.Stack)
-		if err != nil {
-			return nil, err
-		}
-		if tag.RowsAffected() != 1 {
-			return nil, ErrActionRefresh
-		}
-		if err := tx.QueryRow(ctx, `INSERT INTO items(campaign_id,player_character_id,name,description,item_type,rarity,properties,equipped,quantity) SELECT campaign_id,player_character_id,name,description,item_type,rarity,properties,false,1 FROM items WHERE id=$1 RETURNING id`, p.Lamp).Scan(&lit); err != nil {
+		var err error
+		if lit, err = splitStack(ctx, tx, campaign, actor, p.Lamp, p.Stack, 1); err != nil {
 			return nil, err
 		}
 	}
@@ -53,18 +47,22 @@ func confirmLamp(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, p *g
 			return nil, err
 		}
 	}
-	r.Item = map[string]string{"lamp": "Lamp", srd521.HoodedLantern: "Hooded Lantern", srd521.BullseyeLantern: "Bullseye Lantern", "candle": "Candle", srd521.Torch: "Torch"}[p.Slug]
+	r.Item = map[string]string{"lamp": "Lamp", srd521.HoodedLantern: "Hooded Lantern", srd521.BullseyeLantern: "Bullseye Lantern", srd521.LanternOfRevealingID: "Lantern of Revealing", "candle": "Candle", srd521.Torch: "Torch"}[p.Slug]
 	r.Lamp = &srd521.LampReceipt{Before: p.Before, After: p.After, OilFlaskUsed: p.Oil != uuid.Nil}
 	r.SourceIDs = []string{srd521.EquipmentIdentityForSlug(p.Slug)}
-	if p.Slug == "lamp" || p.Slug == srd521.HoodedLantern || p.Slug == srd521.BullseyeLantern {
+	if p.Slug != "candle" && p.Slug != srd521.Torch {
 		r.SourceIDs = append(r.SourceIDs, srd521.EquipmentIdentityForSlug("oil"))
 	}
 	if p.Hood != "" {
 		r.Action = "bonus"
-		r.Reason = fmt.Sprintf("The Hooded Lantern hood is %sd (Bonus Action); fuel unchanged.", p.Hood)
-		if p.Hood == "lower" {
-			r.Reason = "The Hooded Lantern hood is lowered (Bonus Action); fuel unchanged."
+		cost, moved := "Bonus Action", "raised"
+		if p.Slug == srd521.LanternOfRevealingID {
+			r.Action, cost = "utilize", "Utilize action"
 		}
+		if p.Hood == "lower" {
+			moved = "lowered"
+		}
+		r.Reason = fmt.Sprintf("The %s hood is %s (%s); fuel unchanged.", r.Item, moved, cost)
 	} else if p.Ignite {
 		r.Action = "bonus"
 		r.SourceIDs = append(r.SourceIDs, srd521.EquipmentIdentityForSlug("tinderbox"))

@@ -9,6 +9,7 @@ import (
 	"git.subcult.tv/subculture-collective/edda/internal/game"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 // zoneTurn is 6 seconds outside a fight of a lasting area (srd521.ZoneTurns).
@@ -111,6 +112,15 @@ func (z *zoneTurn) loosens(ctx context.Context, inside []uuid.UUID) error {
 	return game.SaveHeldMagic(ctx, z.tx, z.campaign, h)
 }
 
+// webWalks reports a character in a Cloak of Arachnida, whom the webs of a Web can't catch.
+func webWalks(ctx context.Context, tx pgx.Tx, campaign, id uuid.UUID, character bool, spell string) (bool, error) {
+	if !character || spell != srd521.WebSpell {
+		return false, nil
+	}
+	item, _, err := wornImmunity(ctx, tx, campaign, id, srd521.WebSource)
+	return item != "", err
+}
+
 // meets has the area do to one creature what it does on each turn.
 func (z *zoneTurn) meets(ctx context.Context, id uuid.UUID) error {
 	rule, _ := srd521.ZoneRuleFor(z.spell.ID)
@@ -122,6 +132,9 @@ func (z *zoneTurn) meets(ctx context.Context, id uuid.UUID) error {
 	}
 	v, err := z.victim(ctx, id)
 	if err != nil || v == nil {
+		return err
+	}
+	if free, err := webWalks(ctx, z.tx, z.campaign, id, v.player, z.spell.ID); err != nil || free {
 		return err
 	}
 	if z.spell.ID == srd521.SpikeGrowthSpell {

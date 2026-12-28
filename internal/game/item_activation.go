@@ -20,12 +20,13 @@ import (
 // ItemPlan is the server-only part of an item action: the item row, the
 // actor's other attunements and what the use costs.
 type ItemPlan struct {
-	TinderboxFire   *TinderboxFirePlan
-	HeldSummons     *HeldSummonsPlan
-	OilSquare       *OilSquarePlan
-	Lamp            *LampPlan
-	Goodberry       *GoodberryPlan
-	GreaterPotion   *GreaterPotionPlan
+	TinderboxFire *TinderboxFirePlan
+	HeldSummons   *HeldSummonsPlan
+	OilSquare     *OilSquarePlan
+	Lamp          *LampPlan
+	Goodberry     *GoodberryPlan
+	// Vials is how many vials of an oil the character needs, or 0 for anything else.
+	Vials           int
 	PurchasedSignal bool
 	Book            *BookConsultation
 	Writing         *WritingPlan
@@ -80,9 +81,6 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 	}
 	if strings.HasSuffix(intent.EntryID, srd521.OilSquarePour) || strings.HasSuffix(intent.EntryID, srd521.OilSquareIgnite) {
 		return prepareOilSquare(ctx, database, campaign, pc, intent, result, lock)
-	}
-	if raw, found := strings.CutSuffix(intent.EntryID, DrinkGreaterPotionSuffix); found {
-		return prepareGreaterPotion(ctx, database, campaign, pc, intent, result, raw, lock)
 	}
 	rawBerry, giveBerry := strings.CutSuffix(intent.EntryID, ":give")
 	rawBerry, eatBerry := strings.CutSuffix(rawBerry, ":eat")
@@ -166,8 +164,8 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 				supplies = append(supplies, writingItem{id, identity, quantity, used})
 			}
 		}
-		if srd521.Coatable(properties) {
-			weapons = append(weapons, potionWeapon{ID: id, Name: name, Stack: quantity != 1})
+		if weapon, ok := coatable(id, name, quantity, properties); ok {
+			weapons = append(weapons, weapon)
 		}
 		if id == itemID {
 			if intent == (ActionIntent{Kind: srd521.ItemUse, ActorID: pc.ID, EntryID: itemID.String()}) &&
@@ -344,6 +342,12 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 				return nil, err
 			}
 			reason = preparePotion(sheet, potion, weapons, size, encounter, plan, preview)
+			if potion.ID == srd521.PhilterOfLoveID && (encounter == nil || encounter.Status != "active") {
+				// The storyteller says who is here to be seen.
+				if err := gather(ctx, database, campaign, pc, companyFeet, true, result, lock); err != nil {
+					return nil, err
+				}
+			}
 			break
 		}
 		reason = prepareItemUse(pc, sheet, plan, result)
@@ -367,7 +371,7 @@ func prepareItemUse(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, pla
 		potion, isPotion := srd521.ReadPotion(plan.Properties)
 		power, _ := srd521.WornPowerOf(item.ID)
 		ending := srd521.LiveWornPower(pc.Stats, item.Instance, result.Clock) != nil
-		if item.ID == srd521.RingOfJumpingID || item.ID == srd521.FlameTongueID || isPotion && potion.Apply == 0 || ending && power.End == srd521.EndsWithBonus {
+		if item.ID == srd521.RingOfJumpingID || item.ID == srd521.FlameTongueID || isPotion && potion.Apply == 0 || ending && power.End == srd521.EndsWithBonus || !ending && power.Bonus {
 			return "It already takes a Bonus Action."
 		}
 		if ending && power.End == srd521.EndsFreely {
@@ -405,6 +409,14 @@ func prepareItemUse(pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, pla
 			p.Options = []string{fmt.Sprintf("%s: %s.", item.Name, power.Does())}
 			if item.Charges != nil {
 				p.Costs = []ActionCost{{ResourceID: "item-charge:" + plan.ItemID.String(), Amount: 1}}
+			}
+			if item.Left != nil {
+				p.Options = append(p.Options, "Left until a Long Rest: "+srd521.TimeLeft(*item.Left)+".")
+			}
+			if power.Bonus {
+				plan.Bonus = true
+				cost("bonus")
+				return ""
 			}
 			cost(srd521.ActionMagic)
 			return ""

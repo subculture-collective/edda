@@ -41,7 +41,7 @@ func TestWornPowers(t *testing.T) {
 		}
 		var stats map[string]any
 		_ = json.Unmarshal(f.wearingStats(magicRecord(t, family, "standard", "", attuned)), &stats)
-		stats[PotionsKey] = []PotionEffect{power.Start(uuid.NewString(), "item-0", now)}
+		stats[PotionsKey] = []PotionEffect{power.Start(uuid.NewString(), ItemRecord{ItemFacts: ItemFacts{Instance: "item-0"}}, now)}
 		raw, _ := json.Marshal(stats)
 		return raw
 	}
@@ -119,7 +119,7 @@ func TestWornPowersEndInWildShape(t *testing.T) {
 	stats := func() []byte {
 		var all map[string]any
 		_ = json.Unmarshal(f.wearingStats(item), &all)
-		all[PotionsKey] = []PotionEffect{power.Start(uuid.NewString(), "item-0", 10)}
+		all[PotionsKey] = []PotionEffect{power.Start(uuid.NewString(), ItemRecord{ItemFacts: ItemFacts{Instance: "item-0"}}, 10)}
 		raw, _ := json.Marshal(all)
 		return raw
 	}

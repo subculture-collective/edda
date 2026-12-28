@@ -107,7 +107,10 @@ func (w *saveWindow) AnswerSave(f srd521.FailedSaveFacts) (*srd521.SaveChoice, e
 	}
 	facts.Single = f.Single
 	if activeEncounter(fight) && (fight.Reaction == nil || !fight.Reaction.Available) {
-		facts.Ring = nil
+		facts.Ring, facts.Scarab = nil, nil
+	}
+	if !f.Deathly {
+		facts.Scarab = nil
 	}
 	options := srd521.FailedSaveOptions(sheet, facts)
 	if f.Fixed {
@@ -125,17 +128,22 @@ func (w *saveWindow) AnswerSave(f srd521.FailedSaveFacts) (*srd521.SaveChoice, e
 		return nil, err
 	}
 	var ring *srd521.RingSave
-	if choice == srd521.FailedSaveRing {
+	worn := facts.Ring
+	if choice == srd521.FailedSaveScarab {
+		worn = facts.Scarab
+	}
+	if choice == srd521.FailedSaveRing || choice == srd521.FailedSaveScarab {
 		spend, err := srd521.SpendCharges(sheet, 1, w)
 		if err != nil {
 			return nil, err
 		}
-		ring = &srd521.RingSave{Item: facts.Ring.Name, Charge: spend, Before: facts.Ring.Charges, After: facts.Ring.Charges - spend.Spent}
+		ring = &srd521.RingSave{Item: worn.Name, Charge: spend, Before: worn.Charges, After: worn.Charges - spend.Spent}
+		ring.Gone = choice == srd521.FailedSaveScarab && ring.After == 0
 		if activeEncounter(fight) {
 			fight.Reaction.Available = false
 		}
 	}
-	if err := spendSaveChoice(w.ctx, w.tx, w.campaign, w.actor, choice, facts.Ring, ring); err != nil {
+	if err := spendSaveChoice(w.ctx, w.tx, w.campaign, w.actor, choice, worn, ring); err != nil {
 		return nil, err
 	}
 	if err := w.noteSpent(choice); err != nil {
@@ -372,13 +380,16 @@ func spendSaveChoice(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, 
 		update = spendFate
 	case srd521.FailedSaveHeroic:
 		update = `stats||jsonb_build_object('srd521_heroic_inspiration',false)`
-	case srd521.FailedSaveRing:
+	case srd521.FailedSaveRing, srd521.FailedSaveScarab:
 		if worn == nil || ring == nil {
 			return ErrActionRefresh
 		}
 		item, err := uuid.Parse(worn.ItemID)
 		if err != nil {
 			return ErrActionRefresh
+		}
+		if ring.Gone {
+			return destroyItem(ctx, tx, campaign, actor, item)
 		}
 		return setItemProperties(ctx, tx, campaign, actor, item, map[string]any{srd521.ItemChargesKey: ring.After})
 	default:
@@ -464,7 +475,9 @@ func (e *Engine) holdAction(ctx context.Context, campaignID uuid.UUID, request P
 			payload["answered_saves"] = told
 		}
 	}
-	if err := guarded(ctx, tx, `UPDATE player_characters SET stats=`+update+`,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2`, args...); err != nil {
+	// The wait changes nothing about the character: an owner's ruling on the creatures of
+	// a starting fight, which lapses with the character's next change, still stands.
+	if err := guarded(ctx, tx, `UPDATE player_characters SET stats=`+update+` WHERE id=$1 AND campaign_id=$2`, args...); err != nil {
 		return nil, err
 	}
 	var turn int

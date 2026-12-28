@@ -55,6 +55,8 @@ TUI show it, and the roll you prepare already counts it
 |---|---|
 | What an ability check involves: climbing, swimming, sight, hearing, a look at something within 1 foot, dealing with dwarves or duergar, or finding the creature under your Hunter's Mark | adds what your worn items, a Potion of Climbing or Hunter's Mark give for that. A check that needs sight fails while you are Blinded, and one that needs hearing fails while you are Deafened |
 | Which condition a saving throw is against: Charmed, Frightened or Poisoned | gives the Advantage of a species trait, a worn item or Protection from Poison |
+| That a saving throw is made in extreme cold or heat | a worn item that keeps the cold away, such as Boots of the Winterlands, succeeds without a roll |
+| That a saving throw is against a spell, or against Necromancy or an Undead | gives the Advantage of an item such as a Mantle of Spell Resistance, or lets a [Scarab of Protection](failed-save-window.md) turn a failure into a success |
 | One item you use | applies the item's rule or your tool proficiency (below) |
 | A reason for Advantage or Disadvantage, such as a friend's help or an icy ledge | rolls with it and names the reason in the result |
 
@@ -188,7 +190,8 @@ it:
   Supreme Potions of Healing, and Spell Scrolls of most spells Edda plays. You put
   it on, hold it, attune to it, drink it or
   [cast from it](item-activation.md#casting-from-a-spell-scroll) on the sheet. The
-  storyteller is told when your character can't cast a scroll's spell.
+  storyteller is told when your character can't cast a scroll's spell. It is also told
+  what each magic item you carry does.
 - A [spell component](#spell-components-with-a-price), within the same limit of
   worth.
 - An object that matters only to the story, such as a letter or a key. It has a
@@ -209,8 +212,8 @@ The SRD leaves treasure to the GM, so these limits on magic items are Edda's:
 | Legendary | 17 |
 
 The story gives lasting magic items one at a time, and never more of them than the
-character has levels. One gift holds at most two potions or two copies of a
-scroll. When the storyteller
+character has levels. One gift holds at most two potions, two copies of a scroll or 20
+pieces of magic ammunition. When the storyteller
 names a magic item that Edda doesn't play, the server refuses it and says why.
 
 `take_item` removes something you give away, use up, leave behind or drop in what

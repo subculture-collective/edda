@@ -12,22 +12,24 @@ import (
 // its magic adds to an attack made with it. The +1, +2 and +3 weapons, which
 // only have a bonus, are in magic_items.go.
 const (
-	DefenderID           = "defender"
-	DragonSlayerID       = "dragon-slayer"
-	FlameTongueID        = "flame-tongue"
-	FrostBrandID         = "frost-brand"
-	GiantSlayerID        = "giant-slayer"
-	HolyAvengerID        = "holy-avenger"
-	MaceOfDisruptionID   = "mace-of-disruption"
-	MaceOfSmitingID      = "mace-of-smiting"
-	NineLivesStealerID   = "nine-lives-stealer"
-	ScimitarOfSpeedID    = "scimitar-of-speed"
-	SwordOfLifeStealing  = "sword-of-life-stealing"
-	SwordOfSharpnessID   = "sword-of-sharpness"
-	SwordOfWoundingID    = "sword-of-wounding"
-	ViciousWeaponID      = "vicious-weapon"
-	VorpalSwordID        = "vorpal-sword"
-	WeaponOfWarningID    = "weapon-of-warning"
+	DefenderID          = "defender"
+	DragonSlayerID      = "dragon-slayer"
+	FlameTongueID       = "flame-tongue"
+	FrostBrandID        = "frost-brand"
+	GiantSlayerID       = "giant-slayer"
+	HolyAvengerID       = "holy-avenger"
+	MaceOfDisruptionID  = "mace-of-disruption"
+	MaceOfSmitingID     = "mace-of-smiting"
+	NineLivesStealerID  = "nine-lives-stealer"
+	ScimitarOfSpeedID   = "scimitar-of-speed"
+	SwordOfLifeStealing = "sword-of-life-stealing"
+	SwordOfSharpnessID  = "sword-of-sharpness"
+	SwordOfWoundingID   = "sword-of-wounding"
+	ViciousWeaponID     = "vicious-weapon"
+	VorpalSwordID       = "vorpal-sword"
+	WeaponOfWarningID   = "weapon-of-warning"
+	// WarningFeet is how far a Weapon of Warning helps its owner's allies.
+	WarningFeet          = 30
 	WeaponItemSaveDC     = 15
 	DestroyedHitPoints   = 25
 	NineLivesHitPoints   = 100
@@ -78,11 +80,11 @@ type weaponItem struct {
 var weaponItems = map[string]weaponItem{
 	DefenderID:          {attune: true, bonus: 3, name: "Defender %s", gives: "+3 to attack and damage rolls made with it; moving that bonus to your Armor Class is not played yet"},
 	DragonSlayerID:      {bonus: 1, dice: 3, sides: 6, against: []string{"dragon"}, name: "Dragon Slayer %s", gives: "+1 to attack and damage rolls made with it, and 3d6 extra damage to a Dragon it hits"},
-	FlameTongueID:       {attune: true, lit: true, dice: 2, sides: 6, damage: "fire", name: "Flame Tongue %s", gives: "flames you light or put out with a Bonus Action while you hold it, which deal 2d6 extra Fire damage on a hit and go out when you put it away; their light is not played yet"},
+	FlameTongueID:       {attune: true, lit: true, dice: 2, sides: 6, damage: "fire", held: wornEffect{attune: true, bright: 40, dim: 40, lit: true}, name: "Flame Tongue %s", gives: "flames you light or put out with a Bonus Action while you hold it, which deal 2d6 extra Fire damage on a hit, shed Bright Light for 40 feet and Dim Light for 40 feet more, and go out when you put it away"},
 	FrostBrandID:        {attune: true, dice: 1, sides: 6, damage: "cold", held: wornEffect{attune: true, damage: "fire"}, name: "Frost Brand %s", gives: "1d6 extra Cold damage on a hit, and Resistance to Fire damage while you hold it; its light and its power over flames are not played yet"},
 	GiantSlayerID:       {bonus: 1, dice: 2, sides: 6, against: []string{"giant"}, name: "Giant Slayer %s", gives: "+1 to attack and damage rolls made with it, and a Giant it hits takes 2d6 extra damage and makes a DC 15 Strength saving throw or has the Prone condition"},
 	HolyAvengerID:       {attune: true, classes: []string{"paladin"}, bonus: 3, dice: 2, sides: 10, damage: "radiant", against: []string{"fiend", "undead"}, name: "Holy Avenger %s", gives: "+3 to attack and damage rolls made with it, and 2d10 extra Radiant damage to a Fiend or an Undead it hits; its aura against magic is not played yet"},
-	MaceOfDisruptionID:  {attune: true, dice: 2, sides: 6, damage: "radiant", against: []string{"fiend", "undead"}, gives: "2d6 extra Radiant damage to a Fiend or an Undead it hits; one left with 25 Hit Points or fewer makes a DC 15 Wisdom saving throw or is destroyed, and is Frightened until the end of your next turn if it succeeds; its light is not played yet"},
+	MaceOfDisruptionID:  {attune: true, dice: 2, sides: 6, damage: "radiant", against: []string{"fiend", "undead"}, held: wornEffect{attune: true, bright: 20, dim: 20}, gives: "2d6 extra Radiant damage to a Fiend or an Undead it hits; one left with 25 Hit Points or fewer makes a DC 15 Wisdom saving throw or is destroyed, and is Frightened until the end of your next turn if it succeeds; it sheds Bright Light for 20 feet and Dim Light for 20 feet more while you hold it"},
 	MaceOfSmitingID:     {bonus: 1, twenty: 7, twentyType: "bludgeoning", gives: "+1 to attack and damage rolls made with it, or +3 against a Construct; a 20 on the d20 deals 7 extra Bludgeoning damage, or 14 to a Construct, which is destroyed if that leaves it with 25 Hit Points or fewer"},
 	NineLivesStealerID:  {attune: true, bonus: 2, name: "Nine Lives Stealer %s", gives: "+2 to attack and damage rolls made with it; a creature with fewer than 100 Hit Points that you attack with a 20 on the d20 makes a DC 15 Constitution saving throw or is slain, once for each of its 1d8 + 1 charges"},
 	ScimitarOfSpeedID:   {attune: true, bonus: 2, gives: "+2 to attack and damage rolls made with it, and one attack with it as a Bonus Action on each of your turns"},
@@ -91,7 +93,7 @@ var weaponItems = map[string]weaponItem{
 	SwordOfWoundingID:   {attune: true, dice: 2, sides: 6, damage: "necrotic", name: "%s of Wounding", gives: "2d6 extra Necrotic damage on a hit, and the creature makes a DC 15 Constitution saving throw or can't regain Hit Points for 1 hour, saving again at the end of each of its turns"},
 	ViciousWeaponID:     {dice: 2, sides: 6, name: "Vicious %s", gives: "2d6 extra damage on a hit"},
 	VorpalSwordID:       {attune: true, bonus: 3, name: "Vorpal %s", gives: "+3 to attack and damage rolls made with it, and it ignores Resistance to Slashing damage; a 20 on the d20 cuts off the creature's head, which kills it, or deals 30 extra Slashing damage to one that has no head to lose, is Huge or larger or is immune to Slashing damage"},
-	WeaponOfWarningID:   {attune: true, held: wornEffect{attune: true, advantage: []string{AdvantageInitiative}}, name: "%s of Warning", gives: "Advantage on your Initiative rolls while you hold it; your allies' Advantage and its alarm for sleepers are not played yet"},
+	WeaponOfWarningID:   {attune: true, name: "%s of Warning", gives: "while you have it within reach, you and your allies within 30 feet have Advantage on Initiative rolls, and it wakes whoever of you sleeps naturally when a fight begins"},
 }
 
 // IsWeaponItem reports the family of a named magic weapon Edda plays.

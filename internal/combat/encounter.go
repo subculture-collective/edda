@@ -1,6 +1,7 @@
 package combat
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -327,6 +328,11 @@ type EncounterActor struct {
 	// nonmagical restraint.
 	FreeMovement bool `json:"free_movement,omitempty"`
 	RingFree     bool `json:"ring_free,omitempty"`
+	// Worn is what the player's magic items change about it (worn_magic.go), and
+	// DisplacementOff that damage stops its Cloak of Displacement until the start of
+	// its next turn.
+	Worn            srd521.WornMagic `json:"worn,omitzero"`
+	DisplacementOff bool             `json:"displacement_off,omitempty"`
 	// Foe holds this foe's own facts while another foe is the encounter's
 	// focus (foes.go). An ally's facts always stay here.
 	Foe *FoeFacts `json:"foe,omitempty"`
@@ -1731,6 +1737,9 @@ func (e *Encounter) IncomingAttack() (srd521.IncomingAttack, error) {
 		target.Disadvantage = append(target.Disadvantage, reason)
 	}
 	target.Disadvantage = append(target.Disadvantage, player.Wards.AttackDisadvantage()...)
+	if player.displaced() {
+		target.Disadvantage = append(target.Disadvantage, srd521.DisplacementDisadvantage)
+	}
 	if player.Reckless {
 		target.Advantage = append(target.Advantage, srd521.RecklessTarget)
 	}
@@ -2109,6 +2118,9 @@ func (e *Encounter) NPCAttackDisadvantage() []string {
 			if reason := e.dodgeDisadvantage(a); reason != "" {
 				reasons = append(reasons, reason)
 			}
+			if a.displaced() {
+				reasons = append(reasons, srd521.DisplacementDisadvantage)
+			}
 		}
 	}
 	return reasons
@@ -2270,6 +2282,9 @@ func actorSpeed(actor EncounterActor) int {
 	speed := 30
 	if actor.Speed > 0 {
 		speed = actor.Speed
+	}
+	if actor.Worn.Quick {
+		speed = max(speed, actor.Worn.QuickSpeed(cmp.Or(actor.WalkBeforeFlight, actor.Speed)))
 	}
 	if actor.Swims > 0 {
 		speed = actor.Swims

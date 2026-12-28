@@ -27,6 +27,13 @@ func (f *storyFixture) asks(args map[string]any) {
 	}
 }
 
+func (f *storyFixture) stats() []byte {
+	f.t.Helper()
+	var stats []byte
+	f.must(testPool.QueryRow(f.t.Context(), `SELECT stats FROM player_characters WHERE id=$1`, f.actor).Scan(&stats))
+	return stats
+}
+
 func (f *storyFixture) plainCheck(kind, ability, skill string) *game.ActionPreview {
 	f.t.Helper()
 	c, pc, err := game.ReadActionSnapshot(f.t.Context(), testPool, f.campaign, f.actor, testUserID, false)
@@ -131,6 +138,26 @@ func TestIntegrationStoryCheckKnowsItsCircumstances(t *testing.T) {
 		}
 	}
 
+	// A Mantle of Spell Resistance helps against a spell, and only then.
+	f.exec(`UPDATE player_characters SET stats=stats||jsonb_build_object('srd521_worn',jsonb_build_array(jsonb_build_object('id',$2::text,'srd521_id',$3::text,'srd521_attuned',true))) WHERE id=$1`, f.actor, uuid.NewString(), srd521.MantleOfResistanceID)
+	for _, spell := range []bool{true, false} {
+		f.asks(map[string]any{"kind": "saving-throw", "ability": "wisdom", "against": "frightened", "spell": spell})
+		if p := f.plainCheck(srd521.SavingThrow, "wisdom", ""); noted(p, "Advantage on this roll (Mantle of Spell Resistance)") != spell {
+			t.Fatalf("spell %v: %q", spell, p.Options)
+		}
+		if shown := f.shown(t); slices.Contains(shown.Circumstances, "It is against a spell") != spell {
+			t.Fatalf("shown: %+v", shown)
+		}
+	}
+	// Extreme heat weighs on whoever wears heavy armor.
+	f.asks(map[string]any{"kind": "saving-throw", "ability": "constitution", "against": "extreme-heat"})
+	if shown := f.shown(t); !slices.Contains(shown.Circumstances, "It is against extreme heat") {
+		t.Fatalf("shown: %+v", shown)
+	}
+	if p := f.plainCheck(srd521.SavingThrow, "constitution", ""); noted(p, "Disadvantage on this roll (") != (srd521.HotArmor(f.stats()) != "") {
+		t.Fatalf("heat: %q", p.Options)
+	}
+
 	// A check that needs a sense fails without it.
 	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,'{srd521_conditions}','{"instances":[{"id":"b","condition":"blinded","source":"srd-5.2.1:content/spells/blindness-deafness"}]}') WHERE id=$1`, f.actor)
 	f.asks(map[string]any{"kind": "ability-check", "skill": "perception", "involves": []any{"sight"}})
@@ -147,7 +174,7 @@ func TestIntegrationStoryCheckRefusesWhatIsntSo(t *testing.T) {
 	f.carries("Torch", "torch")
 	f.carries("Perfume", "perfume")
 	f.carries("Bedroll", "bedroll")
-	f.exec(`UPDATE player_characters SET stats=stats||jsonb_build_object('srd521_worn',jsonb_build_array(jsonb_build_object('id',$2::text,'srd521_id',$3::text,'srd521_attuned',true))) WHERE id=$1`, f.actor, uuid.NewString(), srd521.PeriaptAgainstPoison)
+	f.exec(`UPDATE player_characters SET stats=stats||jsonb_build_object('srd521_worn',jsonb_build_array(jsonb_build_object('id',$2::text,'srd521_id',$3::text,'srd521_attuned',true),jsonb_build_object('id',$4::text,'srd521_id',$5::text,'srd521_attuned',true))) WHERE id=$1`, f.actor, uuid.NewString(), srd521.PeriaptAgainstPoison, uuid.NewString(), srd521.BootsOfWinterlandsID)
 	for name, tc := range map[string]struct {
 		args map[string]any
 		want string
@@ -159,6 +186,8 @@ func TestIntegrationStoryCheckRefusesWhatIsntSo(t *testing.T) {
 		"cold in a bedroll":   {map[string]any{"kind": "saving-throw", "ability": "constitution", "gear": "Bedroll"}, "succeeds automatically on saving throws against extreme cold"},
 		"no quarry":           {map[string]any{"kind": "ability-check", "skill": "survival", "involves": []any{"finding-marked-quarry"}}, "Hunter's Mark"},
 		"an immune character": {map[string]any{"kind": "saving-throw", "ability": "constitution", "against": "poisoned"}, "immune to the poisoned condition"},
+		"cold in warm boots":  {map[string]any{"kind": "saving-throw", "ability": "constitution", "against": "extreme-cold"}, "succeeds against extreme cold without a roll (Boots of the Winterlands)"},
+		"a spell for a check": {map[string]any{"kind": "ability-check", "ability": "strength", "spell": true}, "spell is for a saving throw"},
 		"a sense for a save":  {map[string]any{"kind": "saving-throw", "ability": "constitution", "involves": []any{"sight"}}, "involves is for an ability check"},
 	} {
 		t.Run(name, func(t *testing.T) {

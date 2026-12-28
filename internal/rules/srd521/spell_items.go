@@ -1,6 +1,7 @@
 package srd521
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"slices"
@@ -22,6 +23,7 @@ const (
 
 	BootsOfLevitationID     = "boots-of-levitation"
 	CapeOfTheMountebankID   = "cape-of-the-mountebank"
+	CloakOfArachnidaID      = "cloak-of-arachnida"
 	ChimeOfOpeningID        = "chime-of-opening"
 	CircletOfBlastingID     = "circlet-of-blasting"
 	CrystalBallID           = "crystal-ball"
@@ -39,6 +41,11 @@ const (
 	RingOfWaterWalkingID    = "ring-of-water-walking"
 	RingOfThreeWishesID     = "ring-of-three-wishes"
 	RodOfResurrectionID     = "rod-of-resurrection"
+
+	PotionOfAnimalFriendshipID = "potion-of-animal-friendship"
+	PotionOfClairvoyanceID     = "potion-of-clairvoyance"
+	PotionOfMindReadingID      = "potion-of-mind-reading"
+	OilOfEtherealnessID        = "oil-of-etherealness"
 
 	StaffOfCharmingID  = "staff-of-charming"
 	StaffOfFireID      = "staff-of-fire"
@@ -98,6 +105,8 @@ const (
 // spellItem is one item that casts spells.
 type spellItem struct {
 	recharge
+	// dose is the casting time of a potion or an oil, which is used up as it casts, or "".
+	dose  string
 	place itemPlace
 	// slot is the place only one worn item can take.
 	slot string
@@ -140,6 +149,11 @@ type itemSpell struct {
 	feet int
 	// choices are the only options the item gives the spell, or empty for all.
 	choices []string
+	// at is the level the item casts it at, or 0 for the spell's own. free says that it
+	// needs no Concentration, and seconds how long it lasts where the item says so.
+	at      int
+	free    bool
+	seconds int
 	// self limits it to its user, and beasts to Beasts.
 	self, beasts bool
 	// note is what the item adds to the spell.
@@ -162,10 +176,14 @@ func (i spellItem) resisting(damage string) spellItem {
 	return i
 }
 
-// crystalBall casts Scrying. The rest of the greater ones happens at the spell's
-// sensor.
-func crystalBall(also string) spellItem {
-	return spellItem{place: placeTouched, also: also, spells: []itemSpell{{id: ScryingSpell, dc: 17}}}
+// crystalBall casts Scrying. sensor is what a greater one gives its user while the spell
+// lasts, and through are the spells that it casts through the spell's sensor.
+func crystalBall(sensor string, through ...itemSpell) spellItem {
+	ball := spellItem{place: placeTouched, spells: append([]itemSpell{{id: ScryingSpell, dc: 17}}, through...)}
+	if sensor != "" {
+		ball.also, ball.spells[0].note = "while the Scrying lasts you "+sensor, "You "+sensor+"."
+	}
+	return ball
 }
 
 var (
@@ -184,7 +202,9 @@ var (
 		WandOfPolymorphID:      castingWand(true, itemSpell{id: PolymorphSpell, cost: 1, dc: 15}),
 		WandOfWebID:            castingWand(true, itemSpell{id: WebSpell, cost: 1, dc: 13}),
 
-		BootsOfLevitationID:   {place: placeWorn, slot: slotFeet, spells: []itemSpell{{id: LevitateSpell, choices: []string{FloatSelf}}}},
+		BootsOfLevitationID: {place: placeWorn, slot: slotFeet, spells: []itemSpell{{id: LevitateSpell, choices: []string{FloatSelf}}}},
+		CloakOfArachnidaID: {place: placeWorn, slot: slotCloak, held: wornEffect{damage: "poison", climbs: true, immune: []string{WebSource}},
+			spells: []itemSpell{{id: WebSpell, daily: true, dc: 13, note: "The webs fill twice the spell's normal area: two 20-foot Cubes side by side."}}},
 		CapeOfTheMountebankID: {place: placeWorn, slot: slotCloak, open: true, spells: []itemSpell{{id: DimensionDoorSpell, daily: true, note: "You leave a cloud of smoke: the space you left is Lightly Obscured until the end of your next turn."}}},
 		ChimeOfOpeningID:      {recharge: recharge{max: 10}, place: placeTouched, open: true, uses: true, ends: "cracks and is useless", spells: []itemSpell{{id: KnockSpell, cost: 1, note: "The chime's clear tone, audible out to 300 feet, replaces the spell's knock."}}},
 		CircletOfBlastingID:   {place: placeWorn, slot: slotHeadwear, open: true, spells: []itemSpell{{id: ScorchingRaySpell, daily: true, attack: 5}}},
@@ -200,6 +220,13 @@ var (
 		RingOfWaterWalkingID:  {place: placeWorn, open: true, spells: []itemSpell{{id: WaterWalkSpell, self: true}}},
 		RodOfResurrectionID:   {recharge: recharge{max: 5, plus: 1}, ends: "disappears in a harmless burst of radiance", spells: []itemSpell{{id: HealSpell, cost: 1}, {id: ResurrectionSpell, cost: 5}}},
 
+		// A potion casts as it is drunk, and an oil when it is on its user or on the ground.
+		PotionOfAnimalFriendshipID: {dose: CastingBonusAction, place: placeTouched, open: true, spells: []itemSpell{{id: AnimalFriendshipSpell, at: 3, dc: 13}}},
+		PotionOfClairvoyanceID:     {dose: CastingBonusAction, place: placeTouched, open: true, spells: []itemSpell{{id: ClairvoyanceSpell, free: true}}},
+		PotionOfMindReadingID:      {dose: CastingBonusAction, place: placeTouched, open: true, spells: []itemSpell{{id: DetectThoughtsSpell, dc: 13, free: true, seconds: 600}}},
+		OilOfEtherealnessID:        {dose: CastingTenMinutes, place: placeTouched, open: true, spells: []itemSpell{{id: EtherealnessSpell, seconds: potionHour}}},
+		OilOfSlipperinessID:        {dose: CastingAction, place: placeTouched, open: true, spells: []itemSpell{{id: GreaseSpell, seconds: 8 * potionHour}}},
+
 		StaffOfFireID:  castingStaff("crumbles into cinders and is gone", itemSpell{id: BurningHandsSpell, cost: 1}, itemSpell{id: FireballSpell, cost: 3}, itemSpell{id: WallOfFireSpell, cost: 4}).resisting("fire"),
 		StaffOfFrostID: castingStaff("turns to water and is gone", itemSpell{id: ConeOfColdSpell, cost: 5}, itemSpell{id: FogCloudSpell, cost: 1}, itemSpell{id: IceStormSpell, cost: 4}, itemSpell{id: WallOfIceSpell, cost: 4}).resisting("cold"),
 		StaffOfHealingID: {recharge: recharge{max: 10, die: 6, plus: 4}, staff: true, classes: []string{"bard", "cleric", "druid"}, ends: "vanishes in a flash of light, lost forever",
@@ -211,9 +238,13 @@ var (
 			spells: []itemSpell{{id: AnimalFriendshipSpell, cost: 1}, {id: AwakenSpell, cost: 5}, {id: BarkskinSpell, cost: 2}, {id: LocateAnimalsOrPlants, cost: 2}, {id: PassWithoutTrace, cost: 2}, {id: SpeakWithAnimalsSpell, cost: 1}, {id: SpeakWithPlantsSpell, cost: 3}, {id: WallOfThornsSpell, cost: 6}}},
 
 		CrystalBallID:           crystalBall(""),
-		CrystalBallOfMindsID:    crystalBall("it can cast Detect Thoughts on creatures the spell's sensor sees within 30 feet of it, which Edda doesn't play yet"),
-		CrystalBallOfTelepathID: crystalBall("you can speak by telepathy with creatures the spell's sensor sees within 30 feet of it and cast Suggestion on one of them, which Edda doesn't play yet"),
-		CrystalBallOfTruthID:    crystalBall("you have Truesight out to 120 feet centered on the spell's sensor, which Edda doesn't play yet"),
+		CrystalBallOfMindsID:    crystalBall("", itemSpell{id: SensorThoughts, dc: 17}),
+		CrystalBallOfTelepathID: crystalBall("can speak by telepathy with the creatures that its sensor sees within 30 feet of it", itemSpell{id: SensorSuggestion, daily: true, dc: 17}),
+		CrystalBallOfTruthID:    crystalBall("have Truesight with a range of 120 feet centered on its sensor"),
+
+		SendingStonesID:        {place: placeTouched, open: true, also: "the stones are a pair, and whoever bears the other one hears you", spells: []itemSpell{{id: StoneSending, daily: true}}},
+		WandOfSecretsID:        {recharge: detectionCharges, open: true, spells: []itemSpell{{id: WandOfSecretsID, cost: 1}}},
+		WandOfEnemyDetectionID: castingWand(false, itemSpell{id: WandOfEnemyDetectionID, cost: 1}),
 	}
 )
 
@@ -228,7 +259,7 @@ func init() {
 }
 
 // IsItemPower reports an item's own power, which casts no spell.
-func IsItemPower(id string) bool { _, ok := itemPowers[id]; return ok }
+func IsItemPower(id string) bool { _, ok := itemPowers[id]; return ok && toldItems[id].casts == "" }
 
 // IsSpellItem reports an item that casts spells.
 func IsSpellItem(id string) bool { _, ok := spellItems[id]; return ok }
@@ -335,7 +366,7 @@ func itemSource(id string) string {
 // level is the lowest level the item casts the spell at: the spell's own.
 func (s itemSpell) level() int {
 	spell, _ := itemSpellRecord(s.id)
-	return spell.Level
+	return cmp.Or(s.at, spell.Level)
 }
 
 // levels are the spell levels the item can cast it at with what it has left.
@@ -409,7 +440,7 @@ func SpellItemCasting(item ItemFacts, spell CohortSpell, level int) (casting *It
 	case cost > 0 && cost > *item.Charges:
 		return nil, fmt.Sprintf("The %s has %s left, and this takes %d.", name, spellItems[item.ID].count(*item.Charges), cost)
 	}
-	return &ItemCasting{Label: name, Source: itemSource(item.ID), Spell: spell.ID, Wish: wish, Level: level, SaveDC: s.dc, Attack: s.attack, Charges: cost, Daily: s.daily, AreaFeet: s.feet, Choices: s.choices, Self: s.self, Beasts: s.beasts, Note: s.note}, ""
+	return &ItemCasting{Label: name, Source: itemSource(item.ID), Spell: spell.ID, Wish: wish, Level: level, SaveDC: s.dc, Attack: s.attack, Charges: cost, Daily: s.daily, AreaFeet: s.feet, Choices: s.choices, Dose: spellItems[item.ID].dose, Free: s.free, Seconds: s.seconds, Self: s.self, Beasts: s.beasts, Note: s.note}, ""
 }
 
 // SpellItemSpells are the spells the item can cast now, as a caster's sheet lists
@@ -443,8 +474,19 @@ func (c *ItemCasting) CastNote(item ItemFacts, spell CohortSpell) string {
 	if c.Level > 0 {
 		cast += fmt.Sprintf(" at level %d", c.Level)
 	}
+	switch c.Dose {
+	case CastingBonusAction:
+		cast = "Drink the " + c.Label + ", which casts " + spell.Label
+		if c.Level > spell.Level {
+			cast += fmt.Sprintf(" at level %d", c.Level)
+		}
+	case CastingTenMinutes:
+		cast = "Apply the " + c.Label + " to yourself and what you wear and carry, which takes 10 minutes and has the effect of " + spell.Label
+	case CastingAction:
+		cast = "Pour the " + c.Label + " on the ground, where it has the effect of " + spell.Label
+	}
 	if IsItemPower(spell.ID) {
-		cast = fmt.Sprintf("Use the %s's %s, which casts no spell", c.Label, spell.Label)
+		cast = fmt.Sprintf("Use the %s: %s, which casts no spell", c.Label, spell.Label)
 	}
 	if area, ok := spell.Area(); ok && c.AreaFeet > 0 {
 		cast += fmt.Sprintf(", in a %d-foot %s", c.AreaFeet, titleWord(area.Shape))
@@ -469,6 +511,15 @@ func (c *ItemCasting) CastNote(item ItemFacts, spell CohortSpell) string {
 	note += "."
 	if c.Daily {
 		note += " It can't cast it again until the next dawn."
+	}
+	if c.Dose != "" {
+		note += " It is used up."
+		if c.Free {
+			note += " The spell needs no Concentration."
+		}
+		if c.Seconds > 0 {
+			note += " It lasts " + TimeLeft(c.Seconds) + "."
+		}
 	}
 	if c.Note != "" {
 		note += " " + c.Note
@@ -524,6 +575,15 @@ func (i spellItem) gives() string {
 		if s.attack > 0 {
 			text += fmt.Sprintf(" (%+d to hit)", s.attack)
 		}
+		if s.at > spell.Level {
+			text += fmt.Sprintf(" at level %d", s.at)
+		}
+		if s.free {
+			text += " with no Concentration"
+		}
+		if s.seconds > 0 {
+			text += " for " + TimeLeft(s.seconds)
+		}
 		switch {
 		case s.cost > 0:
 			text += " for " + i.count(s.cost)
@@ -540,6 +600,18 @@ func (i spellItem) gives() string {
 		verb = "makes"
 	}
 	out := verb + " " + strings.Join(casts, " or ")
+	power := toldItems[i.spells[0].id].gives
+	if power != "" {
+		out = "you can take a Magic action and spend " + i.count(i.spells[0].cost) + ": " + power
+	}
+	switch i.dose {
+	case CastingBonusAction:
+		out = "whoever drinks it " + out
+	case CastingTenMinutes:
+		out = "applied to its user in 10 minutes, it " + out
+	case CastingAction:
+		out = "poured on the ground, it " + out
+	}
 	switch i.place {
 	case placeHeld:
 		out = "while you hold it, " + out
@@ -549,7 +621,9 @@ func (i spellItem) gives() string {
 	if dc > 0 {
 		out += fmt.Sprintf(" (save DC %d)", dc)
 	}
-	out += ", with no spell slot or component"
+	if power == "" {
+		out += ", with no spell slot or component"
+	}
 	if i.max > 0 {
 		out += fmt.Sprintf("; it holds %s and %s", i.count(i.max), i.text())
 		switch {
@@ -565,7 +639,12 @@ func (i spellItem) gives() string {
 		out += "; " + i.also
 	}
 	if held := i.held.text(); held != "" {
-		out += "; " + held + " while you hold it"
+		out += "; " + held
+		if i.place == placeWorn {
+			out += " while you wear it"
+		} else {
+			out += " while you hold it"
+		}
 	}
 	if i.staff {
 		out += "; it is also a Quarterstaff"
@@ -627,7 +706,12 @@ type SpellItemUse struct {
 	Plain bool   `json:"plain,omitempty"`
 
 	hidden, uses bool
+	// dose says that the item was used up as it cast.
+	dose bool
 }
+
+// Dose reports a potion or an oil, of which one is used up.
+func (u SpellItemUse) Dose() bool { return u.dose }
 
 // Destroyed reports an item its last charge destroyed.
 func (u SpellItemUse) Destroyed() bool { return u.LastRoll == 1 && !u.Plain }
@@ -647,7 +731,7 @@ func UseSpellItem(sheet *CharacterSheet, item ItemFacts, casting *ItemCasting, d
 	if reason := spellItemReason(item); reason != "" || casting == nil || casting.Charges < 0 || casting.Charges > 0 && casting.Charges > *item.Charges || casting.Daily && slices.Contains(item.Spent, casting.held()) || dice == nil {
 		return nil, fmt.Errorf("the item can't cast that now")
 	}
-	use := &SpellItemUse{ItemID: item.Instance, Item: casting.Label, Spent: item.Spent, hidden: !item.Attuned, uses: spellItems[item.ID].uses}
+	use := &SpellItemUse{ItemID: item.Instance, Item: casting.Label, Spent: item.Spent, hidden: !item.Attuned, uses: spellItems[item.ID].uses, dose: casting.Dose != ""}
 	if casting.Daily {
 		use.Spent = append(slices.Clone(item.Spent), casting.held())
 	}
@@ -685,6 +769,8 @@ func (u *SpellItemUse) Line() string {
 	}
 	line := ""
 	switch {
+	case u.dose:
+		return " The " + u.Item + " is used up."
 	case u.Charge.Conserved:
 		line = fmt.Sprintf(" Use Magic Device: a %d on the d6 spends no charge from the %s", u.Charge.Roll, u.Item)
 		if !u.hidden {

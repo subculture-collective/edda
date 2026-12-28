@@ -28,6 +28,8 @@ type ItemCast struct {
 	Record     srd521.ItemRecord
 	Scroll     *srd521.ScrollRequest
 	Casting    *srd521.ItemCasting
+	// Vials is how many vials of an oil its user needs, or 0 for anything else.
+	Vials int
 }
 
 // LaterDC is the save DC the item's lasting effects keep, or 0 without an item.
@@ -74,7 +76,20 @@ func readItemCast(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	srd521.BindItemCaster(build, sheet)
 	if c.Record.ID != srd521.SpellScrollID {
 		casting, reason := srd521.SpellItemCasting(c.Record.ItemFacts, spell, level)
-		if reason == "" && c.Quantity != 1 {
+		if reason == "" && casting.Dose == srd521.CastingTenMinutes {
+			now, err := ReadSpellClock(ctx, database, campaign.ID)
+			if err != nil {
+				return nil, "", err
+			}
+			size, err := resizedNow(ctx, database, campaign.ID, pc.ID, srd521.CharacterSize(pc.Stats), now)
+			if err != nil {
+				return nil, "", err
+			}
+			if c.Vials = srd521.OilVials(size); c.Vials > c.Quantity {
+				reason = fmt.Sprintf("It takes %d vials to cover a %s creature, and you have %d.", c.Vials, size, c.Quantity)
+			}
+		}
+		if reason == "" && casting.Dose == "" && c.Quantity != 1 {
 			reason = "Edda can't tell which " + casting.Label + " of the stack you hold."
 		}
 		if reason == "" && casting.Wish {
@@ -315,6 +330,8 @@ func (c *ItemCast) cost(sheet *srd521.CharacterSheet) []ActionCost {
 		return []ActionCost{{ResourceID: srd521.ResourceDivineIntervention, Amount: 1}}
 	case !c.Charged():
 		return []ActionCost{{ResourceID: "item:" + c.ID.String(), Amount: 1}}
+	case c.Casting.Dose != "":
+		return []ActionCost{{ResourceID: "item:" + c.ID.String(), Amount: max(1, c.Vials)}}
 	case c.Casting.Charges > 0:
 		return []ActionCost{{ResourceID: "item-charge:" + c.ID.String(), Amount: c.Casting.Charges}}
 	}

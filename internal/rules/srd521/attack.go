@@ -27,6 +27,9 @@ type AttackReceipt struct {
 	Softened   string   `json:"softened,omitempty"`
 	DamageType string   `json:"damage_type"`
 	SourceIDs  []string `json:"source_ids"`
+	// Missile says what a foe's ranged attack roll threw or shot: MissileWeapon or
+	// MissileOther.
+	Missile string `json:"missile,omitempty"`
 	// WindWall says a Wind Wall turned the missile aside: an automatic miss.
 	WindWall bool `json:"wind_wall,omitempty"`
 	// FoeExtra are a roster foe's further damage parts (the Ghoul's Necrotic
@@ -106,6 +109,9 @@ type AttackReceipt struct {
 	// WeaponItem is what a named magic weapon did with this attack
 	// (weapon_items.go). Its damage parts are not included in Damage.
 	WeaponItem *WeaponItemReceipt `json:"weapon_item,omitempty"`
+	// Shot is the magic ammunition of this attack and what it did. Its damage is not
+	// included in Damage.
+	Shot *MagicShot `json:"shot,omitempty"`
 	// Answered is what a feature did to the missed roll while the action waited.
 	Answered          *RollChoiceReceipt `json:"answered,omitempty"`
 	LifedrinkerHealed int                `json:"lifedrinker_healed,omitempty"`
@@ -226,6 +232,8 @@ type IncomingAttack struct {
 	// spell, or its own when MagicItem names the magic item's family.
 	MagicWeapon int
 	MagicItem   string
+	// Shot is the piece of magic ammunition the attack shoots, or nil.
+	Shot *MagicShot
 	// SacredWeapon is a live Sacred Weapon's bonus to this weapon's attack
 	// rolls only (never its damage).
 	SacredWeapon int

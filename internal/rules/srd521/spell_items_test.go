@@ -67,6 +67,19 @@ func TestChargedItemsMatchTheCatalogue(t *testing.T) {
 		case d.Polymorph != nil:
 			p := d.Polymorph
 			records[f.ID] = source{p.MaxCharges, p.SaveDC, p.Recharge.Dice.Sides, p.Recharge.Bonus, p.LastCharge.DieSides, p.LastCharge.DestroyedOn, len(p.AttunementByAnyOf) > 0, single(p.Spell, p.ChargeCost), 0}
+		case d.EnemyDetection != nil:
+			p := d.EnemyDetection
+			records[f.ID] = source{p.MaxCharges, 0, p.Recharge.Dice.Sides, p.Recharge.Bonus, p.LastCharge.DieSides, p.LastCharge.DestroyedOn, false, single(WandOfEnemyDetectionID, p.ChargeCost), 0}
+			if power, _ := told(WandOfEnemyDetectionID); power.Seconds != 60*p.DurationMinutes || p.RevealsDistance {
+				t.Errorf("enemy detection: %+v %+v", power, p)
+			}
+		case d.Secrets != nil:
+			// Its text gives no roll after the last charge.
+			p := d.Secrets
+			records[f.ID] = source{p.MaxCharges, 0, p.RechargeDice.Sides, 0, lastChargeDie, 1, false, single(WandOfSecretsID, p.ChargeCost), 0}
+			if row := spellItems[WandOfSecretsID]; row.ends != "" {
+				t.Errorf("secrets: %+v", row)
+			}
 		case d.Web != nil:
 			p := d.Web
 			records[f.ID] = source{p.MaxCharges, p.SaveDC, p.Recharge.Dice.Sides, p.Recharge.Bonus, p.LastCharge.DieSides, p.LastCharge.DestroyedOn, len(p.AttunementByAnyOf) > 0, single(p.Spell, p.ChargeCost), 0}
@@ -123,10 +136,22 @@ func TestSpellItemsMatchTheCatalogue(t *testing.T) {
 	b239, e11 := LoadItems239()
 	b240, e9 := LoadItems240()
 	b241, e10 := LoadItems241()
-	for _, err := range []error{e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11} {
+	b236, e12 := LoadItems236()
+	b237, e13 := LoadItems237()
+	for _, err := range []error{e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, e13} {
 		if err != nil {
 			t.Fatal(err)
 		}
+	}
+	// sensor is a spell that a Crystal Ball casts through its Scrying.
+	sensor := func(spell string, dc int, daily bool) itemSpell {
+		for id := range toldItems {
+			if itemCasts(id) == spell {
+				return itemSpell{id: id, dc: dc, daily: daily}
+			}
+		}
+		t.Fatalf("no item casts %s in its own way", spell)
+		return itemSpell{}
 	}
 	for _, f := range b226.Families {
 		if v := f.Variants[0]; v.Details.Levitation != nil && v.Details.Levitation.Target == "self" {
@@ -154,7 +179,9 @@ func TestSpellItemsMatchTheCatalogue(t *testing.T) {
 		case d.CrystalBall != nil:
 			item = spellItem{spells: only(itemSpell{id: d.CrystalBall.Spell, dc: d.CrystalBall.SaveDC})}
 		case d.MindReading != nil:
-			item = spellItem{spells: only(itemSpell{id: d.MindReading.Spell, dc: d.MindReading.SaveDC})}
+			item = spellItem{spells: only(itemSpell{id: d.MindReading.Spell, dc: d.MindReading.SaveDC}, sensor(d.MindReading.ExtraSpell, d.MindReading.ExtraSaveDC, false))}
+		case d.Arachnida != nil:
+			item = spellItem{spells: only(itemSpell{id: d.Arachnida.WebSpell, dc: d.Arachnida.WebSaveDC, daily: d.Arachnida.WebUses == 1})}
 		default:
 			continue
 		}
@@ -163,7 +190,7 @@ func TestSpellItemsMatchTheCatalogue(t *testing.T) {
 	for _, f := range b229.Families {
 		v := f.Variants[0]
 		if d := v.Details.Telepathy; d != nil {
-			add(f.ID, v.Equip.Mode, v.Attunement.Mode != "none", spellItem{spells: only(itemSpell{id: d.Spell, dc: d.SaveDC})})
+			add(f.ID, v.Equip.Mode, v.Attunement.Mode != "none", spellItem{spells: only(itemSpell{id: d.Spell, dc: d.SaveDC}, sensor(d.ExtraSpell, d.ExtraSaveDC, d.ExtraUses == 1))})
 		} else if d := v.Details.TrueSeeing; d != nil {
 			add(f.ID, v.Equip.Mode, v.Attunement.Mode != "none", spellItem{spells: only(itemSpell{id: d.Spell, dc: d.SaveDC})})
 		}
@@ -200,6 +227,9 @@ func TestSpellItemsMatchTheCatalogue(t *testing.T) {
 	}
 	for _, f := range b235.Families {
 		v := f.Variants[0]
+		if d := v.Details.Etherealness; d != nil {
+			add(f.ID, v.Equip.Mode, v.Attunement.Mode != "none", spellItem{spells: only(itemSpell{id: d.Spell, seconds: d.DurationHours * potionHour})})
+		}
 		if d := v.Details.Medallion; d != nil {
 			add(f.ID, v.Equip.Mode, v.Attunement.Mode != "none", spellItem{recharge: recharge{max: d.MaxCharges, die: d.Recharge.Sides, plus: d.Recharge.Bonus}, spells: only(itemSpell{id: d.Spell, cost: d.ChargesPerCast, dc: d.SaveDC})})
 		}
@@ -232,6 +262,31 @@ func TestSpellItemsMatchTheCatalogue(t *testing.T) {
 			add(f.ID, v.Equip.Mode, v.Attunement.Mode != "none", spellItem{recharge: recharge{max: d.MaxCharges, plus: d.RechargeCharges}, spells: spells})
 		}
 	}
+	for _, f := range b236.Families {
+		v := f.Variants[0]
+		if d := v.Details.Slipperiness; d != nil {
+			add(f.ID, v.Equip.Mode, v.Attunement.Mode != "none", spellItem{spells: only(itemSpell{id: d.PourSpell, seconds: d.PourDurationHours * potionHour})})
+		} else if d := v.Details.AnimalFriend; d != nil {
+			add(f.ID, v.Equip.Mode, v.Attunement.Mode != "none", spellItem{spells: only(itemSpell{id: d.Spell, dc: d.SaveDC})})
+		}
+	}
+	for _, f := range b237.Families {
+		v := f.Variants[0]
+		if d := v.Details.Clairvoyance; d != nil {
+			add(f.ID, v.Equip.Mode, v.Attunement.Mode != "none", spellItem{spells: only(itemSpell{id: d.Spell, free: !d.ConcentrationRequired})})
+		} else if d := v.Details.MindReading; d != nil {
+			add(f.ID, v.Equip.Mode, v.Attunement.Mode != "none", spellItem{spells: only(itemSpell{id: d.Spell, dc: d.SaveDC, free: !d.ConcentrationRequired, seconds: 60 * d.DurationMinutes})})
+		}
+	}
+	for _, f := range b241.Families {
+		v := f.Variants[0]
+		if d := v.Details.SendingStones; d != nil {
+			if d.Spell != itemCasts(StoneSending) || d.SharedReuseAfter == "" {
+				t.Errorf("sending stones: %+v", d)
+			}
+			add(f.ID, v.Equip.Mode, v.Attunement.Mode != "none", spellItem{spells: only(itemSpell{id: StoneSending, daily: true})})
+		}
+	}
 	for id, item := range spellItems {
 		if strings.HasPrefix(id, "wand-") || item.staff {
 			continue
@@ -251,7 +306,7 @@ func TestSpellItemsMatchTheCatalogue(t *testing.T) {
 			if s.id == SpeakWithAnimalsSpell {
 				s.dc = p.dc // It has no saving throw.
 			}
-			if s.id != p.id || s.cost != p.cost || s.most != p.most || s.daily != p.daily || s.dc != p.dc || s.attack != p.attack || s.self != p.self || s.beasts != p.beasts {
+			if s.id != p.id || s.cost != p.cost || s.most != p.most || s.daily != p.daily || s.dc != p.dc || s.attack != p.attack || s.self != p.self || s.beasts != p.beasts || s.free != p.free || s.seconds != p.seconds {
 				t.Errorf("%s: %+v, printed %+v", id, s, p)
 			}
 			if _, ok := CohortSpellByID(s.id); !ok {
@@ -796,7 +851,7 @@ func TestItemPower(t *testing.T) {
 	if reason != "" || casting.SaveDC != 15 {
 		t.Fatalf("%+v %q", casting, reason)
 	}
-	want := "Use the Wand of Paralysis's Paralyzing Ray, which casts no spell. It takes 1 charge of the 1 left, no spell slot and no component; save DC 15. That is the last of them: 1d20 is rolled, and on a 1 the Wand of Paralysis crumbles into ashes."
+	want := "Use the Wand of Paralysis: Paralyzing Ray, which casts no spell. It takes 1 charge of the 1 left, no spell slot and no component; save DC 15. That is the last of them: 1d20 is rolled, and on a 1 the Wand of Paralysis crumbles into ashes."
 	if got := casting.CastNote(chargedWand(WandOfParalysisID, 1), ray); got != want {
 		t.Errorf("%q", got)
 	}

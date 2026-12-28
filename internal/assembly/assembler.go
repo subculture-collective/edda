@@ -608,6 +608,11 @@ func serializeState(state *game.GameState) string {
 			}
 			if item.Description != "" {
 				line += fmt.Sprintf(": %s", item.Description)
+			} else if magic, ok := srd521.ReadMagicItem(item.Properties); ok && magic.Gives() != "" {
+				line += ": " + magic.Gives()
+			}
+			if srd521.FalsePotion(item.Properties) {
+				line += " (secretly a Potion of Poison, which the character takes for a Potion of Healing)"
 			}
 			sb.WriteString(line + "\n")
 		}

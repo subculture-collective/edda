@@ -16,7 +16,10 @@ type MagicGift struct {
 }
 
 // Permanent reports a magic item that isn't used up.
-func (g MagicGift) Permanent() bool { return !g.Item.Listing.Consumable }
+func (g MagicGift) Permanent() bool {
+	_, ammunition := g.Item.Shot()
+	return !g.Item.Listing.Consumable && !ammunition
+}
 
 // magicGiftLevels is the character level from which the storyteller can give
 // each rarity. The source names no levels: they are Edda's own.
@@ -72,6 +75,13 @@ var magicGifts = sync.OnceValues(func() (map[string]MagicGift, error) {
 		} else if item.Base == "" && item.Resistance == "" {
 			spellings = append(spellings, item.Listing.Name)
 		}
+		if shot, ok := item.Shot(); ok {
+			// One piece: "+1 Arrow", "Arrow of Dragon Slaying".
+			spellings = append(spellings, strings.Replace(item.Name, base.Name, strings.TrimSuffix(base.Name, "s"), 1))
+			if shot.Slays != "" {
+				spellings = append(spellings, base.Name+" of Slaying ("+shot.Slays+")")
+			}
+		}
 		if item.Family == LuckstoneID {
 			spellings = append(spellings, "Luckstone", "Stone of Good Luck")
 		}
@@ -115,21 +125,23 @@ var magicGifts = sync.OnceValues(func() (map[string]MagicGift, error) {
 				return err != nil
 			})
 		}
-		types := []string{""}
+		types, key := []string{""}, ItemResistanceKey
 		switch rowSlug(listing.Identity) {
+		case AmmunitionOfSlayingID:
+			types, key = slainTypes(), ItemSlaysKey
 		case RingOfResistanceID, ArmorOfResistanceID:
 			types = itemResistances
 		case PotionOfResistanceID:
 			types = append(types, itemResistances...)
 		}
 		for _, base := range bases {
-			for _, resists := range types {
+			for _, kind := range types {
 				properties := map[string]any{"srd521_item": listing.Identity}
 				if base.Identity != "" {
 					properties["srd521_base"] = base.Identity
 				}
-				if resists != "" {
-					properties[ItemResistanceKey] = resists
+				if kind != "" {
+					properties[key] = kind
 				}
 				if err := add(properties, base); err != nil {
 					return nil, err
@@ -174,6 +186,10 @@ func MagicGiftNamed(name string) (gift MagicGift, found bool, err error) {
 			return MagicGift{}, true, fmt.Errorf("name the giant, such as Belt of Hill Giant Strength")
 		case PotionOfGiantStrengthID:
 			return MagicGift{}, true, fmt.Errorf("name the giant, such as Potion of Hill Giant Strength")
+		case AmmunitionBonusID:
+			return MagicGift{}, true, fmt.Errorf("name the ammunition, such as +1 Arrows")
+		case AmmunitionOfSlayingID:
+			return MagicGift{}, true, fmt.Errorf("name the ammunition and what it slays, such as Arrows of Dragon Slaying")
 		case SpellScrollID:
 			return MagicGift{}, true, fmt.Errorf("name the scroll's spell, such as Spell Scroll of Fireball")
 		case MagicWeaponFamily, magicArmorFamily:
@@ -193,6 +209,7 @@ func PlayedMagicItems() string {
 	names := []string{
 		"+1, +2 or +3 and a weapon, a suit of armor, a Shield or Wand of the War Mage (+1 Longsword)", "Mithral or Adamantine and a suit of armor (Mithral Chain Mail)", "Ring of Fire Resistance or armor such as Chain Mail of Fire Resistance, with any damage type but Bludgeoning, Piercing or Slashing",
 		"Greater, Superior or Supreme Healing Potion", "Spell Scroll of Fireball or of another spell on the character's own class list, which a spellcaster can cast once", "Belt or Potion of Hill Giant Strength, or of Frost, Stone, Fire, Cloud or Storm Giant Strength", "Potion of Resistance, whose damage type is rolled when it is drunk, or Potion of Fire Resistance or of another type",
+		"+1, +2 or +3 and a kind of ammunition (+1 Arrows), or Arrows of Dragon Slaying, with another kind of ammunition or creature type, up to 20 pieces",
 		"a named weapon: " + weaponItemNames() + ", or the same with another weapon the item can be made from",
 	}
 	gifts, _ := magicGifts()

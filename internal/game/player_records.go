@@ -70,9 +70,11 @@ func PlayerItemProperties(raw []byte) map[string]any {
 	delete(fields, srd521.ScriptItemKey)
 	delete(fields, srd521.ItemRegeneratedKey)
 	delete(fields, srd521.ItemReadyKey)
+	delete(fields, srd521.ItemLeftKey)
 	delete(fields, srd521.ItemDawnsKey)
 	delete(fields, srd521.BookStudyKey)
 	delete(fields, srd521.BookSpentKey)
+	delete(fields, srd521.FalsePotionKey)
 	// WizardBookHint names the spells of a book the character can read.
 	delete(fields, srd521.BookSpellsKey)
 	delete(fields, srd521.BookReadersKey)

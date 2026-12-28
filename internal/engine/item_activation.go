@@ -27,9 +27,6 @@ func confirmItemActivation(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID,
 	if plan != nil && plan.Goodberry != nil {
 		return confirmGoodberry(ctx, tx, campaignID, pc, prepared, request)
 	}
-	if plan != nil && plan.GreaterPotion != nil {
-		return confirmGreaterPotion(ctx, tx, campaignID, pc, prepared, dice)
-	}
 	if plan != nil && plan.PurchasedSignal {
 		return confirmPurchasedSignal(pc, prepared)
 	}
@@ -191,14 +188,12 @@ func sensedText(sensed bool) string {
 
 // consumeItem uses up one of an owned stack whose size the preparation read.
 func consumeItem(ctx context.Context, tx pgx.Tx, campaignID, actorID, itemID uuid.UUID, quantity int) error {
-	tag, err := tx.Exec(ctx, `UPDATE items SET quantity=quantity-1,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND player_character_id=$3 AND quantity=$4 AND quantity>0`, itemID, campaignID, actorID, quantity)
-	if err != nil {
-		return err
-	}
-	if tag.RowsAffected() != 1 {
-		return ErrActionRefresh
-	}
-	return nil
+	return consumeSome(ctx, tx, campaignID, actorID, itemID, quantity, 1)
+}
+
+// consumeSome uses up n of an item that the preview counted.
+func consumeSome(ctx context.Context, tx pgx.Tx, campaignID, actorID, itemID uuid.UUID, quantity, n int) error {
+	return guarded(ctx, tx, `UPDATE items SET quantity=quantity-$5,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND player_character_id=$3 AND quantity=$4 AND quantity>=$5`, itemID, campaignID, actorID, quantity, n)
 }
 
 // destroyItem removes a single item of the actor's: nothing of it is left to

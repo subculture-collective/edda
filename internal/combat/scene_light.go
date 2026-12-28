@@ -35,6 +35,20 @@ type SceneLight struct {
 	// Spiked is the creature the player tracks through Mind Spike: the Invisible
 	// condition gives it no benefit against the player.
 	Spiked uuid.UUID `json:"spiked,omitzero"`
+	// RevealFeet is how far from the player a Lantern of Revealing makes Invisible
+	// creatures visible to everybody.
+	RevealFeet int `json:"reveal_feet,omitempty"`
+}
+
+// revealed reports a creature in the Bright Light of the player's Lantern of
+// Revealing.
+func (e *Encounter) revealed(id uuid.UUID) bool {
+	p := e.player()
+	if e.Light == nil || e.Light.RevealFeet == 0 || p == nil {
+		return false
+	}
+	feet := e.distanceBetween(p.ID, id)
+	return feet >= 0 && feet <= e.Light.RevealFeet
 }
 
 // seesInvisible reports whether a sees Invisible creatures as if they were
@@ -43,6 +57,9 @@ type SceneLight struct {
 func (e *Encounter) seesInvisible(a, other uuid.UUID) bool {
 	if e.Light == nil {
 		return false
+	}
+	if e.revealed(other) {
+		return true
 	}
 	if p := e.player(); e.Light.Spiked != uuid.Nil && e.Light.Spiked == other && p != nil && a == p.ID {
 		return true
@@ -182,4 +199,24 @@ func (e *Encounter) PlayerSees(id uuid.UUID) bool {
 	}
 	seen, known := e.Sees(player.ID.String(), id.String())
 	return known && seen && srd521.CanSee(e.seenBy(*player, *a), e.seenBy(*a, *player))
+}
+
+// Nearest is the living creature nearest to the player that sees accepts, or nil.
+func (e *Encounter) Nearest(sees func(uuid.UUID) bool) *EncounterActor {
+	player := e.player()
+	if player == nil {
+		return nil
+	}
+	var nearest *EncounterActor
+	best := 0
+	for i := range e.Actors {
+		a := &e.Actors[i]
+		if a.ID == player.ID || a.HP <= 0 || e.Away(a.ID) || !sees(a.ID) {
+			continue
+		}
+		if d := e.DistanceTo(a.ID); nearest == nil || d < best {
+			nearest, best = a, d
+		}
+	}
+	return nearest
 }

@@ -100,7 +100,7 @@ func (r *emanationRun) foeSting(ctx context.Context, e *combat.Encounter, foe, p
 	if err != nil {
 		return err
 	}
-	saver.against(srd521.ConditionPoisoned)
+	saver.notSpell().against(srd521.ConditionPoisoned)
 	save, err := saver.Save.Roll(r.dice)
 	if err != nil {
 		return err
@@ -216,7 +216,7 @@ func (r *emanationRun) foeScare(ctx context.Context, e *combat.Encounter, foe, p
 	if err != nil {
 		return err
 	}
-	saver.against(srd521.ConditionFrightened)
+	saver.notSpell().against(srd521.ConditionFrightened)
 	save, err := saver.Save.Roll(r.dice)
 	if err != nil {
 		return err
@@ -267,13 +267,17 @@ func (r *emanationRun) settleScare(ctx context.Context, e *combat.Encounter, foe
 // carry only the saving throw.
 func (r *emanationRun) foeHeartSight(ctx context.Context, e *combat.Encounter, foe, player *combat.EncounterActor, receipt *creatureActionReceipt) error {
 	receipt.Source = srd521.SpriteHeartSightSource
+	now, err := r.now(ctx, e)
+	if err != nil {
+		return err
+	}
 	foe.SpentUses = append(foe.SpentUses, srd521.FoeTacticHeartSight)
 	saver, err := saverForFacts(ctx, r.tx, r.campaignID, foe.ID, player.ID, "charisma", "none", srd521.HeartSightDC, e, nil)
 	if err != nil {
 		return err
 	}
 	// A character is a Humanoid, so it rolls.
-	save, err := srd521.HeartSightSave(saver.Save, "humanoid").Roll(r.dice)
+	save, err := srd521.HeartSightSave(saver.notSpell().Save, "humanoid").Roll(r.dice)
 	if err != nil {
 		return err
 	}
@@ -288,7 +292,13 @@ func (r *emanationRun) foeHeartSight(ctx context.Context, e *combat.Encounter, f
 	if err := r.tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2`, player.ID, r.campaignID).Scan(&stats); err != nil {
 		return err
 	}
-	raw, err := json.Marshal(srd521.HeartSightKnowledge{TargetID: player.ID.String(), Alignment: srd521.KnownAlignment(stats), Emotion: srd521.AlignmentUnknown})
+	// A Ring of Mind Shielding hides the wearer's thoughts and alignment.
+	_, shield := srd521.WornRing(stats, srd521.RingOfMindShieldingID, now)
+	alignment := srd521.KnownAlignment(stats)
+	if shield != "" {
+		alignment = srd521.AlignmentUnknown
+	}
+	raw, err := json.Marshal(srd521.HeartSightKnowledge{TargetID: player.ID.String(), Alignment: alignment, Emotion: srd521.AlignmentUnknown})
 	if err != nil {
 		return err
 	}
@@ -296,6 +306,10 @@ func (r *emanationRun) foeHeartSight(ctx context.Context, e *combat.Encounter, f
 		return err
 	}
 	receipt.Outcome = "failure"
+	if shield != "" {
+		r.areaNotes = append(r.areaNotes, note+" fails, but your "+shield+" keeps your alignment from it.")
+		return nil
+	}
 	r.areaNotes = append(r.areaNotes, note+" fails: it reads your emotions and alignment.")
 	return nil
 }

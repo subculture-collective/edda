@@ -1175,3 +1175,18 @@ func TestTUIHealersKitAidSharesTargetedReceipt(t *testing.T) {
 		t.Fatal(m.requests)
 	}
 }
+
+// The attack names the other stacks it can shoot, by the option that chooses each.
+func TestOtherShots(t *testing.T) {
+	arrow := uuid.NewString()
+	p := &game.ActionPreview{Choices: []srd521.CreationChoice{{EntryID: "bow", Label: "Arrow"}, {EntryID: "bow+shot-" + arrow, Label: "Arrow, +1"}}}
+	if got, want := otherShots(p), " Other ammunition: shot-"+arrow+" (Arrow, +1)."; got != want {
+		t.Errorf("%q, want %q", got, want)
+	}
+	if got := otherShots(&game.ActionPreview{}); got != "" {
+		t.Error(got)
+	}
+	if !validTerminalWeaponMode("shot-" + arrow) {
+		t.Error("the option is refused")
+	}
+}

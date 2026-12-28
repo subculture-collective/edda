@@ -253,7 +253,7 @@ func AttackCount(a srd521.FamiliarAttackEntry) string {
 }
 
 // applyFamiliarWard previews the decision on a hit that waits against the
-// familiar.
+// familiar, or against a companion beside an Arrow-Catching Shield.
 func applyFamiliarWard(result *StoredAction, encounter *combat.Encounter, intent ActionIntent) {
 	p := result.Preview
 	trigger := encounter.Reaction.Pending
@@ -262,8 +262,13 @@ func applyFamiliarWard(result *StoredAction, encounter *combat.Encounter, intent
 	p.Costs = []ActionCost{}
 	p.CostStatus = "encounter"
 	p.SourceIDs = []string{chainMasterSource, "srd-5.2.1:content/combat/reactions"}
+	kind := combat.EncounterFamiliarWard
+	if trigger.FamiliarWard.Shield {
+		kind = combat.EncounterCatchArrow
+		p.SourceIDs[0] = "srd-5.2.1:content/items/" + srd521.ArrowCatchingShieldID
+	}
 	switch {
-	case intent.Kind != combat.EncounterFamiliarWard && intent.Kind != combat.EncounterDecline:
+	case intent.Kind != kind && intent.Kind != combat.EncounterDecline:
 		p.Reason = "Choose or decline the pending reaction before continuing."
 		return
 	case intent.EntryID != "" || intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || encounter.Active().Player || encounter.Active().ID != trigger.TargetID:
@@ -272,7 +277,10 @@ func applyFamiliarWard(result *StoredAction, encounter *combat.Encounter, intent
 	}
 	hit := trigger.FamiliarWard.Attack
 	p.Options = []string{fmt.Sprintf("%s hit your familiar for %d %s damage. Your Reaction gives it Resistance to that hit's damage; declining spends nothing.", hit.Weapon, hit.Damage, hit.DamageType)}
-	if intent.Kind == combat.EncounterFamiliarWard {
+	if trigger.FamiliarWard.Shield {
+		p.Options = []string{fmt.Sprintf("%s hit %s for %d %s damage, within 5 feet of you. With your Reaction your Arrow-Catching Shield makes you the target instead: its total of %d then has to meet your own Armor Class. Declining spends nothing.", hit.Weapon, hit.Target, hit.Damage, hit.DamageType, hit.Total)}
+	}
+	if intent.Kind == kind {
 		if !encounter.Reaction.Available {
 			p.Reason = "Your Reaction is spent."
 			return

@@ -115,6 +115,9 @@ func foeRider(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *c
 	if err != nil {
 		return err
 	}
+	if saver != nil {
+		saver.notSpell()
+	}
 	if saver == nil {
 		rider.Outcome = "unresolved"
 		return nil

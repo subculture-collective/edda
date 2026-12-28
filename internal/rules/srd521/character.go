@@ -165,8 +165,13 @@ type CharacterSheet struct {
 	// Advantage, itemBonus what one adds to a check for what it involves, and
 	// itemSave the item behind each save to avoid or end a condition. noCritical,
 	// lightArmor and trainedArmor are worn_effects.go's.
-	checkBonus               []Term
-	itemAdvantage, itemSave  map[string]Term
+	checkBonus              []Term
+	itemAdvantage, itemSave map[string]Term
+	// spellSave is the item that gives Advantage on saving throws against spells,
+	// arrowShield the shield that adds to the Armor Class against ranged attack rolls, and
+	// tells are what the storyteller has to know about the worn items.
+	spellSave, arrowShield   Term
+	tells                    []string
 	itemBonus                map[string]Term
 	noCritical               string
 	lightArmor, trainedArmor bool

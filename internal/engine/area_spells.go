@@ -45,6 +45,20 @@ type areaSaver struct {
 	// sheet and ability are the character's sheet and the save's ability.
 	sheet   *srd521.CharacterSheet
 	ability string
+	// warded names the worn item that gives Advantage because the save is against a
+	// spell, if nothing else gave it.
+	warded string
+}
+
+// notSpell takes back the Advantage a character's item gives on saves against
+// spells: this save is against something else.
+func (s *areaSaver) notSpell() *areaSaver {
+	if item := s.sheet.SpellSaveItem().Label; item != "" {
+		s.Notes = slices.DeleteFunc(s.Notes, func(note string) bool { return note == item })
+		s.Save.Advantage = s.Save.Advantage && s.warded == ""
+		s.warded = ""
+	}
+	return s
 }
 
 // against gives a character the Advantage its species has on a save to avoid
@@ -203,7 +217,7 @@ func saverForFacts(ctx context.Context, tx pgx.Tx, campaignID, caster, id uuid.U
 	s.Character, s.sheet, s.ability = true, sheet, ability
 	s.Save.Saver, s.Save.Ability = id.String(), ability
 	if source := encounterActor(encounter, caster); source != nil && caster != id {
-		s.Save.Against = source.Name
+		s.Save.Against, s.Save.Deathly = source.Name, npcType(encounter, caster) == "undead"
 	}
 	s.Save.Modifier, s.Save.AutoFail = save.Value+bonus, conditions.AutoFailsSave(ability)
 	if srd521.HasLuck(sheet) {
@@ -240,7 +254,17 @@ func saverForFacts(ctx context.Context, tx pgx.Tx, campaignID, caster, id uuid.U
 			s.Notes = append(s.Notes, srd521.HolyWardAdvantage)
 		}
 	}
-	return s, wardSave(ctx, tx, campaignID, id, ability, encounter, s)
+	if err := wardSave(ctx, tx, campaignID, id, ability, encounter, s); err != nil {
+		return nil, err
+	}
+	// A Mantle of Spell Resistance; a save that no spell forces takes it back (notSpell).
+	if item := sheet.SpellSaveItem().Label; item != "" {
+		if !s.Save.Advantage {
+			s.Save.Advantage, s.warded = true, item
+		}
+		s.Notes = append(s.Notes, item)
+	}
+	return s, nil
 }
 
 // hurt is what damage did to one creature.
@@ -1143,6 +1167,8 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			if err != nil {
 				return err
 			}
+			// Circle of Death can catch its own caster.
+			saver.Save.Deathly = saver.Save.Deathly || srd521.Necromancy(spell.ID)
 			// Shatter: a Construct saves with Disadvantage.
 			construct := area.ConstructDisadvantage && saver.Defense != nil && saver.Defense.Construct != nil && *saver.Defense.Construct
 			// Heightened Spell: the named creature saves with Disadvantage.
@@ -1315,7 +1341,7 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			return err
 		}
 	case srd521.EffectGrease:
-		if err := applyGrease(ctx, tx, campaignID, pc, area, ruled, encounter, r, dc, dice); err != nil {
+		if err := applyGrease(ctx, tx, campaignID, pc, plan.Item, area, ruled, encounter, r, dc, dice); err != nil {
 			return err
 		}
 	case srd521.EffectTruth:
@@ -1454,7 +1480,11 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 	case srd521.StinkingCloudSpell:
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Stinking Cloud", Outcome: fmt.Sprintf("a Heavily Obscured %d-foot-radius Sphere of gas fills the ruled area for up to 1 minute or until a strong wind disperses it; a creature that starts its turn inside saves or is Poisoned until the end of that turn and can't take an action or a Bonus Action; ruled in it: %s", *ruled.Ruling.Size, ruled.Names())})
 	case srd521.WebSpell:
-		outcome := "a 20-foot Cube of webs, Difficult Terrain and Lightly Obscured, fills the ruled area for up to 1 hour; a creature that enters first on a turn or starts its turn there saves or is Restrained"
+		webs := "a 20-foot Cube of webs, Difficult Terrain and Lightly Obscured, fills"
+		if slices.Contains(r.SourceIDs, srd521.EquipmentIdentityForSlug(srd521.CloakOfArachnidaID)) {
+			webs = "two 20-foot Cubes of webs, Difficult Terrain and Lightly Obscured, fill"
+		}
+		outcome := webs + " the ruled area for up to 1 hour; a creature that enters first on a turn or starts its turn there saves or is Restrained"
 		switch ruled.Ruling.Anchor {
 		case srd521.WebSurface:
 			outcome += fmt.Sprintf("; the webs are layered over a flat surface and are %d feet deep", srd521.WebSurfaceDepthFeet)
@@ -1517,6 +1547,8 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			span = srd521.ZoneOfTruthSeconds
 		} else if r.Metamagic.ExtendsSpell(srd521.GreaseSpell) {
 			span = srd521.ExtendedOwnedSpellDuration(srd521.GreaseSpell)
+		} else if plan.Item != nil && plan.Item.Casting.Seconds > 0 {
+			span = plan.Item.Casting.Seconds
 		}
 		rounds := span / 6
 		zone := &combat.SpellZone{CastID: request.ActionID.String(), Spell: spell.ID, CasterID: pc.ID, Slot: r.SlotLevel, ItemDC: plan.Item.LaterDC(), Members: members, Saved: map[string]string{}, Round: encounter.Round, Turn: encounter.Turn, DC: dc, EndsRound: encounter.Round + rounds, EndsTurn: encounter.Turn, Bound: bound}

@@ -75,7 +75,18 @@ func confirmLight(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 		receipt.Reason = "Light on " + object.Name + " (" + color + "); your previous Light on " + prepared.LightItem + " ended. Bright light 20 feet and dim light 20 feet further for one hour; Magic action, no slot."
 	}
 	receipt.Reason += paid
-	return receipt, saveLight(ctx, tx, campaign, pc.ID, receipt.After)
+	if err := saveLight(ctx, tx, campaign, pc.ID, receipt.After); err != nil {
+		return nil, err
+	}
+	if srd521.WornRobeOfEyes(pc.Stats, prepared.Clock) == object.ID.String() {
+		told, err := dazzlesRobe(ctx, tx, campaign, pc.ID, pc.CurrentLocationID, encounter, srd521.LightSpell, prepared.Clock, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt.Reason += " " + told
+		receipt.SourceIDs = append(receipt.SourceIDs, srd521.RobeOfEyesSource)
+	}
+	return receipt, nil
 }
 
 func saveLight(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, light *srd521.LightEffect) error {

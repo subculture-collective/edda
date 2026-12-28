@@ -81,7 +81,7 @@ func confirmWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	if facts.AttackerBless, err = game.BlessCastID(ctx, tx, campaignID, pc.ID, prepared.Clock); err != nil {
 		return nil, "", err
 	}
-	facts.MagicWeapon, facts.MagicItem = prepared.MagicWeapon, prepared.MagicItem
+	facts.MagicWeapon, facts.MagicItem, facts.Shot = prepared.MagicWeapon, prepared.MagicItem, prepared.Ammo.Shot()
 	magic, err := startWeaponItem(ctx, tx, campaignID, prepared, target, &facts)
 	if err != nil {
 		return nil, "", err
@@ -460,6 +460,13 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if hp, magicNote, err = magic.follow(ctx, tx, campaignID, pc, encounter, request.ActionID, hp, dice); err != nil {
 			return nil, "", err
 		}
+	}
+	if attack.Shot != nil && attack.Outcome != "miss" {
+		note := ""
+		if hp, note, err = shotHit(ctx, tx, campaignID, pc, target, attack, encounter, hp, dice); err != nil {
+			return nil, "", err
+		}
+		magicNote += note
 	}
 	if options.SuperiorPrey != "" && active && hp < hpBefore {
 		note, err := superiorHuntersPrey(ctx, tx, campaignID, sheet, encounter, target.ID, options.SuperiorPrey, prepared.Clock, attack, dice)

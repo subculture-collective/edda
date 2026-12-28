@@ -231,11 +231,14 @@ func TestHealingPotions(t *testing.T) {
 			t.Errorf("%q: %v %+v", variant, ok, p)
 		}
 	}
-	// A bought potion has no srd521_id and its own checks.
-	if _, ok := ReadHealingPotion([]byte(`{"srd521_item":"` + GreaterPotionIdentity + `"}`)); ok {
-		t.Error("a bought potion read without its receipt")
+	const bought = "srd-5.2.1:content/items/potion-of-healing/variant/greater"
+	greater, ok := ReadHealingPotion([]byte(`{"srd521_item":"` + bought + `"}`))
+	if !ok || greater.Heals() != "4d4 + 4" {
+		t.Errorf("a bought potion: %v %+v", ok, greater)
 	}
-	greater, _ := HealingPotionFor(GreaterPotionIdentity)
+	if _, ok := ReadHealingPotion([]byte(`{"srd521_item":"srd-5.2.1:content/items/potion-of-speed/variant/standard"}`)); ok {
+		t.Error("a Potion of Speed heals")
+	}
 	r, err := ResolveHealingPotion(greater, 1, 50, &attackDice{values: []int{3, 3, 3, 3}})
 	if err != nil || r.Healing != 20 || len(r.Dice) != 4 || r.Item != "Potion of Healing (greater)" {
 		t.Errorf("%v %+v", err, r)

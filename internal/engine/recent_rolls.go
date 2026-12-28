@@ -161,10 +161,14 @@ func armorAgainst(encounter *combat.Encounter, sheet *srd521.CharacterSheet, npc
 
 // armorNow is armorAgainst for a hit whose damage is about to come: a Reaction to the
 // attack can have raised the Armor Class since the roll.
-func armorNow(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, encounter *combat.Encounter, npc, player uuid.UUID) (int, error) {
+func armorNow(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, encounter *combat.Encounter, npc, player uuid.UUID, missile string) (int, error) {
 	sheet, err := defendingSheet(ctx, tx, campaign, player)
 	if err != nil {
 		return 0, err
 	}
-	return armorAgainst(encounter, sheet, npc, player), nil
+	ac := armorAgainst(encounter, sheet, npc, player)
+	if missile != "" {
+		ac += sheet.RangedArmor().Value
+	}
+	return ac, nil
 }

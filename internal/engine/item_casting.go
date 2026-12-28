@@ -75,6 +75,9 @@ func useSpellItem(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 	if err != nil {
 		return nil, ErrActionRefresh
 	}
+	if use.Dose() {
+		return use, consumeSome(ctx, tx, campaign, pc.ID, item.ID, item.Quantity, max(1, item.Vials))
+	}
 	if use.Destroyed() {
 		return use, destroyItem(ctx, tx, campaign, pc.ID, item.ID)
 	}

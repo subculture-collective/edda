@@ -291,7 +291,7 @@ func SourceID(spell string) string {
 	if IsItemPower(spell) {
 		return itemSource(spell)
 	}
-	return prefix + "spells/" + spell
+	return prefix + "spells/" + itemCasts(spell)
 }
 
 // ZoneSpell reports a concentration area the encounter holds as a zone: it
@@ -462,6 +462,8 @@ type AreaSave struct {
 	Saver   string `json:"-"`
 	Ability string `json:"-"`
 	Against string `json:"-"`
+	// Deathly says it is against a Necromancy spell or a harmful effect of an Undead.
+	Deathly bool `json:"-"`
 	// Creature is another creature that rolls this save or check in a fight,
 	// which Improve Fate may reach (held_rolls.go), and Test names the roll when
 	// it isn't a saving throw with Ability.
@@ -538,7 +540,7 @@ func (s AreaSave) Roll(dice Dice) (SaveRoll, error) {
 	if r.Success || s.Saver == "" {
 		return r, nil
 	}
-	answered, err := answerFailedSave(FailedSaveFacts{Saver: s.Saver, Ability: s.Ability, Die: r.Die, Total: r.Total, Single: len(r.Dice) == 1, Against: s.Against}, dice, func(c saveChange) (int, bool, error) {
+	answered, err := answerFailedSave(FailedSaveFacts{Saver: s.Saver, Ability: s.Ability, Die: r.Die, Total: r.Total, Single: len(r.Dice) == 1, Against: s.Against, Deathly: s.Deathly}, dice, func(c saveChange) (int, bool, error) {
 		switch {
 		case c.Succeeds:
 			r.Success = true

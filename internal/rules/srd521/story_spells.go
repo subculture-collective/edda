@@ -116,6 +116,11 @@ type StorySpell struct {
 	// Fails is what a casting does when the storyteller's answer is no, for a spell whose
 	// caster finds that out only by casting it.
 	Fails string
+	// Saves is the ability with which the creature that the casting is about saves, and
+	// Resisted what a success means. Then nothing else happens.
+	Saves, Resisted string
+	// Needs is a spell of the same caster that this one works through and ends with.
+	Needs string
 }
 
 // storySpells are the spells that change the scene, the travel spells, those that
@@ -549,7 +554,10 @@ func SecretChestEnds(dice Dice) (int, error) {
 // ProjectStoryUse lists later uses of a live story spell with the caster's
 // spells, also for one they no longer have.
 func ProjectStoryUse(sheet *CharacterSheet, id string, uses []SpellChoice) {
-	if spell, ok := LastingSpellByID(id); ok && sheet.Spellcasting != nil && len(uses) > 0 {
+	if spell, ok := LastingSpellByID(id); ok && len(uses) > 0 {
+		if sheet.Spellcasting == nil {
+			sheet.Spellcasting = itemSpellcasting()
+		}
 		listFollowUps(sheet.Spellcasting, spell.CohortSpell, uses)
 	}
 }

@@ -87,11 +87,16 @@ func (r *emanationRun) seeksHidden(ctx context.Context, encounter *combat.Encoun
 	if !ok {
 		return false, nil
 	}
+	check.Disadvantage = player.Worn.Unnoticed != ""
 	rolled, err := foeChecks(ctx, r.tx, r.campaignID, encounter, "wisdom", check, player.Hidden.DiscoveryDC, r.dice)
 	if err != nil {
 		return false, err
 	}
-	note := fmt.Sprintf("%s searches for %s with its action: Wisdom (Perception) %d against DC %d.", foe.Name, player.Name, rolled.Total, rolled.DC)
+	harder := ""
+	if check.Disadvantage {
+		harder = fmt.Sprintf(" with Disadvantage (%s)", player.Worn.Unnoticed)
+	}
+	note := fmt.Sprintf("%s searches for %s with its action: Wisdom (Perception) %d%s against DC %d.", foe.Name, player.Name, rolled.Total, harder, rolled.DC)
 	if !rolled.Success {
 		r.areaNotes = append(r.areaNotes, note+fmt.Sprintf(" It doesn't find %s.", player.Name))
 		return true, nil

@@ -58,7 +58,7 @@ func (r *emanationRun) mummyGlare(ctx context.Context, e *combat.Encounter, mult
 	if err != nil {
 		return err
 	}
-	return r.glareSave(ctx, e, mummy, target, "", saver)
+	return r.glareSave(ctx, e, mummy, target, "", saver.notSpell())
 }
 
 // allyGlare is the Dreadful Glare of a Mummy that fights for the player, as the

@@ -289,6 +289,8 @@ func TestPotionGifts(t *testing.T) {
 		"Potion of Speed":                {"Potion of Speed", "very rare", 11},
 		"Elixir of Health":               {"Elixir of Health", "rare", 5},
 		"Oil of Sharpness":               {"Oil of Sharpness", "very rare", 11},
+		"Potion of Longevity":            {"Potion of Longevity", "very rare", 11},
+		"Philter of Love":                {"Philter of Love", "uncommon", 1},
 	} {
 		gift, found, err := MagicGiftNamed(name)
 		if err != nil || !found || gift.Item.Name != want.item || gift.Rarity() != want.rarity || gift.FromLevel() != want.level || gift.Permanent() {
@@ -303,8 +305,8 @@ func TestPotionGifts(t *testing.T) {
 	if _, _, err := MagicGiftNamed("Potion of Giant Strength"); err == nil || !strings.Contains(err.Error(), "Potion of Hill Giant Strength") {
 		t.Errorf("no giant named: %v", err)
 	}
-	if _, _, err := MagicGiftNamed("Philter of Love"); err == nil || !strings.Contains(err.Error(), "doesn't play") {
-		t.Errorf("a philter: %v", err)
+	if _, _, err := MagicGiftNamed("Marvelous Pigments"); err == nil || !strings.Contains(err.Error(), "doesn't play") {
+		t.Errorf("pigments: %v", err)
 	}
 	named := PlayedMagicItems()
 	for _, name := range []string{"Potion of Flying", "Oil of Slipperiness", "Elixir of Health", "Belt or Potion of Hill Giant Strength"} {

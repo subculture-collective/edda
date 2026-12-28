@@ -185,6 +185,8 @@ func TestIntegrationDarkOnesBlessingFromACompanionsBlow(t *testing.T) {
 		s.meets("Bram", "Cole", "Mara")
 		s.befriends(map[string]string{"Mara": "guard"})
 		s.against(60, map[string]string{"Bram": "guard", "Cole": "guard"})
+		// Bram and Cole may both act before Mara.
+		s.sturdy("Mara")
 		s.moveTo("Mara", feet, "Bram")
 		s.moveTo("Bram", feet, "Mara")
 		s.trusted(func(tx pgx.Tx, e *combat.Encounter) error {

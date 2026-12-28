@@ -389,7 +389,11 @@ func PreviewStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	if err != nil {
 		return nil, err
 	}
-	if subject := SceneFormSubject(prepared.Preview.Intent); subject.Spell != "" {
+	subject := SceneFormSubject(prepared.Preview.Intent)
+	if prepared.Item != nil && prepared.Item.Potion != nil && prepared.Item.Potion.ID == srd521.PhilterOfLoveID {
+		subject = SceneSubject{Spell: SceneCompany}
+	}
+	if subject.Spell != "" {
 		form, err := SceneFormFor(ctx, database, campaign, pc, subject, false)
 		if err != nil {
 			return nil, err
@@ -696,7 +700,7 @@ func SceneFormSubject(intent ActionIntent) SceneSubject {
 				return SceneSubject{Spell: srd521.InstantSummonsSpell, Choice: srd521.SummonsCrush, Item: id}
 			}
 		}
-	case srd521.BardicInspirationGive, combat.EncounterLayOnHands, combat.EncounterLandsAid:
+	case srd521.BardicInspirationGive, combat.EncounterLayOnHands, combat.EncounterLandsAid, srd521.ConsumableUse:
 		return SceneSubject{Spell: SceneCompany}
 	case srd521.WarlockBookAction:
 		if intent.EntryID == srd521.BookWrite {

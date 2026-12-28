@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/db"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
@@ -62,7 +63,13 @@ func ruleCheck(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, p
 			missed = append(missed, reason)
 		}
 	}
-	if said.Against != "" {
+	weather := srd521.WeatherDamage(said.Against) != ""
+	sheet := armoredSheet(pc)
+	if weather {
+		if by := srd521.WeatherImmunity(sheet, pc.Stats, said.Against, now); by != "" {
+			missed = append(missed, fmt.Sprintf("the character succeeds against %s without a roll (%s), so there is nothing to roll", strings.ReplaceAll(said.Against, "-", " "), by))
+		}
+	} else if said.Against != "" {
 		if item, _ := srd521.WornImmunity(pc.Stats, said.Against, now); item != "" {
 			missed = append(missed, fmt.Sprintf("%s makes the character immune to the %s condition, so there is nothing to roll", item, said.Against))
 		}
@@ -74,7 +81,11 @@ func ruleCheck(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, p
 	if reason != "" {
 		missed = append(missed, reason)
 	}
-	return said.Rule(check, gear, helps), missed, nil
+	ruled = said.Rule(check, gear, helps)
+	if suit := srd521.HotArmor(pc.Stats); said.Against == srd521.AgainstExtremeHeat && suit != "" {
+		ruled.Ruling.Disadvantage = append(ruled.Ruling.Disadvantage, suit+" in extreme heat")
+	}
+	return ruled, missed, nil
 }
 
 // wornPerfume is the Perfume that the storyteller names, when the character put it on less than

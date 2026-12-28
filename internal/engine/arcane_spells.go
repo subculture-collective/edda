@@ -397,6 +397,9 @@ func heldBy(a combat.Affliction) string {
 	if s, ok := srd521.CohortSpellByID(id); ok {
 		return s.Label
 	}
+	if id == srd521.RobeOfEyesID {
+		return "the glare on the Robe of Eyes"
+	}
 	return id
 }
 
@@ -433,6 +436,9 @@ func (r *emanationRun) afflictionRepeat(ctx context.Context, encounter *combat.E
 	if saver == nil {
 		return ErrActionRefresh
 	}
+	if a.Source == srd521.QuasitScareSource || a.Source == srd521.RobeOfEyesSource {
+		saver.notSpell()
+	}
 	if actor != nil {
 		for _, instance := range actor.Instances {
 			if instance.ID == a.InstanceID {
@@ -453,7 +459,7 @@ func (r *emanationRun) afflictionRepeat(ctx context.Context, encounter *combat.E
 	// A creature's action, such as Scare, is its own source; a spell's is the
 	// spell's record.
 	source := srd521.SourceID(id)
-	if a.Source == srd521.QuasitScareSource {
+	if a.Source == srd521.QuasitScareSource || a.Source == srd521.RobeOfEyesSource {
 		source = a.Source
 	}
 	receipt := &srd521.AreaSaveReceipt{RulesVersion: "srd-5.2.1", CastID: a.CastID, Spell: a.Spell, CreatureID: a.TargetID.String(), Creature: name, Trigger: "repeat", Success: ok, SourceIDs: []string{source}}
@@ -505,6 +511,9 @@ func (r *emanationRun) afflictionRepeat(ctx context.Context, encounter *combat.E
 		}
 		if srd521.IsHoldSpell(id) {
 			held = "stays Paralyzed"
+		}
+		if a.Source == srd521.RobeOfEyesSource {
+			held = "stays Blinded"
 		}
 		receipt.Reason = fmt.Sprintf("%s fails the repeated %s save%s and %s.", name, abilityLabel(a.Ability), saver.from(), held)
 	}

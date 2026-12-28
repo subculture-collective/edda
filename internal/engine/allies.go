@@ -139,8 +139,8 @@ func npcSequence(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter
 		}
 	}
 	// A familiar shoots at a foe out of its reach.
-	shot, _ := familiarShot(encounter, facts, attacker, target)
-	if shot != "" {
+	shot, feet := familiarShot(encounter, facts, attacker, target)
+	if shot != "" && facts.Foe != nil {
 		attacks = facts.Foe.ActionSequence(shot, false)
 	}
 	// A giant spider has its webs for a foe out of its reach.
@@ -179,7 +179,7 @@ func npcSequence(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter
 		if i == ally.from && ally.waiting != nil {
 			attack = ally.waiting
 		} else {
-			if formSkips(encounter, facts.Foe, attacker, target, id, 5) {
+			if formSkips(encounter, facts.Foe, attacker, target, id, feet) {
 				continue
 			}
 			var body srd521.StruckCreature
@@ -194,6 +194,14 @@ func npcSequence(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter
 			if ally.offer && wardOffered(encounter, targetFacts.Summon, attack) {
 				encounter.Reaction.Pending = &combat.ReactionTrigger{ID: uuid.New(), TargetID: attacker, SpaceRevision: encounter.Space.Revision, FamiliarWard: &combat.FamiliarWardTrigger{Attack: attack, Index: i, Ally: target}}
 				return receipts, nil
+			}
+			if ally.offer {
+				if waits, err := arrowOffered(ctx, tx, campaignID, encounter, target, attack); err != nil {
+					return nil, err
+				} else if waits {
+					encounter.Reaction.Pending = &combat.ReactionTrigger{ID: uuid.New(), TargetID: attacker, SpaceRevision: encounter.Space.Revision, FamiliarWard: &combat.FamiliarWardTrigger{Attack: attack, Index: i, Ally: target, Shield: true}}
+					return receipts, nil
+				}
 			}
 		}
 		if ally.resist && i == ally.from {
@@ -284,6 +292,11 @@ func rollNPCAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 	t := encounterActor(encounter, target)
 	a := encounterActor(encounter, attacker)
 	shot, feet := familiarShot(encounter, facts, attacker, target)
+	if shot != "" && facts.Bandit != nil {
+		drawn := *facts.Bandit
+		drawn.ActionID = shot
+		facts.Bandit = &drawn
+	}
 	near := shot == "" && (facts.Summon == nil || !facts.Summon.Insect() && !facts.Summon.Draconic() || encounter.InReach(attacker, target, 5))
 	conditions, err := encounter.NPCAttack(attacker, target, near)
 	if err != nil {
@@ -350,7 +363,7 @@ func rollNPCAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 		}
 		attack, err = srd521.ResolveFormAttack(srd521.FormProfile{Form: srd521.RidingHorseForm, Version: facts.Horse.Form.Revision, ActionID: m.Actions[0].ID}, ac, incoming, dice)
 	case facts.Bandit != nil:
-		if facts.Bandit.ActionID == "light-crossbow" {
+		if facts.Bandit.ActionID == "light-crossbow" && shot == "" {
 			incoming.Disadvantage = append(incoming.Disadvantage, "ranged attack within 5 feet of a foe")
 		}
 		attack, err = srd521.ResolveBanditAttackAgainst(*facts.Bandit, ac, incoming, dice)
@@ -392,17 +405,20 @@ func rollNPCAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 		attack.SourceIDs = append(attack.SourceIDs, srd521.ViciousMockerySource)
 	}
 	attack.TargetID, attack.Target = target.String(), t.Name
+	if shot != "" || facts.Bandit != nil && facts.Bandit.ActionID == "light-crossbow" {
+		attack.Missile = srd521.MissileOf(attack.Weapon)
+	}
 	if attack.Condition == "prone-applied" && !t.FallProne() {
 		attack.Condition = "prone-immune"
 	}
 	return attack, nil
 }
 
-// familiarShot is the ranged attack that a familiar makes at a foe that is not beside it,
+// familiarShot is the ranged attack that a familiar or a foe makes at an enemy that is not beside it,
 // and how far away that one is, or "" and 5 feet.
-func familiarShot(encounter *combat.Encounter, facts combat.FoeFacts, familiar, target uuid.UUID) (string, int) {
-	if facts.Foe != nil && facts.Summon != nil && facts.Summon.Familiar() {
-		if shot, feet := encounter.ShotAt(familiar, target); shot != "" {
+func familiarShot(encounter *combat.Encounter, facts combat.FoeFacts, attacker, target uuid.UUID) (string, int) {
+	if facts.Foe != nil && facts.Summon != nil && facts.Summon.Familiar() || (facts.Foe != nil || facts.Bandit != nil) && encounter.IsFoe(attacker) {
+		if shot, feet := encounter.ShotAt(attacker, target); shot != "" {
 			return shot, feet
 		}
 	}
@@ -680,6 +696,22 @@ func foeAttacksAlly(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encoun
 		return nil, false, err
 	}
 	facts := combat.FoeFacts{Space: encounter.Space, Bandit: encounter.Bandit, Beast: encounter.Beast, Foe: encounter.Foe}
+	receipts, err := npcSequence(ctx, tx, campaignID, encounter, foe.ID, facts, ally.ID, false, npcAlly{run: run, offer: true}, dice)
+	return receipts, true, err
+}
+
+// foeShootsAlly has the active foe, which has no attack on the player from where it is,
+// shoot at the nearest ally it can. It reports false, doing nothing, when it can't.
+func foeShootsAlly(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, run *emanationRun, dice srd521.Dice) ([]*srd521.AttackReceipt, bool, error) {
+	ally := encounter.AllyShot()
+	if ally == nil {
+		return nil, false, nil
+	}
+	foe := encounter.Active()
+	if err := encounter.Spend(foe.ID, srd521.MartialAttack); err != nil {
+		return nil, false, err
+	}
+	facts := combat.FoeFacts{Space: encounter.Space, Bandit: encounter.Bandit, Foe: encounter.Foe}
 	receipts, err := npcSequence(ctx, tx, campaignID, encounter, foe.ID, facts, ally.ID, false, npcAlly{run: run, offer: true}, dice)
 	return receipts, true, err
 }

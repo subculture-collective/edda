@@ -195,8 +195,8 @@ func TestVorpalSwordSevers(t *testing.T) {
 	ApplyVorpal(nil)
 }
 
-// #2357 I19, I22: a Frost Brand's Resistance and a Weapon of Warning's Advantage
-// on Initiative are the holder's while attuned to it.
+// #2357 I19, I22: a Frost Brand's Resistance and the light of a Mace of Disruption or a
+// burning Flame Tongue are the holder's while attuned to it.
 func TestHeldWeaponEffects(t *testing.T) {
 	f := resourceBuild(t, "fighter", 5, 10)
 	for _, attuned := range []bool{true, false} {
@@ -204,9 +204,23 @@ func TestHeldWeaponEffects(t *testing.T) {
 		if got := len(brand.Resistances) == 1 && brand.Resistances[0].DamageType == "fire" && brand.Resistances[0].Name == "Frost Brand Longsword"; got != attuned {
 			t.Errorf("attuned %v: %+v", attuned, brand.Resistances)
 		}
-		advantage, _ := InitiativeCircumstances(f.wornSheet(magicRecord(t, WeaponOfWarningID, "standard", "spear", attuned)), Conditions{})
-		if slices.Equal(advantage, []string{"Spear of Warning"}) != attuned {
-			t.Errorf("attuned %v: %v", attuned, advantage)
+	}
+	for name, tc := range map[string]struct {
+		stats string
+		want  []int
+	}{
+		"mace":               {`{"id":"a","srd521_item":"` + itemIdentityPrefix + `mace-of-disruption/variant/standard","srd521_base":"` + itemIdentityPrefix + `mace/variant/standard","srd521_attuned":true}`, []int{20, 20}},
+		"mace not attuned":   {`{"id":"a","srd521_item":"` + itemIdentityPrefix + `mace-of-disruption/variant/standard","srd521_base":"` + itemIdentityPrefix + `mace/variant/standard"}`, nil},
+		"burning sword":      {`{"id":"a","srd521_item":"` + itemIdentityPrefix + `flame-tongue/variant/standard","srd521_base":"` + itemIdentityPrefix + `longsword/variant/standard","srd521_attuned":true,"srd521_lit":true}`, []int{40, 40}},
+		"sword not burning":  {`{"id":"a","srd521_item":"` + itemIdentityPrefix + `flame-tongue/variant/standard","srd521_base":"` + itemIdentityPrefix + `longsword/variant/standard","srd521_attuned":true}`, nil},
+		"ring without light": {`{"id":"a","srd521_id":"ring-of-warmth","srd521_attuned":true}`, nil},
+	} {
+		var got []int
+		for _, l := range HeldLights([]byte(`{"srd521_worn":[`+tc.stats+`]}`), 0) {
+			got = append(got, l.Bright, l.Dim)
+		}
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("%s: %v", name, got)
 		}
 	}
 }

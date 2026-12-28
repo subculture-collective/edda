@@ -9,10 +9,13 @@ import (
 // A told spell lasts as long as the source says and asks for what its effect needs.
 func TestToldSpellsMatchTheSource(t *testing.T) {
 	records := spellRecords(t, IsToldSpell)
-	if len(records) != len(toldSpells) {
-		t.Errorf("%d source records for %d spells", len(records), len(toldSpells))
+	if len(records) != len(toldSpells)-len(toldItems) {
+		t.Errorf("%d source records for %d spells", len(records), len(toldSpells)-len(toldItems))
 	}
 	for id := range toldSpells {
+		if IsToldItem(id) {
+			continue // TestToldItems
+		}
 		s, ok := told(id)
 		if !ok || !s.Told {
 			t.Errorf("%s has no contract", id)

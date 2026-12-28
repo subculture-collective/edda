@@ -46,36 +46,45 @@ row's `equipped` flag means worn (rings, cloaks, belts) or held (wands).
 | Headband of Intellect | yes | Intelligence 19, unless it is higher |
 | Amulet of Health | yes | Constitution 19, unless it is higher ([Hit Points](#constitution-and-hit-points)) |
 | Belt of Dwarvenkind | yes | +2 to Constitution, up to 20, you know Dwarvish, and you have Advantage on Charisma (Persuasion) checks with dwarves and duergar when the story asks for one. Unless you are a dwarf, also Darkvision out to 60 feet, Resistance to Poison damage, and Advantage on saves to avoid or end the Poisoned condition. At each dawn a d100 roll of 50 or lower grows you a full beard, or a thicker one, if you can grow one |
-| Ring of Resistance | no | Resistance to its damage type |
+| Ring of Resistance | no | Resistance to its damage type, which its gemstone shows |
 | Armor of Resistance | yes | Resistance to its damage type |
 | Ring of Jumping | yes | Jump on yourself, below |
 | Ring of Swimming | no | a Swim Speed of 40 feet |
+| Ring of Mind Shielding | yes | magic can't read your thoughts, tell whether you lie, or learn your alignment or creature type. A Magic action makes the ring imperceptible, and another ends that |
 | Ring of Evasion | yes | success on a failed Dexterity save, for a Reaction and one of 3 charges ([below](#rings-that-act-by-themselves)) |
 | Ring of Feather Falling | yes | no damage from a fall ([below](#rings-that-act-by-themselves)) |
 | Ring of Free Action | yes | no extra cost in Difficult Terrain, and no Speed reduction, Paralyzed or Restrained condition from magic ([below](#rings-that-act-by-themselves)) |
-| Ring of Regeneration | yes | 1d6 Hit Points every 10 minutes ([below](#rings-that-act-by-themselves)) |
-| Ring of Warmth | yes | 2d8 less Cold damage ([below](#rings-that-act-by-themselves)) |
+| Ring of Regeneration | yes | 1d6 Hit Points every 10 minutes, and a lost body part regrows in the story ([below](#rings-that-act-by-themselves)) |
+| Ring of Warmth | yes | 2d8 less Cold damage, and no harm from extreme cold ([below](#rings-that-act-by-themselves)) |
 | Stone of Good Luck (Luckstone) | yes | +1 to ability checks and saving throws |
 | Robe of Stars | yes | +1 to saving throws |
 | Boots of Elvenkind | no | Advantage on Dexterity (Stealth) checks |
-| Cloak of Elvenkind | yes | Advantage on Dexterity (Stealth) checks |
+| Cloak of Elvenkind | yes | Advantage on Dexterity (Stealth) checks, and Disadvantage on Wisdom (Perception) checks to perceive you, also a creature's check to find you in a fight |
+| Boots of Speed | yes | twice your Speed ([below](#items-with-a-lasting-effect)) |
+| Cloak of Displacement | yes | Disadvantage on attack rolls against you ([below](#items-against-attacks-and-magic)) |
+| Cloak of Arachnida | yes | Resistance to Poison damage, a Climb Speed equal to your Speed, no web can catch you, and Web [once a day](#casting-from-an-item) |
+| Gloves of Missile Snaring, Arrow-Catching Shield | yes | a Reaction to a ranged attack ([below](#items-against-attacks-and-magic)) |
+| Mantle of Spell Resistance | yes | Advantage on saving throws against spells |
+| Scarab of Protection | yes | +1 to Armor Class, Advantage on saving throws against spells, and success on a failed save against Necromancy or an Undead ([below](#items-against-attacks-and-magic)) |
+| Amulet of Proof against Detection and Location | yes | Divination spells can't target you, and scrying sensors don't perceive you |
+| Gem of Seeing | yes | Truesight out to 120 feet for 10 minutes ([below](#items-with-a-lasting-effect)) |
 | Boots of Striding and Springing | yes | no armor reduces your Speed, and one jump each turn ([below](#items-that-move-you)) |
 | Slippers of Spider Climbing | yes | a Climb Speed equal to your Speed, also on walls and ceilings |
 | Gloves of Swimming and Climbing | yes | a Climb Speed and a Swim Speed equal to your Speed, and +5 to Strength (Athletics) checks to climb or swim ([when the story asks for one](srd-5.2.1-story-turns.md#checks-the-story-asks-for)) |
 | Winged Boots, Wings of Flying | yes | a Fly Speed for up to an hour ([below](#items-with-a-lasting-effect)) |
 | Cloak of Invisibility, Ring of Invisibility | yes | the Invisible condition ([below](#items-with-a-lasting-effect)) |
 | Bracers of Archery | yes | proficiency with the Longbow and Shortbow, and +2 to damage rolls made with them |
-| Robe of Eyes | yes | Darkvision and Truesight out to 120 feet, and Advantage on Wisdom (Perception) checks that rely on sight |
+| Robe of Eyes | yes | Darkvision and Truesight out to 120 feet, and Advantage on Wisdom (Perception) checks that rely on sight. Light and Daylight spells can blind you ([below](#items-against-attacks-and-magic)) |
 | Eyes of Minute Seeing | no | Darkvision within 1 foot, and Advantage on Intelligence (Investigation) checks to examine something that close when the story asks for one |
 | Eyes of the Eagle | no | Advantage on Wisdom (Perception) checks that rely on sight |
 | Gloves of Thievery | no | +5 to Dexterity (Sleight of Hand) checks |
 | Goggles of Night | no | Darkvision out to 60 feet, or 60 feet farther |
-| Periapt of Proof against Poison | yes | Immunity to Poison damage and the Poisoned condition |
+| Periapt of Proof against Poison | yes | Immunity to Poison damage and the Poisoned condition, also one you already had, while you wear it |
 | Periapt of Health | yes | 2d4 + 2 Hit Points [once a day](#actions), and Advantage on saves to avoid or end the Poisoned condition |
 | Periapt of Wound Closure | yes | a 9 or lower on your Death Saving Throw counts as a 10, and a Hit Point Die gives back twice as much |
 | Pearl of Power | yes, by a spellcaster | a spell slot of level 3 or lower [once a day](#actions) |
 | Brooch of Shielding | yes | Resistance to Force damage, and Immunity to damage from Magic Missile |
-| Boots of the Winterlands | yes | Resistance to Cold damage |
+| Boots of the Winterlands | yes | Resistance to Cold damage, no Difficult Terrain from ice and snow, and no harm from extreme cold |
 | Ioun Stone of Agility, Fortitude, Insight, Intellect, Leadership or Strength | yes | +2 to its ability score, up to 20 |
 | Ioun Stone of Awareness | yes | Advantage on Initiative rolls and Wisdom (Perception) checks |
 | Ioun Stone of Protection | yes | +1 to Armor Class |
@@ -85,7 +94,9 @@ row's `equipped` flag means worn (rings, cloaks, belts) or held (wands).
 | Adamantine armor | no | a Critical Hit against you is a normal hit |
 | Mithral armor | no | no Strength requirement and no Disadvantage on Stealth |
 | Elven Chain | no | +1 to Armor Class, and you count as trained with it |
-| Dwarven Plate, Glamoured Studded Leather | no | +2, or +1, to Armor Class |
+| Dwarven Plate | no | +2 to Armor Class. When the story pushes you along the ground, you can be moved up to 10 feet less |
+| Glamoured Studded Leather | no | +1 to Armor Class, and a Bonus Action gives it another look, or its own back |
+| Lantern of Revealing | no | a [lamp](#lamp-and-tinderbox-bounded-exposed-fuel-branch) with a hood. Invisible creatures in its Bright Light can be seen |
 | Wand of Magic Detection, Wand of Magic Missiles | no | spells from charges, below |
 | Wand of Binding, Wand of Fear | yes | [spells from charges](#casting-from-an-item) |
 | Wand of Fireballs, Lightning Bolts, Paralysis, Polymorph or Web | yes, by a spellcaster | [spells from charges](#casting-from-an-item) |
@@ -161,10 +172,10 @@ Until then it is an ordinary weapon of its kind. `weaponItems`
 | Dragon Slayer | no | +1, and 3d6 extra damage to a Dragon |
 | Giant Slayer | no | +1; a Giant it hits takes 2d6 extra damage and makes a DC 15 Strength save or has the Prone condition |
 | Mace of Smiting | no | +1, or +3 against a Construct; a natural 20 deals 7 extra Bludgeoning damage, or 14 to a Construct, which is destroyed at 25 Hit Points or fewer |
-| Mace of Disruption | yes | 2d6 extra Radiant damage to a Fiend or an Undead; one left with 25 Hit Points or fewer makes a DC 15 Wisdom save or is destroyed, and is Frightened on a success |
-| Flame Tongue | yes | 2d6 extra Fire damage while it burns |
+| Mace of Disruption | yes | 2d6 extra Radiant damage to a Fiend or an Undead; one left with 25 Hit Points or fewer makes a DC 15 Wisdom save or is destroyed, and is Frightened on a success. It sheds light while held |
+| Flame Tongue | yes | 2d6 extra Fire damage while it burns, and light |
 | Frost Brand | yes | 1d6 extra Cold damage, and Resistance to Fire damage while held |
-| Weapon of Warning | yes | Advantage on Initiative rolls while held |
+| Weapon of Warning | yes | while you carry it, Advantage on Initiative rolls for you and for companions within 30 feet, and it wakes you when a fight starts |
 | Scimitar of Speed | yes | +2, and one attack with it as a Bonus Action on each of your turns |
 | Nine Lives Stealer | yes | +2; a creature with fewer than 100 Hit Points attacked with a natural 20 makes a DC 15 Constitution save or is slain. It has 1d8 + 1 charges and loses one for each creature slain |
 | Sword of Life Stealing | yes | a natural 20 deals 15 extra Necrotic damage, and you gain as many Temporary Hit Points as the creature takes |
@@ -187,6 +198,23 @@ foe Edda plays has Legendary Resistance, which would let it keep its head.
 The Scimitar of Speed's extra attack is `+speed` on a weapon attack. It needs no
 earlier attack and doesn't count against the Attack action. It can't be thrown, or
 joined with the Light property's extra attack or Nick.
+
+### Magic ammunition
+
+Ammunition, +1, +2 or +3 and Ammunition of Slaying are used from the inventory like
+other ammunition (`internal/rules/srd521/magic_ammunition.go`). A weapon shoots
+ordinary ammunition unless you choose another stack under **Option** in its preview,
+or with `shot-ITEM-ID` after the target in the terminal's `/weapon-attack`.
+
+- The bonus adds to the attack and damage rolls, also to those of a magic weapon.
+- A piece that hits is ordinary afterwards. One that misses keeps its magic, and you
+  can pick it up like any other.
+- Ammunition of Slaying names a creature type. A creature of that type that takes its
+  damage makes a DC 17 Constitution save and takes 6d10 more Force damage, or half as
+  much on a success.
+- A shop sells it in tens, and the storyteller gives up to 20 at once. A bought
+  Ammunition of Slaying rolls its creature type; the storyteller names the type it gives.
+- It doesn't go into a Pouch, and poison can't coat it.
 
 ### Potions and oils
 
@@ -212,8 +240,15 @@ oil takes the time its description gives, which no fight leaves. `potions`
 | Potion of Vitality | ends Exhaustion and the Poisoned condition. Each Hit Point Die you spend gives its maximum | 24 hours |
 | Potion of Water Breathing | Water Breathing | 24 hours |
 | Elixir of Health | ends Contagion and the Blinded, Deafened, Paralyzed and Poisoned conditions | at once |
-| Oil of Sharpness | one nonmagical Melee weapon you own that deals Slashing or Piercing damage becomes a +3 weapon. Applying it takes 1 minute | for good |
-| Oil of Slipperiness | Freedom of Movement. Applying it takes 10 minutes | 8 hours |
+| Potion of Animal Friendship | casts Animal Friendship at level 3, save DC 13 | as the spell |
+| Potion of Clairvoyance | casts Clairvoyance | as the spell |
+| Potion of Mind Reading | casts Detect Thoughts, save DC 13 | 10 minutes |
+| Potion of Longevity | your body is 1d6 + 6 years younger, but never younger than 13. Each one after the first has a 10 percent greater chance to age you instead | for good |
+| Philter of Love | the Charmed condition from the first creature you see within 10 minutes | 1 hour |
+| Potion of Poison | [below](#potion-of-poison) | |
+| Oil of Etherealness | casts Etherealness. Applying it takes 10 minutes | 1 hour |
+| Oil of Sharpness | one nonmagical Melee weapon, or up to 20 pieces of nonmagical ammunition, that deals Slashing or Piercing damage becomes +3. Applying it takes 1 minute | for good |
+| Oil of Slipperiness | Freedom of Movement. Applying it takes 10 minutes. Poured on the ground with a Magic action, it casts Grease instead | 8 hours |
 
 None needs Concentration, so nothing that breaks Concentration ends one. The
 effects are saved on the drinker as `srd521_potions`, each with the action that
@@ -222,8 +257,27 @@ removes the ones it has passed. The spell potions are read where the spell's own
 effect is, so a creature under both gets the effect once. The same potion drunk
 again starts its time over.
 
+The potions and oils that cast a spell are in the
+[table of items that cast](#casting-from-an-item): the spell is part of the Bonus
+Action that drinks the potion. An oil that covers a creature takes one more vial for
+each size above Medium. One piece of a stack is split off when you coat or use it.
+
+The Philter of Love turns to the nearest creature you can see. When there is none, it
+waits up to 10 minutes for one to come. The storyteller plays what a longer or
+shorter life means for you.
+
 The storyteller can give all of these with `give_item`, by the item's name. A Potion
 of Resistance can name its damage type, such as "Potion of Fire Resistance".
+
+#### Potion of Poison
+
+It looks like a Potion of Healing, and the inventory says it is one. The storyteller
+knows better and is told to keep the secret. Whoever drinks it takes 4d6 Poison damage
+and makes a DC 13 Constitution save, or is Poisoned for 1 hour. The first drink, or
+Identify, tells the truth about every vial of that stack.
+
+Once you know what it is, you can give it to an enemy within 5 feet that is
+Incapacitated in a fight. Companions never hand over a false potion.
 
 ## Actions
 
@@ -342,6 +396,11 @@ pp. 205–206 and 215–251). The rules are the table `spellItems` in
 | Staff of the Woodlands | by a Druid | Animal Friendship or Speak with Animals for 1 charge; Barkskin, Locate Animals or Plants or Pass without Trace for 2; Speak with Plants for 3; Wall of Thorns for 6 | |
 | Eyes of Charming | yes | Charm Person at level 1 for 1 charge, one level higher for each extra charge, up to 3 | 13 |
 | Medallion of Thoughts | yes | Detect Thoughts for 1 charge | 13 |
+| Cloak of Arachnida | yes | Web in two Cubes side by side, once until the next dawn | 13 |
+| Wand of Secrets | no | its own [power](#powers-that-are-told) for 1 charge | |
+| Wand of Enemy Detection | yes | its own [power](#powers-that-are-told) for 1 charge | |
+| Sending Stones | no | Sending to the other stone, once until the next dawn | |
+| Potions of Animal Friendship, Clairvoyance and Mind Reading, Oils of Etherealness and Slipperiness | no | [their spells](#potions-and-oils), once: they are used up | 13 |
 | Ring of Animal Influence | no | Animal Friendship, Fear (Beasts only) or Speak with Animals for 1 charge | 13 |
 | Chime of Opening | no | Knock, 10 times in all | |
 | Cape of the Mountebank | no | [Dimension Door](spell-cohort.md#travel-spells), once until the next dawn | |
@@ -386,6 +445,9 @@ pp. 205–206 and 215–251). The rules are the table `spellItems` in
 - **Paralyzing ray.** It isn't a spell: nothing is cast, and it needs no
   Concentration. The target makes a Constitution save or is Paralyzed for 1 minute,
   and saves again at the end of each of its turns.
+- **Later uses.** What a spell lets you do on later turns, and ending its
+  Concentration, is on the sheet of whoever cast it from the item, also of a character
+  with no spells of its own.
 - **GM rulings.** A spell that needs a ruling needs the same one from an item. Get it
   while you hold or wear the item. An item that changes the size of a spell's area
   needs a ruling of its own: the Wand of Fear's Cone is twice as long as the
@@ -434,6 +496,25 @@ spellbook is [somewhere else](wizard-and-sorcerer.md#spellbooks-as-items-1767-17
 That section also covers notes, other Wizards' books and copies of your own. The
 inventory response lists what a copy takes under `spellbook_copy`.
 
+### Powers that are told
+
+Some powers show or say something that only the storyteller knows
+(`internal/rules/srd521/told_items.go`). You use them on the sheet, which takes the
+action and the charge. The storyteller then says what they find or what comes back, as
+for a [spell that is told](spell-cohort.md).
+
+| Item | Power |
+|---|---|
+| Wand of Secrets | points at the nearest secret door or trap within 60 feet |
+| Wand of Enemy Detection | for 1 minute, or until you put it away, the direction of the nearest creature within 60 feet that is Hostile to you |
+| Sending Stones | a message to whoever bears the other stone, and the answer. The pair is one row in the inventory |
+| Crystal Ball of Mind Reading | Detect Thoughts, save DC 17, on creatures the Scrying's sensor sees within 30 feet of it |
+| Crystal Ball of Telepathy | telepathy with creatures the sensor sees within 30 feet of it, which takes no action, and Suggestion on one of them, save DC 17, once until the next dawn |
+| Crystal Ball of True Seeing | Truesight out to 120 feet from the sensor |
+
+What works through the sensor ends with the Scrying and needs no Concentration of its
+own.
+
 ## Dawn
 
 Dawn is 06:00 campaign time. Every item that a dawn changes gets its dawns with your
@@ -465,9 +546,37 @@ merged into a Wild Shape form.
   can't regain any, gives nothing. The ring's row keeps the campaign second it has
   paid up to (`srd521_regenerated_at`) while it is worn, so time it is off is never
   paid. The Ioun Stone of Regeneration follows the same rules with 15 Hit Points for
-  each full hour.
+  each full hour. The storyteller is told that a lost body part regrows in 1d6 + 1 days.
 - **Warmth** rolls 2d8 for each instance of Cold damage and takes it before any
   Resistance halves the rest.
+
+## Items against attacks and magic
+
+`worn_fight.go` (`internal/rules/srd521`), `worn_magic.go` (`internal/combat`) and
+`missile_reactions.go` (`internal/engine`) play them.
+
+- **Cloak of Displacement**: every attack roll against you has Disadvantage. When you
+  take damage it stops until the start of your next turn, and it doesn't work while
+  your Speed is 0.
+- **Gloves of Missile Snaring** (`combat-snare-missile`): when a ranged weapon or a
+  thrown one hits you and you have a free hand, a Reaction lowers the damage by 1d10 +
+  your Dexterity modifier. At 0 you catch the missile.
+- **Arrow-Catching Shield** (`combat-catch-arrow`): another +2 to Armor Class against
+  ranged attack rolls. When one hits a companion within 5 feet of you, a Reaction makes
+  you the target. The same roll then counts against your Armor Class.
+- **Scarab of Protection** joins the [failed save window](failed-save-window.md) as
+  `scarab-of-protection`, for a save against a Necromancy spell or the harmful effect of
+  an Undead. It has 12 charges and crumbles with the last.
+- **Advantage against spells**, from the mantle and the scarab, counts for a
+  creature's spells, your own area spells, and a save the storyteller says is against
+  a spell.
+- **Robe of Eyes**: Light cast on the robe, or Daylight cast within 5 feet of it, gives
+  you the Blinded condition for 1 minute. You save at the end of each of your turns,
+  against DC 11 for Light and 15 for Daylight. Outside a fight the saves are rolled at
+  once. The preview warns you before you cast one of them yourself.
+
+A creature with a ranged attack that has no attack on you shoots at the nearest
+companion it can see.
 
 ## Items that move you
 
@@ -491,6 +600,8 @@ merged into a Wild Shape form.
 | Wings of Flying | a Fly Speed of 60 feet | none | after 1 hour, or with a Magic action. They can't be used again for 1d12 hours |
 | Cloak of Invisibility | the Invisible condition | 3, and regains 1d3 at dawn | after 1 hour, or when you pull the hood down, which takes no action |
 | Ring of Invisibility | the Invisible condition | none | with a Bonus Action |
+| Boots of Speed | twice your walking Speed, and Disadvantage on Opportunity Attacks against you | 10 minutes in all until a Long Rest | with a Bonus Action. The minutes left are kept |
+| Gem of Seeing | Truesight out to 120 feet | 3, and regains 1d3 at dawn | after 10 minutes |
 
 - The effect also ends when the item comes off or loses its Attunement, and when it
   merges into a Wild Shape form. `settleWornPowers` checks this after each confirmed
@@ -516,55 +627,41 @@ merged into a Wild Shape form.
   dwarves, counts only for a check
   [the story asks for](srd-5.2.1-story-turns.md#checks-the-story-asks-for). A check
   you make from the sheet by yourself has no purpose Edda knows.
-- A Light or a Daylight spell doesn't blind the wearer of a Robe of Eyes.
 - The GM can rule a character's height only outside encounters, so a flight that ends
   in a fight makes nobody fall.
-- The Ring of Evasion isn't offered on a save rolled in a story turn or by the owner's
-  tools, or on a condition's automatic failure.
-- The Ring of Free Action doesn't change overland travel. The Ring of Regeneration
-  regrows no lost body part, and the Ring of Warmth's comfort in extreme cold has no
-  effect, because Edda plays neither.
+- The Ring of Evasion isn't offered on a condition's automatic failure. The Scarab of
+  Protection isn't offered on a save against a declared effect.
+- Nothing in a fight moves you against your will, so the Reaction of Dwarven Plate
+  belongs to the story.
 - The paralyzing ray reaches creatures in the active encounter only.
 - Some staffs lack a property: the Staff of
   Swarming Insects' Insect Cloud, the Staff of the Woodlands'
   Tree Form, and the Staff of Charming's Reflect Enchantment and Resist
   Enchantment.
-- The greater Crystal Balls cast Scrying only. What they add at the spell's sensor
-  (Detect Thoughts, telepathy and Suggestion, Truesight) is not played.
-- Some worn items lack a property: Dwarven Plate's Reaction against being moved,
-  Glamoured Studded Leather's appearance, the Cloak of Elvenkind's Disadvantage on
-  checks to notice you, the Boots of the Winterlands' footing on ice, and the Robe of
-  Stars' stars and Astral travel.
-- The Periapt of Proof against Poison keeps a new Poisoned condition away. One you
-  already had when you put it on stays.
+- The Robe of Stars lacks its stars and its Astral travel.
 - An Ioun Stone goes up and comes down outside encounters, in no time. One whose
   attunement ends stays up without effect.
 - The Helm of Telepathy's telepathy is told to the player and the storyteller. No
   action sends a message by it.
 - Metamagic doesn't change a spell cast from an item.
 - An item's Detect Magic holds no concentration and offers no follow-up study.
-- Some named weapons lack a property: the light of the Flame Tongue, the Frost Brand
-  and the Mace of Disruption; the Frost Brand's power over nonmagical flames; moving
-  the Defender's bonus to your Armor Class; the Holy Avenger's aura; the Sword of
-  Sharpness's Exhaustion and its damage to objects. The Weapon of Warning works only
-  while held, and only for its wielder's Initiative.
+- Some named weapons lack a property: the Frost Brand's light in freezing temperatures
+  and its power over nonmagical flames; moving the Defender's bonus to your Armor
+  Class; the Holy Avenger's aura; the Sword of Sharpness's Exhaustion and its damage to
+  objects.
 - The Prone save of a Giant Slayer and the wound of a Sword of Wounding need an
   encounter.
 - A Flame Tongue keeps burning when its wielder has the Unconscious condition.
 - Clock changes from travel, crafting and other actions don't recharge the Wand of
   Magic Detection.
 - Signal Whistle range isn't checked against a listener's position.
-- A bought Ring or Armor of Resistance has no damage type, so it can't be worn.
 - Magic items that this page doesn't name have no effect yet. The
   [reconciliation](investigations/issue-278-item-reconciliation.md) lists them.
 - You can drink a potion or apply an oil to yourself only. Giving one to another
-  creature isn't played, except a Potion of Healing.
+  creature isn't played, except a Potion of Healing or of Poison.
 - Drinking a second potion while the first still works doesn't roll on the Potion
   Miscibility table.
-- An Oil of Sharpness coats a single weapon. A stack of weapons and ammunition can't
-  be coated. An Oil of Slipperiness can't be poured on the ground.
 - A Potion of Giant Strength does nothing for a Druid's Wild Shape form.
-- The Potions of Animal Friendship, Clairvoyance, Longevity, Mind Reading and Poison, the Philter of Love and the Oil of Etherealness aren't played.
 - A failed reading takes no campaign time outside an encounter.
 - A scroll bought through the GM's magic item trade names no spell, so it can't be
   read.

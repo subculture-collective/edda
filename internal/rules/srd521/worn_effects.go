@@ -30,11 +30,14 @@ const (
 	IounStoneID          = "ioun-stone"
 	LuckstoneID          = "stone-of-good-luck-luckstone"
 	MithralArmorID       = "mithral-armor"
+	MantleOfResistanceID = "mantle-of-spell-resistance"
+	AmuletAgainstMagicID = "amulet-of-proof-against-detection-and-location"
 	PearlOfPowerID       = "pearl-of-power"
 	PeriaptAgainstPoison = "periapt-of-proof-against-poison"
 	PeriaptOfHealthID    = "periapt-of-health"
 	PeriaptOfWoundsID    = "periapt-of-wound-closure"
 	RingOfEvasionID      = "ring-of-evasion"
+	ScarabOfProtectionID = "scarab-of-protection"
 	RingOfFeatherFallID  = "ring-of-feather-falling"
 	RingOfFreeActionID   = "ring-of-free-action"
 	RingOfRegenerationID = "ring-of-regeneration"
@@ -60,8 +63,8 @@ const (
 func init() {
 	for id, effect := range map[string]wornEffect{
 		LuckstoneID:          {attune: true, saves: 1, checks: 1, gives: "+1 to ability checks and saving throws while you carry it"},
-		BootsOfElvenkindID:   {slot: slotFeet, advantage: []string{"stealth"}, gives: "Advantage on Dexterity (Stealth) checks while you wear them, and silent steps"},
-		CloakOfElvenkindID:   {slot: slotCloak, attune: true, advantage: []string{"stealth"}, gives: "Advantage on Dexterity (Stealth) checks while you wear it; the Disadvantage on checks to notice you is not played yet"},
+		BootsOfElvenkindID:   {slot: slotFeet, advantage: []string{"stealth"}, gives: "Advantage on Dexterity (Stealth) checks while you wear them, and silent steps", tells: "the character's steps make no sound, whatever it walks on"},
+		CloakOfElvenkindID:   {slot: slotCloak, attune: true, elusive: true, advantage: []string{"stealth"}, gives: "Advantage on Dexterity (Stealth) checks while you wear it, and Wisdom (Perception) checks made to perceive you have Disadvantage", tells: "Wisdom (Perception) checks made to perceive the character have Disadvantage"},
 		EyesOfTheEagleID:     {slot: slotLenses, advantage: []string{InvolvesSight}, gives: "Advantage on Wisdom (Perception) checks that rely on sight while you wear them"},
 		GlovesOfThieveryID:   {slot: slotGloves, skill: "sleight-of-hand", skillBonus: 5, gives: "+5 to Dexterity (Sleight of Hand) checks while you wear them, which nobody can perceive"},
 		EyesOfMinuteSeeingID: {slot: slotLenses, advantage: []string{InvolvesCloseLook}, sight: 1, gives: "Darkvision and Advantage on Intelligence (Investigation) checks to examine something, both within 1 foot, while you wear them"},
@@ -69,30 +72,39 @@ func init() {
 		RingOfSwimmingID:     {swim: 40, gives: "a Swim Speed of 40 feet while you wear it"},
 		PeriaptAgainstPoison: {attune: true, immune: []string{"poison", ConditionPoisoned}, gives: "Immunity to the Poisoned condition and Poison damage while you wear it"},
 		BroochOfShieldingID:  {attune: true, damage: "force", immune: []string{MagicMissileSpell}, gives: "Resistance to Force damage and Immunity to damage from Magic Missile while you wear it"},
-		BootsOfWinterlandsID: {slot: slotFeet, attune: true, damage: "cold", gives: "Resistance to Cold damage while you wear them; walking on ice and bearing extreme cold are not played yet"},
+		BootsOfWinterlandsID: {slot: slotFeet, attune: true, damage: "cold", iceWalk: true, immune: []string{AgainstExtremeCold}, gives: "Resistance to Cold damage while you wear them; ice and snow are no Difficult Terrain to you, and temperatures of 0 degrees Fahrenheit or lower don't harm you", tells: "ice and snow don't slow the character, and extreme cold doesn't harm it"},
 		RobeOfStarsID:        {attune: true, saves: 1, gives: "+1 to saving throws while you wear it; its stars and its way to the Astral Plane are not played yet"},
 
 		BootsOfStridingID:  {slot: slotFeet, attune: true, striding: true, gives: "no armor reduces your Speed while you wear them, and once on each of your turns you can jump up to 30 feet for 10 feet of movement"},
-		SpiderSlippersID:   {slot: slotFeet, attune: true, climbs: true, gives: "a Climb Speed equal to your Speed while you wear them; you move on walls and ceilings with your hands free, but not on a slippery surface, such as one covered by ice or oil"},
+		SpiderSlippersID:   {slot: slotFeet, attune: true, climbs: true, gives: "a Climb Speed equal to your Speed while you wear them; you move on walls and ceilings with your hands free, but not on a slippery surface, such as one covered by ice or oil", tells: "the character walks on walls and ceilings with its hands free, but not on ice, oil or another slippery surface"},
 		GlovesOfSwimmingID: {slot: slotGloves, attune: true, climbs: true, swims: true, athletics: 5, gives: "a Climb Speed and a Swim Speed equal to your Speed while you wear them, and +5 to Strength (Athletics) checks made to climb or swim"},
 		BracersOfArcheryID: {slot: slotBracers, attune: true, bows: 2, gives: "proficiency with the Longbow and Shortbow and +2 to damage rolls made with them while you wear them"},
-		RobeOfEyesID:       {attune: true, advantage: []string{InvolvesSight}, sight: 120, truesight: 120, gives: "Advantage on Wisdom (Perception) checks that rely on sight, and Darkvision and Truesight out to 120 feet, while you wear it; how a Light or a Daylight spell blinds its wearer is not played yet"},
+		RobeOfEyesID:       {attune: true, advantage: []string{InvolvesSight}, sight: 120, truesight: 120, gives: "Advantage on Wisdom (Perception) checks that rely on sight, and Darkvision and Truesight out to 120 feet, while you wear it; a Light spell cast on the robe, or a Daylight spell cast within 5 feet of it, gives you the Blinded condition for 1 minute, with a Constitution saving throw at the end of each of your turns (DC 11 for Light, DC 15 for Daylight)", tells: "the robe sees in every direction; a Light spell cast on it, or a Daylight spell cast within 5 feet of it, blinds the character for a minute"},
 		PeriaptOfWoundsID:  {attune: true, mending: true, gives: "a 9 or lower on your Death Saving Throw counts as a 10 while you wear it, and each Hit Point Die you spend gives back twice as many Hit Points"},
 		PeriaptOfHealthID:  {attune: true, acts: true, charges: recharge{max: 1, full: true}, saveAgainst: ConditionPoisoned, gives: "you can take a Magic action to regain 2d4 + 2 Hit Points while you wear it, once until the next dawn, and you have Advantage on saving throws to avoid or end the Poisoned condition"},
 		PearlOfPowerID:     {attune: true, caster: true, acts: true, charges: recharge{max: 1, full: true}, gives: "you can take a Magic action to regain an expended spell slot of level 3 or lower while you carry it, once until the next dawn"},
 
 		RingOfEvasionID:      {attune: true, charges: recharge{max: 3, die: 3}, gives: "when you fail a Dexterity saving throw while you wear it, you can take a Reaction and spend 1 of its 3 charges to succeed instead; it regains 1d3 each dawn"},
+		ScarabOfProtectionID: {attune: true, armorClass: 1, spellSaves: true, charges: recharge{max: 12}, gives: "+1 to Armor Class and Advantage on saving throws against spells while it is on your person; when you fail a saving throw against a Necromancy spell or a harmful effect of an Undead, you can take a Reaction and spend 1 of its 12 charges to succeed instead, and it crumbles into powder with the last one"},
 		RingOfFeatherFallID:  {attune: true, gives: "you take no damage from falling while you wear it: you descend 60 feet each round"},
 		RingOfFreeActionID:   {attune: true, gives: "Difficult Terrain costs you no extra movement while you wear it, and magic can neither reduce your Speeds nor give you the Paralyzed or Restrained condition"},
-		RingOfRegenerationID: {attune: true, gives: "you regain 1d6 Hit Points every 10 minutes while you wear it, if you have at least 1 Hit Point; regrowing a lost body part is not played yet"},
-		RingOfWarmthID:       {attune: true, gives: "it takes 2d8 from any Cold damage dealt to you while you wear it; bearing extreme cold is not played yet"},
+		RingOfRegenerationID: {attune: true, gives: "you regain 1d6 Hit Points every 10 minutes while you wear it, if you have at least 1 Hit Point; a lost body part regrows in 1d6 + 1 days if you have at least 1 Hit Point the whole time", tells: "a body part the character loses regrows after 1d6 + 1 days, as long as it has at least 1 Hit Point the whole time"},
+		RingOfWarmthID:       {attune: true, immune: []string{AgainstExtremeCold}, gives: "it takes 2d8 from any Cold damage dealt to you while you wear it, and temperatures of 0 degrees Fahrenheit or lower don't harm you or what you wear and carry", tells: "extreme cold doesn't harm the character or what it wears and carries"},
+
+		MantleOfResistanceID: {slot: slotCloak, attune: true, spellSaves: true, gives: "Advantage on saving throws against spells while you wear it"},
+		AmuletAgainstMagicID: {attune: true, gives: "Divination spells can't target you while you wear it, and magical scrying sensors can't perceive you", tells: "Divination spells can't target the character, and magical scrying sensors can't perceive it"},
+
+		CloakOfDisplacementID: {slot: slotCloak, attune: true, displaces: true, gives: "attack rolls against you have Disadvantage while you wear it, but not from when you take damage until the start of your next turn, and not while your Speed is 0", tells: "the cloak makes the character appear to stand near where it really is"},
+
+		GlovesOfSnaringID:     {slot: slotGloves, attune: true, gives: "when an attack roll with a ranged or thrown weapon hits you while you wear them and have a free hand, you can take a Reaction to lower the damage by 1d10 plus your Dexterity modifier, and catch the missile if that takes it to 0"},
+		ArrowCatchingShieldID: {attune: true, arrows: arrowShieldArmor, gives: "another +2 to Armor Class against ranged attack rolls while you wield it, and when a ranged attack roll hits a target within 5 feet of you, you can take a Reaction to become the target instead"},
 
 		SentinelShieldID:   {advantage: []string{AdvantageInitiative, "perception"}, gives: "Advantage on Initiative rolls and Wisdom (Perception) checks while you hold it"},
 		ElvenChainID:       {armorClass: 1, trained: true, gives: "+1 to Armor Class while you wear it, and you count as trained with it"},
 		MithralArmorID:     {light: true, gives: "it asks for no Strength and gives no Disadvantage on Dexterity (Stealth) checks"},
 		AdamantineArmorID:  {noCritical: true, gives: "a Critical Hit against you is a normal hit while you wear it"},
-		DwarvenPlateID:     {armorClass: 2, gives: "+2 to Armor Class while you wear it; its Reaction against being moved is not played yet"},
-		GlamouredLeatherID: {armorClass: 1, gives: "+1 to Armor Class while you wear it; its changing appearance is not played yet"},
+		DwarvenPlateID:     {armorClass: 2, gives: "+2 to Armor Class while you wear it; when something moves you along the ground against your will, you can take a Reaction to lower that distance by up to 10 feet, which the narrator applies in the story", tells: "when something moves the character along the ground against its will, it can take a Reaction to be moved up to 10 feet less"},
+		GlamouredLeatherID: {armorClass: 1, gives: "+1 to Armor Class while you wear it"},
 
 		IounStoneID + "/protection":   {attune: true, armorClass: 1, gives: "+1 to Armor Class while it orbits your head"},
 		IounStoneID + "/regeneration": {attune: true, gives: "you regain 15 Hit Points at the end of each hour it orbits your head, if you have at least 1 Hit Point"},
@@ -189,11 +201,20 @@ func applyWornBonuses(sheet *CharacterSheet, i wornItem, source string) {
 	if e.mending {
 		sheet.mending = source
 	}
+	if e.arrows > 0 {
+		sheet.arrowShield = Term{Label: i.Name, Value: e.arrows, SourceID: source}
+	}
 	if e.bows > 0 {
 		sheet.bows = Term{Label: i.Name, Value: e.bows, SourceID: source}
 	}
 	if e.noCritical {
 		sheet.noCritical = i.Name
+	}
+	if e.spellSaves && sheet.spellSave.Label == "" {
+		sheet.spellSave = Term{Label: i.Name, SourceID: source}
+	}
+	if e.tells != "" {
+		sheet.tells = append(sheet.tells, i.Name+": "+e.tells)
 	}
 	sheet.lightArmor, sheet.trainedArmor = sheet.lightArmor || e.light, sheet.trainedArmor || e.trained
 }
@@ -244,6 +265,42 @@ func WornImmunity(stats []byte, to string, now int) (name, source string) {
 func WornRing(stats []byte, family string, now int) (id, name string) {
 	item, _ := wornNow(stats, now, func(i wornItem) bool { return i.Family == family })
 	return item.id, item.Name
+}
+
+// ItemLight is the light that something a character holds sheds.
+type ItemLight struct {
+	Item, Name, Source string
+	Bright, Dim        int
+}
+
+// HeldLights are the lights of the magic items in the character's hands, for as long
+// as it holds them.
+func HeldLights(stats []byte, now int) []ItemLight {
+	b := readBuild(stats)
+	if _, wears := formWears(b); GearAway(b, now) && !wears {
+		return nil
+	}
+	items, err := readWornItems(stats)
+	if err != nil {
+		return nil
+	}
+	var lights []ItemLight
+	w := readWearing(stats)
+	for _, i := range items {
+		if i.effect.bright+i.effect.dim > 0 && (i.Lit || !i.effect.lit) && i.on(w) {
+			lights = append(lights, ItemLight{Item: i.id, Name: i.Name, Source: itemIdentityPrefix + i.Family, Bright: i.effect.bright, Dim: i.effect.dim})
+		}
+	}
+	return lights
+}
+
+// SpellSaveItem is the worn item that gives Advantage on saving throws against
+// spells, or an empty Term.
+func (s *CharacterSheet) SpellSaveItem() Term {
+	if s == nil {
+		return Term{}
+	}
+	return s.spellSave
 }
 
 // SpringingBoots reports a character who can jump up to 30 feet for 10 feet of

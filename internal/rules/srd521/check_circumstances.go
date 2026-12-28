@@ -17,6 +17,11 @@ const (
 	InvolvesDwarves   = "dealing-with-dwarves"
 	InvolvesQuarry    = "finding-marked-quarry"
 
+	// AgainstExtremeCold and AgainstExtremeHeat are the environment's saves, which
+	// some characters make without a roll.
+	AgainstExtremeCold = "extreme-cold"
+	AgainstExtremeHeat = "extreme-heat"
+
 	// CircumstanceLimit is the most characters a reason for Advantage or
 	// Disadvantage has.
 	CircumstanceLimit = 80
@@ -38,18 +43,67 @@ func CheckInvolves() []string {
 	return []string{InvolvesClimbing, InvolvesSwimming, InvolvesSight, InvolvesHearing, InvolvesCloseLook, InvolvesDwarves, InvolvesQuarry}
 }
 
-// SaveAgainst lists the conditions that some characters avoid or end more
+// SaveAgainst lists the conditions and the weather that some characters resist more
 // easily.
 func SaveAgainst() []string {
-	return []string{ConditionCharmed, ConditionFrightened, ConditionPoisoned}
+	return []string{ConditionCharmed, ConditionFrightened, ConditionPoisoned, AgainstExtremeCold, AgainstExtremeHeat}
+}
+
+// WeatherDamage is the damage type whose Resistance or Immunity makes a creature
+// succeed on a save against extreme cold or heat, or "" for a condition (SRD 5.2.1
+// "Environmental Effects"; adapted, see Attribution).
+func WeatherDamage(against string) string {
+	switch against {
+	case AgainstExtremeCold:
+		return "cold"
+	case AgainstExtremeHeat:
+		return "fire"
+	}
+	return ""
+}
+
+// WeatherImmunity names what makes the character succeed on a save against extreme cold
+// or heat without a roll, or "".
+func WeatherImmunity(sheet *CharacterSheet, stats []byte, against string, now int) string {
+	damage := WeatherDamage(against)
+	if damage == "" || sheet == nil {
+		return ""
+	}
+	for _, r := range sheet.Resistances {
+		if r.DamageType == damage {
+			return r.Name
+		}
+	}
+	for _, to := range []string{against, damage} {
+		if name, _ := WornImmunity(stats, to, now); name != "" {
+			return name
+		}
+	}
+	return ""
+}
+
+// HotArmor names the Medium or Heavy armor the character wears, which gives its saves
+// against extreme heat Disadvantage, or is "".
+func HotArmor(stats []byte) string {
+	worn := readWearing(stats).Armor
+	if armor, ok := lookupArmor(worn); ok && armor.ArmorCategory != "light" {
+		return armorNames[worn]
+	}
+	return ""
 }
 
 // Circumstances are what the storyteller says about a check beside what it
 // tests and its DC. The player reads all of it.
 type Circumstances struct {
 	Involves []string `json:"involves,omitempty"`
-	// Against is the condition a saving throw avoids or ends.
+	// Against is the condition a saving throw avoids or ends, or the extreme cold or
+	// heat it is made in.
 	Against string `json:"against,omitempty"`
+	// Spell says that a saving throw is against a spell.
+	Spell bool `json:"spell,omitempty"`
+	// Deathly says that a saving throw is against a Necromancy spell or a harmful effect
+	// that comes from an Undead.
+	Deathly bool `json:"undead,omitempty"`
 	// Gear is the name of one item the character uses for it.
 	Gear string `json:"gear,omitempty"`
 	// Advantage and Disadvantage say why the scene gives one.
@@ -71,6 +125,10 @@ func (c Circumstances) Validate(kind string) error {
 		return fmt.Errorf("against is for a saving throw")
 	case c.Against != "" && !slices.Contains(SaveAgainst(), c.Against):
 		return fmt.Errorf("against can't be %q", c.Against)
+	case c.Deathly && kind != SavingThrow:
+		return fmt.Errorf("undead is for a saving throw")
+	case c.Spell && kind != SavingThrow:
+		return fmt.Errorf("spell is for a saving throw")
 	}
 	for _, reason := range []string{c.Advantage, c.Disadvantage} {
 		if len([]rune(reason)) > CircumstanceLimit {
@@ -96,8 +154,13 @@ func (c Circumstances) Lines() []string {
 			out = append(out, "It relies on "+sense)
 		}
 	}
-	if c.Against != "" {
+	if WeatherDamage(c.Against) != "" {
+		out = append(out, "It is against "+strings.ReplaceAll(c.Against, "-", " "))
+	} else if c.Against != "" {
 		out = append(out, "It is against the "+titleWord(c.Against)+" condition")
+	}
+	if c.Spell {
+		out = append(out, "It is against a spell")
 	}
 	return out
 }
@@ -109,6 +172,10 @@ type CheckRuling struct {
 	// Bonus is what gear adds, and Advantage what gives it, by name.
 	Bonus, Advantage []Term
 	Disadvantage     []string
+	// Spell says that a saving throw is against a spell.
+	Spell bool
+	// Deathly says that it is against a Necromancy spell or an Undead's effect.
+	Deathly bool
 }
 
 // gearRule is what one item does for a check that uses it. The storyteller says
@@ -195,7 +262,7 @@ func (g CheckGear) Refusal(check Check) string {
 // Rule returns check with what the storyteller said about it. gear is the item
 // it names, or nil, and helps are the live effects that give it Advantage.
 func (c Circumstances) Rule(check Check, gear *CheckGear, helps []Term) Check {
-	ruling := CheckRuling{Involves: c.Involves, Advantage: slices.Clone(helps)}
+	ruling := CheckRuling{Involves: c.Involves, Advantage: slices.Clone(helps), Spell: c.Spell, Deathly: c.Deathly}
 	if c.Advantage != "" {
 		ruling.Advantage = append(ruling.Advantage, Term{Label: strings.TrimRight(c.Advantage, ".")})
 	}
@@ -240,6 +307,9 @@ func rulingAdvantage(sheet *CharacterSheet, check Check) []Term {
 		if item, has := sheet.itemAdvantage[roll]; has && !slices.Contains(out, item) {
 			out = append(out, item)
 		}
+	}
+	if check.Ruling.Spell && check.Kind == SavingThrow && sheet.spellSave.Label != "" {
+		out = append(out, sheet.spellSave)
 	}
 	out = append(out, check.Ruling.Advantage...)
 	if check.Kind == AbilityCheck && check.trainedTool && skillProficient(sheet, check.Skill) {

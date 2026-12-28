@@ -173,6 +173,7 @@ func (r *emanationRun) syncAreas(ctx context.Context, encounter *combat.Encounte
 	for i := range encounter.Actors {
 		if a := &encounter.Actors[i]; a.Player && a.ID == caster.ID {
 			a.FreeMovement, a.RingFree = srd521.Unhindered(caster.Stats, now)
+			encounter.Wear(a.ID, srd521.ReadWornMagic(caster.Stats, now))
 			if a.FreeMovement {
 				a.SlowedFeet, a.SlowedBy = 0, uuid.Nil
 			}
@@ -466,6 +467,9 @@ func (r *emanationRun) zoneTrigger(ctx context.Context, encounter *combat.Encoun
 	// A creature the webs already hold needs no second save.
 	if zone.Spell == srd521.WebSpell && slices.ContainsFunc(actor.Instances, func(i srd521.ConditionInstance) bool { return i.ID == srd521.ZoneHold(zone.Spell, zone.CastID).ID }) {
 		return nil
+	}
+	if free, err := webWalks(ctx, r.tx, r.campaignID, id, actor.Player, zone.Spell); err != nil || free {
+		return err
 	}
 	switch zone.Spell {
 	case srd521.ConjureElementalSpell:
@@ -792,6 +796,16 @@ func (r *emanationRun) areaTurnEnd(ctx context.Context, encounter *combat.Encoun
 			r.areaNotes = append(r.areaNotes, fmt.Sprintf("The %s condition from %s ends.", i.Condition, srd521.ConcentrationLabel(i.Source[strings.LastIndex(i.Source, "/")+1:])))
 		}
 		encounter.EndHail()
+		now, err := r.now(ctx, encounter)
+		if err != nil {
+			return err
+		}
+		ended := encounter.EndExpired(now)
+		for _, a := range encounter.Actors {
+			for _, i := range ended[a.ID] {
+				r.areaNotes = append(r.areaNotes, fmt.Sprintf("%s no longer has the %s condition.", a.Name, abilityLabel(i.Condition)))
+			}
+		}
 	}
 	return nil
 }

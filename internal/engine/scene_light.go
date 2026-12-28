@@ -26,6 +26,9 @@ func (r *emanationRun) sceneLight(ctx context.Context, encounter *combat.Encount
 	if err != nil {
 		return nil, err
 	}
+	if emitter != nil {
+		light.RevealFeet = emitter.RevealFeet
+	}
 	if !ruled {
 		emitter = nil
 	}
@@ -121,7 +124,7 @@ func (r *emanationRun) sceneLight(ctx context.Context, encounter *combat.Encount
 	}
 	// Without a light ruling only a sight that sees Invisible creatures or
 	// through Darkness counts; an encounter without one reads no light.
-	if !ruled && !hallow && len(light.Truesight) == 0 && len(light.Blindsight) == 0 && len(light.SeesInvisible) == 0 && light.Spiked == uuid.Nil {
+	if !ruled && !hallow && len(light.Truesight) == 0 && len(light.Blindsight) == 0 && len(light.SeesInvisible) == 0 && light.Spiked == uuid.Nil && light.RevealFeet == 0 {
 		return nil, nil
 	}
 	return light, nil

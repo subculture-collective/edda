@@ -2,10 +2,10 @@ package game
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
@@ -34,8 +34,25 @@ func ReadPotions(ctx context.Context, database statedb.DBTX, campaign, actor uui
 // potionWeapon is a weapon an Oil of Sharpness can coat.
 type potionWeapon struct {
 	ID    uuid.UUID
-	Name  string
-	Stack bool
+	Label string
+}
+
+// coatable is what an Oil of Sharpness can coat in an item row: one weapon of its stack, or up
+// to 20 pieces of ammunition that no earlier fight has left on its battlefield.
+func coatable(id uuid.UUID, name string, quantity int, properties []byte) (potionWeapon, bool) {
+	switch slug, _, encounter, _, _, malformed := parseAmmoRow(properties); {
+	case srd521.Coatable(properties) && quantity > 1:
+		return potionWeapon{id, "one " + name}, true
+	case srd521.Coatable(properties):
+		return potionWeapon{id, name}, true
+	case slug == "" || malformed || encounter != uuid.Nil:
+	default:
+		_, magic := srd521.ReadShot(properties)
+		if _, sharp := srd521.CoatedAmmunition(slug); sharp && !magic {
+			return potionWeapon{id, fmt.Sprintf("%d of your %s", min(quantity, srd521.CoatedPieces), name)}, true
+		}
+	}
+	return potionWeapon{}, false
 }
 
 // preparePotion fills the preview of one potion or oil and names why it can't be
@@ -66,26 +83,30 @@ func preparePotion(sheet *srd521.CharacterSheet, potion srd521.Potion, weapons [
 	p.Costs = []ActionCost{{ResourceID: "campaign-minute", Amount: potion.Apply / 60}, {ResourceID: "item:" + plan.ItemID.String(), Amount: 1}}
 	if potion.ID != srd521.OilOfSharpnessID {
 		p.Options = []string{fmt.Sprintf("Apply the %s to yourself and what you wear and carry, which takes %d minutes: you get %s. It is used up.", potion.Name, potion.Apply/60, potion.Gives())}
-		if size == "large" || size == "huge" || size == "gargantuan" {
-			return "One vial covers a creature no larger than Medium."
+		if plan.Vials = srd521.OilVials(size); plan.Vials > plan.Quantity {
+			return fmt.Sprintf("It takes %d vials to cover a %s creature, and you have %d.", plan.Vials, size, plan.Quantity)
 		}
+		p.Costs[1].Amount = plan.Vials
 		return ""
 	}
-	p.Options = []string{fmt.Sprintf("Coat a weapon with the %s, which takes 1 minute: %s. It is used up.", potion.Name, potion.Gives())}
+	p.Options = []string{fmt.Sprintf("Coat a weapon or up to %d pieces of ammunition with the %s, which takes 1 minute: %s. It is used up.", srd521.CoatedPieces, potion.Name, potion.Gives())}
 	p.Targets = nil
-	var stacks []string
 	for _, w := range weapons {
-		if w.Stack {
-			stacks = append(stacks, w.Name)
-			continue
-		}
-		p.Targets = append(p.Targets, ActionTarget{ID: w.ID, Label: w.Name})
+		p.Targets = append(p.Targets, ActionTarget{ID: w.ID, Label: w.Label})
 	}
 	if len(p.Targets) > 0 {
 		return ""
 	}
-	if len(stacks) > 0 {
-		return "One vial coats one weapon, and Edda can't take one out of a stack: " + strings.Join(stacks, ", ") + "."
+	return "You have no nonmagical Melee weapon or ammunition that deals Slashing or Piercing damage."
+}
+
+// RevealPoison makes a Potion of Poison that passed for a Potion of Healing the potion it is.
+// It leaves any other item alone.
+func RevealPoison(ctx context.Context, db statedb.DBTX, campaign, item uuid.UUID) error {
+	keys, err := json.Marshal(srd521.KnownPoison())
+	if err != nil {
+		return err
 	}
-	return "You have no nonmagical Melee weapon that deals Slashing or Piercing damage."
+	_, err = db.Exec(ctx, `UPDATE items SET name=CASE WHEN name='Potion of Healing' THEN 'Potion of Poison' ELSE name END,rarity='uncommon',properties=(properties||$3::jsonb)-$4::text,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND properties ? $4`, item, campaign, keys, srd521.FalsePotionKey)
+	return err
 }

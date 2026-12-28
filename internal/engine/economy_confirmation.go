@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
@@ -94,9 +95,20 @@ func confirmEconomy(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc dom
 		if plan.Grant.Base != "" {
 			members["srd521_base"] = plan.Grant.Base
 		}
+		if listing, err := srd521.MagicListingFor(plan.Grant.Identity); err == nil && plan.Grant.RollsType != "" {
+			rolled, err := listing.RollType(dice)
+			if err != nil {
+				return nil, err
+			}
+			maps.Copy(members, rolled)
+		}
 		properties, err := json.Marshal(members)
 		if err != nil {
 			return nil, err
+		}
+		if item, ok := srd521.ReadMagicItem(properties); ok && (plan.Grant.RollsType != "" || plan.Grant.AmmunitionPieces > 0) {
+			plan.Grant.Name, plan.Receipt.Item = item.Name, item.Name
+			plan.Narrative += fmt.Sprintf(" It is recorded as %s.", item.Name)
 		}
 		var itemID uuid.UUID
 		if err := tx.QueryRow(ctx, `INSERT INTO items(campaign_id,player_character_id,name,item_type,rarity,equipped,quantity,properties) VALUES($1,$2,$3,$4,$5,false,$6,$7) RETURNING id`, campaignID, actorID, plan.Grant.Name, plan.Grant.ItemType, plan.Grant.Rarity, max(1, plan.Grant.AmmunitionPieces), properties).Scan(&itemID); err != nil {

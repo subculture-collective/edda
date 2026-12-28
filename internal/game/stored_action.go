@@ -71,9 +71,11 @@ type StoredAction struct {
 	apart map[uuid.UUID]bool
 	Burst *BurstPlan `json:"-"`
 	// Breath is who stands in the area of a Dragonborn's Breath Weapon.
-	Breath           *CohortArea           `json:"-"`
-	HealersKit       *HealersKitPlan       `json:"-"`
-	Gear             *GearPlan             `json:"-"`
+	Breath     *CohortArea     `json:"-"`
+	HealersKit *HealersKitPlan `json:"-"`
+	Gear       *GearPlan       `json:"-"`
+	// Warning is the Weapon of Warning within reach as a fight starts.
+	Warning          *MagicAtHand          `json:"-"`
 	TerrainDiscovery *TerrainDiscoveryPlan `json:"-"`
 	MajorObservation *MajorObservationPlan `json:"-"`
 	IllusionStudy    *IllusionStudyPlan    `json:"-"`
@@ -418,7 +420,7 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		preview.Reason = fmt.Sprintf("Every %s you carry is thrown: you can pick it up when the fight ends.", weapon.Name)
 		return result, nil
 	}
-	if result.Ammo, preview.Reason, err = ReadAmmunition(ctx, database, campaign.ID, pc.ID, weapon, lock); err != nil {
+	if result.Ammo, preview.Reason, err = ReadAmmunition(ctx, database, campaign.ID, pc.ID, weapon, options.Shot, lock); err != nil {
 		return nil, err
 	} else if preview.Reason != "" {
 		return result, nil
@@ -544,6 +546,13 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 		modifier.Derivation = append(modifier.Derivation, bonus)
 		modifier.Value += bonus.Value
 	}
+	if result.Ammo != nil && quelled {
+		result.Ammo.Magic = nil
+	}
+	if bonus := result.Ammo.Shot().Term(); bonus.Value > 0 {
+		modifier.Derivation = append(modifier.Derivation, bonus)
+		modifier.Value += bonus.Value
+	}
 	// A live Sacred Weapon adds the Charisma modifier, at least +1, to this
 	// weapon's attack rolls, and to its attack modifier here.
 	if effect := srd521.DecodeSacredWeapon(properties); effect.Live(pc.ID.String(), now) && srd521.SacredWeaponImbuable(table.ID) {
@@ -613,6 +622,7 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	preview.Modifier = &modifier
 	preview.Available = true
 	preview.Reason = ""
+	preview.Choices = result.Ammo.shotChoices(intent.Kind, intent.EntryID)
 	preview.Options = []string{weaponOption(sheet, weapon)}
 	if martialNote != "" {
 		preview.Options = append(preview.Options, martialNote)

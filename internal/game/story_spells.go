@@ -75,6 +75,9 @@ type StoryMagic struct {
 	Location uuid.UUID `json:"location_id"`
 	Place    string    `json:"place"`
 	At       int       `json:"at"`
+	// Unheld marks a spell of a potion, which needs none of the Concentration it would
+	// otherwise take.
+	Unheld bool `json:"unheld,omitempty"`
 	// Until is the second it ends, or 0 for one that lasts until dispelled. A
 	// concentration spell takes it from the caster's concentration.
 	Until int `json:"until,omitempty"`
@@ -134,6 +137,9 @@ type StoryMagic struct {
 // Contract is the spell's contract.
 func (m StoryMagic) Contract() srd521.StorySpell {
 	spell, _ := srd521.LastingSpellByID(m.Spell)
+	if m.Unheld {
+		spell.Seconds, spell.Concentration = max(spell.Seconds, spell.Concentration), 0
+	}
 	return spell
 }
 
@@ -317,7 +323,8 @@ func StoryMagicOn(stats []byte, location *uuid.UUID, now int) []StoryMagic {
 	}
 	var out []StoryMagic
 	for _, m := range append(stored.Magic, stored.Here...) {
-		spell, ok := srd521.LastingSpellByID(m.Spell)
+		_, ok := srd521.LastingSpellByID(m.Spell)
+		spell := m.Contract()
 		m.Held = slices.DeleteFunc(m.Held, func(one HeldOne) bool { return m.Freed(one, now) })
 		if !ok || !spell.Lasts() || m.At > now || srd521.IsHeldSpell(m.Spell) && len(m.Held) == 0 || spell.Ward && (m.Ward == nil || !m.settledWard(now)) || spell.Serves && m.Servant == nil {
 			continue
@@ -350,7 +357,14 @@ func StoryMagicOn(stats []byte, location *uuid.UUID, now int) []StoryMagic {
 		m.exit = m.leads(location)
 		out = append(out, m)
 	}
-	return out
+	// What works through another spell ends with it.
+	live := map[string]bool{}
+	for _, m := range out {
+		live[m.Spell] = true
+	}
+	return slices.DeleteFunc(out, func(m StoryMagic) bool {
+		return m.Contract().Unmet(func(id string) bool { return live[id] }) != ""
+	})
 }
 
 // storyRuling is what the player wants of one casting, and whether the
@@ -872,7 +886,7 @@ func prepareStory(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	if !ok || pc.CurrentLocationID == nil {
 		return plan.Spell.Label + " needs a current location.", nil
 	}
-	story := &StoryPlan{Spell: spell, Live: StoryMagicOn(pc.Stats, pc.CurrentLocationID, now), Rooms: storyRooms(pc.Stats)}
+	story := &StoryPlan{Spell: plan.Item.casting().Told(spell), Live: StoryMagicOn(pc.Stats, pc.CurrentLocationID, now), Rooms: storyRooms(pc.Stats)}
 	plan.Story = story
 	if err := database.QueryRow(ctx, `SELECT name,COALESCE(properties->>'`+srd521.PlaneKey+`','') FROM locations WHERE id=$1 AND campaign_id=$2`, *pc.CurrentLocationID, campaign.ID).Scan(&story.Place, &story.Plane); err != nil {
 		return "", fmt.Errorf("read the location: %w", err)
@@ -1175,7 +1189,8 @@ func storyMagicLines(ctx context.Context, database statedb.DBTX, campaign, actor
 
 // storyFollows are the story spells that stay with the caster.
 var storyFollows = []string{srd521.AntilifeShellSpell, srd521.AntimagicFieldSpell, srd521.WindWalkSpell, srd521.FloatingDiskSpell, srd521.UnseenServantSpell, srd521.PhantomSteedSpell, srd521.SecretChestSpell, srd521.CreationSpell, srd521.AwakenSpell, srd521.FindThePathSpell, srd521.ControlWeatherSpell, srd521.TreeStrideSpell, srd521.BlinkSpell, srd521.EtherealnessSpell, srd521.DreamSpell, srd521.ProjectImageSpell, srd521.TelekinesisSpell, srd521.ContingencySpell, srd521.ShapechangeSpell, srd521.AnimalShapesSpell, srd521.TruePolymorphSpell, srd521.MagicJarSpell, srd521.AstralProjectionSpell, srd521.DisguiseSelfSpell, srd521.SeemingSpell, srd521.DancingLightsSpell, srd521.MageHandSpell, srd521.LocateObjectSpell, srd521.LocateCreatureSpell,
-	srd521.ScryingSpell, srd521.MagicAuraSpell, srd521.DetectMagicID, srd521.DetectThoughtsSpell, srd521.DetectEvilGoodSpell, srd521.DetectPoisonSpell}
+	srd521.ScryingSpell, srd521.MagicAuraSpell, srd521.DetectMagicID, srd521.DetectThoughtsSpell, srd521.DetectEvilGoodSpell, srd521.DetectPoisonSpell,
+	srd521.SensorThoughts, srd521.SensorSuggestion, srd521.WandOfEnemyDetectionID}
 
 // projectStoryMagic lists a character's live story spells on the sheet, with
 // what they can still do.

@@ -280,7 +280,7 @@ apart, in `srd521_coin_receipts`.
 ## Not supported
 
 Other products and Craft entries, scribing other spells, other magic-item
-crafting, greater Potions of Healing, selling a crafted item, abandoning or
+crafting, brewing the stronger Potions of Healing, selling a crafted item, abandoning or
 refunding a project, rulings on a project that has already started (except
 `workday-without-components`), and character creation or
 advancement that records these tool proficiencies. Campaign export carries no

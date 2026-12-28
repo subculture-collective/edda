@@ -181,8 +181,11 @@ func (g *gearRun) rolled() string {
 // isn't magic, so that Magic Resistance doesn't help it.
 func mundaneSaver(ctx context.Context, tx pgx.Tx, campaign, by, id uuid.UUID, cover string, dc int, encounter *combat.Encounter, facts *game.CreatureFacts) (*areaSaver, error) {
 	saver, err := saverForFacts(ctx, tx, campaign, by, id, "dexterity", cover, dc, encounter, facts)
-	if err != nil || facts == nil {
-		return saver, err
+	if err != nil {
+		return nil, err
+	}
+	if facts == nil {
+		return saver.notSpell(), nil
 	}
 	saver.Save.Advantage = encounter.DodgingOnDexSave(id) || encounter.Hasted(id)
 	saver.Notes = slices.DeleteFunc(saver.Notes, func(note string) bool { return note == srd521.MagicResistanceAdvantage })
@@ -952,12 +955,15 @@ func oddsOf(need int, advantage, disadvantage bool) float64 {
 // weaponPoison finds the poison that an attack with a weapon brings: on its ammunition, if it
 // uses any, or on the weapon itself.
 func weaponPoison(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, entry string, weapon srd521.Weapon, prepared *game.StoredAction, attack *srd521.AttackReceipt, target uuid.UUID, hp int, encounter *combat.Encounter, dice srd521.Dice) (int, string, error) {
-	item, _, _ := srd521.ParseWeaponEntry(entry)
+	item, options, _ := srd521.ParseWeaponEntry(entry)
 	id, err := uuid.Parse(item)
 	ammo := prepared.Ammo
+	if attack.Shot != nil {
+		return hp, "", nil
+	}
 	if weapon.Ammunition != "none" {
 		if ammo == nil {
-			if ammo, _, err = game.ReadAmmunition(ctx, tx, campaign, actor, weapon, true); err != nil {
+			if ammo, _, err = game.ReadAmmunition(ctx, tx, campaign, actor, weapon, options.Shot, true); err != nil {
 				return hp, "", err
 			}
 		}

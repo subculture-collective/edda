@@ -106,6 +106,10 @@ func IdentifyMagicItem(properties []byte) (IdentifiedObject, bool) {
 	if !ok || !item.Playable() {
 		return IdentifiedObject{}, false
 	}
+	if FalsePotion(properties) {
+		no := false
+		return IdentifiedObject{Name: "Potion of Poison", Properties: []string{"It passes for a Potion of Healing, but " + poisonGives + "."}, AttunementRequired: &no, Ongoing: []string{}}, true
+	}
 	gives, attunement := item.Gives(), item.NeedsAttunement()
 	var charges *int
 	if IsSpellItem(item.Family) {
