@@ -611,7 +611,9 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 	}
 	if casting := sheet.Spellcasting; casting != nil {
 		lines = section(lines, "Spellcasting")
-		add("Casting ability: %s (%+d)", words(casting.Ability), casting.Modifier.Value)
+		if casting.Ability != "" {
+			add("Casting ability: %s (%+d)", words(casting.Ability), casting.Modifier.Value)
+		}
 		light := false
 		for _, spell := range casting.Spells {
 			if spell.GrantedAction {

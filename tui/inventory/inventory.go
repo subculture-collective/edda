@@ -198,9 +198,11 @@ func itemLines(item domain.Item) []string {
 	}
 	// These rows already come from the current actor's private inventory.
 	owned := item.ID != uuid.Nil && item.PlayerCharacterID != nil && *item.PlayerCharacterID != uuid.Nil
-	if _, potion := srd521.ReadHealingPotion(item.Properties); owned && potion && item.Quantity > 0 && item.ItemType == domain.ItemTypeConsumable {
-		lines = append(lines, styles.Body.Render("  /drink "+item.ID.String()),
-			styles.Body.Render("  /ally-aid potion "+item.ID.String()+" lists authorized helpers at 0 HP."))
+	if potion, drink := srd521.ReadHealingPotion(item.Properties); owned && drink && item.Quantity > 0 && item.ItemType == domain.ItemTypeConsumable {
+		lines = append(lines, styles.Body.Render("  /drink "+item.ID.String()))
+		if !potion.Known() {
+			lines = append(lines, styles.Body.Render("  /ally-aid potion "+item.ID.String()+" lists authorized helpers at 0 HP."))
+		}
 	}
 	if owned && isMagic && magic.NeedsAttunement() {
 		cmd := "/attune "

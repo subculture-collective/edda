@@ -75,6 +75,14 @@ func StoryLines(stats []byte, level, hp, maxHP, xp int) []string {
 	if sheet.Exhaustion > 0 {
 		add("Condition", fmt.Sprintf("Exhaustion, level %d", sheet.Exhaustion))
 	}
+	for _, tells := range sheet.tells {
+		add("Magic item", tells)
+	}
+	for _, c := range sheet.Capabilities {
+		if c.ID == PotionOfLongevityID || strings.HasPrefix(c.ID, "potion:") || strings.HasPrefix(c.ID, "worn-power:") {
+			add("In effect", c.Label)
+		}
+	}
 	return lines
 }
 

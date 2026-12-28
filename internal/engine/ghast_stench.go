@@ -161,7 +161,7 @@ func (r *emanationRun) ghastStenchSaver(ctx context.Context, e *combat.Encounter
 		if err != nil {
 			return nil, err
 		}
-		saver.against(srd521.ConditionPoisoned)
+		saver.notSpell().against(srd521.ConditionPoisoned)
 		return saver, nil
 	}
 	// Stench isn't magical. The pinned Constitution save still flows

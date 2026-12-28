@@ -211,33 +211,44 @@ func (h *weaponItemHit) slay(ctx context.Context, tx pgx.Tx, campaignID uuid.UUI
 // nothing follows.
 func (h *weaponItemHit) save(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, ability string, encounter *combat.Encounter, dice srd521.Dice) (failed bool, err error) {
 	r := h.attack.WeaponItem
-	modifier, unknown := h.target.SaveModifier(ability)
-	if unknown != nil {
-		r.Effect = fmt.Sprintf("%s needs the creature's %s saving throw: %s.", r.Item, srd521.AbilityLabel(ability), strings.TrimSuffix(unknown.Error(), "."))
-		return false, nil
-	}
-	save := srd521.AreaSave{DC: srd521.WeaponItemSaveDC, Modifier: modifier, Advantage: h.target.MagicResistant()}
-	if save.Bless, err = rollBlessCast(ctx, tx, campaignID, h.target.ID, encounter); err != nil {
+	if r.Save, r.Effect, err = struckSave(ctx, tx, campaignID, h.target, r.Item, srd521.WeaponItemSaveDC, ability, encounter, dice); err != nil || r.Save == nil {
 		return false, err
 	}
-	if actor := encounterActor(encounter, h.target.ID); actor != nil {
+	if r.Save.Success {
+		r.Effect += "."
+	}
+	return !r.Save.Success, nil
+}
+
+// struckSave rolls the saving throw a creature makes against the magic of the weapon or the
+// ammunition that struck it. The text says how it went, without a full stop. The roll is nil
+// for a creature whose modifier is unknown, and the text says what is missing.
+func struckSave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, target *game.MartialTarget, item string, dc int, ability string, encounter *combat.Encounter, dice srd521.Dice) (*srd521.SaveRoll, string, error) {
+	modifier, unknown := target.SaveModifier(ability)
+	if unknown != nil {
+		return nil, fmt.Sprintf("%s needs the creature's %s saving throw: %s.", item, srd521.AbilityLabel(ability), strings.TrimSuffix(unknown.Error(), ".")), nil
+	}
+	save := srd521.AreaSave{DC: dc, Modifier: modifier, Advantage: target.MagicResistant()}
+	var err error
+	if save.Bless, err = rollBlessCast(ctx, tx, campaignID, target.ID, encounter); err != nil {
+		return nil, "", err
+	}
+	if actor := encounterActor(encounter, target.ID); actor != nil {
 		save.Creature, save.Ability = creatureRoller(actor), ability
 		save.AutoFail = actor.Conditions.AutoFailsSave(ability)
-		save.Disadvantage = actor.TakeStaggered() || ability == "strength" && encounter.Enfeebled(h.target.ID) || encounter.Weakened(h.target.ID, ability) || encounter.CursedSave(h.target.ID, ability)
-		save.Advantage = save.Advantage || encounter.Strengthened(h.target.ID, ability)
-		save.Bane = encounter.BaneOn(h.target.ID)
+		save.Disadvantage = actor.TakeStaggered() || ability == "strength" && encounter.Enfeebled(target.ID) || encounter.Weakened(target.ID, ability) || encounter.CursedSave(target.ID, ability)
+		save.Advantage = save.Advantage || encounter.Strengthened(target.ID, ability)
+		save.Bane = encounter.BaneOn(target.ID)
 	}
 	roll, err := save.Roll(dice)
 	if err != nil {
-		return false, err
+		return nil, "", err
 	}
-	r.Save = &roll
+	verb := "fails"
 	if roll.Success {
-		r.Effect = fmt.Sprintf("%s: %s succeeds on the DC %d %s saving throw.", r.Item, h.target.Name, roll.DC, srd521.AbilityLabel(ability))
-		return false, nil
+		verb = "succeeds on"
 	}
-	r.Effect = fmt.Sprintf("%s: %s fails the DC %d %s saving throw", r.Item, h.target.Name, roll.DC, srd521.AbilityLabel(ability))
-	return true, nil
+	return &roll, fmt.Sprintf("%s: %s %s the DC %d %s saving throw", item, target.Name, verb, roll.DC, srd521.AbilityLabel(ability)), nil
 }
 
 // stealSoul is a Nine Lives Stealer's natural 20 on a creature with fewer than

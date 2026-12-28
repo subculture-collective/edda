@@ -39,6 +39,12 @@ type ItemCasting struct {
 	Choices []string
 	// Self limits the spell to its user, and Beasts to Beasts.
 	Self, Beasts bool
+	// Dose is the casting time of a potion or an oil that casts the spell as it is used up, or
+	// "". Free says that its spell needs no Concentration, and Seconds how long it lasts
+	// where the item says so.
+	Dose    string
+	Free    bool
+	Seconds int
 	// Note is what the item adds to the spell.
 	Note string
 	// Later marks a follow-up of a live spell the item already cast, which
@@ -80,6 +86,25 @@ func (c *ItemCasting) Supplied(spell CohortSpell) CohortSpell {
 	if c.AreaFeet > 0 {
 		spell.AreaFeet = c.AreaFeet
 	}
+	if c.Dose != "" {
+		spell.Casting = c.Dose
+	}
+	if c.Free {
+		spell.Concentration = 0
+	}
+	return spell
+}
+
+// Told is a story spell as the item casts it: for the item's own time, and without
+// Concentration where it needs none.
+func (c *ItemCasting) Told(spell StorySpell) StorySpell {
+	if c == nil || c.Later {
+		return spell
+	}
+	if c.Free {
+		spell.Seconds, spell.Concentration = max(spell.Seconds, spell.Concentration), 0
+	}
+	spell.Seconds = cmp.Or(c.Seconds, spell.Seconds)
 	return spell
 }
 
@@ -88,18 +113,18 @@ func (c *ItemCasting) Supplied(spell CohortSpell) CohortSpell {
 // the entry is that spell's follow-up, so its later saves and attacks keep the
 // item's values. Call it after BindWizardCasting and before InitiateCastSheet.
 func BindItemCasting(b *Build, sheet *CharacterSheet, entry string, item *ItemCasting) {
-	// Whoever wished from an item can rest off its stress as well.
-	if item != nil || entry == WishSpell+":"+WishRestDay {
+	spell, choice, ok := ParseCohortEntry(entry)
+	later := ok && (laterChoice(choice) || storyUseOf(spell.ID, choice) || ToldUse(spell.ID, choice))
+	// Whoever cast a spell from an item has its later uses, and can rest off the stress
+	// of a wish.
+	if item != nil || later || entry == WishSpell+":"+WishRestDay {
 		BindItemCaster(b, sheet)
 	}
 	if b == nil || b.Casting == nil || sheet == nil || sheet.Spellcasting == nil {
 		return
 	}
-	if item == nil {
-		spell, choice, ok := ParseCohortEntry(entry)
-		if ok && laterChoice(choice) {
-			item = liveItemCasting(b, spell.ID)
-		}
+	if item == nil && later {
+		item = liveItemCasting(b, spell.ID)
 	}
 	if item != nil && !item.Scroll && !item.Later && !item.Own() {
 		// Of several spellcasting abilities the user chooses one for the item: the
@@ -153,7 +178,7 @@ func (f *SpellCohortFixture) keepItemEffect(spell CohortSpell, item *ItemCasting
 	})
 	if item != nil && !spell.Concentrates(item.Level) && HasLaterUses(spell) {
 		e := ItemEffect{Spell: spell.ID, Level: item.Level, SaveDC: item.SaveDC, Attack: item.Attack}
-		if seconds := itemEffectSeconds[spell.ID]; seconds > 0 {
+		if seconds := cmp.Or(item.Seconds, itemEffectSeconds[spell.ID]); seconds > 0 {
 			e.ExpiresAt = now + seconds
 		}
 		f.ItemEffects = append(f.ItemEffects, e)
@@ -317,19 +342,26 @@ func ItemSpell(id string, level int) (Spell, bool) {
 // AddItemFollowUps lists the later uses of the live spells items cast, which a
 // caster who doesn't have the spells prepared could not choose otherwise.
 func AddItemFollowUps(sheet *CharacterSheet, b *Build, now int) {
-	if sheet.Spellcasting == nil || b == nil || b.Casting == nil {
+	if b == nil || b.Casting == nil {
 		return
+	}
+	casting := sheet.Spellcasting
+	if casting == nil {
+		casting = itemSpellcasting()
 	}
 	if c := b.Casting.Concentration; c != nil && c.itemCasting(c.Spell) != nil {
-		addFollowUps(sheet.Spellcasting, c.Spell)
+		addFollowUps(casting, c.Spell)
 	}
-	if b.Casting.SpellCohort == nil {
-		return
-	}
-	for _, e := range b.Casting.SpellCohort.ItemEffects {
-		if e.ExpiresAt == 0 || now < e.ExpiresAt {
-			addFollowUps(sheet.Spellcasting, e.Spell)
+	if b.Casting.SpellCohort != nil {
+		for _, e := range b.Casting.SpellCohort.ItemEffects {
+			if e.ExpiresAt == 0 || now < e.ExpiresAt {
+				addFollowUps(casting, e.Spell)
+			}
 		}
+	}
+	// A character with no spells of its own ends its concentration like a caster.
+	if len(casting.Spells) > 0 || b.Casting.Concentration != nil {
+		sheet.Spellcasting = casting
 	}
 }
 

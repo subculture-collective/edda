@@ -41,12 +41,18 @@ var carriedFlames = []carriedFlame{
 	{"lamp", "Lamp", srd521.LampBrightFeet, srd521.LampDimFeet},
 	{srd521.HoodedLantern, "Hooded Lantern", 30, 30},
 	{srd521.BullseyeLantern, "Bullseye Lantern", 60, 60},
+	{srd521.LanternOfRevealingID, "Lantern of Revealing", srd521.LanternRevealsFeet, 30},
 	{"candle", "Candle", 5, 5},
 	{"torch", "Torch", 20, 20},
 }
 
 func oilFuel(slug string) bool {
-	return slug == "lamp" || slug == srd521.HoodedLantern || slug == srd521.BullseyeLantern
+	return slug == "lamp" || slug == srd521.BullseyeLantern || hooded(slug)
+}
+
+// hooded reports a lantern whose hood can be lowered.
+func hooded(slug string) bool {
+	return slug == srd521.HoodedLantern || slug == srd521.LanternOfRevealingID
 }
 
 func carriedFlameFor(identity string) (carriedFlame, bool) {
@@ -61,12 +67,15 @@ func carriedFlameFor(identity string) (carriedFlame, bool) {
 func lampIdentity(props []byte, kind, rarity string) (string, srd521.LampFuel, bool) {
 	var fuel srd521.LampFuel
 	id := ReadItemIdentity(props)
+	// The Lantern of Revealing is the one magic item among them, whose record names it
+	// twice.
+	magic := id.Identity == srd521.EquipmentIdentityForSlug(srd521.LanternOfRevealingID)
 	// A lit Torch is also a weapon.
-	if kind != "misc" && !(kind == "weapon" && id.Identity == srd521.EquipmentIdentityForSlug(srd521.Torch)) || rarity != "common" {
+	if kind != "misc" && !(kind == "weapon" && id.Identity == srd521.EquipmentIdentityForSlug(srd521.Torch)) || rarity != "common" && !magic {
 		return "", fuel, false
 	}
 	var fields map[string]json.RawMessage
-	if json.Unmarshal(props, &fields) != nil || id.Unreadable || fields["srd521_id"] != nil && fields["srd521_item"] != nil {
+	if json.Unmarshal(props, &fields) != nil || id.Unreadable || !magic && fields["srd521_id"] != nil && fields["srd521_item"] != nil {
 		return "", fuel, false
 	}
 	for k, v := range fields {
@@ -74,7 +83,7 @@ func lampIdentity(props []byte, kind, rarity string) (string, srd521.LampFuel, b
 		case "srd521_id", "srd521_item", "srd521_acquisition":
 		case srd521.LampFuelKey:
 			flame, known := carriedFlameFor(id.Identity)
-			if !known || !decodeLampFuel(v, &fuel) || (fuel.HoodLowered && flame.Slug != srd521.HoodedLantern) || (!oilFuel(flame.Slug) && (fuel.Remaining < 1 || fuel.Remaining > srd521.FlameSeconds)) {
+			if !known || !decodeLampFuel(v, &fuel) || (fuel.HoodLowered && !hooded(flame.Slug)) || (!oilFuel(flame.Slug) && (fuel.Remaining < 1 || fuel.Remaining > srd521.FlameSeconds)) {
 				return "", fuel, false
 			}
 		default:
@@ -106,7 +115,7 @@ func readLampInventory(ctx context.Context, db statedb.DBTX, campaign, actor uui
 	if lock {
 		suffix = " FOR UPDATE"
 	}
-	rows, err := db.Query(ctx, `SELECT id,properties,item_type,rarity,quantity,equipped FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 AND (properties->>'srd521_id' IN ('lamp','oil','tinderbox','candle','torch','`+srd521.HoodedLantern+`','`+srd521.BullseyeLantern+`') OR properties->>'srd521_item' IN ($3,$4,$5,$6,$7,$8,$9)) ORDER BY id`+suffix, campaign, actor, srd521.EquipmentIdentityForSlug("lamp"), srd521.EquipmentIdentityForSlug("oil"), srd521.EquipmentIdentityForSlug("tinderbox"), srd521.EquipmentIdentityForSlug("candle"), srd521.EquipmentIdentityForSlug("torch"), srd521.EquipmentIdentityForSlug(srd521.HoodedLantern), srd521.EquipmentIdentityForSlug(srd521.BullseyeLantern))
+	rows, err := db.Query(ctx, `SELECT id,properties,item_type,rarity,quantity,equipped FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 AND (properties->>'srd521_id' IN ('lamp','oil','tinderbox','candle','torch','`+srd521.HoodedLantern+`','`+srd521.BullseyeLantern+`') OR properties->>'srd521_item' IN ($3,$4,$5,$6,$7,$8,$9,$10)) ORDER BY id`+suffix, campaign, actor, srd521.EquipmentIdentityForSlug("lamp"), srd521.EquipmentIdentityForSlug("oil"), srd521.EquipmentIdentityForSlug("tinderbox"), srd521.EquipmentIdentityForSlug("candle"), srd521.EquipmentIdentityForSlug("torch"), srd521.EquipmentIdentityForSlug(srd521.HoodedLantern), srd521.EquipmentIdentityForSlug(srd521.BullseyeLantern), srd521.EquipmentIdentityForSlug(srd521.LanternOfRevealingID))
 	if err != nil {
 		return nil, err
 	}
@@ -221,7 +230,7 @@ func prepareLamp(ctx context.Context, db statedb.DBTX, campaign domain.Campaign,
 		return a, nil
 	}
 	if hood {
-		if selected.Slug != srd521.HoodedLantern || plan.Before.HoodLowered == (mode == "lower") {
+		if !hooded(selected.Slug) || plan.Before.HoodLowered == (mode == "lower") {
 			p.Reason = "Choose a Hooded Lantern whose hood is in the opposite position."
 			return a, nil
 		}
@@ -269,14 +278,21 @@ func prepareLamp(ctx context.Context, db statedb.DBTX, campaign domain.Campaign,
 		}
 	}
 	if hood {
+		how := "as a Bonus Action"
 		action = "bonus-action"
-		text = "Raise the Hooded Lantern hood as a Bonus Action: Bright 30 feet, Dim 30 feet farther while lit."
+		if selected.Slug == srd521.LanternOfRevealingID {
+			how, action = "with the Utilize action", "utilize-action"
+		}
+		text = fmt.Sprintf("Raise the %s hood %s: Bright 30 feet, Dim 30 feet farther while lit.", selected.Label, how)
 		if plan.After.HoodLowered {
-			text = "Lower the Hooded Lantern hood as a Bonus Action: only Dim Light within 5 feet while lit."
+			text = fmt.Sprintf("Lower the %s hood %s: only Dim Light within 5 feet while lit.", selected.Label, how)
 		}
 	}
-	if selected.Slug == srd521.HoodedLantern && ignite && plan.After.HoodLowered {
-		text = "Light the Hooded Lantern with the lowered hood as a Bonus Action: only Dim Light within 5 feet."
+	if hooded(selected.Slug) && ignite && plan.After.HoodLowered {
+		text = fmt.Sprintf("Light the %s with the lowered hood as a Bonus Action: only Dim Light within 5 feet.", selected.Label)
+	}
+	if selected.Slug == srd521.LanternOfRevealingID && !plan.After.HoodLowered && (ignite || hood) {
+		text += " Invisible creatures and objects in its Bright Light are visible."
 	}
 	if selected.Slug == srd521.BullseyeLantern && ignite {
 		text = fmt.Sprintf("Light the Bullseye Lantern with the Tinderbox as a Bonus Action: Bright Light in a 60-foot cone where you turn it, and Dim Light for 60 feet more. It burns for %s.", srd521.TimeLeft(plan.After.Remaining))
@@ -295,7 +311,7 @@ func prepareLamp(ctx context.Context, db statedb.DBTX, campaign domain.Campaign,
 	}
 	p.ExpectedRevision = fmt.Sprintf("lamp-fuel-v1:%x", sha256.Sum256(encoded))
 	p.Available, p.Reason, p.CostStatus, p.Targets = true, "", "fixture-only", nil
-	a.Item = &ItemPlan{ItemID: id, Lamp: plan, Bonus: ignite || hood, Encounter: true}
+	a.Item = &ItemPlan{ItemID: id, Lamp: plan, Bonus: action == "bonus-action", Encounter: true}
 	return a, nil
 }
 
@@ -337,7 +353,13 @@ func ReadCarriedIllumination(ctx context.Context, db statedb.DBTX, campaign uuid
 			source.Bright, source.Dim = 0, 5
 		}
 		lamp := &LightEmitter{EffectID: fmt.Sprintf("lamp:%s:%d", item.ID, *item.Fuel.LitAt), ItemID: item.ID.String(), Item: source.Label, BrightFeet: source.Bright, DimFeet: source.Dim, Lamp: true, CarriedSources: []string{item.Identity}, Beam: source.Slug == srd521.BullseyeLantern}
+		if source.Slug == srd521.LanternOfRevealingID {
+			lamp.RevealFeet = source.Bright
+		}
 		emitter = emitter.with(lamp)
+	}
+	for _, l := range srd521.HeldLights(pc.Stats, now) {
+		emitter = emitter.with(&LightEmitter{EffectID: "held-item:" + l.Item, ItemID: l.Item, Item: l.Name, BrightFeet: l.Bright, DimFeet: l.Dim, Lamp: true, CarriedSources: []string{l.Source}})
 	}
 	weapon, err := ReadImbuedWeapon(ctx, db, campaign, pc.ID, now)
 	if err != nil {
@@ -387,6 +409,6 @@ func (e *LightEmitter) with(o *LightEmitter) *LightEmitter {
 	e.ItemID += "+" + o.ItemID
 	e.Item += " and " + o.Item
 	e.CarriedSources = append(e.CarriedSources, o.CarriedSources...)
-	e.Lamp, e.Spell = e.Lamp || o.Lamp, e.Spell || o.Spell
+	e.Lamp, e.Spell, e.RevealFeet = e.Lamp || o.Lamp, e.Spell || o.Spell, max(e.RevealFeet, o.RevealFeet)
 	return e
 }

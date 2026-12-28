@@ -1,15 +1,38 @@
 # Potion of Healing use and administration
 
-Issues #79 and #266 support one consumable through the shared SRD action preview and
-confirmation path: a conscious actor with a supported Fighter or Cleric sheet can drink an owned
-Potion of Healing, or administer it to one qualified ally outside encounters. Items require
-`properties.srd521_id = "potion-of-healing"`, type `consumable` and positive
-quantity. Legacy free-form items are not converted by name.
+A character drinks one of its Potions of Healing, or gives one to a creature within 5
+feet, with a Bonus Action (SRD 5.2.1 pp. 99, 204 and 236). This works in and out of a
+fight, for any class, and for potions that came with the character or were bought,
+brewed or given by the story.
 
-The character sheet offers the item with its quantity. Preview requires explicit selection of self or one qualified ally and shows
-the known 2d4 + 2 healing effect, one item cost and one Bonus Action cost. Confirmation rolls two d4, caps healing at
-maximum HP, consumes one item and records the receipt/history in one transaction.
-A full-HP character can intentionally use a potion; it still consumes one item.
+| Potion of Healing | Heals |
+|---|---|
+| basic | 2d4 + 2 |
+| Greater | 4d4 + 4 |
+| Superior | 8d4 + 8 |
+| Supreme | 10d4 + 20 |
+
+- **Who can be given one.** In a fight, every living creature within 5 feet, foes
+  included; the list names which ones they are. Outside a fight, the people the GM or the
+  storyteller has said are with you and within 5 feet, and an ally with the ruling
+  below. The creature needn't be willing or awake. A creature at 0 Hit Points that
+  regains any wakes up.
+- **What it costs.** A Bonus Action and the potion. The preview shows the healing and
+  how many you have. A character with all its Hit Points can still drink one, which uses
+  it up.
+- **Where it must be.** At hand: a potion in a Backpack, on an animal or in a vehicle
+  has to be taken out first.
+- **Is it one?** A [Potion of Poison](item-activation.md#potion-of-poison) passes for a
+  Potion of Healing until somebody drinks it or casts Identify on it.
+
+On the web, choose the potion in the character sheet's action menu and pick who drinks
+it. In the terminal, use `/drink POTION-ID`, or `/drink POTION-ID TARGET-ID` to give it
+to somebody, then `/confirm-drink` or `/cancel-drink`.
+
+Confirming rolls the dice, caps the healing at the Hit Point maximum, uses up one potion
+and records the receipt and history in one transaction. The potion is
+`properties.srd521_id = "potion-of-healing"` or a magic item record of the family.
+Free-form items aren't converted by name.
 
 The revision includes actor, campaign, item properties, timestamp and quantity.
 A stale preview, empty inventory, foreign item, unqualified target or unsupported
@@ -19,7 +42,7 @@ revalidating inventory, so a retry after the last item is consumed cannot consum
 again. The sheet and inventory refresh after confirmation; transcript receipts
 retain individual dice, rolled/applied healing, HP and quantity before/after.
 
-Ally administration requires the separate trusted `srd521_ally` profile
+An ally outside a fight can also have the separate trusted `srd521_ally` profile
 `potion-healing-ally-v1`; the Cure Wounds profile remains spell-specific.
 The shared eligibility validator requires exactly these non-null keys:
 `profile`, `actor_id`, `location_id`, `allied`, `willing`, `conscious`, `hidden`,
@@ -34,28 +57,16 @@ participants to another scene requires a fresh trusted location/touch ruling.
 Model NPC creation rejects the entire reserved namespace; update/dialogue tools
 cannot author it. Disposition and narrative prose never provide consent.
 
-Unconscious/unwilling NPC targets and thrown effects remain unsupported. A
-trusted ally can give an Unconscious player one of the player's potions; see
-[Dropping to 0 HP](zero-hp.md#help-from-an-ally). The two-actor encounter offers
-only self-use; it has no allied participant support. Active legacy combat remains
-rejected.
-
-## Stronger potions
-
-A Greater, Superior or Supreme Potion of Healing that
-[the story gives](srd-5.2.1-story-turns.md#prices-shops-and-items) works the same
-way, for yourself or an ally, with its own dice: 4d4 + 4, 8d4 + 8 or 10d4 + 20.
-In the terminal, use `/drink POTION-ID`, or `/drink POTION-ID TARGET-ID` to give it
-to an ally, then `/confirm-drink` or `/cancel-drink`.
-
-Bought potions keep their own commands below. A bought Superior or Supreme potion
-can't be drunk yet.
+A trusted ally can give an Unconscious player one of the player's potions; see
+[Dropping to 0 HP](zero-hp.md#help-from-an-ally).
 
 The pinned [SRD 5.2.1](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf)
 specifies this item's Bonus Action, five-foot administration and healing
 (p. 99); p. 236 distinguishes the basic 2d4 + 2 potion from stronger variants.
 Bonus Action restrictions are on p. 10 and HP-capped healing on p. 17. These are adapted mechanical fixtures; see
 [the source pin and required attribution](srd-5.2.1-conformance.md).
+
+## Verification
 
 `internal/rules/srd521/consumable_test.go` checks ordinary/capped/full-HP healing
 and invalid inputs. `internal/handlers/consumable_action_integration_test.go`
@@ -79,38 +90,5 @@ inventory refresh and transcript receipts. They prove UI behavior separately
 from database durability; 390 pixels is a viewport, not a physical phone.
 In the terminal, `/drink` takes the ally's ID.
 
-## Drink a purchased Greater Potion in the trusted TUI
-
-This is self-use only, outside an active encounter. The character must be
-conscious, injured, and carrying their own single dose of the exact Greater
-Potion of Healing variant from a valid [magic-item purchase](coin-actions.md#magic-items).
-It does not cover an ally’s potion, aid at 0 HP, or any other potion tier.
-
-1. Preview with `/as ACTOR-UUID /drink-greater-potion ITEM-ID` using the
-   character's and the purchased potion's exact IDs. Nothing is rolled or
-   consumed in preview.
-2. Use `/confirm-drink-greater-potion` without an `/as` prefix, or
-   `/cancel-drink-greater-potion` to leave the potion unused. Drinking is a
-   Bonus Action: roll **4d4 + 4**, restore no more than the character’s missing
-   Hit Points, and consume one dose. The result reports the healing; it does
-   not show the price or private purchase receipt.
-3. If delivery is uncertain and the same terminal session still has this
-   action pending, `/confirm-drink-greater-potion` retries that exact action.
-   Do not start a new preview just to retry. This does not promise recovery
-   after a restart.
-
-The existing basic Potion and ally-aid commands are unchanged.
-
-### Drink the purchased Greater Potion on the Web
-
-In the character’s inventory, choose **Preview greater potion …** for the
-bottle you want to drink. The server decides whether this exact item can be used; a
-matching display name is not proof of purchase or eligibility. If the preview
-is available, choose **Confirm greater potion** or **Cancel greater potion**.
-The same self-use and outside-encounter limits apply.
-
-If confirmation is uncertain, the Web does not send another attempt on its
-own. **Retry greater potion** resends the same pending action, not a new
-dose. On reload the panel checks for an already-saved receipt and, if found,
-shows it under **Saved greater potion result**. It does not take another dose
-just to recover that result.
+`internal/handlers/healing_potions_integration_test.go` drinks and gives bought potions
+of every strength, in a fight and to companions outside one.

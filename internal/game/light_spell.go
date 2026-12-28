@@ -97,6 +97,8 @@ type LightEmitter struct {
 	DimFeet        int      `json:"dim_feet"`
 	// Beam is light in a cone only, which leaves its bearer's own space alone.
 	Beam bool `json:"beam,omitempty"`
+	// RevealFeet is how far a Lantern of Revealing makes Invisible creatures visible.
+	RevealFeet int `json:"reveal_feet,omitempty"`
 	// own is the light on the bearer once several sources are combined.
 	own string
 	// Spell says that the Light spell is one of the sources.
@@ -347,6 +349,11 @@ func prepareLight(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	}
 	if note := strainNote(pc.Stats, result.CastLevels(intent)); note != "" {
 		p.Options = append(p.Options, note)
+	}
+	if id, err := uuid.Parse(srd521.WornRobeOfEyes(pc.Stats, result.Clock)); err == nil {
+		if robe := result.LightObject(id); robe != nil {
+			p.Options = append(p.Options, "On "+robe.Name+": "+srd521.RobeOfEyesWarning(srd521.LightSpell))
+		}
 	}
 	p.SourceIDs = append(p.SourceIDs, source)
 	p.Available, p.Reason = true, ""

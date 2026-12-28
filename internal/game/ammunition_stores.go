@@ -28,6 +28,8 @@ type ammoRow struct {
 	Malformed                  bool
 	Cargo                      bool
 	MeasuredPieceVolume        int64
+	// Shot is the magic ammunition the row is, or nil.
+	Shot *srd521.MagicShot
 }
 
 func parseAmmoRow(raw []byte) (slug string, store, enc, loc uuid.UUID, spent int, malformed bool) {
@@ -39,7 +41,9 @@ func parseAmmoRow(raw []byte) (slug string, store, enc, loc uuid.UUID, spent int
 	_ = json.Unmarshal(p["srd521_id"], &short)
 	_ = json.Unmarshal(p["srd521_item"], &canonical)
 	_ = json.Unmarshal(p[AmmunitionUnitKey], &unit)
-	if _, shortPresent := p["srd521_id"]; shortPresent && p["srd521_item"] != nil {
+	if shot, ok := srd521.ReadShot(raw); ok {
+		slug, canonical, short = shot.Slug, "", shot.Slug
+	} else if _, shortPresent := p["srd521_id"]; shortPresent && p["srd521_item"] != nil {
 		return "", store, enc, loc, 0, true
 	}
 	if canonical != "" {
@@ -72,12 +76,19 @@ func parseAmmoRow(raw []byte) (slug string, store, enc, loc uuid.UUID, spent int
 	}
 	return
 }
+
+// AmmunitionKind is the kind of ammunition an item record is, or "".
+func AmmunitionKind(properties []byte) string {
+	slug, _, _, _, _, _ := parseAmmoRow(properties)
+	return slug
+}
+
 func readAmmoRows(ctx context.Context, db statedb.DBTX, campaign, actor uuid.UUID, lock bool) ([]ammoRow, error) {
 	suffix := ""
 	if lock {
 		suffix = " FOR UPDATE OF i"
 	}
-	rows, err := db.Query(ctx, `SELECT i.id,i.name,i.quantity,i.properties,i.updated_at,COALESCE((p.stats->'srd521_backpack_volumes'->>i.id::text)::bigint,0) FROM items i JOIN player_characters p ON p.id=i.player_character_id AND p.campaign_id=i.campaign_id WHERE i.campaign_id=$1 AND i.player_character_id=$2 AND i.item_type='misc' AND i.rarity='common' AND i.quantity>=0 ORDER BY i.id`+suffix, campaign, actor)
+	rows, err := db.Query(ctx, `SELECT i.id,i.name,i.quantity,i.properties,i.updated_at,COALESCE((p.stats->'srd521_backpack_volumes'->>i.id::text)::bigint,0) FROM items i JOIN player_characters p ON p.id=i.player_character_id AND p.campaign_id=i.campaign_id WHERE i.campaign_id=$1 AND i.player_character_id=$2 AND i.item_type='misc' AND (i.rarity='common' OR i.properties->>'srd521_item' LIKE '%/ammunition-%') AND i.quantity>=0 ORDER BY i.id`+suffix, campaign, actor)
 	if err != nil {
 		return nil, err
 	}
@@ -89,6 +100,10 @@ func readAmmoRows(ctx context.Context, db statedb.DBTX, campaign, actor uuid.UUI
 			return nil, err
 		}
 		r.Slug, r.Store, r.Encounter, r.Location, r.Spent, r.Malformed = parseAmmoRow(r.Props)
+		if shot, ok := srd521.ReadShot(r.Props); ok {
+			shot.ItemID = r.ID.String()
+			r.Shot = &shot
+		}
 		if i := ReadItemIdentity(r.Props); !i.Unreadable && !i.CoinRecord && i.Base == "" && i.Barding == "" {
 			r.Identity = i.Identity
 		}
@@ -293,7 +308,12 @@ func prepareAmmoAction(ctx context.Context, db statedb.DBTX, campaign domain.Cam
 				p.Reason = "The spent ammunition or battlefield is no longer available."
 				return a, nil
 			}
-			grouped[r.Slug] = append(grouped[r.Slug], r)
+			// Each kind of magic ammunition is a type of its own.
+			kind := r.Slug
+			if r.Shot != nil {
+				kind = r.Shot.Item
+			}
+			grouped[kind] = append(grouped[kind], r)
 		}
 		slugs := []string{}
 		for slug := range grouped {

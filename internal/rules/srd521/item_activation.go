@@ -72,7 +72,9 @@ type ItemRecord struct {
 	// ReadyAt is the campaign second from which Wings of Flying can be used again,
 	// or 0.
 	ReadyAt int
-	Scroll  *ScrollFacts
+	// Left are the seconds Boots of Speed still have, or nil for all of them.
+	Left   *int
+	Scroll *ScrollFacts
 	// Scribe is what a scribed scroll saved of its scribe. A found scroll has
 	// none.
 	Scribe *ScribeValues
@@ -92,6 +94,7 @@ func DecodeItemRecord(instance string, properties []byte, owned, equipped bool) 
 		Spent     []string `json:"srd521_spent"`
 		Cursed    bool     `json:"srd521_cursed"`
 		ReadyAt   int      `json:"srd521_ready_at"`
+		Left      *int     `json:"srd521_seconds_left"`
 		Scroll    *struct {
 			Spell string `json:"spell"`
 			Level *int   `json:"level"`
@@ -104,7 +107,7 @@ func DecodeItemRecord(instance string, properties []byte, owned, equipped bool) 
 	// A magic item is known by its own family, also when its record names the
 	// armor or weapon it is made from.
 	magic, isMagic := ReadMagicItem(properties)
-	r := ItemRecord{ItemFacts: ItemFacts{Instance: instance, ID: p.ID, Owned: owned, Attuned: p.Attuned, Charges: p.Charges, Recharged: p.Recharged, Spent: p.Spent}, Name: ItemLabel(p.ID), Cursed: p.Cursed, ReadyAt: p.ReadyAt}
+	r := ItemRecord{ItemFacts: ItemFacts{Instance: instance, ID: p.ID, Owned: owned, Attuned: p.Attuned, Charges: p.Charges, Recharged: p.Recharged, Spent: p.Spent}, Name: ItemLabel(p.ID), Cursed: p.Cursed, ReadyAt: p.ReadyAt, Left: p.Left}
 	if isMagic && magic.Playable() {
 		r.ID, r.Name = magic.Family, magic.Name
 	}
@@ -238,7 +241,6 @@ type ItemReceipt struct {
 	HeldSummons    *HeldSummonsReceipt   `json:"held_summons,omitempty"`
 	OilSquare      *OilSquareReceipt     `json:"oil_square,omitempty"`
 	Lamp           *LampReceipt          `json:"lamp,omitempty"`
-	GreaterPotion  *GreaterPotionReceipt `json:"greater_potion,omitempty"`
 	Goodberry      *GoodberryReceipt     `json:"goodberry,omitempty"`
 	Utilize        *CheckReceipt         `json:"utilize,omitempty"`
 	Task           string                `json:"task,omitempty"`

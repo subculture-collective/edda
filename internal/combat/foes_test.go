@@ -146,3 +146,25 @@ func TestIncapacitatedFoeRollsInitiativeWithDisadvantage(t *testing.T) {
 		t.Fatalf("%+v %+v left %v", first, second, dice)
 	}
 }
+
+// A Weapon of Warning gives an ally close by a second Initiative die, the higher of
+// which counts. An Incapacitated ally's Disadvantage cancels it.
+func TestWarnedAlliesRollInitiativeWithAdvantage(t *testing.T) {
+	warned, slowed, foe := uuid.New(), uuid.New(), uuid.New()
+	ally := func(id uuid.UUID) EncounterActor { return EncounterActor{ID: id, HP: 9, Ally: true, Initiative: 1} }
+	dice := queueEncounterDice{9, 4, 2, 15, 6}
+	e, err := NewEncounterWith(EncounterActor{ID: uuid.New(), HP: 12}, []FoeStart{
+		{Actor: EncounterActor{ID: foe, HP: 9}, Facts: FoeFacts{Space: foeSpace(20)}},
+		{Actor: ally(warned), Warned: true},
+		{Actor: ally(slowed), Warned: true, Incapacitated: true},
+	}, 0, &dice)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a := e.actor(warned); a.InitiativeDie != 16 || a.Initiative != 17 {
+		t.Errorf("warned: %d (%d)", a.Initiative, a.InitiativeDie)
+	}
+	if a := e.actor(slowed); a.InitiativeDie != 7 || len(dice) != 0 {
+		t.Errorf("Incapacitated: %d, dice left %v", a.InitiativeDie, dice)
+	}
+}

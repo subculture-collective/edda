@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
@@ -44,6 +45,46 @@ type AmmoPlan struct {
 	Quantity int
 	StoreID  uuid.UUID
 	Revision string
+	// Magic is the magic ammunition of the stack, or nil.
+	Magic *srd521.MagicShot
+	// Others are the stacks of magic ammunition that the attack could shoot instead of
+	// Usual, the one it takes unless told otherwise.
+	Usual  AmmoStack
+	Others []AmmoStack
+}
+
+// AmmoStack is a stack of ammunition an attack can choose.
+type AmmoStack struct {
+	ItemID uuid.UUID
+	Label  string
+}
+
+// shotChoices are the entries that shoot each stack the attack can take, or nil when there is
+// only one.
+func (a *AmmoPlan) shotChoices(kind, entry string) []srd521.CreationChoice {
+	if a == nil || len(a.Others) == 0 {
+		return nil
+	}
+	var kept []string
+	for _, part := range strings.Split(entry, "+") {
+		if !strings.HasPrefix(part, srd521.ShotOption) {
+			kept = append(kept, part)
+		}
+	}
+	base := strings.Join(kept, "+")
+	choices := []srd521.CreationChoice{{Kind: kind, EntryID: base, Label: a.Usual.Label}}
+	for _, other := range a.Others {
+		choices = append(choices, srd521.CreationChoice{Kind: kind, EntryID: base + "+" + srd521.ShotOption + other.ItemID.String(), Label: other.Label})
+	}
+	return choices
+}
+
+// Shot is the magic ammunition the attack shoots, or nil.
+func (a *AmmoPlan) Shot() *srd521.MagicShot {
+	if a == nil {
+		return nil
+	}
+	return a.Magic
 }
 
 // poisoned reports pieces with Basic Poison on them, which are shot first.
@@ -52,18 +93,36 @@ func (r *ammoRow) poisoned() bool {
 	return err == nil && p != nil && p.Left > 0
 }
 
-// ReadAmmunition finds the stack of w's ammunition the attacker carries. The
-// reason is "" for a weapon without ammunition or with a stack to draw from.
-func ReadAmmunition(ctx context.Context, database statedb.DBTX, campaignID, actorID uuid.UUID, w srd521.Weapon, lock bool) (*AmmoPlan, string, error) {
+// better reports a stack that is shot before another: an ordinary one before a magic one,
+// then a poisoned one, then the larger.
+func (r *ammoRow) better(than *ammoRow) bool {
+	switch {
+	case than == nil:
+		return true
+	case (r.Shot == nil) != (than.Shot == nil):
+		return r.Shot == nil
+	case r.poisoned() != than.poisoned():
+		return r.poisoned()
+	}
+	return r.Qty > than.Qty
+}
+
+// ReadAmmunition finds the stack of w's ammunition the attacker carries, or the one with the
+// item ID shot when that isn't "". The reason is "" for a weapon without ammunition or with
+// a stack to draw from.
+func ReadAmmunition(ctx context.Context, database statedb.DBTX, campaignID, actorID uuid.UUID, w srd521.Weapon, shot string, lock bool) (*AmmoPlan, string, error) {
 	ids := srd521.AmmunitionIDs(w)
 	if ids == nil {
+		if shot != "" {
+			return nil, fmt.Sprintf("The %s shoots no ammunition.", w.Name), nil
+		}
 		return nil, "", nil
 	}
 	rows, err := readAmmoRows(ctx, database, campaignID, actorID, lock)
 	if err != nil {
 		return nil, "", err
 	}
-	var best *ammoRow
+	var best, chosen *ammoRow
 	var candidates []ammoRow
 	for i := range rows {
 		r := &rows[i]
@@ -71,12 +130,27 @@ func ReadAmmunition(ctx context.Context, database statedb.DBTX, campaignID, acto
 			continue
 		}
 		candidates = append(candidates, *r)
-		if best == nil || r.poisoned() && !best.poisoned() || r.poisoned() == best.poisoned() && r.Qty > best.Qty {
+		if r.better(best) {
 			best = r
+		}
+		if r.ID.String() == shot {
+			chosen = r
 		}
 	}
 	if best == nil {
 		return nil, fmt.Sprintf("The %s needs %s ammunition, and you have none.", w.Name, w.Ammunition), nil
+	}
+	plan := &AmmoPlan{Usual: best.stack()}
+	for i := range candidates {
+		if r := &candidates[i]; r.Shot != nil && r.ID != best.ID {
+			plan.Others = append(plan.Others, r.stack())
+		}
+	}
+	if shot != "" {
+		if chosen == nil {
+			return nil, "You have none of that ammunition left for this weapon.", nil
+		}
+		best = chosen
 	}
 	// Bind all eligible stacks: a rider can spend a second piece from a
 	// different row, but confirmation must not substitute a changed plan.
@@ -100,8 +174,34 @@ func ReadAmmunition(ctx context.Context, database statedb.DBTX, campaignID, acto
 	if err != nil {
 		return nil, "", err
 	}
-	plan := &AmmoPlan{ItemID: best.ID, Name: best.Name, Quantity: best.Qty, StoreID: best.Store, Revision: fmt.Sprintf("%x", sha256.Sum256(snap))}
+	plan.ItemID, plan.Name, plan.Quantity, plan.StoreID, plan.Magic = best.ID, best.Name, best.Qty, best.Store, best.Shot
+	plan.Revision = fmt.Sprintf("%x", sha256.Sum256(snap))
 	return plan, "", nil
+}
+
+// stack is the row as a choice of ammunition.
+func (r *ammoRow) stack() AmmoStack {
+	return AmmoStack{ItemID: r.ID, Label: fmt.Sprintf("%s (you have %d)", r.Name, r.Qty)}
+}
+
+// OrdinaryAmmunition finds a loose stack of ordinary ammunition of one kind that can count one
+// more piece spent in this fight, or the zero ID.
+func OrdinaryAmmunition(ctx context.Context, db statedb.DBTX, campaign, actor uuid.UUID, slug string, encounter, location uuid.UUID) (uuid.UUID, error) {
+	rows, err := readAmmoRows(ctx, db, campaign, actor, true)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	for i := range rows {
+		r := &rows[i]
+		if r.Slug != slug || r.Shot != nil || r.Malformed || r.Cargo || r.Store != uuid.Nil || r.poisoned() {
+			continue
+		}
+		here := r.Encounter == encounter && r.Location == location
+		if here || r.Encounter != encounter && (r.Encounter != uuid.Nil || r.Spent == 0) {
+			return r.ID, nil
+		}
+	}
+	return uuid.Nil, nil
 }
 
 // weaponGearNotes says what the attack's gear choices do, for the preview.
@@ -115,6 +215,9 @@ func weaponGearNotes(w srd521.Weapon, ammo *AmmoPlan) []string {
 	}
 	if ammo != nil {
 		notes = append(notes, fmt.Sprintf("Ammunition: one piece of your %s is spent (you have %d). After the encounter, one minute of battlefield search can recover half of your spent pieces.", ammo.Name, ammo.Quantity))
+		if ammo.Magic != nil {
+			notes = append(notes, fmt.Sprintf("%s: %s.", ammo.Name, ammo.Magic.Gives()))
+		}
 	}
 	if w.Has("loading") {
 		notes = append(notes, fmt.Sprintf("Loading: the %s fires one shot per action, Bonus Action or Reaction, whatever the number of attacks.", w.Name))

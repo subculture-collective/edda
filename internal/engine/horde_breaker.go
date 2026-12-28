@@ -124,7 +124,12 @@ func applyHordeBreaker(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 		if !ok {
 			return "", ErrActionRefresh
 		}
-		ammo, reason, err := game.ReadAmmunition(ctx, tx, campaignID, pc.ID, weapon, true)
+		_, options, _ := srd521.ParseWeaponEntry(request.Intent.EntryID)
+		ammo, reason, err := game.ReadAmmunition(ctx, tx, campaignID, pc.ID, weapon, options.Shot, true)
+		if err == nil && reason != "" && options.Shot != "" {
+			// The chosen stack has run out.
+			ammo, reason, err = game.ReadAmmunition(ctx, tx, campaignID, pc.ID, weapon, "", true)
+		}
 		if err != nil {
 			return "", err
 		}

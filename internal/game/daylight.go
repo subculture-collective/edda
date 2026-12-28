@@ -145,6 +145,8 @@ type DaylightPlan struct {
 	// Darkness being cast.
 	Darkness     string `json:"darkness,omitempty"`
 	DarknessSlot int    `json:"darkness_slot,omitempty"`
+	// Dazzles reports sunlight within 5 feet of the Robe of Eyes that its caster wears.
+	Dazzles bool `json:"dazzles,omitempty"`
 	// Notes are what the preview says about it.
 	Notes []string `json:"notes,omitempty"`
 }
@@ -225,6 +227,10 @@ func prepareDaylight(ctx context.Context, database statedb.DBTX, campaign domain
 	daylight.Notes = []string{name}
 	if note != "" {
 		daylight.Notes = append(daylight.Notes, note)
+	}
+	if *ruling.Distance <= srd521.RobeOfEyesFeet && srd521.WornRobeOfEyes(pc.Stats, now) != "" {
+		daylight.Dazzles = true
+		daylight.Notes = append(daylight.Notes, srd521.RobeOfEyesWarning(srd521.DaylightSpell))
 	}
 	return "", nil
 }

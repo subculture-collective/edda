@@ -93,6 +93,8 @@ type WeaponOptions struct {
 	Follow int
 	// Stun uses Stunning Strike if the attack hits.
 	Stun bool
+	// Shot is the item ID of the ammunition to shoot, or "" for the usual stack.
+	Shot string
 }
 
 // Extra reports the Light property's extra attack.
@@ -134,6 +136,10 @@ func ParseWeaponEntry(entry string) (string, WeaponOptions, bool) {
 			o.Reckless = true
 		case UnarmedStun:
 			o.Stun = true
+		case ShotOption + strings.TrimPrefix(part, ShotOption):
+			if o.Shot = strings.TrimPrefix(part, ShotOption); o.Shot == "" {
+				return "", o, false
+			}
 		case unarmedBrutal + strings.TrimPrefix(part, unarmedBrutal):
 			effect := strings.TrimPrefix(part, unarmedBrutal)
 			if !slices.Contains(BrutalStrikeEffects, effect) || slices.Contains(o.Brutal, effect) || len(o.Brutal) == 2 {
@@ -197,7 +203,7 @@ func ParseWeaponEntry(entry string) (string, WeaponOptions, bool) {
 	}
 	if o.TrueStrike != "" {
 		for _, other := range parts[1:] {
-			if !strings.HasPrefix(other, "true-strike-") && !strings.HasPrefix(other, HurlOption) && other != "throw" && other != "two-hands" && other != KnockOutOption {
+			if !strings.HasPrefix(other, "true-strike-") && !strings.HasPrefix(other, HurlOption) && !strings.HasPrefix(other, ShotOption) && other != "throw" && other != "two-hands" && other != KnockOutOption {
 				return "", o, false
 			}
 		}

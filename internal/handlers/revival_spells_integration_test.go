@@ -61,7 +61,8 @@ func TestIntegrationMassHeal(t *testing.T) {
 	if got := e.conditionsOf("npcs", ogre); got != "restrained" {
 		t.Fatalf("the Ogre keeps %q", got)
 	}
-	if raw := e.encode(cast.Results[0]); strings.Contains(raw, "199") || strings.Contains(raw, "hp_after") || !strings.Contains(raw, "shared in the order you chose") {
+	// The random ID can hold any digits.
+	if raw := strings.ReplaceAll(e.encode(cast.Results[0]), ogre.String(), ""); strings.Contains(raw, "199") || strings.Contains(raw, "hp_after") || !strings.Contains(raw, "shared in the order you chose") {
 		t.Fatalf("creature result: %s", raw)
 	}
 	if !strings.Contains(cast.Results[3].Outcome, "700 Hit Points are spent") && !strings.Contains(cast.Results[3].Outcome, "is missing no") {

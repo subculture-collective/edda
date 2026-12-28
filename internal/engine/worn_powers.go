@@ -40,7 +40,7 @@ func useWornPower(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 	if item.Charges != nil {
 		keys[srd521.ItemChargesKey] = *item.Charges - 1
 	}
-	effect := power.Start(actionID, item.Instance, now)
+	effect := power.Start(actionID, item, now)
 	if power.RestDie > 0 {
 		// Rolled now, because a wing that disappears on the clock rolls nothing.
 		// endWornPowers brings it forward with the end.
@@ -50,6 +50,10 @@ func useWornPower(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 		}
 		keys[srd521.ItemReadyKey] = effect.ExpiresAt + hours[0]*3600
 	}
+	if power.Rations {
+		// endWornPowers gives back what is left at an early end.
+		keys[srd521.ItemLeftKey] = 0
+	}
 	if len(keys) > 0 {
 		if err := setItemProperties(ctx, tx, campaignID, pc.ID, prepared.Item.ItemID, keys); err != nil {
 			return err
@@ -57,6 +61,9 @@ func useWornPower(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 	}
 	r.Effect = &effect
 	r.Reason = fmt.Sprintf("%s uses the %s: %s.", pc.Name, item.Name, power.Does())
+	if power.Rations {
+		r.Reason += " They work for " + srd521.TimeLeft(effect.ExpiresAt-now) + " more until a Long Rest."
+	}
 	if left, spent := keys[srd521.ItemChargesKey]; spent {
 		r.Reason += fmt.Sprintf(" Charges left: %d.", left)
 	}
@@ -81,6 +88,11 @@ func endWornPowers(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID
 		return false, err
 	}
 	for _, e := range ended {
+		if power, _ := e.Power(); power.Rations {
+			if _, err := tx.Exec(ctx, `UPDATE items SET properties=properties||jsonb_build_object($1::text,$2::int),updated_at=clock_timestamp() WHERE id=$3 AND campaign_id=$4`, srd521.ItemLeftKey, max(0, e.ExpiresAt-now), e.Item, campaignID); err != nil {
+				return false, err
+			}
+		}
 		// The item may be gone, and only Wings of Flying have hours to wait.
 		if _, err := tx.Exec(ctx, `UPDATE items SET properties=jsonb_set(properties,ARRAY[$1::text],to_jsonb((properties->>$1::text)::bigint-$2::bigint)),updated_at=clock_timestamp() WHERE id=$3 AND campaign_id=$4 AND properties ? $1::text`, srd521.ItemReadyKey, e.ExpiresAt-now, e.Item, campaignID); err != nil {
 			return false, err
@@ -143,4 +155,14 @@ func settleWornPowers(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID) (str
 		}
 	}
 	return note, nil
+}
+
+// restWornPowers gives Boots of Speed all their time back once their wearer finishes a
+// Long Rest.
+func restWornPowers(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, effect *srd521.EffectReceipt) error {
+	if !srd521.FinishedLongRest(effect) {
+		return nil
+	}
+	_, err := tx.Exec(ctx, `UPDATE items SET properties=properties-$1::text,updated_at=clock_timestamp() WHERE player_character_id=$2 AND campaign_id=$3 AND properties ? $1::text`, srd521.ItemLeftKey, actorID, campaignID)
+	return err
 }

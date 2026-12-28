@@ -778,7 +778,11 @@ func engineResolutionEventsToAPI(applied []engine.AppliedToolCall) []api.Resolut
 				Receipt *srd521.HealingReceipt `json:"receipt"`
 			}
 			if json.Unmarshal(call.Result, &result) == nil && result.Receipt != nil && result.Receipt.RulesVersion == "srd-5.2.1" && result.Receipt.Kind == srd521.ConsumableUse {
-				out = append(out, api.ResolutionEvent{Type: "srd_consumable", Label: cmp.Or(result.Receipt.Item, "Potion of Healing"), Outcome: "healed", Details: map[string]any{"receipt": result.Receipt}})
+				outcome := "healed"
+				if result.Receipt.Poison != nil {
+					outcome = "damage"
+				}
+				out = append(out, api.ResolutionEvent{Type: "srd_consumable", Label: cmp.Or(result.Receipt.Item, "Potion of Healing"), Outcome: outcome, Details: map[string]any{"receipt": result.Receipt}})
 			}
 		case "srd_attack":
 			var result struct {

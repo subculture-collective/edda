@@ -66,7 +66,15 @@ func RequestCheckTool() llm.Tool {
 				"against": map[string]any{
 					"type":        "string",
 					"enum":        srd521.SaveAgainst(),
-					"description": "For a saving throw: the condition it avoids or ends, if it is one of these.",
+					"description": "For a saving throw: the condition it avoids or ends, or the weather it is made in, if it is one of these. Extreme cold is 0 degrees Fahrenheit or lower, and extreme heat 100 or higher without drinkable water.",
+				},
+				"spell": map[string]any{
+					"type":        "boolean",
+					"description": "For a saving throw: true when it is against a spell.",
+				},
+				"undead": map[string]any{
+					"type":        "boolean",
+					"description": "For a saving throw: true when it is against a Necromancy spell or a harmful effect that comes from an Undead.",
 				},
 				"gear": map[string]any{
 					"type":        "string",
@@ -164,6 +172,12 @@ func requestCheck(ctx context.Context, args map[string]any, judge CheckJudge) (*
 		if len(said.Involves) > 0 {
 			data["involves"] = said.Involves
 		}
+		if said.Spell {
+			data["spell"] = true
+		}
+		if said.Deathly {
+			data["undead"] = true
+		}
 	}
 	return &ToolResult{Success: true, Data: data, Narrative: "The player is asked to roll."}, nil
 }
@@ -171,6 +185,8 @@ func requestCheck(ctx context.Context, args map[string]any, judge CheckJudge) (*
 // circumstances reads what the storyteller says about a check beside its DC.
 func circumstances(args map[string]any) (srd521.Circumstances, error) {
 	said := srd521.Circumstances{Against: optionalText(args, "against")}
+	said.Spell, _ = args["spell"].(bool)
+	said.Deathly, _ = args["undead"].(bool)
 	for key, into := range map[string]*string{"gear": &said.Gear, "advantage": &said.Advantage, "disadvantage": &said.Disadvantage} {
 		*into = strings.TrimSpace(optionalText(args, key))
 	}

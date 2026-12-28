@@ -89,17 +89,9 @@ func PotionAtHand(ctx context.Context, database statedb.DBTX, campaign, pc, hold
 	average := func(p srd521.HealingPotion) int { return p.Count*(p.Sides+1) + 2*p.Bonus }
 	var best *CarriedPotion
 	for _, s := range all {
-		known := false
-		if s.Potion, known = srd521.ReadHealingPotion(s.properties); !known {
-			if known, err = verifyPotionTrade(ctx, database, campaign, pc, s.ID, s.properties); err != nil {
-				return nil, err
-			}
-			if known {
-				if s.Potion, err = srd521.HealingPotionFor(srd521.HealingPotionIdentity); err != nil {
-					return nil, err
-				}
-			}
-		}
+		potion, known := srd521.ReadHealingPotion(s.properties)
+		known = known && !potion.Poison
+		s.Potion = potion
 		packed, err := BackpackItemReason(gear, s.ID)
 		if err != nil {
 			return nil, err

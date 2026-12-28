@@ -64,11 +64,13 @@ type EconomyPlan struct {
 // ItemGrant is the one inventory record a purchase creates.
 type ItemGrant struct {
 	AmmunitionPieces int
-	Identity         string
-	Base             string
-	Name             string
-	ItemType         string
-	Rarity           string
+	// RollsType is what the purchase rolls about a magic item, such as its damage type.
+	RollsType string
+	Identity  string
+	Base      string
+	Name      string
+	ItemType  string
+	Rarity    string
 	// Component and WorthGP are set for a priced spell component: the ID its
 	// spells look for, and its worth.
 	Component string
@@ -556,7 +558,15 @@ func (e *economyPreparation) purchase(ctx context.Context) error {
 		grant = ItemGrant{Identity: magic.listing.Identity, Base: facts.Base, Name: magic.name, ItemType: magic.listing.ItemType(), Rarity: magic.listing.Rarity}
 		price, records = facts.PriceCP, append(records, magic.policy)
 		e.preview.SourceIDs = []string{srd521.MagicValueSourceID, srd521.CoinSourceID}
-		e.say("Buy %s at the GM's price of %s. Buying it enables no property, attunement or effect.", grant.Name, srd521.FormatCoinValue(price))
+		grant.AmmunitionPieces = magic.listing.Pieces()
+		pieces, rolled := "", ""
+		if grant.AmmunitionPieces > 0 {
+			pieces = fmt.Sprintf("%d pieces of ", grant.AmmunitionPieces)
+		}
+		if grant.RollsType = magic.listing.RollsType(); grant.RollsType != "" {
+			rolled = fmt.Sprintf(" Its %s is rolled when you buy it.", grant.RollsType)
+		}
+		e.say("Buy %s%s at the GM's price of %s.%s", pieces, grant.Name, srd521.FormatCoinValue(price), rolled)
 	} else {
 		listing, err := srd521.EquipmentListingFor(facts.Identity)
 		if err != nil {

@@ -402,6 +402,9 @@ func ParseCohortEntry(entry string) (CohortSpell, string, bool) {
 	if StoryUse(choice) {
 		return spell, choice, storyUseOf(id, choice)
 	}
+	if IsToldItem(id) {
+		return spell, choice, ToldUse(id, choice)
+	}
 	// The caster's own access decides a free casting (CohortAccessReason).
 	if FreeCast(choice) {
 		return spell, choice, spell.Level > 0
@@ -1020,8 +1023,9 @@ func BeginCohortCast(b *Build, sheet *CharacterSheet, entry string, slot int, ac
 	return BeginCohortCastWithImage(b, sheet, entry, slot, actionID, now, false)
 }
 
-// BeginCohortCastWithImage is BeginCohortCast for a caster with a Major Image that needs
-// no Concentration, when permanent says that the caller found it live.
+// BeginCohortCastWithImage is BeginCohortCast for the later use of a spell that needs no
+// Concentration, when permanent says that the caller found it live: a Major Image of a high
+// slot, or a potion's spell.
 func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slot int, actionID string, now int, permanent bool) (*CohortCastReceipt, error) {
 	spell, choice, ok := ParseCohortEntry(entry)
 	if !ok || b == nil || b.Casting == nil || b.Casting.SpellCohort == nil || (!isCohortBuild(b) && !isClassCaster(b) && !isInitiateCaster(b)) || !IsSpellCohortFixture(sheet) || sheet.HP.Value <= 0 && !contingent(b, spell.ID, choice) || actionID == "" || now < 0 {
@@ -1058,7 +1062,7 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 		if slot != 0 {
 			return nil, fmt.Errorf("no slot is spent")
 		}
-		if (choice == ScryingObserve || ClairvoyanceFollowUp(choice) || choice == ArcaneEyeMove || choice == CohortSense || choice == CohortStudyAura || choice == CohortReadThoughtsAgain || choice == CohortProbeThoughts || DispelEvilUse(choice)) && (c.Concentration == nil || c.Concentration.Spell != spell.ID || c.Concentration.ExpiresAt <= now) {
+		if (choice == ScryingObserve || ClairvoyanceFollowUp(choice) || choice == ArcaneEyeMove || choice == CohortSense || choice == CohortStudyAura || choice == CohortReadThoughtsAgain || choice == CohortProbeThoughts || DispelEvilUse(choice)) && !permanent && (c.Concentration == nil || c.Concentration.Spell != spell.ID || c.Concentration.ExpiresAt <= now) {
 			return nil, fmt.Errorf("%s concentration required", spell.Label)
 		}
 		if spell.ID == EyebiteSpell && !f.Eyebite.Live(c.Concentration, now) {

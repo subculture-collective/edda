@@ -516,6 +516,9 @@ func resolveWeaponAttack(sheet *CharacterSheet, w Weapon, armorClass int, facts 
 		bonus := MagicWeaponTerm(facts.MagicWeapon, facts.MagicItem)
 		modifier, damage = derived(append(modifier.Derivation, bonus)...), damage+bonus.Value
 	}
+	if bonus := facts.Shot.Term(); bonus.Value > 0 {
+		modifier, damage = derived(append(modifier.Derivation, bonus)...), damage+bonus.Value
+	}
 	if facts.SacredWeapon > 0 {
 		modifier = derived(append(modifier.Derivation, SacredWeaponTerm(facts.SacredWeapon))...)
 	}
@@ -527,6 +530,10 @@ func resolveWeaponAttack(sheet *CharacterSheet, w Weapon, armorClass int, facts 
 	r, err := resolveAttackRollN(sheet.RulesVersion, WeaponLabel(w), withExhaustion(sheet, modifier), damage, w.Damage.Dice, w.Damage.Sides, w.Damage.Type, armorClass, facts, dice)
 	if err != nil {
 		return nil, err
+	}
+	if facts.Shot != nil {
+		shot := *facts.Shot
+		r.Shot, r.SourceIDs = &shot, append(r.SourceIDs, shot.Source())
 	}
 	if w.Damage.Dice == 0 {
 		r.SourceIDs = slices.DeleteFunc(r.SourceIDs, func(id string) bool { return id == prefix+"rules-glossary/unarmed-strike" })

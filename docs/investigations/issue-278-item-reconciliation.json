@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "unavailable": 172,
-   "supported": 274,
-   "partial": 67
+   "unavailable": 147,
+   "supported": 326,
+   "partial": 40
   },
   "mechanic_keys": {
-   "unavailable": 523,
-   "partial": 292,
-   "supported": 520
+   "unavailable": 461,
+   "partial": 225,
+   "supported": 649
   }
  },
  "deduplication": {
@@ -33,9 +33,7 @@
    2121
   ],
   "blocked_by_items": [
-   "I17",
    "I18",
-   "I19",
    "I20",
    "I21",
    "I22",
@@ -43,15 +41,9 @@
    "I25",
    "I26",
    "I27",
-   "I28",
    "I29",
    "I30",
-   "I31",
-   "I33",
-   "I34",
    "I35",
-   "I36",
-   "I37",
    "I38",
    "I39",
    "I40",
@@ -59,7 +51,6 @@
    "I42",
    "I43",
    "I44",
-   "I45",
    "I46",
    "I47",
    "I48"
@@ -172,28 +163,12 @@
  },
  "followups": [
   {
-   "item": "I17",
-   "title": "Magic armor and shields with fixed bonuses",
-   "scope": "Armor Class bonuses, removed Strength or Stealth drawbacks and critical-hit protection on worn magic armor and shields, and Bracers of Defense. Depends on I06.",
-   "records": [
-    "srd-5.2.1:content/items/arrow-catching-shield/variant/standard",
-    "srd-5.2.1:content/items/dwarven-plate/variant/standard",
-    "srd-5.2.1:content/items/glamoured-studded-leather/variant/standard"
-   ],
-   "pages": [
-    211,
-    219,
-    223
-   ]
-  },
-  {
    "item": "I18",
    "title": "Magic armor and shields with resistances and activations",
    "scope": "Chosen or table resistances, curses, activated immunity, etherealness, animated and spell-guarding shields.",
    "records": [
     "srd-5.2.1:content/items/animated-shield/variant/standard",
     "srd-5.2.1:content/items/armor-of-invulnerability/variant/standard",
-    "srd-5.2.1:content/items/armor-of-resistance/variant/standard",
     "srd-5.2.1:content/items/armor-of-vulnerability/variant/standard",
     "srd-5.2.1:content/items/demon-armor/variant/standard",
     "srd-5.2.1:content/items/dragon-scale-mail/variant/black",
@@ -222,31 +197,12 @@
    ]
   },
   {
-   "item": "I19",
-   "title": "Magic weapons with attack and damage bonuses",
-   "scope": "The +1, +2 or +3 weapon and ammunition bonuses, Vicious Weapon's critical damage, and creature-type extra damage (Dragon Slayer, Giant Slayer, Mace of Smiting, Mace of Disruption, Ammunition of Slaying), plus Weapon of Warning's initiative.",
-   "records": [
-    "srd-5.2.1:content/items/ammunition-of-slaying/variant/standard",
-    "srd-5.2.1:content/items/ammunition-1-2-or-3/variant/plus-1",
-    "srd-5.2.1:content/items/ammunition-1-2-or-3/variant/plus-2",
-    "srd-5.2.1:content/items/ammunition-1-2-or-3/variant/plus-3",
-    "srd-5.2.1:content/items/mace-of-disruption/variant/standard",
-    "srd-5.2.1:content/items/weapon-of-warning/variant/standard"
-   ],
-   "pages": [
-    209,
-    229,
-    253
-   ]
-  },
-  {
    "item": "I20",
    "title": "Activated elemental weapons",
    "scope": "Command-word damage and light (Flame Tongue, Frost Brand, Sun Blade), thrown lightning and returning weapons (Javelin of Lightning, Dwarven Thrower, Hammer of Thunderbolts), Thunderous Greatclub, Energy Bow and Oathbow.",
    "records": [
     "srd-5.2.1:content/items/dwarven-thrower/variant/standard",
     "srd-5.2.1:content/items/energy-bow/variant/standard",
-    "srd-5.2.1:content/items/flame-tongue/variant/standard",
     "srd-5.2.1:content/items/frost-brand/variant/standard",
     "srd-5.2.1:content/items/hammer-of-thunderbolts/variant/standard",
     "srd-5.2.1:content/items/javelin-of-lightning/variant/standard",
@@ -310,13 +266,10 @@
    "title": "Detection and war wands",
    "scope": "Wand of Enemy Detection, Wand of Secrets, Wand of Wonder's table, the Wand of the War Mage spell attack bonus, and the Wand of Magic Detection's Concentration, study and encounter limits.",
    "records": [
-    "srd-5.2.1:content/items/wand-of-enemy-detection/variant/standard",
     "srd-5.2.1:content/items/wand-of-magic-detection/variant/standard",
-    "srd-5.2.1:content/items/wand-of-secrets/variant/standard",
     "srd-5.2.1:content/items/wand-of-wonder/variant/standard"
    ],
    "pages": [
-    250,
     251
    ]
   },
@@ -374,23 +327,6 @@
    ]
   },
   {
-   "item": "I28",
-   "title": "Rings with passive defenses",
-   "scope": "Evasion, Feather Falling, Free Action, Mind Shielding, Resistance, Warmth, Water Walking, Swimming and Regeneration on a worn, attuned ring.",
-   "records": [
-    "srd-5.2.1:content/items/ring-of-evasion/variant/standard",
-    "srd-5.2.1:content/items/ring-of-free-action/variant/standard",
-    "srd-5.2.1:content/items/ring-of-mind-shielding/variant/standard",
-    "srd-5.2.1:content/items/ring-of-regeneration/variant/standard",
-    "srd-5.2.1:content/items/ring-of-resistance/variant/standard",
-    "srd-5.2.1:content/items/ring-of-warmth/variant/standard"
-   ],
-   "pages": [
-    238,
-    239
-   ]
-  },
-  {
    "item": "I29",
    "title": "Rings with activations",
    "scope": "Ring of Invisibility, X-Ray Vision, Telekinesis, Animal Influence, the Ram and Shooting Stars, with their charges and uses.",
@@ -423,56 +359,6 @@
    ]
   },
   {
-   "item": "I31",
-   "title": "Healing and strengthening potions",
-   "scope": "Greater, Superior and Supreme Potions of Healing and the basic potion's gaps, Potions of Giant Strength, Heroism, Invulnerability, Resistance, Speed and Vitality, and the Elixir of Health.",
-   "records": [
-    "srd-5.2.1:content/items/potion-of-healing/variant/basic",
-    "srd-5.2.1:content/items/potion-of-healing/variant/greater",
-    "srd-5.2.1:content/items/potion-of-healing/variant/superior",
-    "srd-5.2.1:content/items/potion-of-healing/variant/supreme"
-   ],
-   "pages": [
-    99
-   ]
-  },
-  {
-   "item": "I33",
-   "title": "Mind potions, poisons and oils",
-   "scope": "Animal Friendship, Clairvoyance, Mind Reading, Longevity, Poison and the Philter of Love, and the Oils of Etherealness, Sharpness and Slipperiness.",
-   "records": [
-    "srd-5.2.1:content/items/oil-of-etherealness/variant/standard",
-    "srd-5.2.1:content/items/oil-of-sharpness/variant/standard",
-    "srd-5.2.1:content/items/oil-of-slipperiness/variant/standard",
-    "srd-5.2.1:content/items/philter-of-love/variant/standard",
-    "srd-5.2.1:content/items/potion-of-animal-friendship/variant/standard",
-    "srd-5.2.1:content/items/potion-of-clairvoyance/variant/standard",
-    "srd-5.2.1:content/items/potion-of-longevity/variant/standard",
-    "srd-5.2.1:content/items/potion-of-mind-reading/variant/standard",
-    "srd-5.2.1:content/items/potion-of-poison/variant/standard"
-   ],
-   "pages": [
-    233,
-    234,
-    235,
-    236
-   ]
-  },
-  {
-   "item": "I34",
-   "title": "Boots and gloves of movement",
-   "scope": "Levitation, Speed, Striding and Springing, the Winterlands, Winged Boots, Slippers of Spider Climbing, Gloves of Swimming and Climbing and Wings of Flying.",
-   "records": [
-    "srd-5.2.1:content/items/boots-of-speed/variant/standard",
-    "srd-5.2.1:content/items/boots-of-the-winterlands/variant/standard",
-    "srd-5.2.1:content/items/slippers-of-spider-climbing/variant/standard"
-   ],
-   "pages": [
-    214,
-    244
-   ]
-  },
-  {
    "item": "I35",
    "title": "Flying mounts, vessels and environment items",
    "scope": "Broom and Carpet of Flying, both Horseshoes, Cloak of the Manta Ray, Necklace of Adaptation, Cloak of the Bat, Folding Boat and the Apparatus of the Crab. Mount and vehicle facts come from #274.",
@@ -496,47 +382,6 @@
     226,
     227,
     232
-   ]
-  },
-  {
-   "item": "I36",
-   "title": "Items that improve senses and skills",
-   "scope": "Elvenkind boots and cloak, Eyes of the Eagle and of Minute Seeing, Goggles of Night, Gem of Seeing, Gloves of Thievery, Lantern of Revealing, Robe of Eyes and Helm of Comprehending Languages.",
-   "records": [
-    "srd-5.2.1:content/items/cloak-of-elvenkind/variant/standard",
-    "srd-5.2.1:content/items/gem-of-seeing/variant/standard",
-    "srd-5.2.1:content/items/lantern-of-revealing/variant/standard",
-    "srd-5.2.1:content/items/robe-of-eyes/variant/standard"
-   ],
-   "pages": [
-    215,
-    223,
-    228,
-    240
-   ]
-  },
-  {
-   "item": "I37",
-   "title": "Protective wondrous items",
-   "scope": "Brooch of Shielding, the three periapts, Scarab of Protection, Mantle of Spell Resistance, Amulet of Proof against Detection and Location, Cloak of Displacement, Cloak of Arachnida, Gloves of Missile Snaring, Bracers of Archery and the Luckstone.",
-   "records": [
-    "srd-5.2.1:content/items/amulet-of-proof-against-detection-and-location/variant/standard",
-    "srd-5.2.1:content/items/brooch-of-shielding/variant/standard",
-    "srd-5.2.1:content/items/cloak-of-arachnida/variant/standard",
-    "srd-5.2.1:content/items/cloak-of-displacement/variant/standard",
-    "srd-5.2.1:content/items/gloves-of-missile-snaring/variant/standard",
-    "srd-5.2.1:content/items/mantle-of-spell-resistance/variant/standard",
-    "srd-5.2.1:content/items/periapt-of-proof-against-poison/variant/standard",
-    "srd-5.2.1:content/items/scarab-of-protection/variant/standard"
-   ],
-   "pages": [
-    209,
-    214,
-    215,
-    224,
-    229,
-    234,
-    243
    ]
   },
   {
@@ -710,23 +555,6 @@
    ]
   },
   {
-   "item": "I45",
-   "title": "Scrying and telepathy items",
-   "scope": "The four Crystal Balls, Medallion of Thoughts, Helm of Telepathy, Eyes of Charming and Sending Stones.",
-   "records": [
-    "srd-5.2.1:content/items/crystal-ball-of-mind-reading/variant/standard",
-    "srd-5.2.1:content/items/crystal-ball-of-telepathy/variant/standard",
-    "srd-5.2.1:content/items/crystal-ball-of-true-seeing/variant/standard",
-    "srd-5.2.1:content/items/helm-of-telepathy/variant/standard",
-    "srd-5.2.1:content/items/sending-stones/variant/standard"
-   ],
-   "pages": [
-    216,
-    226,
-    243
-   ]
-  },
-  {
    "item": "I46",
    "title": "Planar travel items",
    "scope": "Helm of Teleportation, Amulet of the Planes, Cubic Gate, Well of Many Worlds and Cube of Force.",
@@ -835,13 +663,34 @@
     "damage.extra-force-half-on-save",
     "item.nonmagical-after-extra-damage"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I19",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/magic_ammunition.go:MagicItem.Shot",
+     "internal/rules/srd521/magic_ammunition.go:ReadShot",
+     "internal/rules/srd521/magic_ammunition.go:MagicShot.Term",
+     "internal/game/weapon_gear.go:AmmoPlan.shotChoices",
+     "internal/engine/magic_ammunition.go:shotHit",
+     "internal/engine/magic_ammunition.go:ordinaryShot",
+     "internal/rules/srd521/magic_ammunition.go:MagicShot.Slay",
+     "internal/rules/srd521/magic_ammunition.go:MagicShot.SaveDC",
+     "internal/rules/srd521/magic_ammunition.go:MagicListing.RollType"
+    ],
+    "tests": [
+     "internal/rules/srd521/magic_ammunition_test.go:TestMagicAmmunitionNames",
+     "internal/rules/srd521/magic_ammunition_test.go:TestMagicAmmunitionAttack",
+     "internal/rules/srd521/magic_ammunition_test.go:TestShotOption",
+     "internal/rules/srd521/magic_ammunition_test.go:TestBoughtItemsRollTheirType"
+    ],
+    "integration": [
+     "internal/handlers/magic_ammunition_integration_test.go:TestIntegrationMagicAmmunition",
+     "internal/handlers/magic_ammunition_integration_test.go:TestIntegrationMagicAmmunitionBecomesOrdinary",
+     "internal/handlers/false_potions_integration_test.go:TestIntegrationStoryGivesMagicAmmunition",
+     "internal/handlers/false_potions_integration_test.go:TestIntegrationShopRollsWhatItSells"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/ammunition-1-2-or-3/variant/plus-1",
@@ -856,13 +705,29 @@
     "damage.ammunition-bonus",
     "item.no-longer-magical-after-hit"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I19",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/magic_ammunition.go:MagicItem.Shot",
+     "internal/rules/srd521/magic_ammunition.go:ReadShot",
+     "internal/rules/srd521/magic_ammunition.go:MagicShot.Term",
+     "internal/game/weapon_gear.go:AmmoPlan.shotChoices",
+     "internal/engine/magic_ammunition.go:shotHit",
+     "internal/engine/magic_ammunition.go:ordinaryShot"
+    ],
+    "tests": [
+     "internal/rules/srd521/magic_ammunition_test.go:TestMagicAmmunitionNames",
+     "internal/rules/srd521/magic_ammunition_test.go:TestMagicAmmunitionAttack",
+     "internal/rules/srd521/magic_ammunition_test.go:TestShotOption"
+    ],
+    "integration": [
+     "internal/handlers/magic_ammunition_integration_test.go:TestIntegrationMagicAmmunition",
+     "internal/handlers/magic_ammunition_integration_test.go:TestIntegrationMagicAmmunitionBecomesOrdinary",
+     "internal/handlers/false_potions_integration_test.go:TestIntegrationStoryGivesMagicAmmunition"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/ammunition-1-2-or-3/variant/plus-2",
@@ -877,13 +742,29 @@
     "damage.ammunition-bonus",
     "item.no-longer-magical-after-hit"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I19",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/magic_ammunition.go:MagicItem.Shot",
+     "internal/rules/srd521/magic_ammunition.go:ReadShot",
+     "internal/rules/srd521/magic_ammunition.go:MagicShot.Term",
+     "internal/game/weapon_gear.go:AmmoPlan.shotChoices",
+     "internal/engine/magic_ammunition.go:shotHit",
+     "internal/engine/magic_ammunition.go:ordinaryShot"
+    ],
+    "tests": [
+     "internal/rules/srd521/magic_ammunition_test.go:TestMagicAmmunitionNames",
+     "internal/rules/srd521/magic_ammunition_test.go:TestMagicAmmunitionAttack",
+     "internal/rules/srd521/magic_ammunition_test.go:TestShotOption"
+    ],
+    "integration": [
+     "internal/handlers/magic_ammunition_integration_test.go:TestIntegrationMagicAmmunition",
+     "internal/handlers/magic_ammunition_integration_test.go:TestIntegrationMagicAmmunitionBecomesOrdinary",
+     "internal/handlers/false_potions_integration_test.go:TestIntegrationStoryGivesMagicAmmunition"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/ammunition-1-2-or-3/variant/plus-3",
@@ -898,13 +779,29 @@
     "damage.ammunition-bonus",
     "item.no-longer-magical-after-hit"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I19",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/magic_ammunition.go:MagicItem.Shot",
+     "internal/rules/srd521/magic_ammunition.go:ReadShot",
+     "internal/rules/srd521/magic_ammunition.go:MagicShot.Term",
+     "internal/game/weapon_gear.go:AmmoPlan.shotChoices",
+     "internal/engine/magic_ammunition.go:shotHit",
+     "internal/engine/magic_ammunition.go:ordinaryShot"
+    ],
+    "tests": [
+     "internal/rules/srd521/magic_ammunition_test.go:TestMagicAmmunitionNames",
+     "internal/rules/srd521/magic_ammunition_test.go:TestMagicAmmunitionAttack",
+     "internal/rules/srd521/magic_ammunition_test.go:TestShotOption"
+    ],
+    "integration": [
+     "internal/handlers/magic_ammunition_integration_test.go:TestIntegrationMagicAmmunition",
+     "internal/handlers/magic_ammunition_integration_test.go:TestIntegrationMagicAmmunitionBecomesOrdinary",
+     "internal/handlers/false_potions_integration_test.go:TestIntegrationStoryGivesMagicAmmunition"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/amulet-of-health/variant/standard",
@@ -953,13 +850,25 @@
     "protection.imperceptible-to-scrying-sensors",
     "protection.wearer-may-allow"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I37",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/worn_effects.go:applyWornBonuses",
+     "internal/game/identify_creature.go:identifiable"
+    ],
+    "tests": [
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds",
+     "internal/rules/srd521/worn_fight_test.go:TestWornAgainstMagic"
+    ],
+    "integration": [
+     "internal/handlers/worn_magic_integration_test.go:TestIntegrationMantleAndAmulet"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/amulet-of-the-planes/variant/standard",
@@ -1077,26 +986,22 @@
     "code": [
      "internal/rules/srd521/thief_items.go:Attune",
      "internal/rules/srd521/magic_items.go:ReadMagicItem",
-     "internal/rules/srd521/magic_items.go:applyWornItems"
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/magic_ammunition.go:MagicListing.RollType"
     ],
     "tests": [
      "internal/rules/srd521/magic_items_test.go:TestReadMagicItem",
      "internal/rules/srd521/magic_items_test.go:TestWornScoresAndResistance",
      "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
-     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds",
+     "internal/rules/srd521/magic_ammunition_test.go:TestBoughtItemsRollTheirType"
     ],
-    "integration": []
+    "integration": [
+     "internal/handlers/false_potions_integration_test.go:TestIntegrationShopRollsWhatItSells"
+    ]
    },
-   "gaps": [
-    "The damage type has to be recorded on the armor. Bought armor has none, so it can't be worn, and the d10 table's roll is not played."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I18",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/armor-of-vulnerability/variant/standard",
@@ -1222,13 +1127,31 @@
     "defense.armor-class-bonus-against-ranged-attacks",
     "reaction.become-target-of-ranged-attack"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I17",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/worn_fight.go:ReadWornMagic",
+     "internal/rules/srd521/worn_fight.go:CatchesArrows",
+     "internal/rules/srd521/worn_fight.go:CatchArrow",
+     "internal/rules/srd521/worn_fight.go:CharacterSheet.RangedArmor",
+     "internal/engine/missile_reactions.go:arrowOffered",
+     "internal/engine/missile_reactions.go:confirmCatchArrow"
+    ],
+    "tests": [
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds",
+     "internal/rules/srd521/worn_fight_test.go:TestReadWornMagic",
+     "internal/rules/srd521/worn_fight_test.go:TestMissiles",
+     "internal/combat/worn_magic_test.go:TestWear"
+    ],
+    "integration": [
+     "internal/handlers/worn_magic_integration_test.go:TestIntegrationArrowCatchingShield"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/bag-of-beans/variant/standard",
@@ -1728,13 +1651,31 @@
     "duration.ends-on-repeat-activation",
     "item.ten-minutes-total-until-long-rest"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I34",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/worn_powers.go:WornPowerReason",
+     "internal/rules/srd521/worn_powers.go:WornPower.Start",
+     "internal/engine/worn_powers.go:useWornPower",
+     "internal/engine/worn_powers.go:settleWornPowers",
+     "internal/rules/srd521/worn_fight.go:WornMagic.QuickSpeed"
+    ],
+    "tests": [
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds",
+     "internal/rules/srd521/worn_powers_test.go:TestWornPowers",
+     "internal/rules/srd521/worn_fight_test.go:TestReadWornMagic",
+     "internal/combat/worn_magic_test.go:TestWear"
+    ],
+    "integration": [
+     "internal/handlers/worn_magic_integration_test.go:TestIntegrationBootsOfSpeed",
+     "internal/handlers/worn_magic_integration_test.go:TestIntegrationBootsOfSpeedRest"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/boots-of-striding-and-springing/variant/standard",
@@ -1790,25 +1731,24 @@
     "code": [
      "internal/rules/srd521/thief_items.go:Attune",
      "internal/rules/srd521/magic_items.go:applyWornItems",
-     "internal/rules/srd521/worn_effects.go:applyWornBonuses"
+     "internal/rules/srd521/worn_effects.go:applyWornBonuses",
+     "internal/rules/srd521/worn_fight.go:ReadWornMagic",
+     "internal/rules/srd521/check_circumstances.go:WeatherDamage",
+     "internal/rules/srd521/check_circumstances.go:WeatherImmunity"
     ],
     "tests": [
      "internal/rules/srd521/worn_effects_test.go:TestWornEffects",
      "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
-     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds",
+     "internal/rules/srd521/worn_fight_test.go:TestReadWornMagic",
+     "internal/rules/srd521/check_circumstances_test.go:TestRuledChecks"
     ],
-    "integration": []
+    "integration": [
+     "internal/handlers/worn_magic_integration_test.go:TestIntegrationBootsOfTheWinterlands"
+    ]
    },
-   "gaps": [
-    "Walking on ice and snow and bearing extreme cold are not played."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I34",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/bowl-of-commanding-water-elementals/variant/standard",
@@ -1938,7 +1878,8 @@
     "code": [
      "internal/rules/srd521/thief_items.go:Attune",
      "internal/rules/srd521/magic_items.go:applyWornItems",
-     "internal/rules/srd521/worn_effects.go:applyWornBonuses"
+     "internal/rules/srd521/worn_effects.go:applyWornBonuses",
+     "internal/rules/srd521/worn_effects.go:ItemImmunity"
     ],
     "tests": [
      "internal/rules/srd521/worn_effects_test.go:TestWornEffects",
@@ -1947,16 +1888,8 @@
     ],
     "integration": []
    },
-   "gaps": [
-    "Immunity to Magic Missile's damage is not played: no foe casts it."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I37",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/broom-of-flying/variant/standard",
@@ -2166,13 +2099,27 @@
     "spell.web-save-dc-13",
     "item.once-until-next-dawn"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I37",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/spell_items.go:SpellItemCasting",
+     "internal/rules/srd521/spell_items.go:UseSpellItem",
+     "internal/rules/srd521/worn_effects.go:wornNow",
+     "internal/rules/srd521/worn_effects.go:WornImmunity"
+    ],
+    "tests": [
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds",
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemsMatchTheCatalogue"
+    ],
+    "integration": [
+     "internal/handlers/worn_magic_integration_test.go:TestIntegrationCloakOfArachnida"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/cloak-of-displacement/variant/standard",
@@ -2188,13 +2135,27 @@
     "effect.suspended-after-damage",
     "effect.suppressed-at-speed-0"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I37",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/worn_fight.go:ReadWornMagic",
+     "internal/combat/worn_magic.go:Encounter.Wear",
+     "internal/combat/worn_magic.go:Encounter.StopDisplacement"
+    ],
+    "tests": [
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds",
+     "internal/rules/srd521/worn_fight_test.go:TestReadWornMagic",
+     "internal/combat/worn_magic_test.go:TestWear"
+    ],
+    "integration": [
+     "internal/handlers/worn_magic_integration_test.go:TestIntegrationCloakOfDisplacement"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/cloak-of-elvenkind/variant/standard",
@@ -2214,25 +2175,21 @@
     "code": [
      "internal/rules/srd521/thief_items.go:Attune",
      "internal/rules/srd521/magic_items.go:applyWornItems",
-     "internal/rules/srd521/worn_effects.go:applyWornBonuses"
+     "internal/rules/srd521/worn_effects.go:applyWornBonuses",
+     "internal/rules/srd521/worn_fight.go:ReadWornMagic"
     ],
     "tests": [
      "internal/rules/srd521/worn_effects_test.go:TestWornEffects",
      "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
-     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds",
+     "internal/rules/srd521/worn_fight_test.go:TestReadWornMagic"
     ],
-    "integration": []
+    "integration": [
+     "internal/handlers/worn_magic_integration_test.go:TestIntegrationCloakOfElvenkindHides"
+    ]
    },
-   "gaps": [
-    "The Disadvantage on Wisdom (Perception) checks to perceive the wearer is not played: no foe rolls one."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I36",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/cloak-of-invisibility/variant/standard",
@@ -2401,26 +2358,24 @@
    "evidence": {
     "code": [
      "internal/rules/srd521/spell_items.go:SpellItemCasting",
-     "internal/rules/srd521/spell_items.go:UseSpellItem"
+     "internal/rules/srd521/spell_items.go:UseSpellItem",
+     "internal/rules/srd521/told_items.go:itemCasts",
+     "internal/engine/told_spells.go:useTold"
     ],
     "tests": [
      "internal/rules/srd521/spell_items_test.go:TestSpellItemsMatchTheCatalogue",
-     "internal/rules/srd521/spell_items_test.go:TestSpellItemUses"
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemUses",
+     "internal/rules/srd521/told_items_test.go:TestToldItems",
+     "internal/rules/srd521/told_items_test.go:TestToldItemEntries",
+     "internal/rules/srd521/told_items_test.go:TestToldItemNeeds"
     ],
     "integration": [
-     "internal/handlers/spell_items_integration_test.go:TestIntegrationSpellItems"
+     "internal/handlers/spell_items_integration_test.go:TestIntegrationSpellItems",
+     "internal/handlers/told_items_integration_test.go:TestIntegrationGreaterCrystalBalls"
     ]
    },
-   "gaps": [
-    "It casts Scrying only: Detect Thoughts on creatures near the spell's sensor is not played."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I45",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/crystal-ball-of-telepathy/variant/standard",
@@ -2444,26 +2399,24 @@
    "evidence": {
     "code": [
      "internal/rules/srd521/spell_items.go:SpellItemCasting",
-     "internal/rules/srd521/spell_items.go:UseSpellItem"
+     "internal/rules/srd521/spell_items.go:UseSpellItem",
+     "internal/rules/srd521/told_items.go:itemCasts",
+     "internal/engine/told_spells.go:useTold"
     ],
     "tests": [
      "internal/rules/srd521/spell_items_test.go:TestSpellItemsMatchTheCatalogue",
-     "internal/rules/srd521/spell_items_test.go:TestSpellItemUses"
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemUses",
+     "internal/rules/srd521/told_items_test.go:TestToldItems",
+     "internal/rules/srd521/told_items_test.go:TestToldItemEntries",
+     "internal/rules/srd521/told_items_test.go:TestToldItemNeeds"
     ],
     "integration": [
-     "internal/handlers/spell_items_integration_test.go:TestIntegrationSpellItems"
+     "internal/handlers/spell_items_integration_test.go:TestIntegrationSpellItems",
+     "internal/handlers/told_items_integration_test.go:TestIntegrationGreaterCrystalBalls"
     ]
    },
-   "gaps": [
-    "It casts Scrying only: telepathy with creatures near the spell's sensor and Suggestion through it are not played."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I45",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/crystal-ball-of-true-seeing/variant/standard",
@@ -2483,26 +2436,24 @@
    "evidence": {
     "code": [
      "internal/rules/srd521/spell_items.go:SpellItemCasting",
-     "internal/rules/srd521/spell_items.go:UseSpellItem"
+     "internal/rules/srd521/spell_items.go:UseSpellItem",
+     "internal/rules/srd521/told_items.go:itemCasts",
+     "internal/engine/told_spells.go:useTold"
     ],
     "tests": [
      "internal/rules/srd521/spell_items_test.go:TestSpellItemsMatchTheCatalogue",
-     "internal/rules/srd521/spell_items_test.go:TestSpellItemUses"
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemUses",
+     "internal/rules/srd521/told_items_test.go:TestToldItems",
+     "internal/rules/srd521/told_items_test.go:TestToldItemEntries",
+     "internal/rules/srd521/told_items_test.go:TestToldItemNeeds"
     ],
     "integration": [
-     "internal/handlers/spell_items_integration_test.go:TestIntegrationSpellItems"
+     "internal/handlers/spell_items_integration_test.go:TestIntegrationSpellItems",
+     "internal/handlers/told_items_integration_test.go:TestIntegrationGreaterCrystalBalls"
     ]
    },
-   "gaps": [
-    "It casts Scrying only: Truesight at the spell's sensor is not played."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I45",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/cube-of-force/variant/standard",
@@ -3143,23 +3094,18 @@
    "evidence": {
     "code": [
      "internal/rules/srd521/magic_items.go:applyWornItems",
-     "internal/rules/srd521/worn_effects.go:applyWornBonuses"
+     "internal/rules/srd521/worn_effects.go:applyWornBonuses",
+     "internal/assembly/assembler.go:serializeState"
     ],
     "tests": [
      "internal/rules/srd521/worn_effects_test.go:TestWornArmorEffects"
     ],
-    "integration": []
+    "integration": [
+     "internal/handlers/magic_items_integration_test.go:TestIntegrationMagicArmor"
+    ]
    },
-   "gaps": [
-    "Its Reaction that shortens a forced move by 10 feet is not played."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I17",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/dwarven-thrower/variant/standard",
@@ -3880,29 +3826,24 @@
      "internal/rules/srd521/weapon_items.go:WeaponItemBonus",
      "internal/engine/weapon_item.go:startWeaponItem",
      "internal/engine/weapon_item.go:rollWeaponItem",
-     "internal/rules/srd521/weapon_items.go:FlamesReason"
+     "internal/rules/srd521/weapon_items.go:FlamesReason",
+     "internal/rules/srd521/worn_effects.go:HeldLights",
+     "internal/game/lamp.go:ReadCarriedIllumination"
     ],
     "tests": [
      "internal/rules/srd521/weapon_items_test.go:TestWeaponItemRecords",
      "internal/rules/srd521/weapon_items_test.go:TestWeaponItemDamage",
      "internal/rules/srd521/weapon_items_test.go:TestFlameTongueBurns",
      "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
-     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds",
+     "internal/rules/srd521/weapon_items_test.go:TestHeldWeaponEffects"
     ],
     "integration": [
      "internal/handlers/weapon_items_integration_test.go:TestIntegrationFlameTongue"
     ]
    },
-   "gaps": [
-    "Its light is not played."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I20",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/folding-boat/variant/standard",
@@ -4046,13 +3987,26 @@
     "duration.ten-minutes",
     "item.peer-through-gem"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I36",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/worn_powers.go:WornPowerReason",
+     "internal/rules/srd521/worn_powers.go:WornPower.Start",
+     "internal/engine/worn_powers.go:useWornPower"
+    ],
+    "tests": [
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds",
+     "internal/rules/srd521/worn_powers_test.go:TestWornPowers"
+    ],
+    "integration": [
+     "internal/handlers/worn_magic_integration_test.go:TestIntegrationGemOfSeeingAndMindShielding"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/giant-slayer/variant/standard",
@@ -4106,23 +4060,21 @@
    "evidence": {
     "code": [
      "internal/rules/srd521/magic_items.go:applyWornItems",
-     "internal/rules/srd521/worn_effects.go:applyWornBonuses"
+     "internal/rules/srd521/worn_effects.go:applyWornBonuses",
+     "internal/rules/srd521/worn_powers.go:WornPowerReason",
+     "internal/rules/srd521/worn_powers.go:WornPower.Start",
+     "internal/engine/worn_powers.go:useWornPower"
     ],
     "tests": [
-     "internal/rules/srd521/worn_effects_test.go:TestWornArmorEffects"
+     "internal/rules/srd521/worn_effects_test.go:TestWornArmorEffects",
+     "internal/rules/srd521/worn_powers_test.go:TestWornPowers"
     ],
-    "integration": []
+    "integration": [
+     "internal/handlers/worn_magic_integration_test.go:TestIntegrationGlamouredStuddedLeather"
+    ]
    },
-   "gaps": [
-    "Its Bonus Action to look like other clothing or armor is not played."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I17",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/gloves-of-missile-snaring/variant/standard",
@@ -4139,13 +4091,27 @@
     "item.free-hand-required",
     "item.catch-ammunition-or-weapon"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I37",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/worn_fight.go:CanSnare",
+     "internal/rules/srd521/worn_fight.go:Snare",
+     "internal/engine/missile_reactions.go:snareReady",
+     "internal/engine/missile_reactions.go:confirmSnare"
+    ],
+    "tests": [
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds",
+     "internal/rules/srd521/worn_fight_test.go:TestMissiles"
+    ],
+    "integration": [
+     "internal/handlers/worn_magic_integration_test.go:TestIntegrationGlovesOfMissileSnaring"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/gloves-of-swimming-and-climbing/variant/standard",
@@ -4464,7 +4430,8 @@
     "code": [
      "internal/rules/srd521/spell_items.go:SpellItemCasting",
      "internal/rules/srd521/spell_items.go:UseSpellItem",
-     "internal/rules/srd521/spell_items.go:Recharge"
+     "internal/rules/srd521/spell_items.go:Recharge",
+     "internal/assembly/assembler.go:serializeState"
     ],
     "tests": [
      "internal/rules/srd521/spell_items_test.go:TestSpellItemsMatchTheCatalogue",
@@ -4475,16 +4442,8 @@
      "internal/handlers/spell_items_integration_test.go:TestIntegrationSpellItems"
     ]
    },
-   "gaps": [
-    "Its telepathy out to 30 feet is told to the player and the storyteller; no action sends a message by it."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I45",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/helm-of-teleportation/variant/standard",
@@ -5389,13 +5348,22 @@
     "action.utilize",
     "light.hooded-dim-5"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I36",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/game/lamp.go:prepareLamp",
+     "internal/game/lamp.go:ReadCarriedIllumination",
+     "internal/engine/lamp.go:confirmLamp"
+    ],
+    "tests": [
+     "internal/rules/srd521/lamp_test.go:TestLampFuelCumulative"
+    ],
+    "integration": [
+     "internal/handlers/worn_magic_integration_test.go:TestIntegrationLanternOfRevealing"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/luck-blade/variant/standard",
@@ -5445,28 +5413,23 @@
      "internal/rules/srd521/weapon_items.go:ApplyWeaponItem",
      "internal/rules/srd521/weapon_items.go:WeaponItemBonus",
      "internal/engine/weapon_item.go:startWeaponItem",
-     "internal/engine/weapon_item.go:rollWeaponItem"
+     "internal/engine/weapon_item.go:rollWeaponItem",
+     "internal/rules/srd521/worn_effects.go:HeldLights",
+     "internal/game/lamp.go:ReadCarriedIllumination"
     ],
     "tests": [
      "internal/rules/srd521/weapon_items_test.go:TestWeaponItemRecords",
      "internal/rules/srd521/weapon_items_test.go:TestWeaponItemDamage",
      "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
-     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds",
+     "internal/rules/srd521/weapon_items_test.go:TestHeldWeaponEffects"
     ],
     "integration": [
      "internal/handlers/weapon_items_integration_test.go:TestIntegrationMaceOfDisruption"
     ]
    },
-   "gaps": [
-    "Its light is not played."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I19",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/mace-of-smiting/variant/standard",
@@ -5538,13 +5501,25 @@
     "item.wear",
     "save.advantage-against-spells"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I37",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/worn_effects.go:CharacterSheet.SpellSaveItem",
+     "internal/engine/area_spells.go:saverForFacts"
+    ],
+    "tests": [
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds",
+     "internal/rules/srd521/worn_fight_test.go:TestWornAgainstMagic"
+    ],
+    "integration": [
+     "internal/handlers/worn_magic_integration_test.go:TestIntegrationMantleAndAmulet"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/manual-of-bodily-health/variant/standard",
@@ -5946,13 +5921,24 @@
     "spell.etherealness",
     "duration.1-hour"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I33",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_items.go:SpellItemCasting",
+     "internal/rules/srd521/spell_items.go:UseSpellItem",
+     "internal/rules/srd521/spell_items.go:SpellItemUse.Dose",
+     "internal/engine/item_casting.go:useSpellItem"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemsMatchTheCatalogue",
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemUses"
+    ],
+    "integration": [
+     "internal/handlers/spell_doses_integration_test.go:TestIntegrationOilOfEtherealness"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/oil-of-sharpness/variant/standard",
@@ -5975,7 +5961,9 @@
      "internal/game/potions.go:preparePotion",
      "internal/engine/potions.go:confirmPotion",
      "internal/rules/srd521/potions.go:SharpenedKeys",
-     "internal/engine/potions.go:sharpenWeapon"
+     "internal/engine/potions.go:sharpenWeapon",
+     "internal/rules/srd521/potions.go:CoatedAmmunition",
+     "internal/engine/potions.go:splitStack"
     ],
     "tests": [
      "internal/rules/srd521/potions_test.go:TestPotionCatalogue",
@@ -5983,19 +5971,12 @@
      "internal/rules/srd521/potions_test.go:TestOilOfSharpnessWeapons"
     ],
     "integration": [
-     "internal/handlers/potions_integration_test.go:TestIntegrationOilOfSharpness"
+     "internal/handlers/potions_integration_test.go:TestIntegrationOilOfSharpness",
+     "internal/handlers/magic_ammunition_integration_test.go:TestIntegrationOilOfSharpnessOnAStack"
     ]
    },
-   "gaps": [
-    "Ammunition can't be coated, and neither can one weapon of a stack."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I33",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/oil-of-slipperiness/variant/standard",
@@ -6018,26 +5999,22 @@
     "code": [
      "internal/rules/srd521/potions.go:ReadPotion",
      "internal/game/potions.go:preparePotion",
-     "internal/engine/potions.go:confirmPotion"
+     "internal/engine/potions.go:confirmPotion",
+     "internal/rules/srd521/spell_items.go:SpellItemCasting",
+     "internal/rules/srd521/spell_items.go:UseSpellItem",
+     "internal/rules/srd521/spell_items.go:SpellItemUse.Dose"
     ],
     "tests": [
      "internal/rules/srd521/potions_test.go:TestPotionCatalogue",
      "internal/rules/srd521/potions_test.go:TestPotionRecords"
     ],
     "integration": [
-     "internal/handlers/potions_integration_test.go:TestIntegrationOilOfSlipperiness"
+     "internal/handlers/potions_integration_test.go:TestIntegrationOilOfSlipperiness",
+     "internal/handlers/spell_doses_integration_test.go:TestIntegrationPouredOilOfSlipperiness"
     ]
    },
-   "gaps": [
-    "Pouring it on the ground for the effect of Grease is not played."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I33",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/pearl-of-power/variant/standard",
@@ -6129,27 +6106,23 @@
      "internal/rules/srd521/thief_items.go:Attune",
      "internal/rules/srd521/magic_items.go:applyWornItems",
      "internal/rules/srd521/worn_effects.go:WornImmunity",
-     "internal/engine/zero_hp.go:applyPlayerDamage"
+     "internal/engine/zero_hp.go:applyPlayerDamage",
+     "internal/rules/srd521/wards.go:StoredWards",
+     "internal/rules/srd521/wards.go:Wards.Suppress"
     ],
     "tests": [
      "internal/rules/srd521/worn_effects_test.go:TestWornEffects",
      "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
-     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds",
+     "internal/rules/srd521/worn_fight_test.go:TestPeriaptAntidote"
     ],
     "integration": [
-     "internal/handlers/worn_effects_integration_test.go:TestIntegrationPeriaptAgainstPoison"
+     "internal/handlers/worn_effects_integration_test.go:TestIntegrationPeriaptAgainstPoison",
+     "internal/handlers/worn_magic_integration_test.go:TestIntegrationPeriaptAgainstPoisonSuppresses"
     ]
    },
-   "gaps": [
-    "A Poisoned condition the wearer already had when putting it on still counts."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I37",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/periapt-of-wound-closure/variant/standard",
@@ -6197,13 +6170,24 @@
     "duration.1-hour",
     "window.10-minutes-after-drinking"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I33",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/potions.go:ReadPotion",
+     "internal/game/potions.go:preparePotion",
+     "internal/engine/potions.go:confirmPotion",
+     "internal/engine/potions.go:settlePhilter"
+    ],
+    "tests": [
+     "internal/rules/srd521/potions_test.go:TestPotionCatalogue",
+     "internal/rules/srd521/potions_test.go:TestPotionRecords"
+    ],
+    "integration": [
+     "internal/handlers/false_potions_integration_test.go:TestIntegrationPhilterOfLove"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/pipes-of-haunting/variant/standard",
@@ -6315,13 +6299,24 @@
     "spell.level-3-version",
     "spell.save-dc-13"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I33",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_items.go:SpellItemCasting",
+     "internal/rules/srd521/spell_items.go:UseSpellItem",
+     "internal/rules/srd521/spell_items.go:SpellItemUse.Dose",
+     "internal/engine/item_casting.go:useSpellItem"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemsMatchTheCatalogue",
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemUses"
+    ],
+    "integration": [
+     "internal/handlers/spell_doses_integration_test.go:TestIntegrationPotionOfAnimalFriendship"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/potion-of-clairvoyance/variant/standard",
@@ -6335,13 +6330,24 @@
     "spell.effect-clairvoyance",
     "spell.no-concentration"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I33",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_items.go:SpellItemCasting",
+     "internal/rules/srd521/spell_items.go:UseSpellItem",
+     "internal/rules/srd521/spell_items.go:SpellItemUse.Dose",
+     "internal/engine/item_casting.go:useSpellItem"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemsMatchTheCatalogue",
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemUses"
+    ],
+    "integration": [
+     "internal/handlers/spell_doses_integration_test.go:TestIntegrationPotionsThatCastASpell"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/potion-of-climbing/variant/standard",
@@ -6810,13 +6816,25 @@
     "age.minimum-13-years",
     "age.cumulative-10-percent-chance-to-age-instead"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I33",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/potions.go:ReadPotion",
+     "internal/game/potions.go:preparePotion",
+     "internal/engine/potions.go:confirmPotion",
+     "internal/rules/srd521/longevity.go:ReadLongevity",
+     "internal/rules/srd521/longevity.go:Longevity.Drink"
+    ],
+    "tests": [
+     "internal/rules/srd521/potions_test.go:TestPotionRecords",
+     "internal/rules/srd521/false_potion_test.go:TestPotionOfLongevity"
+    ],
+    "integration": [
+     "internal/handlers/false_potions_integration_test.go:TestIntegrationPotionOfLongevity"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/potion-of-mind-reading/variant/standard",
@@ -6832,13 +6850,24 @@
     "duration.10-minutes",
     "spell.no-concentration"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I33",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/spell_items.go:SpellItemCasting",
+     "internal/rules/srd521/spell_items.go:UseSpellItem",
+     "internal/rules/srd521/spell_items.go:SpellItemUse.Dose",
+     "internal/engine/item_casting.go:useSpellItem"
+    ],
+    "tests": [
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemsMatchTheCatalogue",
+     "internal/rules/srd521/spell_items_test.go:TestSpellItemUses"
+    ],
+    "integration": [
+     "internal/handlers/spell_doses_integration_test.go:TestIntegrationPotionsThatCastASpell"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/potion-of-poison/variant/standard",
@@ -6855,13 +6884,25 @@
     "condition.poisoned",
     "duration.1-hour"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I33",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "consumable-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/consumable.go:FalsePotion",
+     "internal/rules/srd521/consumable.go:ResolvePoisonPotion",
+     "internal/engine/healing_potion.go:givePoison",
+     "internal/game/potions.go:RevealPoison"
+    ],
+    "tests": [
+     "internal/rules/srd521/false_potion_test.go:TestPotionOfPoison"
+    ],
+    "integration": [
+     "internal/handlers/false_potions_integration_test.go:TestIntegrationPotionOfPoisonPassesForHealing",
+     "internal/handlers/false_potions_integration_test.go:TestIntegrationPotionOfPoisonInAFight",
+     "internal/handlers/false_potions_integration_test.go:TestIntegrationIdentifyFindsPoison"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/potion-of-resistance/variant/standard",
@@ -7210,7 +7251,6 @@
      "internal/rules/srd521/magic_items.go:applyWornItems",
      "internal/rules/srd521/worn_effects.go:WornRing",
      "internal/rules/srd521/failed_save.go:ResolveFailedSave",
-     "internal/game/failed_save.go:EvasionRing",
      "internal/engine/save_damage.go:resolveFailedSave"
     ],
     "tests": [
@@ -7222,16 +7262,8 @@
      "internal/handlers/rings_integration_test.go:TestIntegrationRingOfEvasion"
     ]
    },
-   "gaps": [
-    "It answers only a declared save with a known DC outside encounters."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I28",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/ring-of-feather-falling/variant/standard",
@@ -7289,7 +7321,8 @@
      "internal/rules/srd521/magic_items.go:applyWornItems",
      "internal/rules/srd521/worn_effects.go:WornRing",
      "internal/rules/srd521/worn_effects.go:Unhindered",
-     "internal/engine/conditions.go:unhinderedNow"
+     "internal/engine/conditions.go:unhinderedNow",
+     "internal/assembly/assembler.go:serializeState"
     ],
     "tests": [
      "internal/rules/srd521/rings_test.go:TestWornRing",
@@ -7300,16 +7333,8 @@
      "internal/handlers/rings_integration_test.go:TestIntegrationRingOfFreeAction"
     ]
    },
-   "gaps": [
-    "It does not change overland travel through Difficult Terrain."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I28",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/ring-of-invisibility/variant/standard",
@@ -7398,13 +7423,25 @@
     "item.soul-vessel-on-death",
     "communication.soul-telepathy"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I28",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/worn_effects.go:applyWornBonuses",
+     "internal/engine/told_spells.go:probesMind"
+    ],
+    "tests": [
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds",
+     "internal/rules/srd521/worn_fight_test.go:TestReadWornMagic"
+    ],
+    "integration": [
+     "internal/handlers/worn_magic_integration_test.go:TestIntegrationGemOfSeeingAndMindShielding"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/ring-of-protection/variant/standard",
@@ -7460,7 +7497,8 @@
      "internal/rules/srd521/magic_items.go:applyWornItems",
      "internal/rules/srd521/worn_effects.go:WornRing",
      "internal/rules/srd521/regeneration.go:Regenerators",
-     "internal/engine/regeneration.go:regenerate"
+     "internal/engine/regeneration.go:regenerate",
+     "internal/assembly/assembler.go:serializeState"
     ],
     "tests": [
      "internal/rules/srd521/rings_test.go:TestRegenerators",
@@ -7471,16 +7509,8 @@
      "internal/handlers/rings_integration_test.go:TestIntegrationRingOfRegeneration"
     ]
    },
-   "gaps": [
-    "Regrowing a lost body part is not played: Edda has no lost body parts."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I28",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/ring-of-resistance/variant/standard",
@@ -7498,26 +7528,21 @@
    "evidence": {
     "code": [
      "internal/rules/srd521/magic_items.go:ReadMagicItem",
-     "internal/rules/srd521/magic_items.go:applyWornItems"
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/magic_ammunition.go:MagicListing.RollType"
     ],
     "tests": [
      "internal/rules/srd521/magic_items_test.go:TestReadMagicItem",
-     "internal/rules/srd521/magic_items_test.go:TestWornScoresAndResistance"
+     "internal/rules/srd521/magic_items_test.go:TestWornScoresAndResistance",
+     "internal/rules/srd521/magic_ammunition_test.go:TestBoughtItemsRollTheirType"
     ],
     "integration": [
-     "internal/handlers/magic_items_integration_test.go:TestIntegrationWearingAMagicItem"
+     "internal/handlers/magic_items_integration_test.go:TestIntegrationWearingAMagicItem",
+     "internal/handlers/false_potions_integration_test.go:TestIntegrationShopRollsWhatItSells"
     ]
    },
-   "gaps": [
-    "The damage type has to be recorded on the ring. A bought ring has none, so it can't be worn, and the d10 table's roll and gemstone are not played."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I28",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/ring-of-shooting-stars/variant/standard",
@@ -7701,27 +7726,23 @@
      "internal/rules/srd521/magic_items.go:applyWornItems",
      "internal/rules/srd521/worn_effects.go:WornRing",
      "internal/rules/srd521/resistance.go:WarmCold",
-     "internal/engine/zero_hp.go:applyPlayerDamageWithMitigation"
+     "internal/engine/zero_hp.go:applyPlayerDamageWithMitigation",
+     "internal/rules/srd521/check_circumstances.go:WeatherDamage",
+     "internal/rules/srd521/check_circumstances.go:WeatherImmunity"
     ],
     "tests": [
      "internal/rules/srd521/rings_test.go:TestWarmCold",
      "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
-     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds",
+     "internal/rules/srd521/check_circumstances_test.go:TestRuledChecks"
     ],
     "integration": [
-     "internal/handlers/rings_integration_test.go:TestIntegrationRingOfWarmth"
+     "internal/handlers/rings_integration_test.go:TestIntegrationRingOfWarmth",
+     "internal/handlers/worn_magic_integration_test.go:TestIntegrationBootsOfTheWinterlands"
     ]
    },
-   "gaps": [
-    "Its comfort in extreme cold is not played: Edda has no extreme cold."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I28",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/ring-of-water-walking/variant/standard",
@@ -7823,27 +7844,24 @@
      "internal/rules/srd521/thief_items.go:Attune",
      "internal/rules/srd521/magic_items.go:applyWornItems",
      "internal/rules/srd521/worn_effects.go:applyWornBonuses",
-     "internal/rules/srd521/check_circumstances.go:rulingAdvantage"
+     "internal/rules/srd521/check_circumstances.go:rulingAdvantage",
+     "internal/rules/srd521/robe_of_eyes.go:WornRobeOfEyes",
+     "internal/engine/robe_of_eyes.go:dazzlesRobe"
     ],
     "tests": [
      "internal/rules/srd521/worn_uses_test.go:TestWornMovementAndBows",
      "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
-     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds",
+     "internal/rules/srd521/worn_fight_test.go:TestRobeOfEyesSaves"
     ],
     "integration": [
-     "internal/handlers/worn_uses_integration_test.go:TestIntegrationWornSpeedsAndSenses"
+     "internal/handlers/worn_uses_integration_test.go:TestIntegrationWornSpeedsAndSenses",
+     "internal/handlers/worn_magic_integration_test.go:TestIntegrationRobeOfEyes",
+     "internal/handlers/worn_magic_integration_test.go:TestIntegrationRobeOfEyesInDaylight"
     ]
    },
-   "gaps": [
-    "The Blinded condition a Light spell on the robe or a nearby Daylight spell gives its wearer is not played."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I36",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/robe-of-scintillating-colors/variant/standard",
@@ -8204,13 +8222,24 @@
     "item.destroyed-at-last-charge",
     "save.advantage-against-spells"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I37",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/failed_save.go:ResolveFailedSave"
+    ],
+    "tests": [
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds",
+     "internal/rules/srd521/rings_test.go:TestScarabOnAFailedSave"
+    ],
+    "integration": [
+     "internal/handlers/worn_magic_integration_test.go:TestIntegrationScarabOfProtection"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/scimitar-of-speed/variant/standard",
@@ -8263,13 +8292,24 @@
     "item.once-until-dawn-per-pair",
     "item.nonmagical-if-pair-destroyed"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I45",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/told_items.go:itemCasts",
+     "internal/rules/srd521/spell_items.go:UseSpellItem",
+     "internal/engine/told_spells.go:useTold"
+    ],
+    "tests": [
+     "internal/rules/srd521/told_items_test.go:TestToldItems",
+     "internal/rules/srd521/told_items_test.go:TestToldItemEntries"
+    ],
+    "integration": [
+     "internal/handlers/told_items_integration_test.go:TestIntegrationSendingStones"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/sentinel-shield/variant/standard",
@@ -8455,7 +8495,8 @@
     "code": [
      "internal/rules/srd521/thief_items.go:Attune",
      "internal/rules/srd521/magic_items.go:applyWornItems",
-     "internal/rules/srd521/worn_effects.go:applyWornBonuses"
+     "internal/rules/srd521/worn_effects.go:applyWornBonuses",
+     "internal/assembly/assembler.go:serializeState"
     ],
     "tests": [
      "internal/rules/srd521/worn_uses_test.go:TestWornMovementAndBows",
@@ -8466,16 +8507,8 @@
      "internal/handlers/worn_uses_integration_test.go:TestIntegrationWornSpeedsAndSenses"
     ]
    },
-   "gaps": [
-    "Edda has no heights in a room, so walking on walls and ceilings and slipping on ice or oil are told and not checked."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I34",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/sovereign-glue/variant/standard",
@@ -9992,13 +10025,28 @@
     "duration.1-minute",
     "item.destroyed-on-1-after-last-charge"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I24",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/thief_items.go:Attune",
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/told_items.go:itemCasts",
+     "internal/rules/srd521/spell_items.go:UseSpellItem",
+     "internal/engine/told_spells.go:useTold"
+    ],
+    "tests": [
+     "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds",
+     "internal/rules/srd521/told_items_test.go:TestToldItems",
+     "internal/rules/srd521/told_items_test.go:TestToldItemEntries"
+    ],
+    "integration": [
+     "internal/handlers/told_items_integration_test.go:TestIntegrationSecretAndEnemyWands",
+     "internal/handlers/told_items_integration_test.go:TestIntegrationEnemyWandInAFight"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/wand-of-fear/variant/standard",
@@ -10290,13 +10338,24 @@
     "action.magic",
     "sense.nearest-secret-door-or-trap-within-60-feet"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I24",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/rules/srd521/told_items.go:itemCasts",
+     "internal/rules/srd521/spell_items.go:UseSpellItem",
+     "internal/engine/told_spells.go:useTold"
+    ],
+    "tests": [
+     "internal/rules/srd521/told_items_test.go:TestToldItems",
+     "internal/rules/srd521/told_items_test.go:TestToldItemEntries"
+    ],
+    "integration": [
+     "internal/handlers/told_items_integration_test.go:TestIntegrationSecretAndEnemyWands"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/wand-of-web/variant/standard",
@@ -10477,27 +10536,24 @@
      "internal/rules/srd521/weapon_items.go:WeaponItemBonus",
      "internal/engine/weapon_item.go:startWeaponItem",
      "internal/engine/weapon_item.go:rollWeaponItem",
-     "internal/rules/srd521/magic_items.go:applyWornItems"
+     "internal/rules/srd521/magic_items.go:applyWornItems",
+     "internal/game/magic_at_hand.go:ReadMagicAtHand",
+     "internal/game/magic_at_hand.go:warningWeapon"
     ],
     "tests": [
      "internal/rules/srd521/weapon_items_test.go:TestWeaponItemRecords",
      "internal/rules/srd521/weapon_items_test.go:TestWeaponItemDamage",
      "internal/rules/srd521/weapon_items_test.go:TestHeldWeaponEffects",
      "internal/rules/srd521/thief_items_test.go:TestAttunementCapsAndRefusals",
-     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds"
+     "internal/rules/srd521/thief_items_test.go:TestAttunementEnds",
+     "internal/combat/foes_test.go:TestWarnedAlliesRollInitiativeWithAdvantage"
     ],
-    "integration": []
+    "integration": [
+     "internal/handlers/worn_magic_integration_test.go:TestIntegrationWeaponOfWarning"
+    ]
    },
-   "gaps": [
-    "Its alarm that wakes sleepers and the Advantage it gives allies are not played, and it works only while held."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I19",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/weapon-1-2-or-3/variant/plus-1",
@@ -17693,26 +17749,22 @@
    "resolver": "consumable-action",
    "evidence": {
     "code": [
-     "internal/rules/srd521/consumable.go:ResolveHealingPotion"
+     "internal/rules/srd521/consumable.go:ReadHealingPotion",
+     "internal/rules/srd521/consumable.go:HealingPotionFor",
+     "internal/rules/srd521/consumable.go:ResolveHealingPotion",
+     "internal/engine/healing_potion.go:givePotion"
     ],
     "tests": [
-     "internal/rules/srd521/consumable_test.go:TestHealingPotion"
+     "internal/rules/srd521/magic_items_test.go:TestHealingPotions"
     ],
     "integration": [
-     "internal/handlers/consumable_action_integration_test.go:TestIntegrationConsumableAction",
-     "internal/handlers/ally_potion_integration_test.go:TestIntegrationAllyPotionAction"
+     "internal/handlers/healing_potions_integration_test.go:TestIntegrationBoughtHealingPotions",
+     "internal/handlers/healing_potions_integration_test.go:TestIntegrationHealingPotionForACreatureInAFight",
+     "internal/handlers/healing_potions_integration_test.go:TestIntegrationHealingPotionForACompanion"
     ]
    },
-   "gaps": [
-    "Unconscious or unwilling NPC targets, NPC-owned potions and giving one to an ally inside an encounter are not played (docs/consumable-actions.md)."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I31",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/potion-of-healing/variant/greater",
@@ -17732,25 +17784,20 @@
    "evidence": {
     "code": [
      "internal/rules/srd521/consumable.go:ReadHealingPotion",
-     "internal/rules/srd521/consumable.go:ResolveHealingPotion"
+     "internal/rules/srd521/consumable.go:HealingPotionFor",
+     "internal/rules/srd521/consumable.go:ResolveHealingPotion",
+     "internal/engine/healing_potion.go:givePotion"
     ],
     "tests": [
      "internal/rules/srd521/magic_items_test.go:TestHealingPotions"
     ],
     "integration": [
+     "internal/handlers/healing_potions_integration_test.go:TestIntegrationBoughtHealingPotions",
      "internal/handlers/magic_items_integration_test.go:TestIntegrationStrongerHealingPotions"
     ]
    },
-   "gaps": [
-    "Unconscious or unwilling NPC targets, NPC-owned potions and giving one to an ally inside an encounter are not played (docs/consumable-actions.md)."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I31",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/potion-of-healing/variant/superior",
@@ -17770,26 +17817,20 @@
    "evidence": {
     "code": [
      "internal/rules/srd521/consumable.go:ReadHealingPotion",
-     "internal/rules/srd521/consumable.go:ResolveHealingPotion"
+     "internal/rules/srd521/consumable.go:HealingPotionFor",
+     "internal/rules/srd521/consumable.go:ResolveHealingPotion",
+     "internal/engine/healing_potion.go:givePotion"
     ],
     "tests": [
      "internal/rules/srd521/magic_items_test.go:TestHealingPotions"
     ],
     "integration": [
+     "internal/handlers/healing_potions_integration_test.go:TestIntegrationBoughtHealingPotions",
      "internal/handlers/magic_items_integration_test.go:TestIntegrationStrongerHealingPotions"
     ]
    },
-   "gaps": [
-    "Unconscious or unwilling NPC targets, NPC-owned potions and giving one to an ally inside an encounter are not played (docs/consumable-actions.md).",
-    "A bought one can't be drunk; one the story gives can."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I31",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/potion-of-healing/variant/supreme",
@@ -17809,26 +17850,20 @@
    "evidence": {
     "code": [
      "internal/rules/srd521/consumable.go:ReadHealingPotion",
-     "internal/rules/srd521/consumable.go:ResolveHealingPotion"
+     "internal/rules/srd521/consumable.go:HealingPotionFor",
+     "internal/rules/srd521/consumable.go:ResolveHealingPotion",
+     "internal/engine/healing_potion.go:givePotion"
     ],
     "tests": [
      "internal/rules/srd521/magic_items_test.go:TestHealingPotions"
     ],
     "integration": [
+     "internal/handlers/healing_potions_integration_test.go:TestIntegrationBoughtHealingPotions",
      "internal/handlers/magic_items_integration_test.go:TestIntegrationStrongerHealingPotions"
     ]
    },
-   "gaps": [
-    "Unconscious or unwilling NPC targets, NPC-owned potions and giving one to an ally inside an encounter are not played (docs/consumable-actions.md).",
-    "A bought one can't be drunk; one the story gives can."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I31",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   }
  ],
  "mechanic_keys": {
@@ -18144,22 +18179,18 @@
    "owners": []
   },
   "action.apply-1-minute": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "oil-of-sharpness/variant/standard"
    ],
-   "owners": [
-    "I33"
-   ]
+   "owners": []
   },
   "action.apply-10-minutes": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "oil-of-slipperiness/variant/standard"
    ],
-   "owners": [
-    "I33"
-   ]
+   "owners": []
   },
   "action.attack-action": {
    "status": "supported",
@@ -18186,7 +18217,6 @@
     "pipes-of-the-sewers/variant/standard"
    ],
    "owners": [
-    "I20",
     "I42"
    ]
   },
@@ -18210,10 +18240,8 @@
    "owners": [
     "I18",
     "I40",
-    "I34",
     "I21",
-    "I22",
-    "I17"
+    "I22"
    ]
   },
   "action.bonus-action-dismiss": {
@@ -18424,10 +18452,8 @@
     "I39",
     "I47",
     "I20",
-    "I36",
     "I48",
     "I21",
-    "I33",
     "I30",
     "I29",
     "I27",
@@ -18587,18 +18613,14 @@
    ]
   },
   "action.reaction": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "dwarven-plate/variant/standard",
     "gloves-of-missile-snaring/variant/standard",
     "ring-of-evasion/variant/standard",
     "scarab-of-protection/variant/standard"
    ],
-   "owners": [
-    "I17",
-    "I37",
-    "I28"
-   ]
+   "owners": []
   },
   "action.reaction-absorb-spell": {
    "status": "unavailable",
@@ -18718,8 +18740,7 @@
     "I38",
     "I41",
     "I27",
-    "I48",
-    "I36"
+    "I48"
    ]
   },
   "action.utilize-smash-pellet": {
@@ -18732,31 +18753,25 @@
    ]
   },
   "age.cumulative-10-percent-chance-to-age-instead": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "potion-of-longevity/variant/standard"
    ],
-   "owners": [
-    "I33"
-   ]
+   "owners": []
   },
   "age.minimum-13-years": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "potion-of-longevity/variant/standard"
    ],
-   "owners": [
-    "I33"
-   ]
+   "owners": []
   },
   "age.reduce-1d6-plus-6-years": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "potion-of-longevity/variant/standard"
    ],
-   "owners": [
-    "I33"
-   ]
+   "owners": []
   },
   "ammunition.arrow": {
    "status": "supported",
@@ -18914,13 +18929,11 @@
    ]
   },
   "area.square-10-foot": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "oil-of-slipperiness/variant/standard"
    ],
-   "owners": [
-    "I33"
-   ]
+   "owners": []
   },
   "area.vacated-space-lightly-obscured": {
    "status": "supported",
@@ -19100,15 +19113,13 @@
    ]
   },
   "attack.ammunition-bonus": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "ammunition-1-2-or-3/variant/plus-1",
     "ammunition-1-2-or-3/variant/plus-2",
     "ammunition-1-2-or-3/variant/plus-3"
    ],
-   "owners": [
-    "I19"
-   ]
+   "owners": []
   },
   "attack.bonus-action-attack": {
    "status": "supported",
@@ -19174,13 +19185,11 @@
    "owners": []
   },
   "attack.opportunity-attacks-against-wearer-disadvantage": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "boots-of-speed/variant/standard"
    ],
-   "owners": [
-    "I34"
-   ]
+   "owners": []
   },
   "attack.ranged-dexterity-plus-proficiency": {
    "status": "unavailable",
@@ -19345,13 +19354,11 @@
    ]
   },
   "aura.allies-within-30-feet": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "weapon-of-warning/variant/standard"
    ],
-   "owners": [
-    "I19"
-   ]
+   "owners": []
   },
   "aura.emanation-10-foot": {
    "status": "partial",
@@ -19682,23 +19689,19 @@
    ]
   },
   "check.perception-sight-advantage": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "eyes-of-the-eagle/variant/standard",
     "robe-of-eyes/variant/standard"
    ],
-   "owners": [
-    "I36"
-   ]
+   "owners": []
   },
   "check.perception-to-perceive-wearer-disadvantage": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "cloak-of-elvenkind/variant/standard"
    ],
-   "owners": [
-    "I36"
-   ]
+   "owners": []
   },
   "check.sleight-of-hand-bonus-5": {
    "status": "supported",
@@ -19730,7 +19733,6 @@
     "cloak-of-the-bat/variant/standard"
    ],
    "owners": [
-    "I36",
     "I35"
    ]
   },
@@ -19784,40 +19786,32 @@
    ]
   },
   "communication.soul-telepathy": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "ring-of-mind-shielding/variant/standard"
    ],
-   "owners": [
-    "I28"
-   ]
+   "owners": []
   },
   "communication.telepathy-only-if-allowed": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "ring-of-mind-shielding/variant/standard"
    ],
-   "owners": [
-    "I28"
-   ]
+   "owners": []
   },
   "communication.telepathy-within-30-feet-of-sensor": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "crystal-ball-of-telepathy/variant/standard"
    ],
-   "owners": [
-    "I45"
-   ]
+   "owners": []
   },
   "concentration.detect-thoughts-ends-with-scrying": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "crystal-ball-of-mind-reading/variant/standard"
    ],
-   "owners": [
-    "I45"
-   ]
+   "owners": []
   },
   "concentration.required": {
    "status": "unavailable",
@@ -19829,13 +19823,11 @@
    ]
   },
   "concentration.suggestion-ends-with-scrying": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "crystal-ball-of-telepathy/variant/standard"
    ],
-   "owners": [
-    "I45"
-   ]
+   "owners": []
   },
   "condition.berserk-compelled-attack": {
    "status": "unavailable",
@@ -19856,7 +19848,7 @@
    ]
   },
   "condition.charmed": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "dragon-orb/variant/standard",
     "philter-of-love/variant/standard",
@@ -19868,7 +19860,6 @@
    ],
    "owners": [
     "I47",
-    "I33",
     "I30",
     "I27"
    ]
@@ -19942,7 +19933,6 @@
     "rod-of-lordly-might/variant/standard"
    ],
    "owners": [
-    "I19",
     "I21",
     "I42",
     "I26"
@@ -19991,13 +19981,11 @@
    ]
   },
   "condition.poisoned": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "potion-of-poison/variant/standard"
    ],
-   "owners": [
-    "I33"
-   ]
+   "owners": []
   },
   "condition.poisoned-one-minute": {
    "status": "unavailable",
@@ -21541,13 +21529,11 @@
    ]
   },
   "damage.4d6-poison": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "potion-of-poison/variant/standard"
    ],
-   "owners": [
-    "I33"
-   ]
+   "owners": []
   },
   "damage.4d6-psychic-on-success": {
    "status": "unavailable",
@@ -21596,15 +21582,13 @@
    ]
   },
   "damage.ammunition-bonus": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "ammunition-1-2-or-3/variant/plus-1",
     "ammunition-1-2-or-3/variant/plus-2",
     "ammunition-1-2-or-3/variant/plus-3"
    ],
-   "owners": [
-    "I19"
-   ]
+   "owners": []
   },
   "damage.bludgeoning-14-on-construct-natural-20": {
    "status": "supported",
@@ -21796,13 +21780,11 @@
    ]
   },
   "damage.extra-force-half-on-save": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "ammunition-of-slaying/variant/standard"
    ],
-   "owners": [
-    "I19"
-   ]
+   "owners": []
   },
   "damage.extra-from-burning-oil-5-fire": {
    "status": "supported",
@@ -21842,13 +21824,11 @@
    ]
   },
   "damage.fire-2d6": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "flame-tongue/variant/standard"
    ],
-   "owners": [
-    "I20"
-   ]
+   "owners": []
   },
   "damage.force-10d6-explosion": {
    "status": "unavailable",
@@ -22046,13 +22026,11 @@
    ]
   },
   "damage.radiant-2d6": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "mace-of-disruption/variant/standard"
    ],
-   "owners": [
-    "I19"
-   ]
+   "owners": []
   },
   "damage.radiant-5d4-per-charge": {
    "status": "unavailable",
@@ -22082,22 +22060,18 @@
    ]
   },
   "damage.reduce-1d10-plus-dexterity-modifier": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "gloves-of-missile-snaring/variant/standard"
    ],
-   "owners": [
-    "I37"
-   ]
+   "owners": []
   },
   "damage.reduce-cold-by-2d8": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "ring-of-warmth/variant/standard"
    ],
-   "owners": [
-    "I28"
-   ]
+   "owners": []
   },
   "damage.thrown-flask-1d4-fire": {
    "status": "supported",
@@ -22236,9 +22210,7 @@
     "scarab-of-protection/variant/standard"
    ],
    "owners": [
-    "I18",
-    "I17",
-    "I37"
+    "I18"
    ]
   },
   "defense.armor-class-bonus-2": {
@@ -22248,7 +22220,6 @@
     "shield-of-the-cavalier/variant/standard"
    ],
    "owners": [
-    "I17",
     "I18"
    ]
   },
@@ -22260,13 +22231,11 @@
    "owners": []
   },
   "defense.armor-class-bonus-against-ranged-attacks": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "arrow-catching-shield/variant/standard"
    ],
-   "owners": [
-    "I17"
-   ]
+   "owners": []
   },
   "defense.armor-class-bonus-by-rarity": {
    "status": "supported",
@@ -22278,13 +22247,11 @@
    "owners": []
   },
   "defense.attackers-have-disadvantage": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "cloak-of-displacement/variant/standard"
    ],
-   "owners": [
-    "I37"
-   ]
+   "owners": []
   },
   "defense.base-armor-class-15-plus-dexterity-modifier": {
    "status": "unavailable",
@@ -22330,22 +22297,18 @@
    ]
   },
   "defense.immunity-magic-missile-damage": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "brooch-of-shielding/variant/standard"
    ],
-   "owners": [
-    "I37"
-   ]
+   "owners": []
   },
   "defense.immunity-mind-reading-magic": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "ring-of-mind-shielding/variant/standard"
    ],
-   "owners": [
-    "I28"
-   ]
+   "owners": []
   },
   "defense.immunity-poison-and-psychic": {
    "status": "partial",
@@ -22358,22 +22321,18 @@
    ]
   },
   "defense.magic-cannot-paralyze-or-restrain": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "ring-of-free-action/variant/standard"
    ],
-   "owners": [
-    "I28"
-   ]
+   "owners": []
   },
   "defense.magic-cannot-reduce-speed": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "ring-of-free-action/variant/standard"
    ],
-   "owners": [
-    "I28"
-   ]
+   "owners": []
   },
   "defense.resistance-all-damage": {
    "status": "supported",
@@ -22420,14 +22379,12 @@
    ]
   },
   "defense.resistance-cold": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "boots-of-the-winterlands/variant/standard",
     "staff-of-frost/variant/standard"
    ],
-   "owners": [
-    "I34"
-   ]
+   "owners": []
   },
   "defense.resistance-fire": {
    "status": "partial",
@@ -22442,23 +22399,19 @@
    ]
   },
   "defense.resistance-force": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "brooch-of-shielding/variant/standard"
    ],
-   "owners": [
-    "I37"
-   ]
+   "owners": []
   },
   "defense.resistance-one-damage-type": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "potion-of-resistance/variant/standard",
     "ring-of-resistance/variant/standard"
    ],
-   "owners": [
-    "I28"
-   ]
+   "owners": []
   },
   "defense.resistance-other-damage": {
    "status": "unavailable",
@@ -22470,14 +22423,12 @@
    ]
   },
   "defense.resistance-poison": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "belt-of-dwarvenkind/variant/standard",
     "cloak-of-arachnida/variant/standard"
    ],
-   "owners": [
-    "I37"
-   ]
+   "owners": []
   },
   "defense.resistance-ranged-weapon-damage": {
    "status": "unavailable",
@@ -22507,13 +22458,11 @@
    ]
   },
   "defense.unharmed-at-0-degrees-fahrenheit-or-lower": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "ring-of-warmth/variant/standard"
    ],
-   "owners": [
-    "I28"
-   ]
+   "owners": []
   },
   "defense.vulnerability-other-two-damage-types": {
    "status": "unavailable",
@@ -22616,7 +22565,6 @@
     "wings-of-flying/variant/standard"
    ],
    "owners": [
-    "I33",
     "I25",
     "I41"
    ]
@@ -22635,19 +22583,16 @@
    "owners": [
     "I21",
     "I42",
-    "I29",
-    "I24"
+    "I29"
    ]
   },
   "duration.10-minutes": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "potion-of-growth/variant/standard",
     "potion-of-mind-reading/variant/standard"
    ],
-   "owners": [
-    "I33"
-   ]
+   "owners": []
   },
   "duration.1d4-hours": {
    "status": "supported",
@@ -22689,7 +22634,6 @@
     "rod-of-rulership/variant/standard"
    ],
    "owners": [
-    "I33",
     "I27"
    ]
   },
@@ -22703,13 +22647,11 @@
    ]
   },
   "duration.ends-on-repeat-activation": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "boots-of-speed/variant/standard"
    ],
-   "owners": [
-    "I34"
-   ]
+   "owners": []
   },
   "duration.one-hour": {
    "status": "partial",
@@ -22754,13 +22696,11 @@
    ]
   },
   "duration.ten-minutes": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "gem-of-seeing/variant/standard"
    ],
-   "owners": [
-    "I36"
-   ]
+   "owners": []
   },
   "duration.ten-minutes-or-armor-removed": {
    "status": "unavailable",
@@ -22781,22 +22721,18 @@
    ]
   },
   "effect.appearance-lasts-until-used-again-or-doffed": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "glamoured-studded-leather/variant/standard"
    ],
-   "owners": [
-    "I17"
-   ]
+   "owners": []
   },
   "effect.blinded-by-light-or-daylight": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "robe-of-eyes/variant/standard"
    ],
-   "owners": [
-    "I36"
-   ]
+   "owners": []
   },
   "effect.bottle-loses-magic": {
    "status": "unavailable",
@@ -22829,13 +22765,11 @@
    "owners": []
   },
   "effect.destroyed-at-25-hit-points": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "mace-of-disruption/variant/standard"
    ],
-   "owners": [
-    "I19"
-   ]
+   "owners": []
   },
   "effect.destroyed-in-fissure": {
    "status": "unavailable",
@@ -23061,13 +22995,11 @@
    ]
   },
   "effect.illusory-appearance": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "glamoured-studded-leather/variant/standard"
    ],
-   "owners": [
-    "I17"
-   ]
+   "owners": []
   },
   "effect.loses-property-without-charges": {
    "status": "supported",
@@ -23133,22 +23065,18 @@
    ]
   },
   "effect.plus-3-ammunition": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "oil-of-sharpness/variant/standard"
    ],
-   "owners": [
-    "I33"
-   ]
+   "owners": []
   },
   "effect.plus-3-weapon": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "oil-of-sharpness/variant/standard"
    ],
-   "owners": [
-    "I33"
-   ]
+   "owners": []
   },
   "effect.poison-coating-one-minute": {
    "status": "unavailable",
@@ -23160,13 +23088,11 @@
    ]
   },
   "effect.reveals-invisible-in-bright-light": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "lantern-of-revealing/variant/standard"
    ],
-   "owners": [
-    "I36"
-   ]
+   "owners": []
   },
   "effect.sense-invisible-creatures": {
    "status": "unavailable",
@@ -23203,22 +23129,18 @@
    ]
   },
   "effect.suppressed-at-speed-0": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "cloak-of-displacement/variant/standard"
    ],
-   "owners": [
-    "I37"
-   ]
+   "owners": []
   },
   "effect.suspended-after-damage": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "cloak-of-displacement/variant/standard"
    ],
-   "owners": [
-    "I37"
-   ]
+   "owners": []
   },
   "effect.sworn-enemy": {
    "status": "unavailable",
@@ -23275,13 +23197,11 @@
    ]
   },
   "effect.wake-natural-sleepers-at-combat-start": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "weapon-of-warning/variant/standard"
    ],
-   "owners": [
-    "I19"
-   ]
+   "owners": []
   },
   "effect.water-cube-15-feet-to-pellet": {
    "status": "unavailable",
@@ -23293,13 +23213,11 @@
    ]
   },
   "environment.tolerates-0-fahrenheit-or-lower": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "boots-of-the-winterlands/variant/standard"
    ],
-   "owners": [
-    "I34"
-   ]
+   "owners": []
   },
   "feature.elemental-focus-by-linked-plane": {
    "status": "unavailable",
@@ -23333,25 +23251,21 @@
    ]
   },
   "healing.1d6-every-10-minutes": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "ring-of-regeneration/variant/standard"
    ],
-   "owners": [
-    "I28"
-   ]
+   "owners": []
   },
   "healing.cap-at-max-hp": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "potion-of-healing/variant/basic",
     "potion-of-healing/variant/greater",
     "potion-of-healing/variant/superior",
     "potion-of-healing/variant/supreme"
    ],
-   "owners": [
-    "I31"
-   ]
+   "owners": []
   },
   "healing.double-hit-point-die": {
    "status": "supported",
@@ -23377,34 +23291,28 @@
    "owners": []
   },
   "healing.regrow-body-part": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "ring-of-regeneration/variant/standard"
    ],
-   "owners": [
-    "I28"
-   ]
+   "owners": []
   },
   "healing.requires-1-hit-point": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "ring-of-regeneration/variant/standard"
    ],
-   "owners": [
-    "I28"
-   ]
+   "owners": []
   },
   "healing.roll": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "potion-of-healing/variant/basic",
     "potion-of-healing/variant/greater",
     "potion-of-healing/variant/superior",
     "potion-of-healing/variant/supreme"
    ],
-   "owners": [
-    "I31"
-   ]
+   "owners": []
   },
   "hit-dice.maximum-healing": {
    "status": "supported",
@@ -23459,22 +23367,18 @@
    ]
   },
   "immunity.condition-poisoned": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "periapt-of-proof-against-poison/variant/standard"
    ],
-   "owners": [
-    "I37"
-   ]
+   "owners": []
   },
   "immunity.damage-poison": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "periapt-of-proof-against-poison/variant/standard"
    ],
-   "owners": [
-    "I37"
-   ]
+   "owners": []
   },
   "item.1-hour-reuse": {
    "status": "unavailable",
@@ -23520,16 +23424,14 @@
    ]
   },
   "item.administer-within-5-feet": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "potion-of-healing/variant/basic",
     "potion-of-healing/variant/greater",
     "potion-of-healing/variant/superior",
     "potion-of-healing/variant/supreme"
    ],
-   "owners": [
-    "I31"
-   ]
+   "owners": []
   },
   "item.affixes-to-hoof": {
    "status": "unavailable",
@@ -23780,17 +23682,12 @@
     "wings-of-flying/variant/standard"
    ],
    "owners": [
-    "I37",
     "I46",
     "I18",
-    "I17",
     "I21",
-    "I34",
     "I35",
     "I40",
-    "I36",
     "I38",
-    "I45",
     "I22",
     "I47",
     "I20",
@@ -23798,9 +23695,7 @@
     "I42",
     "I39",
     "I48",
-    "I19",
     "I30",
-    "I28",
     "I29",
     "I26",
     "I27",
@@ -23903,16 +23798,14 @@
    ]
   },
   "item.bonus-action": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "potion-of-healing/variant/basic",
     "potion-of-healing/variant/greater",
     "potion-of-healing/variant/superior",
     "potion-of-healing/variant/supreme"
    ],
-   "owners": [
-    "I31"
-   ]
+   "owners": []
   },
   "item.burn-time-four-hours": {
    "status": "unavailable",
@@ -23924,13 +23817,11 @@
    ]
   },
   "item.burns-6-hours-per-pint": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "lantern-of-revealing/variant/standard"
    ],
-   "owners": [
-    "I36"
-   ]
+   "owners": []
   },
   "item.capacity-5-spell-levels": {
    "status": "unavailable",
@@ -23988,7 +23879,6 @@
    ],
    "owners": [
     "I42",
-    "I37",
     "I22"
    ]
   },
@@ -24011,13 +23901,11 @@
    ]
   },
   "item.catch-ammunition-or-weapon": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "gloves-of-missile-snaring/variant/standard"
    ],
-   "owners": [
-    "I37"
-   ]
+   "owners": []
   },
   "item.central-pouch-500-pounds-64-cubic-feet": {
    "status": "unavailable",
@@ -24088,13 +23976,10 @@
     "I46",
     "I47",
     "I42",
-    "I36",
     "I20",
     "I21",
     "I29",
     "I30",
-    "I28",
-    "I37",
     "I25",
     "I26",
     "I44",
@@ -24138,7 +24023,6 @@
    ],
    "owners": [
     "I35",
-    "I20",
     "I39",
     "I47",
     "I18"
@@ -24219,9 +24103,7 @@
     "potion-of-healing/variant/supreme"
    ],
    "owners": [
-    "I39",
-    "I31",
-    "I33"
+    "I39"
    ]
   },
   "item.consumed-in-eldritch-flames": {
@@ -24312,13 +24194,11 @@
    ]
   },
   "item.creature-type-table": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "ammunition-of-slaying/variant/standard"
    ],
-   "owners": [
-    "I19"
-   ]
+   "owners": []
   },
   "item.cumulative-20-percent-failure": {
    "status": "unavailable",
@@ -24407,13 +24287,11 @@
    ]
   },
   "item.damage-type-table": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "armor-of-resistance/variant/standard"
    ],
-   "owners": [
-    "I18"
-   ]
+   "owners": []
   },
   "item.deck-13-or-22-cards": {
    "status": "unavailable",
@@ -24444,13 +24322,11 @@
    ]
   },
   "item.destroyed-at-last-charge": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "scarab-of-protection/variant/standard"
    ],
-   "owners": [
-    "I37"
-   ]
+   "owners": []
   },
   "item.destroyed-by-explosion": {
    "status": "unavailable",
@@ -24587,13 +24463,11 @@
    ]
   },
   "item.disguised-as-beneficial-potion": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "potion-of-poison/variant/standard"
    ],
-   "owners": [
-    "I33"
-   ]
+   "owners": []
   },
   "item.each-property-once-until-dawn": {
    "status": "unavailable",
@@ -24706,13 +24580,11 @@
    ]
   },
   "item.free-hand-required": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "gloves-of-missile-snaring/variant/standard"
    ],
-   "owners": [
-    "I37"
-   ]
+   "owners": []
   },
   "item.gear": {
    "status": "supported",
@@ -24950,13 +24822,11 @@
    ]
   },
   "item.imperceptible-toggle": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "ring-of-mind-shielding/variant/standard"
    ],
-   "owners": [
-    "I28"
-   ]
+   "owners": []
   },
   "item.imperceptible-while-worn": {
    "status": "supported",
@@ -25057,16 +24927,14 @@
    ]
   },
   "item.magic-ammunition": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "ammunition-of-slaying/variant/standard",
     "ammunition-1-2-or-3/variant/plus-1",
     "ammunition-1-2-or-3/variant/plus-2",
     "ammunition-1-2-or-3/variant/plus-3"
    ],
-   "owners": [
-    "I19"
-   ]
+   "owners": []
   },
   "item.magic-weapon": {
    "status": "partial",
@@ -25104,7 +24972,6 @@
    "owners": [
     "I21",
     "I22",
-    "I19",
     "I20",
     "I26",
     "I25"
@@ -25151,24 +25018,20 @@
    ]
   },
   "item.no-longer-magical-after-hit": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "ammunition-1-2-or-3/variant/plus-1",
     "ammunition-1-2-or-3/variant/plus-2",
     "ammunition-1-2-or-3/variant/plus-3"
    ],
-   "owners": [
-    "I19"
-   ]
+   "owners": []
   },
   "item.nonmagical-after-extra-damage": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "ammunition-of-slaying/variant/standard"
    ],
-   "owners": [
-    "I19"
-   ]
+   "owners": []
   },
   "item.nonmagical-after-last-charge": {
    "status": "supported",
@@ -25187,13 +25050,11 @@
    ]
   },
   "item.nonmagical-if-pair-destroyed": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "sending-stones/variant/standard"
    ],
-   "owners": [
-    "I45"
-   ]
+   "owners": []
   },
   "item.nonmagical-jewel-when-expended": {
    "status": "unavailable",
@@ -25265,13 +25126,11 @@
    ]
   },
   "item.once-until-dawn-per-pair": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "sending-stones/variant/standard"
    ],
-   "owners": [
-    "I45"
-   ]
+   "owners": []
   },
   "item.once-until-next-dawn": {
    "status": "partial",
@@ -25304,9 +25163,7 @@
    "owners": [
     "I18",
     "I41",
-    "I37",
     "I35",
-    "I45",
     "I21"
    ]
   },
@@ -25351,22 +25208,18 @@
    ]
   },
   "item.paired": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "sending-stones/variant/standard"
    ],
-   "owners": [
-    "I45"
-   ]
+   "owners": []
   },
   "item.peer-through-gem": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "gem-of-seeing/variant/standard"
    ],
-   "owners": [
-    "I36"
-   ]
+   "owners": []
   },
   "item.permanent-bond": {
    "status": "unavailable",
@@ -25446,13 +25299,11 @@
    ]
   },
   "item.retains-bulk-and-weight": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "glamoured-studded-leather/variant/standard"
    ],
-   "owners": [
-    "I17"
-   ]
+   "owners": []
   },
   "item.retributive-strike": {
    "status": "unavailable",
@@ -25546,13 +25397,11 @@
    ]
   },
   "item.soul-vessel-on-death": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "ring-of-mind-shielding/variant/standard"
    ],
-   "owners": [
-    "I28"
-   ]
+   "owners": []
   },
   "item.spell-charge-cost-table": {
    "status": "unavailable",
@@ -25606,13 +25455,11 @@
    "owners": []
   },
   "item.ten-minutes-total-until-long-rest": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "boots-of-speed/variant/standard"
    ],
-   "owners": [
-    "I34"
-   ]
+   "owners": []
   },
   "item.three-uses-until-next-dawn": {
    "status": "unavailable",
@@ -25670,16 +25517,14 @@
    ]
   },
   "item.touch": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "crystal-ball/variant/standard",
     "crystal-ball-of-mind-reading/variant/standard",
     "crystal-ball-of-telepathy/variant/standard",
     "crystal-ball-of-true-seeing/variant/standard"
    ],
-   "owners": [
-    "I45"
-   ]
+   "owners": []
   },
   "item.type-by-gm-or-1d100-table": {
    "status": "unavailable",
@@ -25744,13 +25589,11 @@
    "owners": []
   },
   "item.vials-per-size-above-medium": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "oil-of-etherealness/variant/standard"
    ],
-   "owners": [
-    "I33"
-   ]
+   "owners": []
   },
   "item.weapon-forms": {
    "status": "unavailable",
@@ -25874,20 +25717,14 @@
     "studded-leather-armor/variant/standard"
    ],
    "owners": [
-    "I37",
     "I46",
-    "I36",
-    "I34",
-    "I17",
     "I38",
     "I42",
     "I35",
     "I18",
-    "I45",
     "I44",
     "I29",
     "I30",
-    "I28",
     "I39"
    ]
   },
@@ -25970,13 +25807,11 @@
    "owners": []
   },
   "item.wield-shield": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "arrow-catching-shield/variant/standard"
    ],
-   "owners": [
-    "I17"
-   ]
+   "owners": []
   },
   "item.worn-under-clothes": {
    "status": "supported",
@@ -26019,19 +25854,17 @@
     "mace-of-disruption/variant/standard"
    ],
    "owners": [
-    "I20",
-    "I19"
+    "I20"
    ]
   },
   "light.bright-30-dim-30": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "gem-of-brightness/variant/standard",
     "lantern-of-revealing/variant/standard"
    ],
    "owners": [
-    "I42",
-    "I36"
+    "I42"
    ]
   },
   "light.bright-30-feet-dim-30-feet": {
@@ -26044,13 +25877,11 @@
    ]
   },
   "light.bright-40-dim-40": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "flame-tongue/variant/standard"
    ],
-   "owners": [
-    "I20"
-   ]
+   "owners": []
   },
   "light.bright-and-dim": {
    "status": "unavailable",
@@ -26089,13 +25920,11 @@
    ]
   },
   "light.hooded-dim-5": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "lantern-of-revealing/variant/standard"
    ],
-   "owners": [
-    "I36"
-   ]
+   "owners": []
   },
   "light.sunlight": {
    "status": "unavailable",
@@ -26816,16 +26645,13 @@
    ]
   },
   "movement.climb-speed-equals-speed": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "cloak-of-arachnida/variant/standard",
     "gloves-of-swimming-and-climbing/variant/standard",
     "slippers-of-spider-climbing/variant/standard"
    ],
-   "owners": [
-    "I37",
-    "I34"
-   ]
+   "owners": []
   },
   "movement.enter-and-leave-astral-plane": {
    "status": "partial",
@@ -26915,22 +26741,18 @@
    ]
   },
   "movement.ignore-difficult-terrain-cost": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "ring-of-free-action/variant/standard"
    ],
-   "owners": [
-    "I28"
-   ]
+   "owners": []
   },
   "movement.ignores-ice-and-snow-difficult-terrain": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "boots-of-the-winterlands/variant/standard"
    ],
-   "owners": [
-    "I34"
-   ]
+   "owners": []
   },
   "movement.jump-30-feet-for-10-feet-once-per-turn": {
    "status": "supported",
@@ -26949,13 +26771,11 @@
    ]
   },
   "movement.not-on-slippery-surfaces": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "slippers-of-spider-climbing/variant/standard"
    ],
-   "owners": [
-    "I34"
-   ]
+   "owners": []
   },
   "movement.prevents-extradimensional-movement": {
    "status": "unavailable",
@@ -26985,13 +26805,11 @@
    ]
   },
   "movement.reduce-forced-ground-movement-10-feet": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "dwarven-plate/variant/standard"
    ],
-   "owners": [
-    "I17"
-   ]
+   "owners": []
   },
   "movement.ridden-fly-speed-50-feet": {
    "status": "unavailable",
@@ -27051,22 +26869,18 @@
    ]
   },
   "movement.walk-walls-and-ceilings-hands-free": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "slippers-of-spider-climbing/variant/standard"
    ],
-   "owners": [
-    "I34"
-   ]
+   "owners": []
   },
   "movement.web-immunity-and-passage": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "cloak-of-arachnida/variant/standard"
    ],
-   "owners": [
-    "I37"
-   ]
+   "owners": []
   },
   "object.statistics": {
    "status": "unavailable",
@@ -27337,31 +27151,25 @@
    ]
   },
   "protection.imperceptible-to-scrying-sensors": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "amulet-of-proof-against-detection-and-location/variant/standard"
    ],
-   "owners": [
-    "I37"
-   ]
+   "owners": []
   },
   "protection.untargetable-by-divination-spells": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "amulet-of-proof-against-detection-and-location/variant/standard"
    ],
-   "owners": [
-    "I37"
-   ]
+   "owners": []
   },
   "protection.wearer-may-allow": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "amulet-of-proof-against-detection-and-location/variant/standard"
    ],
-   "owners": [
-    "I37"
-   ]
+   "owners": []
   },
   "range.100-400": {
    "status": "supported",
@@ -27437,13 +27245,11 @@
    ]
   },
   "reaction.become-target-of-ranged-attack": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "arrow-catching-shield/variant/standard"
    ],
-   "owners": [
-    "I17"
-   ]
+   "owners": []
   },
   "requirement.two-level-5-spell-slots": {
    "status": "unavailable",
@@ -27464,13 +27270,11 @@
    ]
   },
   "roll.initiative-advantage": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "weapon-of-warning/variant/standard"
    ],
-   "owners": [
-    "I19"
-   ]
+   "owners": []
   },
   "save.advantage-against-dragon-breath": {
    "status": "unavailable",
@@ -27498,7 +27302,7 @@
    "owners": []
   },
   "save.advantage-against-spells": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "mantle-of-spell-resistance/variant/standard",
     "ring-of-spell-turning/variant/standard",
@@ -27506,7 +27310,6 @@
     "staff-of-the-magi/variant/standard"
    ],
    "owners": [
-    "I37",
     "I30",
     "I26"
    ]
@@ -27574,14 +27377,13 @@
    ]
   },
   "save.constitution-dc-13": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "dust-of-dryness/variant/standard",
     "potion-of-poison/variant/standard"
    ],
    "owners": [
-    "I38",
-    "I33"
+    "I38"
    ]
   },
   "save.constitution-dc-15": {
@@ -27606,7 +27408,7 @@
    ]
   },
   "save.constitution-dc-17": {
-   "status": "unavailable",
+   "status": "partial",
    "records": [
     "ammunition-of-slaying/variant/standard",
     "hammer-of-thunderbolts/variant/standard",
@@ -27614,7 +27416,6 @@
     "staff-of-thunder-and-lightning/variant/standard"
    ],
    "owners": [
-    "I19",
     "I20",
     "I26",
     "I25"
@@ -27630,13 +27431,11 @@
    ]
   },
   "save.constitution-end-blinded": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "robe-of-eyes/variant/standard"
    ],
-   "owners": [
-    "I36"
-   ]
+   "owners": []
   },
   "save.dexterity-dc-13": {
    "status": "unavailable",
@@ -27706,13 +27505,11 @@
    ]
   },
   "save.dexterity-failure-becomes-success": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "ring-of-evasion/variant/standard"
    ],
-   "owners": [
-    "I28"
-   ]
+   "owners": []
   },
   "save.disadvantage-against-demons": {
    "status": "unavailable",
@@ -27724,13 +27521,11 @@
    ]
   },
   "save.failure-becomes-success-against-necromancy-or-undead": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "scarab-of-protection/variant/standard"
    ],
-   "owners": [
-    "I37"
-   ]
+   "owners": []
   },
   "save.magic-advantage": {
    "status": "unavailable",
@@ -27804,7 +27599,6 @@
    ],
    "owners": [
     "I21",
-    "I19",
     "I42",
     "I38",
     "I27"
@@ -27902,40 +27696,32 @@
    ]
   },
   "sense.direction-of-nearest-hostile-within-60-feet": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "wand-of-enemy-detection/variant/standard"
    ],
-   "owners": [
-    "I24"
-   ]
+   "owners": []
   },
   "sense.nearest-secret-door-or-trap-within-60-feet": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "wand-of-secrets/variant/standard"
    ],
-   "owners": [
-    "I24"
-   ]
+   "owners": []
   },
   "sense.telepathy-30-feet": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "helm-of-telepathy/variant/standard"
    ],
-   "owners": [
-    "I45"
-   ]
+   "owners": []
   },
   "senses.darkvision-120-feet": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "robe-of-eyes/variant/standard"
    ],
-   "owners": [
-    "I36"
-   ]
+   "owners": []
   },
   "senses.darkvision-60-feet": {
    "status": "supported",
@@ -27945,23 +27731,19 @@
    "owners": []
   },
   "senses.truesight-120-feet": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "gem-of-seeing/variant/standard",
     "robe-of-eyes/variant/standard"
    ],
-   "owners": [
-    "I36"
-   ]
+   "owners": []
   },
   "senses.truesight-120-feet-at-sensor": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "crystal-ball-of-true-seeing/variant/standard"
    ],
-   "owners": [
-    "I45"
-   ]
+   "owners": []
   },
   "senses.x-ray-vision-30-feet": {
    "status": "unavailable",
@@ -28012,13 +27794,11 @@
    "owners": []
   },
   "speed.doubled": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "boots-of-speed/variant/standard"
    ],
-   "owners": [
-    "I34"
-   ]
+   "owners": []
   },
   "speed.fly-equal-to-speed": {
    "status": "supported",
@@ -28058,14 +27838,12 @@
    "owners": []
   },
   "spell.cast-animal-friendship": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "potion-of-animal-friendship/variant/standard",
     "ring-of-animal-influence/variant/standard"
    ],
-   "owners": [
-    "I33"
-   ]
+   "owners": []
   },
   "spell.cast-by-linked-plane": {
    "status": "unavailable",
@@ -28134,15 +27912,13 @@
    ]
   },
   "spell.cast-detect-thoughts": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "crystal-ball-of-mind-reading/variant/standard",
     "helm-of-telepathy/variant/standard",
     "medallion-of-thoughts/variant/standard"
    ],
-   "owners": [
-    "I45"
-   ]
+   "owners": []
   },
   "spell.cast-dimension-door": {
    "status": "supported",
@@ -28402,25 +28178,21 @@
    "owners": []
   },
   "spell.cast-scrying": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "crystal-ball/variant/standard",
     "crystal-ball-of-mind-reading/variant/standard",
     "crystal-ball-of-telepathy/variant/standard",
     "crystal-ball-of-true-seeing/variant/standard"
    ],
-   "owners": [
-    "I45"
-   ]
+   "owners": []
   },
   "spell.cast-sending": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "sending-stones/variant/standard"
    ],
-   "owners": [
-    "I45"
-   ]
+   "owners": []
   },
   "spell.cast-speak-with-animals": {
    "status": "supported",
@@ -28439,14 +28211,12 @@
    ]
   },
   "spell.cast-suggestion": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "crystal-ball-of-telepathy/variant/standard",
     "helm-of-telepathy/variant/standard"
    ],
-   "owners": [
-    "I45"
-   ]
+   "owners": []
   },
   "spell.cast-telekinesis": {
    "status": "supported",
@@ -28479,14 +28249,12 @@
    "owners": []
   },
   "spell.cast-web": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "cloak-of-arachnida/variant/standard",
     "wand-of-web/variant/standard"
    ],
-   "owners": [
-    "I37"
-   ]
+   "owners": []
   },
   "spell.cast-wish": {
    "status": "supported",
@@ -28564,23 +28332,19 @@
    ]
   },
   "spell.detect-thoughts-save-dc-13": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "medallion-of-thoughts/variant/standard",
     "potion-of-mind-reading/variant/standard"
    ],
-   "owners": [
-    "I33"
-   ]
+   "owners": []
   },
   "spell.detect-thoughts-save-dc-17": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "crystal-ball-of-mind-reading/variant/standard"
    ],
-   "owners": [
-    "I45"
-   ]
+   "owners": []
   },
   "spell.effect-bless": {
    "status": "supported",
@@ -28590,22 +28354,18 @@
    "owners": []
   },
   "spell.effect-clairvoyance": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "potion-of-clairvoyance/variant/standard"
    ],
-   "owners": [
-    "I33"
-   ]
+   "owners": []
   },
   "spell.effect-detect-thoughts": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "potion-of-mind-reading/variant/standard"
    ],
-   "owners": [
-    "I33"
-   ]
+   "owners": []
   },
   "spell.effect-enlarge-reduce-enlarge": {
    "status": "supported",
@@ -28631,13 +28391,11 @@
    ]
   },
   "spell.effect-freedom-of-movement": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "oil-of-slipperiness/variant/standard"
    ],
-   "owners": [
-    "I33"
-   ]
+   "owners": []
   },
   "spell.effect-gaseous-form": {
    "status": "supported",
@@ -28647,13 +28405,11 @@
    "owners": []
   },
   "spell.effect-grease": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "oil-of-slipperiness/variant/standard"
    ],
-   "owners": [
-    "I33"
-   ]
+   "owners": []
   },
   "spell.effect-haste": {
    "status": "supported",
@@ -28663,13 +28419,11 @@
    "owners": []
   },
   "spell.etherealness": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "oil-of-etherealness/variant/standard"
    ],
-   "owners": [
-    "I33"
-   ]
+   "owners": []
   },
   "spell.face-save-dc-17": {
    "status": "unavailable",
@@ -28714,13 +28468,11 @@
    "owners": []
   },
   "spell.level-3-version": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "potion-of-animal-friendship/variant/standard"
    ],
-   "owners": [
-    "I33"
-   ]
+   "owners": []
   },
   "spell.level-increases-per-extra-charge": {
    "status": "supported",
@@ -28764,7 +28516,7 @@
    ]
   },
   "spell.no-concentration": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "potion-of-clairvoyance/variant/standard",
     "potion-of-diminution/variant/standard",
@@ -28774,9 +28526,7 @@
     "potion-of-mind-reading/variant/standard",
     "potion-of-speed/variant/standard"
    ],
-   "owners": [
-    "I33"
-   ]
+   "owners": []
   },
   "spell.no-lethargy": {
    "status": "supported",
@@ -28810,7 +28560,6 @@
     "wind-fan/variant/standard"
    ],
    "owners": [
-    "I33",
     "I42"
    ]
   },
@@ -28851,34 +28600,28 @@
    ]
   },
   "spell.scrying-save-dc-17": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "crystal-ball/variant/standard",
     "crystal-ball-of-mind-reading/variant/standard",
     "crystal-ball-of-telepathy/variant/standard",
     "crystal-ball-of-true-seeing/variant/standard"
    ],
-   "owners": [
-    "I45"
-   ]
+   "owners": []
   },
   "spell.suggestion-save-dc-13": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "helm-of-telepathy/variant/standard"
    ],
-   "owners": [
-    "I45"
-   ]
+   "owners": []
   },
   "spell.suggestion-save-dc-17": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "crystal-ball-of-telepathy/variant/standard"
    ],
-   "owners": [
-    "I45"
-   ]
+   "owners": []
   },
   "spell.suggestion-save-dc-18": {
    "status": "unavailable",
@@ -28899,13 +28642,11 @@
    ]
   },
   "spell.target-other-stone-bearer": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "sending-stones/variant/standard"
    ],
-   "owners": [
-    "I45"
-   ]
+   "owners": []
   },
   "spell.target-self-only": {
    "status": "supported",
@@ -28964,13 +28705,11 @@
    "owners": []
   },
   "spell.web-save-dc-13": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "cloak-of-arachnida/variant/standard"
    ],
-   "owners": [
-    "I37"
-   ]
+   "owners": []
   },
   "spell.wish-repairs-tower": {
    "status": "unavailable",
@@ -29209,13 +28948,11 @@
    "owners": []
   },
   "table.damage-type-and-gemstone-1d10": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "ring-of-resistance/variant/standard"
    ],
-   "owners": [
-    "I28"
-   ]
+   "owners": []
   },
   "table.efreeti-1d10-first-opening": {
    "status": "unavailable",
@@ -29297,22 +29034,18 @@
    ]
   },
   "target.fiend-or-undead": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "mace-of-disruption/variant/standard"
    ],
-   "owners": [
-    "I19"
-   ]
+   "owners": []
   },
   "target.nonmagical-slashing-or-piercing": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "oil-of-sharpness/variant/standard"
    ],
-   "owners": [
-    "I33"
-   ]
+   "owners": []
   },
   "terrain.cross-nonsolid-surfaces": {
    "status": "unavailable",
@@ -29342,13 +29075,11 @@
    ]
   },
   "time.apply-10-minutes": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "oil-of-etherealness/variant/standard"
    ],
-   "owners": [
-    "I33"
-   ]
+   "owners": []
   },
   "tool.artisans-tools": {
    "status": "partial",
@@ -30920,13 +30651,11 @@
    "owners": []
   },
   "window.10-minutes-after-drinking": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "philter-of-love/variant/standard"
    ],
-   "owners": [
-    "I33"
-   ]
+   "owners": []
   }
  }
 }

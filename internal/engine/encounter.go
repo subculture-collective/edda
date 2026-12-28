@@ -424,6 +424,19 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		}
 		return emanation.endTurn(ctx, encounter)
 	}
+	// One with no attack on the player shoots at an ally it sees, or waits.
+	idles := func() ([]*srd521.AttackReceipt, []*srd521.EffectReceipt, error) {
+		shots, shot, err := foeShootsAlly(ctx, tx, campaignID, encounter, emanation, dice)
+		switch {
+		case err != nil:
+			return nil, nil, err
+		case !shot:
+			return receipts, effects, waits()
+		case encounter.Reaction.Pending != nil:
+			return append(receipts, shots...), effects, nil
+		}
+		return append(receipts, shots...), effects, emanation.endTurn(ctx, encounter)
+	}
 	// A familiar creature's special action takes the place of its attack.
 	if resume == nil && encounter.Foe != nil {
 		acted, err := emanation.foeSpecial(ctx, encounter)
@@ -465,7 +478,7 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 					return receipts, effects, err
 				}
 			}
-			return receipts, effects, waits()
+			return idles()
 		}
 		encounter.Budget.FoeAttack = foeAttack
 	} else if encounter.Bandit != nil {
@@ -477,7 +490,7 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 		} else if encounter.Status != "active" {
 			return receipts, effects, nil
 		} else if bandit == nil {
-			return receipts, effects, waits()
+			return idles()
 		}
 	} else if encounter.Beast != nil {
 		// Out of reach, the Beast first uses its movement to approach. If it
@@ -610,7 +623,7 @@ func resolveEncounterNPC(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, e
 			receipts = append(receipts, attack)
 			continue
 		}
-		needs, err := armorNow(ctx, tx, campaignID, encounter, npc.ID, player.ID)
+		needs, err := armorNow(ctx, tx, campaignID, encounter, npc.ID, player.ID, attack.Missile)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -782,6 +795,10 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 		return nil, 0, err
 	}
 	ac := armorAgainst(encounter, sheet, npc.ID, player.ID)
+	missile := foeMissile(encounter, bandit, id)
+	if missile != "" {
+		ac += sheet.RangedArmor().Value
+	}
 	target.NoCritical = sheet.NoCriticalHits()
 	if target.AttackerBless, err = rollBlessCast(ctx, tx, campaignID, npc.ID, encounter); err != nil {
 		return nil, 0, err
@@ -852,6 +869,9 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 	if srd521.EscapeTheHordeApplies(tactics, opportunity) {
 		target.Disadvantage = append(target.Disadvantage, srd521.EscapeTheHordeDisadvantage)
 	}
+	if opportunity && player.Worn.Quick {
+		target.Disadvantage = append(target.Disadvantage, srd521.SpeedBootsDisadvantage)
+	}
 	if srd521.MultiattackDefenseApplies(tactics, encounter.HitYouThisTurn(npc.ID)) {
 		target.Disadvantage = append(target.Disadvantage, srd521.MultiattackDefenseDisadvantage)
 	}
@@ -905,6 +925,9 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 	}
 	attack.TargetID = player.ID.String()
 	attack.Target = player.Name
+	if attack.Missile = missile; missile != "" && sheet.RangedArmor().Value > 0 {
+		attack.SourceIDs = append(attack.SourceIDs, sheet.RangedArmor().SourceID)
+	}
 	attack.CiteWater()
 	for _, reason := range attack.Disadvantage {
 		switch reason {
@@ -924,6 +947,8 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 			attack.SourceIDs = append(attack.SourceIDs, srd521.SourceID(srd521.MagicCircleSpell))
 		case srd521.EscapeTheHordeDisadvantage, srd521.MultiattackDefenseDisadvantage:
 			attack.SourceIDs = append(attack.SourceIDs, srd521.DefensiveTacticsSources(reason)...)
+		case srd521.DisplacementDisadvantage, srd521.SpeedBootsDisadvantage:
+			attack.SourceIDs = append(attack.SourceIDs, srd521.WornAttackSource(reason))
 		case srd521.ForesightDisadvantage, srd521.HolyAuraDisadvantage:
 			attack.SourceIDs = append(attack.SourceIDs, srd521.WardSource(reason))
 		}
@@ -938,6 +963,22 @@ func rollFoeAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encount
 	return attack, ac, nil
 }
 
+// foeMissile is the kind of missile that the focus foe's attack id throws or shoots at
+// the player from where it stands, or "" for a melee attack.
+func foeMissile(encounter *combat.Encounter, bandit *srd521.BanditProfile, id string) string {
+	switch {
+	case bandit != nil:
+		if bandit.ActionID == "light-crossbow" {
+			return srd521.MissileWeapon
+		}
+	case encounter.Foe != nil:
+		if _, a, err := encounter.Foe.FoeAttack(id); err == nil && (a.Attack.Kind == "ranged" || a.Attack.Kind != "melee" && *encounter.Space.DistanceFeet > max(5, a.Attack.Reach)) {
+			return srd521.MissileOf(a.Name)
+		}
+	}
+	return ""
+}
+
 // offerHit suspends a foe's hit, before its damage, for the player's answer:
 // Boon of Fate's Improve Fate first, which fated says is settled, then one
 // Reaction that changes the hit. index is the hit's place in the foe's action. On
@@ -947,8 +988,10 @@ func offerHit(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *c
 	if attackRedirected(attack) || encounter.Reaction == nil {
 		return false, nil
 	}
+	snare := false
 	wait := func(trigger combat.ReactionTrigger) (bool, error) {
 		trigger.ID, trigger.TargetID, trigger.SpaceRevision, trigger.Leaving = uuid.New(), npc.ID, encounter.Space.Revision, encounter.Active().Player
+		trigger.Snare = snare && trigger.Fate == nil
 		encounter.Reaction.Pending = &trigger
 		return true, nil
 	}
@@ -965,6 +1008,11 @@ func offerHit(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *c
 	}
 	// A cloud of mist has no hands to deflect with and no voice.
 	mist := player.Wards.Mist != ""
+	if !mist {
+		if snare, err = snareReady(ctx, tx, campaignID, encounter, player.ID, attack); err != nil {
+			return false, err
+		}
+	}
 	if !mist && srd521.CanDeflect(sheet, attack) {
 		return wait(combat.ReactionTrigger{Deflect: &combat.DeflectTrigger{Attack: attack, Index: index}})
 	}
@@ -986,8 +1034,15 @@ func offerHit(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *c
 	}
 	// A Goliath's Stone's Endurance lowers any hit's damage. The windows above
 	// take it as another answer.
-	if ready, err := stonesEnduranceReady(ctx, tx, campaignID, player.ID, sheet, attack); err != nil || !ready {
+	ready, err := stonesEnduranceReady(ctx, tx, campaignID, player.ID, sheet, attack)
+	if err != nil {
 		return false, err
+	}
+	if !ready {
+		if !snare {
+			return false, nil
+		}
+		return wait(combat.ReactionTrigger{Deflect: &combat.DeflectTrigger{Attack: attack, Index: index, Feature: srd521.GlovesOfSnaringID}})
 	}
 	return wait(combat.ReactionTrigger{Deflect: &combat.DeflectTrigger{Attack: attack, Index: index, Feature: srd521.TraitStonesEndurance}})
 }
@@ -1067,7 +1122,7 @@ func opportunityHit(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encoun
 	// One Opportunity hit settles all its rolled parts together, just like
 	// a normal NPC hit. Each type meets resistance, then a single
 	// Concentration save and zero-HP event use the combined damage.
-	needs, err := armorNow(ctx, tx, campaignID, encounter, foe.ID, player.ID)
+	needs, err := armorNow(ctx, tx, campaignID, encounter, foe.ID, player.ID, attack.Missile)
 	if err != nil {
 		return nil, nil, err
 	}

@@ -146,6 +146,9 @@ func foeTurnPreview(pc domain.PlayerCharacter, encounter *combat.Encounter) ([]s
 		}
 		return append(options, "End turn: the Mummy’s Action is Dreadful Glare.", mummyGlarePreview), nil
 	}
+	if ally := turn.AllyShot(); id == "" && ally != nil {
+		return append(options, fmt.Sprintf("End turn: the %s has no attack on you and shoots at %s.", m.Name, ally.Name)), nil
+	}
 	if id == "" {
 		return append(options, fmt.Sprintf("End turn: at %d feet the %s has no attack it makes without a ruling; it does not attack.", distance, m.Name)), nil
 	}

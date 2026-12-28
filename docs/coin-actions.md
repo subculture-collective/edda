@@ -212,8 +212,9 @@ rarity values (pp. 205–206).
   storyteller's.
 - A bought item is one unit of the listed row, including a row sold as a
   bundle. It is stored with `srd521_item` and an acquisition record naming the
-  purchase. No resolver reads that identity, so it enables no property,
-  mastery or effect.
+  purchase. A magic item works as [any other](item-activation.md#magic-items-you-wear-and-hold).
+  Magic ammunition is sold in tens. A Ring or Armor of Resistance and Ammunition of
+  Slaying roll their type when they are bought.
 - Selling takes one unit. The last unit's record stays in the campaign with no
   owner. An equipped item cannot be sold.
 - A starting item saved with `srd521_id` counts as that family's standard
@@ -230,7 +231,7 @@ rarity values (pp. 205–206).
 
 ## Not supported
 
-Default magic-item prices, magic-item effects, scribing, hired spell execution,
+Default magic-item prices, scribing, hired spell execution,
 mount and vehicle purchases, banking, debt, refunds, coin exchange and character
 carrying capacity. Only a ship repair and copying a scroll advance campaign time.
 No clock opens or closes a lifestyle period.

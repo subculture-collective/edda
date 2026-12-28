@@ -80,7 +80,7 @@ func TestWildShapeWearsWhatFits(t *testing.T) {
 	live := func() []byte {
 		var all map[string]any
 		_ = json.Unmarshal(f.wearingStats(items...), &all)
-		all[PotionsKey] = []PotionEffect{power.Start("0b7c2f5e-7d6a-4a52-8a3d-5d3d0c2f9a11", "item-2", 90)}
+		all[PotionsKey] = []PotionEffect{power.Start("0b7c2f5e-7d6a-4a52-8a3d-5d3d0c2f9a11", ItemRecord{ItemFacts: ItemFacts{Instance: "item-2"}}, 90)}
 		raw, _ := json.Marshal(all)
 		return raw
 	}

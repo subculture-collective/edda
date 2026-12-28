@@ -103,6 +103,7 @@ func prepareAllyAid(ctx context.Context, database statedb.DBTX, campaign domain.
 			}
 		} else if err == nil {
 			result.Potion, known = srd521.ReadHealingPotion(properties)
+			known = known && !result.Potion.Poison
 		}
 		if !known {
 			p.Reason = "Only a Potion of Healing you carry can be administered to you."

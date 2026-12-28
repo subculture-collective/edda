@@ -85,8 +85,11 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	priorLocate := envelope.Build.Casting.SpellCohort.Locate
 	// An image that a slot of level 4 or higher made permanent needs no Concentration.
 	image := plan.MajorImageMove != nil && plan.MajorImageMove.Before.Permanent() && plan.MajorImageMove.Before.Live(nil, prepared.Clock)
-	if plan.Story != nil && plan.Choice == srd521.MajorImageMove {
-		image = slices.ContainsFunc(plan.Story.Live, func(m game.StoryMagic) bool { return m.Cast == plan.Targets[0].ID && m.Contract().Permanent(m.Slot) })
+	// Neither does a potion's spell, nor what an item does in the story.
+	if plan.Story != nil && srd521.FollowUp(plan.Choice) && len(plan.Targets) > 0 {
+		image = slices.ContainsFunc(plan.Story.Live, func(m game.StoryMagic) bool {
+			return m.Cast == plan.Targets[0].ID && (m.Contract().Permanent(m.Slot) || m.Unheld || srd521.IsToldItem(m.Spell))
+		})
 	}
 	r, err := srd521.BeginCohortCastWithImage(&envelope.Build, sheet, request.Intent.EntryID, request.Intent.SlotLevel, request.ActionID.String(), prepared.Clock, image)
 	envelope.Build.Casting.Focus = hadFocus
@@ -490,6 +493,14 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		}
 	case spell.ID == srd521.DaylightSpell:
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Daylight", Outcome: plan.Daylight.Outcome()})
+		if plan.Daylight.Dazzles {
+			told, err := dazzlesRobe(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, encounter, srd521.DaylightSpell, r.TimeAfter, dice)
+			if err != nil {
+				return nil, err
+			}
+			r.SourceIDs = append(r.SourceIDs, srd521.RobeOfEyesSource)
+			r.Results = append(r.Results, srd521.CohortResult{Target: "Robe of Eyes", Outcome: told})
+		}
 		if plan.Daylight.Darkness != "" {
 			if encounter != nil && encounter.Zone != nil && encounter.Zone.CastID == plan.Daylight.Darkness {
 				endZone(encounter)

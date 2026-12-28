@@ -84,6 +84,8 @@ type Wards struct {
 	// a comma after it, and ShutOther the other effects in the player's words.
 	Shut      string
 	ShutOther string
+	// Antidote is a worn item, or a shape, that gives Immunity to the Poisoned condition.
+	Antidote string
 }
 
 // DeathSavingThrow is the Death Saving Throw as Wards.Advantage names it.
@@ -133,7 +135,7 @@ func WardSource(label string) string {
 
 // Immune names the ward that gives immunity to a condition, or "": Mind Blank
 // to Charmed, Heroes' Feast to Frightened and Poisoned, Gaseous Form and Wind Walk
-// to Prone.
+// to Prone, and what the creature wears to Poisoned.
 func (w Wards) Immune(condition string) string {
 	switch condition {
 	case ConditionCharmed:
@@ -143,6 +145,9 @@ func (w Wards) Immune(condition string) string {
 	case ConditionFrightened, ConditionPoisoned:
 		if w.Feast != "" {
 			return HeroesFeastSpell
+		}
+		if condition == ConditionPoisoned {
+			return w.Antidote
 		}
 	case ConditionProne:
 		if w.Mist != "" {
@@ -212,6 +217,7 @@ func StoredWards(stats []byte, recipient string, now int) (Wards, error) {
 	if walk := WindWalkOn(stats, now); walk.IsCloud(now) {
 		w.Cloud = walk.Cast
 	}
+	w.Antidote, _ = WornImmunity(stats, ConditionPoisoned, now)
 	immunities, err := DecodeSpellImmunities(stats, now)
 	w.shut(immunities)
 	return w, err

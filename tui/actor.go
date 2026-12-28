@@ -41,7 +41,7 @@ var actorCommands = map[string]bool{
 	"/detect-magic": false, "/study-detect-magic": false, "/door": false, "/travel": false, "/gm": false, "/stand": false, "/drop-prone": false, "/crawl": false, "/step": false, "/jump": false, "/mount": false, "/rest": false,
 	"/saving-throw": false, "/fall": false, "/light": false, "/cover-light": false, "/uncover-light": false, "/dismiss-light": false,
 	"/don": false, "/doff": false, "/hold": false, "/stow": false, "/attune": false, "/unattune": false, "/drink": false,
-	"/unpack": false, "/item": false, "/ally-aid": false, "/first-aid": false, "/purchased-healers-kit": false, "/drink-greater-potion": false,
+	"/unpack": false, "/item": false, "/ally-aid": false, "/first-aid": false, "/purchased-healers-kit": false,
 	"/berry-eat":  false,
 	"/pact-blade": false,
 	"/backpack":   false,
@@ -87,7 +87,7 @@ func (a App) updateActor(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 			a.systemSay("That exact active character is unavailable.")
 			return a, nil, true
 		}
-		if cmd, _, _ := strings.Cut(msg.command, " "); (cmd == "/drink-greater-potion" || cmd == "/berry-eat" || cmd == "/pact-blade") && msg.actor.ID.String() != msg.name {
+		if cmd, _, _ := strings.Cut(msg.command, " "); (cmd == "/berry-eat" || cmd == "/pact-blade") && msg.actor.ID.String() != msg.name {
 			a.systemSay("That exact active character is unavailable.")
 			return a, nil, true
 		}
@@ -150,14 +150,10 @@ func (a App) updateActor(msg tea.Msg) (tea.Model, tea.Cmd, bool) {
 				}
 			}
 			noArguments, known := actorCommands[words[0]]
-			if words[0] == "/drink-greater-potion" || words[0] == "/berry-eat" {
+			if words[0] == "/berry-eat" {
 				id, err := uuid.Parse(name)
 				if err != nil || id == uuid.Nil || id.String() != name {
-					if words[0] == "/berry-eat" {
-						a.systemSay("Use /as ACTOR-UUID /berry-eat BERRY-ID.")
-					} else {
-						a.systemSay("Use /as ACTOR-UUID /drink-greater-potion ITEM-ID.")
-					}
+					a.systemSay("Use /as ACTOR-UUID /berry-eat BERRY-ID.")
 					return a, nil, true
 				}
 			}

@@ -212,6 +212,25 @@ func (e *Encounter) EndTimed() []srd521.ConditionInstance {
 	return ended
 }
 
+// EndExpired ends the instances whose campaign second has passed at now and that the
+// encounter keeps no record of its own for, such as a blindness from before the fight. A
+// stored ward and Wind Walk end theirs themselves. It returns them with their holders.
+func (e *Encounter) EndExpired(now int) map[uuid.UUID][]srd521.ConditionInstance {
+	ended := map[uuid.UUID][]srd521.ConditionInstance{}
+	for i := range e.Actors {
+		a := &e.Actors[i]
+		after, gone := a.Without(func(c srd521.ConditionInstance) bool {
+			return c.Until > 0 && c.Until <= now && !srd521.IsWardInstance(c.ID) && !srd521.IsWindWalkInstance(c.ID) &&
+				!slices.ContainsFunc(e.Timed, func(t TimedCondition) bool { return t.HolderID == a.ID && t.InstanceID == c.ID }) &&
+				!slices.ContainsFunc(e.Afflictions, func(o Affliction) bool { return o.TargetID == a.ID && o.InstanceID == c.ID })
+		})
+		if len(gone) > 0 {
+			a.Conditions, ended[a.ID] = after, gone
+		}
+	}
+	return ended
+}
+
 // EndSource removes every instance the spell with source holds on the
 // encounter's actors, and its timed records. It returns the holders.
 func (e *Encounter) EndSource(source string) []uuid.UUID {
@@ -392,7 +411,7 @@ func (e *Encounter) clearTurnStart() {
 			e.Actors[i].WebbedBy = uuid.Nil
 		}
 	}
-	e.Active().NoOpportunity, e.Active().ReactionSpent = false, false
+	e.Active().NoOpportunity, e.Active().ReactionSpent, e.Active().DisplacementOff = false, false, false
 	for i := range e.Actors {
 		if e.Actors[i].StunAdvantageBy == active {
 			e.Actors[i].StunAdvantageBy = uuid.Nil
@@ -405,16 +424,19 @@ func (e *Encounter) clearTurnStart() {
 // hail. The fixture has no positions, so the rulings name who stands in it. A
 // creature under Freedom of Movement ignores it.
 func (e *Encounter) Difficult(id uuid.UUID) bool {
-	if a := e.actor(id); a != nil && a.FreeMovement {
+	a := e.actor(id)
+	if a != nil && a.FreeMovement {
 		return false
 	}
+	// Boots of the Winterlands: ice and snow slow nobody who wears them.
+	iceWalk := a != nil && a.Worn.IceWalk
 	if slices.ContainsFunc(e.Zones(), func(z *SpellZone) bool {
-		return z.Rule().Difficult && slices.Contains(z.Members, id) && !e.Quelled(id)
-	}) || e.Hail != nil && slices.Contains(e.Hail.Members, id) {
+		return z.Rule().Difficult && slices.Contains(z.Members, id) && !e.Quelled(id) && !(iceWalk && z.Spell == srd521.SleetStormSpell)
+	}) || !iceWalk && e.Hail != nil && slices.Contains(e.Hail.Members, id) {
 		return true
 	}
 	// The illusion of Mirage Arcane is over the ground of the place itself.
-	return e.Mirage.rough(id) || !e.Mirage.even(id) && (e.IceDifficult(id) || slices.Contains(e.Tangled, id))
+	return e.Mirage.rough(id) || !e.Mirage.even(id) && (!iceWalk && e.IceDifficult(id) || slices.Contains(e.Tangled, id))
 }
 
 // Thickets reports ground where each foot costs the actor 4 feet: plants that
@@ -565,7 +587,7 @@ func (e *Encounter) StopIfPinned() {
 // order that would end it. A spell that holds creatures outside a fight too is
 // handed to its caster first, with what it does to the player's character.
 func (e *Encounter) EndSpellConditions() {
-	for _, source := range []string{srd521.ElementalSource, srd521.GhoulSource, srd521.GhastSource, srd521.MummyGlareSource, srd521.QuasitRendSource, srd521.QuasitScareSource, srd521.SpriteBowSource, srd521.WebSource, srd521.EntangleSource, srd521.BlackTentaclesSource, srd521.RubbleSource, srd521.IceSource, srd521.SilenceSource, srd521.AnimalFriendshipSource, srd521.StinkingCloudSource, srd521.RayOfSicknessSource, srd521.ConjureFeySource, srd521.SleepSource, srd521.HoldPersonSource, srd521.HoldMonsterSource, srd521.PowerWordStunSource, srd521.SunburstSource, srd521.ColorSpraySource, srd521.BlindnessDeafnessSource, srd521.CharmPersonSource, srd521.CharmMonsterSource, srd521.DominateBeastSource, srd521.DominatePersonSource, srd521.DominateMonsterSource, srd521.EnsnaringStrikeSource, srd521.CunningPoisonSource, srd521.CunningKnockOutSource, srd521.CunningObscureSource, srd521.SourceID(srd521.HasteSpell), srd521.SourceID(srd521.ArcaneHandSpell)} {
+	for _, source := range []string{srd521.ElementalSource, srd521.GhoulSource, srd521.GhastSource, srd521.MummyGlareSource, srd521.QuasitRendSource, srd521.QuasitScareSource, srd521.SpriteBowSource, srd521.RobeOfEyesSource, srd521.WebSource, srd521.EntangleSource, srd521.BlackTentaclesSource, srd521.RubbleSource, srd521.IceSource, srd521.SilenceSource, srd521.AnimalFriendshipSource, srd521.StinkingCloudSource, srd521.RayOfSicknessSource, srd521.ConjureFeySource, srd521.SleepSource, srd521.HoldPersonSource, srd521.HoldMonsterSource, srd521.PowerWordStunSource, srd521.SunburstSource, srd521.ColorSpraySource, srd521.BlindnessDeafnessSource, srd521.CharmPersonSource, srd521.CharmMonsterSource, srd521.DominateBeastSource, srd521.DominatePersonSource, srd521.DominateMonsterSource, srd521.EnsnaringStrikeSource, srd521.CunningPoisonSource, srd521.CunningKnockOutSource, srd521.CunningObscureSource, srd521.SourceID(srd521.HasteSpell), srd521.SourceID(srd521.ArcaneHandSpell)} {
 		e.EndSource(source)
 	}
 	e.Afflictions = nil

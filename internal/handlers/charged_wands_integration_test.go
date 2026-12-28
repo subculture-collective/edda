@@ -358,7 +358,8 @@ func TestIntegrationWandsRegainChargesAtDawn(t *testing.T) {
 	}
 }
 
-// #2357 I23: only a spellcaster attunes to four of the six wands.
+// #2357 I23, I24: only a spellcaster attunes to four of the wands, and the Wand of
+// Secrets needs no attunement.
 func TestIntegrationWandNeedsASpellcaster(t *testing.T) {
 	f := newResourceTable(t, "fighter", 5, 10)
 	for _, id := range srd521.SpellItems() {
@@ -367,7 +368,11 @@ func TestIntegrationWandNeedsASpellcaster(t *testing.T) {
 		}
 		wand := f.item(srd521.ItemLabel(id), fmt.Sprintf(`{"srd521_id":%q}`, id), false)
 		p := f.previewIntent(game.ActionIntent{Kind: srd521.ItemAttune, EntryID: wand.String()})
-		if anyone := id == srd521.WandOfBindingID || id == srd521.WandOfFearID; p.Available != anyone || !anyone && !strings.Contains(p.Reason, "Only a spellcaster") {
+		anyone, refused := id == srd521.WandOfBindingID || id == srd521.WandOfFearID || id == srd521.WandOfEnemyDetectionID, "Only a spellcaster"
+		if id == srd521.WandOfSecretsID {
+			refused = "needs no attunement"
+		}
+		if p.Available != anyone || !anyone && !strings.Contains(p.Reason, refused) {
 			t.Errorf("%s: %v %q", id, p.Available, p.Reason)
 		}
 	}

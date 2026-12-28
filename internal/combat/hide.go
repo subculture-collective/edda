@@ -80,6 +80,10 @@ func (e *Encounter) EndHide(reason string) bool {
 // PlayerHidden is the player's Hide, or nil.
 func (e *Encounter) PlayerHidden() *HideState { return e.player().Hidden }
 
+// PlayerUnnoticed names the item that gives checks to notice the player Disadvantage,
+// or is "".
+func (e *Encounter) PlayerUnnoticed() string { return e.player().Worn.Unnoticed }
+
 // SeeksPlayer says what the foe whose turn it is knows of a hidden player. found
 // means nothing hides the player from it any more: they stand in the open where it
 // sees them, or it senses them without sight. seeks means it has to look for them

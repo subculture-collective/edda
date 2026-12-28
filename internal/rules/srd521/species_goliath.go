@@ -157,17 +157,8 @@ func ApplyStonesEndurance(b *Build, sheet *CharacterSheet, attack *AttackReceipt
 	}
 	use.Dice = rolled
 	constitution := sheet.Abilities["constitution"].Modifier.Value
-	r := &StonesEnduranceReceipt{GiantReceipt: *use, Die: die, Constitution: constitution, Reduction: max(0, die+constitution), DamageBefore: attackDamage(attack)}
-	left := r.Reduction
-	take := func(damage *int) {
-		less := min(left, *damage)
-		*damage, left = *damage-less, left-less
-	}
-	take(&attack.Damage)
-	for i := range attack.FoeExtra {
-		take(&attack.FoeExtra[i].Damage)
-	}
-	r.DamageAfter = attackDamage(attack)
+	r := &StonesEnduranceReceipt{GiantReceipt: *use, Die: die, Constitution: constitution, Reduction: max(0, die+constitution)}
+	r.DamageBefore, r.DamageAfter = lowerDamage(attack, r.Reduction)
 	return r, nil
 }
 

@@ -111,6 +111,8 @@ func TestTUIFight(t *testing.T) {
 		"/fight cloud turn all":                                {Kind: srd521.WindWalkTurn, EntryID: "all"},
 		"/fight stones-endurance":                              {Kind: combat.EncounterStonesEndurance},
 		"/fight storms-thunder":                                {Kind: combat.EncounterStormsThunder},
+		"/fight snare-missile":                                 {Kind: combat.EncounterSnare},
+		"/fight catch-arrow":                                   {Kind: combat.EncounterCatchArrow},
 		"/fight hide":                                          {Kind: combat.EncounterHide},
 		"/fight rush":                                          {Kind: combat.EncounterDash, EntryID: "adrenaline-rush"},
 		"/fight breath line":                                   {Kind: combat.EncounterBreathWeapon, EntryID: "line"},

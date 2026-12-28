@@ -43,6 +43,7 @@ Action `failed-save-choice` with `entry_id`:
 | `boon-of-fate` | Boon of Fate's Improve Fate rolls 2d4 and adds it. Spends its one use until Initiative or a finished rest ([Epic Boons](feat-selection.md#epic-boons-395-396-397-398-399-400)). |
 | `heroic-inspiration` | Rerolls the d20; the new face counts even if lower. Offered only when the save rolled one d20. Spends [Heroic Inspiration](heroic-inspiration.md). |
 | `ring-of-evasion` | For a failed Dexterity save: a worn, attuned [Ring of Evasion](item-activation.md#rings-that-act-by-themselves) turns it into a success. Takes a Reaction and spends one charge. |
+| `scarab-of-protection` | For a failed save against a Necromancy spell or a harmful effect of an Undead: an attuned [Scarab of Protection](item-activation.md#items-against-attacks-and-magic) turns it into a success. Takes a Reaction and spends one charge. |
 | `accept` | The failure stands. Nothing is rolled or spent. |
 
 - The server lists only what the character has and can still pay for.
@@ -147,6 +148,7 @@ recording the change.
 - The checks to influence an animal under Speak with Animals and to spot a message in
   Druidic, a Dispel Magic that a glyph casts, and a Charisma check under Glibness, whose
   15 is a choice of its own.
+- The Scarab of Protection on a save against a declared effect.
 - Improve Fate on Initiative, on a roll outside a fight, and on what a creature rolls
   long after the action (a glyph's save, a repeated save days later).
 - [Countercharm](countercharm.md) is a Reaction that comes after the failure stands.

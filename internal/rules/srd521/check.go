@@ -461,7 +461,7 @@ func ResolveCheck(sheet *CharacterSheet, check Check, difficulty Difficulty, dic
 		receipt.DC = &dc
 	}
 	if check.Kind == SavingThrow && !success && check.Saver != "" {
-		facts := FailedSaveFacts{Saver: check.Saver, Ability: check.Ability, Die: die, Total: receipt.Total, Single: len(receipt.Dice) == 1, DC: receipt.DC, Against: check.SaveAgainst}
+		facts := FailedSaveFacts{Saver: check.Saver, Ability: check.Ability, Die: die, Total: receipt.Total, Single: len(receipt.Dice) == 1, DC: receipt.DC, Against: check.SaveAgainst, Deathly: check.Ruling.Deathly}
 		answered, err := answerFailedSave(facts, dice, func(c saveChange) (int, bool, error) {
 			switch {
 			case c.Succeeds:

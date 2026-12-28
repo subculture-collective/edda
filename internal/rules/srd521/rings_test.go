@@ -134,6 +134,28 @@ func TestRingOfEvasionOnAFailedSave(t *testing.T) {
 	}
 }
 
+// A Scarab of Protection with a charge left is offered on a failed save, but not used on a
+// declared effect, which names no Undead creature and no spell.
+func TestScarabOnAFailedSave(t *testing.T) {
+	effect := SaveDamage{Ability: "wisdom", DC: 25, DCKnown: true, DamageType: "necrotic", DiceCount: 2, DieSides: 6}
+	sheet, scarab := resourceBuild(t, "bard", 3, 10).sheet(), &EvasionRing{ItemID: "i", Name: "Scarab of Protection", Charges: 1}
+	r, err := ResolveSaveDamage(sheet, effect, &zeroFaces{6, 5, 8})
+	if err != nil {
+		t.Fatal(err)
+	}
+	options := FailedSaveOptions(sheet, SaveFacts{Scarab: scarab})
+	if !slices.Equal(options, []string{FailedSaveScarab, FailedSaveAccept}) || FailedSaveOptions(sheet, SaveFacts{Scarab: &EvasionRing{}}) != nil {
+		t.Fatalf("options: %v", options)
+	}
+	w, ok := OpenFailedSave(r, "c1", "s1", options)
+	if !ok {
+		t.Fatal("no window")
+	}
+	if got, err := ResolveFailedSave(sheet, *w, FailedSaveScarab, Conditions{}, "", SaveFacts{Scarab: scarab}, &zeroFaces{}); err == nil {
+		t.Errorf("answered a declared effect: %+v", got)
+	}
+}
+
 // The ring lands its wearer from any height without a die.
 func TestRingOfFeatherFallingFall(t *testing.T) {
 	r, err := ResolveFall(Fall{HeightFeet: 5000, Landing: FallSolid, HP: 7, Ring: "Ring of Feather Falling"}, &zeroFaces{})

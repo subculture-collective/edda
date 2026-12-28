@@ -47,8 +47,14 @@ func SaveFacts(ctx context.Context, database statedb.DBTX, campaign, actor uuid.
 	if err != nil {
 		return srd521.SaveFacts{}, err
 	}
-	ring, err := EvasionRing(ctx, database, campaign, actor, stats, ability, now)
-	return srd521.SaveFacts{RollFacts: roll, Ring: ring}, err
+	facts := srd521.SaveFacts{RollFacts: roll}
+	if ability == "dexterity" {
+		if facts.Ring, err = saveItem(ctx, database, campaign, actor, stats, srd521.RingOfEvasionID, now); err != nil {
+			return srd521.SaveFacts{}, err
+		}
+	}
+	facts.Scarab, err = saveItem(ctx, database, campaign, actor, stats, srd521.ScarabOfProtectionID, now)
+	return facts, err
 }
 
 // failedSaveAnswers lists what the character can do now about its declared save
@@ -63,6 +69,8 @@ func failedSaveAnswers(ctx context.Context, database statedb.DBTX, campaign, act
 		return nil, nil, err
 	}
 	facts.Single = w.Single()
+	// Nobody says what the declared damage comes from.
+	facts.Scarab = nil
 	ring := ""
 	if facts.Ring != nil {
 		ring = facts.Ring.Name
@@ -88,14 +96,11 @@ func projectFailedSave(ctx context.Context, database statedb.DBTX, campaign, act
 	return nil
 }
 
-// EvasionRing is the worn Ring of Evasion that can answer the character's failed
-// save now: on a Dexterity save, with a charge left, for a character who can
-// take a Reaction. Otherwise it is nil.
-func EvasionRing(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, stats []byte, ability string, now int) (*srd521.EvasionRing, error) {
-	if ability != "dexterity" {
-		return nil, nil
-	}
-	id, name := srd521.WornRing(stats, srd521.RingOfEvasionID, now)
+// saveItem is the worn item of a family, a Ring of Evasion or a Scarab of Protection,
+// that can answer the character's failed save now: with a charge left, for a character
+// who can take a Reaction. Otherwise it is nil.
+func saveItem(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, stats []byte, family string, now int) (*srd521.EvasionRing, error) {
+	id, name := srd521.WornRing(stats, family, now)
 	conditions, err := srd521.DecodeConditions(stats)
 	if id == "" || err != nil || conditions.IsIncapacitated() {
 		return nil, nil
@@ -156,6 +161,7 @@ func prepareFailedSave(ctx context.Context, database statedb.DBTX, campaign doma
 		return nil, err
 	}
 	facts.Single = w.Single()
+	facts.Scarab = nil
 	held, ring := facts.Held, facts.Ring
 	// Accepting stays open when the features are gone, such as an expired die.
 	if intent.EntryID != srd521.FailedSaveAccept && !slices.Contains(srd521.FailedSaveOptions(sheet, facts), intent.EntryID) {
@@ -240,6 +246,9 @@ func prepareHeldSave(h *srd521.HeldSave, intent ActionIntent, p *ActionPreview) 
 	if cuts {
 		p.Costs = append(p.Costs, ActionCost{ResourceID: "reaction", Amount: 1})
 	}
+	if intent.EntryID == srd521.FailedSaveRing || intent.EntryID == srd521.FailedSaveScarab {
+		p.Costs = append(p.Costs, ActionCost{ResourceID: "reaction", Amount: 1})
+	}
 	if cost := srd521.FailedSaveCost(intent.EntryID); cost != "" {
 		p.Costs = append(p.Costs, ActionCost{ResourceID: cost, Amount: 1})
 	}
@@ -252,6 +261,7 @@ func prepareHeldSave(h *srd521.HeldSave, intent ActionIntent, p *ActionPreview) 
 		srd521.FailedSaveFate:        "Improve Fate adds 2d4. It is spent until you roll Initiative or finish a Short or Long Rest.",
 		srd521.FailedSaveHeroic:      "Heroic Inspiration rerolls its d20, and the new number counts even if it is lower.",
 		srd521.FailedSaveRing:        "You take a Reaction and spend 1 charge of your " + h.Ring + ": the save succeeds instead.",
+		srd521.FailedSaveScarab:      "You take a Reaction and spend 1 charge of your Scarab of Protection: the save succeeds instead. With its last charge the scarab crumbles into powder.",
 		srd521.FailedSaveAccept:      "You accept the failure. Nothing is spent.",
 		srd521.RollPeerless:          "Peerless Skill rolls your Bardic Inspiration die and adds it. A use is spent only if the attack then hits.",
 		srd521.RollTactical:          "Tactical Mind adds 1d10. Second Wind is spent only if the check then succeeds.",

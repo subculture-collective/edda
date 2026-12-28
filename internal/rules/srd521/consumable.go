@@ -13,6 +13,58 @@ const ConsumableUse = "consumable-use"
 type HealingPotion struct {
 	Name                string
 	Count, Sides, Bonus int
+	// Poison marks a Potion of Poison, whose dice are its damage. Disguised says that whoever
+	// carries it still takes it for a Potion of Healing.
+	Poison, Disguised bool
+}
+
+// A Potion of Poison looks, smells and tastes like a Potion of Healing (SRD 5.2.1 PDF p. 236;
+// adapted, see Attribution).
+const (
+	PotionOfPoisonID = "potion-of-poison"
+	// FalsePotionKey marks the record of a Potion of Poison that passes for a Potion of
+	// Healing. Clients never see it.
+	FalsePotionKey      = "srd521_false_potion"
+	PoisonPotionDC      = 13
+	PoisonPotionSeconds = 3600
+)
+
+func poisonPotion(name string, disguised bool) HealingPotion {
+	return HealingPotion{Name: name, Count: 4, Sides: 6, Poison: true, Disguised: disguised}
+}
+
+// Known reports a Potion of Poison whose owner knows what it is.
+func (p HealingPotion) Known() bool { return p.Poison && !p.Disguised }
+
+// FalseHealing are the name and the record keys of a Potion of Poison that nobody has
+// recognized: a Potion of Healing's.
+func FalseHealing() (string, map[string]any) {
+	return "Potion of Healing", map[string]any{"srd521_id": healingPotionSlug, "srd521_item": HealingPotionIdentity, FalsePotionKey: true}
+}
+
+// poisonGives is what a Potion of Poison does to its drinker.
+var poisonGives = fmt.Sprintf("whoever drinks it takes 4d6 Poison damage and must succeed on a DC %d Constitution saving throw or have the Poisoned condition for 1 hour; it looks, smells and tastes like a Potion of Healing", PoisonPotionDC)
+
+// FalsePotion reports a Potion of Poison that passes for a Potion of Healing.
+func FalsePotion(properties []byte) bool {
+	p, ok := ReadHealingPotion(properties)
+	return ok && p.Disguised
+}
+
+// KnownPoison are the record keys of a Potion of Poison that somebody has recognized.
+func KnownPoison() map[string]any {
+	return map[string]any{"srd521_id": PotionOfPoisonID, "srd521_item": itemIdentityPrefix + PotionOfPoisonID + "/variant/standard"}
+}
+
+// Effect says what the potion does to whoever drinks it, as its owner knows it.
+func (p HealingPotion) Effect() string {
+	if p.Known() {
+		return fmt.Sprintf("It takes %dd%d Poison damage, and has the Poisoned condition for 1 hour unless it succeeds on a DC %d Constitution saving throw", p.Count, p.Sides, PoisonPotionDC)
+	}
+	if p.Poison {
+		p, _ = HealingPotionFor(HealingPotionIdentity)
+	}
+	return "It regains " + p.Heals() + " Hit Points, up to its maximum"
 }
 
 // Heals is the potion's healing roll, such as "2d4 + 2".
@@ -30,21 +82,27 @@ func HealingPotionFor(identity string) (HealingPotion, error) {
 	return HealingPotion{Name: v.Name, Count: v.Healing.Dice, Sides: v.Healing.Sides, Bonus: v.Healing.Bonus}, nil
 }
 
-// ReadHealingPotion reads the potion an item record saved as srd521_id. One
-// that names no variant is the basic potion. A bought potion has no srd521_id
-// and its own checks.
+// PotionReachFeet is how far a potion can be handed to the creature that drinks it.
+const PotionReachFeet = 5
+
+// ReadHealingPotion reads the potion of an item record, whether the story gave it, a trade
+// brought it or a craft made it. A gift that names no variant is the basic potion. A Potion
+// of Poison is drunk and given the same way.
 func ReadHealingPotion(properties []byte) (HealingPotion, bool) {
-	var record struct {
-		ID string `json:"srd521_id"`
-	}
-	if json.Unmarshal(properties, &record) != nil || record.ID != healingPotionSlug {
-		return HealingPotion{}, false
-	}
 	m, ok := ReadMagicItem(properties)
-	if !ok {
+	if ok && m.Family == PotionOfPoisonID {
+		return poisonPotion(m.Name, false), true
+	}
+	if !ok || m.Family != healingPotionSlug {
 		return HealingPotion{}, false
 	}
 	p, err := HealingPotionFor(m.Listing.Identity)
+	var hidden struct {
+		False bool `json:"srd521_false_potion"`
+	}
+	if json.Unmarshal(properties, &hidden) == nil && hidden.False {
+		return poisonPotion(p.Name, true), err == nil
+	}
 	return p, err == nil
 }
 
@@ -65,6 +123,21 @@ type HealingReceipt struct {
 	QuantityBefore int      `json:"quantity_before"`
 	QuantityAfter  int      `json:"quantity_after"`
 	SourceIDs      []string `json:"source_ids"`
+	// Poison is the damage of a Potion of Poison, Save the drinker's saving throw against the
+	// Poisoned condition, and Poisoned whether it has that now.
+	Poison   *ExtraDamage `json:"poison,omitempty"`
+	Save     *SaveRoll    `json:"save,omitempty"`
+	Poisoned bool         `json:"poisoned,omitempty"`
+}
+
+// ResolvePoisonPotion rolls the damage of a Potion of Poison.
+func ResolvePoisonPotion(potion HealingPotion, hp int, dice Dice) (*HealingReceipt, error) {
+	damage, err := rollExtra(&AttackReceipt{}, potion.Sides, potion.Count, dice)
+	if err != nil {
+		return nil, err
+	}
+	damage.DamageType = "poison"
+	return &HealingReceipt{RulesVersion: "srd-5.2.1", Kind: ConsumableUse, Item: "Potion of Poison", Dice: []int{}, HPBefore: hp, HPAfter: hp, Poison: damage, SourceIDs: []string{itemIdentityPrefix + PotionOfPoisonID}}, nil
 }
 
 // ResolveHealingPotion rolls a potion's healing, capped at Max HP. Quantity is

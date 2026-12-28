@@ -48,6 +48,9 @@ type MagicListing struct {
 
 // ItemType is the inventory type a bought copy is stored with.
 func (l MagicListing) ItemType() string {
+	if l.ammunition {
+		return "misc"
+	}
 	switch l.Category {
 	case "weapon", "armor":
 		return l.Category

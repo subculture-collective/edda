@@ -436,6 +436,9 @@ func applyPlayerDamageWithMitigation(ctx context.Context, tx pgx.Tx, campaignID,
 	if _, err := tx.Exec(ctx, `UPDATE player_characters SET hp=$1,updated_at=clock_timestamp() WHERE id=$2 AND campaign_id=$3`, after, actorID, campaignID); err != nil {
 		return nil, err
 	}
+	if damage > 0 && encounter != nil {
+		encounter.StopDisplacement(actorID)
+	}
 	result := &playerDamage{HPBefore: hp, HP: after, Taken: damage, TempHPAbsorbed: absorbed, Resistance: resisted, ZeroHP: zero}
 	// Relentless Rage can leave more HP than the damage started from; the
 	// damage event still never raises HP.

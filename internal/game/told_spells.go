@@ -82,8 +82,10 @@ type ToldRecord struct {
 	// what it is.
 	Who   []ToldOne `json:"who,omitempty"`
 	Known []ToldOne `json:"known,omitempty"`
-	// Hat is the Hat of Disguise that a disguise comes from.
+	// Hat is the Hat of Disguise or the wand that the effect ends with when it is put away.
 	Hat uuid.UUID `json:"hat_id,omitzero"`
+	// Note is what a Crystal Ball adds to the Scrying that it cast.
+	Note string `json:"note,omitempty"`
 	// Area is the target of a Magic Aura, and Days on how many days in a row it was cast
 	// on it.
 	Area uuid.UUID `json:"area_id,omitzero"`
@@ -176,6 +178,9 @@ func (m StoryMagic) toldLine(now int) string {
 		return ""
 	}
 	out := ""
+	if m.Told.Note != "" {
+		out += " " + strings.Replace(strings.Replace(m.Told.Note, "You have", "The caster has", 1), "You can", "The caster can", 1)
+	}
 	if who := namesOfTold(m.Told.Who); who != "" {
 		out += " It changes how " + who + " look."
 	}
@@ -444,7 +449,9 @@ func (b *sceneBuilder) told(s SceneSubject) (*SceneForm, error) {
 	case spell.ID == srd521.SeemingSpell:
 		unwilling := SceneField{ID: "unwilling", Within: "who", Label: "Which of them don't want it", Kind: SceneMany, Options: form.Fields[0].Options, Optional: true}
 		ask(unwilling)
-	case spell.ID == srd521.SendingSpell:
+	case spell.Saves != "":
+		ask(modifier("save", "What that creature adds to a "+srd521.AbilityLabel(spell.Saves)+" saving throw"))
+	case spell.ID == srd521.SendingSpell, spell.ID == srd521.StoneSending:
 		ask(SceneField{ID: "elsewhere", Label: "Is that creature on another plane?", Kind: SceneOne, Options: yesNo()})
 	case spell.ID == srd521.AnimalMessengerSpell:
 		beasts, err := srd521.TinyBeasts()
@@ -482,7 +489,7 @@ func (b *sceneBuilder) told(s SceneSubject) (*SceneForm, error) {
 				return nil, err
 			}
 		}
-		if spell.ID == srd521.SendingSpell && v.one("tells") != "" && !ValidSending(v.one("tells")) {
+		if (spell.ID == srd521.SendingSpell || spell.ID == srd521.StoneSending) && v.one("tells") != "" && !ValidSending(v.one("tells")) {
 			return nil, fmt.Errorf("The answer can have up to %d words, on one line.", srd521.MessageWords)
 		}
 		miles, _ := strconv.Atoi(v.one("miles"))
@@ -618,10 +625,15 @@ func toldPlays(plan *CohortPlan, pc domain.PlayerCharacter, now int, blocked str
 	if _, ok := srd521.ToldSpell(spell, choice); !ok || plan.Story != nil || srd521.StoryUse(choice) {
 		return false
 	}
+	if srd521.IsToldItem(spell) && !srd521.ToldUse(spell, choice) {
+		return true
+	}
 	if srd521.ToldUse(spell, choice) {
 		return slices.ContainsFunc(StoryMagicOn(pc.Stats, pc.CurrentLocationID, now), func(m StoryMagic) bool { return m.Spell == spell && m.Told != nil })
 	}
-	if srd521.SensesAround(spell, choice) && !sensed {
+	// The storyteller plays a potion's spell: the owner's rulings are for one that its caster
+	// concentrates on.
+	if srd521.SensesAround(spell, choice) && !sensed || plan.Item != nil && plan.Item.Casting.Free {
 		return true
 	}
 	nearest := strings.HasPrefix(choice, "nearest-")
@@ -638,6 +650,11 @@ func prepareTold(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 		return "", err
 	}
 	story.Told, plan.MaxTargets = &ToldPlan{}, 1
+	if unmet := spell.Unmet(func(id string) bool {
+		return slices.ContainsFunc(story.Live, func(m StoryMagic) bool { return m.Spell == id })
+	}); unmet != "" {
+		return unmet, nil
+	}
 	if srd521.ToldUse(spell.ID, choice) {
 		if conditions.IsIncapacitated() {
 			return "You can't do that while Incapacitated.", nil

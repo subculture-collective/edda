@@ -34,6 +34,9 @@ type FoeStart struct {
 	// Incapacitated is a foe that joins with that condition, which gives its
 	// Initiative roll Disadvantage.
 	Incapacitated bool
+	// Warned is an ally close to the player's Weapon of Warning, which gives its
+	// Initiative roll Advantage.
+	Warned bool
 }
 
 // NewEncounterWith rolls initiative for the player and every foe, in that
@@ -50,7 +53,7 @@ func NewEncounterWith(player EncounterActor, foes []FoeStart, dexterity int, dic
 	e.Space, e.Bandit, e.Beast, e.Foe, e.NPCTactic = foes[0].Facts.Space, foes[0].Facts.Bandit, foes[0].Facts.Beast, foes[0].Facts.Foe, foes[0].Facts.Tactic
 	if foes[0].slowed() {
 		first := e.actor(foes[0].Actor.ID)
-		if err := lowerInitiative(first, dice); err != nil {
+		if err := secondInitiative(first, true, dice); err != nil {
 			return nil, err
 		}
 		if p := e.player(); first.Initiative <= p.Initiative {
@@ -72,8 +75,9 @@ func NewEncounterWith(player EncounterActor, foes []FoeStart, dexterity int, dic
 		foe.Initiative, foe.InitiativeDie = n+foe.Initiative, n
 		facts := f.Facts
 		foe.Foe = &facts
-		if f.slowed() {
-			if err := lowerInitiative(&foe, dice); err != nil {
+		// Advantage and Disadvantage cancel each other.
+		if slowed := f.slowed(); slowed != f.Warned {
+			if err := secondInitiative(&foe, slowed, dice); err != nil {
 				return nil, err
 			}
 		}
@@ -96,14 +100,14 @@ func (f FoeStart) slowed() bool {
 	return f.Incapacitated || f.Facts.Foe != nil && f.Facts.Foe.SunlightSensitive() && (f.Actor.Sunlit || f.Facts.Space != nil && f.Facts.Space.Sunlight)
 }
 
-// lowerInitiative rolls the second d20 of Disadvantage on a foe's Initiative,
-// a Dexterity check, and keeps the lower.
-func lowerInitiative(a *EncounterActor, dice srd521.Dice) error {
+// secondInitiative rolls the second d20 of Advantage or Disadvantage on a creature's
+// Initiative, a Dexterity check, and keeps the higher or the lower.
+func secondInitiative(a *EncounterActor, lower bool, dice srd521.Dice) error {
 	n := dice.Intn(20) + 1
 	if n < 1 || n > 20 {
 		return fmt.Errorf("invalid initiative dice")
 	}
-	if n < a.InitiativeDie {
+	if lower && n < a.InitiativeDie || !lower && n > a.InitiativeDie {
 		a.Initiative, a.InitiativeDie = a.Initiative-a.InitiativeDie+n, n
 	}
 	return nil

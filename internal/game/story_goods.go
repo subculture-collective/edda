@@ -298,7 +298,7 @@ func (s *StoryService) GiveItem(ctx context.Context, campaign, actor uuid.UUID, 
 	}
 	receipt := uuid.New()
 	name, itemType, rarity, description := gift.Name, string(domain.ItemTypeQuest), "common", &gift.Description
-	properties := map[string]any{StoryItemKey: true}
+	properties, poisoned := map[string]any{StoryItemKey: true}, false
 	magic, isMagic, err := srd521.MagicGiftNamed(cmp.Or(gift.Equipment, gift.Name))
 	if err != nil {
 		return nil, err
@@ -319,6 +319,11 @@ func (s *StoryService) GiveItem(ctx context.Context, campaign, actor uuid.UUID, 
 		}
 		name, itemType, rarity, description = magic.Item.Name, magic.Item.Listing.ItemType(), magic.Item.Listing.Rarity, nil
 		properties = magic.Properties
+		if poisoned = magic.Item.Family == srd521.PotionOfPoisonID; poisoned {
+			// The character takes it for what it looks, smells and tastes like.
+			name, properties = srd521.FalseHealing()
+			rarity = "common"
+		}
 		properties["srd521_acquisition"] = map[string]any{"kind": givenItemKind, "receipt": receipt}
 	} else if isMagic {
 		return nil, fmt.Errorf("%s is a magic item; give it as equipment, or give this object a name of its own", magic.Item.Name)
@@ -373,6 +378,9 @@ func (s *StoryService) GiveItem(ctx context.Context, campaign, actor uuid.UUID, 
 		result["gives"] = magic.Item.Gives()
 		if note := giftNote(pc, item, magic.Item, encoded); note != "" {
 			result["note"] = note
+		}
+		if poisoned {
+			result["note"] = "this is the Potion of Poison. The character takes it for a Potion of Healing, and so does the player's sheet: hint at nothing until somebody drinks it or casts Identify on it"
 		}
 		if magic.Permanent() {
 			operands[permanentGiftKey] = true
@@ -456,6 +464,9 @@ const (
 	// maxGivenPotions is how many magic potions or copies of a scroll one gift
 	// can hold.
 	maxGivenPotions = 2
+	// maxGivenPieces is how much magic ammunition one gift can hold: the larger of the
+	// quantities the source gives.
+	maxGivenPieces = 20
 )
 
 // magicGiftAllowed says why the storyteller can't give a magic item now. The
@@ -467,8 +478,12 @@ func (s *StoryService) magicGiftAllowed(ctx context.Context, campaign uuid.UUID,
 		return fmt.Errorf("%s is %s: it is for characters of level %d or higher, and this one is level %d", gift.Item.Name, gift.Rarity(), from, pc.Level)
 	}
 	if !gift.Permanent() {
-		if quantity > maxGivenPotions {
-			return fmt.Errorf("give at most %d of %s at once", maxGivenPotions, gift.Item.Name)
+		most := maxGivenPotions
+		if _, ammunition := gift.Item.Shot(); ammunition {
+			most = maxGivenPieces
+		}
+		if quantity > most {
+			return fmt.Errorf("give at most %d of %s at once", most, gift.Item.Name)
 		}
 		return nil
 	}
@@ -541,7 +556,7 @@ func (s *StoryService) itemsWhere(ctx context.Context, owned string, args ...any
 // magicItemKeys are the further ones of a magic item Edda plays.
 var (
 	storyItemKeys = []string{"srd521_id", "srd521_item", "srd521_acquisition", "value_gp", AmmunitionUnitKey, StoryItemKey, srd521.InstantSummonsObjectKey, srd521.InstantSummonsGemKey, srd521.WizardOwnerKey, srd521.BookSpellsKey, srd521.BookReadersKey}
-	magicItemKeys = []string{"srd521_base", srd521.ItemResistanceKey, srd521.ItemChargesKey, srd521.ItemRechargedKey, srd521.ItemSpentKey, srd521.ItemDawnsKey, srd521.ItemRegeneratedKey, srd521.ItemReadyKey, srd521.ItemScrollKey, srd521.BookStudyKey, srd521.BookSpentKey}
+	magicItemKeys = []string{"srd521_base", srd521.ItemResistanceKey, srd521.ItemSlaysKey, srd521.ItemChargesKey, srd521.ItemRechargedKey, srd521.ItemSpentKey, srd521.ItemDawnsKey, srd521.ItemRegeneratedKey, srd521.ItemReadyKey, srd521.ItemLeftKey, srd521.ItemLitKey, srd521.ItemScrollKey, srd521.BookStudyKey, srd521.BookSpentKey, srd521.FalsePotionKey, srd521.LampFuelKey}
 )
 
 // TakeItem removes an item the character gave away, used up or dropped.

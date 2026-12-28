@@ -108,6 +108,9 @@ type FailedSaveFacts struct {
 	// DC is set only when the player knows it.
 	DC      *int
 	Against string
+	// Deathly says the save is against a Necromancy spell or a harmful effect of an
+	// Undead, which a Scarab of Protection answers.
+	Deathly bool
 	// Fixed says a natural 1 counts whatever is added to it, as on a Death
 	// Saving Throw.
 	Fixed bool
@@ -162,7 +165,7 @@ type AnsweredSave struct {
 	// Die is the sides of an added die and Rolls its faces.
 	Die   int   `json:"die,omitempty"`
 	Rolls []int `json:"rolls,omitempty"`
-	// Ring is what a Ring of Evasion spent.
+	// Ring is what a Ring of Evasion or a Scarab of Protection spent.
 	Ring      *RingSave `json:"ring,omitempty"`
 	Success   bool      `json:"success"`
 	SourceIDs []string  `json:"source_ids"`
@@ -179,7 +182,7 @@ func (a AnsweredSave) Note() string {
 	}
 	save := savedAbility(a.Ability)
 	switch a.Choice {
-	case FailedSaveRing:
+	case FailedSaveRing, FailedSaveScarab:
 		return a.Ring.Note(a.Before)
 	case FailedSaveIndomitable, FailedSaveSurvivor:
 		return fmt.Sprintf(" %s: the failed %s (total %d) is rolled again; the new roll (total %d) %s.", a.Label, save, a.Before, a.After, outcome)
@@ -240,8 +243,8 @@ func answerFailedSave(facts FailedSaveFacts, dice Dice, change func(saveChange) 
 		a.SourceIDs, err = []string{darkOnesOwnLuckSource}, add(1, 10)
 	case FailedSaveFate:
 		a.SourceIDs, err = []string{fateSource}, add(2, 4)
-	case FailedSaveRing:
-		next.Succeeds, a.Ring, a.SourceIDs = true, choice.Ring, append([]string{itemIdentityPrefix + RingOfEvasionID}, choice.Ring.Charge.SourceIDs...)
+	case FailedSaveRing, FailedSaveScarab:
+		next.Succeeds, a.Ring, a.SourceIDs = true, choice.Ring, append([]string{itemIdentityPrefix + choice.Option}, choice.Ring.Charge.SourceIDs...)
 	default:
 		return nil, fmt.Errorf("that choice is not available for this failed saving throw")
 	}
@@ -297,6 +300,7 @@ func FailedSaveAnswers(options []string, ring string) []ClassAction {
 			FailedSaveFate:        "Add 2d4 with Improve Fate",
 			FailedSaveHeroic:      "Reroll its d20 with Heroic Inspiration",
 			FailedSaveRing:        "Succeed with your " + ring + " (Reaction, 1 charge)",
+			FailedSaveScarab:      "Succeed with your Scarab of Protection (Reaction, 1 charge)",
 			FailedSaveAccept:      "Accept the failure",
 		}[option]
 		out = append(out, ClassAction{Kind: FailedSaveChoice, EntryID: option, Label: label})
