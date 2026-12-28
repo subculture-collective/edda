@@ -53,7 +53,7 @@ type spellGrant struct {
 	label, source    string
 }
 
-func (g spellGrant) left() int { return g.uses - g.used }
+func (g spellGrant) left() int { return max(0, g.uses-g.used) }
 
 // free is the grant's free-cast choice for the sheet.
 func (g spellGrant) free() *SpellChoice {
@@ -103,7 +103,7 @@ func spellGrants(b *Build, level int) []spellGrant {
 		}
 		if s.uses != nil {
 			g.choice, g.resource = CohortSpecies, ResourceSpeciesSpellPrefix+s.id
-			g.uses, g.used = s.uses(max(level, 1)), species.Used[g.resource]
+			g.uses, g.used = species.most(s.uses, max(level, 1)), species.Used[g.resource]
 		}
 		grants = append(grants, g)
 	}

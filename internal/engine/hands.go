@@ -26,6 +26,11 @@ func confirmHands(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 	if tag.RowsAffected() != 1 {
 		return nil, "", ErrActionRefresh
 	}
+	if prepared.Hands.Hold {
+		if err := leaveContainer(ctx, tx, campaignID, pc.ID, uuid.MustParse(change.ItemID)); err != nil {
+			return nil, "", err
+		}
+	}
 	text := fmt.Sprintf("You put the %s away.", prepared.Hands.Name)
 	if prepared.Hands.Hold {
 		text = fmt.Sprintf("You take the %s in hand.", prepared.Hands.Name)
@@ -51,7 +56,13 @@ func confirmWorn(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		return nil, "", ErrActionRefresh
 	}
 	text := fmt.Sprintf("You take off the %s.", change.Name)
-	if prepared.Worn.On {
+	stone := prepared.Worn.Item.Family == srd521.IounStoneID
+	switch {
+	case stone && prepared.Worn.On:
+		text = fmt.Sprintf("You toss the %s into the air, and it orbits your head.", change.Name)
+	case stone:
+		text = fmt.Sprintf("You seize the %s and stow it.", change.Name)
+	case prepared.Worn.On:
 		text = fmt.Sprintf("You put on the %s.", change.Name)
 	}
 	if change.ACBefore != change.ACAfter {

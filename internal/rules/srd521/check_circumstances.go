@@ -21,6 +21,8 @@ const (
 	// some characters make without a roll.
 	AgainstExtremeCold = "extreme-cold"
 	AgainstExtremeHeat = "extreme-heat"
+	// WithoutAir is a place where nobody could breathe.
+	WithoutAir = "without-air"
 
 	// CircumstanceLimit is the most characters a reason for Advantage or
 	// Disadvantage has.
@@ -332,7 +334,10 @@ func rulingModifier(sheet *CharacterSheet, check Check, modifier Value) Value {
 	}
 	terms := slices.Clone(modifier.Derivation)
 	if check.trainedTool && check.Skill != "" && !skillProficient(sheet, check.Skill) {
-		terms = slices.DeleteFunc(terms, func(t Term) bool { return t.SourceID == jackOfAllTradesSource })
+		jack := hasTerm(Value{Derivation: terms}, jackOfAllTradesSource)
+		terms = slices.DeleteFunc(terms, func(t Term) bool {
+			return t.SourceID == jackOfAllTradesSource || jack && strings.HasSuffix(t.Label, raisedProficiency)
+		})
 		terms = append(terms, Term{Label: "Tool proficiency", Value: sheet.Proficiency.Value, SourceID: prefix + "character/tool-proficiency"})
 	}
 	for _, roll := range check.involvedRolls() {

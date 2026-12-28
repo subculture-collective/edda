@@ -192,21 +192,21 @@ it('previews a potion quantity and effect and confirms self-use only', async () 
 
 it('offers magic item use and attunement and confirms without a target', async () => {
  vi.mocked(getCampaignCharacterInventory).mockResolvedValueOnce([
-  { id:'wand',campaign_id:'healing',name:'Wand of Magic Detection',description:'',rarity:'uncommon',item_type:'misc',properties:{srd521_id:'wand-of-magic-detection'},magic_item:{id:'wand-of-magic-detection',gives:'casts Detect Magic from its 3 charges',held:true,usable:true},equipped:true,quantity:1 },
+  { id:'wand',campaign_id:'healing',name:'Gem of Brightness',description:'',rarity:'uncommon',item_type:'misc',properties:{srd521_id:'gem-of-brightness'},magic_item:{id:'gem-of-brightness',gives:'sheds light and blinds with its 3 charges',held:true,usable:true},equipped:true,quantity:1 },
   { id:'cloak',campaign_id:'healing',name:'Cloak of Protection',description:'',rarity:'uncommon',item_type:'misc',properties:{srd521_id:'cloak-of-protection',srd521_attuned:true},magic_item:{id:'cloak-of-protection',gives:'+1 to Armor Class and saving throws while you wear it',worn:true,needs_attunement:true,attuned:true},equipped:true,quantity:1 },
  ]);
- vi.mocked(previewCharacterAction).mockResolvedValueOnce({...ready,intent:{actor_id:'hero',kind:'item-use',entry_id:'wand'},modifier:undefined,targets:[{id:'hero',label:'Mira (self)'}],options:['Wand of Magic Detection: expend 1 of its 3 charges'],costs:[{resource_id:'item-charge:wand',amount:1},{resource_id:'magic-action',amount:1}],cost_status:'fixture-only'});
- vi.mocked(confirmCharacterAction).mockResolvedValueOnce({action_id:'saved',turn_number:2,narrative:'Mira casts Detect Magic from the wand.',state_changes:[],resolution_events:[],combat_active:false});
+ vi.mocked(previewCharacterAction).mockResolvedValueOnce({...ready,intent:{actor_id:'hero',kind:'item-use',entry_id:'wand'},modifier:undefined,targets:[{id:'hero',label:'Mira (self)'}],options:['Gem of Brightness: expend 1 of its 3 charges'],costs:[{resource_id:'item-charge:wand',amount:1},{resource_id:'magic-action',amount:1}],cost_status:'fixture-only'});
+ vi.mocked(confirmCharacterAction).mockResolvedValueOnce({action_id:'saved',turn_number:2,narrative:'The gem sheds light.',state_changes:[],resolution_events:[],combat_active:false});
  mount('healing');
- await screen.findByRole('option',{name:'Use Wand of Magic Detection'});
+ await screen.findByRole('option',{name:'Use Gem of Brightness'});
  expect(screen.getByRole('option',{name:'End attunement to Cloak of Protection (Short Rest)'})).toBeInTheDocument();
  expect(screen.queryByRole('option',{name:/Fast Hands/})).not.toBeInTheDocument();
  expect(screen.getByRole('option',{name:'Take off Cloak of Protection'})).toHaveValue('equipment-remove:cloak');
- expect(screen.getByRole('option',{name:'Put away Wand of Magic Detection'})).toHaveValue('equipment-remove:wand');
+ expect(screen.getByRole('option',{name:'Put away Gem of Brightness'})).toHaveValue('equipment-remove:wand');
  await userEvent.selectOptions(screen.getByLabelText('Character action'),'item-use:wand');
  await userEvent.click(screen.getByRole('button',{name:'Preview action'}));
  expect(await screen.findByText(/expend 1 of its 3 charges/)).toBeVisible();
- expect(screen.getByText(/^Wand of Magic Detection charges: 1, magic-action: 1/)).toBeVisible();
+ expect(screen.getByText(/^Gem of Brightness charges: 1, magic-action: 1/)).toBeVisible();
  expect(vi.mocked(previewCharacterAction).mock.calls.at(-1)?.[1]).toMatchObject({kind:'item-use',entry_id:'wand'});
  await userEvent.click(screen.getByRole('button',{name:'Confirm action'}));
  expect(await screen.findByText('Action saved.')).toBeVisible();
@@ -321,6 +321,57 @@ it('casts from a charged wand at the level the player picks, and names what it s
  await userEvent.click(screen.getByRole('button',{name:'Preview action'}));
  expect(await screen.findByText(/^magic-action: 1, Wand of Fireballs charges: 3/)).toBeVisible();
  expect(previewCharacterAction).toHaveBeenLastCalledWith('charged',{actor_id:'hero',kind:'spell-cast',entry_id:'fireball',slot_level:5,item_id:'fire'});
+ // Only a Thief can use the wand with a Bonus Action.
+ expect(screen.queryByRole('checkbox',{name:/Fast Hands/})).not.toBeInTheDocument();
+});
+
+it('casts a spell into the ring that stores it, at the levels it has room for', async () => {
+ const own = (id: string, label: string, slot_levels: number[]) => ({id,label,playable:true,known:true,prepared:true,components:[],components_available:true,slot_levels,source_id:'spell'});
+ vi.mocked(getCampaignCharacterInventory).mockResolvedValueOnce([
+  {id:'ring',campaign_id:'store',name:'Ring of Spell Storing',description:'',rarity:'rare',item_type:'misc',properties:{srd521_id:'ring-of-spell-storing'},magic_item:{id:'ring-of-spell-storing',gives:'stores spells',worn:true,stores:{levels:5,room:2,spells:['Bless (level 3)']}},equipped:true,quantity:1},
+ ]);
+ const slots = [1,2,3].map(level => ({id:`spell-slot-${level}`,label:`Level ${level}`,current:1,maximum:1,source_id:'x'}));
+ const caster = {...sheet, resources:slots, spellcasting: { ability:'intelligence', modifier:sheet.skills.athletics, spells:[own('cure-wounds','Cure Wounds',[1,2,3]),own('fireball','Fireball',[3]),own('light','Light',[])] }} as unknown as CharacterSheetProjection;
+ render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="store" actorId="hero" sheet={caster} /></QueryClientProvider>);
+ vi.mocked(previewCharacterAction).mockResolvedValue({...ready,available:false,reason:'Asked.'});
+ await userEvent.selectOptions(screen.getByLabelText('Character action'),'spell-cast:cure-wounds');
+ const cast = await screen.findByLabelText('Cast it');
+ expect([...cast.querySelectorAll('option')].map(o => o.textContent)).toEqual(['For its effect','Into the Ring of Spell Storing (room for 2 of 5 levels)']);
+ await userEvent.selectOptions(cast,'ring');
+ const slot = screen.getByLabelText('Spell slot level');
+ expect([...slot.querySelectorAll('option')]).toHaveLength(2);
+ await userEvent.selectOptions(slot,'2');
+ await userEvent.click(screen.getByRole('button',{name:'Preview action'}));
+ expect(previewCharacterAction).toHaveBeenLastCalledWith('store',{actor_id:'hero',kind:'spell-cast',entry_id:'cure-wounds',into_item:'ring',slot_level:2});
+ // There is no room for a level 3 spell.
+ await userEvent.selectOptions(screen.getByLabelText('Character action'),'spell-cast:fireball');
+ expect(screen.queryByLabelText('Cast it')).not.toBeInTheDocument();
+});
+
+it('flies a carpet with a light or a heavy load', async () => {
+ vi.mocked(getCampaignCharacterInventory).mockResolvedValueOnce([
+  {id:'rug',campaign_id:'fly',name:'Carpet of Flying',description:'',rarity:'very_rare',item_type:'misc',properties:{srd521_id:'carpet-of-flying'},magic_item:{id:'carpet-of-flying',gives:'flies',worn:true,usable:true,heavy_load:400},equipped:true,quantity:1},
+ ]);
+ mount('fly');
+ expect(await screen.findByRole('option',{name:'Use Carpet of Flying'})).toHaveValue('item-use:rug');
+ expect(screen.getByRole('option',{name:'Use Carpet of Flying with more than 400 pounds on it'})).toHaveValue('item-use:rug:laden');
+ expect(screen.getByRole('option',{name:'Put away Carpet of Flying'})).toHaveValue('equipment-remove:rug');
+});
+
+it("uses a wand with a Thief's Fast Hands when the player asks for it", async () => {
+ vi.mocked(getCampaignCharacterInventory).mockResolvedValueOnce([
+  {id:'fire',campaign_id:'quick',name:'Wand of Fireballs',description:'',rarity:'rare',item_type:'misc',properties:{srd521_id:'wand-of-fireballs',srd521_attuned:true},magic_item:{id:'wand-of-fireballs',gives:'casts spells from its charges',held:true,needs_attunement:true,attuned:true,charges:5,max_charges:7},equipped:true,quantity:1,spells:[{id:'fireball',label:'Fireball',playable:true,known:false,prepared:false,components:[],components_available:true,slot_levels:[3,4],source_id:'spell'}]},
+ ]);
+ const thief = {...sheet, capabilities:[...sheet.capabilities,{id:'fast-hands',label:'Fast Hands',playable:true,source_id:'thief'}]} as CharacterSheetProjection;
+ render(<QueryClientProvider client={new QueryClient()}><ActionPreviewPanel campaignId="quick" actorId="hero" sheet={thief} /></QueryClientProvider>);
+ await userEvent.selectOptions(screen.getByLabelText('Character action'),await screen.findByRole('option',{name:'Fireball from Wand of Fireballs (level 3, no spell slot)'}));
+ const quick = screen.getByRole('checkbox',{name:'Use Fast Hands (Bonus Action)'});
+ vi.mocked(previewCharacterAction).mockResolvedValue({...ready,available:false,reason:'No eligible known target.'});
+ await userEvent.click(screen.getByRole('button',{name:'Preview action'}));
+ expect(previewCharacterAction).toHaveBeenLastCalledWith('quick',{actor_id:'hero',kind:'spell-cast',entry_id:'fireball',slot_level:3,item_id:'fire'});
+ await userEvent.click(quick);
+ await userEvent.click(screen.getByRole('button',{name:'Preview action'}));
+ expect(previewCharacterAction).toHaveBeenLastCalledWith('quick',{actor_id:'hero',kind:'spell-cast',entry_id:'fireball',slot_level:3,item_id:'fire',fast_hands:true});
 });
 
 it('routes Tactical Mind decline through preview and requires explicit confirmation', async () => {

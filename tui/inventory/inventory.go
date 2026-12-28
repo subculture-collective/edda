@@ -114,8 +114,11 @@ func (m Model) content() string {
 
 // windowCast is the line of an item's spell that /spell doesn't cast: a
 // Reaction spell of the fight's window, or True Strike's weapon attack.
-func windowCast(item uuid.UUID, cast domain.ItemCastOption) string {
+func windowCast(item uuid.UUID, charged bool, cast domain.ItemCastOption) string {
 	scroll := "scroll:" + item.String()
+	if charged {
+		scroll = "item:" + item.String()
+	}
 	switch cast.ID {
 	case srd521.ShieldSpell:
 		return fmt.Sprintf("/fight shield %s casts Shield at level %d with no spell slot, when a creature hits you.", scroll, cast.Level)
@@ -128,6 +131,9 @@ func windowCast(item uuid.UUID, cast domain.ItemCastOption) string {
 	}
 	return ""
 }
+
+// manyCasts is how many spells of one item get a line of their own.
+const manyCasts = 20
 
 func itemLines(item domain.Item) []string {
 	name := "◆ " + item.Name
@@ -154,19 +160,33 @@ func itemLines(item domain.Item) []string {
 	if isMagic {
 		lines = append(lines, styles.Body.Render("  "+magic.Name+": "+magic.Gives()+"."))
 	}
+	if _, room, _ := magic.Stores(); isMagic && room > 0 {
+		lines = append(lines, styles.Body.Render(fmt.Sprintf("  /spell SPELL slot=1 into=%s casts one of your spells into it, with a slot of level 1 to %d.", item.ID, room)))
+	}
 	if charges, most := srd521.KnownCharges(item.Properties); charges != nil {
 		lines = append(lines, styles.Body.Render(fmt.Sprintf("  %d of %d charges left.", *charges, most)))
 	}
 	if isMagic && magic.Family == srd521.MissileWandID {
 		lines = append(lines, fmt.Sprintf("  /spell wand:%s:1 lists targets. Use 1, 2 or 3 charges.", item.ID))
 	}
-	for _, cast := range item.Casts {
-		if line := windowCast(item.ID, cast); line != "" {
+	charged := isMagic && magic.CastsSpells()
+	casts := item.Casts
+	if charged && len(casts) > manyCasts {
+		// The Hat of Many Spells gives nearly every Wizard spell.
+		ids := make([]string, len(casts))
+		for i, cast := range casts {
+			ids[i] = cast.ID
+		}
+		casts = nil
+		lines = append(lines, styles.Body.Render("  /spell item:"+item.ID.String()+":SPELL takes one of these: "+strings.Join(ids, ", ")+"."))
+	}
+	for _, cast := range casts {
+		if line := windowCast(item.ID, charged, cast); line != "" {
 			lines = append(lines, styles.Body.Render("  "+line))
 			continue
 		}
 		address := "  /spell scroll:" + item.ID.String()
-		if isMagic && srd521.IsSpellItem(magic.Family) {
+		if charged {
 			address = "  /spell item:" + item.ID.String() + ":" + cast.ID
 		}
 		if cast.Required {
@@ -212,7 +232,11 @@ func itemLines(item domain.Item) []string {
 		lines = append(lines, styles.Body.Render("  "+cmd+item.ID.String()+" takes a Short Rest."))
 	}
 	if owned && isMagic && magic.Usable() {
-		lines = append(lines, styles.Body.Render("  /item "+item.ID.String()+" uses it."))
+		line := "  /item " + item.ID.String() + " uses it."
+		if pounds := magic.HeavyLoad(); pounds > 0 {
+			line += fmt.Sprintf(" Add laden when more than %d pounds are on it.", pounds)
+		}
+		lines = append(lines, styles.Body.Render(line))
 	}
 	if item.ID != uuid.Nil && item.PlayerCharacterID != nil && *item.PlayerCharacterID != uuid.Nil &&
 		item.Quantity == 1 && !item.Equipped && item.ItemType == domain.ItemTypeMisc && item.Rarity == "common" &&

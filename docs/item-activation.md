@@ -25,6 +25,17 @@ Item state lives in the row's `properties`, beside `srd521_id`.
 | `srd521_lives` | a Nine Lives Stealer's charges. Missing means not rolled yet |
 | `srd521_lit` | a Flame Tongue is burning. The database removes it when the weapon leaves the hand or changes owner |
 | `srd521_ready_at` | the campaign second from which Wings of Flying can be used again. Only the server sees it |
+| `srd521_used_since_rest` | the Ring of X-ray Vision has worked, or the Hat of Many Spells has given its spell, since the last rest that counts |
+| `srd521_parts` | how many beads, patches or other parts of each kind are left |
+| `srd521_size` | the size of a Carpet of Flying, as its d100 |
+| `srd521_planes` | the planes that the other sides of a Cubic Gate lead to |
+| `srd521_stored` | the [spells a ring or a stone stores](magic-item-powers.md#items-that-store-spells), with the values of whoever cast them |
+| `srd521_absorbed` | the levels of spells that an Ioun Stone has canceled |
+| `srd521_pending` | what a [Wand of Wonder or a Hat of Many Spells](magic-item-powers.md#wands-and-hats-of-chance) has brought up and nobody has aimed yet |
+| `srd521_works_as` | the told power that an item is at work with |
+| `srd521_open` | a Well of Many Worlds is unfolded |
+| `srd521_fades_at` | the campaign second at which an item out of the hat vanishes |
+| `srd521_control` | a Dragon Orb obeys its holder, or has them Charmed |
 | `srd521_scroll` | a Spell Scroll's `{spell, level}` |
 | `srd521_scroll_scribe` | a scribed scroll's saved `{spell, class, character_level, save_dc, attack_bonus}`. A found scroll has none |
 
@@ -32,6 +43,10 @@ The item must be the actor's own, in its campaign, with quantity above 0. The
 row's `equipped` flag means worn (rings, cloaks, belts) or held (wands).
 
 ## Magic items you wear and hold
+
+Wands of Wonder, orbs, cubes, dusts, flying carpets, bags of holding, items that store
+spells and others with a power of their own are on a page of their own:
+[Magic items with powers of their own](magic-item-powers.md).
 
 | Item | Attunement | What it gives |
 |---|---|---|
@@ -57,7 +72,7 @@ row's `equipped` flag means worn (rings, cloaks, belts) or held (wands).
 | Ring of Regeneration | yes | 1d6 Hit Points every 10 minutes, and a lost body part regrows in the story ([below](#rings-that-act-by-themselves)) |
 | Ring of Warmth | yes | 2d8 less Cold damage, and no harm from extreme cold ([below](#rings-that-act-by-themselves)) |
 | Stone of Good Luck (Luckstone) | yes | +1 to ability checks and saving throws |
-| Robe of Stars | yes | +1 to saving throws |
+| Robe of Stars | yes | +1 to saving throws, [Magic Missile and the Astral Plane](magic-item-powers.md#robes-rods-and-beads) |
 | Boots of Elvenkind | no | Advantage on Dexterity (Stealth) checks |
 | Cloak of Elvenkind | yes | Advantage on Dexterity (Stealth) checks, and Disadvantage on Wisdom (Perception) checks to perceive you, also a creature's check to find you in a fight |
 | Boots of Speed | yes | twice your Speed ([below](#items-with-a-lasting-effect)) |
@@ -88,6 +103,7 @@ row's `equipped` flag means worn (rings, cloaks, belts) or held (wands).
 | Ioun Stone of Agility, Fortitude, Insight, Intellect, Leadership or Strength | yes | +2 to its ability score, up to 20 |
 | Ioun Stone of Awareness | yes | Advantage on Initiative rolls and Wisdom (Perception) checks |
 | Ioun Stone of Protection | yes | +1 to Armor Class |
+| Ioun Stone of Mastery, Sustenance, Absorption, Greater Absorption or Reserve | yes | [their own powers](magic-item-powers.md#ioun-stones) |
 | Ioun Stone of Regeneration | yes | 15 Hit Points at the end of each hour ([below](#rings-that-act-by-themselves)) |
 | Manuals and tomes that raise a score | no | [below](#manuals-and-tomes) |
 | Sentinel Shield | no | Advantage on Initiative rolls and Wisdom (Perception) checks |
@@ -97,7 +113,8 @@ row's `equipped` flag means worn (rings, cloaks, belts) or held (wands).
 | Dwarven Plate | no | +2 to Armor Class. When the story pushes you along the ground, you can be moved up to 10 feet less |
 | Glamoured Studded Leather | no | +1 to Armor Class, and a Bonus Action gives it another look, or its own back |
 | Lantern of Revealing | no | a [lamp](#lamp-and-tinderbox-bounded-exposed-fuel-branch) with a hood. Invisible creatures in its Bright Light can be seen |
-| Wand of Magic Detection, Wand of Magic Missiles | no | spells from charges, below |
+| Wand of Magic Missiles | no | [Magic Missile from charges](#wand-of-magic-missiles-2069-2070) |
+| Wand of Magic Detection | no | [Detect Magic from charges](#casting-from-an-item) |
 | Wand of Binding, Wand of Fear | yes | [spells from charges](#casting-from-an-item) |
 | Wand of Fireballs, Lightning Bolts, Paralysis, Polymorph or Web | yes, by a spellcaster | [spells from charges](#casting-from-an-item) |
 | Circlet, cape, helms, lenses, medallion, rings, rod, chime, staffs and Crystal Balls | see [the table](#casting-from-an-item) | spells |
@@ -108,7 +125,8 @@ row's `equipped` flag means worn (rings, cloaks, belts) or held (wands).
 Magic armor and Shields go on and off [like the ones they are made
 from](hands.md), with the same time and training. A magic weapon or a wand is
 held and put away like any weapon. A ring, cloak, belt or other worn item goes
-on or off outside encounters and takes no time, since the source gives none. You
+on or off outside encounters and takes no time, since the source gives none. Only an
+Ioun Stone also goes up and comes down [in a fight](magic-item-powers.md#ioun-stones). You
 can wear one cloak, one pair of gloves or gauntlets, one pair of bracers, one pair
 of lenses or goggles, one pair of boots and one item of headwear, and have three Ioun
 Stones in orbit; the source sets no limit for rings and belts. A Luckstone is put on
@@ -118,7 +136,7 @@ An item can come from the story, a [purchase](coin-actions.md#magic-items) or
 [crafting](crafting-actions.md). `ReadMagicItem`
 (`internal/rules/srd521/magic_items.go`) reads all of them the same way. The
 sheet applies what is worn from `stats.srd521_worn`, which a database trigger
-(`migrations/00083_srd521_worn_items.sql`) copies from the item rows. So an item
+(`migrations/00083_srd521_worn_items.sql`, `00089_srd521_lit_items.sql`) copies from the item rows. So an item
 that is taken off, sold or lost stops working at once, whatever removed it.
 
 ### Constitution and Hit Points
@@ -288,15 +306,13 @@ Incapacitated in a fight. Companions never hand over a false potion.
   nothing else; spend Hit Dice through `rest-short`. Not during an encounter.
 - **Signal Whistle**: the Utilize action. It is heard out to 600 feet and is not
   used up.
-- **Wand of Magic Detection**: the Magic action and one held charge. Use Magic
-  Device's 1d6 keeps the charge on a 6. The confirmation reports whether magic
-  is sensed within 30 feet. Not during an encounter.
 - **Ring of Jumping**: the Bonus Action, worn and attuned. It stores the Jump
   spell's 1-minute effect on the wearer. During that minute, you can jump
   up to 30 feet once per turn for 10 feet of movement. Removing the ring
   prevents another cast and leaves the current effect in place.
 - **Flame Tongue**: the Bonus Action, held and attuned. It lights the flames, or
-  puts out the ones that burn. They also go out when the weapon leaves your hand.
+  puts out the ones that burn. They also go out when the weapon leaves your hand. While
+  they burn, they shed Bright Light in a 40-foot radius and Dim Light for 40 feet more.
 - **Periapt of Health**: the Magic action, worn and attuned, when you are hurt. It
   gives back 2d4 + 2 Hit Points and can't be used again until the next dawn.
 - **Pearl of Power**: the Magic action, attuned; you only have to carry it. It gives
@@ -309,8 +325,9 @@ Incapacitated in a fight. Companions never hand over a false potion.
 - **Spell Scroll**: a scroll is no item action. Its spell is cast from it, as the
   [next section](#casting-from-a-spell-scroll) says. Using the scroll itself shows
   its save DC and attack bonus, and why the character can't cast it.
-- **Fast Hands** (`:fast-hands`): a Thief uses the whistle, the wand, the periapt, the
-  pearl or an item with a lasting effect with the Bonus Action instead.
+- **Fast Hands** (`:fast-hands`): a Thief uses the whistle, the periapt, the pearl or an
+  item with a lasting effect with the Bonus Action instead. [Casting from an
+  item](#casting-from-an-item) has the same choice.
 
 In an encounter, `item-use` spends from the turn budget. The whistle, the periapt
 and the pearl spend the action, and Fast Hands or the Ring of Jumping spends the
@@ -380,6 +397,7 @@ pp. 205–206 and 215–251). The rules are the table `spellItems` in
 
 | Item | Attunement | Casts | Save DC |
 |---|---|---|---:|
+| Wand of Magic Detection | no | Detect Magic for 1 charge | |
 | Wand of Binding | yes | Hold Monster for 5 charges, Hold Person for 2 | 17 |
 | Wand of Fear | yes | Command (Flee or Grovel only) for 1 charge, Fear in a 60-foot Cone for 3 | 15 |
 | Wand of Fireballs | by a spellcaster | Fireball at level 3 for 1 charge, one level higher for each extra charge, up to 3 | 15 |
@@ -388,6 +406,7 @@ pp. 205–206 and 215–251). The rules are the table `spellItems` in
 | Wand of Polymorph | by a spellcaster | Polymorph for 1 charge | 15 |
 | Wand of Web | by a spellcaster | Web for 1 charge | 13 |
 | Rod of Resurrection | yes | Heal for 1 charge, Resurrection for 5 | |
+| Rod of Alertness | yes | Detect Evil and Good, Detect Magic, Detect Poison and Disease or See Invisibility at will | |
 | Staff of Charming | by a Bard, Cleric, Druid, Sorcerer, Warlock or Wizard | Charm Person, Command or Comprehend Languages for 1 charge | |
 | Staff of Fire | by a Druid, Sorcerer, Warlock or Wizard | Burning Hands for 1 charge, Fireball for 3, Wall of Fire for 4 | |
 | Staff of Frost | by a Druid, Sorcerer, Warlock or Wizard | Fog Cloud for 1 charge, Ice Storm or Wall of Ice for 4, Cone of Cold for 5 | |
@@ -409,6 +428,17 @@ pp. 205–206 and 215–251). The rules are the table `spellItems` in
 | Helm of Teleportation | yes | [Teleport](spell-cohort.md#travel-spells) for 1 charge | |
 | Boots of Levitation | yes | [Levitate](spell-cohort.md#telekinesis-and-levitate) at will, on yourself | |
 | Ring of Telekinesis | yes | [Telekinesis](spell-cohort.md#telekinesis-and-levitate) at will | |
+| Ring of Shooting Stars | yes | Dancing Lights or Light at will, Faerie Fire for 1 charge | 15 |
+| Ring of Spell Storing, Ioun Stone of Reserve | yes | [the spells stored in them](magic-item-powers.md#items-that-store-spells) | the first caster's |
+| Necklace of Prayer Beads | yes | the spell of each bead, once until the next dawn | |
+| Robe of Stars | yes | Magic Missile at level 5 for one of its stars | |
+| Cloak of the Bat | yes | Polymorph (Bat only) on yourself, once until the next dawn | |
+| Cube of Force | yes | Mage Armor or Shield for 1 charge, Tiny Hut for 3, Private Sanctum or Resilient Sphere for 4, Wall of Force for 5 | 17 |
+| Amulet of the Planes | yes | [Plane Shift](magic-item-powers.md#items-between-planes) after a check | |
+| Cubic Gate | no | [Gate or Plane Shift](magic-item-powers.md#items-between-planes) for 1 charge | |
+| Dragon Orb | yes | Cure Wounds at level 9 for 4 charges, Scrying for 3, Death Ward for 2, Daylight for 1, Detect Magic for none, once it [obeys you](magic-item-powers.md#items-with-a-will) | 18 for Scrying |
+| Wind Fan | no | Gust of Wind, with a growing chance to [tear](magic-item-powers.md#items-with-a-will) | 13 |
+| Wand of Wonder, Hat of Many Spells | yes, the hat by a Wizard | [what chance brings up](magic-item-powers.md#wands-and-hats-of-chance) | 15 for the wand |
 | Crystal Balls | yes | Scrying at will | 17 |
 | Hat of Disguise | yes | Disguise Self at will, until the hat comes off | |
 | Helm of Comprehending Languages | no | Comprehend Languages at will | |
@@ -422,6 +452,10 @@ pp. 205–206 and 215–251). The rules are the table `spellItems` in
 - **Cost.** The spell's own casting time, and what the table says. A cast spends no
   spell slot and needs no component, so Silence doesn't stop it. Armor without
   training still does. A Thief's Use Magic Device keeps the charges on a 6 on 1d6.
+- **Fast Hands.** A Thief can use an item or a Spell Scroll with the Bonus Action when its
+  use takes the Magic action: tick **Use Fast Hands (Bonus Action)** on the web, or add
+  `fast-hands` to `/spell` in the terminal. That leaves out Reactions, spells with
+  another casting time, potions and oils.
 - **Values.** The spell is cast at its lowest level, or a higher one the charges pay
   for, with the item's save DC and attack bonus. Where the item states none, they
   are the user's own: Edda takes the best of their spellcasting abilities. Someone
@@ -429,8 +463,8 @@ pp. 205–206 and 215–251). The rules are the table `spellItems` in
   lasts keeps its save DC and needs Concentration as usual.
 - **Charges.** A wand holds 7 and regains 1d6 + 1 at each dawn that a confirmed
   action takes the campaign clock past. The Medallion of Thoughts holds 5 and
-  regains 1d4, the Ring of Animal Influence and the Helm of Teleportation 3 and 1d3,
-  the Eyes of Charming 3 and all of them, the Rod of Resurrection 5 and 1. The Staff of the Woodlands holds 6
+  regains 1d4, the Ring of Animal Influence, the Helm of Teleportation and the Wand of
+  Magic Detection 3 and 1d3, the Eyes of Charming 3 and all of them, the Rod of Resurrection 5 and 1. The Staff of the Woodlands holds 6
   and regains 1d6, the other staffs 10 and 1d6 + 4, or 1d8 + 2 for the Staff of
   Charming. The same dawn gives back what is used once a day. Spending the last
   charge of a wand, a staff or the rod rolls 1d20: on a 1 the item is gone, and the
@@ -441,7 +475,8 @@ pp. 205–206 and 215–251). The rules are the table `spellItems` in
 - **Who knows the charges.** The owner once attuned, in the inventory
   (`magic_item.charges` and `max_charges`), and whoever casts Identify on it.
   Nobody is attuned to a ring or a chime that needs no attunement, so its preview
-  names the cost and not what is left.
+  names the cost and not what is left. Edda makes one exception: whoever holds a Wand of
+  Magic Detection sees its charges.
 - **Paralyzing ray.** It isn't a spell: nothing is cast, and it needs no
   Concentration. The target makes a Constitution save or is Paralyzed for 1 minute,
   and saves again at the end of each of its turns.
@@ -513,19 +548,21 @@ for a [spell that is told](spell-cohort.md).
 | Crystal Ball of True Seeing | Truesight out to 120 feet from the sensor |
 
 What works through the sensor ends with the Scrying and needs no Concentration of its
-own.
+own. [Many more items](magic-item-powers.md#items-that-the-storyteller-tells) work this
+way.
 
 ## Dawn
 
 Dawn is 06:00 campaign time. Every item that a dawn changes gets its dawns with your
-next confirmed action: the Wand of Magic Detection, the [wands, staffs and other items that cast](#casting-from-an-item), the periapt, the
+next confirmed action: the [wands, staffs and other items that cast](#casting-from-an-item), the periapt, the
 pearl, the Winged Boots, the Cloak of Invisibility and the Belt of Dwarvenkind. That
 includes the dawns the storyteller passes while you travel or wait. Each item
 saves the time up to which it has had them (`srd521_dawns_at`), and an item that is new
 to you starts with the action in which you first carry it. `passDawns`
 (`internal/engine/missile_recharge.go`) does this. The turn's payload lists
 `missile_recharges` and `beards`, and the turn's text tells you when the belt has grown
-a beard, and what a Wand of Magic Detection regains. On a plane without a dawn no
+a beard, and what a Wand of Magic Detection regains. A Robe of Stars regains its stars at
+dusk, 18:00, in the same way. On a plane without a dawn no
 item regains anything, unless the GM rules that it has one.
 
 ## Rings that act by themselves
@@ -592,7 +629,9 @@ companion it can see.
 
 ## Items with a lasting effect
 
-`worn_powers.go` (`internal/rules/srd521` and `internal/engine`) plays them.
+`worn_powers.go` (`internal/rules/srd521` and `internal/engine`) plays them. The broom,
+the carpet, the bat cloak, the ring of X-ray vision and the rod of alertness
+[work the same way](magic-item-powers.md#items-that-fly-and-other-worn-powers).
 
 | Item | What it gives | Charges | How it ends |
 |---|---|---|---|
@@ -638,13 +677,9 @@ companion it can see.
   Swarming Insects' Insect Cloud, the Staff of the Woodlands'
   Tree Form, and the Staff of Charming's Reflect Enchantment and Resist
   Enchantment.
-- The Robe of Stars lacks its stars and its Astral travel.
-- An Ioun Stone goes up and comes down outside encounters, in no time. One whose
-  attunement ends stays up without effect.
 - The Helm of Telepathy's telepathy is told to the player and the storyteller. No
   action sends a message by it.
 - Metamagic doesn't change a spell cast from an item.
-- An item's Detect Magic holds no concentration and offers no follow-up study.
 - Some named weapons lack a property: the Frost Brand's light in freezing temperatures
   and its power over nonmagical flames; moving the Defender's bonus to your Armor
   Class; the Holy Avenger's aura; the Sword of Sharpness's Exhaustion and its damage to
@@ -652,8 +687,6 @@ companion it can see.
 - The Prone save of a Giant Slayer and the wound of a Sword of Wounding need an
   encounter.
 - A Flame Tongue keeps burning when its wielder has the Unconscious condition.
-- Clock changes from travel, crafting and other actions don't recharge the Wand of
-  Magic Detection.
 - Signal Whistle range isn't checked against a listener's position.
 - Magic items that this page doesn't name have no effect yet. The
   [reconciliation](investigations/issue-278-item-reconciliation.md) lists them.
@@ -680,7 +713,8 @@ In the terminal, the inventory lists the command for each item: `/don ITEM-ID`,
 
 To use an item, open **Magic items** in the web action menu. In the terminal, use
 `/item <id>` for the ring, a Flame Tongue, a potion or an oil, then `/confirm-item` or
-`/cancel-item`. An Oil of Sharpness asks which weapon to coat: choose it under
+`/cancel-item`. `/item <id> fast-hands` uses a Thief's Bonus Action, and `/item <id> laden`
+flies a heavily loaded broom or carpet. An Oil of Sharpness asks which weapon to coat: choose it under
 **Weapon to coat** on the web, or name it with `/item <oil id> <weapon id>`.
 
 A caster's scroll is under **Spells from items** in the web action menu. In the
@@ -692,6 +726,7 @@ The spells of a wand or another item are in the same place. **Spell level** sets
 charges it spends. In the terminal, the inventory lists
 `/spell item:<item UUID>:<spell>[:<option>]`, with `slot=<level>` for a higher
 level, and `/gm scene <spell> item=<item UUID>` opens the questions about its area.
+`into=<item UUID>` casts a spell of your own into an item that stores spells.
 
 A Reaction spell's scroll appears in the web's reaction choice as
 **Preview Shield from …**. In the terminal, use `/fight shield`,
@@ -731,8 +766,7 @@ The campaign owner can PUT a ruling to
 An optional `at` schedules one explicit GM event in future campaign
 seconds from midnight on day one. A new ruling supersedes the old one.
 Set `plane_has_dawn` to true and omit `at` to restore normal dawn.
-Rulings never advance time. The Wand of Magic Detection retains its own
-1d3 rule. This fixture adds no learned spell or public rules admission.
+Rulings never advance time. This fixture adds no learned spell or public rules admission.
 
 ## Tool Utilize checks (I07)
 

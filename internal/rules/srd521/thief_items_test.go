@@ -1,8 +1,10 @@
 package srd521
 
 import (
+	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -45,57 +47,95 @@ func wand(charges int) ItemFacts {
 	return w
 }
 
+// useWand casts Detect Magic from the wand.
+func useWand(sheet *CharacterSheet, item ItemFacts, dice Dice) (*SpellItemUse, error) {
+	spell, _ := CohortSpellByID(DetectMagicID)
+	casting, reason := SpellItemCasting(item, spell, 0)
+	if reason != "" {
+		return nil, errors.New(reason)
+	}
+	return UseSpellItem(sheet, item, casting, dice)
+}
+
 // #1140, #1132: one charge casts Detect Magic with no slot and no attunement;
 // a Thief's 1d6 can save the charge but never waives the need for one.
 func TestWandOfMagicDetection(t *testing.T) {
 	plain := rogueBuild(t, 3).sheet()
-	cast, err := UseWand(plain, wand(3), ActionMagic, nil)
-	if err != nil || cast.Spell != DetectMagicID || cast.ChargesBefore != 3 || cast.ChargesAfter != 2 || cast.SlotSpent != 0 || cast.Destroyed || cast.Charge.Roll != 0 {
+	cast, err := useWand(plain, wand(3), &zeroFaces{})
+	if err != nil || cast.Before != 3 || cast.After != 2 || cast.Destroyed() || cast.Charge.Roll != 0 || !strings.Contains(cast.Line(), "has 2 left") {
 		t.Fatalf("%v %+v", err, cast)
 	}
 	// The last charge does not destroy the wand.
-	if last, err := UseWand(plain, wand(1), ActionMagic, nil); err != nil || last.ChargesAfter != 0 || last.Destroyed {
+	if last, err := useWand(plain, wand(1), &zeroFaces{}); err != nil || last.After != 0 || last.Destroyed() {
 		t.Errorf("%v %+v", err, last)
 	}
 	foreign, notHeld, unknown := wand(3), wand(3), wand(3)
 	foreign.Owned, notHeld.Held, unknown.Charges = false, false, nil
-	for name, tc := range map[string]struct {
-		item   ItemFacts
-		action string
-	}{
-		"no charges":     {wand(0), ActionMagic},
-		"not held":       {notHeld, ActionMagic},
-		"foreign":        {foreign, ActionMagic},
-		"unknown":        {unknown, ActionMagic},
-		"another item":   {func() ItemFacts { w := wand(3); w.ID = "wand-of-secrets"; return w }(), ActionMagic},
-		"wrong action":   {wand(3), ActionUtilize},
-		"too many":       {wand(4), ActionMagic},
-		"negative count": {wand(-1), ActionMagic},
+	for name, item := range map[string]ItemFacts{
+		"no charges":     wand(0),
+		"not held":       notHeld,
+		"foreign":        foreign,
+		"unknown":        unknown,
+		"another item":   func() ItemFacts { w := wand(3); w.ID = "wand-of-secrets"; return w }(),
+		"too many":       wand(4),
+		"negative count": wand(-1),
 	} {
-		if r, err := UseWand(plain, tc.item, tc.action, nil); err == nil {
+		if r, err := useWand(plain, item, &zeroFaces{}); err == nil {
 			t.Errorf("%s accepted: %+v", name, r)
 		}
+	}
+	// The casting keeps Detect Magic's own Concentration and action.
+	spell, _ := CohortSpellByID(DetectMagicID)
+	casting, _ := SpellItemCasting(wand(3), spell, 0)
+	if now := casting.Supplied(spell); now.Concentration != spell.Concentration || now.Casting != CastingAction || now.Costly {
+		t.Errorf("the wand's spell: %+v", now)
+	}
+	if note := casting.CastNote(wand(3), spell); !strings.HasPrefix(note, "Cast Detect Magic from the Wand of Magic Detection at level 1. It takes 1 charge of the 3 left, no spell slot and no component.") {
+		t.Errorf("the note: %s", note)
+	}
+}
+
+// Fast Hands uses any magic item that takes the Magic action with the Bonus Action, and
+// nothing that takes another time.
+func TestFastHandsWithAnItem(t *testing.T) {
+	thief := thiefBuild(t, 3).sheet()
+	spell, _ := CohortSpellByID(DetectMagicID)
+	casting, _ := SpellItemCasting(wand(3), spell, 0)
+	if reason := casting.FastHands(rogueBuild(t, 3).sheet(), spell); reason == "" || casting.Quick {
+		t.Error("a plain Rogue has Fast Hands")
+	}
+	if reason := casting.FastHands(thief, spell); reason != "" || casting.Supplied(spell).Casting != CastingBonusAction {
+		t.Errorf("the wand with Fast Hands: %q", reason)
+	}
+	for name, c := range map[string]*ItemCasting{"an oil": {Dose: CastingTenMinutes}, "a drink": {Dose: CastingBonusAction}, "a fan at work": {Time: CastingBonusAction}, "a spell that came out": {Pending: &PendingSpell{}}, "a Wish": {PaidSlot: 9}, "the hat": {PaidSlot: 1, Pulled: true}} {
+		if reason := c.FastHands(thief, spell); reason != FastHandsNeedsAction {
+			t.Errorf("%s: %q", name, reason)
+		}
+	}
+	shield, _ := CohortSpellByID("shield")
+	if reason := (&ItemCasting{}).FastHands(thief, shield); reason != FastHandsNeedsAction {
+		t.Errorf("a Reaction: %q", reason)
 	}
 }
 
 func TestUseMagicDeviceConservesChargesOnASix(t *testing.T) {
 	thief := thiefBuild(t, 13).sheet()
 	// A 6 keeps both charges of a 2-charge wand; a 5 spends one.
-	kept, err := UseWand(thief, wand(2), ActionMagic, &zeroFaces{6})
-	if err != nil || kept.ChargesAfter != 2 || !kept.Charge.Conserved || kept.Charge.Roll != 6 || kept.Charge.Spent != 0 || kept.Charge.Cost != 1 {
+	kept, err := useWand(thief, wand(2), &zeroFaces{6})
+	if err != nil || kept.After != 2 || !kept.Charge.Conserved || kept.Charge.Roll != 6 || kept.Charge.Spent != 0 || kept.Charge.Cost != 1 {
 		t.Fatalf("%v %+v", err, kept)
 	}
-	spent, err := UseWand(thief, wand(2), ActionMagic, &zeroFaces{5})
-	if err != nil || spent.ChargesAfter != 1 || spent.Charge.Conserved || spent.Charge.Roll != 5 {
+	spent, err := useWand(thief, wand(2), &zeroFaces{5})
+	if err != nil || spent.After != 1 || spent.Charge.Conserved || spent.Charge.Roll != 5 {
 		t.Fatalf("%v %+v", err, spent)
 	}
 	// A 6 never waives the need for a charge: no roll is made without one.
 	dice := zeroFaces{6}
-	if r, err := UseWand(thief, wand(0), ActionMagic, &dice); err == nil || len(dice) != 1 {
+	if r, err := useWand(thief, wand(0), &dice); err == nil || len(dice) != 1 {
 		t.Errorf("an empty wand: %+v (dice left %d)", r, len(dice))
 	}
 	// Level 12 has no Use Magic Device and rolls nothing.
-	if r, err := UseWand(thiefBuild(t, 12).sheet(), wand(2), ActionMagic, nil); err != nil || r.Charge.Roll != 0 || r.ChargesAfter != 1 {
+	if r, err := useWand(thiefBuild(t, 12).sheet(), wand(2), &zeroFaces{}); err != nil || r.Charge.Roll != 0 || r.After != 1 {
 		t.Errorf("%v %+v", err, r)
 	}
 	// The hook is generic over any charged property and cost.
@@ -187,7 +227,7 @@ func TestAttunementCapsAndRefusals(t *testing.T) {
 	foreign.Owned = false
 	interrupted, none, identify := attuneRequest(CloakOfProtectionID), attuneRequest(CloakOfProtectionID), attuneRequest(CloakOfProtectionID)
 	interrupted.RestInterrupted, none.FocusedShortRest, identify.IdentifyRest = true, false, true
-	unknown := attuneRequest("amulet-of-the-planes")
+	unknown := attuneRequest("candle-of-invocation")
 	noInstance := attuneRequest(CloakOfProtectionID)
 	noInstance.Instance = ""
 	for name, req := range map[string]AttuneRequest{
@@ -211,6 +251,21 @@ func TestAttunementCapsAndRefusals(t *testing.T) {
 	second.Instance = "ring-of-protection-2"
 	if AttuneReason(plain, one, second) == "" {
 		t.Error("two Rings of Protection")
+	}
+	// Ioun Stones of two types are two items.
+	stone := func(instance, variant string) AttuneRequest {
+		record, ok := DecodeItemRecord(instance, magicRecord(t, IounStoneID, variant, "", false), true, false)
+		if !ok {
+			t.Fatal("no Ioun Stone")
+		}
+		return AttuneRequest{ItemFacts: record.ItemFacts, FocusedShortRest: true}
+	}
+	strength, err := Attune(plain, nil, stone("stone", "strength"))
+	if err != nil || AttuneReason(plain, strength, stone("stone-2", "strength")) == "" {
+		t.Errorf("a second Ioun Stone of Strength: %v", err)
+	}
+	if reason := AttuneReason(plain, strength, stone("stone-2", "agility")); reason != "" {
+		t.Errorf("an Ioun Stone of Agility beside one of Strength: %s", reason)
 	}
 }
 

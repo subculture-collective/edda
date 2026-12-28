@@ -283,7 +283,7 @@ func TestIntegrationPlaneShift(t *testing.T) {
 	s.mustRefuse(form, court, "The character is on the Material Plane already.")
 	court["plane"] = []string{"the Feywild"}
 	r := s.trip(srd521.PlaneShiftSpell, 7, court)
-	if got := outcomes(r); got != "Forked metal rod: it is attuned to the Feywild; Plane Shift: you are on the Feywild now, in or near The Summer Court with Ash, Bram" {
+	if got := outcomes(r); got != "Forked metal rod: it is attuned to the Feywild; Plane Shift: you are in the Feywild now, in or near The Summer Court with Ash, Bram" {
 		t.Fatalf("there: %s", got)
 	}
 	s.mustBe("me at The Summer Court, Ash at The Summer Court, Bram at The Summer Court, Hound at "+home, "Ash", "Bram", "Hound")

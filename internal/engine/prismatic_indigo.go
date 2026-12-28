@@ -285,25 +285,33 @@ func (r *emanationRun) prismaticIndigoRepeat(ctx context.Context, encounter *com
 		receipt.Reason += " Indigo ends on it."
 	case srd521.StonePetrifies:
 		instance := prismaticIndigoInstance(a.Spell, a.CastID, srd521.ConditionPetrified)
-		applied, err := ApplyConditionInstance(ctx, r.tx, r.campaignID, a.TargetID, encounter, instance, r.dice)
-		if err != nil {
+		if err := r.turnToStone(ctx, encounter, a, instance, receipt, "Indigo"); err != nil {
 			return err
 		}
-		if !applied.Applied {
-			encounter.EndAffliction(a.TargetID, a.CastID)
-			receipt.Reason += " It is immune to the Petrified condition, and Indigo ends on it."
-			break
-		}
-		encounter.Petrify(a.TargetID, a.CastID, instance.ID)
-		encounter.PetrifyForever(a.TargetID, a.CastID)
-		if actor := encounterActor(encounter, a.TargetID); actor != nil && !actor.Player {
-			if err := persistPrismaticPetrified(ctx, r.tx, r.campaignID, a.TargetID, instance); err != nil {
-				return err
-			}
-		}
-		receipt.Reason += " It turns to stone and is Petrified until an effect such as Greater Restoration ends it."
-		receipt.SourceIDs = append(receipt.SourceIDs, applied.SourceIDs...)
 	}
 	r.areaSaves = append(r.areaSaves, receipt)
+	return nil
+}
+
+// turnToStone leaves a creature Petrified for good, in place of the affliction. what names that.
+func (r *emanationRun) turnToStone(ctx context.Context, encounter *combat.Encounter, a combat.Affliction, instance srd521.ConditionInstance, receipt *srd521.AreaSaveReceipt, what string) error {
+	applied, err := ApplyConditionInstance(ctx, r.tx, r.campaignID, a.TargetID, encounter, instance, r.dice)
+	if err != nil {
+		return err
+	}
+	if !applied.Applied {
+		encounter.EndAffliction(a.TargetID, a.CastID)
+		receipt.Reason += " It is immune to the Petrified condition, and " + what + " ends on it."
+		return nil
+	}
+	encounter.Petrify(a.TargetID, a.CastID, instance.ID)
+	encounter.PetrifyForever(a.TargetID, a.CastID)
+	if actor := encounterActor(encounter, a.TargetID); actor != nil && !actor.Player {
+		if err := persistPrismaticPetrified(ctx, r.tx, r.campaignID, a.TargetID, instance); err != nil {
+			return err
+		}
+	}
+	receipt.Reason += " It turns to stone and is Petrified until an effect such as Greater Restoration ends it."
+	receipt.SourceIDs = append(receipt.SourceIDs, applied.SourceIDs...)
 	return nil
 }

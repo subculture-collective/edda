@@ -71,7 +71,11 @@ func (e *emanationRun) foeCasts(ctx context.Context, encounter *combat.Encounter
 			return false, nil
 		}
 	}
-	trigger := combat.FoeSpellTrigger{Spell: spell}
+	trigger := combat.FoeSpellTrigger{Spell: spell, Level: foeSpellLevel(encounter, spell)}
+	var err error
+	if trigger.Stone, err = stoneAnswers(ctx, tx, campaignID, encounter, trigger.Level); err != nil {
+		return false, err
+	}
 	counters, err := counterspellReady(ctx, tx, campaignID, encounter)
 	if err != nil {
 		return false, err
@@ -82,7 +86,7 @@ func (e *emanationRun) foeCasts(ctx context.Context, encounter *combat.Encounter
 			return false, err
 		}
 	}
-	if counters || trigger.Shield {
+	if counters || trigger.Shield || trigger.Stone != "" {
 		encounter.Reaction.Pending = &combat.ReactionTrigger{ID: uuid.New(), TargetID: foe.ID, SpaceRevision: encounter.Space.Revision, FoeSpell: &trigger}
 		return true, nil
 	}
@@ -267,7 +271,7 @@ func (e *emanationRun) confirmCounterspell(ctx context.Context, pc domain.Player
 	if spell.Countered {
 		outcome = "the spell dissipates with no effect"
 	}
-	r.Reason = fmt.Sprintf("Counterspell (Reaction; one %s).%s", with, reactionNote(r))
+	r.Reason = fmt.Sprintf("Counterspell (Reaction; %s).%s", paidWith(r, with), reactionNote(r))
 	r.Results = append(r.Results, srd521.CohortResult{TargetID: spell.CasterID, Target: spell.Caster, Outcome: outcome})
 	text := fmt.Sprintf("Counterspell (%s, Reaction):%s", with, reactionNote(r)) + spell.Note()
 	return r, text, &npcResume{cast: true}, nil
@@ -297,9 +301,73 @@ func (e *emanationRun) confirmSpellShield(ctx context.Context, pc domain.PlayerC
 		return r, r.Reason + " Your Reaction is spent." + spell.Note(), &npcResume{cast: true}, nil
 	}
 	outcome := fmt.Sprintf("no damage from Magic Missile and +%d Armor Class until the start of your next turn", srd521.ShieldArmorBonus)
-	r.Reason = fmt.Sprintf("Shield (Reaction; one %s).%s", with, reactionNote(r))
+	r.Reason = fmt.Sprintf("Shield (Reaction; %s).%s", paidWith(r, with), reactionNote(r))
 	r.Results = append(r.Results, srd521.CohortResult{TargetID: pc.ID.String(), Target: pc.Name, Outcome: outcome})
 	return r, fmt.Sprintf("Shield (%s, Reaction):%s %s.", with, reactionNote(r), outcome) + spell.Note(), &npcResume{cast: true}, nil
+}
+
+// foeSpellLevel is the level a roster foe casts a spell at.
+func foeSpellLevel(encounter *combat.Encounter, spell string) int {
+	if spell == srd521.MagicMissileSpell {
+		return encounter.Foe.MissileLevel()
+	}
+	contract, _ := srd521.CohortSpellByID(spell)
+	return contract.Level
+}
+
+// stoneAnswers names the Ioun Stone with which the player can cancel the active foe's
+// spell of that level, or "": it takes sight of the caster and a Reaction.
+func stoneAnswers(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, level int) (string, error) {
+	player := encounterPlayer(encounter)
+	if player == nil || player.HP <= 0 || encounter.Reaction == nil || !encounter.Reaction.Available || player.IsIncapacitated() || encounter.Unseen(encounter.Active().ID) || !encounter.PlayerSeesFoe() {
+		return "", nil
+	}
+	var stats []byte
+	if err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2`, player.ID, campaignID).Scan(&stats); err != nil {
+		return "", err
+	}
+	now, err := game.ReadSpellClock(ctx, tx, campaignID)
+	if err != nil {
+		return "", err
+	}
+	_, name := srd521.AbsorbingStone(stats, level, now)
+	return name, nil
+}
+
+// confirmAbsorb cancels the waiting spell with the player's Ioun Stone of Absorption.
+func (e *emanationRun) confirmAbsorb(ctx context.Context, pc domain.PlayerCharacter, encounter *combat.Encounter, now int) (*srd521.Absorption, string, *npcResume, error) {
+	if !activeEncounter(encounter) || !encounter.FoeSpellPending() || encounter.SpendAbsorb() != nil {
+		return nil, "", nil, ErrActionRefresh
+	}
+	waiting, foe, player := *encounter.Reaction.Pending.FoeSpell, encounter.Active(), encounterPlayer(encounter)
+	id, name := srd521.AbsorbingStone(pc.Stats, waiting.Level, now)
+	if id == "" || player == nil {
+		return nil, "", nil, ErrActionRefresh
+	}
+	var absorbed int
+	if err := e.tx.QueryRow(ctx, `SELECT COALESCE((properties->>$1::text)::int,0) FROM items WHERE id::text=$2 AND campaign_id=$3 AND player_character_id=$4 AND equipped FOR UPDATE`, srd521.ItemAbsorbedKey, id, e.campaignID, pc.ID).Scan(&absorbed); err != nil {
+		return nil, "", nil, err
+	}
+	spell := &srd521.FoeSpellReceipt{RulesVersion: "srd-5.2.1", Kind: srd521.FoeSpellKind(waiting.Spell), Caster: foe.Name, CasterID: foe.ID.String(), Spell: waiting.Spell, SourceIDs: []string{srd521.SourceID(waiting.Spell), srd521.EquipmentIdentityForSlug(srd521.IounStoneID), "srd-5.2.1:content/combat/reactions"}}
+	if waiting.Spell != srd521.HealingWordSpell {
+		spell.Target, spell.TargetID = player.Name, player.ID.String()
+	}
+	r, err := srd521.AbsorbSpell(id, name, absorbed, spell, waiting.Level)
+	if err != nil {
+		return nil, "", nil, ErrActionRefresh
+	}
+	encounter.Reaction.Pending = nil
+	encounter.NoteFoeSpell(spell)
+	if r.Spent {
+		// What is left is a dull gray stone: no magic item, and nothing that orbits.
+		err = guarded(ctx, e.tx, `UPDATE items SET name=$1,description=$2,rarity='common',equipped=false,properties='{}',updated_at=clock_timestamp() WHERE id::text=$3 AND campaign_id=$4 AND player_character_id=$5`, "Dull gray stone", "An Ioun Stone that has burned out. It has no magic left.", id, e.campaignID, pc.ID)
+	} else {
+		err = guarded(ctx, e.tx, `UPDATE items SET properties=jsonb_set(properties,ARRAY[$1::text],to_jsonb($2::int)),updated_at=clock_timestamp() WHERE id::text=$3 AND campaign_id=$4 AND player_character_id=$5`, srd521.ItemAbsorbedKey, r.After, id, e.campaignID, pc.ID)
+	}
+	if err != nil {
+		return nil, "", nil, err
+	}
+	return r, r.Note(), &npcResume{cast: true}, nil
 }
 
 // declineFoeSpell lets the pending foe spell take effect and resumes the

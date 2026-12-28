@@ -80,3 +80,21 @@ func settleItemMaximums(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, en
 	}
 	return out, nil
 }
+
+// settleIounStones lets every Ioun Stone fall whose Attunement has ended, whatever
+// ended it: it orbits the head of nobody else.
+func settleIounStones(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID) (string, error) {
+	rows, err := tx.Query(ctx, `UPDATE items SET equipped=false,updated_at=clock_timestamp() WHERE campaign_id=$1 AND equipped AND split_part(split_part(properties->>'srd521_item','/items/',2),'/',1)=$2 AND NOT COALESCE((properties->$3::text)::boolean,false) RETURNING name`, campaignID, srd521.IounStoneID, srd521.ItemAttunedKey)
+	if err != nil {
+		return "", err
+	}
+	names, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return "", err
+	}
+	text := ""
+	for _, name := range names {
+		text += fmt.Sprintf(" The %s falls out of its orbit, because the Attunement to it has ended.", name)
+	}
+	return text, nil
+}

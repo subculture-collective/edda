@@ -88,7 +88,7 @@ func passDawns(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, c *game.Missi
 		if w.Since != nil {
 			since = *w.Since
 		}
-		events := c.Ruling.Events(since, after)
+		events := c.Ruling.EventsFor(item.ID, since, after)
 		keys := map[string]any{}
 		regained, err := srd521.Recharge(&item.ItemFacts, events, dice)
 		if err != nil {

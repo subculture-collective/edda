@@ -147,10 +147,6 @@ func revealsMislead(intent game.ActionIntent, receipt any, standard bool) bool {
 		if intent.Kind == combat.EncounterShield || intent.Kind == combat.EncounterCounterspell {
 			return true
 		}
-	case *srd521.ItemReceipt:
-		if r.MagicSensed != nil {
-			return true
-		}
 	}
 	return standard
 }

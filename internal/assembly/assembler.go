@@ -614,6 +614,9 @@ func serializeState(state *game.GameState) string {
 			if srd521.FalsePotion(item.Properties) {
 				line += " (secretly a Potion of Poison, which the character takes for a Potion of Healing)"
 			}
+			if srd521.ChokingInTruth(item.Properties) {
+				line += " (secretly a Dust of Sneezing and Choking, which the character takes for a Dust of Disappearance, and which Identify can't tell from it)"
+			}
 			sb.WriteString(line + "\n")
 		}
 		sb.WriteString("\n")

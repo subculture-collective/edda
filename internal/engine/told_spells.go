@@ -35,6 +35,25 @@ func confirmTold(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.P
 	says := func(target, outcome string) {
 		r.Results = append(r.Results, srd521.CohortResult{Target: target, Outcome: outcome})
 	}
+	if plan.Item != nil && plan.Item.Casting.Harms > 0 {
+		return readsWrong(ctx, tx, campaign, pc, encounter, plan.Item, r, dice)
+	}
+	if r.Charges != nil && r.Charges.Failed {
+		says(spell.Label, cmp.Or(r.Charges.Became, strings.TrimSpace(plan.Item.Casting.Fails)))
+		return nil
+	}
+	if plan.Item != nil && plan.Item.Casting.GP > 0 {
+		if err := paySupplies(ctx, tx, campaign, pc.ID, plan); err != nil {
+			return err
+		}
+	}
+	if r.Charges != nil && r.Charges.Became != "" {
+		says(spell.Label, r.Charges.Became)
+		return nil
+	}
+	if spell.ID == srd521.WandOfWonderID {
+		return releasesWonder(ctx, tx, campaign, pc, plan, encounter, request, r, dice)
+	}
 	if story.SaysNo() {
 		says(spell.Label, "“"+story.Ruling.What+"”. "+spell.Fails)
 		story.Told.Over = spell.Concentration > 0
@@ -57,15 +76,42 @@ func confirmTold(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.P
 	if plan.Item != nil && plan.Item.Record.ID == srd521.HatOfDisguiseID {
 		cast.Told.Hat = request.Intent.ItemID
 	}
-	if plan.Item != nil && spell.ID == srd521.WandOfEnemyDetectionID {
+	if plan.Item != nil && spell.Kept {
 		cast.Told.Hat = request.Intent.ItemID
+	} else if srd521.IsToldItem(spell.ID) && plan.Item.Casting.Dose == "" && (r.Charges == nil || !r.Charges.Destroyed()) {
+		cast.Told.Item = request.Intent.ItemID
+		if srd521.SpendsItem(spell.ID) {
+			if err := setItemProperties(ctx, tx, campaign, pc.ID, request.Intent.ItemID, map[string]any{srd521.ItemWorksKey: request.ActionID.String()}); err != nil {
+				return err
+			}
+		}
 	}
 	if plan.Item != nil && spell.ID == srd521.ScryingSpell {
 		cast.Told.Note = plan.Item.Casting.Note
 	}
 	live := slices.Clone(story.Live)
+	if bonus := srd521.BreaksWith(spell.ID, slotCharges(plan)); spell.Breaks != "" {
+		check, err := srd521.AreaSave{DC: story.Ruling.Told.Save, Modifier: bonus}.Roll(dice)
+		if err != nil {
+			return err
+		}
+		word := fmt.Sprintf("“%s”. Strength check %d vs DC %d: ", cast.What, check.Total, story.Ruling.Told.Save)
+		if check.Success {
+			says(spell.Label, word+"it breaks")
+		} else {
+			says(spell.Label, word+"it holds")
+		}
+		return nil
+	}
+	rolled, err := srd521.RollTold(spell.ID, dice)
+	if err != nil {
+		return err
+	}
+	if rolled != nil {
+		cast.Told.Note = rolled.Text
+	}
 	if spell.Saves != "" {
-		save, err := srd521.AreaSave{DC: dc, Modifier: story.Ruling.Told.Save}.Roll(dice)
+		save, err := srd521.AreaSave{DC: dc, Modifier: story.Ruling.Told.Save, Advantage: story.Ruling.Told.Eased}.Roll(dice)
 		if err != nil {
 			return err
 		}
@@ -171,7 +217,15 @@ func confirmTold(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.P
 	if cast.Told.Message != "" {
 		outcome += "The message: “" + cast.Told.Message + "”. "
 	}
+	if rolled != nil {
+		outcome += fmt.Sprintf("The roll is %d: %s ", rolled.Face, rolled.Text)
+	}
 	outcome += spell.EffectFor(choice, slot)
+	gained, err := grantYields(ctx, tx, campaign, pc.ID, plan, r.TimeAfter)
+	if err != nil {
+		return err
+	}
+	outcome += gained
 	switch {
 	case spell.ID == srd521.MagicAuraSpell && cast.Until == 0:
 		outcome += fmt.Sprintf(" You have cast it on this target for %d days in a row, so it lasts until dispelled", cast.Told.Days)
@@ -181,6 +235,10 @@ func confirmTold(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.P
 		outcome += " It lasts until dispelled"
 	case span > 0 && spell.Concentration == 0:
 		outcome += " It lasts " + srd521.TimeLeft(span)
+	}
+	if spell.Departs && activeEncounter(encounter) {
+		encounter.Depart()
+		outcome = strings.TrimSuffix(outcome, ".") + ". You are out of the fight"
 	}
 	says(spell.Label, strings.TrimSuffix(outcome, "."))
 	if !spell.Lasts() {
@@ -197,6 +255,14 @@ func confirmTold(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.P
 	}
 	foesNotice(encounter, story.Told.Notices, cast)
 	return game.SaveStoryMagic(ctx, tx, campaign, pc.ID, append(live, cast))
+}
+
+// slotCharges is how many charges an item's casting takes.
+func slotCharges(plan *game.CohortPlan) int {
+	if plan.Item == nil {
+		return 0
+	}
+	return plan.Item.Casting.Charges
 }
 
 // useTold uses a live told spell again.
@@ -216,6 +282,7 @@ func useTold(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.Playe
 		}
 		m.Tells = story.Ruling.Tells
 	}
+	_, does, ends, power := srd521.PowerUse(m.Spell, plan.Choice)
 	switch plan.Choice {
 	case srd521.ClairvoyanceSwitch:
 		if m.Choice == srd521.ClairvoyanceHearing {
@@ -253,6 +320,13 @@ func useTold(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.Playe
 		fallthrough
 	default:
 		outcome = storySaid(*m)
+	}
+	if power {
+		outcome += does
+		if ends {
+			story.Told.Over = true
+			live = slices.Delete(live, i, i+1)
+		}
 	}
 	if !story.Told.Over && !slices.Contains([]string{srd521.CohortSense, srd521.ClairvoyanceSwitch, srd521.MisleadSense}, plan.Choice) {
 		m.Location, m.Place = *pc.CurrentLocationID, story.Place
@@ -363,13 +437,24 @@ func (r *emanationRun) noticed(ctx context.Context, encounter *combat.Encounter)
 	return true, nil
 }
 
-// settleDisguiseHats ends the disguise from every Hat of Disguise that is no longer worn,
-// and what a wand tells its holder when nobody holds it.
-// The note says what ended.
-func settleDisguiseHats(ctx context.Context, tx pgx.Tx, campaign uuid.UUID) (string, error) {
-	rows, err := tx.Query(ctx, `SELECT p.id,p.name,p.stats->'srd521_story_magic' FROM player_characters p
-		WHERE p.campaign_id=$1 AND EXISTS(SELECT 1 FROM jsonb_path_query(p.stats,'$.srd521_story_magic[*].told.hat_id') h
-			WHERE NOT EXISTS(SELECT 1 FROM items i WHERE i.id::text=h#>>'{}' AND i.player_character_id=p.id AND i.equipped)) ORDER BY p.id FOR UPDATE`, campaign)
+// settleItemMagic ends the disguise from every Hat of Disguise that is no longer worn, what
+// a wand tells its holder when nobody holds it, and what an item does for a user who no
+// longer has it. The note says what ended.
+func settleItemMagic(ctx context.Context, tx pgx.Tx, campaign uuid.UUID) (string, error) {
+	lasting, err := settleItemMagicIn(ctx, tx, campaign, game.StoryMagicKey)
+	if err != nil {
+		return "", err
+	}
+	here, err := settleItemMagicIn(ctx, tx, campaign, game.StoryHereKey)
+	return lasting + here, err
+}
+
+func settleItemMagicIn(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, key string) (string, error) {
+	rows, err := tx.Query(ctx, `SELECT p.id,p.name,p.stats->'`+key+`' FROM player_characters p
+		WHERE p.campaign_id=$1 AND EXISTS(SELECT 1 FROM jsonb_path_query(p.stats,'$.`+key+`[*].told.hat_id') h
+			WHERE NOT EXISTS(SELECT 1 FROM items i WHERE i.id::text=h#>>'{}' AND i.player_character_id=p.id AND i.equipped))
+		OR p.campaign_id=$1 AND EXISTS(SELECT 1 FROM jsonb_path_query(p.stats,'$.`+key+`[*].told.item_id') h
+			WHERE NOT EXISTS(SELECT 1 FROM items i WHERE i.id::text=h#>>'{}' AND i.player_character_id=p.id)) ORDER BY p.id FOR UPDATE`, campaign)
 	if err != nil {
 		return "", err
 	}
@@ -393,20 +478,25 @@ func settleDisguiseHats(ctx context.Context, tx pgx.Tx, campaign uuid.UUID) (str
 			var one struct {
 				Spell string `json:"spell"`
 				Told  struct {
-					Hat uuid.UUID `json:"hat_id"`
+					Hat  uuid.UUID `json:"hat_id"`
+					Item uuid.UUID `json:"item_id"`
 				} `json:"told"`
 			}
 			if err := json.Unmarshal(raw, &one); err != nil {
 				return "", err
 			}
-			if one.Told.Hat != uuid.Nil {
-				var worn bool
-				if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM items WHERE id=$1 AND campaign_id=$2 AND player_character_id=$3 AND equipped)`, one.Told.Hat, campaign, c.ID).Scan(&worn); err != nil {
+			if kept := one.Told.Hat != uuid.Nil; kept || one.Told.Item != uuid.Nil {
+				var has bool
+				if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM items WHERE id=$1 AND campaign_id=$2 AND player_character_id=$3 AND (equipped OR NOT $4))`, cmp.Or(one.Told.Hat, one.Told.Item), campaign, c.ID, kept).Scan(&has); err != nil {
 					return "", err
 				}
-				if !worn {
+				if !has {
 					if power, _ := srd521.CohortSpellByID(one.Spell); srd521.IsToldItem(one.Spell) {
-						note += fmt.Sprintf(" %s no longer holds the wand, and its %s ends.", c.Name, power.Label)
+						verb := "has"
+						if kept {
+							verb = "holds"
+						}
+						note += fmt.Sprintf(" %s no longer %s the %s, and its %s ends.", c.Name, verb, srd521.PowerItemName(one.Spell), power.Label)
 					} else {
 						note += fmt.Sprintf(" The disguise from the hat ends, and %s looks as before.", c.Name)
 					}
@@ -415,7 +505,7 @@ func settleDisguiseHats(ctx context.Context, tx pgx.Tx, campaign uuid.UUID) (str
 			}
 			kept = append(kept, raw)
 		}
-		if err := saveSpellEnvelope(ctx, tx, campaign, c.ID, game.StoryMagicKey, kept); err != nil {
+		if err := saveSpellEnvelope(ctx, tx, campaign, c.ID, key, kept); err != nil {
 			return "", err
 		}
 	}

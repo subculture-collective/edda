@@ -73,7 +73,7 @@ func handsReason(held HeldObjects, grapples int) string {
 }
 
 // stowedReason says why a carried item can't be taken in hand from where it
-// is, or "".
+// is, or "". An Efficient Quiver gives its things up like a scabbard.
 func stowedReason(ctx context.Context, database statedb.DBTX, campaignID, actorID, item uuid.UUID, name string, lock bool) (string, error) {
 	gear, err := readGear(ctx, database, campaignID, actorID, lock)
 	if err != nil {
@@ -84,7 +84,11 @@ func stowedReason(ctx context.Context, database statedb.DBTX, campaignID, actorI
 		return "", err
 	}
 	if packed != uuid.Nil {
-		return fmt.Sprintf("Take the %s out of its container first.", name), nil
+		bag, _ := gear[slices.IndexFunc(gear, func(g gearRecord) bool { return g.ID == packed })].container()
+		if !bag.Draws() {
+			return fmt.Sprintf("Take the %s out of its container first.", name), nil
+		}
+		item = packed
 	}
 	carriers, err := ReadTransports(ctx, database, campaignID, lock)
 	if err != nil {
@@ -157,6 +161,9 @@ func prepareHands(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		return nil, err
 	}
 	if hold {
+		if live := srd521.LiveWornPower(pc.Stats, id.String(), now); live != nil && live.Planted() {
+			return refuse(fmt.Sprintf("The %s stands in the ground: use it to pull it out first.", item.Name))
+		}
 		if item.Focus == srd521.FocusBook && item.Owner != pc.ID.String() {
 			return refuse("Only your own spellbook can be held as a Spellcasting Focus.")
 		}
@@ -311,8 +318,9 @@ func castHands(ctx context.Context, database statedb.DBTX, campaignID uuid.UUID,
 		if c.Focus.ID != uuid.Nil && !c.Focus.Carried {
 			return "", nil
 		}
-	case intent.Kind == combat.EncounterShield, intent.Kind == combat.EncounterHellishRebuke:
-		somatic = true
+	case intent.Kind == combat.EncounterShield, intent.Kind == combat.EncounterHellishRebuke, intent.Kind == combat.EncounterCounterspell:
+		// A spell from any item but a scroll needs no component.
+		somatic = !result.Scroll.Charged()
 	}
 	if !somatic {
 		return "", nil

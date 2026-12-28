@@ -220,6 +220,9 @@ type StoredAction struct {
 // The narrow fixture is a one-handed longsword against a colocated, previously
 // encountered unarmored target explicitly assigned to this actor at five feet.
 func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, intent ActionIntent, lock, zeroHP bool, initiative ...bool) (*StoredAction, error) {
+	if intent.FastHands && (intent.Kind != srd521.SpellCast || intent.ItemID == uuid.Nil || intent.Into != uuid.Nil) {
+		return &StoredAction{Preview: &ActionPreview{Intent: intent, Targets: []ActionTarget{}, Reason: srd521.FastHandsNeedsAction}}, nil
+	}
 	if intent.Kind == srd521.TacticalMind {
 		return prepareTacticalMind(ctx, database, campaign, pc, intent, lock)
 	}
@@ -249,6 +252,9 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	}
 	if intent.Kind == srd521.DetectMagicStudy {
 		return prepareDetectMagic(ctx, database, campaign, pc, intent, lock)
+	}
+	if intent.Into != uuid.Nil {
+		return prepareStoring(ctx, database, campaign, pc, intent, lock)
 	}
 	if intent.Kind == srd521.SpellCast {
 		if srd521.IsClassBlessEntry(intent.EntryID) || intent.EntryID == srd521.BlessSpell && intent.ItemID != uuid.Nil {

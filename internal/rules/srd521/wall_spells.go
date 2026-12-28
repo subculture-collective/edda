@@ -54,6 +54,12 @@ func sphereWall() (StorySpell, bool) {
 	return StorySpell{CohortSpell: spell, Wall: true, Effect: sphereEffect}, ok
 }
 
+// forceSphere is the sphere that a Bead of Force leaves around whoever it caught.
+func forceSphere() (StorySpell, bool) {
+	return StorySpell{CohortSpell: CohortSpell{ID: beadBursts, Label: "Sphere of Force", Casting: CastingAction, RangeFeet: 60}, Seconds: 60, Wall: true,
+		Effect: "A sphere of transparent force holds whoever it caught. Only breathable air passes through it: no attack and no other effect does. A creature inside can take the Utilize action to push against its wall and move it up to half the creature's Speed. Others can pick the sphere up: it weighs 1 pound, whatever is inside."}, true
+}
+
 // wallChoices are the ways to cast a wall.
 func wallChoices(id string) []SpellChoice {
 	switch id {
@@ -104,7 +110,7 @@ type WallFacts struct {
 func WallByID(spell, choice string) (WallFacts, bool) {
 	var w WallFacts
 	switch spell {
-	case ResilientSphereSpell:
+	case ResilientSphereSpell, beadBursts:
 		return WallFacts{Around: true, Rolls: true, Force: true}, true
 	case WallOfForceSpell:
 		w = WallFacts{Around: choice == WallDome, Room: 20, Force: true, Lasts: true}
@@ -140,7 +146,7 @@ func (w WallFacts) Takes(amount int, damage string) int {
 // MakesWall reports a spell that leaves a wall: the wall spells and Resilient
 // Sphere.
 func MakesWall(id string) bool {
-	return id == ResilientSphereSpell || slices.ContainsFunc(wallSpells, func(s StorySpell) bool { return s.ID == id })
+	return id == ResilientSphereSpell || id == beadBursts || slices.ContainsFunc(wallSpells, func(s StorySpell) bool { return s.ID == id })
 }
 
 // WallCheck is the question that decides a casting of a wall with choice.

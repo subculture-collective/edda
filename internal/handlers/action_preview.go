@@ -21,7 +21,7 @@ import (
 
 const athleticsTextPreview = "Make an Athletics check"
 
-var previewParameters = []string{"actor_id", "kind", "ability", "skill", "entry_id", "item_id", "cast_from", "slot_level", "quantity", "paid", "change", "received", "items", "animals", "assistants", "day", "hours"}
+var previewParameters = []string{"actor_id", "kind", "ability", "skill", "entry_id", "item_id", "cast_from", "into_item", "fast_hands", "slot_level", "quantity", "paid", "change", "received", "items", "animals", "assistants", "day", "hours"}
 
 // previewCoins reads the coins a coin action names, each parameter written as
 // "2pp,5gp". With none of the three present the intent names no coins.
@@ -183,6 +183,13 @@ func (h *CharacterHandlers) PreviewAction(w http.ResponseWriter, r *http.Request
 			return
 		}
 	}
+	var into uuid.UUID
+	if raw := values.Get("into_item"); raw != "" {
+		if into, err = uuid.Parse(raw); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid item id")
+			return
+		}
+	}
 	if h.Pool == nil {
 		writeError(w, http.StatusServiceUnavailable, "action previews unavailable")
 		return
@@ -197,7 +204,7 @@ func (h *CharacterHandlers) PreviewAction(w http.ResponseWriter, r *http.Request
 		writeError(w, http.StatusInternalServerError, "failed to prepare action preview")
 		return
 	}
-	prepared, err := game.PreviewFightAction(r.Context(), h.Pool, campaign, pc, game.ActionIntent{ActorID: actorID, ItemID: itemID, CastFrom: castFrom, Kind: values.Get("kind"), Ability: values.Get("ability"), Skill: values.Get("skill"), EntryID: values.Get("entry_id"), SlotLevel: slotLevel, Quantity: quantity, Coins: coins, Load: load, Craft: craft})
+	prepared, err := game.PreviewFightAction(r.Context(), h.Pool, campaign, pc, game.ActionIntent{ActorID: actorID, ItemID: itemID, Into: into, FastHands: values.Get("fast_hands") == "true", CastFrom: castFrom, Kind: values.Get("kind"), Ability: values.Get("ability"), Skill: values.Get("skill"), EntryID: values.Get("entry_id"), SlotLevel: slotLevel, Quantity: quantity, Coins: coins, Load: load, Craft: craft})
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to prepare action preview")
 		return

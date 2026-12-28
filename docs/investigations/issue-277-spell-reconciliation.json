@@ -3593,7 +3593,7 @@
      "internal/combat/notices.go:Encounter.Noticed",
      "internal/combat/notices.go:Encounter.ForgetNotices",
      "internal/rules/srd521/told_spells.go:Disguises",
-     "internal/engine/told_spells.go:settleDisguiseHats"
+     "internal/engine/told_spells.go:settleItemMagic"
     ],
     "tests": [
      "internal/rules/srd521/disguise_self_test.go:TestDisguiseSelfSource",

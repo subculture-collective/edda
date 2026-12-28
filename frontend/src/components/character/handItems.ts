@@ -26,6 +26,8 @@ export function isHandItem(item: ItemResponse): boolean {
 /** What changing this item's equipped state is called. */
 export function equipmentChange(item: ItemResponse): string {
   if (isHandItem(item)) return item.equipped ? `Put away ${item.name}` : `Hold ${item.name}`;
+  if (item.magic_item?.id === 'ioun-stone') return `${item.equipped ? 'Take down' : 'Toss up'} ${item.name}`;
+  if (item.magic_item?.heavy_load) return `${item.equipped ? 'Put away' : 'Take out'} ${item.name}`;
   if (item.item_type !== 'armor') return `${item.equipped ? 'Take off' : 'Put on'} ${item.name}`;
   return `${item.equipped ? 'Remove' : 'Don'} ${item.name}`;
 }

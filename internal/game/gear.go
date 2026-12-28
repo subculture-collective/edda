@@ -86,6 +86,8 @@ func (p *GearPlan) spendKind() string {
 		return combat.EncounterForgoAttack
 	case p.Action.Cost == srd521.GearBonus || p.Fast:
 		return srd521.ItemUseBonus
+	case p.Action.Cost == srd521.GearReaction:
+		return combat.EncounterRecall
 	}
 	return combat.EncounterUtilize
 }
@@ -227,7 +229,7 @@ func GearActions(ctx context.Context, database statedb.DBTX, campaign uuid.UUID,
 		if rule, _ := srd521.GroundGearOf(g.Slug); rule.Lost {
 			continue
 		}
-		if pc.CurrentLocationID != nil && g.Location == pc.CurrentLocationID.String() {
+		if g.Kept || pc.CurrentLocationID != nil && g.Location == pc.CurrentLocationID.String() {
 			out = append(out, srd521.ClassAction{Kind: srd521.GearUse, EntryID: g.ID + ":" + srd521.GearTakeBack, Label: takeBackLabel(g)})
 		}
 	}
@@ -258,6 +260,12 @@ func packsThings(properties []byte) bool {
 }
 
 func takeBackLabel(g srd521.LeftGear) string {
+	if g.Kept && g.Holds != "" {
+		return fmt.Sprintf("Release %s from the %s (%s)", g.Holder, g.Name, srd521.GearCostText(srd521.GearBonus))
+	}
+	if g.Kept {
+		return fmt.Sprintf("Call the %s back into your hand (%s)", g.Name, srd521.GearCostText(srd521.GearReaction))
+	}
 	if g.Holds != "" {
 		return fmt.Sprintf("Take the %s off %s", g.Name, g.Holder)
 	}
@@ -351,11 +359,18 @@ func prepareGear(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 	work := gearWork{ctx: ctx, database: database, campaign: campaign, pc: pc, sheet: sheet, lock: lock, fight: fight, last: encounter, now: result.Clock, plan: plan, preview: p, items: items}
 	if use == srd521.GearTakeBack {
 		i := slices.IndexFunc(plan.Left, func(g srd521.LeftGear) bool { return g.ID == id.String() })
-		if i < 0 || pc.CurrentLocationID == nil || plan.Left[i].Location != pc.CurrentLocationID.String() {
+		if i < 0 || !plan.Left[i].Kept && (pc.CurrentLocationID == nil || plan.Left[i].Location != pc.CurrentLocationID.String()) {
 			return refuse("None of your gear lies here.")
 		}
 		plan.Back = &plan.Left[i]
-		plan.Action = srd521.GearAction{Slug: plan.Back.Slug, Use: use, Label: takeBackLabel(*plan.Back), Cost: srd521.GearUtilize}
+		cost := srd521.GearUtilize
+		switch {
+		case plan.Back.Kept && plan.Back.Holds != "":
+			cost = srd521.GearBonus
+		case plan.Back.Kept:
+			cost = srd521.GearReaction
+		}
+		plan.Action = srd521.GearAction{Slug: plan.Back.Slug, Use: use, Label: takeBackLabel(*plan.Back), Cost: cost}
 	} else {
 		i := slices.IndexFunc(items, func(g GearItem) bool { return g.ID == id })
 		if i < 0 {
@@ -403,6 +418,8 @@ func prepareGear(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 		p.Costs = append(p.Costs, ActionCost{ResourceID: "attack", Amount: 1})
 	case kind == srd521.ItemUseBonus:
 		p.Costs = append(p.Costs, ActionCost{ResourceID: "bonus-action", Amount: 1})
+	case kind == combat.EncounterRecall:
+		p.Costs = append(p.Costs, ActionCost{ResourceID: "reaction", Amount: 1})
 	default:
 		p.Costs = append(p.Costs, ActionCost{ResourceID: srd521.ActionUtilize + "-action", Amount: 1})
 	}
@@ -900,6 +917,14 @@ func (w *gearWork) tells() (string, error) {
 func (w *gearWork) takesBack() (string, error) {
 	g := w.plan.Back
 	rule, onGround := srd521.GroundGearOf(g.Slug)
+	switch {
+	case g.Kept && g.Holds != "":
+		w.says(fmt.Sprintf("You say the command word and release %s from the %s.", g.Holder, g.Name))
+		return "", nil
+	case g.Kept:
+		w.says(fmt.Sprintf("You say the command word and the %s coils up in your hand.", g.Name))
+		return "", nil
+	}
 	if g.Holds == "" {
 		if w.fight != nil {
 			return "Pick it up when the fight is over.", nil

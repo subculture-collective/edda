@@ -127,6 +127,12 @@ type pricedHolySymbol struct {
 	UpdatedAt time.Time
 }
 
+// attunedTalisman is true for a magic item that serves whoever is attuned to it as a Holy
+// Symbol; slugs is the parameter that holds srd521.HolyTalismans.
+func attunedTalisman(slugs string) string {
+	return `properties->>'srd521_attuned'='true' AND split_part(split_part(properties->>'srd521_item','/items/',2),'/',1)=ANY(` + slugs + `::text[])`
+}
+
 // readHolySymbol returns an owned Holy Symbol worth at least 5 GP. An item
 // record with no value of its own has the listed price, which is 5 GP for every
 // form of Holy Symbol. A name, a description or a Spellcasting Focus ruling is
@@ -136,7 +142,7 @@ func readHolySymbol(ctx context.Context, database statedb.DBTX, campaign, actor 
 	if lock {
 		locking = " FOR UPDATE"
 	}
-	rows, err := database.Query(ctx, `SELECT id,properties,updated_at FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 AND (properties->>'srd521_id'=ANY($3::text[]) OR starts_with(properties->>'srd521_item',$4)) ORDER BY id`+locking, campaign, actor, []string{srd521.HolySymbolID, srd521.EquipmentIdentityForSlug(srd521.HolySymbolID)}, srd521.HolySymbolForms)
+	rows, err := database.Query(ctx, `SELECT id,properties,updated_at FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 AND (properties->>'srd521_id'=ANY($3::text[]) OR starts_with(properties->>'srd521_item',$4) OR `+attunedTalisman("$5")+`) ORDER BY id`+locking, campaign, actor, []string{srd521.HolySymbolID, srd521.EquipmentIdentityForSlug(srd521.HolySymbolID)}, srd521.HolySymbolForms, srd521.HolyTalismans)
 	if err != nil {
 		return nil, err
 	}
@@ -299,6 +305,9 @@ func prepareBless(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		if result.Scroll, reason, err = readItemCast(ctx, database, campaign, pc, &envelope.Build, sheet, blessSpell, intent.ItemID, 0, lock); err != nil {
 			return nil, err
 		}
+		if reason == "" {
+			reason = result.Scroll.quickly(intent, sheet, blessSpell)
+		}
 		if reason == "" && intent.SlotLevel != 0 && intent.SlotLevel != result.Scroll.Casting.Level {
 			reason = "The item casts Bless at its own level."
 		}
@@ -362,7 +371,11 @@ func prepareBless(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 	}
 	if fromItem {
 		preview.Options = []string{result.Scroll.itemNote(sheet, blessSpell), fmt.Sprintf("Bless; Magic action; choose one to %d known creatures within 30 feet with a clear path; each adds 1d4 to attack rolls and saving throws while your concentration lasts, up to 1 minute. Replaces your current concentration.", limit)}
-		preview.Costs = append(result.Scroll.cost(sheet), ActionCost{ResourceID: "magic-action", Amount: 1})
+		takes := "magic-action"
+		if result.Scroll.Casting.Quick || result.Scroll.Casting.Time == srd521.CastingBonusAction {
+			takes, preview.Options[1] = "bonus-action", strings.Replace(preview.Options[1], "Magic action", "Bonus Action", 1)
+		}
+		preview.Costs = append(result.Scroll.cost(sheet), ActionCost{ResourceID: takes, Amount: 1})
 		preview.SourceIDs = []string{"srd-5.2.1:content/spells/bless", result.Scroll.Casting.Source, "srd-5.2.1:content/rules-glossary/concentration"}
 	}
 	if note := strainNote(pc.Stats, result.CastLevels(intent)); note != "" {

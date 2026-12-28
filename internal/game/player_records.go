@@ -80,7 +80,7 @@ func PlayerItemProperties(raw []byte) map[string]any {
 	delete(fields, srd521.BookReadersKey)
 	// Only whoever is attuned to an item knows its charges. A Wand of Magic
 	// Detection tells its user what is left.
-	if item, ok := srd521.ReadMagicItem(raw); ok && (srd521.MaxCharges(item.Family) > 0 || srd521.IsSpellItem(item.Family)) {
+	if item, ok := srd521.ReadMagicItem(raw); ok && (srd521.MaxCharges(item.Family) > 0 || item.CastsSpells()) {
 		if !item.Attuned && item.Family != srd521.WandOfMagicDetectionID {
 			delete(fields, srd521.ItemChargesKey)
 		}

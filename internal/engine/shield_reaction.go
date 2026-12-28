@@ -17,7 +17,7 @@ import (
 // 0 Hit Points. On its own turn it may already have cast what the turn allows.
 func shieldReady(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, encounter *combat.Encounter, actorID uuid.UUID) (bool, error) {
 	ready := game.ShieldSlot
-	if encounter.ReactionCastReason(false) != "" {
+	if encounter.ReactionCastReason(false) != "" || encounter.RageCastReason() != "" {
 		return false, nil
 	}
 	if reason := encounter.ReactionCastReason(true); reason != "" {
@@ -59,7 +59,7 @@ func reactionSpellReady(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid
 	if slot, _ := ready(pc.Stats, sheet, 0); slot > 0 {
 		return true, nil
 	}
-	return game.HoldsScroll(ctx, tx, pc, spell)
+	return game.ItemReacts(ctx, tx, pc, spell)
 }
 
 // confirmShield casts Shield as the player's Reaction to the pending hit: the
@@ -99,7 +99,7 @@ func confirmShield(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 	} else {
 		text += " The attack still hits."
 	}
-	r.Reason = fmt.Sprintf("Shield (Reaction; one %s).%s", with, reactionNote(r))
+	r.Reason = fmt.Sprintf("Shield (Reaction; %s).%s", paidWith(r, with), reactionNote(r))
 	r.Results = append(r.Results, srd521.CohortResult{TargetID: pc.ID.String(), Target: pc.Name, Outcome: outcome})
 	return r, text, &npcResume{attack: hit.Attack, index: hit.Index}, nil
 }

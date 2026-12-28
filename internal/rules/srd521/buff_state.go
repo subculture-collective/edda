@@ -267,28 +267,19 @@ func AbsorbTempHP(current *TempHP, damage int) (*TempHP, int) {
 	return &left, absorbed
 }
 
-// applyMageArmor sets the base Armor Class to Mage Armor's 13. Dexterity and a
+// applyMageArmor sets the base Armor Class to Mage Armor's 13, unless a robe already gives more. Dexterity and a
 // Shield still add. A sheet with armor has no such term and keeps its Armor
 // Class. A creature has one base formula (SRD 5.2.1 PDF p. 145), so beside
 // Unarmored Defense or Draconic Resilience the spell replaces that formula
 // only when its own total is higher.
 func applyMageArmor(sheet *CharacterSheet) {
-	ac := sheet.Defenses["armor-class"]
-	i := slices.IndexFunc(ac.Derivation, func(t Term) bool { return t.SourceID == prefix+"armor/unarmored" })
-	if i < 0 {
-		applyMageArmorOverFormula(sheet, ac)
-		return
-	}
-	ac.Derivation = slices.Clone(ac.Derivation)
-	ac.Value += MageArmorBaseAC - ac.Derivation[i].Value
-	ac.Derivation[i] = term("Mage Armor base Armor Class", MageArmorBaseAC, "spells/mage-armor")
-	sheet.Defenses["armor-class"] = ac
+	raiseArmorBase(sheet, term("Mage Armor base Armor Class", MageArmorBaseAC, "spells/mage-armor"))
 }
 
-// applyMageArmorOverFormula swaps an Unarmored Defense (Barbarian, Monk) or
-// Draconic Resilience formula for Mage Armor's base, keeping every term that
+// raiseArmorFormula swaps an Unarmored Defense (Barbarian, Monk) or
+// Draconic Resilience formula for a base such as Mage Armor's, keeping every term that
 // is not part of the formula, and only when that is the higher Armor Class.
-func applyMageArmorOverFormula(sheet *CharacterSheet, ac Value) {
+func raiseArmorFormula(sheet *CharacterSheet, ac Value, base Term) {
 	draconic := ""
 	if subclass, ok := classSubclass("sorcerer"); ok {
 		draconic = subclass.FeatureSourceID("draconic-resilience")
@@ -302,15 +293,15 @@ func applyMageArmorOverFormula(sheet *CharacterSheet, ac Value) {
 	}
 	// Draconic Resilience adds Charisma beside the Dexterity every base has.
 	drops := ac.Derivation[i].SourceID == draconic && draconic != ""
-	terms := []Term{term("Mage Armor base Armor Class", MageArmorBaseAC, "spells/mage-armor")}
+	terms := []Term{base}
 	for _, t := range ac.Derivation {
 		if formula(t) || (drops && t.Label == "charisma") {
 			continue
 		}
 		terms = append(terms, t)
 	}
-	if mage := derived(terms...); mage.Value > ac.Value {
-		sheet.Defenses["armor-class"] = mage
+	if other := derived(terms...); other.Value > ac.Value {
+		sheet.Defenses["armor-class"] = other
 	}
 }
 

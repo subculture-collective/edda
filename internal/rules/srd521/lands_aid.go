@@ -47,7 +47,7 @@ func LandsAidDice(level int) int {
 // LandsAidDC is the Druid's spell save DC: 8 + Wisdom modifier + Proficiency
 // Bonus.
 func LandsAidDC(sheet *CharacterSheet) int {
-	return 8 + sheet.Abilities["wisdom"].Modifier.Value + sheet.Proficiency.Value
+	return 8 + sheet.Abilities["wisdom"].Modifier.Value + sheet.Proficiency.Value + SpellDCBonus(sheet)
 }
 
 // LandsAidReason names why the sheet can't use Land's Aid, or "": it needs the

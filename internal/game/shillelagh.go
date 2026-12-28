@@ -22,11 +22,11 @@ func ShillelaghLive(properties []byte, id string, caster uuid.UUID, now int) boo
 	return stored.Effect.Live(now) && stored.Effect.CasterID == caster.String()
 }
 
-// HasItem reports an item of the character with srd521_id id, in any quantity
-// above zero: carried on its person, equipped or not.
+// HasItem reports an item of the character with this slug, in any quantity above zero:
+// carried on its person, equipped or not. A bought one names its catalogue record instead.
 func HasItem(ctx context.Context, database statedb.DBTX, campaign, owner uuid.UUID, id string) (bool, error) {
 	var found bool
-	err := database.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 AND properties->>'srd521_id'=$3)`, campaign, owner, id).Scan(&found)
+	err := database.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND quantity>0 AND (properties->>'srd521_id'=$3 OR properties->>'srd521_item'=$4))`, campaign, owner, id, srd521.EquipmentIdentityForSlug(id)).Scan(&found)
 	return found, err
 }
 

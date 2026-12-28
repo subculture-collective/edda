@@ -319,7 +319,7 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	// A coin action, a load or a workday reads no sheet value, so none of them
 	// needs a supported build.
 	var sheet *srd521.CharacterSheet
-	if !srd521.IsEconomy(request.Intent.Kind) && !srd521.IsTransport(request.Intent.Kind) && request.Intent.Kind != srd521.BackpackStore && !srd521.IsCrafting(request.Intent.Kind) {
+	if !srd521.IsEconomy(request.Intent.Kind) && !srd521.IsTransport(request.Intent.Kind) && (request.Intent.Kind != srd521.BackpackStore || activeEncounter(prepared.Encounter)) && !srd521.IsCrafting(request.Intent.Kind) {
 		if sheet, err = srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience); err != nil {
 			return nil, ErrActionRefresh
 		}
@@ -408,7 +408,7 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			encounter.ClearGiantHits(request.ActionID)
 		}
 	}
-	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterGiantBoon && request.Intent.Kind != combat.EncounterStonesEndurance && request.Intent.Kind != combat.EncounterStormsThunder && request.Intent.Kind != combat.EncounterChampionCriticalMove && request.Intent.Kind != combat.EncounterAlertSwap && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != combat.EncounterDeflect && request.Intent.Kind != combat.EncounterUncannyDodge && request.Intent.Kind != combat.EncounterHellishRebuke && request.Intent.Kind != combat.EncounterHuntersDefense && request.Intent.Kind != combat.EncounterShield && request.Intent.Kind != combat.EncounterCounterspell && request.Intent.Kind != combat.EncounterCuttingWords && request.Intent.Kind != srd521.CountercharmAction && request.Intent.Kind != combat.EncounterFate && request.Intent.Kind != combat.EncounterFamiliarWard && request.Intent.Kind != combat.EncounterCatchArrow && request.Intent.Kind != combat.EncounterSnare && request.Intent.Kind != srd521.EndConcentration && request.Intent.Kind != srd521.SeemingDismiss && request.Intent.Kind != srd521.TempHPChoice && request.Intent.Kind != srd521.HeroicWarrior && request.Intent.Kind != srd521.FailedSaveChoice && !srd521.IsCounterspell(request.Intent.Kind) {
+	if encounter != nil && encounter.Status == "active" && request.Intent.Kind != combat.EncounterGiantBoon && request.Intent.Kind != combat.EncounterStonesEndurance && request.Intent.Kind != combat.EncounterStormsThunder && request.Intent.Kind != combat.EncounterChampionCriticalMove && request.Intent.Kind != combat.EncounterAlertSwap && request.Intent.Kind != combat.EncounterReact && request.Intent.Kind != combat.EncounterDecline && request.Intent.Kind != combat.EncounterDeflect && request.Intent.Kind != combat.EncounterUncannyDodge && request.Intent.Kind != combat.EncounterHellishRebuke && request.Intent.Kind != combat.EncounterHuntersDefense && request.Intent.Kind != combat.EncounterShield && request.Intent.Kind != combat.EncounterCounterspell && request.Intent.Kind != combat.EncounterCuttingWords && request.Intent.Kind != srd521.CountercharmAction && request.Intent.Kind != combat.EncounterFate && request.Intent.Kind != combat.EncounterFamiliarWard && request.Intent.Kind != combat.EncounterCatchArrow && request.Intent.Kind != combat.EncounterSnare && request.Intent.Kind != combat.EncounterAbsorb && request.Intent.Kind != srd521.EndConcentration && request.Intent.Kind != srd521.SeemingDismiss && request.Intent.Kind != srd521.TempHPChoice && request.Intent.Kind != srd521.HeroicWarrior && request.Intent.Kind != srd521.FailedSaveChoice && !srd521.IsCounterspell(request.Intent.Kind) {
 		var spendErr error
 		if prepared.Passage != nil {
 			if passageCost, spendErr = encounter.PassageCost(); spendErr != nil {
@@ -1715,6 +1715,13 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		resume = next
 		receipt, tool, label, narrative = counter, "srd_encounter", "Counterspell", text
+	} else if request.Intent.Kind == combat.EncounterAbsorb {
+		absorbed, text, next, err := emanation.confirmAbsorb(ctx, pc, encounter, prepared.Clock)
+		if err != nil {
+			return nil, err
+		}
+		resume = next
+		receipt, tool, label, narrative = absorbed, "srd_encounter", absorbed.Item, text
 	} else if request.Intent.Kind == combat.EncounterStonesEndurance {
 		stone, text, next, err := confirmStonesEndurance(ctx, tx, campaignID, pc, sheet, encounter, prepared.Clock, dice)
 		if err != nil {
@@ -1875,11 +1882,6 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			resume = &npcResume{attack: pendingHit.Attack, index: pendingHit.Index}
 			encounter.Reaction.Pending = nil
 			narrative = "Cutting Words declined. No reaction spent; the waiting hit resolves."
-		} else if encounter.ShieldPending() {
-			pendingHit := encounter.Reaction.Pending.Shield
-			resume = &npcResume{attack: pendingHit.Attack, index: pendingHit.Index}
-			encounter.Reaction.Pending = nil
-			narrative = "Shield declined. No reaction or spell slot spent; the waiting hit resolves."
 		} else if encounter.FoeSpellPending() {
 			var err error
 			if narrative, resume, err = emanation.declineFoeSpell(ctx, encounter); err != nil {
@@ -1897,6 +1899,11 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				narrative = "Gloves of Missile Snaring declined. No reaction spent; the waiting hit resolves."
 			}
 			encounter.Reaction.Pending = nil
+		} else if encounter.ShieldPending() {
+			pendingHit := encounter.Reaction.Pending.Shield
+			resume = &npcResume{attack: pendingHit.Attack, index: pendingHit.Index}
+			encounter.Reaction.Pending = nil
+			narrative = "Shield declined. No reaction or spell slot spent; the waiting hit resolves."
 		} else {
 			narrative = "Opportunity attack declined. No reaction spent; the NPC withdrawal resumes."
 			if err := emanation.finishWithdrawal(ctx, encounter); err != nil {
@@ -2102,6 +2109,9 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			if _, err := tx.Exec(ctx, `UPDATE player_characters SET stats=stats-$3::text WHERE id=$1 AND campaign_id=$2`, pc.ID, campaignID, key); err != nil {
 				return nil, err
 			}
+		}
+		if srd521.LoudItem(prepared.Cohort.Spell.ID) {
+			cast.Reason += soundsOff(encounter)
 		}
 		receipt, tool, label = cast, "srd_spell_cohort", cast.Label
 		narrative = cast.Reason
@@ -2775,7 +2785,7 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	}
 	// Invisibility ends on its target right after it attacks, deals damage or
 	// casts a spell: after this action, which kept its benefit.
-	castFromItem := prepared.Item != nil && prepared.IsCohortCast()
+	castFromItem := prepared.Item != nil && prepared.IsCohortCast() && !quietPower(receipt)
 	ordinaryReveal := castFromItem || endsInvisibility(request.Intent) && !failedScroll(receipt) || dealtDamageWithoutRoll(receipt)
 	if ordinaryReveal {
 		ended, err := endSanctuary(ctx, tx, campaignID, pc.ID, request.ActionID)
@@ -2821,7 +2831,7 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 	if prepared.Sight != nil {
 		payload["sight"] = prepared.Sight
 	}
-	if request.Intent.Kind == combat.EncounterReact || request.Intent.Kind == combat.EncounterDeflect || request.Intent.Kind == combat.EncounterUncannyDodge || request.Intent.Kind == combat.EncounterCuttingWords || request.Intent.Kind == combat.EncounterHellishRebuke || request.Intent.Kind == combat.EncounterHuntersDefense || request.Intent.Kind == combat.EncounterShield || request.Intent.Kind == combat.EncounterCounterspell || request.Intent.Kind == combat.EncounterFamiliarWard || request.Intent.Kind == combat.EncounterCatchArrow || request.Intent.Kind == combat.EncounterSnare || request.Intent.Kind == srd521.CountercharmAction || request.Intent.Kind == combat.EncounterStonesEndurance || request.Intent.Kind == combat.EncounterStormsThunder {
+	if request.Intent.Kind == combat.EncounterReact || request.Intent.Kind == combat.EncounterDeflect || request.Intent.Kind == combat.EncounterUncannyDodge || request.Intent.Kind == combat.EncounterCuttingWords || request.Intent.Kind == combat.EncounterHellishRebuke || request.Intent.Kind == combat.EncounterHuntersDefense || request.Intent.Kind == combat.EncounterShield || request.Intent.Kind == combat.EncounterCounterspell || request.Intent.Kind == combat.EncounterFamiliarWard || request.Intent.Kind == combat.EncounterCatchArrow || request.Intent.Kind == combat.EncounterSnare || request.Intent.Kind == combat.EncounterAbsorb || request.Intent.Kind == srd521.CountercharmAction || request.Intent.Kind == combat.EncounterStonesEndurance || request.Intent.Kind == combat.EncounterStormsThunder {
 		payload["reaction_cost"] = 1
 	}
 	if request.Intent.Kind == combat.EncounterDecline {
@@ -2965,13 +2975,16 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if deathSave != nil {
 			payload["death_save"] = deathSave
 		}
-		stung := 0
+		stung, choked := 0, ""
 		if startedActive {
 			if err := outOfHost(ctx, tx, campaignID, jars, encounter); err != nil {
 				return nil, err
 			}
 		}
 		if startedActive && encounter.Status != "active" {
+			if choked, err = settleChoking(ctx, tx, campaignID, pc.CurrentLocationID, encounter, dice); err != nil {
+				return nil, err
+			}
 			// The completed encounter hands the player's conditions back to the actor.
 			kept, err := carryHeld(ctx, tx, campaignID, pc.CurrentLocationID, encounter, dice)
 			if err != nil {
@@ -3136,7 +3149,7 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if len(emanation.creatureActions) > 0 {
 			payload["creature_actions"] = emanation.creatureActions
 		}
-		narrative += emanation.areaNarrative()
+		narrative += emanation.areaNarrative() + choked
 		if len(emanation.saves) > 0 {
 			payload["emanation_saves"] = emanation.saves
 		}
@@ -3174,6 +3187,9 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			} else if encounter.SnarePending() {
 				feature = "your Gloves of Missile Snaring"
 			}
+			if encounter.ShieldPending() {
+				feature += ", cast Shield"
+			}
 			narrative += fmt.Sprintf(" %s: %s (d20 %d + %d = %d), %d %s damage is waiting. Use %s or decline it; no damage has been applied and no reaction spent.", a.Weapon, a.Outcome, a.Die, a.Modifier.Value, a.Total, a.Damage, a.DamageType, feature)
 		} else if encounter.FatePending() {
 			a := encounter.Reaction.Pending.Fate.Attack
@@ -3188,14 +3204,21 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 			c := encounter.Reaction.Pending.Charm
 			narrative += fmt.Sprintf(" You failed the save, and %s would give you the %s condition. Use Countercharm to roll it again with Advantage, or decline; no reaction has been spent.", c.Effect, capitalWord(c.Condition))
 		} else if encounter.CuttingWordsPending() {
-			a := encounter.Reaction.Pending.CuttingWords.Attack
-			narrative += fmt.Sprintf(" %s: %s (d20 %d + %d = %d), %d %s damage is waiting. Use Cutting Words or decline it; no damage has been applied and no reaction spent.", a.Weapon, a.Outcome, a.Die, a.Modifier.Value, a.Total, a.Damage, a.DamageType)
+			a, answer := encounter.Reaction.Pending.CuttingWords.Attack, "Cutting Words"
+			if encounter.ShieldPending() {
+				answer += ", cast Shield"
+			}
+			narrative += fmt.Sprintf(" %s: %s (d20 %d + %d = %d), %d %s damage is waiting. Use %s or decline it; no damage has been applied and no reaction spent.", a.Weapon, a.Outcome, a.Die, a.Modifier.Value, a.Total, a.Damage, a.DamageType, answer)
 		} else if encounter.ShieldPending() {
 			a := encounter.Reaction.Pending.Shield.Attack
 			narrative += fmt.Sprintf(" %s: %s (d20 %d + %d = %d), %d %s damage is waiting. Cast Shield or decline it; no damage has been applied and no reaction or slot spent.", a.Weapon, a.Outcome, a.Die, a.Modifier.Value, a.Total, a.Damage, a.DamageType)
 		} else if encounter.FoeSpellPending() {
 			waiting := encounter.Reaction.Pending.FoeSpell
-			narrative += fmt.Sprintf(" %s is %s. Cast %s or decline; the spell has not taken effect and no reaction or slot is spent.", encounter.Active().Name, waiting.Casting(), waiting.Answers())
+			answer := "Cast "
+			if waiting.Stone != "" {
+				answer = "Answer with "
+			}
+			narrative += fmt.Sprintf(" %s is %s. %s%s or decline; the spell has not taken effect and no reaction or slot is spent.", encounter.Active().Name, waiting.Casting(), answer, waiting.Answers())
 		} else if encounter.Reaction.Pending != nil && encounter.CriticalMove == nil {
 			narrative += " A visible foe is about to leave your reach. Choose an opportunity attack or decline; no reaction has been spent."
 		}
@@ -3362,6 +3385,11 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		return nil, err
 	}
 	narrative += released
+	fallen, err := settleIounStones(ctx, tx, campaignID)
+	if err != nil {
+		return nil, err
+	}
+	narrative += fallen
 	maximums, err := settleItemMaximums(ctx, tx, campaignID, encounter)
 	if err != nil {
 		return nil, err
@@ -3377,7 +3405,19 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		return nil, err
 	}
 	narrative += ended
-	if ended, err = settleDisguiseHats(ctx, tx, campaignID); err != nil {
+	if ended, err = settleItemMagic(ctx, tx, campaignID); err != nil {
+		return nil, err
+	}
+	narrative += ended
+	if ended, err = settleWorkingItems(ctx, tx, campaignID, encounter); err != nil {
+		return nil, err
+	}
+	narrative += ended
+	if ended, err = settleWildMagic(ctx, tx, campaignID, encounter); err != nil {
+		return nil, err
+	}
+	narrative += ended
+	if ended, err = settleBindings(ctx, tx, campaignID, encounter); err != nil {
 		return nil, err
 	}
 	narrative += ended

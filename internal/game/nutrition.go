@@ -83,24 +83,27 @@ func (d NutritionDeclaration) Hash() string {
 }
 
 type NutritionReceipt struct {
-	GoodberryNourished bool                      `json:"goodberry_nourished,omitempty"`
-	Water              *WaterReceipt             `json:"water,omitempty"`
-	Kind               string                    `json:"kind"`
-	RulesVersion       string                    `json:"rules_version"`
-	Closure            uuid.UUID                 `json:"closure_id"`
-	Day                int                       `json:"day"`
-	TimeBefore         int                       `json:"time_before"`
-	TimeAfter          int                       `json:"time_after"`
-	Quarters           int                       `json:"portion_quarters"`
-	Discarded          int                       `json:"discarded_quarters"`
-	ZeroStreak         int                       `json:"zero_streak"`
-	RationID           *uuid.UUID                `json:"ration_id,omitempty"`
-	RationSource       *uuid.UUID                `json:"ration_source,omitempty"`
-	Check              *srd521.CheckReceipt      `json:"check,omitempty"`
-	Exhaustion         *srd521.ExhaustionReceipt `json:"exhaustion,omitempty"`
-	Unlocked           []string                  `json:"unlocked,omitempty"`
-	SourceIDs          []string                  `json:"source_ids"`
-	Reason             string                    `json:"reason"`
+	GoodberryNourished bool `json:"goodberry_nourished,omitempty"`
+	// Sustained says a magic item kept the character from needing food that day, so the
+	// day counts as none without it.
+	Sustained    bool                      `json:"sustained,omitempty"`
+	Water        *WaterReceipt             `json:"water,omitempty"`
+	Kind         string                    `json:"kind"`
+	RulesVersion string                    `json:"rules_version"`
+	Closure      uuid.UUID                 `json:"closure_id"`
+	Day          int                       `json:"day"`
+	TimeBefore   int                       `json:"time_before"`
+	TimeAfter    int                       `json:"time_after"`
+	Quarters     int                       `json:"portion_quarters"`
+	Discarded    int                       `json:"discarded_quarters"`
+	ZeroStreak   int                       `json:"zero_streak"`
+	RationID     *uuid.UUID                `json:"ration_id,omitempty"`
+	RationSource *uuid.UUID                `json:"ration_source,omitempty"`
+	Check        *srd521.CheckReceipt      `json:"check,omitempty"`
+	Exhaustion   *srd521.ExhaustionReceipt `json:"exhaustion,omitempty"`
+	Unlocked     []string                  `json:"unlocked,omitempty"`
+	SourceIDs    []string                  `json:"source_ids"`
+	Reason       string                    `json:"reason"`
 }
 
 type NutritionDay struct {
@@ -134,7 +137,10 @@ func ReadNutritionHistory(stats []byte) (*NutritionHistory, error) {
 	for i, d := range h.Days {
 		r := d.Receipt
 		rule, err := srd521.ResolveNutritionDay(streak, r.Quarters)
-		if err != nil || d.Hash == "" || r.Kind != "nutrition-day" || r.Closure == uuid.Nil || r.Day != first+i || r.TimeBefore/srd521.NutritionDaySeconds+1 != r.Day || r.TimeAfter != r.Day*srd521.NutritionDaySeconds || r.TimeBefore >= r.TimeAfter || r.ZeroStreak != rule.ZeroStreak || ((r.Quarters > 0 && !r.GoodberryNourished) != (r.RationID != nil && r.RationSource != nil)) || (r.GoodberryNourished && (r.Quarters != 4 || r.RationID != nil || r.RationSource != nil)) || r.Quarters > 0 && r.Discarded != 4-r.Quarters || r.Quarters == 0 && r.Discarded != 0 {
+		if r.Sustained {
+			rule.ZeroStreak = 0
+		}
+		if err != nil || d.Hash == "" || r.Kind != "nutrition-day" || r.Closure == uuid.Nil || r.Day != first+i || r.TimeBefore/srd521.NutritionDaySeconds+1 != r.Day || r.TimeAfter != r.Day*srd521.NutritionDaySeconds || r.TimeBefore >= r.TimeAfter || r.ZeroStreak != rule.ZeroStreak || (r.Quarters > 0 && !r.GoodberryNourished) != (r.RationID != nil) || r.RationSource != nil && r.RationID == nil || (r.GoodberryNourished && (r.Quarters != 4 || r.RationID != nil || r.RationSource != nil)) || r.Quarters > 0 && r.Discarded != 4-r.Quarters || r.Quarters == 0 && r.Discarded != 0 {
 			return nil, fmt.Errorf("Unreadable nutrition day history.")
 		}
 		streak = rule.ZeroStreak
@@ -170,6 +176,8 @@ type NutritionRation struct {
 	Quantity   int       `json:"quantity"`
 	Source     uuid.UUID `json:"-"`
 	Properties []byte    `json:"-"`
+	// Bead is a Bead of Nourishment, which is eaten whole.
+	Bead bool `json:"-"`
 }
 
 type NutritionPlan struct {
@@ -220,7 +228,24 @@ func readNutritionRations(ctx context.Context, db statedb.DBTX, campaign, actor 
 	if err != nil {
 		return nil, err
 	}
-	return append(append(unpacked, bought...), given...), nil
+	beads, err := readBeads(ctx, db, campaign, actor, lock)
+	if err != nil {
+		return nil, err
+	}
+	return slices.Concat(unpacked, bought, given, beads), nil
+}
+
+// readBeads returns the Beads of Nourishment at hand.
+func readBeads(ctx context.Context, db statedb.DBTX, campaign, actor uuid.UUID, lock bool) ([]NutritionRation, error) {
+	items, err := ReadMagicAtHand(ctx, db, campaign, actor, lock, srd521.BeadOfNourishmentID)
+	if err != nil {
+		return nil, err
+	}
+	var out []NutritionRation
+	for _, item := range items {
+		out = append(out, NutritionRation{ID: item.ID, Name: item.Item.Name, Quantity: item.Quantity, Properties: item.Properties, Bead: true})
+	}
+	return out, nil
 }
 
 func readNutritionItems(ctx context.Context, db statedb.DBTX, campaign, actor uuid.UUID, lock bool, slug, unit string) ([]NutritionRation, error) {

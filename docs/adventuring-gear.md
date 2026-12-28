@@ -110,6 +110,9 @@ GM has ruled who stands in its cone. A lowered hood leaves Dim Light for 5 feet.
 | Chest | 12 cubic feet |
 | Map or Scroll Case | 10 sheets of paper or 5 of parchment |
 
+A Bag of Holding, Handy Haversack, Portable Hole and Efficient Quiver are containers too,
+with [rules of their own](magic-item-powers.md#magic-containers).
+
 - **Web:** **Container contents** on the character sheet. Choose the container, select
   everything that should be in it, preview and confirm. Select nothing to empty it.
 - **Terminal:** `/backpack CONTAINER-ID [ITEM-ID …]`, then `/confirm-load` or
@@ -119,10 +122,13 @@ The SRD gives most gear a weight but no size. Edda counts 1 cubic foot for each 
 as a full Backpack does, unless the GM has measured the item (**Measure Backpack item
 volume**, or `/gm backpack-volume ITEM-ID MILLICUFT`). Gear with a dash for its weight
 weighs nothing. Ladders, poles and Heavy or Reach weapons fit in no container. An empty
-container can go into another one; a full one can't. Something the story gave that isn't
-in the SRD's lists has no known weight and can't be packed.
+container can go into another one; a full one can't. A magic weapon or armor weighs what
+the ordinary one does, and a magic item without a printed weight counts as weightless.
+Something the story gave that isn't in the SRD's lists has no known weight and can't be
+packed.
 
-Things in a container have to come out before they are used, worn, held or sold. A
+Things in a container have to come out before they are used, worn, held or sold. In a
+fight you can take out one thing at a time, with a Utilize action, and put nothing in. A
 packed container can be loaded on an animal; it then counts its own weight and its
 contents'.
 

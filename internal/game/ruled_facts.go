@@ -192,7 +192,8 @@ func withTargetFacts(properties, profile []byte) ([]byte, error) {
 func ruledFightArea(ctx context.Context, database statedb.DBTX, campaignID uuid.UUID, pc domain.PlayerCharacter, spell srd521.CohortSpell, slot int) (AreaRuling, string, error) {
 	area, _ := spell.Area()
 	none := fmt.Sprintf("%s needs a ruled %s you can reach with a clear path.", spell.Label, area.Shape)
-	if pc.CurrentLocationID == nil || area.UpTo || srd521.ZoneSpell(spell.ID) || restrains(spell.ID) || spell.ID == srd521.WebSpell || !slices.Contains([]string{"cone", "cube", "line", "sphere", "cylinder"}, area.Shape) {
+	around := srd521.IsItemStrike(spell.ID) && area.Shape == "emanation"
+	if pc.CurrentLocationID == nil || area.UpTo || srd521.ZoneSpell(spell.ID) || restrains(spell.ID) || spell.ID == srd521.WebSpell || !around && !slices.Contains([]string{"cone", "cube", "line", "sphere", "cylinder"}, area.Shape) {
 		return AreaRuling{}, none, nil
 	}
 	// A ruling the caster has for this scene answers, even when it refuses. One
@@ -212,6 +213,9 @@ func ruledFightArea(ctx context.Context, database statedb.DBTX, campaignID uuid.
 	}
 	if enc == nil || enc.Status != "active" {
 		return AreaRuling{}, none, nil
+	}
+	if around {
+		return strikeAround(pc, enc, spell, slot)
 	}
 	ruled, err := readRuledSpellFacts(ctx, database, campaignID, pc.ID)
 	if err != nil || len(ruled) == 0 {
@@ -259,6 +263,26 @@ func ruledFightArea(ctx context.Context, database statedb.DBTX, campaignID uuid.
 		r.Half = near
 	case "three-quarters":
 		r.ThreeQuarters = near
+	}
+	return r, "", nil
+}
+
+// strikeAround is the area of an item's strike around its user in a fight, which the declared
+// distances alone decide. Hues dazzle only whoever sees them.
+func strikeAround(pc domain.PlayerCharacter, enc *combat.Encounter, spell srd521.CohortSpell, slot int) (AreaRuling, string, error) {
+	r, _ := EmanationArea(pc.CurrentLocationID, enc, spell, slot)
+	area, _ := spell.Area()
+	for _, a := range enc.Actors {
+		if d := enc.DistanceTo(a.ID); a.Ally && a.HP > 0 && !enc.Away(a.ID) && d >= 0 && d <= area.SizeAt(spell.Level, slot) {
+			r.Creatures = append(r.Creatures, a.ID)
+		}
+	}
+	shimmers := srd521.StrikeAfter(spell.ID).Shimmers
+	if shimmers {
+		r.Creatures = slices.DeleteFunc(r.Creatures, func(id uuid.UUID) bool { return !enc.CanSee(id, pc.ID) })
+	}
+	if len(r.Creatures) == 0 && !area.User && !shimmers {
+		return AreaRuling{}, fmt.Sprintf("No creature in the fight is close enough for %s.", spell.Label), nil
 	}
 	return r, "", nil
 }

@@ -45,6 +45,8 @@ const (
 	GearAttack  = "attack"
 	GearUtilize = "utilize"
 	GearBonus   = "bonus"
+	// GearReaction calls a magic item back that a creature got out of.
+	GearReaction = "reaction"
 	// GearWork can't be done in a fight.
 	GearWork = "work"
 )
@@ -282,6 +284,10 @@ type GearHold struct {
 	Escapes []GearEscape
 	// Harm is the Piercing damage of each failed check, from the Hunting Trap.
 	Harm int
+	// Once is how many seconds a creature that failed can't try again. Tied says that a
+	// magic item lets go when its user does.
+	Once int
+	Tied bool
 }
 
 var gearHolds = []GearHold{
@@ -300,6 +306,13 @@ var gearHolds = []GearHold{
 	}},
 	{Slug: "hunting-trap", Source: TrapSource, Condition: ConditionTrapped, Name: "Hunting Trap", Harm: 1, Escapes: []GearEscape{
 		{Ability: "strength", Skill: "athletics", DC: 13, Does: "breaks free of the Hunting Trap"},
+	}},
+	{Slug: ropeEntangles, Source: prefix + "items/" + ropeEntangles, Condition: ConditionRestrained, Name: "Rope of Entanglement", Tied: true, Escapes: []GearEscape{
+		{Ability: "dexterity", Skill: "acrobatics", DC: 15, Does: "slips out of the Rope of Entanglement"},
+		{Ability: "strength", Skill: "athletics", DC: 15, Does: "gets out of the Rope of Entanglement"},
+	}},
+	{Slug: bandsHold, Source: prefix + "items/" + bandsHold, Condition: ConditionRestrained, Name: "Iron Bands", Once: 24 * 3600, Escapes: []GearEscape{
+		{Ability: "strength", Skill: "athletics", DC: 20, Breaks: true, Does: "breaks the Iron Bands"},
 	}},
 }
 
@@ -456,6 +469,9 @@ type LeftGear struct {
 	Fixed  bool   `json:"fixed,omitempty"`
 	// Worn is the damage that a Net has taken.
 	Worn int `json:"worn,omitempty"`
+	// Kept says that it is a magic item that stays among the character's things: it obeys its
+	// user from afar.
+	Kept bool `json:"kept,omitempty"`
 }
 
 // Hold is how it holds a creature.
@@ -567,6 +583,8 @@ func GearCostText(cost string) string {
 		return "Utilize action"
 	case GearBonus:
 		return "Bonus Action"
+	case GearReaction:
+		return "Reaction"
 	}
 	return "not in a fight"
 }

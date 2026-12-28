@@ -1,6 +1,11 @@
 package srd521
 
-import "fmt"
+import (
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+)
 
 // Told item powers (SRD 5.2.1 PDF pp. 215–255) are what an item does in the story and not
 // to a stat block: a wand that points at a secret door, or the mind-reading of a Crystal
@@ -29,9 +34,76 @@ type toldItem struct {
 	CohortSpell
 	toldSpell
 	casts, gives string
+	// table is what Edda rolls a die for as the item is used, and die that die.
+	table []toldRow
+	die   int
+	// breaks is the bonus, for each charge spent, of a check that Edda rolls against the
+	// storyteller's number (StorySpell.Breaks).
+	breaks int
+	// spends says that its item is used up by it, and gone once the power ends.
+	spends bool
+	// yields are the things that it puts into its user's hands.
+	yields []Yield
 }
 
-var toldItems = map[string]toldItem{
+// ItemWorksKey holds, on an item that its own power uses up, which use of the power that was.
+const ItemWorksKey = "srd521_works_as"
+
+// SpendsItem reports a power that uses its item up. The item stays with its owner as what it
+// has become, until the power ends.
+func SpendsItem(power string) bool { return toldItems[power].spends }
+
+// toldRow is one row of an item's table: what a roll up to most gives.
+type toldRow struct {
+	most int
+	text string
+}
+
+// powerUse begins the ID of a later use of an item's own power.
+const powerUse = "power-"
+
+// IsPowerUse reports a later use of an item's own power.
+func IsPowerUse(choice string) bool { return strings.HasPrefix(choice, powerUse) }
+
+// PowerUse is what a later use of an item's own power takes, whether it ends the power, and
+// what it does then.
+func PowerUse(id, choice string) (takes, does string, ends, ok bool) {
+	use := toldUseOf(id, choice)
+	if use == nil || !IsPowerUse(choice) {
+		return "", "", false, false
+	}
+	return use.Takes, use.Does, use.Ends, true
+}
+
+// ToldRoll is what an item's table gives as it is used.
+type ToldRoll struct {
+	Face int
+	Text string
+}
+
+// RollTold rolls on the table of an item's power. It is nil for one without a table.
+func RollTold(id string, dice Dice) (*ToldRoll, error) {
+	item := toldItems[id]
+	if item.die == 0 {
+		return nil, nil
+	}
+	_, face, err := RollCohortDice(1, item.die, dice)
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range item.table {
+		if face <= row.most {
+			return &ToldRoll{Face: face, Text: row.text}, nil
+		}
+	}
+	return nil, fmt.Errorf("the table of %s has no row for %d", item.Label, face)
+}
+
+// BreaksWith is the bonus of the check that an item's power makes with the charges it
+// spends, or 0.
+func BreaksWith(id string, charges int) int { return toldItems[id].breaks * charges }
+
+var toldItems = merge(wildPowers, wonderPowers, strikePowers, regaliaPowers, willfulPowers, holePowers, usefulPowers, map[string]toldItem{
 	SensorThoughts: {casts: DetectThoughtsSpell, CohortSpell: CohortSpell{Label: "Detect Thoughts through the sensor", Level: 2, Casting: CastingAction},
 		toldSpell: toldSpell{StorySpell: StorySpell{Seconds: 60, Once: true, Needs: ScryingSpell, Asks: readsMind, Check: sensorSees, Tells: mindTells,
 			Effect: "Through the sensor of their Scrying the caster reads what is most on a creature's mind. The spell needs no Concentration and ends with the Scrying."},
@@ -52,10 +124,10 @@ var toldItems = map[string]toldItem{
 		toldSpell: toldSpell{StorySpell: StorySpell{Tells: "Which secret door or trap within 60 feet is nearest, and in what direction the wand points, or that it does nothing because there is none",
 			Effect: "If a secret door or a trap is within 60 feet, the wand pulses and points at the one that is nearest."}}},
 	WandOfEnemyDetectionID: {gives: "for 1 minute, or until you stop holding the wand, you know the direction of the nearest creature within 60 feet that is Hostile to you, even one that is Invisible, ethereal, disguised or hidden, but not how far away it is", CohortSpell: CohortSpell{Label: "Enemy-finding", Casting: CastingAction},
-		toldSpell: toldSpell{StorySpell: StorySpell{Seconds: 60, Once: true, Tells: "In what direction the nearest creature is that is Hostile to the caster and within 60 feet, even one that is Invisible, ethereal, disguised or hidden, or that there is none. Don't say how far away it is",
+		toldSpell: toldSpell{StorySpell: StorySpell{Seconds: 60, Once: true, Follows: true, Kept: true, Tells: "In what direction the nearest creature is that is Hostile to the caster and within 60 feet, even one that is Invisible, ethereal, disguised or hidden, or that there is none. Don't say how far away it is",
 			Effect: "The holder knows the direction of the nearest creature that is Hostile to them and within 60 feet, but not how far away it is. Invisible, ethereal, disguised and hidden creatures count too. It ends if they stop holding the wand."},
 			Uses: []toldUse{{ID: CohortSense, Label: "Follow the wand again (no action)"}}}},
-}
+})
 
 func init() {
 	for id, item := range toldItems {
@@ -64,9 +136,25 @@ func init() {
 	}
 }
 
+// powerItem is the item whose own power this is.
+func powerItem(power string) string {
+	if IsSpellItem(power) {
+		return power
+	}
+	for _, id := range slices.Sorted(maps.Keys(spellItems)) {
+		if slices.ContainsFunc(spellItems[id].spells, func(s itemSpell) bool { return s.id == power }) {
+			return id
+		}
+	}
+	return power
+}
+
 // IsToldItem reports a power of an item, or a spell only an item casts, that the
 // storyteller plays.
 func IsToldItem(id string) bool { _, ok := toldItems[id]; return ok }
+
+// PowerItemName is what players call the item whose own power this is.
+func PowerItemName(power string) string { return itemLabel(powerItem(power)) }
 
 // itemCasts is the spell that an item's own way of casting it stands for, or id itself.
 func itemCasts(id string) string {

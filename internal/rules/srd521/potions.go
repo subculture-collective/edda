@@ -247,7 +247,13 @@ func (e PotionEffect) valid() bool {
 	}
 	if e.Item != "" {
 		power, ok := e.Power()
-		return ok && err == nil && e.Spell == power.Spell && e.Choice == "" && e.StartedAt >= 0 && e.ExpiresAt > e.StartedAt
+		return ok && err == nil && e.Spell == power.Spell && e.StartedAt >= 0 && e.ExpiresAt > e.StartedAt
+	}
+	if e.Dusted() {
+		return err == nil && e.Spell == InvisibilitySpell && e.Choice == "" && e.StartedAt >= 0 && e.ExpiresAt > e.StartedAt
+	}
+	if e.shrunk() {
+		return err == nil && e.Spell == EnlargeReduceSpell && e.Choice == ReduceChoice && e.StartedAt >= 0 && e.ExpiresAt > e.StartedAt
 	}
 	p, ok := e.potion()
 	return ok && err == nil && p.kept() && e.Spell == p.Spell && e.Choice == p.Choice && (p.ID != PotionOfResistanceID || p.Choice != "") && e.StartedAt >= 0 && e.ExpiresAt > e.StartedAt
@@ -328,6 +334,15 @@ func applyPotions(sheet *CharacterSheet, stats []byte) error {
 	for _, e := range live {
 		if power, worn := e.Power(); worn {
 			if e.WornStill(stats) {
+				if power.Guards > 0 {
+					guard := Term{Label: power.Name, Value: power.Guards, SourceID: power.Source()}
+					if ac, ok := sheet.Defenses["armor-class"]; ok {
+						sheet.Defenses["armor-class"] = derived(append(slices.Clone(ac.Derivation), guard)...)
+					}
+					for name, save := range sheet.Saves {
+						sheet.Saves[name] = derived(append(slices.Clone(save.Derivation), guard)...)
+					}
+				}
 				if power.Truesight > 0 {
 					sheet.Senses = append(sheet.Senses, SheetSense{ID: TruesightSense, Label: "Truesight (" + power.Name + ")", Feet: power.Truesight, Source: power.Source()})
 				}
@@ -337,6 +352,10 @@ func applyPotions(sheet *CharacterSheet, stats []byte) error {
 		}
 		if e.Stored() {
 			sheet.Capabilities = append(sheet.Capabilities, Capability{ID: "stored:" + e.Spell, Label: e.Name(), SourceID: SourceID(e.Spell)})
+			continue
+		}
+		if e.Dusted() {
+			sheet.Capabilities = append(sheet.Capabilities, Capability{ID: "dust:" + e.Potion, Label: e.Name() + ": you are Invisible until you make an attack roll, deal damage or cast a spell", SourceID: SourceID(e.Potion)})
 			continue
 		}
 		p, _ := e.potion()

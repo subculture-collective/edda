@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/db"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/game"
@@ -40,7 +41,7 @@ func useWornPower(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 	if item.Charges != nil {
 		keys[srd521.ItemChargesKey] = *item.Charges - 1
 	}
-	effect := power.Start(actionID, item, now)
+	effect := power.Start(actionID, item, now, prepared.Item.Laden)
 	if power.RestDie > 0 {
 		// Rolled now, because a wing that disappears on the clock rolls nothing.
 		// endWornPowers brings it forward with the end.
@@ -50,17 +51,40 @@ func useWornPower(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 		}
 		keys[srd521.ItemReadyKey] = effect.ExpiresAt + hours[0]*3600
 	}
+	if power.Daily {
+		keys[srd521.ItemSpentKey] = append(slices.Clone(item.Spent), item.ID)
+	}
+	if power.Planted {
+		// It stands in the ground where the character is, and no longer in a hand.
+		effect.Choice = pc.CurrentLocationID.String()
+		if err := guarded(ctx, tx, `UPDATE items SET equipped=false,updated_at=clock_timestamp() WHERE id=$1 AND player_character_id=$2 AND campaign_id=$3 AND equipped`, prepared.Item.ItemID, pc.ID, campaignID); err != nil {
+			return err
+		}
+	}
 	if power.Rations {
 		// endWornPowers gives back what is left at an early end.
 		keys[srd521.ItemLeftKey] = 0
+	}
+	strained := ""
+	if power.Strains {
+		keys[srd521.ItemStrainKey] = true
+		if item.Strained {
+			var err error
+			if strained, err = strainsWearer(ctx, tx, campaignID, pc, prepared.Encounter, item, actionID, now, dice); err != nil {
+				return err
+			}
+		}
 	}
 	if len(keys) > 0 {
 		if err := setItemProperties(ctx, tx, campaignID, pc.ID, prepared.Item.ItemID, keys); err != nil {
 			return err
 		}
 	}
+	if prepared.Item.Free {
+		r.Action = srd521.EndsFreely
+	}
 	r.Effect = &effect
-	r.Reason = fmt.Sprintf("%s uses the %s: %s.", pc.Name, item.Name, power.Does())
+	r.Reason = fmt.Sprintf("%s uses the %s: %s.", pc.Name, item.Name, power.Does()) + strained
 	if power.Rations {
 		r.Reason += " They work for " + srd521.TimeLeft(effect.ExpiresAt-now) + " more until a Long Rest."
 	}
@@ -68,6 +92,27 @@ func useWornPower(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domai
 		r.Reason += fmt.Sprintf(" Charges left: %d.", left)
 	}
 	return storePotion(ctx, tx, campaignID, pc.ID, effect)
+}
+
+// strainsWearer is the save against Exhaustion for using the ring again before a Long Rest.
+func strainsWearer(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, encounter *combat.Encounter, item srd521.ItemRecord, action string, now int, dice srd521.Dice) (string, error) {
+	saver, err := saverFor(ctx, tx, campaign, pc.ID, pc.CurrentLocationID, pc.ID, "constitution", "none", srd521.XRaySaveDC, encounter)
+	if err != nil {
+		return "", err
+	}
+	saver.notSpell()
+	save, err := saver.Save.Roll(dice)
+	if err != nil {
+		return "", err
+	}
+	if save.Success {
+		return " The Constitution save against Exhaustion succeeds.", nil
+	}
+	receipt, err := GainExhaustion(ctx, tx, campaign, pc.ID, encounter, srd521.ExhaustionLevel{ID: "x-ray:" + action, Source: "srd-5.2.1:content/items/" + item.ID}, now)
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf(" The Constitution save fails: Exhaustion %d → %d.", receipt.Before, receipt.After), nil
 }
 
 // endWornPowers ends the given live effects of worn items at campaign second now.
@@ -119,14 +164,15 @@ func flightLost(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID) (
 // attuned, or that merged into a Wild Shape form. It runs with settleItemMaximums.
 // The note says what ended.
 func settleWornPowers(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID) (string, error) {
-	rows, err := tx.Query(ctx, `SELECT id,name,stats FROM player_characters WHERE campaign_id=$1 AND jsonb_path_exists(stats,'$.srd521_potions[*].item') ORDER BY id FOR UPDATE`, campaignID)
+	rows, err := tx.Query(ctx, `SELECT id,name,stats,current_location_id FROM player_characters WHERE campaign_id=$1 AND jsonb_path_exists(stats,'$.srd521_potions[*].item') ORDER BY id FOR UPDATE`, campaignID)
 	if err != nil {
 		return "", err
 	}
 	type character struct {
-		ID    uuid.UUID
-		Name  string
-		Stats []byte
+		ID       uuid.UUID
+		Name     string
+		Stats    []byte
+		Location *uuid.UUID
 	}
 	characters, err := pgx.CollectRows(rows, pgx.RowToStructByPos[character])
 	if err != nil || len(characters) == 0 {
@@ -138,7 +184,16 @@ func settleWornPowers(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID) (str
 	}
 	note := ""
 	for _, c := range characters {
-		ended := srd521.EndedWornPowers(c.Stats, now)
+		light, ruled, err := game.PlayerLight(ctx, tx, campaignID, c.ID, c.Stats, c.Location, now)
+		if err != nil {
+			return "", err
+		}
+		ended := srd521.EndedWornPowers(c.Stats, now, ruled && !srd521.InShadow(light))
+		left, err := leftStanding(ctx, tx, c.ID, c.Stats, c.Location, now)
+		if err != nil {
+			return "", err
+		}
+		ended = append(ended, left...)
 		if len(ended) == 0 {
 			continue
 		}
@@ -157,12 +212,39 @@ func settleWornPowers(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID) (str
 	return note, nil
 }
 
+// leftStanding is the effect of each planted rod whose character has gone elsewhere, for
+// which they pull it out, or who no longer has it.
+func leftStanding(ctx context.Context, tx pgx.Tx, character uuid.UUID, stats []byte, location *uuid.UUID, now int) ([]srd521.PotionEffect, error) {
+	live, err := srd521.DecodePotionEffects(stats)
+	if err != nil {
+		return nil, err
+	}
+	var left []srd521.PotionEffect
+	for _, e := range live {
+		if !e.Planted() || e.ExpiresAt <= now {
+			continue
+		}
+		var owned bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM items WHERE id=$1 AND player_character_id=$2 AND quantity>0)`, e.Item, character).Scan(&owned); err != nil {
+			return nil, err
+		}
+		if !owned || location == nil || location.String() != e.Choice {
+			left = append(left, e)
+		}
+	}
+	return left, nil
+}
+
 // restWornPowers gives Boots of Speed all their time back once their wearer finishes a
-// Long Rest.
+// Long Rest, and lets a Ring of X-ray Vision be used again without a save.
 func restWornPowers(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, effect *srd521.EffectReceipt) error {
+	if srd521.FinishedShortRest(effect) { // A Hat of Many Spells gives a spell again.
+		_, err := tx.Exec(ctx, `UPDATE items SET properties=properties-$1::text,updated_at=clock_timestamp() WHERE player_character_id=$2 AND campaign_id=$3 AND properties ? $1::text AND properties->>'srd521_item' LIKE '%/items/'||$4::text||'/%'`, srd521.ItemStrainKey, actorID, campaignID, srd521.HatOfManySpellsID)
+		return err
+	}
 	if !srd521.FinishedLongRest(effect) {
 		return nil
 	}
-	_, err := tx.Exec(ctx, `UPDATE items SET properties=properties-$1::text,updated_at=clock_timestamp() WHERE player_character_id=$2 AND campaign_id=$3 AND properties ? $1::text`, srd521.ItemLeftKey, actorID, campaignID)
+	_, err := tx.Exec(ctx, `UPDATE items SET properties=properties-$1::text[],updated_at=clock_timestamp() WHERE player_character_id=$2 AND campaign_id=$3 AND properties ?| $1::text[]`, []string{srd521.ItemLeftKey, srd521.ItemStrainKey}, actorID, campaignID)
 	return err
 }

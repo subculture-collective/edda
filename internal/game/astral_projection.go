@@ -45,7 +45,7 @@ var astralNeeds = []struct {
 func prepareAstral(ctx context.Context, database statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, plan *CohortPlan, trip srd521.Trip, now int, lock bool) (string, error) {
 	story := plan.Story
 	if srd521.IsAstral(story.Plane) {
-		return "You are on the " + srd521.PlaneName(story.Plane) + " already. Cast here, the spell would end at once.", nil
+		return "You are " + srd521.InPlane(story.Plane) + " already. Cast here, the spell would end at once.", nil
 	}
 	if reason, err := ownBodyReason(ctx, database, campaign.ID, pc, now, story.Spell.Label); reason != "" || err != nil {
 		return reason, err

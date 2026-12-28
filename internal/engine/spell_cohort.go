@@ -39,8 +39,14 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		item = plan.Item.Casting
 	} else if plan.Item.Charged() {
 		var err error
-		if charges, err = useSpellItem(ctx, tx, campaignID, pc, sheet, plan.Item, dice); err != nil {
+		if charges, err = useSpellItem(ctx, tx, campaignID, pc, sheet, encounter, plan.Item, dice); err != nil {
 			return nil, err
+		}
+		if charges.Wild {
+			return pullsWild(ctx, tx, campaignID, pc, &envelope.Build, sheet, plan, encounter, request, charges, prepared.Clock, dice)
+		}
+		if charges.Torn() {
+			return srd521.TornItemCast(&envelope.Build, sheet, request.Intent.EntryID, charges, prepared.Clock), nil
 		}
 		item = plan.Item.Casting
 	} else if plan.Item != nil {
@@ -88,10 +94,16 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	// Neither does a potion's spell, nor what an item does in the story.
 	if plan.Story != nil && srd521.FollowUp(plan.Choice) && len(plan.Targets) > 0 {
 		image = slices.ContainsFunc(plan.Story.Live, func(m game.StoryMagic) bool {
-			return m.Cast == plan.Targets[0].ID && (m.Contract().Permanent(m.Slot) || m.Unheld || srd521.IsToldItem(m.Spell))
+			return m.Cast == plan.Targets[0].ID && (m.Contract().Permanent(m.Slot) || m.Unheld || m.Contract().Open || srd521.IsToldItem(m.Spell))
 		})
 	}
-	r, err := srd521.BeginCohortCastWithImage(&envelope.Build, sheet, request.Intent.EntryID, request.Intent.SlotLevel, request.ActionID.String(), prepared.Clock, image)
+	var r *srd521.CohortCastReceipt
+	var err error
+	if plan.Into != nil {
+		r, err = srd521.BeginStoring(&envelope.Build, sheet, request.Intent.EntryID, request.Intent.SlotLevel, prepared.Clock)
+	} else {
+		r, err = srd521.BeginCohortCastWithImage(&envelope.Build, sheet, request.Intent.EntryID, request.Intent.SlotLevel, request.ActionID.String(), prepared.Clock, image)
+	}
 	envelope.Build.Casting.Focus = hadFocus
 	if err != nil || len(targets) == 0 {
 		return nil, ErrActionRefresh
@@ -181,7 +193,13 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 	// Who is immune to the spell is left out of it. A new casting that then reaches nobody
 	// ends there, and its Concentration with it.
 	nobody := false
-	if slow == nil || !slow.Failed {
+	if plan.Into != nil && (slow == nil || !slow.Failed) {
+		// The item takes the spell, so it reaches nobody now.
+		nobody = true
+		if err := storeSpell(ctx, tx, campaignID, pc.ID, plan, sheet, r); err != nil {
+			return nil, err
+		}
+	} else if slow == nil || !slow.Failed {
 		if targets, nobody, err = shutOut(ctx, tx, campaignID, pc.ID, plan, targets, prepared.Clock, r); err != nil {
 			return nil, err
 		}
@@ -491,6 +509,17 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 				return nil, err
 			}
 		}
+	case plan.Spheres != nil:
+		over, err := confirmSpheres(ctx, tx, campaignID, pc, plan, targets, encounter, request, r, srd521.SpellSaveDC(sheet), dice)
+		if err != nil {
+			return nil, err
+		}
+		if over {
+			casting.Concentration, r.After = nil, nil
+			if err := saveCaster(ctx, tx, campaignID, pc.ID, &envelope.Build, pc.HP); err != nil {
+				return nil, err
+			}
+		}
 	case spell.ID == srd521.DaylightSpell:
 		r.Results = append(r.Results, srd521.CohortResult{Target: "Daylight", Outcome: plan.Daylight.Outcome()})
 		if plan.Daylight.Dazzles {
@@ -741,6 +770,9 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		}
 	case srd521.IsCircleSpell(spell.ID):
 		if err := confirmCircle(ctx, tx, campaignID, pc, prepared, sheet, targets, encounter, request, r, dice); err != nil {
+			return nil, err
+		}
+		if err := strikeEnds(ctx, tx, campaignID, pc, plan, encounter, request, r, dice); err != nil {
 			return nil, err
 		}
 		if plan.HoldsNobody && spell.Concentration > 0 {
@@ -1099,7 +1131,7 @@ func confirmSpellCohort(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 		if r.After == nil {
 			break // It saved.
 		}
-		outcome, err := polymorph(ctx, tx, campaignID, pc, &envelope.Build, first, r.After, encounter, r.TimeAfter)
+		outcome, err := polymorph(ctx, tx, campaignID, pc, &envelope.Build, first, r.After, item != nil && item.Mind, encounter, r.TimeAfter)
 		if err != nil {
 			return nil, err
 		}

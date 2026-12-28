@@ -204,12 +204,16 @@ func TestParseGoods(t *testing.T) {
 	if gift, err := parseItemGift(map[string]any{"name": "Torch", "from": mara.String(), "reason": "She hands it back"}); err != nil || gift.From != mara || gift.Name != "Torch" {
 		t.Errorf("take back: %+v, %v", gift, err)
 	}
+	// Or somebody who is there casts spells into a ring that the character has.
+	if gift, err := parseItemGift(map[string]any{"name": "Ring of Spell Storing", "spells": []any{"Web"}, "from": mara.String(), "reason": "For the road"}); err != nil || gift.From != mara || !slices.Equal(gift.Spells, []string{"Web"}) {
+		t.Errorf("spells cast into a ring: %+v, %v", gift, err)
+	}
 	for name, args := range map[string]map[string]any{
-		"a name for a person":  {"name": "Torch", "from": "Mara", "reason": "Back"},
-		"nobody":               {"name": "Torch", "from": uuid.Nil.String(), "reason": "Back"},
-		"both names":           {"equipment": "Torch", "name": "Torch", "from": mara.String(), "reason": "Back"},
-		"with a description":   {"name": "Torch", "description": "Lit.", "from": mara.String(), "reason": "Back"},
-		"with spells and from": {"name": "Page", "spells": []any{"Web"}, "from": mara.String(), "reason": "Back"},
+		"a name for a person": {"name": "Torch", "from": "Mara", "reason": "Back"},
+		"nobody":              {"name": "Torch", "from": uuid.Nil.String(), "reason": "Back"},
+		"both names":          {"equipment": "Torch", "name": "Torch", "from": mara.String(), "reason": "Back"},
+		"with a description":  {"name": "Torch", "description": "Lit.", "from": mara.String(), "reason": "Back"},
+		"spells and no name":  {"spells": []any{"Web"}, "from": mara.String(), "reason": "Back"},
 	} {
 		if gift, err := parseItemGift(args); err == nil {
 			t.Errorf("take back %s was accepted: %+v", name, gift)

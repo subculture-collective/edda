@@ -37,6 +37,12 @@ type toldUse struct {
 	Tells string
 	// Quiet says that the use asks the storyteller nothing.
 	Quiet bool
+	// Takes is what a use of an item's own power takes (IsPowerUse): ActionMagic,
+	// ActionUtilize, EndsWithBonus, or "" for no action.
+	Takes string
+	// Ends says that the use ends the power, and Does what it does then.
+	Ends bool
+	Does string
 }
 
 // toldSpell is a told spell without what its contract for casting already says.

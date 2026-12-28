@@ -12,7 +12,7 @@ import (
 )
 
 // plays uses an item's power that the storyteller plays, or a spell that the item casts
-// in its own way.
+// in its own way. It returns what came of it, and the whole receipt as players read it.
 func (s sceneTable) plays(entry string, item uuid.UUID, values game.SceneAnswers, faces ...int) string {
 	s.t.Helper()
 	intent := chargeIntent(entry, item, 0)
@@ -30,7 +30,8 @@ func (s sceneTable) plays(entry string, item uuid.UUID, values game.SceneAnswers
 	if !p.Available || len(p.Targets) == 0 {
 		s.t.Fatalf("%s: %q", entry, p.Reason)
 	}
-	return outcomes(receiptAs[srd521.CohortCastReceipt](s.t, s.roll(s.request(p, p.Targets[0].ID), faces...)))
+	result := s.roll(s.request(p, p.Targets[0].ID), faces...)
+	return outcomes(receiptAs[srd521.CohortCastReceipt](s.t, result)) + "\n" + result.Narrative
 }
 
 func TestIntegrationGreaterCrystalBalls(t *testing.T) {
@@ -101,7 +102,7 @@ func TestIntegrationSecretAndEnemyWands(t *testing.T) {
 	has(t, s.plays(again, uuid.Nil, game.SceneAnswers{"tells": word("West now")}), "West now")
 	// It ends when the wand is put away.
 	away := s.roll(s.request(s.previewIntent(game.ActionIntent{Kind: srd521.EquipmentRemove, EntryID: enemies.String()}), uuid.Nil))
-	has(t, away.Narrative, "no longer holds the wand, and its Enemy-finding ends")
+	has(t, away.Narrative, "no longer holds the Wand of Enemy Detection, and its Enemy-finding ends")
 	if strings.Contains(s.tells(), "Enemy-finding") {
 		t.Fatal(s.tells())
 	}

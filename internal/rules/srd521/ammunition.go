@@ -18,9 +18,20 @@ func AmmunitionBundle(identity string) (string, int) {
 	return slug, n
 }
 
+// quiverShots is how many Arrows, Bolts and things like them an Efficient Quiver holds.
+const quiverShots = 60
+
+// MixesAmmunition reports a store that holds more than one kind of ammunition at once.
+func MixesAmmunition(identity string) bool {
+	return identity == EquipmentIdentityForSlug(EfficientQuiverID)
+}
+
 // AmmunitionCapacity returns only a printed piece limit for a matching
 // ammunition store. Pouches have no general piece limit.
 func AmmunitionCapacity(identity, slug string) int {
+	if MixesAmmunition(identity) && (slug == "arrows" || slug == "bolts" || slug == "needles") {
+		return quiverShots
+	}
 	if identity == EquipmentIdentityForSlug("quiver") && slug == "arrows" || identity == EquipmentIdentityForSlug("case-crossbow-bolt") && slug == "bolts" {
 		return gearCount(identity, "capacity", slug)
 	}

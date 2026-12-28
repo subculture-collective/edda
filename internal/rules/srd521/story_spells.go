@@ -64,6 +64,8 @@ const (
 	// StoryRecall and StoryHide move a Secret Chest between the planes.
 	StoryRecall = "recall-chest"
 	StoryHide   = "hide-chest"
+	// StoryFold folds up the cloth of a Well of Many Worlds, which closes its portal.
+	StoryFold = "fold-cloth"
 )
 
 const (
@@ -79,6 +81,8 @@ type StorySpell struct {
 	Seconds int
 	// Dispelled marks a spell that lasts until something dispels it.
 	Dispelled bool
+	// Open marks what stays until somebody closes it: the portal of a Well of Many Worlds.
+	Open bool
 	// Effect is what the spell does. It calls the character "the caster", for
 	// the player and the storyteller alike.
 	Effect string
@@ -121,6 +125,18 @@ type StorySpell struct {
 	Saves, Resisted string
 	// Needs is a spell of the same caster that this one works through and ends with.
 	Needs string
+	// Follows says that it stays with the caster wherever they go, and Kept that it ends once
+	// the item that did it is put away.
+	Follows, Kept bool
+	// Departs says that it takes the caster out of the fight that they are in.
+	Departs bool
+	// Many says that an item can do it again while it still lasts from the last time.
+	Many bool
+	// Eased asks whether the creature that makes the saving throw has Advantage on it.
+	Eased string
+	// Breaks is the number that the storyteller says a check must reach, and Check the die
+	// roll that Edda makes against it (told_items.go).
+	Breaks string
 }
 
 // storySpells are the spells that change the scene, the travel spells, those that
@@ -189,6 +205,9 @@ var sceneSpells = []StorySpell{
 
 // StorySpellByID returns a story spell's contract.
 func StorySpellByID(id string) (StorySpell, bool) {
+	if id == WellOfManyWorldsID {
+		return openWell(), true
+	}
 	i := slices.IndexFunc(storySpells, func(s StorySpell) bool { return s.ID == id })
 	if i < 0 {
 		return StorySpell{}, false
@@ -259,15 +278,18 @@ func storyChoices(id string) []SpellChoice {
 	case DreamSpell:
 		return []SpellChoice{{ID: DreamVisit, Label: "Talk with the sleeper"}, {ID: DreamNightmare, Label: "Terrify the sleeper with a message of up to ten words"}}
 	}
-	return slices.Concat(placeWardChoices(id), wallChoices(id), barrierChoices(id), directedChoices(id), liftChoices(id), cloneChoices(id), truePolymorphChoices(id))
+	return slices.Concat(placeWardChoices(id), wallChoices(id), barrierChoices(id), directedChoices(id), liftChoices(id), cloneChoices(id), truePolymorphChoices(id), toldPowerChoices(id))
 }
 
 func storyChoiceRequired(id string) bool { return len(storyChoices(id)) > 0 }
 
 // Lasts reports a spell whose effect goes on after the casting.
 func (s StorySpell) Lasts() bool {
-	return s.Seconds > 0 || s.Dispelled || s.Concentration > 0 || s.ID == CreationSpell || s.Stays || s.Serves
+	return s.Seconds > 0 || s.Endless() || s.Concentration > 0 || s.ID == CreationSpell || wildItems[s.ID].wild != nil || s.Stays || s.Serves
 }
+
+// Endless reports a spell or a power that no span of time ends.
+func (s StorySpell) Endless() bool { return s.Dispelled || s.Open }
 
 // Span is how long a casting with choice at slot lasts in seconds, extended by
 // Extended Spell or not. It is 0 for an instantaneous spell and one that lasts until
@@ -436,10 +458,13 @@ func (s StorySpell) Uses(hidden bool) []SpellChoice {
 		} else {
 			use(StoryHide, "Send your chest away again (Magic action)")
 		}
-	case TransportPlantsSpell, GateSpell, TeleportCircleSpell:
+	case TransportPlantsSpell, GateSpell, TeleportCircleSpell, WellOfManyWorldsID:
 		step, send := travelUses(s.ID)
 		use(StoryStep, step)
 		use(StorySend, send)
+		if s.Open {
+			use(StoryFold, "Fold the cloth up, which closes the portal (Magic action)")
+		}
 	case TreeStrideSpell:
 		use(StoryStride, "Go from one tree to another (10 feet of movement, once a turn)")
 	case BlinkSpell:
@@ -448,6 +473,8 @@ func (s StorySpell) Uses(hidden bool) []SpellChoice {
 		use(StoryEnterDream, "Enter the dream, if the creature sleeps now (no action)")
 	case ResilientSphereSpell:
 		use(StoryRoll, "Roll the sphere you are in (action)")
+	case beadBursts:
+		use(StoryRoll, "Roll the sphere you are in (Utilize action)")
 	case ControlWaterSpell:
 		out = append(out, waterUses()...)
 		use(StorySpring, "Creatures are in your whirlpool (no action)")
@@ -476,9 +503,11 @@ func (s StorySpell) Uses(hidden bool) []SpellChoice {
 	case PlanarBindingSpell, SimulacrumSpell, PlanarAllySpell:
 		out = append(out, servesUses(s.ID)...)
 	}
+	ends := false
 	if s.Told {
 		for _, u := range toldSpells[s.ID].Uses {
 			use(u.ID, u.Label)
+			ends = ends || u.Ends
 		}
 	}
 	if s.Illusion {
@@ -487,7 +516,7 @@ func (s StorySpell) Uses(hidden bool) []SpellChoice {
 	// A caster dismisses a spell with a time span; what Awaken, Power Word Stun and a
 	// spell without a duration did stays, and ending concentration has a button of its own.
 	// A Teleportation Circle closes by itself after a round.
-	if s.Concentration == 0 && s.ID != AwakenSpell && s.ID != PowerWordStunSpell && s.ID != IceStormSpell && s.ID != TeleportCircleSpell && !IsAfterEffect(s.ID) && (s.Seconds > 0 || s.ID == CreationSpell) {
+	if s.Concentration == 0 && s.ID != AwakenSpell && s.ID != PowerWordStunSpell && s.ID != IceStormSpell && s.ID != TeleportCircleSpell && !IsAfterEffect(s.ID) && !ends && !(IsItemPower(s.ID) && !s.Kept) && (s.Seconds > 0 || s.ID == CreationSpell) {
 		use(StoryEnd, "Dismiss "+s.Label+" (no action)")
 	}
 	return out
@@ -496,7 +525,7 @@ func (s StorySpell) Uses(hidden bool) []SpellChoice {
 // StoryUse reports a later use of a live story spell.
 func StoryUse(choice string) bool {
 	switch choice {
-	case StoryEnd, StoryCommand, StoryWeather, StoryArea, StoryRecall, StoryHide, StoryStep, StorySend, StoryStride, StoryBlinkBack, StoryEnterDream, StorySpring, StoryGround, StoryTerrain, StoryRoll, StoryHound, StoryImage, StoryShift, StoryHome, FoesNotice:
+	case StoryEnd, StoryFold, StoryCommand, StoryWeather, StoryArea, StoryRecall, StoryHide, StoryStep, StorySend, StoryStride, StoryBlinkBack, StoryEnterDream, StorySpring, StoryGround, StoryTerrain, StoryRoll, StoryHound, StoryImage, StoryShift, StoryHome, FoesNotice:
 		return true
 	}
 	return WaterAgain(choice) != "" || liftLater(choice) || cloneUse(choice) || servesUse(choice) || JarUse(choice)

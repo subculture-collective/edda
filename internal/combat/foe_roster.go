@@ -3,6 +3,7 @@ package combat
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	"github.com/google/uuid"
@@ -15,6 +16,10 @@ import (
 // that waits for the decision; the intent's SlotLevel is the slot.
 const EncounterCounterspell = "combat-counterspell"
 
+// EncounterAbsorb takes the Reaction of an Ioun Stone of Absorption, which cancels the
+// waiting spell without a cast.
+const EncounterAbsorb = "combat-absorb-spell"
+
 // FoeSpellTrigger is a foe's spell that waits, before it takes effect, for
 // the player's Counterspell decision, or for its Shield against Magic Missile.
 // TargetID is then the caster.
@@ -24,6 +29,9 @@ type FoeSpellTrigger struct {
 	// can't cast Counterspell.
 	Shield      bool `json:"shield,omitempty"`
 	Uncountered bool `json:"uncountered,omitempty"`
+	// Stone names the Ioun Stone that can cancel it, and Level is the spell's.
+	Stone string `json:"stone,omitempty"`
+	Level int    `json:"level,omitempty"`
 }
 
 // Casting words what the foe is doing: "casting Hold Person on you".
@@ -37,15 +45,19 @@ func (t FoeSpellTrigger) Casting() string {
 	return "casting Healing Word on itself"
 }
 
-// Answers names the spells the player can answer it with.
+// Answers names what the player can answer it with.
 func (t FoeSpellTrigger) Answers() string {
-	switch {
-	case t.Shield && t.Uncountered:
-		return "Shield"
-	case t.Shield:
-		return "Shield or Counterspell"
+	var with []string
+	if t.Shield {
+		with = append(with, "Shield")
 	}
-	return "Counterspell"
+	if !t.Uncountered {
+		with = append(with, "Counterspell")
+	}
+	if t.Stone != "" {
+		with = append(with, "the "+t.Stone)
+	}
+	return strings.Join(with, " or ")
 }
 
 // RosterOf is creature id's roster stat block, or nil.
@@ -175,6 +187,16 @@ func (a EncounterActor) UseSpent(use string) bool { return slices.Contains(a.Spe
 // FoeSpellPending reports a foe's spell waiting for the Counterspell decision.
 func (e *Encounter) FoeSpellPending() bool {
 	return e.Reaction != nil && e.Reaction.Pending != nil && e.Reaction.Pending.FoeSpell != nil
+}
+
+// SpendAbsorb spends the Reaction that an Ioun Stone of Absorption takes to cancel the
+// waiting spell. It is no cast, so a rage doesn't stop it.
+func (e *Encounter) SpendAbsorb() error {
+	if e.Status != "active" || e.Active().Player || e.Reaction == nil || !e.Reaction.Available || !e.FoeSpellPending() || e.Reaction.Pending.FoeSpell.Stone == "" {
+		return fmt.Errorf("No eligible reaction is pending.")
+	}
+	e.Reaction.Available = false
+	return nil
 }
 
 // SpendCounterspell spends the player's Reaction on the pending spell.

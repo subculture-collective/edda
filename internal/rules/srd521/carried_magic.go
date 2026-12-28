@@ -5,6 +5,8 @@ package srd521
 // a lantern is lit like any other (internal/game/lamp.go).
 const (
 	LanternOfRevealingID = "lantern-of-revealing"
+	// BeadOfNourishmentID is eaten instead of a day's Rations (internal/game/nutrition.go).
+	BeadOfNourishmentID = "bead-of-nourishment"
 
 	// LanternRevealsFeet is the Bright Light in which Invisible creatures are visible.
 	LanternRevealsFeet = 30
@@ -17,6 +19,7 @@ type carriedMagic struct {
 	gives string
 }
 
-var carriedMagicItems = map[string]carriedMagic{
+var carriedMagicItems = merge(containerItems, map[string]carriedMagic{
+	BeadOfNourishmentID:  {gives: "it dissolves on the tongue, tastes of nothing and feeds as well as 1 day of Rations; it is eaten as the food of a day"},
 	LanternOfRevealingID: {gives: "lit, it burns for 6 hours on a flask of Oil and sheds Bright Light for 30 feet and Dim Light for 30 feet more; Invisible creatures and objects in its Bright Light are visible, and lowering its hood, a Utilize action, leaves Dim Light for 5 feet"},
-}
+})

@@ -2,6 +2,8 @@ package srd521
 
 import (
 	"encoding/json"
+	"maps"
+	"math/rand"
 	"strings"
 	"testing"
 )
@@ -49,7 +51,7 @@ func TestMagicGiftNamed(t *testing.T) {
 		"Belt of Giant Strength":      "name the giant",
 		"Weapon, +1":                  "made from",
 		"Spell Scroll":                "name the scroll's spell",
-		"Amulet of the Planes":        "doesn't play",
+		"Oathbow":                     "doesn't play",
 		"+1 Arrowheads":               "",
 		"Longsword":                   "",
 		"Potion of Healing":           "",
@@ -71,6 +73,44 @@ func TestMagicGiftNamed(t *testing.T) {
 		}
 		if _, found, err := MagicGiftNamed(name); !found || err != nil {
 			t.Errorf("the tool names %q: %v %v", name, found, err)
+		}
+	}
+}
+
+// TestEveryPlayedItemSaysWhatItDoes describes every item a storyteller can give, as given
+// and once somebody is attuned to it.
+func TestEveryPlayedItemSaysWhatItDoes(t *testing.T) {
+	gifts, err := magicGifts()
+	if err != nil || len(gifts) < 100 {
+		t.Fatalf("%d gifts: %v", len(gifts), err)
+	}
+	dice := rand.New(rand.NewSource(1))
+	for key, gift := range gifts {
+		properties := map[string]any{"srd521_attuned": true}
+		maps.Copy(properties, gift.Properties)
+		contents, err := gift.Item.Contents(dice)
+		if err != nil {
+			t.Errorf("%s: %v", key, err)
+		}
+		if contents != nil && gift.Item.Listing.RollsType() == "" {
+			t.Errorf("%s: a shop doesn't roll it", key)
+		}
+		maps.Copy(properties, contents)
+		raw, err := json.Marshal(properties)
+		if err != nil {
+			t.Fatal(err)
+		}
+		item, ok := ReadMagicItem(raw)
+		if !ok || !item.Playable() {
+			t.Errorf("%s: its record isn't one", key)
+		}
+		for _, gives := range []string{gift.Item.Gives(), item.Gives()} {
+			if gives == "" || strings.Contains(gives, "%!") || strings.Contains(gives, "  ") || strings.Contains(gives, "it, while you") || strings.Contains(gives, "1 13") || strings.HasSuffix(gives, ".") {
+				t.Errorf("%s: %q", key, gives)
+			}
+		}
+		if _, ok := DecodeItemRecord("one", raw, true, true); !ok && spellItems[item.castID()].spells != nil {
+			t.Errorf("%s: its state isn't readable: %s", key, raw)
 		}
 	}
 }

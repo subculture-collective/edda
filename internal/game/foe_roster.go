@@ -227,10 +227,10 @@ func applyCounterspell(ctx context.Context, database statedb.DBTX, campaign doma
 	p := result.Preview
 	refuse := func(reason string) error { p.Available, p.Reason = false, reason; return nil }
 	trigger := encounter.Reaction.Pending
-	if intent.Kind != combat.EncounterCounterspell && intent.Kind != combat.EncounterShield && intent.Kind != combat.EncounterDecline {
+	if intent.Kind != combat.EncounterCounterspell && intent.Kind != combat.EncounterShield && intent.Kind != combat.EncounterAbsorb && intent.Kind != combat.EncounterDecline {
 		return refuse("Choose or decline the pending reaction before continuing.")
 	}
-	if intent.Ability != "" || intent.Skill != "" || intent.EntryID != "" || (intent.Kind == combat.EncounterDecline && intent.SlotLevel != 0) || encounter.Active().Player || encounter.Active().ID != trigger.TargetID {
+	if intent.Ability != "" || intent.Skill != "" || intent.EntryID != "" || ((intent.Kind == combat.EncounterDecline || intent.Kind == combat.EncounterAbsorb) && intent.SlotLevel != 0) || encounter.Active().Player || encounter.Active().ID != trigger.TargetID {
 		return refuse("This reaction trigger is unavailable.")
 	}
 	p.Modifier = nil
@@ -253,6 +253,19 @@ func applyCounterspell(ctx context.Context, database statedb.DBTX, campaign doma
 	}
 	if intent.Kind == combat.EncounterDecline {
 		p.Options = []string{waiting + " Declining spends no Reaction or spell slot; the spell takes effect and the creature's turn goes on."}
+		return nil
+	}
+	if intent.Kind == combat.EncounterAbsorb {
+		copy := *encounter
+		state := *encounter.Reaction
+		copy.Reaction = &state
+		id, name := srd521.AbsorbingStone(pc.Stats, spell.Level, result.Clock)
+		if id == "" || copy.SpendAbsorb() != nil {
+			return refuse("No Ioun Stone orbiting your head can cancel this spell.")
+		}
+		p.SourceIDs = []string{srd521.EquipmentIdentityForSlug(srd521.IounStoneID), srd521.SourceID(spell.Spell), "srd-5.2.1:content/combat/reactions"}
+		p.Costs = []ActionCost{{ResourceID: "reaction", Amount: 1}}
+		p.Options = []string{fmt.Sprintf("%s The %s cancels it (Reaction): it has no effect, and what the creature spent on it is wasted. That takes %d of the %d levels of spells the stone can cancel before it loses its magic.", waiting, name, spell.Level, srd521.AbsorbLevels)}
 		return nil
 	}
 	sheet, err := srd521.Project(pc.Stats, pc.Level, pc.HP, pc.MaxHP, pc.Experience)

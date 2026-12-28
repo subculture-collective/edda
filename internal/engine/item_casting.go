@@ -26,14 +26,11 @@ func mayRule(ctx context.Context, tx pgx.Tx, pc domain.PlayerCharacter, spell st
 // reading needs and uses the scroll up.
 func readCastScroll(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, encounter *combat.Encounter, item *game.ItemCast, dice srd521.Dice) (*srd521.ScrollReceipt, error) {
 	req := *item.Scroll
-	conditions, err := srd521.DecodeConditions(pc.Stats)
-	if a := encounterActor(encounter, pc.ID); activeEncounter(encounter) && a != nil {
-		conditions, err = a.Conditions, nil
-	}
+	conditions, err := conditionsNow(pc, encounter)
 	if err != nil {
 		return nil, ErrActionRefresh
 	}
-	req.Conditions, req.Reader = &conditions, pc.ID.String()
+	req.Conditions, req.Reader = conditions, pc.ID.String()
 	scroll, err := srd521.UseScroll(sheet, req, dice)
 	if err != nil {
 		return nil, ErrActionRefresh
@@ -58,7 +55,7 @@ func readItemCasting(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc doma
 		}
 		return nil, lock.Note(), nil
 	case item.Charged():
-		use, err := useSpellItem(ctx, tx, campaign, pc, sheet, item, dice)
+		use, err := useSpellItem(ctx, tx, campaign, pc, sheet, encounter, item, dice)
 		if err != nil {
 			return nil, "", err
 		}
@@ -70,26 +67,79 @@ func readItemCasting(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc doma
 
 // useSpellItem takes what a casting costs from its item, which its last charge
 // can destroy.
-func useSpellItem(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, item *game.ItemCast, dice srd521.Dice) (*srd521.SpellItemUse, error) {
+func useSpellItem(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, sheet *srd521.CharacterSheet, encounter *combat.Encounter, item *game.ItemCast, dice srd521.Dice) (*srd521.SpellItemUse, error) {
 	use, err := srd521.UseSpellItem(sheet, item.Record.ItemFacts, item.Casting, dice)
 	if err != nil {
 		return nil, ErrActionRefresh
 	}
+	if item.Casting.Harms > 0 {
+		return use, nil // readsWrong tells and does the rest.
+	}
 	if use.Dose() {
 		return use, consumeSome(ctx, tx, campaign, pc.ID, item.ID, item.Quantity, max(1, item.Vials))
 	}
-	if use.Destroyed() {
+	wonder := item.Casting.Spell == srd521.WandOfWonderID // What its last charge does comes first.
+	if use.Destroyed() && !wonder {
 		return use, destroyItem(ctx, tx, campaign, pc.ID, item.ID)
 	}
 	if use.Plain {
 		return use, plainItem(ctx, tx, campaign, pc.ID, item)
 	}
+	if dc := item.Casting.CheckDC; dc > 0 {
+		conditions, err := conditionsNow(pc, encounter)
+		if err != nil {
+			return nil, ErrActionRefresh
+		}
+		check := srd521.Check{Kind: srd521.AbilityCheck, Ability: "intelligence", Skill: "arcana", Conditions: conditions, Tester: pc.ID.String()}
+		_, check.Advantage = sheet.ItemAdvantage(item.Record.ID)
+		checked, err := srd521.ResolveCheck(sheet, check, srd521.Difficulty{Value: dc, PlayerKnown: true, OutcomeKnown: true}, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt := checked.PlayerReceipt()
+		use.Check, use.CheckDC, use.Failed = &receipt, dc, !checked.Success()
+	}
 	keys := map[string]any{}
+	if wonder || item.Casting.Pending != nil {
+		keys[srd521.ItemPendingKey] = nil
+	}
+	if item.Casting.Pulled {
+		if use.Wild = use.Failed; !use.Failed {
+			keys[srd521.ItemStrainKey] = true
+		}
+	}
+	if item.Casting.Gaze > 0 {
+		if err := bendsOrb(ctx, tx, campaign, pc, encounter, item, use, dice); err != nil {
+			return nil, err
+		}
+		if use.Control != "" {
+			keys[srd521.ItemControlKey] = use.Control
+		}
+	}
+	if use.RestHours > 0 {
+		now, err := game.ReadSpellClock(ctx, tx, campaign)
+		if err != nil {
+			return nil, err
+		}
+		keys[srd521.ItemReadyKey] = now + use.RestHours*3600
+		if item.Record.ID == srd521.WellOfManyWorldsID {
+			keys[srd521.ItemOpenKey] = true
+		}
+	}
+	if use.Part != "" {
+		keys[srd521.ItemPartsKey] = use.Parts
+	}
 	if item.Casting.Charges > 0 {
 		keys[srd521.ItemChargesKey] = use.After
 	}
-	if item.Casting.Daily {
+	if len(use.Spent) > len(item.Record.Spent) {
 		keys[srd521.ItemSpentKey] = use.Spent
+	}
+	if use.Size > 0 {
+		keys[srd521.ItemStoredKey] = use.Left
+	}
+	if item.Record.ID == srd521.GemOfBrightnessID {
+		keys[srd521.ItemLitKey] = false // Another of its functions ends its light.
 	}
 	if len(keys) == 0 {
 		return use, nil
@@ -105,6 +155,10 @@ func plainItem(ctx context.Context, tx pgx.Tx, campaign, actor uuid.UUID, item *
 	if item.Record.ID == srd521.RingOfThreeWishesID {
 		spent := "An ordinary ring. It granted its last wish, and its magic is gone."
 		name, kind, description, properties = "Ring", domain.ItemTypeQuest, &spent, `{"`+game.StoryItemKey+`":true}`
+	}
+	if item.Record.ID == srd521.GemOfBrightnessID {
+		spent := "A jewel worth 50 GP. It was a Gem of Brightness, and its magic is gone."
+		name, kind, description, properties = "Jewel", domain.ItemTypeQuest, &spent, `{"`+game.StoryItemKey+`":true}`
 	}
 	tag, err := tx.Exec(ctx, `UPDATE items SET name=$4,item_type=$5,description=$6,rarity='common',equipped=equipped AND $5='weapon',properties=$7,updated_at=clock_timestamp() WHERE id=$1 AND campaign_id=$2 AND player_character_id=$3 AND quantity=1`, item.ID, campaign, actor, name, string(kind), description, properties)
 	if err == nil && tag.RowsAffected() != 1 {
@@ -126,7 +180,15 @@ func castReaction(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 	with = fmt.Sprintf("level %d slot", slot)
 	var scroll *srd521.ScrollReceipt
 	srd521.BindClassCasting(build, sheet, entry)
-	if item != nil {
+	var charges *srd521.SpellItemUse
+	switch {
+	case item.Charged():
+		if charges, err = useSpellItem(ctx, tx, campaign, pc, sheet, encounter, item, dice); err != nil {
+			return nil, "", false, err
+		}
+		with = item.Casting.Paid()
+		srd521.BindItemCasting(build, sheet, entry, item.Casting)
+	case item != nil:
 		if scroll, err = readCastScroll(ctx, tx, campaign, pc, sheet, encounter, item, dice); err != nil {
 			return nil, "", false, err
 		}
@@ -144,6 +206,7 @@ func castReaction(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 		r.Scroll = scroll
 		r.SourceIDs = append(r.SourceIDs, scroll.SourceIDs...)
 	}
+	r.Charges = charges
 	if err := srd521.RecallSpellSlot(build, sheet, r, dice); err != nil {
 		return nil, "", false, err
 	}
@@ -163,12 +226,24 @@ func castReaction(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.
 // was read from, and what the stress of Wish cost its caster.
 func reactionNote(r *srd521.CohortCastReceipt) string {
 	note := scrollChecked(r.Scroll)
+	if r.Charges != nil {
+		note += r.Charges.Line()
+	}
 	for _, result := range r.Results {
 		if result.Target == wishStress {
 			note += " " + result.Target + " " + result.Outcome
 		}
 	}
 	return note
+}
+
+// paidWith is what a Reaction spell was cast with, in its receipt: one slot or scroll, or an
+// item's charges.
+func paidWith(r *srd521.CohortCastReceipt, with string) string {
+	if r.Charges != nil {
+		return with
+	}
+	return "one " + with
 }
 
 // scrollChecked is what a receipt says about the check a reading passed, or "".
@@ -186,7 +261,9 @@ func failedScroll(receipt any) bool {
 	switch r := receipt.(type) {
 	case *srd521.CohortCastReceipt:
 		if r != nil {
-			scroll = r.Scroll
+			if scroll = r.Scroll; r.Charges != nil && r.Charges.Torn() {
+				return true
+			}
 		}
 	case *srd521.LightReceipt:
 		if r != nil {
@@ -217,4 +294,13 @@ func noteItemCast(plan *game.CohortPlan, r *srd521.CohortCastReceipt) {
 	for i := range r.Results {
 		r.Results[i].Outcome = componentConsumed.ReplaceAllString(r.Results[i].Outcome, "")
 	}
+}
+
+// conditionsNow are the conditions of a character: in a fight those of its actor.
+func conditionsNow(pc domain.PlayerCharacter, encounter *combat.Encounter) (*srd521.Conditions, error) {
+	if a := encounterActor(encounter, pc.ID); activeEncounter(encounter) && a != nil {
+		return &a.Conditions, nil
+	}
+	conditions, err := srd521.DecodeConditions(pc.Stats)
+	return &conditions, err
 }

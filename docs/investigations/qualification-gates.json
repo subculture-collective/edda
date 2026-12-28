@@ -4868,7 +4868,7 @@
         "the Wand of Magic Detection spends 1 of 3 charges to cast Detect Magic with no slot or attunement, and the last charge does not destroy it"
       ],
       "code": [
-        "internal/rules/srd521/thief_items.go:UseWand"
+        "internal/rules/srd521/spell_items.go:UseSpellItem"
       ],
       "tests": [
         "internal/rules/srd521/thief_items_test.go:TestWandOfMagicDetection"

@@ -18,6 +18,7 @@ var namedWeapons = map[string]struct{ base, name string }{
 	HolyAvengerID:       {"longsword", "Holy Avenger Longsword"},
 	MaceOfDisruptionID:  {"mace", "Mace of Disruption"},
 	MaceOfSmitingID:     {"mace", "Mace of Smiting"},
+	MaceOfTerrorID:      {"mace", "Mace of Terror"},
 	NineLivesStealerID:  {"shortsword", "Nine Lives Stealer Shortsword"},
 	ScimitarOfSpeedID:   {"scimitar", "Scimitar of Speed"},
 	SwordOfLifeStealing: {"rapier", "Rapier of Life Stealing"},
@@ -262,8 +263,8 @@ func TestFlameTongueBurns(t *testing.T) {
 		}
 		facts, _ := DecodeItemRecord("blade", raw, true, true)
 		stowed, _ := DecodeItemRecord("blade", raw, true, false)
-		if (FlamesReason(facts.ItemFacts) == "") != tc.attuned || FlamesReason(stowed.ItemFacts) == "" {
-			t.Errorf("%s: %q in the hand, %q stowed", name, FlamesReason(facts.ItemFacts), FlamesReason(stowed.ItemFacts))
+		if (LightToggleReason(facts.ItemFacts) == "") != tc.attuned || LightToggleReason(stowed.ItemFacts) == "" {
+			t.Errorf("%s: %q in the hand, %q stowed", name, LightToggleReason(facts.ItemFacts), LightToggleReason(stowed.ItemFacts))
 		}
 	}
 }

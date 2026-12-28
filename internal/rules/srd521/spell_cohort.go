@@ -147,6 +147,9 @@ type CohortSpell struct {
 	AreaFeet int
 	// Wished marks a spell that a Wish duplicates, whose casting time is the Wish's.
 	Wished bool
+	// Utilize marks an item's power that takes a Utilize action and not a Magic action, and
+	// NoAction one that takes none.
+	Utilize, NoAction bool
 }
 
 const DispelMagicLow = "dispel-magic"
@@ -403,7 +406,7 @@ func ParseCohortEntry(entry string) (CohortSpell, string, bool) {
 		return spell, choice, storyUseOf(id, choice)
 	}
 	if IsToldItem(id) {
-		return spell, choice, ToldUse(id, choice)
+		return spell, choice, ToldUse(id, choice) || slices.ContainsFunc(toldPowerChoices(id), func(c SpellChoice) bool { return c.ID == choice })
 	}
 	// The caster's own access decides a free casting (CohortAccessReason).
 	if FreeCast(choice) {
@@ -419,7 +422,7 @@ func FollowUp(choice string) bool {
 	_, alterSelfChange := AlterSelfChange(choice)
 	_, eyebiteRetarget := EyebiteRetargetChoice(choice)
 	_, elementals := ElementalStrike(choice)
-	return elementals || choice == TeleportCircleStudy || choice == GeasDisobeyed || alterSelfChange || MovesArea(choice) || choice == NextTurn || GlobeUse(choice) || choice == DancingLightsMove || choice == MageHandControl || choice == HallucinatoryWitness || choice == ScryingObserve || ClairvoyanceFollowUp(choice) || choice == ArcaneEyeMove || eyebiteRetarget || choice == ProgrammedIllusionTrigger || choice == ProgrammedIllusionStatus || choice == ScriptDismiss || choice == MagicMouthTrigger || MisleadFollowUp(choice) || choice == SilentImageMove || choice == MajorImageMove || GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortStudyAura || choice == CohortReadThoughtsAgain || choice == CohortProbeThoughts || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortSteedBonus || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || DispelEvilUse(choice) || ConjuredChoice(choice) || DominateOrder(choice) || Compels(choice) || MeldChoice(choice) || choice == MessengerJourney || PlantTerrainChoice(choice) || BeadChoice(choice) || HandLater(choice) || choice == WishRestDay || StoryUse(choice)
+	return elementals || IsPowerUse(choice) || choice == TeleportCircleStudy || choice == GeasDisobeyed || alterSelfChange || MovesArea(choice) || choice == NextTurn || GlobeUse(choice) || choice == DancingLightsMove || choice == MageHandControl || choice == HallucinatoryWitness || choice == ScryingObserve || ClairvoyanceFollowUp(choice) || choice == ArcaneEyeMove || eyebiteRetarget || choice == ProgrammedIllusionTrigger || choice == ProgrammedIllusionStatus || choice == ScriptDismiss || choice == MagicMouthTrigger || MisleadFollowUp(choice) || choice == SilentImageMove || choice == MajorImageMove || GlibnessFollowUp(choice) || DeadFollowUp(choice) || contactQuestion || choice == ContactDismiss || FamiliarFollowUp(choice) || choice == CohortSense || choice == CohortStudyAura || choice == CohortReadThoughtsAgain || choice == CohortProbeThoughts || choice == MessageReadReply || choice == MessageDismiss || choice == CohortEnd || choice == CohortShake || choice == CohortSteedBonus || choice == CohortDisperse || choice == CohortMove || choice == CohortExtinguish || choice == CohortRelease || choice == CohortReinvoke || DispelEvilUse(choice) || ConjuredChoice(choice) || DominateOrder(choice) || Compels(choice) || MeldChoice(choice) || choice == MessengerJourney || PlantTerrainChoice(choice) || BeadChoice(choice) || HandLater(choice) || choice == WishRestDay || StoryUse(choice)
 }
 
 // SpellCohortFixture stores the isolated caster's entitlement, its entitled
@@ -745,6 +748,8 @@ func (s CohortSpell) CastTiming(choice string, slot int) (CastTiming, error) {
 		normal = 12 * storyHour
 	case CastingDay:
 		normal = storyDay
+	default:
+		normal = max(normal, WorkDays(s.Casting)*storyDay)
 	}
 	if s.ID == PlantGrowthSpell && choice == PlantEnrichment && !s.Wished {
 		normal = EnrichmentCastSeconds
@@ -1322,7 +1327,7 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 			c.Concentration.Choice = choice
 		}
 		if item != nil {
-			c.Concentration.ItemDC, c.Concentration.ItemAttack = item.SaveDC, item.Attack
+			c.Concentration.ItemDC, c.Concentration.ItemAttack, c.Concentration.ItemStored = item.SaveDC, item.Attack, item.Stored
 		}
 		if _, area := AreaSpellByID(spell.ID); (area || IsRepeatSpell(spell.ID)) && spell.Concentrates(slot) {
 			f.Area = &AreaCast{CastID: actionID, SlotLevel: r.SlotLevel}
@@ -1338,8 +1343,14 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 	switch {
 	case IsRitualChoice(choice):
 		cost = fmt.Sprintf("Ritual, 10 minutes longer, uninterrupted: a Magic action on each of %d turns while concentrating; no spell slot", timing.MagicActionTurns)
+	case spell.NoAction:
+		cost = "no action"
+	case spell.Utilize:
+		cost = "Utilize action"
 	case spell.CastingFor(choice) == CastingBonusAction:
 		cost = "Bonus Action"
+	case spell.Casting == CastingMinute && IsItemPower(spell.ID):
+		cost = "one uninterrupted minute"
 	case spell.Casting == CastingMinute:
 		cost = fmt.Sprintf("one uninterrupted minute: a Magic action on each of %d turns while concentrating", timing.MagicActionTurns)
 	case spell.Casting == CastingTenMinutes:
@@ -1350,6 +1361,8 @@ func BeginCohortCastWithImage(b *Build, sheet *CharacterSheet, entry string, slo
 		cost = fmt.Sprintf("twelve uninterrupted hours: a Magic action on each of %d turns while concentrating", timing.MagicActionTurns)
 	case spell.Casting == CastingDay:
 		cost = fmt.Sprintf("24 uninterrupted hours: a Magic action on each of %d turns while concentrating", timing.MagicActionTurns)
+	case WorkDays(spell.Casting) > 0:
+		cost = fmt.Sprintf("%d days of uninterrupted work", WorkDays(spell.Casting))
 	case spell.Casting == CastingHour:
 		cost = fmt.Sprintf("one uninterrupted hour: a Magic action on each of %d turns while concentrating", timing.MagicActionTurns)
 	}

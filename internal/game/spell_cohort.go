@@ -141,6 +141,8 @@ type LocatedObject struct {
 
 // CohortPlan is the server-only part of a prepared cohort cast.
 type CohortPlan struct {
+	// Into is the item that takes the spell instead of its effect.
+	Into *StoringPlan `json:"-"`
 	// HurlTargets are the stat blocks Hurl Through Hell reads on a hit.
 	HurlTargets []MartialTarget `json:"-"`
 	// KnockOut is the choice to knock the target of a melee spell attack out,
@@ -159,12 +161,14 @@ type CohortPlan struct {
 	Level           int
 	// Slot is the slot level of a Create Undead cast, which sets how many
 	// creatures it keeps.
-	Slot             int
-	MaxTargets       int
-	Targets          []CohortTarget
-	Findings         []CohortFinding
-	Objects          []LocatedObject
-	Holding          *CoinHolding
+	Slot       int
+	MaxTargets int
+	Targets    []CohortTarget
+	Findings   []CohortFinding
+	Objects    []LocatedObject
+	Holding    *CoinHolding
+	// Scribed is the Spell Scroll that a patch of a Robe of Useful Items becomes.
+	Scribed          *srd521.MagicGift
 	Message          *MessageState
 	WordsPair        *WordsPair
 	Bead             *BeadPlan
@@ -228,7 +232,9 @@ type CohortPlan struct {
 	// Storm says that a Call Lightning's caster is outdoors in a storm, and Turn is the turn
 	// that a spell with srd521.HasTurns comes to.
 	Storm bool
-	Turn  int
+	// Choking is whom a dust reaches that is a Dust of Sneezing and Choking in truth.
+	Choking *CohortArea
+	Turn    int
 	// Heat is the metal object of the player's own words that a Heat Metal heats.
 	Heat *HeatPlan
 	// Struck are the creatures that save at once because a live area moved onto them.
@@ -263,6 +269,11 @@ type CohortPlan struct {
 	// makes. A cast names one creature, which takes them all, or one entry for
 	// each strike, which may repeat a creature.
 	Strikes int
+	// Spheres are the lightning spheres of a Ring of Shooting Stars that a Bonus Action
+	// sends at creatures.
+	Spheres *LightningSpheres
+	// Whip is the floating whip of a Feather Token that lashes at a creature.
+	Whip *StoryMagic
 	// Omen and Answer are the GM's ruled omen and reply Augury and Divination
 	// give, disclosed only on confirmation.
 	Omen, Answer string
@@ -553,7 +564,7 @@ func (s *StoredAction) LeveledCastAttempt(intent ActionIntent) bool {
 	if intent.Kind != srd521.ItemUse || s.Item == nil {
 		return false
 	}
-	return s.Item.MissileLevel > 0 || s.Item.Record.ID == srd521.RingOfJumpingID || s.Item.Record.ID == srd521.WandOfMagicDetectionID
+	return s.Item.MissileLevel > 0 || s.Item.Record.ID == srd521.RingOfJumpingID
 }
 
 // CastLevels are the levels of the spells that this action casts: none for a cantrip, for a
@@ -620,10 +631,13 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 	if s.Scroll.slotted() {
 		return encounter.SpendSpell(actor, false)
 	}
-	if IsLightIntent(intent) {
+	if IsLightIntent(intent) && (s.Scroll == nil || !s.Scroll.Casting.Quick) {
 		return encounter.Spend(actor, intent.Kind)
 	}
 	if s.Scroll != nil {
+		if s.Scroll.Casting.Quick || s.Scroll.Casting.Time == srd521.CastingBonusAction {
+			return encounter.Spend(actor, srd521.ConsumableUse)
+		}
 		return encounter.Spend(actor, intent.Kind)
 	}
 	if !s.IsCohortCast() {
@@ -717,6 +731,30 @@ func (s *StoredAction) SpendCast(encounter *combat.Encounter, actor uuid.UUID, i
 	if s.Cohort.Choice == srd521.CohortRelease {
 		return nil
 	}
+	if s.Cohort.Spell.ID == srd521.ShootingStarsPower {
+		if encounter.Budget.Motes > 0 && encounter.Active().ID == actor && !encounter.Active().IsIncapacitated() {
+			encounter.Budget.Motes--
+			return nil
+		}
+		err := encounter.Spend(actor, intent.Kind)
+		if err == nil {
+			encounter.Budget.Motes = srd521.MotesPerAction - 1
+		}
+		return err
+	}
+	// What an item does takes what the item says.
+	if takes, _, _, ok := srd521.PowerUse(s.Cohort.Spell.ID, s.Cohort.Choice); ok || s.Cohort.Spell.NoAction {
+		switch takes {
+		case "":
+			if encounter.Active().ID != actor || encounter.Active().IsIncapacitated() {
+				return errors.New("command refused: you do that on your turn, while you are not Incapacitated")
+			}
+			return nil
+		case srd521.EndsWithBonus:
+			return encounter.Spend(actor, srd521.ConsumableUse)
+		}
+		return encounter.Spend(actor, intent.Kind)
+	}
 	if s.Cohort.Metamagic.Has("quickened-spell") {
 		encounter.Budget.Quickened = true
 	}
@@ -749,6 +787,9 @@ func (p *CohortPlan) Select(single uuid.UUID, several []uuid.UUID) ([]CohortTarg
 	}
 	if len(ids) < 1 || len(ids) > max(1, p.MaxTargets) {
 		return nil, false
+	}
+	if p.Spheres != nil && len(ids) > 1 {
+		return p.offeredTargets(ids)
 	}
 	if p.Strikes > 0 {
 		return p.selectStrikes(ids)
@@ -804,6 +845,11 @@ func (p *CohortPlan) selectStrikes(ids []uuid.UUID) ([]CohortTarget, bool) {
 	if len(ids) != p.Strikes {
 		return nil, false
 	}
+	return p.offeredTargets(ids)
+}
+
+// offeredTargets are the creatures that the preparation offered with these IDs, one for each.
+func (p *CohortPlan) offeredTargets(ids []uuid.UUID) ([]CohortTarget, bool) {
 	out := make([]CohortTarget, 0, len(ids))
 	for _, id := range ids {
 		index := slices.IndexFunc(p.Targets, func(t CohortTarget) bool { return t.ID == id })
@@ -1115,6 +1161,21 @@ func (p *CohortPlan) readCopper(ctx context.Context, database statedb.DBTX, camp
 	p.Holding = holding
 	if value, err := holdingValue(holding); reason != "" || err != nil || value < 1 {
 		return "Detect Thoughts needs a Copper Piece in your recorded coins; it is not used up.", nil
+	}
+	return "", nil
+}
+
+// readSupplies finds the coins for what an item's own work uses up, such as the making of a
+// golem.
+func (p *CohortPlan) readSupplies(ctx context.Context, database statedb.DBTX, campaign, actor uuid.UUID, lock bool) (string, error) {
+	holding, reason, err := ReadCoinHolding(ctx, database, campaign, actor, lock)
+	if err != nil {
+		return "", err
+	}
+	p.Holding = holding
+	price := int64(p.Item.Casting.GP) * srd521.GoldValueCP
+	if value, err := holdingValue(holding); reason != "" || err != nil || value < price {
+		return "The supplies cost " + srd521.FormatCoinValue(price) + ", more than your recorded coins are worth.", nil
 	}
 	return "", nil
 }
@@ -1438,6 +1499,12 @@ func applyCohortEncounter(result *StoredAction, encounter *combat.Encounter, pc 
 	}
 	if timing, err := plan.Spell.CastTiming(plan.Choice, 0); err == nil && timing.MagicActionTurns > 0 {
 		p.Available, p.Reason = false, srd521.LongCastEncounterReason
+		return
+	}
+	if plan.Into != nil {
+		if plan.Spell.Casting == srd521.CastingReaction {
+			p.Available, p.Reason = false, srd521.IntoItemReason
+		}
 		return
 	}
 	// Sensing again is the same Detect Thoughts concentration's Magic action
@@ -1869,6 +1936,9 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 			var reason string
 			if item, reason, err = readItemCast(ctx, database, campaign, pc, &envelope.Build, sheet, spell, intent.ItemID, intent.SlotLevel, lock); err != nil {
 				return nil, err
+			}
+			if reason == "" {
+				reason = item.quickly(intent, sheet, spell)
 			}
 			if reason == "" && len(srd521.MetamagicPicks(intent.EntryID)) > 0 {
 				reason = "Metamagic can't change a spell cast from an item, nor one that a Wish duplicates."
@@ -2991,6 +3061,11 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 		if plan.Spell.ID == srd521.DispelMagicLow {
 			target.UnavailableReason = plan.dispelRefused(t.ID)
 		}
+		if spell.ID == srd521.IronBandsID {
+			if target.UnavailableReason, err = tooBigForBands(ctx, database, campaign.ID, pc, charmed, t); err != nil {
+				return nil, err
+			}
+		}
 		if charmed.PlayerCharmedBy(t.ID) {
 			target.UnavailableReason = "You are Charmed by this creature and can't attack it."
 		}
@@ -3203,6 +3278,9 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 	preview.Options = []string{spell.Label + ": " + rules}
 	if spell.ID == srd521.WishSpell && !srd521.FollowUp(choice) {
 		preview.Options = append(preview.Options, wishStrain)
+	}
+	if plan.Spheres != nil {
+		preview.Options = append(preview.Options, plan.Spheres.line())
 	}
 	if said := plan.Held.said(); said != "" {
 		preview.Options = append(preview.Options, said)
@@ -3420,8 +3498,8 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 			preview.Reason = "This option spends no slot."
 			return result, nil
 		}
-		if srd521.HandLater(choice) {
-			preview.Costs = []ActionCost{{ResourceID: "bonus-action", Amount: 1}}
+		if takes, _, _, _ := srd521.PowerUse(spell.ID, choice); srd521.HandLater(choice) || takes != "" {
+			preview.Costs = []ActionCost{{ResourceID: cmp.Or(takes, "bonus") + "-action", Amount: 1}}
 		}
 		if move, _ := srd521.AreaMoveOf(spell.ID); srd521.MovesArea(choice) {
 			cost := "magic-action"
@@ -3504,7 +3582,22 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 	case srd521.CastingReaction:
 		action = "reaction"
 	}
-	preview.Costs = []ActionCost{{ResourceID: action, Amount: 1}}
+	if spell.Utilize {
+		action = srd521.ActionUtilize + "-action"
+	}
+	if spell.ID == srd521.ShootingStarsPower {
+		fight, err := ReadEncounter(ctx, database, campaign.ID)
+		if err != nil {
+			return nil, err
+		}
+		if fight != nil && fight.Status == "active" && fight.Budget.Motes > 0 {
+			spell.NoAction, plan.Spell.NoAction = true, true
+			preview.Options = append(preview.Options, "It goes with the Magic action that you took this turn.")
+		}
+	}
+	if preview.Costs = []ActionCost{{ResourceID: action, Amount: 1}}; spell.NoAction {
+		preview.Costs = nil
+	}
 	if spell.ID == srd521.PowerWordHealSpell && choice == srd521.PowerWordHealStand {
 		preview.Costs = append(preview.Costs, ActionCost{ResourceID: "reaction", Amount: 1})
 	}
@@ -3527,6 +3620,10 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 	case spell.Casting == srd521.CastingDay:
 		preview.Costs = []ActionCost{{ResourceID: "campaign-minute", Amount: 24 * 60}}
 		preview.Options = append(preview.Options, "Confirm 24 uninterrupted hours of casting; it ends current concentration.")
+	case srd521.WorkDays(spell.Casting) > 0:
+		days := srd521.WorkDays(spell.Casting)
+		preview.Costs = []ActionCost{{ResourceID: "campaign-minute", Amount: days * 24 * 60}}
+		preview.Options = append(preview.Options, fmt.Sprintf("Confirm %d days of work without interruption; it ends current concentration.", days))
 	case spell.Casting == srd521.CastingMinute:
 		preview.Costs = []ActionCost{{ResourceID: "campaign-minute", Amount: 1}}
 		preview.Options = append(preview.Options, "Confirm one uninterrupted minute of casting; it ends current concentration.")

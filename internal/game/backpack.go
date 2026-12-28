@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"git.subcult.tv/subculture-collective/edda/internal/combat"
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
 	"git.subcult.tv/subculture-collective/edda/internal/rules/srd521"
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
@@ -19,6 +20,16 @@ type BackpackPlan struct {
 	Properties []byte
 	Contents   []uuid.UUID
 	Receipt    srd521.BackpackReceipt
+	// Spends is what reaching into the container takes in an encounter.
+	Spends string
+	// Rift is what happens when one extradimensional space goes into another.
+	Rift *RiftPlan
+}
+
+// RiftPlan is a gate to the Astral Plane: what it destroys and whom it takes along.
+type RiftPlan struct {
+	Lost []uuid.UUID
+	Who  []Traveller
 }
 
 // container is the kind of container the record is, whether or not things go in it.
@@ -71,30 +82,34 @@ func packedOwner(gear []gearRecord, item uuid.UUID) (uuid.UUID, error) {
 }
 
 // packs measures a record that goes into a container: what it weighs, with nothing for gear
-// whose row prints a dash, and the room it takes, which is a rough figure until the GM
-// measures it.
-func (g gearRecord) packs() (srd521.BackpackContentMeasure, string, error) {
+// whose row prints a dash and for magic items without a printed weight, and the room it
+// takes, which is a rough figure until the GM measures it.
+func (g gearRecord) packs(into srd521.Container) (srd521.BackpackContentMeasure, string, error) {
 	var m srd521.BackpackContentMeasure
 	identity := readItemIdentity(g.Properties)
+	as, magic := srd521.PackedAs(g.Properties)
+	if !magic {
+		as = identity.Identity
+	}
 	weight, reason, err := g.weigh()
 	if err != nil {
 		return m, "", err
 	}
 	if reason != "" {
-		if g.Equipped || identity.Unreadable || identity.CoinRecord || identity.Barding != "" || !srd521.NoListedWeight(identity.Identity) {
+		if g.Equipped || identity.Unreadable || identity.CoinRecord || identity.Barding != "" || !magic && !srd521.NoListedWeight(as) {
 			return m, reason, nil
 		}
 		weight = srd521.WholePounds(0)
 	}
-	if srd521.TooLong(identity.Identity) {
+	if srd521.TooLong(as) && !into.Long {
 		return m, "It is too long to pack.", nil
 	}
 	if g.Quantity > 1000000 || g.VolumeMilliCuFt < 0 || g.VolumeMilliCuFt > 1000000 {
 		return m, "It takes too much room.", nil
 	}
-	m = srd521.BackpackContentMeasure{Weight: weight, VolumeMilliCuFt: g.VolumeMilliCuFt * int64(g.Quantity), Sheets: srd521.CaseSheets(identity.Identity, g.Quantity)}
+	m = srd521.BackpackContentMeasure{Weight: weight, VolumeMilliCuFt: g.VolumeMilliCuFt * int64(g.Quantity), Sheets: srd521.CaseSheets(identity.Identity, g.Quantity), Identity: as, Quantity: g.Quantity}
 	if g.VolumeMilliCuFt == 0 {
-		m.VolumeMilliCuFt = srd521.RoughVolume(identity.Identity, weight, g.Quantity)
+		m.VolumeMilliCuFt = srd521.RoughVolume(as, weight, g.Quantity)
 	}
 	return m, "", nil
 }
@@ -140,7 +155,7 @@ func backpackMeasures(gear []gearRecord, bag uuid.UUID, ids []uuid.UUID) (srd521
 		if owner != uuid.Nil && owner != bag {
 			return srd521.Pounds{}, 0, g.Name + " is in another container. Take it out first.", nil
 		}
-		measure, reason, err := g.packs()
+		measure, reason, err := g.packs(kind)
 		if err != nil {
 			return srd521.Pounds{}, 0, "", err
 		}
@@ -176,6 +191,9 @@ func loadedGearWeight(gear []gearRecord, g gearRecord) (srd521.Pounds, []uuid.UU
 	contents, _, reason, err := backpackMeasures(gear, g.ID, ids)
 	if err != nil || reason != "" {
 		return weight, nil, reason, err
+	}
+	if c, _ := g.container(); c.Space {
+		return weight, ids, "", nil
 	}
 	return weight.Add(contents), ids, "", nil
 }
@@ -228,8 +246,9 @@ func prepareBackpack(ctx context.Context, db statedb.DBTX, campaign domain.Campa
 	if err != nil {
 		return nil, err
 	}
+	var fight *combat.Encounter
 	if enc != nil && enc.Status == "active" {
-		return refuse("Packing during an encounter is unavailable.")
+		fight, a.Encounter = enc, enc
 	}
 	all, err := ReadTransports(ctx, db, campaign.ID, lock)
 	if err != nil {
@@ -263,28 +282,142 @@ func prepareBackpack(ctx context.Context, db statedb.DBTX, campaign domain.Campa
 	if slices.Equal(held, ids) {
 		return refuse("This changes nothing.")
 	}
-	weight, volume, reason, err := backpackMeasures(gear, bagID, ids)
-	if err != nil {
-		return nil, err
-	}
-	if reason != "" {
-		return refuse(reason)
-	}
-	p.Available, p.Reason = true, ""
 	kind, _ := bag.container()
 	p.SourceIDs = []string{srd521.EquipmentIdentityForSlug(kind.Slug)}
-	p.Options = append(p.Options, fmt.Sprintf("%s contents: %d records, %s, %d thousandths of a cubic foot. It holds %s.", kind.Name, len(ids), weight, volume, kind.Limits()))
-	r := srd521.BackpackReceipt{RulesVersion: "srd-5.2.1", Kind: srd521.BackpackStore, Reason: fmt.Sprintf("You pack the %s: %s.", kind.Name, strings.Join(packedNames(gear, ids), ", ")), Count: len(ids), SourceIDs: p.SourceIDs}
-	if len(ids) == 0 {
-		r.Reason = fmt.Sprintf("You empty the %s.", kind.Name)
+	plan := &BackpackPlan{BagID: bagID, Properties: bag.Properties, Contents: ids}
+	if fight != nil {
+		if a.Clock, err = ReadSpellClock(ctx, db, campaign.ID); err != nil {
+			return nil, err
+		}
+		if plan.Spends, reason, err = reachIn(fight, pc, a.Clock, kind, held, ids); err != nil {
+			return nil, err
+		}
+		if reason != "" {
+			return refuse(reason)
+		}
 	}
-	a.Backpack = &BackpackPlan{BagID: bagID, Properties: bag.Properties, Contents: ids, Receipt: r}
-	raw, err := json.Marshal([]any{pc.UpdatedAt, intent, gear, all, weight, volume})
+	if plan.Rift, err = openRift(ctx, db, campaign, pc, gear, bag, ids, lock); err != nil {
+		return nil, err
+	}
+	var weight srd521.Pounds
+	var volume int64
+	if plan.Rift == nil {
+		if weight, volume, reason, err = backpackMeasures(gear, bagID, ids); err != nil {
+			return nil, err
+		}
+		if reason != "" {
+			return refuse(reason)
+		}
+	}
+	p.Available, p.Reason = true, ""
+	r := srd521.BackpackReceipt{RulesVersion: "srd-5.2.1", Kind: srd521.BackpackStore, Reason: fmt.Sprintf("You pack the %s: %s.", kind.Name, strings.Join(packedNames(gear, ids), ", ")), Count: len(ids), SourceIDs: p.SourceIDs}
+	switch taken := slices.DeleteFunc(slices.Clone(held), func(id uuid.UUID) bool { return slices.Contains(ids, id) }); {
+	case plan.Rift != nil:
+		p.Options = append(p.Options, plan.Rift.warning(gear))
+		r.Reason = fmt.Sprintf("You put the %s into the %s.", strings.Join(packedNames(gear, tornBy(gear, ids)), " and the "), kind.Name)
+	case fight != nil:
+		r.Reason = fmt.Sprintf("You take the %s out of the %s.", strings.Join(packedNames(gear, taken), ", "), kind.Name)
+		cost, takes := combat.EncounterUtilize, "a Utilize action"
+		if plan.Spends == srd521.ItemUseBonus {
+			cost, takes = "bonus-action", "your Bonus Action"
+		}
+		p.Options = append(p.Options, fmt.Sprintf("Take the %s out of the %s. It takes %s.", strings.Join(packedNames(gear, taken), ", "), kind.Name, takes))
+		p.CostStatus = "fixture-only"
+		p.Costs = append(p.Costs, ActionCost{ResourceID: cost, Amount: 1})
+	default:
+		p.Options = append(p.Options, fmt.Sprintf("%s contents: %d records, %s, %d thousandths of a cubic foot. It holds %s.", kind.Name, len(ids), weight, volume, kind.Limits()))
+		if len(ids) == 0 {
+			r.Reason = fmt.Sprintf("You empty the %s.", kind.Name)
+		}
+	}
+	plan.Receipt = r
+	a.Backpack = plan
+	raw, err := json.Marshal([]any{pc.UpdatedAt, intent, gear, all, weight, volume, plan, fight})
 	if err != nil {
 		return nil, err
 	}
 	p.ExpectedRevision = fmt.Sprintf("backpack-v1:%x", sha256.Sum256(raw))
 	return a, nil
+}
+
+// reachIn is what it spends to take one thing out of a container in a fight, or why that
+// can't be done.
+func reachIn(fight *combat.Encounter, pc domain.PlayerCharacter, now int, kind srd521.Container, held, ids []uuid.UUID) (string, string, error) {
+	if len(ids) != len(held)-1 || slices.ContainsFunc(ids, func(id uuid.UUID) bool { return !slices.Contains(held, id) }) {
+		return "", "In a fight you can only take one thing out of a container at a time.", nil
+	}
+	if fight.Reaction != nil && fight.Reaction.Pending != nil || fight.AlertSwap {
+		return "", "Resolve the pending encounter choice first.", nil
+	}
+	if kind.Unfolds && !slices.ContainsFunc(StoryMagicOn(pc.Stats, pc.CurrentLocationID, now), func(m StoryMagic) bool { return m.Spell == srd521.PortableHoleID }) {
+		return "", fmt.Sprintf("Unfold the %s first.", kind.Name), nil
+	}
+	// The Handy Haversack leaves the choice between a Bonus Action and the Utilize action.
+	if kind.AtHand && tries(fight, pc.ID, srd521.ItemUseBonus) == nil {
+		return srd521.ItemUseBonus, "", nil
+	}
+	if err := tries(fight, pc.ID, combat.EncounterUtilize); err != nil {
+		return "", err.Error(), nil
+	}
+	return combat.EncounterUtilize, "", nil
+}
+
+// tornBy are the extradimensional spaces among what goes into a container.
+func tornBy(gear []gearRecord, ids []uuid.UUID) []uuid.UUID {
+	var out []uuid.UUID
+	for _, g := range gear {
+		if slices.Contains(ids, g.ID) && srd521.TearsOpen(readItemIdentity(g.Properties).Identity) {
+			out = append(out, g.ID)
+		}
+	}
+	return out
+}
+
+// openRift is the gate that putting one extradimensional space into another opens, or nil
+// (SRD 5.2.1 p. 212): both items are gone with all that is in them, and everybody close by
+// is drawn to a random place on the Astral Plane.
+func openRift(ctx context.Context, db statedb.DBTX, campaign domain.Campaign, pc domain.PlayerCharacter, gear []gearRecord, bag gearRecord, ids []uuid.UUID, lock bool) (*RiftPlan, error) {
+	kind, _ := bag.container()
+	torn := tornBy(gear, ids)
+	if !kind.Rift || len(torn) == 0 {
+		return nil, nil
+	}
+	rift := &RiftPlan{Lost: append([]uuid.UUID{bag.ID}, ids...)}
+	for _, g := range gear {
+		if g.ID != bag.ID && !slices.Contains(torn, g.ID) {
+			continue
+		}
+		inside, err := g.packContents()
+		if err != nil {
+			return nil, err
+		}
+		for _, id := range inside {
+			if !slices.Contains(rift.Lost, id) {
+				rift.Lost = append(rift.Lost, id)
+			}
+		}
+	}
+	if pc.CurrentLocationID == nil {
+		return rift, nil
+	}
+	b := &sceneBuilder{ctx: ctx, db: db, campaign: campaign, pc: pc, lock: lock}
+	var err error
+	rift.Who, err = b.travellers(srd521.Trip{})
+	return rift, err
+}
+
+// warning tells the player what is about to happen.
+func (r *RiftPlan) warning(gear []gearRecord) string {
+	with := "you"
+	if len(r.Who) > 0 {
+		var names []string
+		for _, t := range r.Who {
+			names = append(names, t.Name)
+		}
+		with = joinNames(append(names, "you"))
+	}
+	return fmt.Sprintf("Careful: one extradimensional space inside another tears both open. %s would be destroyed, and a gate would draw %s, everybody within %d feet, to a random place on the Astral Plane. There is no way back through it.",
+		capitalized(joinNames(packedNames(gear, r.Lost))), with, srd521.RiftFeet)
 }
 
 // packedNames names what goes into a container.
@@ -381,6 +514,13 @@ func ReadBackpackState(ctx context.Context, db statedb.DBTX, campaign, actor uui
 		return nil, err
 	}
 	out := &BackpackState{Bags: []BackpackSummary{}, Gear: []BackpackCandidate{}}
+	// Long gear can be chosen as soon as one of the containers takes it.
+	var roomy srd521.Container
+	for _, g := range gear {
+		if c, ok := g.container(); ok && g.backpack() && c.Long {
+			roomy = c
+		}
+	}
 	for _, g := range gear {
 		if g.backpack() {
 			ids, err := g.packContents()
@@ -405,10 +545,10 @@ func ReadBackpackState(ctx context.Context, db statedb.DBTX, campaign, actor uui
 			out.Bags = append(out.Bags, bag)
 		}
 		candidate := BackpackCandidate{ID: g.ID, Name: g.Name, Quantity: g.Quantity}
-		if g.backpack() && g.filled() {
+		if g.backpack() && g.filled() && !srd521.TearsOpen(readItemIdentity(g.Properties).Identity) {
 			candidate.Unavailable = "Empty it before you pack it."
 		} else {
-			measure, reason, err := g.packs()
+			measure, reason, err := g.packs(roomy)
 			if err != nil {
 				return nil, err
 			}

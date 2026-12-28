@@ -506,6 +506,10 @@ func TestIntegrationStoryGivesSpellScrolls(t *testing.T) {
 	if data := resultOf(t, turn, domain.GiveItemTool); data["gives"] == nil || !strings.Contains(fmt.Sprint(data["note"]), "can't cast it") {
 		t.Errorf("the storyteller hears %v", data)
 	}
+	f.say("Is there another?", tells("A blessing.", gives("Spell Scroll of Bless", 1)))
+	if scroll := f.has("Spell Scroll of Bless"); len(scroll) != 1 || !strings.Contains(scroll[0].properties, `"srd521_scroll": {"level": 1, "spell": "bless"}`) {
+		t.Errorf("Bless: %+v", scroll)
+	}
 	f.refused(gives("Spell Scroll of Finger of Death", 1))
 	f.refused(gives("Spell Scroll of Wish", 1))
 	f.say("I hand it back.", tells("He rolls it up.", takes("Spell Scroll of Fireball", 1)))

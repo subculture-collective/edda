@@ -51,18 +51,18 @@ func TestStonecunning(t *testing.T) {
 			t.Errorf("%s: %q", name, got)
 		}
 	}
-	if UseStonecunning(human, 1, 0) == nil {
+	if UseStonecunning(human, nil, 1, 0) == nil {
 		t.Error("a Human used Stonecunning")
 	}
 	for i, now := range []int{100, 400} {
-		if err := UseStonecunning(b, 1, now); err != nil {
+		if err := UseStonecunning(b, nil, 1, now); err != nil {
 			t.Fatal(err)
 		}
 		if left := SpeciesUsesLeft(traitSheet(t, b), TraitStonecunning); left != 1-i {
 			t.Errorf("%d uses left", left)
 		}
 	}
-	if UseStonecunning(b, 1, 500) == nil || !strings.Contains(StonecunningReason(traitSheet(t, b), GroundStone), "Long Rest") {
+	if UseStonecunning(b, nil, 1, 500) == nil || !strings.Contains(StonecunningReason(traitSheet(t, b), GroundStone), "Long Rest") {
 		t.Error("a third use at Proficiency Bonus +2")
 	}
 	for now, want := range map[int]int{400: 600, 999: 1, 1000: 0} {

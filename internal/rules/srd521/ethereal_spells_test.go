@@ -1,6 +1,9 @@
 package srd521
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+)
 
 func TestEtherealnessCompany(t *testing.T) {
 	spell := travelSpell(t, EtherealnessSpell)
@@ -9,7 +12,7 @@ func TestEtherealnessCompany(t *testing.T) {
 		8: {Stay: true, Company: 2, Feet: 10},
 		9: {Stay: true, Company: 5, Feet: 10},
 	} {
-		if got, goes := spell.Trip("", slot); got != want || !goes {
+		if got, goes := spell.Trip("", slot); !reflect.DeepEqual(got, want) || !goes {
 			t.Errorf("slot %d: %+v %v", slot, got, goes)
 		}
 	}

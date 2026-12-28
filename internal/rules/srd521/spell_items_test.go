@@ -80,6 +80,12 @@ func TestChargedItemsMatchTheCatalogue(t *testing.T) {
 			if row := spellItems[WandOfSecretsID]; row.ends != "" {
 				t.Errorf("secrets: %+v", row)
 			}
+		case d.MagicDetection != nil:
+			p := d.MagicDetection
+			records[f.ID] = source{p.MaxCharges, 0, p.RechargeDice.Sides, 0, lastChargeDie, 1, false, single(DetectMagicID, p.ChargeCost), 0}
+			if row := spellItems[WandOfMagicDetectionID]; row.ends != "" {
+				t.Errorf("magic detection: %+v", row)
+			}
 		case d.Web != nil:
 			p := d.Web
 			records[f.ID] = source{p.MaxCharges, p.SaveDC, p.Recharge.Dice.Sides, p.Recharge.Bonus, p.LastCharge.DieSides, p.LastCharge.DestroyedOn, len(p.AttunementByAnyOf) > 0, single(p.Spell, p.ChargeCost), 0}
@@ -106,7 +112,7 @@ func TestChargedItemsMatchTheCatalogue(t *testing.T) {
 			}
 		}
 	}
-	if wands := len(slices.DeleteFunc(SpellItems(), func(id string) bool { return !strings.HasPrefix(id, "wand-") })); played != wands {
+	if wands := len(slices.DeleteFunc(SpellItems(), func(id string) bool { return !strings.HasPrefix(id, "wand-") || spellItems[id].wild != nil })); played != wands {
 		t.Errorf("%d of %d wands compared", played, wands)
 	}
 	if fear := spellItems[WandOfFearID].spells[1]; fear.feet != 60 {
@@ -124,6 +130,8 @@ func TestSpellItemsMatchTheCatalogue(t *testing.T) {
 		item.place, item.open = places[equip], !attuned
 		want[strings.TrimPrefix(id, itemIdentityPrefix)] = item
 	}
+	b225, e14 := LoadItems225()
+	b246, e15 := LoadItems246()
 	b226, e0 := LoadItems226()
 	b227, e1 := LoadItems227()
 	b228, e2 := LoadItems228()
@@ -138,7 +146,7 @@ func TestSpellItemsMatchTheCatalogue(t *testing.T) {
 	b241, e10 := LoadItems241()
 	b236, e12 := LoadItems236()
 	b237, e13 := LoadItems237()
-	for _, err := range []error{e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, e13} {
+	for _, err := range []error{e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, e13, e14, e15} {
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -193,6 +201,45 @@ func TestSpellItemsMatchTheCatalogue(t *testing.T) {
 			add(f.ID, v.Equip.Mode, v.Attunement.Mode != "none", spellItem{spells: only(itemSpell{id: d.Spell, dc: d.SaveDC}, sensor(d.ExtraSpell, d.ExtraSaveDC, d.ExtraUses == 1))})
 		} else if d := v.Details.TrueSeeing; d != nil {
 			add(f.ID, v.Equip.Mode, v.Attunement.Mode != "none", spellItem{spells: only(itemSpell{id: d.Spell, dc: d.SaveDC})})
+		}
+	}
+	// Planar items (#2357 I46): the amulet's check, the cube's faces, the gate's two spells and
+	// the portal of the well, which needs hours to open again.
+	for _, f := range b225.Families {
+		v := f.Variants[0]
+		if d := v.Details.Planes; d != nil {
+			if d.FailureRadiusFeet != AmuletFeet {
+				t.Errorf("the amulet: %+v", d)
+			}
+			add(f.ID, v.Equip.Mode, v.Attunement.Mode != "none", spellItem{spells: only(itemSpell{id: d.SuccessCasts, check: d.Check.DC})})
+		}
+	}
+	for _, f := range b229.Families {
+		v := f.Variants[0]
+		if d := v.Details.CubeForce; d != nil {
+			var spells []itemSpell
+			for _, face := range d.Faces {
+				s := itemSpell{id: face.Spell, cost: face.ChargeCost}
+				if s.id == ResilientSphereSpell {
+					s.dc = d.SaveDC // The only one of them with a saving throw.
+				}
+				spells = append(spells, s)
+			}
+			add(f.ID, v.Equip.Mode, v.Attunement.Mode != "none", spellItem{recharge: recharge{max: d.StartingCharges, die: d.RegainDice.Sides}, spells: spells})
+		} else if d := v.Details.CubicGate; d != nil {
+			if d.Sides != cubicGateSides || d.MaterialPlaneSides != 1 {
+				t.Errorf("the gate: %+v", d)
+			}
+			add(f.ID, v.Equip.Mode, v.Attunement.Mode != "none", spellItem{recharge: recharge{max: d.MaxCharges, die: d.RegainDice.Sides}, spells: only(itemSpell{id: d.GateSpell, cost: d.ChargeCost}, itemSpell{id: d.PlaneShiftSpell, cost: d.ChargeCost})})
+		}
+	}
+	for _, f := range b246.Families {
+		v := f.Variants[0]
+		if d := v.Details.Well; d != nil {
+			if d.Portal.DiameterFeet != WellFeet || d.Close.WithinFeet != 5 {
+				t.Errorf("the well: %+v", d)
+			}
+			add(f.ID, v.Equip.Mode, v.Attunement.Mode != "none", spellItem{spells: only(itemSpell{id: WellOfManyWorldsID, rest: d.ReuseAfter.Sides})})
 		}
 	}
 	for _, f := range b231.Families {
@@ -288,8 +335,8 @@ func TestSpellItemsMatchTheCatalogue(t *testing.T) {
 		}
 	}
 	for id, item := range spellItems {
-		if strings.HasPrefix(id, "wand-") || item.staff {
-			continue
+		if strings.HasPrefix(id, "wand-") || item.staff || item.stores > 0 || wonderItems[id].power != "" || strikeItems[id].power != "" || regalia[id].spells != nil || willfulItems[id].spells != nil || holeItems[id].spells != nil || usefulItems[id].spells != nil || wildItems[id].wild != nil || id == CloakOfTheBatID {
+			continue // Their own tests compare them.
 		}
 		printed, ok := want[id]
 		if !ok {
@@ -306,7 +353,7 @@ func TestSpellItemsMatchTheCatalogue(t *testing.T) {
 			if s.id == SpeakWithAnimalsSpell {
 				s.dc = p.dc // It has no saving throw.
 			}
-			if s.id != p.id || s.cost != p.cost || s.most != p.most || s.daily != p.daily || s.dc != p.dc || s.attack != p.attack || s.self != p.self || s.beasts != p.beasts || s.free != p.free || s.seconds != p.seconds {
+			if s.id != p.id || s.cost != p.cost || s.most != p.most || s.daily != p.daily || s.dc != p.dc || s.attack != p.attack || s.self != p.self || s.beasts != p.beasts || s.free != p.free || s.seconds != p.seconds || s.check != p.check || s.rest != p.rest {
 				t.Errorf("%s: %+v, printed %+v", id, s, p)
 			}
 			if _, ok := CohortSpellByID(s.id); !ok {

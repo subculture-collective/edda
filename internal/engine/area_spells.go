@@ -156,6 +156,10 @@ func saverForFacts(ctx context.Context, tx pgx.Tx, campaignID, caster, id uuid.U
 			s.Save.Modifier += aura.Bonus
 			s.Notes = append(s.Notes, fmt.Sprintf("Aura of Protection adds %d", aura.Bonus))
 		}
+		if glow := encounter.GlowOn(id); glow != nil {
+			s.Save.Modifier += glow.Bonus
+			s.Notes = append(s.Notes, fmt.Sprintf("Rod of Alertness adds %d", glow.Bonus))
+		}
 		if actor != nil {
 			s.Save.Creature, s.Save.Ability = srd521.Roller{ID: id.String(), Name: s.Name}, ability
 			// A pending Staggering Blow gives this save Disadvantage and is
@@ -368,7 +372,17 @@ func confirmCircle(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc doma
 	}
 	dc := srd521.SpellSaveDC(sheet)
 	_, attacks := srd521.AttackSpellByID(spell.ID)
+	if plan.Choking != nil {
+		// The dust is another than it seems.
+		truth := *plan
+		truth.Area, truth.Choking = plan.Choking, nil
+		truth.Spell, _ = srd521.CohortSpellByID(srd521.ChokingDustID)
+		plan, spell, dc, r.Spell = &truth, truth.Spell, srd521.ChokingDC, srd521.ChokingDustID
+		area, _ = srd521.AreaSpellByID(spell.ID)
+	}
 	switch {
+	case hasArea && srd521.StrikeBinds(spell.ID):
+		return confirmBinding(ctx, tx, campaignID, pc, plan, first, encounter, request, r, dc, dice)
 	case plan.Choice == srd521.CohortShake && spell.ID == srd521.HypnoticPatternSpell:
 		return shakeHypnotized(encounter, r)
 	case plan.Choice == srd521.CohortShake:
@@ -499,6 +513,10 @@ func confirmCreatureSave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	if err != nil {
 		return err
 	}
+	if other := otherKind(encounter, t, area.Kinds); other != "" {
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: other})
+		return nil
+	}
 	id := t.ID
 	private := t.HearingNPC != uuid.Nil
 	var saver *areaSaver
@@ -514,6 +532,12 @@ func confirmCreatureSave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	if err != nil || saver.Character || saver.Defense == nil {
 		return cmpErr(err)
 	}
+	if srd521.IsItemStrike(spell.ID) {
+		saver.notSpell()
+	}
+	if slices.Contains(area.Hinders, creatureKind(encounter, t)) {
+		saver.Save.Disadvantage = true
+	}
 	plant := spell.ID == srd521.BlightSpell && saver.Defense.Plant
 	saver.Save.AutoFail = saver.Save.AutoFail || plant
 	save, err := saver.Save.Roll(dice)
@@ -523,6 +547,13 @@ func confirmCreatureSave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 	ok := save.Success
 	if spell.ID == srd521.BefuddlementSpell {
 		r.BefuddlementSave = &srd521.BefuddlementSaveReceipt{Dice: save.Dice, Success: save.Success, Automatic: save.Auto}
+	}
+	if area.Swallows && !ok {
+		if err := killCreatureOutright(ctx, tx, campaignID, id, encounter); err != nil {
+			return err
+		}
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: saveWord(ok, area.Ability) + saver.from() + ": it falls into the fissure and is destroyed, and nothing of it remains"})
+		return dustCreature(ctx, tx, campaignID, id)
 	}
 	r.Dice, r.Total = rolls[0].Dice, rolls[0].Total
 	amount := area.SaveDamage(rolls[0].Total, ok)
@@ -552,6 +583,15 @@ func confirmCreatureSave(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, p
 			if err := dustCreature(ctx, tx, campaignID, id); err != nil {
 				return err
 			}
+		}
+	}
+	if !ok && area.Topples && !h.Killed {
+		outcome += falls(encounter, id)
+	}
+	if area.Obliterates && h.Killed {
+		outcome += "; it is obliterated, and only its possessions are left"
+		if err := dustCreature(ctx, tx, campaignID, id); err != nil {
+			return err
 		}
 	}
 	if spell.ID == srd521.FingerOfDeathSpell && h.Killed && humanoidSlain(encounter, t, saver) {
@@ -826,6 +866,14 @@ func finishResolvedSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.U
 	if note := attack.RollNote(); note != "" {
 		outcome += " " + note
 	}
+	if srd521.StrikeBinds(spell.ID) {
+		caught, err := ": the bands contract into a sphere again", error(nil)
+		if attack.Outcome != "miss" {
+			caught, err = binds(ctx, tx, campaignID, pc, plan, t, encounter, request, dice)
+		}
+		r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: outcome + caught})
+		return nil, err
+	}
 
 	if attack.Outcome == "miss" && t.Kind == "creature" && srd521.EvokerPotentAttackEligible(sheet, spell) {
 		count := srd521.CantripTier(plan.Level)
@@ -1040,6 +1088,9 @@ func finishResolvedSpellAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.U
 		return nil, err
 	}
 	outcome += push
+	if shove := srd521.StrikePush(spell.ID, r.SlotLevel); shove > 0 && attack.Outcome != "miss" && !h.Killed {
+		outcome += "; it " + blownBack(encounter, t.ID, shove)
+	}
 	if hurl, restore := srd521.HurlEntry(request.Intent.EntryID); hurl && t.Kind == "creature" {
 		i := slices.IndexFunc(plan.HurlTargets, func(m game.MartialTarget) bool { return m.ID == t.ID })
 		if i < 0 {
@@ -1105,6 +1156,9 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 	if ruled == nil {
 		return ErrActionRefresh
 	}
+	if spell.ID == srd521.WonderGems {
+		return gemStream(ctx, tx, campaignID, plan, encounter, request, r, dice)
+	}
 	// An area that waits hurts nobody and lights nothing as it appears, but a Flaming
 	// Sphere lights what it touches.
 	if area.Waits {
@@ -1161,11 +1215,25 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 	// struck are the results of those that the thunder of a Storm of Vengeance deafens, and
 	// whether each is a character.
 	struck := map[int]bool{}
-	if area.Ability != "" && len(rolls) > 0 {
+	strike := srd521.IsItemStrike(spell.ID)
+	// enclosed are those that the sphere of a Bead of Force holds.
+	var enclosed []game.WallOne
+	if area.Ability != "" && (len(rolls) > 0 || strike && area.ConditionSeconds > 0) {
 		for _, t := range ruled.Creatures {
+			if other := otherKind(encounter, t, area.Kinds); other != "" {
+				r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: other})
+				continue
+			}
+			if kind := creatureKind(encounter, t); slices.Contains(area.Spares, kind) {
+				r.Results = append(r.Results, srd521.CohortResult{TargetID: t.ID.String(), Target: t.Name, Outcome: fmt.Sprintf("succeeds on the %s save automatically (%s): no effect", abilityLabel(area.Ability), titled(kind))})
+				continue
+			}
 			saver, err := saverFor(ctx, tx, campaignID, pc.ID, pc.CurrentLocationID, t.ID, area.Ability, t.Cover, dc, encounter)
 			if err != nil {
 				return err
+			}
+			if strike {
+				saver.notSpell()
 			}
 			// Circle of Death can catch its own caster.
 			saver.Save.Deathly = saver.Save.Deathly || srd521.Necromancy(spell.ID)
@@ -1222,9 +1290,13 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			case heightened:
 				outcome += " (Heightened Spell, with Disadvantage)"
 			}
-			if len(parts) == 0 {
+			switch {
+			case len(rolls) == 0 && ok:
+				outcome += ": no effect"
+			case len(rolls) == 0:
+			case len(parts) == 0:
 				outcome += ": no damage"
-			} else {
+			default:
 				outcome += fmt.Sprintf(": takes %s damage", damageList(parts))
 			}
 			outcome += h.Note
@@ -1255,6 +1327,9 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 			if !ok && area.PushFeet > 0 && !h.Killed {
 				outcome += "; it " + blownBack(encounter, t.ID, area.PushFeet)
 			}
+			if !ok && area.Topples && !h.Killed {
+				outcome += falls(encounter, t.ID)
+			}
 			if !ok && area.UntilStart {
 				note, err := applyUntilStart(ctx, tx, campaignID, pc, area, spell.ID, t, encounter, request, dice)
 				if err != nil {
@@ -1262,12 +1337,26 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 				}
 				outcome += note
 			}
-			if !ok && area.ConditionSeconds > 0 && !h.Killed {
+			if !ok && spell.ID == srd521.ChokingDustID {
+				note, err := chokes(ctx, tx, campaignID, pc, t, saver.Character, encounter, request, dc, dice)
+				if err != nil {
+					return err
+				}
+				outcome += note
+			} else if !ok && area.ConditionSeconds > 0 && !h.Killed {
 				note, err := applyLastingAreaCondition(ctx, tx, campaignID, pc, area, spell.ID, t, encounter, request, r, dc, dice)
 				if err != nil {
 					return err
 				}
 				outcome += note
+			}
+			if spell.ID == srd521.BeadOfForceID && !h.Killed {
+				if ok {
+					outcome += "; it is pushed out of the area"
+				} else {
+					outcome += "; a sphere of force holds it for 1 minute"
+					enclosed = append(enclosed, game.WallOne{ID: t.ID, Name: t.Name, Character: saver.Character, Caster: t.ID == pc.ID})
+				}
 			}
 			if !ok && spell.ID == srd521.MoonbeamSpell && !h.Killed {
 				was, err := trueForm(ctx, tx, campaignID, t.ID, encounter)
@@ -1290,6 +1379,11 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 				struck[len(r.Results)] = saver.Character
 			}
 			r.Results = append(r.Results, entry)
+		}
+	}
+	if len(enclosed) > 0 {
+		if err := encloseInForce(ctx, tx, campaignID, pc, enclosed, request.ActionID, r, dc); err != nil {
+			return err
 		}
 	}
 	// A caster in its own area can lose its Concentration to the damage.
@@ -1328,6 +1422,8 @@ func confirmArea(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc domain
 		}
 	}
 	switch area.Effect {
+	case srd521.EffectVanish:
+		return confirmVanish(ctx, tx, campaignID, pc, ruled, encounter, request, r, dice)
 	case srd521.EffectExposed:
 		if err := applyFaerieFire(ctx, tx, campaignID, pc, area, ruled, encounter, request, r, dc, dice); err != nil {
 			return err

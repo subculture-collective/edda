@@ -89,6 +89,9 @@ type Polymorphed struct {
 	TempHP int `json:"temp_hp,omitempty"`
 	// Unbound marks a Polymorph from a glyph, which nobody concentrates on.
 	Unbound bool `json:"unbound,omitempty"`
+	// Mind says that the creature keeps its own Intelligence, Wisdom and Charisma, as with
+	// a Cloak of the Bat.
+	Mind bool `json:"mind,omitempty"`
 	// Object is what True Polymorph turned the creature into, which then has no Form, or
 	// the object that it made the creature of.
 	Object *ShapedObject `json:"object,omitempty"`
@@ -233,7 +236,7 @@ func applyPolymorph(sheet *CharacterSheet, stats []byte) error {
 	setAsideArmor(sheet)
 	setAsideSpecies(sheet)
 	sheet.Resistances = slices.DeleteFunc(sheet.Resistances, ResistanceSource.classFeature)
-	if p.Spell == ShapechangeSpell || p.Spell == AnimalShapesSpell {
+	if p.Spell == ShapechangeSpell || p.Spell == AnimalShapesSpell || p.Mind {
 		var mind [3]int
 		for i, name := range mentalAbilities {
 			mind[i] = sheet.Abilities[name].Score
@@ -362,6 +365,9 @@ func (p *Polymorphed) capability(f CreatureForm) string {
 		return text + "the spell ends or you end it on yourself. You keep your Intelligence, Wisdom and Charisma"
 	case TruePolymorphSpell:
 		return text + "the spell ends. You keep your Hit Points and your personality. You can't speak or cast spells, and your gear is part of the shape"
+	}
+	if p.Mind {
+		return text + "the spell ends or your Temporary Hit Points are gone. You keep your Intelligence, Wisdom and Charisma"
 	}
 	return text + "the spell ends or your Temporary Hit Points are gone"
 }

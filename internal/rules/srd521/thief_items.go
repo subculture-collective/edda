@@ -24,9 +24,8 @@ const (
 
 	// SignalWhistleFeet is how far a Signal Whistle can be heard.
 	SignalWhistleFeet = 600
-	// WandMaxCharges and WandChargeCost are the Wand of Magic Detection's.
+	// WandMaxCharges are the Wand of Magic Detection's.
 	WandMaxCharges = 3
-	WandChargeCost = 1
 	// GauntletsStrength is the Strength score Gauntlets of Ogre Power give.
 	GauntletsStrength = 19
 	// AttunementCap is how many items a creature can be attuned to; the Thief's
@@ -52,7 +51,6 @@ const (
 
 var (
 	signalWhistleSource = prefix + "items/signal-whistle"
-	wandMagicDetection  = prefix + "items/wand-of-magic-detection"
 	attunementSource    = prefix + "magic-items/attunement"
 )
 
@@ -61,6 +59,9 @@ var (
 type ItemFacts struct {
 	// Instance is the item record's identity and ID its srd521_id.
 	Instance, ID string
+	// Type tells apart the kinds of an item that are not copies of each other, the Ioun
+	// Stones, or "".
+	Type string
 	// Owned says the item is the actor's, in the actor's campaign.
 	Owned bool
 	// Held and Worn say how the actor has it equipped.
@@ -73,6 +74,15 @@ type ItemFacts struct {
 	Recharged []string
 	// Spent are the spells the item can't cast again until the next dawn.
 	Spent []string
+	// Stored are the spells that an item holds which others cast into it.
+	Stored []StoredSpell
+	// Parts are what is on or in the item, by name: the gems of a helm, or nil for an item
+	// without any.
+	Parts map[string]int
+	// Control is who has the upper hand, a Dragon Orb or whoever is attuned to it.
+	Control string
+	// Pending is a spell that has come out of the item and waits to be aimed.
+	Pending *PendingSpell
 }
 
 // ---- Signal Whistle (Utilize; PDF p. 99) ----
@@ -108,54 +118,6 @@ func UseSignalWhistle(item ItemFacts, action string, distanceFeet *int) (*Signal
 		return nil, fmt.Errorf("%s", reason)
 	}
 	return &SignalWhistleResult{Heard: *distanceFeet <= SignalWhistleFeet, DistanceFeet: *distanceFeet, SourceIDs: []string{signalWhistleSource}}, nil
-}
-
-// ---- Wand of Magic Detection (PDF p. 251) ----
-
-// WandCast is one use of the wand: Detect Magic from the wand's charge, with
-// its normal casting time, no components, no spell slot, no attunement and no
-// destruction on the last charge.
-type WandCast struct {
-	Spell         string      `json:"spell"`
-	ChargesBefore int         `json:"charges_before"`
-	ChargesAfter  int         `json:"charges_after"`
-	Charge        ChargeSpend `json:"charge"`
-	SlotSpent     int         `json:"slot_spent"`
-	Destroyed     bool        `json:"destroyed"`
-	SourceIDs     []string    `json:"source_ids"`
-}
-
-// WandReason names why the wand can't be used, or "": it must be the actor's
-// own wand, held, used with the Magic action, with a known charge to spend.
-func WandReason(item ItemFacts, action string) string {
-	switch {
-	case !item.Owned || item.ID != WandOfMagicDetectionID:
-		return "That is not your Wand of Magic Detection."
-	case !item.Held:
-		return "You must hold the wand."
-	case action != ActionMagic:
-		return "The wand is used with the Magic action."
-	case item.Charges == nil || *item.Charges < 0 || *item.Charges > WandMaxCharges:
-		return "The wand's charges are not known."
-	case *item.Charges < WandChargeCost:
-		return "The wand has no charges."
-	}
-	return ""
-}
-
-// UseWand expends one charge to cast Detect Magic. A Thief with Use Magic
-// Device rolls 1d6 first: on a 6 the charge is not spent. The wand needs a
-// charge either way; a 6 never waives that.
-func UseWand(sheet *CharacterSheet, item ItemFacts, action string, dice Dice) (*WandCast, error) {
-	if reason := WandReason(item, action); reason != "" {
-		return nil, fmt.Errorf("%s", reason)
-	}
-	spend, err := SpendCharges(sheet, WandChargeCost, dice)
-	if err != nil {
-		return nil, err
-	}
-	cast := &WandCast{Spell: DetectMagicID, ChargesBefore: *item.Charges, ChargesAfter: *item.Charges - spend.Spent, Charge: spend, SourceIDs: append([]string{wandMagicDetection, prefix + "spells/detect-magic"}, spend.SourceIDs...)}
-	return cast, nil
 }
 
 // WandRechargeEvent is one event that recharges items: a dawn the campaign clock
@@ -223,6 +185,14 @@ func AttunementLimit(sheet *CharacterSheet) int {
 	return AttunementCap
 }
 
+// CopyOf is what the item is a copy of. Nobody can attune to two copies of an item.
+func (i ItemFacts) CopyOf() string {
+	if i.Type == "" {
+		return i.ID
+	}
+	return i.ID + "/" + i.Type
+}
+
 // AttuneReason names why the request can't attune now, or "".
 func AttuneReason(sheet *CharacterSheet, current []Attunement, req AttuneRequest) string {
 	switch {
@@ -236,7 +206,7 @@ func AttuneReason(sheet *CharacterSheet, current []Attunement, req AttuneRequest
 		return CanAttuneTo(sheet, req.ID)
 	case slices.ContainsFunc(current, func(a Attunement) bool { return a.Instance == req.Instance }):
 		return "You are already attuned to that item."
-	case slices.ContainsFunc(current, func(a Attunement) bool { return a.Item == req.ID }):
+	case slices.ContainsFunc(current, func(a Attunement) bool { return a.Item == req.CopyOf() }):
 		return "You are already attuned to an item of that kind."
 	case req.RestInterrupted:
 		return "The Short Rest was interrupted."
@@ -255,7 +225,7 @@ func Attune(sheet *CharacterSheet, current []Attunement, req AttuneRequest) ([]A
 	if reason := AttuneReason(sheet, current, req); reason != "" {
 		return nil, fmt.Errorf("%s", reason)
 	}
-	return append(slices.Clone(current), Attunement{req.Instance, req.ID}), nil
+	return append(slices.Clone(current), Attunement{req.Instance, req.CopyOf()}), nil
 }
 
 // AttunementEvent is something that may end an attunement.
@@ -340,6 +310,10 @@ func SpellJumpCost(distanceFeet int, usedThisTurn bool, movementLeft int) (int, 
 func (i ItemFacts) worn() bool { return i.Owned && i.Attuned && i.Worn }
 
 func itemLabel(id string) string {
+	if family, variant, ok := strings.Cut(id, "/"); ok {
+		m, _ := MagicListingFor(itemIdentityPrefix + family + "/variant/" + variant)
+		return m.Name
+	}
 	if m, err := MagicListingFor(EquipmentIdentityForSlug(id)); err == nil {
 		return m.Name
 	}

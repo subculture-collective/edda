@@ -10,14 +10,17 @@ import (
 func TestToldItems(t *testing.T) {
 	records := spellRecords(t, func(id string) bool { return true })
 	cast := map[string]bool{}
-	for _, item := range spellItems {
+	for id, item := range spellItems {
+		if item.wild != nil {
+			cast[id] = true // What came out of the hat instead of a spell.
+		}
 		for _, s := range item.spells {
 			cast[s.id] = true
 		}
 	}
 	for id := range toldItems {
 		s, ok := told(id)
-		if !ok || !cast[id] || !IsToldSpell(id) || s.Effect == "" || s.Concentration != 0 || !s.NoVerbal {
+		if !ok || !cast[id] || !IsToldSpell(id) || s.Effect == "" || s.Concentration != 0 && id != LightningSpheresID || !s.NoVerbal {
 			t.Errorf("%s: %+v", id, s)
 		}
 		if IsStorySpell(id) {
@@ -25,7 +28,7 @@ func TestToldItems(t *testing.T) {
 		}
 		spell := itemCasts(id)
 		if spell == id {
-			if !IsItemPower(id) || toldItems[id].gives == "" || SourceID(id) != prefix+"magic-items/"+id {
+			if !IsItemPower(id) || toldItems[id].gives == "" && spellItems[powerItem(id)].power == "" || !strings.HasPrefix(powerItem(id), strings.TrimPrefix(SourceID(id), prefix+"magic-items/")) {
 				t.Errorf("%s: power %v, gives %q, source %q", id, IsItemPower(id), toldItems[id].gives, SourceID(id))
 			}
 			continue

@@ -431,3 +431,12 @@ func (e *Encounter) LeavesPhantasm(id uuid.UUID, feet int) bool {
 	a.Choice, a.Gone = "", 0
 	return true
 }
+
+// FailAffliction counts one more failed save against a casting on its target.
+func (e *Encounter) FailAffliction(target uuid.UUID, cast string) {
+	for i := range e.Afflictions {
+		if a := &e.Afflictions[i]; a.TargetID == target && a.CastID == cast {
+			a.Failures++
+		}
+	}
+}

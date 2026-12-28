@@ -103,3 +103,14 @@ func (r *FoeSpellReceipt) missileNote() string {
 	}
 	return note
 }
+
+// FoeSpellKind is the kind of receipt a foe's spell has.
+func FoeSpellKind(spell string) string {
+	switch spell {
+	case HoldPersonSpell:
+		return FoeHoldPersonKind
+	case MagicMissileSpell:
+		return FoeMissiles
+	}
+	return FoeHealingWord
+}

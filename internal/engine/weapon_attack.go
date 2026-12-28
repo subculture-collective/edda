@@ -1020,7 +1020,7 @@ func holdItem(ctx context.Context, tx pgx.Tx, campaignID, actorID uuid.UUID, ite
 	if tag.RowsAffected() != 1 {
 		return ErrActionRefresh
 	}
-	return nil
+	return leaveContainer(ctx, tx, campaignID, actorID, id)
 }
 
 // recoverWeaponGear returns thrown weapons to each participant and preserves

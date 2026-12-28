@@ -64,7 +64,8 @@ func (s *CharacterSheet) SpeciesSource() string {
 
 // UseStonecunning spends one use and starts the Tremorsense at second now. A
 // use while one runs starts the 10 minutes again.
-func UseStonecunning(b *Build, level, now int) error {
+func UseStonecunning(b *Build, sheet *CharacterSheet, level, now int) error {
+	b.raise(sheet)
 	if err := SpendSpecies(b, level, TraitStonecunning); err != nil {
 		return err
 	}

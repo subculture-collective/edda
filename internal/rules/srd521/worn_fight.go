@@ -12,10 +12,11 @@ const (
 	BootsOfSpeedID        = "boots-of-speed"
 	CloakOfDisplacementID = "cloak-of-displacement"
 
-	// DisplacementDisadvantage and SpeedBootsDisadvantage label what the cloak and
-	// the boots do to an attack roll against their wearer.
+	// These label what the cloak, the boots and the robe do to an attack roll against
+	// their wearer.
 	DisplacementDisadvantage = "Cloak of Displacement"
 	SpeedBootsDisadvantage   = "Boots of Speed"
+	ShimmerDisadvantage      = "Robe of Scintillating Colors"
 )
 
 // WornMagic is what one character's items do in a fight.
@@ -45,7 +46,7 @@ func ReadWornMagic(stats []byte, now int) WornMagic {
 
 // WornAttackSource is the item a label of WornMagic comes from, or "".
 func WornAttackSource(label string) string {
-	id := map[string]string{DisplacementDisadvantage: CloakOfDisplacementID, SpeedBootsDisadvantage: BootsOfSpeedID}[label]
+	id := map[string]string{DisplacementDisadvantage: CloakOfDisplacementID, SpeedBootsDisadvantage: BootsOfSpeedID, ShimmerDisadvantage: robeDazzles}[label]
 	if id == "" {
 		return ""
 	}

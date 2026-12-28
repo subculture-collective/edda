@@ -64,13 +64,18 @@ type wornEffect struct {
 	// ignore Half Cover.
 	spellAttack   int
 	pastHalfCover bool
+	// spellDC is a bonus to the spell save DC, base the base Armor Class without armor, and
+	// classes are the only ones who can attune to the item.
+	spellDC, base int
+	classes       []string
 
 	// The rest are worn_effects.go's. checks is a bonus to every ability check,
 	// and skillBonus one to checks with skill.
 	checks, skillBonus int
 	skill              string
-	// raise adds to ability, to a maximum of 20.
-	raise int
+	// raise adds to ability, to a maximum of 20, and proficiency to the Proficiency
+	// Bonus.
+	raise, proficiency int
 	// advantage are the skills it gives Advantage on, Initiative, or what a check
 	// involves. athletics is a bonus to Strength (Athletics) checks to climb or
 	// swim.
@@ -86,6 +91,8 @@ type wornEffect struct {
 	saveAgainst, language string
 	// immune are the damage types and conditions the wearer is immune to.
 	immune []string
+	// nourishes says the wearer needs no food or drink.
+	nourishes bool
 	// light armor asks for no Strength and is quiet, trained armor needs no
 	// training, and noCritical armor turns a Critical Hit into a normal one.
 	light, trained, noCritical bool
@@ -185,6 +192,10 @@ type MagicItem struct {
 	Bonus int
 	// Resistance is the damage type a Ring or Armor of Resistance resists.
 	Resistance string
+	// Absorbed counts the levels an Ioun Stone of Absorption has canceled.
+	Absorbed int
+	// Stored are the spells that a Ring of Spell Storing or an Ioun Stone of Reserve holds.
+	Stored []StoredSpell
 	// Scroll is a Spell Scroll's spell and level, or nil when the record names
 	// none that fits its catalogue variant.
 	Scroll  *ScrollFacts
@@ -193,6 +204,15 @@ type MagicItem struct {
 	Slays string
 	// Lit says a Flame Tongue is burning.
 	Lit bool
+	// Sides are the planes that a Cubic Gate's sides are keyed to, or nil for a cube whose
+	// planes nobody has set.
+	Sides []string
+	// Parts are what is on or in the item, such as the gems of a Helm of Brilliance.
+	Parts map[string]int
+	// Size is which size a Carpet of Flying has, or 0 for one that nobody rolled.
+	Size int
+	// Control is who has the upper hand, a Dragon Orb or whoever is attuned to it.
+	Control string
 	// Name is what players call the item: "+1 Longsword", "Ring of Fire
 	// Resistance".
 	Name string
@@ -202,13 +222,18 @@ type MagicItem struct {
 // ordinary gear and for a record whose identities disagree.
 func ReadMagicItem(properties []byte) (MagicItem, bool) {
 	var record struct {
-		ID         string `json:"srd521_id"`
-		Item       string `json:"srd521_item"`
-		Base       string `json:"srd521_base"`
-		Resistance string `json:"srd521_resistance"`
-		Slays      string `json:"srd521_slays"`
-		Attuned    bool   `json:"srd521_attuned"`
-		Lit        bool   `json:"srd521_lit"`
+		ID         string          `json:"srd521_id"`
+		Item       string          `json:"srd521_item"`
+		Base       string          `json:"srd521_base"`
+		Resistance string          `json:"srd521_resistance"`
+		Absorbed   int             `json:"srd521_absorbed"`
+		Slays      string          `json:"srd521_slays"`
+		Stored     json.RawMessage `json:"srd521_stored"`
+		Parts      map[string]int  `json:"srd521_parts"`
+		Attuned    bool            `json:"srd521_attuned"`
+		Lit        bool            `json:"srd521_lit"`
+		Size       int             `json:"srd521_size"`
+		Control    string          `json:"srd521_control"`
 		Scroll     *struct {
 			Spell string `json:"spell"`
 			Level *int   `json:"level"`
@@ -225,7 +250,12 @@ func ReadMagicItem(properties []byte) (MagicItem, bool) {
 		return MagicItem{}, false
 	}
 	_, variant, _ := strings.Cut(strings.TrimPrefix(listing.Identity, itemIdentityPrefix), "/variant/")
-	m := MagicItem{Listing: listing, Family: rowSlug(listing.Identity), Variant: variant, Resistance: record.Resistance, Slays: record.Slays, Attuned: record.Attuned, Lit: record.Lit, Name: listing.Name}
+	m := MagicItem{Listing: listing, Family: rowSlug(listing.Identity), Variant: variant, Resistance: record.Resistance, Absorbed: record.Absorbed, Slays: record.Slays, Attuned: record.Attuned, Lit: record.Lit, Name: listing.Name}
+	if record.Attuned {
+		m.Control = record.Control
+	}
+	m.Stored, _ = decodeStored(m.castID(), record.Stored)
+	m.Parts, _ = partsOf(m.castID(), record.Parts)
 	if listing.NeedsBase() {
 		if record.Base == "" && record.ID != "" {
 			record.Base = EquipmentIdentityForSlug(record.ID)
@@ -268,6 +298,12 @@ func ReadMagicItem(properties []byte) (MagicItem, bool) {
 	if record.ID != "" && record.ID != m.Slug() {
 		return MagicItem{}, false
 	}
+	if m.Family == CarpetOfFlyingID && record.Size > 0 {
+		m.Size = carpetAt(record.Size)
+	}
+	if m.Family == CubicGateID {
+		m.Sides = readSides(properties)
+	}
 	if m.Family == WandOfTheWarMageID {
 		m.Bonus, _ = strconv.Atoi(strings.TrimPrefix(variant, "plus-"))
 		m.Name = fmt.Sprintf("+%d Wand of the War Mage", m.Bonus)
@@ -277,7 +313,7 @@ func ReadMagicItem(properties []byte) (MagicItem, bool) {
 	}
 	if s := record.Scroll; m.Family == SpellScrollID && s != nil && s.Level != nil {
 		level, printed := scrollVariantLevel(listing.Identity)
-		if spell, ok := CohortSpellByID(s.Spell); ok && printed && level == *s.Level && (level == spell.Level || spell.Level > 0 && level > spell.Level) {
+		if spell, ok := itemSpellRecord(s.Spell); ok && printed && level == *s.Level && (level == spell.Level || spell.Level > 0 && level > spell.Level) {
 			m.Scroll = &ScrollFacts{Spell: spell.ID, Level: level}
 			m.Name = SpellScrollItem + " of " + spell.Label
 			if level > spell.Level {
@@ -312,7 +348,7 @@ func (m MagicItem) worn() (wornEffect, bool) {
 	if e, ok := wornEffects[m.Family+"/"+m.Variant]; ok {
 		return e, true
 	}
-	if item, ok := spellItems[m.Family]; ok && item.place == placeWorn {
+	if item, ok := spellItems[m.castID()]; ok && item.place == placeWorn {
 		worn := item.held
 		worn.slot, worn.attune = item.slot, !item.open
 		return worn, true
@@ -332,8 +368,9 @@ func (m MagicItem) passive() (wornEffect, bool) {
 	if m.Family == WandOfTheWarMageID {
 		return wornEffect{attune: true, spellAttack: m.Bonus, pastHalfCover: true}, true
 	}
-	if held := spellItems[m.Family].held; held.text() != "" {
-		held.attune = true
+	item := spellItems[m.castID()]
+	if held := item.held; held.text() != "" || len(held.advantage) > 0 || held.bright > 0 {
+		held.attune = !item.open
 		return held, true
 	}
 	w, ok := weaponItems[m.Family]
@@ -354,6 +391,21 @@ func (m MagicItem) WornGear() bool {
 	return ok && m.Base == ""
 }
 
+// castID is the item's id among those that cast spells: its family, or for a kind of
+// Ioun Stone that casts, its family and variant.
+func (m MagicItem) castID() string {
+	if id := m.Family + "/" + m.Variant; IsSpellItem(id) {
+		return id
+	}
+	return m.Family
+}
+
+// Contents rolls what such an item holds when somebody finds it, for its record.
+func (m MagicItem) Contents(dice Dice) (map[string]any, error) { return RollContents(m.castID(), dice) }
+
+// CastsSpells reports an item that casts spells.
+func (m MagicItem) CastsSpells() bool { return IsSpellItem(m.castID()) }
+
 // Source is the item's SRD identity.
 func (m MagicItem) Source() string { return itemIdentityPrefix + m.Family }
 
@@ -367,7 +419,7 @@ func (m MagicItem) Slot() string {
 // attuned to it.
 func (m MagicItem) NeedsAttunement() bool {
 	e, ok := m.passive()
-	return ok && e.attune || IsSpellItem(m.Family) && !spellItems[m.Family].open || weaponItems[m.Family].attune || carriedMagicItems[m.Family].attune
+	return ok && e.attune || m.CastsSpells() && !spellItems[m.castID()].open || weaponItems[m.Family].attune || carriedMagicItems[m.Family].attune
 }
 
 // handItem is what a magic item is in the hand: a magic weapon, or a wand, rod
@@ -378,11 +430,16 @@ func (m MagicItem) handItem() (HandItem, bool) {
 		weapon, ok := LookupWeapon(m.Base)
 		return HandItem{Slug: m.Base, Name: m.Name, Weapon: weapon.ID, SourceID: m.Listing.Identity}, ok
 	}
-	item, casts := spellItems[m.Family]
-	if m.Family == MissileWandID || m.Family == WandOfMagicDetectionID || m.Family == WandOfTheWarMageID || casts && item.place == placeHeld {
+	item, casts := spellItems[m.castID()]
+	if m.Family == MissileWandID || m.Family == WandOfTheWarMageID || casts && item.place == placeHeld {
 		hand := HandItem{Slug: m.Family, Name: m.Name, Focus: FocusArcane, SourceID: m.Listing.Identity}
 		if item.staff {
 			hand.Weapon = focusStaff
+		}
+		if m.Family == HatOfManySpellsID {
+			if hand.Focus = FocusHat; !m.Attuned {
+				hand.Focus = ""
+			}
 		}
 		return hand, true
 	}
@@ -396,7 +453,7 @@ func (m MagicItem) Playable() bool {
 	_, potion := m.potion()
 	_, shot := m.Shot()
 	_, carried := carriedMagicItems[m.Family]
-	return worn || held || potion || shot || carried || abilityBooks[m.Family] != "" || IsSpellItem(m.Family) || m.Family == healingPotionSlug || m.Family == PotionOfPoisonID || m.Scroll != nil && ItemCastGap(m.Scroll.Spell) == ""
+	return worn || held || potion || shot || carried || abilityBooks[m.Family] != "" || m.CastsSpells() || m.Family == healingPotionSlug || m.Family == PotionOfPoisonID || m.Scroll != nil && ItemCastGap(m.Scroll.Spell) == ""
 }
 
 // Usable reports an item with an action of its own: a potion or an oil, a manual
@@ -404,7 +461,8 @@ func (m MagicItem) Playable() bool {
 // Flame Tongue's flames and a worn item with a use of its own.
 func (m MagicItem) Usable() bool {
 	_, potion := m.potion()
-	return potion || abilityBooks[m.Family] != "" || wornEffects[m.Family].acts || m.Family == RingOfJumpingID || m.Family == WandOfMagicDetectionID || m.Family == FlameTongueID
+	_, _, lights := LightToggle(m.Family, m.Lit)
+	return lights || potion || abilityBooks[m.Family] != "" || wornEffects[m.Family].acts || wornPowers[m.Family].Planted || m.Family == RingOfJumpingID
 }
 
 // WeaponBonus is a magic weapon's bonus to its attack and damage rolls, 0 for
@@ -417,8 +475,8 @@ func WeaponBonus(properties []byte) int {
 		return 0
 	case m.Family == MagicWeaponFamily:
 		return m.Bonus
-	case m.Attuned && spellItems[m.Family].weapon > 0:
-		return spellItems[m.Family].weapon
+	case m.Attuned && spellItems[m.castID()].weapon > 0:
+		return spellItems[m.castID()].weapon
 	}
 	w, on := m.wielded()
 	if !on {
@@ -429,10 +487,20 @@ func WeaponBonus(properties []byte) int {
 
 // Gives says what the item does, for a preview and for whoever gives it.
 func (m MagicItem) Gives() string {
+	if SpellStoreSize(m.castID()) > 0 {
+		return m.gives() + "; " + holdsText(m.castID(), m.Stored)
+	}
+	return m.gives() + m.absorbedText() + partsText(m.castID(), m.Parts) + controlText(m.Control)
+}
+
+func (m MagicItem) gives() string {
 	text := ""
-	if item, ok := spellItems[m.Family]; ok {
+	if item, ok := spellItems[m.castID()]; ok {
 		if p, both := m.potion(); both {
 			return "applied to its target, it gives " + p.Gives() + "; " + item.gives()
+		}
+		if m.Sides != nil {
+			return item.gives() + "; its sides are keyed to " + SidesText(m.Sides)
 		}
 		return item.gives()
 	}
@@ -482,6 +550,9 @@ func (m MagicItem) Gives() string {
 		case m.Family == RingOfJumpingID:
 			text = "you can cast Jump on yourself with a Bonus Action while you wear it"
 		}
+		if m.Size > 0 {
+			text += "; " + carpetSizes[m.Size-1].text()
+		}
 		if e.attune {
 			text += "; you must be attuned to it"
 		}
@@ -503,8 +574,6 @@ func (m MagicItem) Gives() string {
 		return fmt.Sprintf("+%d to attack and damage rolls made with it", m.Bonus)
 	case MissileWandID:
 		return fmt.Sprintf("casts Magic Missile from its %d charges", MissileWandMax)
-	case WandOfMagicDetectionID:
-		return fmt.Sprintf("casts Detect Magic from its %d charges", WandMaxCharges)
 	case PotionOfPoisonID:
 		return poisonGives
 	case healingPotionSlug:
@@ -655,6 +724,9 @@ func applyWornItems(sheet *CharacterSheet, stats []byte, inForm bool) error {
 				sheet.Defenses["armor-class"] = derived(append(slices.Clone(ac.Derivation), Term{Label: i.Name, Value: i.effect.armorClass, SourceID: source})...)
 			}
 		}
+		if i.effect.base > 0 && !inForm && w.Armor == "" {
+			raiseArmorBase(sheet, Term{Label: i.Name + " base Armor Class", Value: i.effect.base, SourceID: source})
+		}
 		if i.effect.saves > 0 {
 			for name, save := range sheet.Saves {
 				sheet.Saves[name] = derived(append(slices.Clone(save.Derivation), Term{Label: i.Name, Value: i.effect.saves, SourceID: source})...)
@@ -677,6 +749,9 @@ func applyWornItems(sheet *CharacterSheet, stats []byte, inForm bool) error {
 		}
 		if i.effect.spellAttack > 0 {
 			sheet.spellAttack = append(sheet.spellAttack, Term{Label: i.Name, Value: i.effect.spellAttack, SourceID: source})
+		}
+		if i.effect.spellDC > 0 {
+			sheet.spellDC = append(sheet.spellDC, Term{Label: i.Name, Value: i.effect.spellDC, SourceID: source})
 		}
 		sheet.pastHalfCover = sheet.pastHalfCover || i.effect.pastHalfCover
 	}
@@ -715,13 +790,18 @@ func setAsideWornItems(sheet *CharacterSheet) {
 	for name, a := range sheet.Abilities {
 		sheet.Abilities[name] = Ability{Score: sheet.ownScore(name), Modifier: without(a.Modifier)}
 	}
-	sheet.ownScores, sheet.spellAttack, sheet.pastHalfCover = nil, nil, false
+	sheet.ownScores, sheet.spellAttack, sheet.spellDC, sheet.pastHalfCover = nil, nil, nil, false
 	sheet.checkBonus, sheet.itemAdvantage, sheet.itemBonus = nil, nil, nil
 	sheet.itemSave = maps.Clone(sheet.itemSave)
 	maps.DeleteFunc(sheet.itemSave, func(_ string, t Term) bool { return fromWorn(t.SourceID) })
 	sheet.noCritical, sheet.lightArmor, sheet.trainedArmor = "", false, false
 	sheet.striding, sheet.mending, sheet.bows = false, "", Term{}
 	sheet.spellSave, sheet.arrowShield, sheet.tells = Term{}, Term{}, nil
+	sheet.Proficiency, sheet.nourished = without(sheet.Proficiency), ""
+	if sheet.FocusSaveDC != nil {
+		dc := without(*sheet.FocusSaveDC)
+		sheet.FocusSaveDC = &dc
+	}
 	sheet.Capabilities = slices.DeleteFunc(slices.Clone(sheet.Capabilities), func(c Capability) bool { return fromWorn(c.SourceID) })
 	sheet.Senses = slices.DeleteFunc(slices.Clone(sheet.Senses), func(s SheetSense) bool { return s.ID == TruesightSense && fromWorn(s.Source) })
 	for name, v := range sheet.Saves {

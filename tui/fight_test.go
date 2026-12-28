@@ -112,6 +112,7 @@ func TestTUIFight(t *testing.T) {
 		"/fight stones-endurance":                              {Kind: combat.EncounterStonesEndurance},
 		"/fight storms-thunder":                                {Kind: combat.EncounterStormsThunder},
 		"/fight snare-missile":                                 {Kind: combat.EncounterSnare},
+		"/fight absorb-spell":                                  {Kind: combat.EncounterAbsorb},
 		"/fight catch-arrow":                                   {Kind: combat.EncounterCatchArrow},
 		"/fight hide":                                          {Kind: combat.EncounterHide},
 		"/fight rush":                                          {Kind: combat.EncounterDash, EntryID: "adrenaline-rush"},

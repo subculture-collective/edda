@@ -158,7 +158,9 @@ type CharacterSheet struct {
 	whole *CharacterSheet
 	// spellAttack are the bonuses held magic items add to spell attack rolls, and
 	// pastHalfCover says those rolls ignore Half Cover.
-	spellAttack   []Term
+	spellAttack []Term
+	// spellDC are what they add to its spell save DC.
+	spellDC       []Term
 	pastHalfCover bool
 	// checkBonus are the bonuses worn magic items add to every ability check, which
 	// Skills already hold. itemAdvantage names the item behind each roll with
@@ -180,7 +182,9 @@ type CharacterSheet struct {
 	// item adds to damage rolls with a Longbow or a Shortbow (worn_effects.go).
 	striding bool
 	mending  string
-	bows     Term
+	// nourished names the item whose wearer needs no food or drink.
+	nourished string
+	bows      Term
 	// armor is what the worn armor costs, and ArmorPenalties says it in words
 	// (armor_penalties.go).
 	armor wornArmor

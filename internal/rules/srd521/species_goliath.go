@@ -107,6 +107,7 @@ func UseGiantBoon(b *Build, sheet *CharacterSheet, id, name string) (*GiantRecei
 	if !HasSpeciesTrait(sheet, id) || left < 1 {
 		return nil, fmt.Errorf("no use of %s is left", name)
 	}
+	b.raise(sheet)
 	if err := SpendSpecies(b, hitDiceLevel(sheet), id); err != nil {
 		return nil, err
 	}

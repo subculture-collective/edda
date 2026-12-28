@@ -154,7 +154,7 @@ func (m StoryMagic) leads(from *uuid.UUID) *TripPlace {
 		return nil
 	case *from == m.Location:
 		return m.To
-	case m.Spell == srd521.GateSpell && *from == m.To.ID:
+	case (m.Spell == srd521.GateSpell || m.Contract().Open) && *from == m.To.ID:
 		return &TripPlace{ID: m.Location, Name: m.Place, Plane: srd521.PlaneName(m.Plane)}
 	}
 	return nil
@@ -217,6 +217,9 @@ func (m StoryMagic) uses(now int) []srd521.SpellChoice {
 			return m.ground() == nil
 		case srd521.StoryEnd:
 			return m.permanent()
+		case srd521.StoryFold:
+			// The cloth lies where it was unfolded.
+			return m.exit == nil || m.To == nil || m.exit.ID != m.To.ID
 		case srd521.StoryRoll:
 			return !m.rolls()
 		case srd521.StoryWake, srd521.StoryGather:
@@ -260,6 +263,18 @@ func (m StoryMagic) line(now int, here bool) string {
 	}
 	spell := m.Contract()
 	out := "has cast " + spell.Label
+	if spell.Open {
+		out = "has laid open the " + spell.Label
+	}
+	if srd521.IsToldItem(m.Spell) {
+		out = "has used the " + srd521.PowerItemName(m.Spell) + ": " + spell.Label
+	}
+	if m.Spell == srd521.LightningSpheresID {
+		out = "has made lightning spheres with a Ring of Shooting Stars"
+	}
+	if m.Spell == srd521.BeadOfForceID {
+		out = "has made a " + spell.Label + " with a Bead of Force"
+	}
 	if left := m.left(now); left != "" {
 		out += ", which lasts " + left + " more"
 	}
@@ -348,7 +363,7 @@ func StoryMagicOn(stats []byte, location *uuid.UUID, now int) []StoryMagic {
 		case m.Hidden:
 		case m.Spell == srd521.BlinkSpell && now == m.Until:
 			// The turn on which its caster last comes back.
-		case m.Until == 0 && !spell.Dispelled && !m.permanent() && !m.free(), m.Ended(now):
+		case m.Until == 0 && !spell.Endless() && !m.permanent() && !m.free(), m.Ended(now):
 			continue
 		}
 		if spell.Here && (location == nil || *location != m.Location) {
@@ -761,6 +776,8 @@ func (p *StoryPlan) rules(choice string, slot int, metamagic *CohortMetamagic) s
 			return "Your ally goes back to its home plane at once. It keeps what you paid it. It takes no action."
 		}
 		return "End it now. It takes no action." + p.Return.rules()
+	case srd521.StoryFold:
+		return "As a Magic action you take hold of the edges of the cloth and fold it up. The portal closes, and you have the cloth again."
 	case srd521.StoryHome:
 		return "As a Magic action you dismiss the spell. Everybody it holds is back in their own body, where that lies. In a fight, the fight is over for you."
 	case srd521.StoryBlinkBack:
@@ -778,6 +795,8 @@ func (p *StoryPlan) rules(choice string, slot int, metamagic *CohortMetamagic) s
 	case srd521.StoryStep:
 		out := "Step into the plant and out of the one it is linked with. It takes 5 feet of movement."
 		switch p.Spell.ID {
+		case srd521.WellOfManyWorldsID:
+			out = "Go through the portal. You are at once on the other side, in the nearest unoccupied space. It takes only movement. The cloth stays where it lies."
 		case srd521.GateSpell:
 			out = "Go through the front of the portal. You are at once on the other plane, in the nearest unoccupied space. It takes only movement."
 		case srd521.TeleportCircleSpell:
@@ -1059,6 +1078,8 @@ func prepareStoryMaterials(ctx context.Context, database statedb.DBTX, campaign 
 	}
 	need, ok := storyMaterials[spell.ID]
 	switch {
+	case plan.Item != nil && plan.Item.Casting.GP > 0:
+		return plan.readSupplies(ctx, database, campaign.ID, pc.ID, lock)
 	case spell.ID == srd521.ClairvoyanceSpell && srd521.CastChoice(plan.Choice) == srd521.ClairvoyanceHearing:
 		need.id, need.label, need.gp = srd521.ClairvoyanceHornID, "a jeweled horn", srd521.ClairvoyanceFocusGP
 	case spell.ID == srd521.ClairvoyanceSpell:
@@ -1113,7 +1134,7 @@ func spendStoryUse(encounter *combat.Encounter, actor uuid.UUID, plan *CohortPla
 	switch choice {
 	case srd521.StoryCommand:
 		return encounter.Spend(actor, srd521.ConsumableUse)
-	case srd521.StoryRecall, srd521.StoryHide, srd521.StoryHound, srd521.StoryImage, srd521.StoryShift, srd521.StoryToJar, srd521.StoryHome:
+	case srd521.StoryRecall, srd521.StoryHide, srd521.StoryHound, srd521.StoryImage, srd521.StoryShift, srd521.StoryToJar, srd521.StoryHome, srd521.StoryFold:
 		return encounter.Spend(actor, srd521.SpellCast)
 	case srd521.StoryStep:
 		return encounter.SpendPassage(actor, plan.passage(), false)
@@ -1169,9 +1190,9 @@ func storyMagicLines(ctx context.Context, database statedb.DBTX, campaign, actor
 		}
 		// The disk, the servant, the steed, the chest and the sense of the way go
 		// where the character goes.
-		here := location != nil && *location == m.Location || len(m.Held) > 0 && m.Spell != srd521.ImprisonmentSpell && m.Ward == nil || slices.Contains(storyFollows, m.Spell) || m.Lift != nil && m.Lift.Self || m.Servant != nil
+		here := location != nil && *location == m.Location || len(m.Held) > 0 && m.Spell != srd521.ImprisonmentSpell && m.Ward == nil || m.follows() || m.Lift != nil && m.Lift.Self || m.Servant != nil
 		// What ends an Imprisonment can happen anywhere.
-		if !here && (m.Contract().Dispelled || m.permanent()) && len(m.Held) == 0 {
+		if !here && (m.Contract().Endless() || m.permanent()) && len(m.Held) == 0 {
 			continue
 		}
 		out = append(out, m.line(now, here)+m.dreamLine(now, actor))
@@ -1190,7 +1211,12 @@ func storyMagicLines(ctx context.Context, database statedb.DBTX, campaign, actor
 // storyFollows are the story spells that stay with the caster.
 var storyFollows = []string{srd521.AntilifeShellSpell, srd521.AntimagicFieldSpell, srd521.WindWalkSpell, srd521.FloatingDiskSpell, srd521.UnseenServantSpell, srd521.PhantomSteedSpell, srd521.SecretChestSpell, srd521.CreationSpell, srd521.AwakenSpell, srd521.FindThePathSpell, srd521.ControlWeatherSpell, srd521.TreeStrideSpell, srd521.BlinkSpell, srd521.EtherealnessSpell, srd521.DreamSpell, srd521.ProjectImageSpell, srd521.TelekinesisSpell, srd521.ContingencySpell, srd521.ShapechangeSpell, srd521.AnimalShapesSpell, srd521.TruePolymorphSpell, srd521.MagicJarSpell, srd521.AstralProjectionSpell, srd521.DisguiseSelfSpell, srd521.SeemingSpell, srd521.DancingLightsSpell, srd521.MageHandSpell, srd521.LocateObjectSpell, srd521.LocateCreatureSpell,
 	srd521.ScryingSpell, srd521.MagicAuraSpell, srd521.DetectMagicID, srd521.DetectThoughtsSpell, srd521.DetectEvilGoodSpell, srd521.DetectPoisonSpell,
-	srd521.SensorThoughts, srd521.SensorSuggestion, srd521.WandOfEnemyDetectionID}
+	srd521.SensorThoughts, srd521.SensorSuggestion}
+
+// follows reports one that stays with the caster wherever they go.
+func (m StoryMagic) follows() bool {
+	return slices.Contains(storyFollows, m.Spell) || m.Contract().Follows
+}
 
 // projectStoryMagic lists a character's live story spells on the sheet, with
 // what they can still do.
@@ -1447,6 +1473,11 @@ func (s *StoryService) EndMagic(ctx context.Context, campaign, actor uuid.UUID, 
 	ended := live[found]
 	if ended.Jar != nil {
 		return s.endJar(ctx, campaign, actor, end, live, found)
+	}
+	if ended.Contract().Open {
+		if err := FoldWell(ctx, s.db, campaign, actor); err != nil {
+			return nil, err
+		}
 	}
 	shapes := ended.Contract().Shape || ended.Servant != nil
 	steed := ended.Spell == srd521.PhantomSteedSpell

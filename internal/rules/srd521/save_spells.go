@@ -125,7 +125,9 @@ func AsideFeet(from, moved int) int {
 
 // ManyTargets reports an affliction with no limit on how many creatures in
 // range it takes.
-func ManyTargets(spell string) bool { return spell == DivineWordSpell || spell == CompulsionSpell }
+func ManyTargets(spell string) bool {
+	return spell == DivineWordSpell || spell == CompulsionSpell || itemStrikes[spell].many
+}
 
 // BanishmentTargets is how many creatures Banishment takes with slot.
 func BanishmentTargets(slot int) int { return max(1, slot-3) }

@@ -566,6 +566,8 @@ type FoeSpellReceipt struct {
 	Spell        string `json:"spell"`
 	// Countered says the spell dissipated with no effect.
 	Countered bool `json:"countered"`
+	// Stone is the Ioun Stone that canceled it, if one did.
+	Stone string `json:"stone,omitempty"`
 	// Save is the caster's Constitution save against a Counterspell.
 	Save *FoeSaveRoll `json:"save,omitempty"`
 	// Target and TargetID are also Magic Missile's. Darts is how many it makes, and
@@ -731,6 +733,16 @@ func ResolveFoeHoldPerson(p FoeStatBlock, name, id string, dc int, dice Dice) (*
 func (r *FoeSpellReceipt) Note() string {
 	if r == nil {
 		return ""
+	}
+	if r.Stone != "" {
+		spell, wasted := "Healing Word on itself", "Bonus Action"
+		switch r.Kind {
+		case FoeHoldPersonKind:
+			spell, wasted = "Hold Person on "+r.Target, "Action"
+		case FoeMissiles:
+			spell, wasted = "Magic Missile at "+r.Target, "Action"
+		}
+		return fmt.Sprintf(" %s casts %s. The %s cancels it: it has no effect, and its %s is wasted.", r.Caster, spell, r.Stone, wasted)
 	}
 	switch r.Kind {
 	case FoeHoldPersonKind:

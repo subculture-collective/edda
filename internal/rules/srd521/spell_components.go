@@ -151,6 +151,27 @@ var spellComponentNeeds = map[string][]componentNeed{
 	SecretChestSpell:        {{RareChestID, SecretChestMinGP, 1}, {ChestReplicaID, SecretChestReplicaGP, 1}},
 }
 
+// SpellPiece is a priced Material component that a casting needs: Count of it, each worth
+// GP.
+type SpellPiece struct {
+	ID, Name  string
+	GP, Count int
+}
+
+// SpellPieces are the priced components of a spell, the one it uses up first. With either,
+// one of them is enough. The coins of Detect Thoughts and Gentle Repose and the ink of
+// Illusory Script aren't among them.
+func SpellPieces(id string) (pieces []SpellPiece, either bool) {
+	if id == ProtectionFromEvilAndGoodSpell {
+		return []SpellPiece{{ID: HolyWaterID, Name: "Flask of Holy Water", GP: HolyWaterMinGP, Count: 1}}, false
+	}
+	for _, need := range spellComponentNeeds[id] {
+		c, _ := spellComponent(need.id)
+		pieces = append(pieces, SpellPiece{ID: need.id, Name: c.Name, GP: need.gp, Count: need.count})
+	}
+	return pieces, id == ClairvoyanceSpell
+}
+
 func spellComponent(id string) (SpellComponent, bool) {
 	i := slices.IndexFunc(spellComponents, func(c SpellComponent) bool { return c.ID == id })
 	if i < 0 {

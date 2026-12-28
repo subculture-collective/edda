@@ -207,7 +207,7 @@ func CastBless(b *Build, sheet *CharacterSheet, cast BlessCast) (*EffectReceipt,
 	switch {
 	case cast.Item != nil:
 		r.SlotsAfter = available
-		c.Concentration.BlessSlot, c.Concentration.ItemDC, c.Concentration.ItemAttack = slot, cast.Item.SaveDC, cast.Item.Attack
+		c.Concentration.BlessSlot, c.Concentration.ItemDC, c.Concentration.ItemAttack, c.Concentration.ItemStored = slot, cast.Item.SaveDC, cast.Item.Attack, cast.Item.Stored
 		r.After = c.Concentration
 		r.Reason = fmt.Sprintf("Bless on %s: each adds 1d4 to attack rolls and saving throws for up to 60 seconds. Magic action; no spell slot.", strings.Join(cast.Recipients, ", "))
 		return r, nil

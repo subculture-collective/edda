@@ -49,7 +49,7 @@ type HurlReceipt struct {
 // HurlDC is the Warlock's spell save DC: 8 plus the Proficiency Bonus plus
 // the Charisma modifier.
 func HurlDC(sheet *CharacterSheet) int {
-	return 8 + sheet.Proficiency.Value + sheet.Abilities["charisma"].Modifier.Value
+	return 8 + sheet.Proficiency.Value + sheet.Abilities["charisma"].Modifier.Value + SpellDCBonus(sheet)
 }
 
 // HurlReason names why a hit gets no Hurl Through Hell, or "". restore asks to

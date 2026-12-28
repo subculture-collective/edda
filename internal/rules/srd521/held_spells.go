@@ -188,6 +188,9 @@ func LastingSpellByID(id string) (StorySpell, bool) {
 	if id == ResilientSphereSpell {
 		return sphereWall()
 	}
+	if id == beadBursts {
+		return forceSphere()
+	}
 	if id == ArcaneHandSpell {
 		return arcaneHand()
 	}

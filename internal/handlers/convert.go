@@ -270,6 +270,8 @@ func npcToResponse(n statedb.Npc) api.NPCResponse {
 	delete(properties, "srd521_conditions")
 	// Its rest clock is not the players' knowledge.
 	delete(properties, srd521.KnockOutKey)
+	// Nor is what it has withstood.
+	delete(properties, srd521.SparedKey)
 	if object, ok := properties["srd521_object"].(map[string]any); ok {
 		delete(object, "access_preventers")
 		delete(object, "arcane_lock")
@@ -277,6 +279,7 @@ func npcToResponse(n statedb.Npc) api.NPCResponse {
 	}
 	// What a Sprite learned with Heart Sight is the Sprite's knowledge.
 	delete(properties, srd521.HeartSightKey)
+	delete(properties, srd521.ScareKey)
 	delete(properties, srd521.InkKey)
 	delete(properties, srd521.DivineAidKey)
 	delete(properties, srd521.PalmKey)
@@ -350,8 +353,12 @@ func magicItemToResponse(properties []byte) *api.MagicItemResponse {
 	}
 	_, held := srd521.ReadHandItem(properties)
 	charges, most := srd521.KnownCharges(properties)
-	return &api.MagicItemResponse{ID: item.Family, Charges: charges, MaxCharges: most, Gives: item.Gives(), Worn: item.WornGear() || item.Armor(), Held: held,
-		NeedsAttunement: item.NeedsAttunement(), Attuned: item.Attuned, Usable: item.Usable()}
+	var stores *api.SpellStoreResponse
+	if levels, room, spells := item.Stores(); levels > 0 {
+		stores = &api.SpellStoreResponse{Levels: levels, Room: room, Spells: spells}
+	}
+	return &api.MagicItemResponse{Stores: stores, ID: item.Family, Charges: charges, MaxCharges: most, Gives: item.Gives(), Worn: item.WornGear() || item.Armor(), Held: held,
+		NeedsAttunement: item.NeedsAttunement(), Attuned: item.Attuned, Usable: item.Usable(), HeavyLoad: item.HeavyLoad()}
 }
 
 // withheldWarning replaces the error text of a tool's "*_warning" result in

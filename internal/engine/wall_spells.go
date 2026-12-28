@@ -444,6 +444,16 @@ func encloseInSphere(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc doma
 	return game.SaveHeldMagic(ctx, tx, campaign, h)
 }
 
+// encloseInForce records the sphere that a Bead of Force leaves around whoever it caught.
+func encloseInForce(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, pc domain.PlayerCharacter, inside []game.WallOne, cast uuid.UUID, r *srd521.CohortCastReceipt, dc int) error {
+	h, location, place, err := game.ReadCasterMagic(ctx, tx, campaign, pc.ID)
+	if err != nil {
+		return err
+	}
+	h.Magic = append(h.Magic, game.StoryMagic{Cast: cast, Spell: srd521.BeadOfForceID, Location: location, Place: place, At: r.TimeAfter, Until: r.TimeAfter + 60, DC: dc, Wall: &game.WallRecord{Shut: inside, Around: true}})
+	return game.SaveHeldMagic(ctx, tx, campaign, h)
+}
+
 // disintegrateMagic turns the lasting spell that Disintegrate hits to dust.
 func disintegrateMagic(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, on []game.OngoingSpell, r *srd521.CohortCastReceipt) error {
 	if len(on) != 1 {

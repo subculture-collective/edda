@@ -104,7 +104,7 @@ export function CharacterSheet({ campaignId, className, initialPreview }: Charac
         <SlotRecovery key={feature + ':' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} feature={feature} />)}
       {character.sheet?.capabilities.some(entry => entry.id === 'pact-of-the-tome' && entry.playable) &&
         <BookOfShadows key={'bookofshadows:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
-      {character.sheet && activeCampaignId && <MissileWand key={'missilewand:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} />}
+      {character.sheet && activeCampaignId && <MissileWand key={'missilewand:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} fastHands={character.sheet.capabilities.some(entry => entry.id === 'fast-hands' && entry.playable)} />}
       {character.sheet && activeCampaignId && <ElementalsAttack key={'elementals:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} live={character.sheet.concentration?.spell === 'conjure-minor-elementals'} />}
       {activeCampaignId && character.sheet?.spellcasting &&
         <TrueStrike key={'true-strike:' + activeCampaignId + ':' + character.id} campaignId={activeCampaignId} actorId={character.id} known={character.sheet.spellcasting.spells.some(spell => spell.id === 'true-strike' && spell.playable)} />}

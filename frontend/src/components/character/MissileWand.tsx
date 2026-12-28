@@ -7,7 +7,7 @@ import type { TurnResponse } from '../../api/types';
 
 // Dart assignments are ordered and may repeat a creature. They cannot use
 // the ordinary spell picker, which treats recipients as a set.
-export function MissileWand({ campaignId, actorId }: { campaignId: string; actorId: string }) {
+export function MissileWand({ campaignId, actorId, fastHands = false }: { campaignId: string; actorId: string; fastHands?: boolean }) {
   const client = useQueryClient();
   const inventory = useQuery({ queryKey: ['campaign', campaignId, 'inventory'], queryFn: () => getCampaignCharacterInventory(campaignId) });
   const wands = inventory.data?.filter(item => item.quantity === 1 && (item.magic_item?.id ?? item.properties.srd521_id) === 'wand-of-magic-missiles') ?? [];
@@ -59,10 +59,10 @@ export function MissileWand({ campaignId, actorId }: { campaignId: string; actor
           setEntry(e.target.value); preview.reset(); confirm.reset(); setSaved(undefined);
         }}>
           <option value="">Choose wand and level</option>
-          {wands.flatMap((item, index) => [1, 2, 3].map(level => {
-            const value = `${item.id}:missiles-${level}`;
-            return <option key={value} value={value}>{item.name} {index + 1} · level {level} ({level} {level === 1 ? 'charge' : 'charges'})</option>;
-          }))}
+          {wands.flatMap((item, index) => (fastHands ? ['', ':fast-hands'] : ['']).flatMap(quick => [1, 2, 3].map(level => {
+            const value = `${item.id}${quick}:missiles-${level}`;
+            return <option key={value} value={value}>{item.name} {index + 1} · level {level} ({level} {level === 1 ? 'charge' : 'charges'}){quick && ' · Fast Hands (Bonus Action)'}</option>;
+          })))}
         </select>
       </label>
       <button type="button" className={button} disabled={!entry || preview.isPending} onClick={() => {

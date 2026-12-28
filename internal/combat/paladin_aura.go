@@ -25,6 +25,34 @@ func (e *Encounter) AuraOn(id uuid.UUID) *Aura {
 	return paladin.Aura
 }
 
+// GlowOn is the light of the player's planted Rod of Alertness when ally id is in it, or
+// nil. The player's own numbers have it from the sheet.
+func (e *Encounter) GlowOn(id uuid.UUID) *Aura {
+	if e == nil || !e.IsAlly(id) || e.Away(id) {
+		return nil
+	}
+	player := e.player()
+	if player == nil || player.Glow == nil {
+		return nil
+	}
+	if distance := e.DistanceTo(id); distance < 0 || distance > player.Glow.Feet {
+		return nil
+	}
+	return player.Glow
+}
+
+// Shine puts the player in the light of a planted Rod of Alertness, or takes it away.
+func (e *Encounter) Shine(on bool) {
+	player := e.player()
+	if player == nil {
+		return
+	}
+	player.Glow = nil
+	if on {
+		player.Glow = &Aura{Feet: srd521.GlowFeet, Bonus: srd521.GlowBonus}
+	}
+}
+
 // AuraWards reports an ally that the player's Aura of Courage or Aura of Devotion makes
 // immune to condition. Both cover whoever is in the Aura of Protection.
 func (e *Encounter) AuraWards(id uuid.UUID, condition string) bool {
