@@ -284,6 +284,8 @@ export interface CharacterSheetProjection {
   species_actions?: { kind: string; entry_id: string; label: string }[];
   // Actions the character's class features give; a preview says whether one can be taken now.
   class_actions?: ClassAction[];
+  // What the character can do with its adventuring gear, and with what it left within reach.
+  gear_actions?: ClassAction[];
   // The Beasts a Druid may learn in place of a known Wild Shape form on a Long Rest.
   wild_shape_options?: { id: string; label: string }[];
   // Cantrips a High Elf may take in place of its own on a Long Rest.

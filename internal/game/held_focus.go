@@ -1,7 +1,10 @@
 package game
 
 import (
+	"cmp"
 	"context"
+	"encoding/json"
+	"fmt"
 	"slices"
 
 	"git.subcult.tv/subculture-collective/edda/internal/domain"
@@ -15,11 +18,25 @@ const ArcaneOrbSource = "srd-5.2.1:content/items/arcane-focus/variant/orb"
 
 const WizardBookFocusSource = "srd-5.2.1:character/feature/wizard/spellcasting"
 
-// HeldFocus is the Spellcasting Focus in a caster's hand.
+// HeldFocus is what stands in for a spell's Material component: the Spellcasting Focus in a
+// caster's hand, or one it only carries.
 type HeldFocus struct {
 	ID     uuid.UUID
 	Name   string
 	Source string
+	// Carried says that no hand holds it, so the spell still needs a free one.
+	Carried bool
+}
+
+// option tells the player what the focus does for the cast.
+func (h HeldFocus) option() string {
+	switch {
+	case srd521.IsComponentPouch(h.Source):
+		return fmt.Sprintf("Your %s holds the unpriced Material component.", h.Name)
+	case h.Carried:
+		return fmt.Sprintf("Your %s is your Spellcasting Focus and replaces the unpriced Material component.", h.Name)
+	}
+	return fmt.Sprintf("The %s you hold is your Spellcasting Focus and replaces the unpriced Material component.", h.Name)
 }
 
 // heldFocus reads the focus of the class's kind that the character holds: one
@@ -65,32 +82,86 @@ func heldFocus(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, p
 	return HeldFocus{}, nil
 }
 
-// focusCanSupply reports a spell of the class whose Material
-// component a held focus replaces: one with no price that isn't consumed.
-func focusCanSupply(b *srd521.Build, spell srd521.CohortSpell, choice string) bool {
-	if b.Casting == nil || b.Features == nil || len(srd521.ClassFoci(b.Class)) == 0 || !spell.NeedsComponents(choice) {
+// materialOnHand reads what supplies the unpriced Material component of a spell: the focus in
+// the caster's hand, a carried focus of a class that doesn't have to hold its own, or a
+// Component Pouch. A focus serves only the spells of its class; the pouch serves every spell.
+func materialOnHand(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, pc domain.PlayerCharacter, b *srd521.Build, spell srd521.CohortSpell, choice string, lock bool) (HeldFocus, error) {
+	serves := focusServes(b, spell, choice)
+	if serves {
+		if focus, err := heldFocus(ctx, database, campaign, pc, b.Class, lock); err != nil || focus.ID != uuid.Nil {
+			return focus, err
+		}
+	}
+	all, err := gearAtHand(ctx, database, campaign, pc.ID, lock, func(id ItemIdentity) bool {
+		return srd521.IsComponentPouch(id.Identity) || serves && srd521.CarriedFocus(b.Class, id.Identity)
+	})
+	if err != nil || len(all) == 0 {
+		return HeldFocus{}, err
+	}
+	// A focus of the class goes before the pouch.
+	slices.SortStableFunc(all, func(a, b GearItem) int {
+		return cmp.Compare(btoi(srd521.IsComponentPouch(a.Identity)), btoi(srd521.IsComponentPouch(b.Identity)))
+	})
+	return HeldFocus{ID: all[0].ID, Name: all[0].Name, Source: all[0].Identity, Carried: true}, nil
+}
+
+func btoi(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// materialReplaced reports a spell whose Material component a focus or a Component Pouch can
+// replace: one with no price that isn't consumed.
+func materialReplaced(b *srd521.Build, spell srd521.CohortSpell, choice string) bool {
+	if b.Casting == nil || b.Features == nil || !spell.NeedsComponents(choice) {
 		return false
 	}
 	need := spell.ComponentNeed()
-	if need.Material == "" || need.Costly || need.Consumed {
-		return false
-	}
-	if isInitiateFree(choice) {
-		return false
-	}
-	return srd521.FocusServes(b, spell.ID)
+	return need.Material != "" && !need.Costly && !need.Consumed
 }
 
-// focusReason says how to supply a spell's Material component when the class
-// casts through a focus it isn't holding.
-func focusReason(class string) string {
-	switch class {
-	case "druid", "ranger":
-		return "This spell needs its Material component or a Spellcasting Focus: hold your Druidic Focus first."
-	case "sorcerer", "warlock":
-		return "This spell needs its Material component or a Spellcasting Focus: hold your Arcane Focus first."
-	case "wizard":
-		return "This spell needs its Material component or a Spellcasting Focus: hold your Arcane Focus or your spellbook first."
+// focusServes reports a spell that the class can cast through its Spellcasting Focus.
+func focusServes(b *srd521.Build, spell srd521.CohortSpell, choice string) bool {
+	return !isInitiateFree(choice) && srd521.FocusServes(b, spell.ID)
+}
+
+// ownsGear reports a character whose starting equipment Edda handed out. Such a caster needs
+// the focus itself; the records of older characters count one as always there.
+func ownsGear(stats []byte) bool {
+	var record struct {
+		Creation struct {
+			Class   string `json:"pending_class"`
+			Package string `json:"equipment_package"`
+		} `json:"srd521_creation"`
 	}
-	return ""
+	return json.Unmarshal(stats, &record) == nil && (record.Creation.Class != "" || record.Creation.Package != "")
+}
+
+// materialReason says how to supply a spell's unpriced Material component.
+func materialReason(b *srd521.Build, spell srd521.CohortSpell, choice string) string {
+	if !focusServes(b, spell, choice) {
+		return "This spell needs its Material component: carry a Component Pouch first."
+	}
+	how := ""
+	switch b.Class {
+	case "bard":
+		how = "carry a Musical Instrument or a Component Pouch"
+	case "cleric", "paladin":
+		how = "carry a Holy Symbol or a Component Pouch"
+	case "druid":
+		how = "hold your Druidic Focus or carry a Component Pouch"
+	case "ranger":
+		how = "carry a Druidic Focus or a Component Pouch"
+	case "sorcerer":
+		how = "carry an Arcane Focus or a Component Pouch"
+	case "warlock":
+		how = "hold your Arcane Focus or carry a Component Pouch"
+	case "wizard":
+		how = "hold your Arcane Focus or your spellbook, or carry a Component Pouch"
+	default:
+		return "This spell needs its Material component: carry a Component Pouch first."
+	}
+	return "This spell needs its Material component or a Spellcasting Focus: " + how + " first."
 }

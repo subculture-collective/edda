@@ -199,6 +199,15 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if prepared.OilDouse.Target(request.TargetID) == nil {
 			return nil, ErrActionRefresh
 		}
+	} else if request.Intent.Kind == srd521.GearUse {
+		// A use that aims at something names it; any other names nothing.
+		if len(preview.Targets) == 0 {
+			if request.TargetID != uuid.Nil {
+				return nil, ErrActionRefresh
+			}
+		} else if !slices.ContainsFunc(preview.Targets, func(t game.ActionTarget) bool { return t.ID == request.TargetID && t.UnavailableReason == "" }) {
+			return nil, ErrActionRefresh
+		}
 	} else if isAcidArrow(request.Intent) {
 		if preparedTarget(prepared, request.TargetID) == nil {
 			return nil, ErrActionRefresh
@@ -614,6 +623,9 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		if err := materializeHeld(ctx, tx, campaignID, encounter, dice); err != nil {
 			return nil, err
 		}
+		if err := materializeGear(ctx, tx, campaignID, pc, encounter, dice); err != nil {
+			return nil, err
+		}
 		if err := wakeSleepers(ctx, tx, campaignID, encounter); err != nil {
 			return nil, err
 		}
@@ -974,6 +986,13 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 				narrative = fmt.Sprintf("Escape attempt: your check (total %d) fails. Choose a feature that acts on the failed check, or accept it; you stay held until then.", escape.Check.Total)
 			case request.Intent.Skill == srd521.FreeEscapeSkill:
 				narrative = "Freedom of Movement: you spend 5 feet of movement and escape the nonmagical restraint automatically."
+			}
+			if !waiting {
+				note, err := settleGearEscape(ctx, tx, campaignID, pc.ID, escape.Grapple, escape.Escaped, encounter, dice)
+				if err != nil {
+					return nil, err
+				}
+				narrative += note
 			}
 		}
 		if request.Intent.Kind == combat.EncounterEndTurn {
@@ -2444,6 +2463,13 @@ func (e *Engine) confirmAction(ctx context.Context, campaignID uuid.UUID, reques
 		}
 		receipt, tool, label = oil, "srd_oil", "Oil dousing"
 		narrative = oil.Reason
+	} else if request.Intent.Kind == srd521.GearUse {
+		gear, err := confirmGear(ctx, tx, campaignID, pc, sheet, prepared, encounter, request, dice)
+		if err != nil {
+			return nil, err
+		}
+		receipt, tool, label = gear, "srd_gear", gear.Item
+		narrative = gear.Reason
 	} else if srd521.IsItemActivation(request.Intent.Kind) {
 		item, err := confirmItemActivation(ctx, tx, campaignID, pc, sheet, prepared, request, dice)
 		if err != nil {

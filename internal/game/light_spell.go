@@ -95,6 +95,10 @@ type LightEmitter struct {
 	Item           string   `json:"item"`
 	BrightFeet     int      `json:"bright_feet"`
 	DimFeet        int      `json:"dim_feet"`
+	// Beam is light in a cone only, which leaves its bearer's own space alone.
+	Beam bool `json:"beam,omitempty"`
+	// own is the light on the bearer once several sources are combined.
+	own string
 	// Spell says that the Light spell is one of the sources.
 	Spell bool `json:"-"`
 }
@@ -307,7 +311,7 @@ func prepareLight(ctx context.Context, database statedb.DBTX, campaign domain.Ca
 		p.Reason = "Light requires its Verbal component."
 		return result, nil
 	}
-	if !fromItem && !spell.ComponentsAvailable {
+	if !fromItem && (!spell.ComponentsAvailable || ownsGear(pc.Stats) && envelope.Build.Features != nil) {
 		var reason string
 		if result.LightFocus, reason, err = lightFocus(ctx, database, campaign.ID, pc, &envelope.Build, lock); err != nil {
 			return nil, err
@@ -440,8 +444,8 @@ func lightTargets(objects []LightObject) []ActionTarget {
 	return targets
 }
 
-// lightFocus reports a held Spellcasting Focus, or a species trait, that stands
-// in for Light's Material component. The reason says what to hold.
+// lightFocus reports a Spellcasting Focus, a Component Pouch or a species trait that stands
+// in for Light's Material component. The reason says what is needed.
 func lightFocus(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, pc domain.PlayerCharacter, b *srd521.Build, lock bool) (bool, string, error) {
 	light, ok := srd521.CohortSpellByID(srd521.LightSpell)
 	if !ok || b.Casting == nil || !b.Casting.Verbal {
@@ -450,9 +454,9 @@ func lightFocus(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, 
 	if srd521.SpeciesMaterial(b, pc.Level, light.ID) {
 		return true, "", nil
 	}
-	if !focusCanSupply(b, light, "") {
+	if !materialReplaced(b, light, "") {
 		return false, "", nil
 	}
-	focus, err := heldFocus(ctx, database, campaign, pc, b.Class, lock)
-	return focus.ID != uuid.Nil, focusReason(b.Class), err
+	focus, err := materialOnHand(ctx, database, campaign, pc, b, light, "", lock)
+	return focus.ID != uuid.Nil, materialReason(b, light, ""), err
 }

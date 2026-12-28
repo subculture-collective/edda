@@ -337,7 +337,7 @@ func MissedAttackRoll(attack *AttackReceipt) (FailedRoll, bool) {
 // WeaponDamageModifier is what a weapon hit adds to its dice, as
 // ResolveWeaponAttack, or ResolveLightAttack for light, computes it.
 func WeaponDamageModifier(sheet *CharacterSheet, w Weapon, facts IncomingAttack, light bool) int {
-	modifier := sheet.Abilities[attackAbility(sheet, w, facts)].Modifier.Value
+	modifier := abilityDamage(sheet, w, facts)
 	if light && !HasFeat(sheet, "two-weapon-fighting") {
 		modifier = min(0, modifier)
 	}

@@ -305,6 +305,9 @@ type CharacterSheet struct {
 	// ClassActions are the actions the character's class features give. A sheet
 	// that is served carries them.
 	ClassActions []ClassAction `json:"class_actions,omitempty"`
+	// GearActions are what the character can do with the gear at hand and with what it left
+	// within reach. A sheet that is served carries them.
+	GearActions []ClassAction `json:"gear_actions,omitempty"`
 	// LineageCantrips are the Wizard cantrips a High Elf can take in place of
 	// its own as a Long Rest finishes.
 	LineageCantrips []CreationOption `json:"lineage_cantrips,omitempty"`

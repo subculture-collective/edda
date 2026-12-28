@@ -115,6 +115,13 @@ func TestIntegrationStoryCheckKnowsItsCircumstances(t *testing.T) {
 		t.Fatalf("the old preview was confirmed: %v", err)
 	}
 
+	// Perfume counts for the hour after it was put on, when its vial is empty.
+	f.exec(`UPDATE player_characters SET stats=jsonb_set(stats,ARRAY[$2,'0','potion'],to_jsonb($3::text)) WHERE id=$1`, f.actor, srd521.PotionsKey, srd521.PerfumeID)
+	f.asks(map[string]any{"kind": "ability-check", "skill": "persuasion", "gear": "Perfume"})
+	if p := f.plainCheck(srd521.AbilityCheck, "", "persuasion"); !noted(p, "Advantage on this roll (Perfume)") {
+		t.Fatalf("perfume: %q", p.Options)
+	}
+
 	// Eyes of Minute Seeing help only with what is within a foot.
 	f.exec(`UPDATE player_characters SET stats=stats||jsonb_build_object('srd521_worn',jsonb_build_array(jsonb_build_object('id',$2::text,'srd521_id',$3::text))) WHERE id=$1`, f.actor, uuid.NewString(), srd521.EyesOfMinuteSeeingID)
 	for near, want := range map[string]bool{"examining-within-1-foot": true, "sight": false} {
@@ -138,6 +145,8 @@ func TestIntegrationStoryCheckRefusesWhatIsntSo(t *testing.T) {
 	f := newStoryFixture(t)
 	f.carries("Map", "map")
 	f.carries("Torch", "torch")
+	f.carries("Perfume", "perfume")
+	f.carries("Bedroll", "bedroll")
 	f.exec(`UPDATE player_characters SET stats=stats||jsonb_build_object('srd521_worn',jsonb_build_array(jsonb_build_object('id',$2::text,'srd521_id',$3::text,'srd521_attuned',true))) WHERE id=$1`, f.actor, uuid.NewString(), srd521.PeriaptAgainstPoison)
 	for name, tc := range map[string]struct {
 		args map[string]any
@@ -146,6 +155,8 @@ func TestIntegrationStoryCheckRefusesWhatIsntSo(t *testing.T) {
 		"gear nobody has":     {map[string]any{"kind": "ability-check", "ability": "strength", "gear": "Crowbar"}, "nothing called"},
 		"gear with no rule":   {map[string]any{"kind": "ability-check", "ability": "strength", "gear": "Torch"}, "no rule of its own"},
 		"gear for another":    {map[string]any{"kind": "ability-check", "skill": "athletics", "gear": "Map"}, "Map helps with Wisdom (Survival)"},
+		"perfume in its vial": {map[string]any{"kind": "ability-check", "skill": "persuasion", "gear": "Perfume"}, "isn't wearing its Perfume"},
+		"cold in a bedroll":   {map[string]any{"kind": "saving-throw", "ability": "constitution", "gear": "Bedroll"}, "succeeds automatically on saving throws against extreme cold"},
 		"no quarry":           {map[string]any{"kind": "ability-check", "skill": "survival", "involves": []any{"finding-marked-quarry"}}, "Hunter's Mark"},
 		"an immune character": {map[string]any{"kind": "saving-throw", "ability": "constitution", "against": "poisoned"}, "immune to the poisoned condition"},
 		"a sense for a save":  {map[string]any{"kind": "saving-throw", "ability": "constitution", "involves": []any{"sight"}}, "involves is for an ability check"},

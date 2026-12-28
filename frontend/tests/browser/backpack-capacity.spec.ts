@@ -13,7 +13,7 @@ for(const width of [1440,390]){
   let saved:unknown=null,confirmations=0;
   await page.route(root+'/character/inventory',r=>r.fulfill({json:inventory}));
   await page.route(root+'/character',r=>r.fulfill({json:{...character(),rules_version:'srd-5.2.1',sheet:{...fixture.sheet,prone:false}}}));
-  await page.route(root+'/character/backpacks?actor_id=hero',r=>r.fulfill({json:{bags:[{id:bag,name:'Backpack',contents:saved?[item]:[],weight:saved?'30 lb.':'0 lb.',volume_milli_cuft:saved?1000:0}],gear:[{id:item,name:'Torches',quantity:30,weight:'30 lb.',volume_milli_cuft:1000} ]}}));
+  await page.route(root+'/character/backpacks?actor_id=hero',r=>r.fulfill({json:{bags:[{id:bag,name:'Backpack',contents:saved?[item]:[],weight:saved?'30 lb.':'0 lb.',volume_milli_cuft:saved?1000:0,limits:'30 lb. and 1 cubic foot'},{id:'chest',name:'Chest',contents:[],weight:'0 lb.',volume_milli_cuft:0,limits:'12 cubic feet'}],gear:[{id:bag,name:'Backpack',quantity:1,weight:'5 lb.',volume_milli_cuft:0},{id:item,name:'Torches',quantity:30,weight:'30 lb.',volume_milli_cuft:1000} ]}}));
   const intent={actor_id:'hero',kind:'backpack-store',entry_id:bag,load:{items:[item],animals:[]}};
   await page.route(root+'/character/action-preview?*',r=>{
    const q=new URL(r.request().url()).searchParams;
@@ -27,14 +27,18 @@ for(const width of [1440,390]){
    saved={action_id:req.action_id,turn_number:4,narrative:'Backpack contents updated.',combat_active:false,state_changes:[],resolution_events:[]};return r.abort('failed');
   });
   await signIn(page);await page.goto('/play/alpha');const tab=page.getByRole('tab',{name:'Character',exact:true});await tab.click();
-  const panel=page.getByRole('region',{name:'Backpack contents'});
-  await panel.getByRole('button',{name:'Backpack contents'}).click();
+  const panel=page.getByRole('region',{name:'Container contents'});
+  await panel.getByRole('button',{name:'Container contents'}).click();
+  await panel.getByLabel('Choose container').selectOption('Chest');await expect(panel).toContainText('It holds 12 cubic feet.');
+  await expect(panel.getByRole('checkbox',{name:/Backpack/})).toBeEnabled();
+  await panel.getByLabel('Choose container').selectOption('Backpack');await expect(panel).toContainText('It holds 30 lb. and 1 cubic foot.');
+  await expect(panel.getByRole('checkbox',{name:/Backpack/})).toHaveCount(0);
   await panel.getByRole('checkbox',{name:/Torches/}).check();
-  await panel.getByRole('button',{name:'Preview Backpack contents'}).click();await expect(panel).toContainText('1000 of 1000');
-  await panel.getByRole('button',{name:'Cancel Backpack'}).click();expect(confirmations).toBe(0);
-  await panel.getByRole('button',{name:'Preview Backpack contents'}).click();await panel.getByRole('button',{name:'Confirm Backpack'}).click();
-  await expect(panel.getByRole('button',{name:'Retry Backpack'})).toBeVisible();
-  await page.reload();await tab.click();await expect(panel.getByLabel('Saved Backpack receipt')).toContainText('Backpack contents updated.');
+  await panel.getByRole('button',{name:'Preview contents'}).click();await expect(panel).toContainText('1000 of 1000');
+  await panel.getByRole('button',{name:'Cancel container'}).click();expect(confirmations).toBe(0);
+  await panel.getByRole('button',{name:'Preview contents'}).click();await panel.getByRole('button',{name:'Confirm container'}).click();
+  await expect(panel.getByRole('button',{name:'Retry container'})).toBeVisible();
+  await page.reload();await tab.click();await expect(panel.getByLabel('Saved container receipt')).toContainText('Backpack contents updated.');
   await expect(panel).toContainText('Committed contents: 30 lb.');expect(confirmations).toBe(1);
  });
  test(`GM measures known Backpack volume at ${width}px`,async({page,game})=>{

@@ -79,6 +79,8 @@ type AttackReceipt struct {
 	// ColossusSlayer is the Hunter's extra 1d8 damage of the weapon's type: a
 	// separate damage part, not included in Damage.
 	ColossusSlayer *ExtraDamage `json:"colossus_slayer,omitempty"`
+	// Poison is the extra damage of Basic Poison on the weapon or its ammunition.
+	Poison *ExtraDamage `json:"poison,omitempty"`
 	// HordeBreaker is the Hunter's second attack with the same weapon against a
 	// different creature near the first (horde_breaker.go in the engine).
 	HordeBreaker *AttackReceipt `json:"horde_breaker,omitempty"`

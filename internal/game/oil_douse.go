@@ -99,7 +99,7 @@ func prepareOilDouse(ctx context.Context, db statedb.DBTX, campaign domain.Campa
 		return nil, err
 	}
 	if packed != uuid.Nil {
-		p.Reason = "Take the Oil out of its Backpack before throwing it."
+		p.Reason = "Take the Oil out of its container before throwing it."
 		return a, nil
 	}
 	enc, err := ReadEncounter(ctx, db, campaign.ID)

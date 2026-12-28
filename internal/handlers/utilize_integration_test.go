@@ -72,7 +72,7 @@ func TestIntegrationToolUtilizeRefusesPackedTools(t *testing.T) {
 	c.confirm(c.request(pack, uuid.Nil))
 	before := campaignSnapshot(t, c.campaign)
 	p := c.prepare(utilize)
-	if p.Available || !strings.Contains(p.Reason, "Backpack") {
+	if p.Available || !strings.Contains(p.Reason, "container") {
 		t.Fatalf("packed Utilize: available=%t reason=%q", p.Available, p.Reason)
 	}
 	c.refused(old, engine.ErrActionRefresh)

@@ -46,6 +46,12 @@ type AmmoPlan struct {
 	Revision string
 }
 
+// poisoned reports pieces with Basic Poison on them, which are shot first.
+func (r *ammoRow) poisoned() bool {
+	p, err := srd521.DecodeWeaponPoison(r.Props)
+	return err == nil && p != nil && p.Left > 0
+}
+
 // ReadAmmunition finds the stack of w's ammunition the attacker carries. The
 // reason is "" for a weapon without ammunition or with a stack to draw from.
 func ReadAmmunition(ctx context.Context, database statedb.DBTX, campaignID, actorID uuid.UUID, w srd521.Weapon, lock bool) (*AmmoPlan, string, error) {
@@ -65,7 +71,7 @@ func ReadAmmunition(ctx context.Context, database statedb.DBTX, campaignID, acto
 			continue
 		}
 		candidates = append(candidates, *r)
-		if best == nil || r.Qty > best.Qty {
+		if best == nil || r.poisoned() && !best.poisoned() || r.poisoned() == best.poisoned() && r.Qty > best.Qty {
 			best = r
 		}
 	}

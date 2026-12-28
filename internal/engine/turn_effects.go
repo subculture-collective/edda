@@ -47,6 +47,10 @@ func (r *emanationRun) turnEffects(ctx context.Context, encounter *combat.Encoun
 			if err := r.cunningRepeat(ctx, encounter, t); err != nil {
 				return err
 			}
+		case combat.TurnEffectBurning:
+			if err := r.gearBurn(ctx, encounter, t); err != nil {
+				return err
+			}
 		case combat.TurnEffectWound:
 			if err := r.woundRepeat(encounter, t); err != nil {
 				return err

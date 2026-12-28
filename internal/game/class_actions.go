@@ -55,6 +55,10 @@ func ApplyClassActions(ctx context.Context, database statedb.DBTX, campaign uuid
 	}
 	book, err := bookActions(ctx, database, campaign, pc.Stats, sheet)
 	sheet.ClassActions = append(sheet.ClassActions, book...)
+	if err != nil {
+		return err
+	}
+	sheet.GearActions, err = GearActions(ctx, database, campaign, pc, sheet)
 	return err
 }
 
@@ -80,7 +84,7 @@ func targetChoice(prepared *StoredAction) string {
 		}
 		return TargetRequired
 	case srd521.FirstAid, srd521.ConsumableUse, srd521.MartialAttack, srd521.TravelHour, srd521.AllyAid, srd521.TradeSell,
-		srd521.BardicInspirationGive, DismissJump, srd521.OilDouse,
+		srd521.BardicInspirationGive, DismissJump, srd521.OilDouse, srd521.GearUse,
 		combat.EncounterStart, combat.EncounterLayOnHands, combat.EncounterUnarmed, combat.EncounterFamiliarAttack, combat.EncounterGiantBoon,
 		combat.EncounterPresence, combat.EncounterEndPalm, combat.EncounterHelp, combat.EncounterGaze:
 		return TargetRequired

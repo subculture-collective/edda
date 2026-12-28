@@ -687,31 +687,19 @@ The other bounded Tinderbox sources are described below.
 The same Tinderbox route supports an owned, exposed single Candle or Torch.
 Both burn once for one hour without Oil. A Candle sheds Bright Light for
 5 feet and Dim Light for 5 feet farther; a Torch sheds Bright Light for 20
-feet and Dim Light for 20 feet farther. A spent item cannot be reignited,
-and these ignition commands do not add Torch attacks or snuffing.
+feet and Dim Light for 20 feet farther. Either can be put out with the Utilize
+action, which keeps the time it has left. A spent item cannot be reignited. A burning
+Torch in hand is also [a weapon](adventuring-gear.md#light).
 
 ### Backpack capacity (#1725, SRD 5.2.1 p. 96)
-Pack a single owned Backpack using the entire selected set of inventory
-records, or select nothing to empty it. Every content stack needs its actual
-known catalogue weight and an owner/GM-measured occupied unit volume in
-thousandths of one cubic foot. The GM measurement is recorded independently
-of item identity; it never infers volume from weight or a container's capacity.
-Both limits apply: contents at 30 lb. and 1 cubic foot fit; exceeding either
-fails. The five-pound empty bag is not contents weight. Nested Backpacks,
-duplicate contents, foreign, equipped, unknown-weight or unknown-size records
-are unavailable. Items in another Backpack must be removed first.
 
-An owned animal can carry the actual Backpack as a saddlebag through the
-existing cargo action. Its load counts five pounds for the bag plus the
-actual contents once; packed children cannot be separately loaded. Unload the
-bag before changing contents, and remove contents before selling or equipping
-them. A stale or missing inventory record is not counted as a known quantity.
-The owner-only sheet displays committed contents and the current exact total;
-public history does not include raw item IDs, names, or measured volumes.
+[Containers](adventuring-gear.md#containers) says what each container holds and how to
+pack one. The whole selected set of items replaces what was in it. A packed Backpack
+can be loaded on an animal as a saddlebag: the load counts five pounds for the bag and
+its contents once. Unload it before you change what is in it, and take things out
+before you sell or equip them. The owner's sheet shows the contents and their exact
+total; public history leaves out item IDs, names and measured volumes.
 
-Use the Character > Backpack contents panel, and the GM “Measure Backpack item
-volume” ruling, or the TUI `/gm backpack-volume ITEM-ID MILLICUFT` and
-`/backpack BAG-ID [ITEM-ID ...]` (then `/confirm-load` or `/cancel-load`).
 ### Oil dousing a known creature or agreed object (#1728)
 Replace exactly one ordinary Attack-action attack on your encounter turn with
 one owned mundane Oil flask. The confirmed target must be a known positioned
@@ -740,6 +728,6 @@ A GM records one known level 5-foot square within 5 feet and its actual occupant
 
 
 ### Tinderbox ordinary fire
-A carried, source-identified Tinderbox lights actual exposed fuel as a Bonus Action. The raised Hooded Lantern consumes one owned Oil flask and emits Bright Light 30 feet plus Dim Light 30 feet farther, with the same six cumulative hours and retained unused fuel as a Lamp. Candle and Torch use their own one-hour fuel and source identities. The Bullseye Lantern uses that same fuel owner, but never contributes to the radial carried-light projection. Only an actual owner-confirmed cone illuminates its known current members: Bright Light through 60 feet and Dim Light 60 feet farther. Unknown direction, targets outside the cone, stale facts and spent fuel do not illuminate. Lowering a hood is separate.
+A carried, source-identified Tinderbox lights actual exposed fuel as a Bonus Action. The raised Hooded Lantern consumes one owned Oil flask and emits Bright Light 30 feet plus Dim Light 30 feet farther, with the same six cumulative hours and retained unused fuel as a Lamp. Candle and Torch use their own one-hour fuel and source identities. The Bullseye Lantern uses that same fuel owner, but never contributes to the radial carried-light projection. It lights what its bearer looks at, unless the owner has confirmed who stands in its cone; then it lights those: Bright Light through 60 feet and Dim Light 60 feet farther. Targets outside the cone get no light, and spent fuel gives none.
 
 For a separate existing known, ordinary, nonmagical, unattended flammable object within reach, the GM must explicitly adjudicate that actual ready fuel is exposed or is a prepared other fire. The owner declaration is inert and names the exact object and current scene. Confirming ignition of exposed fuel spends the actual Bonus Action; confirming the other fire advances the persisted campaign clock by one uninterrupted minute outside active combat. The actual object becomes burning; the source-specific receipt is recognized by existing fire-contact and weather owners. No generic damage or supposed illumination radius is manufactured from an object fire, and no instant campfire, fuel-less object, arbitrary hidden object, or stale ruling is admitted. Heavy rain blocks new ordinary exposed fire. This qualifies the bounded ignition output #1730, not every broader I10 light interaction or all Warlock equipment.

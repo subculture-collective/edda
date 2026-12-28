@@ -25,7 +25,7 @@ func TestIntegrationBackpackCapacity1725(t *testing.T) {
 	b := f.item("Second stack", "misc", bought(itemVariant("torch", "standard")), false, 10)
 	c := f.item("Extra torch", "misc", bought(itemVariant("torch", "standard")), false, 1)
 	volumeOnly := f.item("Large torch", "misc", bought(itemVariant("torch", "standard")), false, 1)
-	unknown := f.item("Unknown size torch", "misc", bought(itemVariant("torch", "standard")), false, 1)
+	unmeasured := f.item("Unmeasured torch", "misc", bought(itemVariant("torch", "standard")), false, 1)
 	noWeight := f.item("Unknown artifact", "misc", "{}", false, 1)
 	measure := func(router http.Handler, item uuid.UUID, volume int, code int) {
 		body := fmt.Sprintf(`{"actor_id":%q,"item_id":%q,"unit_volume_milli_cuft":%d}`, f.actor, item, volume)
@@ -51,8 +51,11 @@ func TestIntegrationBackpackCapacity1725(t *testing.T) {
 	}
 	unavailable(backpackQuery(bag, a, b, c), "30 lb")
 	unavailable(backpackQuery(bag, volumeOnly), "1 cubic foot")
-	unavailable(backpackQuery(bag, unknown), "volume is unknown")
-	unavailable(backpackQuery(bag, otherBag), "Nested Backpacks")
+	unavailable(backpackQuery(bag, noWeight), "Unknown artifact: ")
+	// Gear nobody measured takes a cubic foot for every 30 pounds, and an empty bag folds up.
+	if p := f.preview(backpackQuery(bag, unmeasured, otherBag)); !p.Available {
+		t.Fatal(p)
+	}
 	unavailable(backpackQuery(bag, bag), "itself")
 	unavailable(backpackQuery(bag, uuid.New()), "owned items")
 	state := func() *game.BackpackState {
@@ -78,7 +81,7 @@ func TestIntegrationBackpackCapacity1725(t *testing.T) {
 	}
 	before := f.snapshot()
 	p := f.preview(backpackQuery(bag, a, b))
-	if !p.Available || !strings.Contains(strings.Join(p.Options, " "), "30 lb.") || !strings.Contains(strings.Join(p.Options, " "), "1000 of 1000") || f.snapshot() != before {
+	if !p.Available || !strings.Contains(strings.Join(p.Options, " "), "30 lb.") || !strings.Contains(strings.Join(p.Options, " "), "1000 thousandths of a cubic foot. It holds 30 lb. and 1 cubic foot.") || f.snapshot() != before {
 		t.Fatal(p)
 	}
 	req := f.request(p, uuid.Nil)
@@ -108,12 +111,13 @@ func TestIntegrationBackpackCapacity1725(t *testing.T) {
 		t.Fatal(packed)
 	}
 	measure(f.router, a, 26, 409)
-	unavailable(backpackQuery(otherBag, a), "other Backpack")
+	unavailable(backpackQuery(otherBag, a), "is in another container")
+	unavailable(backpackQuery(otherBag, bag), "Empty the Backpack before you pack it")
 	unavailable(backpackQuery(bag, a, b), "changes nothing")
 	// The same exact bag becomes the owned animal's saddlebag. Actual cargo
 	// weight is five pounds empty plus the thirty pounds of actual contents.
 	mule := f.declare("animals", "Riding horse", "horse-riding", f.actor)
-	unavailable(loadQuery(mule, a), "inside a Backpack")
+	unavailable(loadQuery(mule, a), "is packed")
 	p = f.preview(loadQuery(mule, bag))
 	if !p.Available || !strings.Contains(strings.Join(p.Options, " "), "35 lb.") {
 		t.Fatal(p)

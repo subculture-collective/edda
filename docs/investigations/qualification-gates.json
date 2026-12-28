@@ -1714,7 +1714,7 @@
         "A held Arcane Focus (Orb) replaces only a Material component with no price that is not consumed, for a class that casts through an Arcane Focus; the hand must be able to hold it"
       ],
       "code": [
-        "internal/game/held_focus.go:focusCanSupply",
+        "internal/game/held_focus.go:materialReplaced",
         "internal/game/held_focus.go:heldFocus"
       ],
       "tests": [
@@ -1772,7 +1772,7 @@
         "A Backpack holds up to 30 lb and 1 cubic foot of contents with known weight and measured volume; unknown values are refused"
       ],
       "code": [
-        "internal/rules/srd521/backpack.go:BackpackCapacity",
+        "internal/rules/srd521/backpack.go:Container.Holds",
         "internal/game/backpack.go:prepareBackpack"
       ],
       "tests": [

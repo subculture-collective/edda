@@ -420,13 +420,19 @@ func (r *emanationRun) climbsOut(ctx context.Context, encounter *combat.Encounte
 	return over, nil
 }
 
-// digsOut is the action of a creature that rubble or ice holds: a Strength (Athletics)
-// check to get free. It reports that the creature took it. One that can't succeed does
-// something else.
+// digsOut is the action of a creature that is on fire or that rubble, ice or a piece of gear
+// holds: it puts the fire out, or makes a check to get free. It reports that the creature took
+// it. One that can't succeed does something else.
 func (r *emanationRun) digsOut(ctx context.Context, encounter *combat.Encounter) (bool, error) {
+	if r.smothers(encounter) {
+		return true, nil
+	}
 	held := encounter.Trapped()
 	if held == nil {
 		return false, nil
+	}
+	if srd521.HeldGear(*held) != "" {
+		return r.slipsGear(ctx, encounter, *held)
 	}
 	if held.Source == srd521.IceSource {
 		return r.breaksFree(ctx, encounter, *held, srd521.TrappedDC(*held), srd521.FreezingSphereSpell, "break out of the ice", "breaks out of the ice")

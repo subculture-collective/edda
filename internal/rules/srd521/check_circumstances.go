@@ -119,11 +119,14 @@ type gearRule struct {
 	skills        []string
 	bonus         int
 	helps         string
+	// never says why no check uses it.
+	never string
 }
 
 // checkGear are the items that help a check but aren't tools (SRD 5.2.1 PDF
 // pp. 96-100, 192 and 242; adapted, see Attribution).
 var checkGear = map[string]gearRule{
+	"bedroll/variant/standard":          {never: "in its Bedroll the character succeeds automatically on saving throws against extreme cold, so there is nothing to roll"},
 	"blanket/variant/standard":          {kind: SavingThrow, ability: "constitution", helps: "Constitution saving throws against extreme cold"},
 	"book/variant/standard":             {ability: "intelligence", skills: []string{"arcana", "history", "nature", "religion"}, bonus: 5, helps: "Intelligence (Arcana, History, Nature or Religion) checks about its topic"},
 	"costume/variant/standard":          {helps: "ability checks to impersonate someone"},
@@ -142,6 +145,8 @@ type CheckGear struct {
 	Identity, Name string
 	// Proficient says the character is proficient with it, if it is a tool.
 	Proficient bool
+	// Applied says that the character wears the Perfume now.
+	Applied bool
 }
 
 // CheckGearFor reads an item a character uses for a check. ok is false for one
@@ -155,6 +160,9 @@ func CheckGearFor(identity, name string, stats []byte) (gear CheckGear, ok bool)
 	_, ok = checkGear[strings.TrimPrefix(identity, toolPrefix)]
 	return gear, ok
 }
+
+// IsPerfume reports Perfume, which helps for an hour after the character put it on.
+func (g CheckGear) IsPerfume() bool { return g.Identity == EquipmentIdentityForSlug(PerfumeID) }
 
 // Refusal says why gear doesn't help with this check, or "".
 func (g CheckGear) Refusal(check Check) string {
@@ -170,6 +178,9 @@ func (g CheckGear) Refusal(check Check) string {
 	r, ok := checkGear[strings.TrimPrefix(g.Identity, toolPrefix)]
 	if !ok {
 		return g.Name + " helps with no check"
+	}
+	if r.never != "" {
+		return r.never
 	}
 	kind := r.kind
 	if kind == "" {

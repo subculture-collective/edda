@@ -73,7 +73,7 @@ func ReadBullseyeFacts(ctx context.Context, db statedb.DBTX, c domain.Campaign, 
 	}
 	f := &BullseyeFacts{}
 	for _, i := range inv {
-		if i.Identity == srd521.EquipmentIdentityForSlug("bullseye-lantern") && i.Quantity == 1 {
+		if i.Identity == srd521.EquipmentIdentityForSlug(srd521.BullseyeLantern) && i.Quantity == 1 {
 			f.Lanterns = append(f.Lanterns, RulingExit{ID: i.ID, Name: "Bullseye Lantern"})
 		}
 	}
@@ -151,7 +151,7 @@ func ReadLiveBullseye(ctx context.Context, db statedb.DBTX, campaign uuid.UUID, 
 		return nil, err
 	}
 	for _, i := range inv {
-		if i.ID == m.Ruling.Lantern && i.Identity == srd521.EquipmentIdentityForSlug("bullseye-lantern") && i.Quantity == 1 {
+		if i.ID == m.Ruling.Lantern && i.Identity == srd521.EquipmentIdentityForSlug(srd521.BullseyeLantern) && i.Quantity == 1 {
 			_, burning, err := i.Fuel.At(now)
 			if err == nil && burning {
 				return m, nil

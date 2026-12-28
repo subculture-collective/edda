@@ -124,7 +124,7 @@ func TestIntegrationOilDouseRefusesPackedOil(t *testing.T) {
 	f.roll(f.request(p, uuid.Nil))
 	f.act(combat.EncounterStart, "", f.target, 18, 1)
 	before := campaignSnapshot(t, f.campaign)
-	f.refused(game.ActionIntent{Kind: srd521.OilDouse, EntryID: oil.String()}, "Backpack")
+	f.refused(game.ActionIntent{Kind: srd521.OilDouse, EntryID: oil.String()}, "container")
 	p = f.previewIntent(game.ActionIntent{Kind: srd521.OilDouse, EntryID: oil.String()})
 	if _, err := e.ConfirmAction(t.Context(), f.campaign, engine.PreparedAction{ActionID: uuid.New(), Intent: p.Intent, ExpectedRevision: p.ExpectedRevision, TargetID: f.target}); err == nil {
 		t.Fatal("packed flask confirmed")

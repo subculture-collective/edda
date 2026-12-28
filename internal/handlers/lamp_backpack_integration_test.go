@@ -114,7 +114,7 @@ func TestIntegrationPurchasedLampRequiresExposedGear(t *testing.T) {
 			t.Fatal("stale ignition changed shared state")
 		}
 	}
-	deny(lamp, "Backpack")
+	deny(lamp, "container")
 	deny(tool, "carried Tinderbox")
 	deny(oil, "flask of Oil")
 	pack()
@@ -134,7 +134,7 @@ func TestIntegrationPurchasedLampRequiresExposedGear(t *testing.T) {
 	extinguish := lampIntent(lamp, false)
 	extinguishDraft := request(extinguish)
 	pack(lamp)
-	if p := prepare(extinguish); p.Available || !strings.Contains(p.Reason, "Backpack") {
+	if p := prepare(extinguish); p.Available || !strings.Contains(p.Reason, "container") {
 		t.Fatalf("packed lamp was available to extinguish: %+v", p)
 	}
 	confirm(extinguishDraft, http.StatusConflict)

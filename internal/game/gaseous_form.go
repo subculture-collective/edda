@@ -53,7 +53,7 @@ func mistRefuses(actor uuid.UUID, intent ActionIntent) string {
 		combat.EncounterEndPalm,
 		combat.EncounterHellishRebuke, combat.EncounterShield, combat.EncounterCounterspell, srd521.CounterspellReact, combat.EncounterDeflect,
 		srd521.ItemUse, srd521.ItemAttune, srd521.ItemUnattune, srd521.ConsumableUse, combat.EncounterUtilize, combat.EncounterSleight, combat.EncounterCollectSelf,
-		srd521.AmmoStoreAction, srd521.AmmoRecoverAction, srd521.BackpackStore, srd521.OilDouse, srd521.OpenDoor, srd521.FirstAid,
+		srd521.AmmoStoreAction, srd521.AmmoRecoverAction, srd521.BackpackStore, srd521.OilDouse, srd521.GearUse, srd521.OpenDoor, srd521.FirstAid,
 		srd521.MinorIllusionTouch, srd521.DisguiseTouch, srd521.TerrainTouch,
 		srd521.CoinPayment, srd521.TradeBuy, srd521.TradeSell, srd521.ProvisionBuy, srd521.ShipRepair, srd521.VehicleHitch, srd521.CraftStart, srd521.SpellbookCopy,
 		combat.EncounterChannelDivinity, combat.EncounterLayOnHands, srd521.BardicInspirationGive, srd521.CountercharmAction, combat.EncounterCuttingWords:

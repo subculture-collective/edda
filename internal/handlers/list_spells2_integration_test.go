@@ -52,7 +52,7 @@ func TestIntegrationWizardLightThroughAHeldFocus(t *testing.T) {
 	staff := s.item("Pole", `{}`, false)
 	s.exec(`UPDATE items SET equipped=false WHERE player_character_id=$1`, s.actor)
 	light := castIntent("light:blue", 0)
-	s.refused(light, "hold your Arcane Focus or your spellbook first")
+	s.refused(light, "hold your Arcane Focus or your spellbook, or carry a Component Pouch first")
 	s.exec(`UPDATE items SET equipped=true WHERE player_character_id=$1 AND properties->>'srd521_id'='spellbook'`, s.actor)
 	request, result := s.races(s.request(s.previewIntent(light), staff))
 	s.replays(request, result)

@@ -311,6 +311,8 @@ func dealtDamageWithoutRoll(receipt any) bool {
 		return slices.ContainsFunc(r.Results, func(x srd521.ChannelResult) bool { return x.Damage > 0 })
 	case *srd521.LandsAidReceipt:
 		return r != nil && slices.ContainsFunc(r.Results, func(x srd521.ChannelResult) bool { return x.Damage > 0 })
+	case *srd521.GearReceipt:
+		return r != nil && r.Damage > 0
 	case *srd521.BreathWeaponReceipt:
 		return slices.ContainsFunc(r.Results, func(x srd521.ChannelResult) bool { return x.Damage > 0 })
 	case *srd521.CohortCastReceipt:

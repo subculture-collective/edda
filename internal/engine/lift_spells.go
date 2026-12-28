@@ -34,8 +34,12 @@ func settleFalls(ctx context.Context, tx pgx.Tx, campaign uuid.UUID, encounter *
 		encounter.Raise(id, 0)
 		if player {
 			var stats []byte
-			if err := tx.QueryRow(ctx, `SELECT stats FROM player_characters WHERE id=$1 AND campaign_id=$2`, id, campaign).Scan(&stats); err != nil {
+			var location *uuid.UUID
+			if err := tx.QueryRow(ctx, `SELECT stats,current_location_id FROM player_characters WHERE id=$1 AND campaign_id=$2`, id, campaign).Scan(&stats, &location); err != nil {
 				return nil, err
+			}
+			if held := game.AnchoredFall(stats, location, feet); held < feet {
+				feet, result.Outcome = held, fmt.Sprintf("falls %d feet, and the anchor of the Climber's Kit stops the fall", held)
 			}
 			// A flight that ended has declared the same fall already.
 			if game.HasDeclaredFall(stats) {

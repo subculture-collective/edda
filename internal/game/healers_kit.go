@@ -14,7 +14,7 @@ import (
 )
 
 const HealersKitSuffix = ":healers-kit"
-const HealersKitUsesKey = "srd521_healers_kit_uses"
+const HealersKitUsesKey = srd521.HealersKitUsesKey
 
 type HealersKitPlan struct {
 	ID         uuid.UUID

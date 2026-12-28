@@ -512,7 +512,7 @@ func (e *Encounter) FreeEscapable() *srd521.ConditionInstance {
 		return nil
 	}
 	for _, i := range a.Instances {
-		if !i.Quelled && (i.Condition == srd521.ConditionGrappled || i.Condition == srd521.ConditionRestrained) && !srd521.MagicalSource(i.Source) {
+		if !i.Quelled && (i.Condition == srd521.ConditionGrappled || i.Condition == srd521.ConditionRestrained || srd521.HeldGear(i) != "") && !srd521.MagicalSource(i.Source) {
 			return &i
 		}
 	}

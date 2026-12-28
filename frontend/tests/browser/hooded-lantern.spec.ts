@@ -8,7 +8,7 @@ for (const width of [1440, 390]) {
     test(`Hooded Lantern ${mode} confirms once and recovers delivery at ${width}px`, async ({ page, game }) => {
       void game;
       await page.setViewportSize({ width, height: 844 });
-      const id='hooded-lantern', label='Hooded Lantern';
+      const id='lantern-hooded', label='Hooded Lantern';
       const intent={actor_id:'hero',kind:'item-use',entry_id:id+':lamp-'+mode};
       const options=[mode==='lower'?'Lower hood: only Dim Light within 5 feet.':'Raise hood: Bright Light within 30 feet.'];
       let saved:unknown=null, confirms=0, recovered=false;

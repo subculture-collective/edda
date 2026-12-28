@@ -30,10 +30,11 @@ func (r *emanationRun) sceneLight(ctx context.Context, encounter *combat.Encount
 		emitter = nil
 	}
 	for id, level := range light.Levels {
-		distance := encounter.DistanceTo(id)
 		if id == caster.ID {
-			distance = 0
+			light.Levels[id] = emitter.OnBearer(level)
+			continue
 		}
+		distance := encounter.DistanceTo(id)
 		if emitter == nil || distance < 0 {
 			continue
 		}

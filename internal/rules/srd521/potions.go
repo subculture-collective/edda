@@ -91,6 +91,8 @@ var potions = map[string]Potion{
 	PotionOfWaterBreathingID:                    {Seconds: 24 * potionHour, Spell: WaterBreathingSpell, gives: "the ability to breathe underwater for 24 hours"},
 	ElixirOfHealthID:                            {gives: "an end to every magical contagion and to the Blinded, Deafened, Paralyzed and Poisoned conditions"},
 	OilOfSharpnessID:                            {Apply: 60, gives: "one nonmagical Melee weapon that deals Slashing or Piercing damage becomes a +3 weapon for good"},
+	AntitoxinID:                                 {Seconds: potionHour, gives: "Advantage on saving throws to avoid or end the Poisoned condition for 1 hour"},
+	PerfumeID:                                   {Seconds: potionHour, gives: "Advantage on Charisma (Persuasion) checks to influence an Indifferent Humanoid within 5 feet for 1 hour"},
 	OilOfSlipperinessID:                         {Apply: 600, Seconds: 8 * potionHour, Spell: FreedomOfMovementSpell, gives: "the effect of Freedom of Movement for 8 hours, for a creature no larger than Medium"},
 }
 
@@ -215,6 +217,9 @@ func (p Potion) Drink(actionID string, now int, dice Dice) (*PotionEffect, error
 // Stored reports the effect of a spell that a glyph held, and not of a potion or an item.
 func (e PotionEffect) Stored() bool { return e.Potion == GlyphSpell }
 
+// Plain reports the effect of something that isn't magic: Antitoxin or Perfume.
+func (e PotionEffect) Plain() bool { return e.Potion == AntitoxinID || e.Potion == PerfumeID }
+
 // potion is the catalogue's record of a live potion.
 func (e PotionEffect) potion() (Potion, bool) {
 	family, variant, _ := strings.Cut(e.Potion, "/")
@@ -283,6 +288,8 @@ func potionName(family, variant, resistance string) string {
 		return "Potion of " + giantName(variant) + " Giant Strength"
 	case family == PotionOfResistanceID && resistance != "":
 		return "Potion of " + titleWord(resistance) + " Resistance"
+	case family == AntitoxinID || family == PerfumeID:
+		return titleWord(family)
 	}
 	if listing, err := MagicListingFor(itemIdentityPrefix + family + "/variant/standard"); err == nil {
 		return listing.Name
@@ -336,6 +343,14 @@ func applyPotions(sheet *CharacterSheet, stats []byte) error {
 			}
 		}
 		sheet.fullHitDice = sheet.fullHitDice || p.ID == PotionOfVitalityID
+		if p.ID == AntitoxinID {
+			if sheet.itemSave == nil {
+				sheet.itemSave = map[string]Term{}
+			}
+			if _, has := sheet.itemSave[ConditionPoisoned]; !has {
+				sheet.itemSave[ConditionPoisoned] = Term{Label: p.Name, SourceID: source}
+			}
+		}
 	}
 	return nil
 }

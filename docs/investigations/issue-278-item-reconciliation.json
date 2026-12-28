@@ -13,14 +13,14 @@
  },
  "counts": {
   "records": {
-   "unavailable": 233,
-   "supported": 204,
-   "partial": 76
+   "unavailable": 172,
+   "supported": 274,
+   "partial": 67
   },
   "mechanic_keys": {
-   "unavailable": 706,
-   "partial": 329,
-   "supported": 300
+   "unavailable": 523,
+   "partial": 292,
+   "supported": 520
   }
  },
  "deduplication": {
@@ -30,27 +30,9 @@
   "issue": 280,
   "tracker": 2163,
   "blocked_by_issues": [
-   984,
-   1719,
-   1722,
-   1724,
-   1725,
-   1726,
-   1727,
-   1728,
-   1729,
-   1730,
-   1731,
    2121
   ],
   "blocked_by_items": [
-   "I08",
-   "I09",
-   "I10",
-   "I11",
-   "I12",
-   "I13",
-   "I15",
    "I17",
    "I18",
    "I19",
@@ -189,164 +171,6 @@
   "note": "Gate #280 cannot qualify an item family until every owner below is done. Closing #278 establishes no playable support."
  },
  "followups": [
-  {
-   "item": "I08",
-   "title": "Throw splash gear and apply coatings",
-   "scope": "Acid, Alchemist's Fire, Holy Water, Oil and Net replace an attack with a thrown object and a Dexterity save; Basic Poison coats a weapon or ammunition.",
-   "records": [
-    "srd-5.2.1:content/items/acid/variant/standard",
-    "srd-5.2.1:content/items/alchemists-fire/variant/standard",
-    "srd-5.2.1:content/items/holy-water/variant/standard",
-    "srd-5.2.1:content/items/net/variant/standard",
-    "srd-5.2.1:content/items/oil/variant/standard",
-    "srd-5.2.1:content/items/poison-basic/variant/standard"
-   ],
-   "pages": [
-    94,
-    97,
-    98,
-    99
-   ]
-  },
-  {
-   "item": "I09",
-   "title": "Place area gear and restraints",
-   "scope": "Scatter Ball Bearings and Caltrops, set a Hunting Trap, bind with Chain, Manacles, Rope or String, and anchor with Iron Spikes, a Grappling Hook or a Climber's Kit, with their checks and saves.",
-   "records": [
-    "srd-5.2.1:content/items/ball-bearings/variant/standard",
-    "srd-5.2.1:content/items/caltrops/variant/standard",
-    "srd-5.2.1:content/items/chain/variant/standard",
-    "srd-5.2.1:content/items/climbers-kit/variant/standard",
-    "srd-5.2.1:content/items/grappling-hook/variant/standard",
-    "srd-5.2.1:content/items/hunting-trap/variant/standard",
-    "srd-5.2.1:content/items/manacles/variant/standard",
-    "srd-5.2.1:content/items/rope/variant/standard",
-    "srd-5.2.1:content/items/spikes-iron/variant/standard",
-    "srd-5.2.1:content/items/string/variant/standard"
-   ],
-   "pages": [
-    96,
-    97,
-    98,
-    99,
-    100
-   ]
-  },
-  {
-   "item": "I10",
-   "title": "Light sources and fire",
-   "scope": "Candle, Torch, Lamp and both lanterns shed light by radius for their burn time; the Tinderbox lights them; the Torch can be used as an improvised fire attack.",
-   "records": [
-    "srd-5.2.1:content/items/candle/variant/standard",
-    "srd-5.2.1:content/items/lamp/variant/standard",
-    "srd-5.2.1:content/items/lantern-bullseye/variant/standard",
-    "srd-5.2.1:content/items/lantern-hooded/variant/standard",
-    "srd-5.2.1:content/items/tinderbox/variant/standard",
-    "srd-5.2.1:content/items/torch/variant/standard"
-   ],
-   "pages": [
-    96,
-    98,
-    100
-   ]
-  },
-  {
-   "item": "I11",
-   "title": "Survival and recovery gear",
-   "scope": "Antitoxin, Healer's Kit stabilization uses, Perfume, Rations and Waterskin against malnutrition and dehydration, and Bedroll, Blanket and Tent against extreme cold.",
-   "records": [
-    "srd-5.2.1:content/items/antitoxin/variant/standard",
-    "srd-5.2.1:content/items/bedroll/variant/standard",
-    "srd-5.2.1:content/items/healers-kit/variant/standard",
-    "srd-5.2.1:content/items/perfume/variant/standard",
-    "srd-5.2.1:content/items/rations/variant/standard",
-    "srd-5.2.1:content/items/tent/variant/standard",
-    "srd-5.2.1:content/items/waterskin/variant/standard"
-   ],
-   "pages": [
-    96,
-    97,
-    99,
-    100
-   ]
-  },
-  {
-   "item": "I12",
-   "title": "Gear that grants check bonuses",
-   "scope": "Book, Map, Crowbar, Costume, Magnifying Glass, Pole, Portable Ram, Block and Tackle, Ladder, Shovel, Mirror, Spyglass, Bell, Lock and the Signal Whistle's listener range: each changes a check, a distance or a time.",
-   "records": [
-    "srd-5.2.1:content/items/bell/variant/standard",
-    "srd-5.2.1:content/items/block-and-tackle/variant/standard",
-    "srd-5.2.1:content/items/ladder/variant/standard",
-    "srd-5.2.1:content/items/lock/variant/standard",
-    "srd-5.2.1:content/items/magnifying-glass/variant/standard",
-    "srd-5.2.1:content/items/mirror/variant/standard",
-    "srd-5.2.1:content/items/pole/variant/standard",
-    "srd-5.2.1:content/items/shovel/variant/standard",
-    "srd-5.2.1:content/items/signal-whistle/variant/standard",
-    "srd-5.2.1:content/items/spyglass/variant/standard"
-   ],
-   "pages": [
-    96,
-    98,
-    99,
-    100
-   ]
-  },
-  {
-   "item": "I13",
-   "title": "Containers and writing supplies",
-   "scope": "Capacity by weight, volume and liquid for containers, and pages for ink and paper, read when items are stored or written.",
-   "records": [
-    "srd-5.2.1:content/items/backpack/variant/standard",
-    "srd-5.2.1:content/items/barrel/variant/standard",
-    "srd-5.2.1:content/items/basket/variant/standard",
-    "srd-5.2.1:content/items/bottle-glass/variant/standard",
-    "srd-5.2.1:content/items/bucket/variant/standard",
-    "srd-5.2.1:content/items/case-map-or-scroll/variant/standard",
-    "srd-5.2.1:content/items/chest/variant/standard",
-    "srd-5.2.1:content/items/flask/variant/standard",
-    "srd-5.2.1:content/items/ink/variant/standard",
-    "srd-5.2.1:content/items/ink-pen/variant/standard",
-    "srd-5.2.1:content/items/jug/variant/standard",
-    "srd-5.2.1:content/items/paper/variant/standard",
-    "srd-5.2.1:content/items/parchment/variant/standard",
-    "srd-5.2.1:content/items/pot-iron/variant/standard",
-    "srd-5.2.1:content/items/pouch/variant/standard",
-    "srd-5.2.1:content/items/sack/variant/standard",
-    "srd-5.2.1:content/items/vial/variant/standard"
-   ],
-   "pages": [
-    96,
-    97,
-    98,
-    99,
-    100
-   ]
-  },
-  {
-   "item": "I15",
-   "title": "Spellcasting focuses and the Component Pouch",
-   "scope": "Let an owned Arcane Focus, Druidic Focus or Holy Symbol replace unpriced Material components for its classes, and the Component Pouch hold them.",
-   "records": [
-    "srd-5.2.1:content/items/arcane-focus/variant/crystal",
-    "srd-5.2.1:content/items/arcane-focus/variant/orb",
-    "srd-5.2.1:content/items/arcane-focus/variant/rod",
-    "srd-5.2.1:content/items/arcane-focus/variant/staff",
-    "srd-5.2.1:content/items/arcane-focus/variant/wand",
-    "srd-5.2.1:content/items/component-pouch/variant/standard",
-    "srd-5.2.1:content/items/druidic-focus/variant/sprig-of-mistletoe",
-    "srd-5.2.1:content/items/druidic-focus/variant/wooden-staff",
-    "srd-5.2.1:content/items/druidic-focus/variant/yew-wand",
-    "srd-5.2.1:content/items/holy-symbol/variant/amulet",
-    "srd-5.2.1:content/items/holy-symbol/variant/emblem",
-    "srd-5.2.1:content/items/holy-symbol/variant/reliquary"
-   ],
-   "pages": [
-    96,
-    97
-   ]
-  },
   {
    "item": "I17",
    "title": "Magic armor and shields with fixed bonuses",
@@ -11072,16 +10896,8 @@
      "internal/handlers/weapon_attack_integration_test.go:TestIntegrationThrownStackRunsOutInTheEncounter"
     ]
    },
-   "gaps": [
-    "The bounded Dagger item #1719 of the Warlock gear tracker still owns this record; throwing it, the Light extra attack and Nick are played."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "issue": 1719,
-     "tracker": 2154
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/dart/variant/standard",
@@ -14731,13 +14547,28 @@
     "trait.throw-vial-in-place-of-one-attack",
     "trait.target-one-creature-or-object-you-can-see"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I08",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/gear.go:GearActionsOf",
+     "internal/game/gear.go:GearActions",
+     "internal/game/gear.go:prepareGear",
+     "internal/engine/gear.go:confirmGear",
+     "internal/rules/srd521/gear.go:ThrownGearOf",
+     "internal/rules/srd521/gear.go:ThrownGearDC",
+     "internal/engine/gear.go:gearRun.throw"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestGearTable",
+     "internal/rules/srd521/gear_test.go:TestThrownGearRules"
+    ],
+    "integration": [
+     "internal/handlers/gear_integration_test.go:TestIntegrationThrownGear",
+     "internal/handlers/gear_integration_test.go:TestIntegrationThrownGearOnThings"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/alchemists-fire/variant/standard",
@@ -14756,13 +14587,30 @@
     "trait.target-one-creature-or-object-you-can-see",
     "trait.failed-save-starts-burning"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I08",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/gear.go:GearActionsOf",
+     "internal/game/gear.go:GearActions",
+     "internal/game/gear.go:prepareGear",
+     "internal/engine/gear.go:confirmGear",
+     "internal/rules/srd521/gear.go:ThrownGearOf",
+     "internal/rules/srd521/gear.go:ThrownGearDC",
+     "internal/engine/gear.go:emanationRun.gearBurn",
+     "internal/combat/gear_ground.go:Encounter.Burn",
+     "internal/engine/gear.go:gearRun.throw"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestGearTable",
+     "internal/rules/srd521/gear_test.go:TestThrownGearRules"
+    ],
+    "integration": [
+     "internal/handlers/gear_integration_test.go:TestIntegrationThrownGear",
+     "internal/handlers/gear_integration_test.go:TestIntegrationThrownGearOnThings"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/ammunition/variant/arrows",
@@ -14988,13 +14836,26 @@
     "trait.drink-one-vial",
     "trait.advantage-on-saves-to-avoid-or-end-poisoned"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I11",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/gear.go:GearActionsOf",
+     "internal/game/gear.go:GearActions",
+     "internal/game/gear.go:prepareGear",
+     "internal/engine/gear.go:confirmGear",
+     "internal/rules/srd521/gear.go:GearEffect",
+     "internal/rules/srd521/potions.go:applyPotions",
+     "internal/engine/gear.go:gearRun.take"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestGearTable"
+    ],
+    "integration": [
+     "internal/handlers/gear_integration_test.go:TestIntegrationGearOnYourself"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/arcane-focus/variant/crystal",
@@ -15010,13 +14871,25 @@
     "spellcasting-focus.wizard",
     "trait.bejeweled-or-carved-to-channel-arcane-magic"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I15",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/game/held_focus.go:materialOnHand",
+     "internal/game/held_focus.go:materialReplaced",
+     "internal/rules/srd521/hands.go:CarriedFocus",
+     "internal/rules/srd521/hands.go:FocusServes"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestCarriedFocus",
+     "internal/game/held_focus_test.go:TestFocusMaterialBoundary",
+     "internal/game/held_focus_test.go:TestMaterialReason"
+    ],
+    "integration": [
+     "internal/handlers/casting_focus_integration_test.go:TestIntegrationCastingFocusAndComponentPouch"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/arcane-focus/variant/orb",
@@ -15032,17 +14905,25 @@
     "spellcasting-focus.wizard",
     "trait.bejeweled-or-carved-to-channel-arcane-magic"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1722,
-     "tracker": 2154
-    },
-    {
-     "item": "I15",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/game/held_focus.go:materialOnHand",
+     "internal/game/held_focus.go:materialReplaced",
+     "internal/rules/srd521/hands.go:CarriedFocus",
+     "internal/rules/srd521/hands.go:FocusServes"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestCarriedFocus",
+     "internal/game/held_focus_test.go:TestFocusMaterialBoundary",
+     "internal/game/held_focus_test.go:TestMaterialReason"
+    ],
+    "integration": [
+     "internal/handlers/casting_focus_integration_test.go:TestIntegrationCastingFocusAndComponentPouch"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/arcane-focus/variant/rod",
@@ -15058,13 +14939,25 @@
     "spellcasting-focus.wizard",
     "trait.bejeweled-or-carved-to-channel-arcane-magic"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I15",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/game/held_focus.go:materialOnHand",
+     "internal/game/held_focus.go:materialReplaced",
+     "internal/rules/srd521/hands.go:CarriedFocus",
+     "internal/rules/srd521/hands.go:FocusServes"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestCarriedFocus",
+     "internal/game/held_focus_test.go:TestFocusMaterialBoundary",
+     "internal/game/held_focus_test.go:TestMaterialReason"
+    ],
+    "integration": [
+     "internal/handlers/casting_focus_integration_test.go:TestIntegrationCastingFocusAndComponentPouch"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/arcane-focus/variant/staff",
@@ -15081,13 +14974,25 @@
     "trait.bejeweled-or-carved-to-channel-arcane-magic",
     "trait.also-quarterstaff"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I15",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/game/held_focus.go:materialOnHand",
+     "internal/game/held_focus.go:materialReplaced",
+     "internal/rules/srd521/hands.go:CarriedFocus",
+     "internal/rules/srd521/hands.go:FocusServes"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestCarriedFocus",
+     "internal/game/held_focus_test.go:TestFocusMaterialBoundary",
+     "internal/game/held_focus_test.go:TestMaterialReason"
+    ],
+    "integration": [
+     "internal/handlers/casting_focus_integration_test.go:TestIntegrationCastingFocusAndComponentPouch"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/arcane-focus/variant/wand",
@@ -15103,13 +15008,25 @@
     "spellcasting-focus.wizard",
     "trait.bejeweled-or-carved-to-channel-arcane-magic"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I15",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/game/held_focus.go:materialOnHand",
+     "internal/game/held_focus.go:materialReplaced",
+     "internal/rules/srd521/hands.go:CarriedFocus",
+     "internal/rules/srd521/hands.go:FocusServes"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestCarriedFocus",
+     "internal/game/held_focus_test.go:TestFocusMaterialBoundary",
+     "internal/game/held_focus_test.go:TestMaterialReason"
+    ],
+    "integration": [
+     "internal/handlers/casting_focus_integration_test.go:TestIntegrationCastingFocusAndComponentPouch"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/backpack/variant/standard",
@@ -15124,17 +15041,23 @@
     "measure.capacity-volume-1-cubic-foot",
     "trait.can-serve-as-saddlebag"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1725,
-     "tracker": 2154
-    },
-    {
-     "item": "I13",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/backpack.go:ContainerOf",
+     "internal/rules/srd521/backpack.go:Container.Holds",
+     "internal/game/backpack.go:prepareBackpack"
+    ],
+    "tests": [
+     "internal/rules/srd521/backpack_test.go:TestContainers"
+    ],
+    "integration": [
+     "internal/handlers/backpack_integration_test.go:TestIntegrationBackpackCapacity1725",
+     "internal/handlers/backpack_integration_test.go:TestIntegrationMountedBackpackNutrition"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/ball-bearings/variant/standard",
@@ -15154,13 +15077,30 @@
     "trait.triggers-on-first-entry-on-a-turn",
     "trait.failed-save-causes-prone"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I09",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/gear.go:GearActionsOf",
+     "internal/game/gear.go:GearActions",
+     "internal/game/gear.go:prepareGear",
+     "internal/engine/gear.go:confirmGear",
+     "internal/rules/srd521/gear.go:GroundGearOf",
+     "internal/combat/gear_ground.go:Encounter.LayGear",
+     "internal/engine/gear.go:emanationRun.treadGear",
+     "internal/engine/gear.go:gearRun.takeBack",
+     "internal/engine/gear.go:gearRun.lay"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestGearTable",
+     "internal/combat/gear_ground_test.go:TestLaidGearLiesInTheWay",
+     "internal/combat/gear_ground_test.go:TestLaidGearStaysWhereItIs"
+    ],
+    "integration": [
+     "internal/handlers/gear_integration_test.go:TestIntegrationGroundGear"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/barrel/variant/standard",
@@ -15175,13 +15115,24 @@
     "measure.dry-goods-capacity-4-cubic-feet",
     "trait.holds-liquid-or-dry-goods"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I13",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/backpack.go:ContainerOf",
+     "internal/rules/srd521/backpack.go:Container.Holds",
+     "internal/game/backpack.go:prepareBackpack",
+     "internal/game/gear.go:gearWork.water"
+    ],
+    "tests": [
+     "internal/rules/srd521/backpack_test.go:TestContainers"
+    ],
+    "integration": [
+     "internal/handlers/backpack_integration_test.go:TestIntegrationBackpackCapacity1725",
+     "internal/handlers/gear_integration_test.go:TestIntegrationVessels"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/basket/variant/standard",
@@ -15195,13 +15146,22 @@
     "measure.capacity-weight-40-pounds",
     "measure.capacity-volume-2-cubic-feet"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I13",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/backpack.go:ContainerOf",
+     "internal/rules/srd521/backpack.go:Container.Holds",
+     "internal/game/backpack.go:prepareBackpack"
+    ],
+    "tests": [
+     "internal/rules/srd521/backpack_test.go:TestContainers"
+    ],
+    "integration": [
+     "internal/handlers/backpack_integration_test.go:TestIntegrationBackpackCapacity1725"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/bedroll/variant/standard",
@@ -15216,13 +15176,21 @@
     "trait.occupant-is-small-or-medium",
     "trait.automatic-success-on-saves-against-extreme-cold-while-inside"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I11",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/check_circumstances.go:CheckGearFor",
+     "internal/game/check_circumstances.go:checkGear"
+    ],
+    "tests": [
+     "internal/rules/srd521/check_circumstances_test.go:TestCheckGearIsListed"
+    ],
+    "integration": [
+     "internal/handlers/check_circumstances_integration_test.go:TestIntegrationStoryCheckKnowsItsCircumstances"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/bell/variant/standard",
@@ -15237,13 +15205,24 @@
     "measure.audible-distance-60-feet",
     "trait.rung-to-produce-sound"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I12",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/gear.go:GearActionsOf",
+     "internal/game/gear.go:GearActions",
+     "internal/game/gear.go:prepareGear",
+     "internal/engine/gear.go:confirmGear",
+     "internal/engine/gear.go:gearRun.tell"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestGearTable"
+    ],
+    "integration": [
+     "internal/handlers/gear_integration_test.go:TestIntegrationToldGear"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/blanket/variant/standard",
@@ -15287,13 +15266,26 @@
     "item.gear",
     "measure.hoist-multiplier-4-times-normal-lift"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I12",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/gear.go:GearActionsOf",
+     "internal/game/gear.go:GearActions",
+     "internal/game/gear.go:prepareGear",
+     "internal/engine/gear.go:confirmGear",
+     "internal/rules/srd521/gear.go:HoistPounds",
+     "internal/engine/gear.go:gearRun.tell"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestGearTable",
+     "internal/rules/srd521/gear_test.go:TestBluntAndHoist"
+    ],
+    "integration": [
+     "internal/handlers/gear_integration_test.go:TestIntegrationToldGear"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/book/variant/standard",
@@ -15340,17 +15332,27 @@
     "item.gear",
     "measure.capacity-3-over-2-pints"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1731,
-     "tracker": 2154
-    },
-    {
-     "item": "I13",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/gear.go:GearActionsOf",
+     "internal/game/gear.go:GearActions",
+     "internal/game/gear.go:prepareGear",
+     "internal/engine/gear.go:confirmGear",
+     "internal/rules/srd521/backpack.go:ContainerOf",
+     "internal/rules/srd521/backpack.go:LiquidText",
+     "internal/game/gear.go:gearWork.water"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestGearTable",
+     "internal/rules/srd521/backpack_test.go:TestContainers"
+    ],
+    "integration": [
+     "internal/handlers/gear_integration_test.go:TestIntegrationVessels"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/bucket/variant/standard",
@@ -15363,13 +15365,24 @@
     "item.gear",
     "measure.capacity-volume-1-over-2-cubic-foot"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I13",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/backpack.go:ContainerOf",
+     "internal/rules/srd521/backpack.go:Container.Holds",
+     "internal/game/backpack.go:prepareBackpack",
+     "internal/game/gear.go:gearWork.water"
+    ],
+    "tests": [
+     "internal/rules/srd521/backpack_test.go:TestContainers"
+    ],
+    "integration": [
+     "internal/handlers/backpack_integration_test.go:TestIntegrationBackpackCapacity1725",
+     "internal/handlers/gear_integration_test.go:TestIntegrationVessels"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/burglars-pack/variant/standard",
@@ -15428,13 +15441,30 @@
     "trait.triggers-on-first-entry-on-a-turn",
     "trait.speed-penalty-lasts-until-start-of-next-turn"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I09",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/gear.go:GearActionsOf",
+     "internal/game/gear.go:GearActions",
+     "internal/game/gear.go:prepareGear",
+     "internal/engine/gear.go:confirmGear",
+     "internal/rules/srd521/gear.go:GroundGearOf",
+     "internal/combat/gear_ground.go:Encounter.LayGear",
+     "internal/engine/gear.go:emanationRun.treadGear",
+     "internal/engine/gear.go:gearRun.takeBack",
+     "internal/engine/gear.go:gearRun.lay"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestGearTable",
+     "internal/combat/gear_ground_test.go:TestLaidGearLiesInTheWay",
+     "internal/combat/gear_ground_test.go:TestLaidGearStaysWhereItIs"
+    ],
+    "integration": [
+     "internal/handlers/gear_integration_test.go:TestIntegrationGroundGear"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/candle/variant/standard",
@@ -15450,13 +15480,24 @@
     "measure.additional-dim-light-5-feet",
     "trait.sheds-light-while-lit"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I10",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/game/lamp.go:prepareLamp",
+     "internal/game/lamp.go:ReadCarriedIllumination",
+     "internal/engine/lamp.go:confirmLamp",
+     "internal/rules/srd521/lamp.go:ChangeFlame"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestChangeFlame"
+    ],
+    "integration": [
+     "internal/handlers/lamp_integration_test.go:TestIntegrationTinderboxExposedCandleAndTorch",
+     "internal/handlers/gear_integration_test.go:TestIntegrationTorchesAndLanterns"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/case-crossbow-bolt/variant/standard",
@@ -15499,13 +15540,22 @@
     "measure.parchment-capacity-5-sheets",
     "trait.holds-paper-or-parchment"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I13",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/backpack.go:ContainerOf",
+     "internal/rules/srd521/backpack.go:Container.Holds",
+     "internal/game/backpack.go:prepareBackpack"
+    ],
+    "tests": [
+     "internal/rules/srd521/backpack_test.go:TestContainers"
+    ],
+    "integration": [
+     "internal/handlers/backpack_integration_test.go:TestIntegrationBackpackCapacity1725"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/chain/variant/standard",
@@ -15525,13 +15575,27 @@
     "trait.target-unwilling-grappled-incapacitated-or-restrained-creature",
     "trait.bound-legs-restrain-until-escape"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I09",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/gear.go:GearActionsOf",
+     "internal/game/gear.go:GearActions",
+     "internal/game/gear.go:prepareGear",
+     "internal/engine/gear.go:confirmGear",
+     "internal/rules/srd521/gear.go:GearHoldOf",
+     "internal/engine/gear.go:emanationRun.slipsGear",
+     "internal/engine/gear.go:gearRun.bind"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestGearTable",
+     "internal/rules/srd521/gear_test.go:TestGearHolds"
+    ],
+    "integration": [
+     "internal/handlers/gear_integration_test.go:TestIntegrationBindingGear"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/chest/variant/standard",
@@ -15544,13 +15608,22 @@
     "item.gear",
     "measure.capacity-volume-12-cubic-feet"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I13",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/backpack.go:ContainerOf",
+     "internal/rules/srd521/backpack.go:Container.Holds",
+     "internal/game/backpack.go:prepareBackpack"
+    ],
+    "tests": [
+     "internal/rules/srd521/backpack_test.go:TestContainers"
+    ],
+    "integration": [
+     "internal/handlers/backpack_integration_test.go:TestIntegrationBackpackCapacity1725"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/climbers-kit/variant/standard",
@@ -15569,13 +15642,28 @@
     "trait.anchor-yourself",
     "trait.moving-farther-requires-undoing-anchor"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I09",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/gear.go:GearActionsOf",
+     "internal/game/gear.go:GearActions",
+     "internal/game/gear.go:prepareGear",
+     "internal/engine/gear.go:confirmGear",
+     "internal/combat/gear_ground.go:Encounter.tethered",
+     "internal/game/gear.go:AnchoredFall",
+     "internal/engine/gear.go:gearRun.anchor"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestGearTable",
+     "internal/combat/gear_ground_test.go:TestAnchorAndChain"
+    ],
+    "integration": [
+     "internal/handlers/gear_integration_test.go:TestIntegrationGearOnYourself",
+     "internal/handlers/gear_integration_test.go:TestIntegrationFastGearAndAnchoredFall"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/clothes-fine/variant/standard",
@@ -15644,13 +15732,25 @@
     "trait.watertight",
     "trait.compartments-hold-all-free-material-components-of-your-spells"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I15",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/game/held_focus.go:materialOnHand",
+     "internal/game/held_focus.go:materialReplaced",
+     "internal/rules/srd521/hands.go:IsComponentPouch",
+     "internal/rules/srd521/hands.go:FocusServes"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestCarriedFocus",
+     "internal/game/held_focus_test.go:TestFocusMaterialBoundary",
+     "internal/game/held_focus_test.go:TestMaterialReason"
+    ],
+    "integration": [
+     "internal/handlers/casting_focus_integration_test.go:TestIntegrationCastingFocusAndComponentPouch"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/costume/variant/standard",
@@ -15764,17 +15864,25 @@
     "spellcasting-focus.ranger",
     "trait.carved-ribboned-or-painted-to-channel-primal-magic"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 984,
-     "tracker": 2155
-    },
-    {
-     "item": "I15",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/game/held_focus.go:materialOnHand",
+     "internal/game/held_focus.go:materialReplaced",
+     "internal/rules/srd521/hands.go:CarriedFocus",
+     "internal/rules/srd521/hands.go:FocusServes"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestCarriedFocus",
+     "internal/game/held_focus_test.go:TestFocusMaterialBoundary",
+     "internal/game/held_focus_test.go:TestMaterialReason"
+    ],
+    "integration": [
+     "internal/handlers/casting_focus_integration_test.go:TestIntegrationCastingFocusAndComponentPouch"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/druidic-focus/variant/wooden-staff",
@@ -15790,17 +15898,25 @@
     "trait.carved-ribboned-or-painted-to-channel-primal-magic",
     "trait.also-quarterstaff"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 984,
-     "tracker": 2155
-    },
-    {
-     "item": "I15",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/game/held_focus.go:materialOnHand",
+     "internal/game/held_focus.go:materialReplaced",
+     "internal/rules/srd521/hands.go:CarriedFocus",
+     "internal/rules/srd521/hands.go:FocusServes"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestCarriedFocus",
+     "internal/game/held_focus_test.go:TestFocusMaterialBoundary",
+     "internal/game/held_focus_test.go:TestMaterialReason"
+    ],
+    "integration": [
+     "internal/handlers/casting_focus_integration_test.go:TestIntegrationCastingFocusAndComponentPouch"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/druidic-focus/variant/yew-wand",
@@ -15815,17 +15931,25 @@
     "spellcasting-focus.ranger",
     "trait.carved-ribboned-or-painted-to-channel-primal-magic"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 984,
-     "tracker": 2155
-    },
-    {
-     "item": "I15",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/game/held_focus.go:materialOnHand",
+     "internal/game/held_focus.go:materialReplaced",
+     "internal/rules/srd521/hands.go:CarriedFocus",
+     "internal/rules/srd521/hands.go:FocusServes"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestCarriedFocus",
+     "internal/game/held_focus_test.go:TestFocusMaterialBoundary",
+     "internal/game/held_focus_test.go:TestMaterialReason"
+    ],
+    "integration": [
+     "internal/handlers/casting_focus_integration_test.go:TestIntegrationCastingFocusAndComponentPouch"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/dungeoneers-pack/variant/standard",
@@ -15943,13 +16067,27 @@
     "item.gear",
     "measure.capacity-1-pint"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I13",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/gear.go:GearActionsOf",
+     "internal/game/gear.go:GearActions",
+     "internal/game/gear.go:prepareGear",
+     "internal/engine/gear.go:confirmGear",
+     "internal/rules/srd521/backpack.go:ContainerOf",
+     "internal/rules/srd521/backpack.go:LiquidText",
+     "internal/game/gear.go:gearWork.water"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestGearTable",
+     "internal/rules/srd521/backpack_test.go:TestContainers"
+    ],
+    "integration": [
+     "internal/handlers/gear_integration_test.go:TestIntegrationVessels"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/grappling-hook/variant/standard",
@@ -15966,13 +16104,24 @@
     "trait.throw-at-railing-ledge-or-other-catch",
     "trait.tied-rope-can-then-be-climbed"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I09",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/gear.go:GearActionsOf",
+     "internal/game/gear.go:GearActions",
+     "internal/game/gear.go:prepareGear",
+     "internal/engine/gear.go:confirmGear",
+     "internal/engine/gear.go:gearRun.tell"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestGearTable"
+    ],
+    "integration": [
+     "internal/handlers/gear_integration_test.go:TestIntegrationToldGear"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/healers-kit/variant/standard",
@@ -15989,13 +16138,24 @@
     "trait.expend-one-use-to-stabilize-unconscious-creature",
     "trait.no-wisdom-medicine-check-needed"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I11",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/gear.go:GearActionsOf",
+     "internal/game/gear.go:GearActions",
+     "internal/game/gear.go:prepareGear",
+     "internal/engine/gear.go:confirmGear",
+     "internal/engine/gear.go:gearRun.stabilize"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestGearTable"
+    ],
+    "integration": [
+     "internal/handlers/gear_integration_test.go:TestIntegrationHealersKitOnACompanion"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/holy-symbol/variant/amulet",
@@ -16012,29 +16172,25 @@
     "trait.table-states-how-each-symbol-is-carried",
     "trait.worn-or-held"
    ],
-   "resolver": "bounded-fixture",
+   "resolver": "item-action",
    "evidence": {
     "code": [
-     "internal/rules/srd521/bless.go:HolySymbolID",
-     "internal/rules/srd521/bless.go:CastBless"
+     "internal/game/held_focus.go:materialOnHand",
+     "internal/game/held_focus.go:materialReplaced",
+     "internal/rules/srd521/hands.go:CarriedFocus",
+     "internal/rules/srd521/hands.go:FocusServes"
     ],
     "tests": [
-     "internal/rules/srd521/bless_test.go:TestCastBless"
+     "internal/rules/srd521/gear_test.go:TestCarriedFocus",
+     "internal/game/held_focus_test.go:TestFocusMaterialBoundary",
+     "internal/game/held_focus_test.go:TestMaterialReason"
     ],
     "integration": [
-     "internal/handlers/bless_integration_test.go:TestIntegrationBlessRecipients"
+     "internal/handlers/casting_focus_integration_test.go:TestIntegrationCastingFocusAndComponentPouch"
     ]
    },
-   "gaps": [
-    "Only Bless reads an owned Holy Symbol, as its priced Material component; Spellcasting Focus use is not modelled."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I15",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/holy-symbol/variant/emblem",
@@ -16051,29 +16207,25 @@
     "trait.table-states-how-each-symbol-is-carried",
     "trait.borne-on-fabric-or-shield"
    ],
-   "resolver": "bounded-fixture",
+   "resolver": "item-action",
    "evidence": {
     "code": [
-     "internal/rules/srd521/bless.go:HolySymbolID",
-     "internal/rules/srd521/bless.go:CastBless"
+     "internal/game/held_focus.go:materialOnHand",
+     "internal/game/held_focus.go:materialReplaced",
+     "internal/rules/srd521/hands.go:CarriedFocus",
+     "internal/rules/srd521/hands.go:FocusServes"
     ],
     "tests": [
-     "internal/rules/srd521/bless_test.go:TestCastBless"
+     "internal/rules/srd521/gear_test.go:TestCarriedFocus",
+     "internal/game/held_focus_test.go:TestFocusMaterialBoundary",
+     "internal/game/held_focus_test.go:TestMaterialReason"
     ],
     "integration": [
-     "internal/handlers/bless_integration_test.go:TestIntegrationBlessRecipients"
+     "internal/handlers/casting_focus_integration_test.go:TestIntegrationCastingFocusAndComponentPouch"
     ]
    },
-   "gaps": [
-    "Only Bless reads an owned Holy Symbol, as its priced Material component; Spellcasting Focus use is not modelled."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I15",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/holy-symbol/variant/reliquary",
@@ -16090,29 +16242,25 @@
     "trait.table-states-how-each-symbol-is-carried",
     "trait.held"
    ],
-   "resolver": "bounded-fixture",
+   "resolver": "item-action",
    "evidence": {
     "code": [
-     "internal/rules/srd521/bless.go:HolySymbolID",
-     "internal/rules/srd521/bless.go:CastBless"
+     "internal/game/held_focus.go:materialOnHand",
+     "internal/game/held_focus.go:materialReplaced",
+     "internal/rules/srd521/hands.go:CarriedFocus",
+     "internal/rules/srd521/hands.go:FocusServes"
     ],
     "tests": [
-     "internal/rules/srd521/bless_test.go:TestCastBless"
+     "internal/rules/srd521/gear_test.go:TestCarriedFocus",
+     "internal/game/held_focus_test.go:TestFocusMaterialBoundary",
+     "internal/game/held_focus_test.go:TestMaterialReason"
     ],
     "integration": [
-     "internal/handlers/bless_integration_test.go:TestIntegrationBlessRecipients"
+     "internal/handlers/casting_focus_integration_test.go:TestIntegrationCastingFocusAndComponentPouch"
     ]
    },
-   "gaps": [
-    "Only Bless reads an owned Holy Symbol, as its priced Material component; Spellcasting Focus use is not modelled."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I15",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/holy-water/variant/standard",
@@ -16131,13 +16279,28 @@
     "trait.target-one-creature-you-can-see",
     "trait.damages-only-fiend-or-undead"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I08",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/gear.go:GearActionsOf",
+     "internal/game/gear.go:GearActions",
+     "internal/game/gear.go:prepareGear",
+     "internal/engine/gear.go:confirmGear",
+     "internal/rules/srd521/gear.go:ThrownGearOf",
+     "internal/rules/srd521/gear.go:ThrownGearDC",
+     "internal/engine/gear.go:gearRun.throw"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestGearTable",
+     "internal/rules/srd521/gear_test.go:TestThrownGearRules"
+    ],
+    "integration": [
+     "internal/handlers/gear_integration_test.go:TestIntegrationThrownGear",
+     "internal/handlers/gear_integration_test.go:TestIntegrationThrownGearOnThings"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/hunting-trap/variant/standard",
@@ -16162,13 +16325,31 @@
     "trait.movement-limited-by-chain-until-free",
     "trait.check-frees-self-or-creature-within-reach"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I09",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/gear.go:GearActionsOf",
+     "internal/game/gear.go:GearActions",
+     "internal/game/gear.go:prepareGear",
+     "internal/engine/gear.go:confirmGear",
+     "internal/rules/srd521/gear.go:GroundGearOf",
+     "internal/combat/gear_ground.go:Encounter.LayGear",
+     "internal/engine/gear.go:emanationRun.treadGear",
+     "internal/engine/gear.go:gearRun.takeBack",
+     "internal/engine/gear.go:gearRun.lay"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestGearTable",
+     "internal/combat/gear_ground_test.go:TestAnchorAndChain",
+     "internal/combat/gear_ground_test.go:TestLaidGearStaysWhereItIs"
+    ],
+    "integration": [
+     "internal/handlers/gear_integration_test.go:TestIntegrationGroundGear",
+     "internal/handlers/gear_integration_test.go:TestIntegrationOwnHuntingTrap"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/ink/variant/standard",
@@ -16182,17 +16363,23 @@
     "measure.bottle-volume-1-ounce",
     "measure.writable-pages-500-pages"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1726,
-     "tracker": 2154
-    },
-    {
-     "item": "I13",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/game/writing.go:WritingPlan.SheetCount",
+     "internal/game/writing.go:writingSupply",
+     "internal/engine/writing.go:writePages"
+    ],
+    "tests": [
+     "internal/rules/srd521/backpack_test.go:TestContainers",
+     "internal/game/writing_test.go:TestWritingSupply"
+    ],
+    "integration": [
+     "internal/handlers/writing_integration_test.go:TestIntegrationWriting"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/ink-pen/variant/standard",
@@ -16205,17 +16392,23 @@
     "item.gear",
     "trait.writes-or-draws-with-ink"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1726,
-     "tracker": 2154
-    },
-    {
-     "item": "I13",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/game/writing.go:WritingPlan.SheetCount",
+     "internal/game/writing.go:writingSupply",
+     "internal/engine/writing.go:writePages"
+    ],
+    "tests": [
+     "internal/rules/srd521/backpack_test.go:TestContainers",
+     "internal/game/writing_test.go:TestWritingSupply"
+    ],
+    "integration": [
+     "internal/handlers/writing_integration_test.go:TestIntegrationWriting"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/jug/variant/standard",
@@ -16228,13 +16421,27 @@
     "item.gear",
     "measure.capacity-1-gallon"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I13",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/gear.go:GearActionsOf",
+     "internal/game/gear.go:GearActions",
+     "internal/game/gear.go:prepareGear",
+     "internal/engine/gear.go:confirmGear",
+     "internal/rules/srd521/backpack.go:ContainerOf",
+     "internal/rules/srd521/backpack.go:LiquidText",
+     "internal/game/gear.go:gearWork.water"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestGearTable",
+     "internal/rules/srd521/backpack_test.go:TestContainers"
+    ],
+    "integration": [
+     "internal/handlers/gear_integration_test.go:TestIntegrationVessels"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/ladder/variant/standard",
@@ -16248,13 +16455,24 @@
     "measure.height-10-feet",
     "trait.must-climb-to-move-up-or-down"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I12",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/gear.go:GearActionsOf",
+     "internal/game/gear.go:GearActions",
+     "internal/game/gear.go:prepareGear",
+     "internal/engine/gear.go:confirmGear",
+     "internal/engine/gear.go:gearRun.tell"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestGearTable"
+    ],
+    "integration": [
+     "internal/handlers/gear_integration_test.go:TestIntegrationToldGear"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/lamp/variant/standard",
@@ -16269,17 +16487,24 @@
     "measure.additional-dim-light-30-feet",
     "trait.burns-oil-as-fuel"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1727,
-     "tracker": 2154
-    },
-    {
-     "item": "I10",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/game/lamp.go:prepareLamp",
+     "internal/game/lamp.go:ReadCarriedIllumination",
+     "internal/engine/lamp.go:confirmLamp",
+     "internal/rules/srd521/lamp.go:ChangeLampFuel"
+    ],
+    "tests": [
+     "internal/rules/srd521/lamp_test.go:TestLampFuelCumulative"
+    ],
+    "integration": [
+     "internal/handlers/lamp_integration_test.go:TestIntegrationLampFuel",
+     "internal/handlers/lamp_integration_test.go:TestIntegrationLampEncounterBudget"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/lantern-bullseye/variant/standard",
@@ -16294,13 +16519,24 @@
     "measure.additional-dim-light-60-feet",
     "trait.burns-oil-as-fuel"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I10",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/game/lamp.go:prepareLamp",
+     "internal/game/lamp.go:ReadCarriedIllumination",
+     "internal/engine/lamp.go:confirmLamp",
+     "internal/rules/srd521/lamp.go:ChangeLampFuel"
+    ],
+    "tests": [
+     "internal/rules/srd521/lamp_test.go:TestLampFuelCumulative"
+    ],
+    "integration": [
+     "internal/handlers/bullseye_lantern_integration_test.go:TestIntegrationBullseyeLantern",
+     "internal/handlers/gear_integration_test.go:TestIntegrationTorchesAndLanterns"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/lantern-hooded/variant/standard",
@@ -16318,13 +16554,25 @@
     "trait.burns-oil-as-fuel",
     "trait.hood-can-be-lowered-or-raised"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I10",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/game/lamp.go:prepareLamp",
+     "internal/game/lamp.go:ReadCarriedIllumination",
+     "internal/engine/lamp.go:confirmLamp",
+     "internal/rules/srd521/lamp.go:ChangeLampFuel"
+    ],
+    "tests": [
+     "internal/rules/srd521/lamp_test.go:TestLampFuelCumulative"
+    ],
+    "integration": [
+     "internal/handlers/lamp_integration_test.go:TestIntegrationHoodedLanternFuel",
+     "internal/handlers/hooded_lantern_integration_test.go:TestIntegrationHoodedLanternControl",
+     "internal/handlers/gear_integration_test.go:TestIntegrationTorchesAndLanterns"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/lock/variant/standard",
@@ -16339,13 +16587,24 @@
     "trait.comes-with-key",
     "trait.thieves-tools-can-pick-without-key"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I12",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/gear.go:GearActionsOf",
+     "internal/game/gear.go:GearActions",
+     "internal/game/gear.go:prepareGear",
+     "internal/engine/gear.go:confirmGear",
+     "internal/engine/gear.go:gearRun.tell"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestGearTable"
+    ],
+    "integration": [
+     "internal/handlers/gear_integration_test.go:TestIntegrationToldGear"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/magnifying-glass/variant/standard",
@@ -16363,30 +16622,24 @@
    "resolver": "item-action",
    "evidence": {
     "code": [
+     "internal/rules/srd521/gear.go:GearActionsOf",
+     "internal/game/gear.go:GearActions",
+     "internal/game/gear.go:prepareGear",
+     "internal/engine/gear.go:confirmGear",
      "internal/rules/srd521/check_circumstances.go:CheckGearFor",
-     "internal/rules/srd521/check_circumstances.go:rulingAdvantage",
-     "internal/game/check_circumstances.go:checkGear",
-     "internal/game/check_circumstances.go:ruleAskedCheck"
+     "internal/engine/gear.go:gearRun.tell"
     ],
     "tests": [
-     "internal/rules/srd521/check_circumstances_test.go:TestRuledChecks",
-     "internal/rules/srd521/check_circumstances_test.go:TestCheckGearIsListed"
+     "internal/rules/srd521/gear_test.go:TestGearTable",
+     "internal/rules/srd521/check_circumstances_test.go:TestRuledChecks"
     ],
     "integration": [
-     "internal/handlers/check_circumstances_integration_test.go:TestIntegrationStoryCheckKnowsItsCircumstances",
-     "internal/handlers/check_circumstances_integration_test.go:TestIntegrationStoryCheckRefusesWhatIsntSo"
+     "internal/handlers/gear_integration_test.go:TestIntegrationToldGear",
+     "internal/handlers/check_circumstances_integration_test.go:TestIntegrationStoryCheckKnowsItsCircumstances"
     ]
    },
-   "gaps": [
-    "Lighting a fire with it in 5 minutes of bright sunlight is not played."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I12",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/manacles/variant/standard",
@@ -16410,13 +16663,28 @@
     "trait.comes-with-key",
     "trait.thieves-tools-can-pick-without-key"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I09",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/gear.go:GearActionsOf",
+     "internal/game/gear.go:GearActions",
+     "internal/game/gear.go:prepareGear",
+     "internal/engine/gear.go:confirmGear",
+     "internal/rules/srd521/gear.go:GearHoldOf",
+     "internal/engine/gear.go:emanationRun.slipsGear",
+     "internal/engine/gear.go:gearRun.fix",
+     "internal/engine/gear.go:gearRun.bind"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestGearTable",
+     "internal/rules/srd521/gear_test.go:TestGearHolds"
+    ],
+    "integration": [
+     "internal/handlers/gear_integration_test.go:TestIntegrationBindingGear"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/map/variant/standard",
@@ -16463,13 +16731,24 @@
     "trait.handheld-steel",
     "trait.useful-for-cosmetics-peeking-around-corners-and-signals"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I12",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/gear.go:GearActionsOf",
+     "internal/game/gear.go:GearActions",
+     "internal/game/gear.go:prepareGear",
+     "internal/engine/gear.go:confirmGear",
+     "internal/engine/gear.go:gearRun.tell"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestGearTable"
+    ],
+    "integration": [
+     "internal/handlers/gear_integration_test.go:TestIntegrationToldGear"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/net/variant/standard",
@@ -16496,13 +16775,30 @@
     "trait.immune-to-bludgeoning-poison-and-psychic-damage",
     "trait.destroying-net-frees-target-and-ends-effect"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I08",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/gear.go:GearActionsOf",
+     "internal/game/gear.go:GearActions",
+     "internal/game/gear.go:prepareGear",
+     "internal/engine/gear.go:confirmGear",
+     "internal/rules/srd521/gear.go:ThrownGearOf",
+     "internal/engine/gear.go:emanationRun.slipsGear",
+     "internal/engine/gear.go:emanationRun.cutsNet",
+     "internal/engine/gear.go:gearRun.net"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestGearTable",
+     "internal/rules/srd521/gear_test.go:TestThrownGearRules",
+     "internal/rules/srd521/gear_test.go:TestGearHolds"
+    ],
+    "integration": [
+     "internal/handlers/gear_integration_test.go:TestIntegrationThrownGear",
+     "internal/handlers/gear_integration_test.go:TestIntegrationThrownGearOnThings"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/oil/variant/standard",
@@ -16535,25 +16831,34 @@
     "trait.fuel-duration-need-not-be-consecutive",
     "trait.extinguish-and-rekindle-until-total-duration-burned"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1727,
-     "tracker": 2154
-    },
-    {
-     "issue": 1728,
-     "tracker": 2154
-    },
-    {
-     "issue": 1729,
-     "tracker": 2154
-    },
-    {
-     "item": "I08",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/gear.go:GearActionsOf",
+     "internal/game/gear.go:GearActions",
+     "internal/game/gear.go:prepareGear",
+     "internal/engine/gear.go:confirmGear",
+     "internal/engine/gear.go:gearRun.light",
+     "internal/engine/gear.go:emanationRun.gearTurnEnd",
+     "internal/rules/srd521/oil_douse.go:OilDouseDC",
+     "internal/rules/srd521/lamp.go:ChangeLampFuel",
+     "internal/engine/gear.go:gearRun.lay"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestGearTable",
+     "internal/combat/gear_ground_test.go:TestPouredOilBurnsForTwoRounds",
+     "internal/rules/srd521/oil_douse_test.go:TestOilDouseExactSource",
+     "internal/rules/srd521/lamp_test.go:TestLampFuelCumulative"
+    ],
+    "integration": [
+     "internal/handlers/gear_integration_test.go:TestIntegrationGroundGear",
+     "internal/handlers/oil_douse_integration_test.go:TestIntegrationOilDouseCreature",
+     "internal/handlers/oil_douse_integration_test.go:TestIntegrationOilDouseRangeAndExtraAttack",
+     "internal/handlers/lamp_integration_test.go:TestIntegrationLampFuel"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/paper/variant/standard",
@@ -16566,13 +16871,23 @@
     "item.gear",
     "measure.handwritten-words-per-sheet-250-words"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I13",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/game/writing.go:WritingPlan.SheetCount",
+     "internal/game/writing.go:writingSupply",
+     "internal/engine/writing.go:writePages"
+    ],
+    "tests": [
+     "internal/rules/srd521/backpack_test.go:TestContainers",
+     "internal/game/writing_test.go:TestWritingSupply"
+    ],
+    "integration": [
+     "internal/handlers/writing_integration_test.go:TestIntegrationWriting"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/parchment/variant/standard",
@@ -16585,17 +16900,23 @@
     "item.gear",
     "measure.handwritten-words-per-sheet-250-words"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1726,
-     "tracker": 2154
-    },
-    {
-     "item": "I13",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/game/writing.go:WritingPlan.SheetCount",
+     "internal/game/writing.go:writingSupply",
+     "internal/engine/writing.go:writePages"
+    ],
+    "tests": [
+     "internal/rules/srd521/backpack_test.go:TestContainers",
+     "internal/game/writing_test.go:TestWritingSupply"
+    ],
+    "integration": [
+     "internal/handlers/writing_integration_test.go:TestIntegrationWriting"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/perfume/variant/standard",
@@ -16614,30 +16935,25 @@
    "resolver": "item-action",
    "evidence": {
     "code": [
-     "internal/rules/srd521/check_circumstances.go:CheckGearFor",
-     "internal/rules/srd521/check_circumstances.go:rulingAdvantage",
-     "internal/game/check_circumstances.go:checkGear",
-     "internal/game/check_circumstances.go:ruleAskedCheck"
+     "internal/rules/srd521/gear.go:GearActionsOf",
+     "internal/game/gear.go:GearActions",
+     "internal/game/gear.go:prepareGear",
+     "internal/engine/gear.go:confirmGear",
+     "internal/rules/srd521/gear.go:GearEffect",
+     "internal/game/check_circumstances.go:wornPerfume",
+     "internal/engine/gear.go:gearRun.take"
     ],
     "tests": [
-     "internal/rules/srd521/check_circumstances_test.go:TestRuledChecks",
-     "internal/rules/srd521/check_circumstances_test.go:TestCheckGearIsListed"
+     "internal/rules/srd521/gear_test.go:TestGearTable",
+     "internal/rules/srd521/check_circumstances_test.go:TestRuledChecks"
     ],
     "integration": [
-     "internal/handlers/check_circumstances_integration_test.go:TestIntegrationStoryCheckKnowsItsCircumstances",
-     "internal/handlers/check_circumstances_integration_test.go:TestIntegrationStoryCheckRefusesWhatIsntSo"
+     "internal/handlers/gear_integration_test.go:TestIntegrationGearOnYourself",
+     "internal/handlers/check_circumstances_integration_test.go:TestIntegrationStoryCheckKnowsItsCircumstances"
     ]
    },
-   "gaps": [
-    "Applying it is no action of its own: its hour is not counted and the vial is not used up."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I11",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/poison-basic/variant/standard",
@@ -16657,13 +16973,29 @@
     "trait.applies-on-piercing-or-slashing-damage",
     "trait.potency-ends-early-when-damage-is-dealt"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I08",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/gear.go:GearActionsOf",
+     "internal/game/gear.go:GearActions",
+     "internal/game/gear.go:prepareGear",
+     "internal/engine/gear.go:confirmGear",
+     "internal/rules/srd521/gear.go:PoisonFits",
+     "internal/rules/srd521/gear.go:CoatWith",
+     "internal/engine/gear.go:weaponPoison",
+     "internal/engine/gear.go:poisonedHit",
+     "internal/engine/gear.go:gearRun.coat"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestGearTable",
+     "internal/rules/srd521/gear_test.go:TestBasicPoison"
+    ],
+    "integration": [
+     "internal/handlers/gear_integration_test.go:TestIntegrationBasicPoison"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/pole/variant/standard",
@@ -16681,30 +17013,24 @@
    "resolver": "item-action",
    "evidence": {
     "code": [
+     "internal/rules/srd521/gear.go:GearActionsOf",
+     "internal/game/gear.go:GearActions",
+     "internal/game/gear.go:prepareGear",
+     "internal/engine/gear.go:confirmGear",
      "internal/rules/srd521/check_circumstances.go:CheckGearFor",
-     "internal/rules/srd521/check_circumstances.go:rulingAdvantage",
-     "internal/game/check_circumstances.go:checkGear",
-     "internal/game/check_circumstances.go:ruleAskedCheck"
+     "internal/engine/gear.go:gearRun.tell"
     ],
     "tests": [
-     "internal/rules/srd521/check_circumstances_test.go:TestRuledChecks",
-     "internal/rules/srd521/check_circumstances_test.go:TestCheckGearIsListed"
+     "internal/rules/srd521/gear_test.go:TestGearTable",
+     "internal/rules/srd521/check_circumstances_test.go:TestRuledChecks"
     ],
     "integration": [
-     "internal/handlers/check_circumstances_integration_test.go:TestIntegrationStoryCheckKnowsItsCircumstances",
-     "internal/handlers/check_circumstances_integration_test.go:TestIntegrationStoryCheckRefusesWhatIsntSo"
+     "internal/handlers/gear_integration_test.go:TestIntegrationToldGear",
+     "internal/handlers/check_circumstances_integration_test.go:TestIntegrationStoryCheckKnowsItsCircumstances"
     ]
    },
-   "gaps": [
-    "Touching something 10 feet away with it is left to the story."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I12",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/pot-iron/variant/standard",
@@ -16717,13 +17043,27 @@
     "item.gear",
     "measure.capacity-1-gallon"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I13",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/gear.go:GearActionsOf",
+     "internal/game/gear.go:GearActions",
+     "internal/game/gear.go:prepareGear",
+     "internal/engine/gear.go:confirmGear",
+     "internal/rules/srd521/backpack.go:ContainerOf",
+     "internal/rules/srd521/backpack.go:LiquidText",
+     "internal/game/gear.go:gearWork.water"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestGearTable",
+     "internal/rules/srd521/backpack_test.go:TestContainers"
+    ],
+    "integration": [
+     "internal/handlers/gear_integration_test.go:TestIntegrationVessels"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/pouch/variant/standard",
@@ -16737,13 +17077,22 @@
     "measure.capacity-weight-6-pounds",
     "measure.capacity-volume-1-over-5-cubic-foot"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I13",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/backpack.go:ContainerOf",
+     "internal/rules/srd521/backpack.go:Container.Holds",
+     "internal/game/backpack.go:prepareBackpack"
+    ],
+    "tests": [
+     "internal/rules/srd521/backpack_test.go:TestContainers"
+    ],
+    "integration": [
+     "internal/handlers/backpack_integration_test.go:TestIntegrationBackpackCapacity1725"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/priests-pack/variant/standard",
@@ -16852,13 +17201,23 @@
     "trait.travel-ready-food-including-jerky-dried-fruit-hardtack-and-nuts",
     "trait.not-eating-risks-malnutrition"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I11",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/game/nutrition.go:PrepareNutritionPlan",
+     "internal/game/purchased_nutrition.go:readPurchasedNutritionItems",
+     "internal/rules/srd521/malnutrition.go:UnlockMalnutrition"
+    ],
+    "tests": [
+     "internal/rules/srd521/malnutrition_test.go:TestMalnutritionDailyBoundaries"
+    ],
+    "integration": [
+     "internal/handlers/purchased_rations_integration_test.go:TestIntegrationPurchasedRationClosesActualNutritionDay",
+     "internal/handlers/backpack_integration_test.go:TestIntegrationMountedBackpackNutrition"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/robe/variant/standard",
@@ -16905,13 +17264,28 @@
     "trait.bind-only-unwilling-grappled-incapacitated-or-restrained-creature",
     "trait.bound-legs-restrain-until-escape"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I09",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/gear.go:GearActionsOf",
+     "internal/game/gear.go:GearActions",
+     "internal/game/gear.go:prepareGear",
+     "internal/engine/gear.go:confirmGear",
+     "internal/rules/srd521/gear.go:GearHoldOf",
+     "internal/engine/gear.go:emanationRun.slipsGear",
+     "internal/engine/gear.go:gearRun.bind"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestGearTable",
+     "internal/rules/srd521/gear_test.go:TestGearHolds"
+    ],
+    "integration": [
+     "internal/handlers/gear_integration_test.go:TestIntegrationBindingGear",
+     "internal/handlers/gear_integration_test.go:TestIntegrationToldGear"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/sack/variant/standard",
@@ -16925,13 +17299,22 @@
     "measure.capacity-weight-30-pounds",
     "measure.capacity-volume-1-cubic-foot"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I13",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/backpack.go:ContainerOf",
+     "internal/rules/srd521/backpack.go:Container.Holds",
+     "internal/game/backpack.go:prepareBackpack"
+    ],
+    "tests": [
+     "internal/rules/srd521/backpack_test.go:TestContainers"
+    ],
+    "integration": [
+     "internal/handlers/backpack_integration_test.go:TestIntegrationBackpackCapacity1725"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/scholars-pack/variant/standard",
@@ -16951,16 +17334,6 @@
     "content.parchment-10-sheet",
     "content.tinderbox-1-item"
    ],
-   "status": "partial",
-   "owners": [
-    {
-     "issue": 1724,
-     "tracker": 2154
-    }
-   ],
-   "gaps": [
-    "Warlock starting equipment qualification remains with #1724."
-   ],
    "resolver": "item-action",
    "evidence": {
     "code": [
@@ -16973,7 +17346,9 @@
     "integration": [
      "internal/handlers/packs_integration_test.go:TestIntegrationEquipmentPacks"
     ]
-   }
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/shovel/variant/standard",
@@ -16988,13 +17363,24 @@
     "measure.hole-side-5-feet",
     "trait.digs-hole-in-soil-or-similar-material"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I12",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/gear.go:GearActionsOf",
+     "internal/game/gear.go:GearActions",
+     "internal/game/gear.go:prepareGear",
+     "internal/engine/gear.go:confirmGear",
+     "internal/engine/gear.go:gearRun.tell"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestGearTable"
+    ],
+    "integration": [
+     "internal/handlers/gear_integration_test.go:TestIntegrationToldGear"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/signal-whistle/variant/standard",
@@ -17018,19 +17404,12 @@
      "internal/rules/srd521/thief_items_test.go:TestSignalWhistleCarries600Feet"
     ],
     "integration": [
-     "internal/handlers/item_activation_integration_test.go:TestIntegrationItemsInAnEncounter"
+     "internal/handlers/item_activation_integration_test.go:TestIntegrationItemsInAnEncounter",
+     "internal/handlers/purchased_signal_whistle_integration_test.go:TestIntegrationPurchasedSignalWhistle"
     ]
    },
-   "gaps": [
-    "Its 600-foot range is not checked against a listener's position (docs/item-activation.md, Limits)."
-   ],
-   "status": "partial",
-   "owners": [
-    {
-     "item": "I12",
-     "tracker": 2357
-    }
-   ]
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/spikes-iron/variant/standard",
@@ -17046,13 +17425,28 @@
     "trait.hammer-with-blunt-object-into-wood-earth-or-similar-material",
     "trait.jam-door-shut-or-anchor-rope-or-chain"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I09",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/gear.go:GearActionsOf",
+     "internal/game/gear.go:GearActions",
+     "internal/game/gear.go:prepareGear",
+     "internal/engine/gear.go:confirmGear",
+     "internal/rules/srd521/gear.go:Blunt",
+     "internal/engine/gear.go:gearRun.fix"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestGearTable",
+     "internal/rules/srd521/gear_test.go:TestGearHolds",
+     "internal/rules/srd521/gear_test.go:TestBluntAndHoist"
+    ],
+    "integration": [
+     "internal/handlers/gear_integration_test.go:TestIntegrationBindingGear",
+     "internal/handlers/gear_integration_test.go:TestIntegrationToldGear"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/spyglass/variant/standard",
@@ -17065,13 +17459,24 @@
     "item.gear",
     "measure.magnification-2-times-size"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I12",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/gear.go:GearActionsOf",
+     "internal/game/gear.go:GearActions",
+     "internal/game/gear.go:prepareGear",
+     "internal/engine/gear.go:confirmGear",
+     "internal/engine/gear.go:gearRun.tell"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestGearTable"
+    ],
+    "integration": [
+     "internal/handlers/gear_integration_test.go:TestIntegrationToldGear"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/string/variant/standard",
@@ -17086,13 +17491,24 @@
     "measure.length-10-feet",
     "trait.can-be-knotted"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I09",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/gear.go:GearActionsOf",
+     "internal/game/gear.go:GearActions",
+     "internal/game/gear.go:prepareGear",
+     "internal/engine/gear.go:confirmGear",
+     "internal/engine/gear.go:gearRun.tell"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestGearTable"
+    ],
+    "integration": [
+     "internal/handlers/gear_integration_test.go:TestIntegrationToldGear"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/tent/variant/standard",
@@ -17106,13 +17522,24 @@
     "measure.occupants-2-creatures",
     "trait.occupants-are-small-or-medium"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I11",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/gear.go:GearActionsOf",
+     "internal/game/gear.go:GearActions",
+     "internal/game/gear.go:prepareGear",
+     "internal/engine/gear.go:confirmGear",
+     "internal/engine/gear.go:gearRun.tell"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestGearTable"
+    ],
+    "integration": [
+     "internal/handlers/gear_integration_test.go:TestIntegrationToldGear"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/tinderbox/variant/standard",
@@ -17128,17 +17555,25 @@
     "trait.small-container-of-flint-fire-steel-and-tinder",
     "trait.lights-candle-lamp-lantern-torch-or-exposed-fuel"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "issue": 1730,
-     "tracker": 2154
-    },
-    {
-     "item": "I10",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/game/lamp.go:prepareLamp",
+     "internal/game/lamp.go:ReadCarriedIllumination",
+     "internal/engine/lamp.go:confirmLamp",
+     "internal/rules/srd521/lamp.go:ChangeLampFuel"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestGearTable"
+    ],
+    "integration": [
+     "internal/handlers/lamp_integration_test.go:TestIntegrationTinderboxExposedCandleAndTorch",
+     "internal/handlers/lamp_integration_test.go:TestIntegrationLampFuel",
+     "internal/handlers/gear_integration_test.go:TestIntegrationToldGear"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/torch/variant/standard",
@@ -17156,13 +17591,25 @@
     "measure.additional-dim-light-20-feet",
     "trait.attack-with-torch-as-simple-melee-weapon"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I10",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/game/lamp.go:prepareLamp",
+     "internal/game/lamp.go:ReadCarriedIllumination",
+     "internal/engine/lamp.go:confirmLamp",
+     "internal/rules/srd521/lamp.go:ChangeFlame"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestChangeFlame",
+     "internal/rules/srd521/gear_test.go:TestTorchAttack"
+    ],
+    "integration": [
+     "internal/handlers/lamp_integration_test.go:TestIntegrationTinderboxExposedCandleAndTorch",
+     "internal/handlers/gear_integration_test.go:TestIntegrationTorchesAndLanterns"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/vial/variant/standard",
@@ -17175,13 +17622,27 @@
     "item.gear",
     "measure.capacity-4-ounces"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I13",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/rules/srd521/gear.go:GearActionsOf",
+     "internal/game/gear.go:GearActions",
+     "internal/game/gear.go:prepareGear",
+     "internal/engine/gear.go:confirmGear",
+     "internal/rules/srd521/backpack.go:ContainerOf",
+     "internal/rules/srd521/backpack.go:LiquidText",
+     "internal/game/gear.go:gearWork.water"
+    ],
+    "tests": [
+     "internal/rules/srd521/gear_test.go:TestGearTable",
+     "internal/rules/srd521/backpack_test.go:TestContainers"
+    ],
+    "integration": [
+     "internal/handlers/gear_integration_test.go:TestIntegrationVessels"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/waterskin/variant/standard",
@@ -17195,13 +17656,25 @@
     "measure.capacity-4-pints",
     "trait.insufficient-water-risks-dehydration"
    ],
-   "status": "unavailable",
-   "owners": [
-    {
-     "item": "I11",
-     "tracker": 2357
-    }
-   ]
+   "resolver": "item-action",
+   "evidence": {
+    "code": [
+     "internal/game/nutrition.go:PrepareNutritionPlan",
+     "internal/rules/srd521/malnutrition.go:UnlockDehydration",
+     "internal/rules/srd521/backpack.go:ContainerOf",
+     "internal/game/gear.go:gearWork.water"
+    ],
+    "tests": [
+     "internal/rules/srd521/malnutrition_test.go:TestMalnutritionDailyBoundaries",
+     "internal/rules/srd521/backpack_test.go:TestContainers"
+    ],
+    "integration": [
+     "internal/handlers/purchased_waterskin_integration_test.go:TestIntegrationPurchasedWaterskinClosesActualWaterDay",
+     "internal/handlers/gear_integration_test.go:TestIntegrationVessels"
+    ]
+   },
+   "status": "supported",
+   "owners": []
   },
   {
    "id": "srd-5.2.1:content/items/potion-of-healing/variant/basic",
@@ -17360,115 +17833,90 @@
  ],
  "mechanic_keys": {
   "ability-check.bind-creature-dexterity-sleight-of-hand-dc-13": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "manacles/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "ability-check.burst-strength-athletics-dc-20": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "chain/variant/standard",
     "rope/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "ability-check.burst-strength-athletics-dc-25": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "manacles/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "ability-check.catch-hook-dexterity-acrobatics-dc-13": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "grappling-hook/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "ability-check.escape-dexterity-acrobatics-dc-15": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "rope/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "ability-check.escape-dexterity-acrobatics-dc-18": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "chain/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "ability-check.escape-dexterity-sleight-of-hand-dc-20": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "manacles/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "ability-check.escape-strength-athletics-dc-10": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "net/variant/standard"
    ],
-   "owners": [
-    "I08"
-   ]
+   "owners": []
   },
   "ability-check.free-creature-strength-athletics-dc-13": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "hunting-trap/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "ability-check.pick-lock-without-key-dexterity-sleight-of-hand-dc-15": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "lock/variant/standard",
     "manacles/variant/standard"
    ],
-   "owners": [
-    "I12",
-    "I09"
-   ]
+   "owners": []
   },
   "ability-check.tie-knot-dexterity-sleight-of-hand-dc-10": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "rope/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "ability-check.wrap-creature-strength-athletics-dc-13": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "chain/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "ability.charisma": {
    "status": "partial",
@@ -17685,7 +18133,7 @@
    ]
   },
   "action.action": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "chain/variant/standard",
     "hunting-trap/variant/standard",
@@ -17693,10 +18141,7 @@
     "net/variant/standard",
     "rope/variant/standard"
    ],
-   "owners": [
-    "I09",
-    "I08"
-   ]
+   "owners": []
   },
   "action.apply-1-minute": {
    "status": "partial",
@@ -17717,16 +18162,14 @@
    ]
   },
   "action.attack-action": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "torch/variant/standard"
    ],
-   "owners": [
-    "I10"
-   ]
+   "owners": []
   },
   "action.attack-replacement": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "acid/variant/standard",
     "alchemists-fire/variant/standard",
@@ -17734,12 +18177,7 @@
     "net/variant/standard",
     "oil/variant/standard"
    ],
-   "owners": [
-    "I08",
-    1727,
-    1728,
-    1729
-   ]
+   "owners": []
   },
   "action.bonus": {
    "status": "partial",
@@ -17775,12 +18213,7 @@
     "I34",
     "I21",
     "I22",
-    "I17",
-    "I11",
-    "I09",
-    "I10",
-    "I08",
-    1730
+    "I17"
    ]
   },
   "action.bonus-action-dismiss": {
@@ -18286,14 +18719,7 @@
     "I41",
     "I27",
     "I48",
-    "I36",
-    "I09",
-    "I12",
-    "I11",
-    1727,
-    1728,
-    1729,
-    "I08"
+    "I36"
    ]
   },
   "action.utilize-smash-pellet": {
@@ -19636,7 +20062,7 @@
    ]
   },
   "content.backpack-1-item": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "burglars-pack/variant/standard",
     "dungeoneers-pack/variant/standard",
@@ -19645,9 +20071,7 @@
     "priests-pack/variant/standard",
     "scholars-pack/variant/standard"
    ],
-   "owners": [
-    1724
-   ]
+   "owners": []
   },
   "content.ball-bearings-1-item": {
    "status": "supported",
@@ -19680,13 +20104,11 @@
    "owners": []
   },
   "content.book-1-item": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "scholars-pack/variant/standard"
    ],
-   "owners": [
-    1724
-   ]
+   "owners": []
   },
   "content.caltrops-1-item": {
    "status": "supported",
@@ -19746,23 +20168,19 @@
    "owners": []
   },
   "content.ink-1-item": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "diplomats-pack/variant/standard",
     "scholars-pack/variant/standard"
    ],
-   "owners": [
-    1724
-   ]
+   "owners": []
   },
   "content.ink-pen-1-item": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "scholars-pack/variant/standard"
    ],
-   "owners": [
-    1724
-   ]
+   "owners": []
   },
   "content.ink-pen-5-item": {
    "status": "supported",
@@ -19772,15 +20190,13 @@
    "owners": []
   },
   "content.lamp-1-item": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "diplomats-pack/variant/standard",
     "priests-pack/variant/standard",
     "scholars-pack/variant/standard"
    ],
-   "owners": [
-    1724
-   ]
+   "owners": []
   },
   "content.lantern-bullseye-1-item": {
    "status": "supported",
@@ -19804,13 +20220,11 @@
    "owners": []
   },
   "content.oil-10-flask": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "scholars-pack/variant/standard"
    ],
-   "owners": [
-    1724
-   ]
+   "owners": []
   },
   "content.oil-2-flask": {
    "status": "supported",
@@ -19849,13 +20263,11 @@
    "owners": []
   },
   "content.parchment-10-sheet": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "scholars-pack/variant/standard"
    ],
-   "owners": [
-    1724
-   ]
+   "owners": []
   },
   "content.parchment-5-sheet": {
    "status": "supported",
@@ -19917,7 +20329,7 @@
    "owners": []
   },
   "content.tinderbox-1-item": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "burglars-pack/variant/standard",
     "diplomats-pack/variant/standard",
@@ -19927,9 +20339,7 @@
     "priests-pack/variant/standard",
     "scholars-pack/variant/standard"
    ],
-   "owners": [
-    1724
-   ]
+   "owners": []
   },
   "content.torch-10-item": {
    "status": "supported",
@@ -21036,14 +21446,12 @@
    "owners": []
   },
   "damage.1d4-piercing": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "dagger/variant/standard",
     "dart/variant/standard"
    ],
-   "owners": [
-    1719
-   ]
+   "owners": []
   },
   "damage.1d4-slashing": {
    "status": "supported",
@@ -21222,16 +21630,11 @@
    "owners": []
   },
   "damage.burning-area-5-fire": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "oil/variant/standard"
    ],
-   "owners": [
-    1727,
-    1728,
-    1729,
-    "I08"
-   ]
+   "owners": []
   },
   "damage.cold-1d6": {
    "status": "partial",
@@ -21252,13 +21655,11 @@
    ]
   },
   "damage.each-failed-escape-check-1-piercing": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "hunting-trap/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "damage.extra-14-slashing-on-natural-20": {
    "status": "partial",
@@ -21404,43 +21805,32 @@
    ]
   },
   "damage.extra-from-burning-oil-5-fire": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "oil/variant/standard"
    ],
-   "owners": [
-    1727,
-    1728,
-    1729,
-    "I08"
-   ]
+   "owners": []
   },
   "damage.extra-from-poisoned-weapon-or-ammunition-1d4-poison": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "poison-basic/variant/standard"
    ],
-   "owners": [
-    "I08"
-   ]
+   "owners": []
   },
   "damage.failed-save-1-piercing": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "caltrops/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "damage.failed-save-1d4-piercing": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "hunting-trap/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "damage.fire-1d6-blazing-weapon": {
    "status": "unavailable",
@@ -21536,13 +21926,11 @@
    ]
   },
   "damage.hit-1-fire": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "torch/variant/standard"
    ],
-   "owners": [
-    "I10"
-   ]
+   "owners": []
   },
   "damage.ignore-slashing-resistance": {
    "status": "partial",
@@ -21712,31 +22100,25 @@
    ]
   },
   "damage.thrown-flask-1d4-fire": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "alchemists-fire/variant/standard"
    ],
-   "owners": [
-    "I08"
-   ]
+   "owners": []
   },
   "damage.thrown-flask-against-fiend-or-undead-2d8-radiant": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "holy-water/variant/standard"
    ],
-   "owners": [
-    "I08"
-   ]
+   "owners": []
   },
   "damage.thrown-vial-2d6-acid": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "acid/variant/standard"
    ],
-   "owners": [
-    "I08"
-   ]
+   "owners": []
   },
   "damage.thunder-10d8-glass-crystal": {
    "status": "unavailable",
@@ -24333,7 +24715,7 @@
    ]
   },
   "item.gear": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "acid/variant/standard",
     "alchemists-fire/variant/standard",
@@ -24427,25 +24809,7 @@
     "vial/variant/standard",
     "waterskin/variant/standard"
    ],
-   "owners": [
-    "I08",
-    "I11",
-    "I15",
-    1722,
-    1725,
-    "I13",
-    "I09",
-    "I12",
-    1731,
-    "I10",
-    984,
-    1726,
-    1727,
-    1728,
-    1729,
-    1724,
-    1730
-   ]
+   "owners": []
   },
   "item.gem-destroyed-on-cast": {
    "status": "unavailable",
@@ -25561,7 +25925,7 @@
    ]
   },
   "item.wield": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "battleaxe/variant/standard",
     "blowgun/variant/standard",
@@ -25603,9 +25967,7 @@
     "heavy-crossbow/variant/standard",
     "shield/variant/standard"
    ],
-   "owners": [
-    1719
-   ]
+   "owners": []
   },
   "item.wield-shield": {
    "status": "unavailable",
@@ -25761,16 +26123,14 @@
    "owners": []
   },
   "mastery.nick": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "dagger/variant/standard",
     "light-hammer/variant/standard",
     "scimitar/variant/standard",
     "sickle/variant/standard"
    ],
-   "owners": [
-    1719
-   ]
+   "owners": []
   },
   "mastery.push": {
    "status": "supported",
@@ -25833,168 +26193,125 @@
    "owners": []
   },
   "measure.additional-dim-light-20-feet": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "torch/variant/standard"
    ],
-   "owners": [
-    "I10"
-   ]
+   "owners": []
   },
   "measure.additional-dim-light-30-feet": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "lamp/variant/standard",
     "lantern-hooded/variant/standard"
    ],
-   "owners": [
-    1727,
-    "I10"
-   ]
+   "owners": []
   },
   "measure.additional-dim-light-5-feet": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "candle/variant/standard"
    ],
-   "owners": [
-    "I10"
-   ]
+   "owners": []
   },
   "measure.additional-dim-light-60-feet": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "lantern-bullseye/variant/standard"
    ],
-   "owners": [
-    "I10"
-   ]
+   "owners": []
   },
   "measure.area-burn-rounds-2-rounds": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "oil/variant/standard"
    ],
-   "owners": [
-    1727,
-    1728,
-    1729,
-    "I08"
-   ]
+   "owners": []
   },
   "measure.area-burn-seconds-12-seconds": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "oil/variant/standard"
    ],
-   "owners": [
-    1727,
-    1728,
-    1729,
-    "I08"
-   ]
+   "owners": []
   },
   "measure.armor-class-10-armor-class": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "net/variant/standard"
    ],
-   "owners": [
-    "I08"
-   ]
+   "owners": []
   },
   "measure.audible-distance-60-feet": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "bell/variant/standard"
    ],
-   "owners": [
-    "I12"
-   ]
+   "owners": []
   },
   "measure.audible-distance-600-feet": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "signal-whistle/variant/standard"
    ],
-   "owners": [
-    "I12"
-   ]
+   "owners": []
   },
   "measure.benefit-duration-1-hour": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "antitoxin/variant/standard",
     "perfume/variant/standard"
    ],
-   "owners": [
-    "I11"
-   ]
+   "owners": []
   },
   "measure.bind-range-5-feet": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "manacles/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "measure.bottle-volume-1-ounce": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "ink/variant/standard"
    ],
-   "owners": [
-    1726,
-    "I13"
-   ]
+   "owners": []
   },
   "measure.bright-light-cone-60-feet": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "lantern-bullseye/variant/standard"
    ],
-   "owners": [
-    "I10"
-   ]
+   "owners": []
   },
   "measure.bright-light-radius-15-feet": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "lamp/variant/standard"
    ],
-   "owners": [
-    1727,
-    "I10"
-   ]
+   "owners": []
   },
   "measure.bright-light-radius-20-feet": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "torch/variant/standard"
    ],
-   "owners": [
-    "I10"
-   ]
+   "owners": []
   },
   "measure.bright-light-radius-30-feet": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "lantern-hooded/variant/standard"
    ],
-   "owners": [
-    "I10"
-   ]
+   "owners": []
   },
   "measure.bright-light-radius-5-feet": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "candle/variant/standard"
    ],
-   "owners": [
-    "I10"
-   ]
+   "owners": []
   },
   "measure.bundle-amount-10-pieces": {
    "status": "supported",
@@ -26004,13 +26321,11 @@
    "owners": []
   },
   "measure.bundle-amount-10-spikes": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "spikes-iron/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "measure.bundle-amount-20-pieces": {
    "status": "supported",
@@ -26029,33 +26344,27 @@
    "owners": []
   },
   "measure.burn-duration-1-hour": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "candle/variant/standard",
     "torch/variant/standard"
    ],
-   "owners": [
-    "I10"
-   ]
+   "owners": []
   },
   "measure.capacity-1-gallon": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "jug/variant/standard",
     "pot-iron/variant/standard"
    ],
-   "owners": [
-    "I13"
-   ]
+   "owners": []
   },
   "measure.capacity-1-pint": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "flask/variant/standard"
    ],
-   "owners": [
-    "I13"
-   ]
+   "owners": []
   },
   "measure.capacity-20-arrows": {
    "status": "supported",
@@ -26072,239 +26381,177 @@
    "owners": []
   },
   "measure.capacity-3-over-2-pints": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "bottle-glass/variant/standard"
    ],
-   "owners": [
-    1731,
-    "I13"
-   ]
+   "owners": []
   },
   "measure.capacity-4-ounces": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "vial/variant/standard"
    ],
-   "owners": [
-    "I13"
-   ]
+   "owners": []
   },
   "measure.capacity-4-pints": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "waterskin/variant/standard"
    ],
-   "owners": [
-    "I11"
-   ]
+   "owners": []
   },
   "measure.capacity-volume-1-cubic-foot": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "backpack/variant/standard",
     "sack/variant/standard"
    ],
-   "owners": [
-    1725,
-    "I13"
-   ]
+   "owners": []
   },
   "measure.capacity-volume-1-over-2-cubic-foot": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "bucket/variant/standard"
    ],
-   "owners": [
-    "I13"
-   ]
+   "owners": []
   },
   "measure.capacity-volume-1-over-5-cubic-foot": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "pouch/variant/standard"
    ],
-   "owners": [
-    "I13"
-   ]
+   "owners": []
   },
   "measure.capacity-volume-12-cubic-feet": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "chest/variant/standard"
    ],
-   "owners": [
-    "I13"
-   ]
+   "owners": []
   },
   "measure.capacity-volume-2-cubic-feet": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "basket/variant/standard"
    ],
-   "owners": [
-    "I13"
-   ]
+   "owners": []
   },
   "measure.capacity-weight-30-pounds": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "backpack/variant/standard",
     "sack/variant/standard"
    ],
-   "owners": [
-    1725,
-    "I13"
-   ]
+   "owners": []
   },
   "measure.capacity-weight-40-pounds": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "basket/variant/standard"
    ],
-   "owners": [
-    "I13"
-   ]
+   "owners": []
   },
   "measure.capacity-weight-6-pounds": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "pouch/variant/standard"
    ],
-   "owners": [
-    "I13"
-   ]
+   "owners": []
   },
   "measure.coated-ammunition-3-pieces": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "poison-basic/variant/standard"
    ],
-   "owners": [
-    "I08"
-   ]
+   "owners": []
   },
   "measure.coated-weapons-1-weapon": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "poison-basic/variant/standard"
    ],
-   "owners": [
-    "I08"
-   ]
+   "owners": []
   },
   "measure.covered-square-side-10-feet": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "ball-bearings/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "measure.covered-square-side-5-feet": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "caltrops/variant/standard",
     "oil/variant/standard"
    ],
-   "owners": [
-    "I09",
-    1727,
-    1728,
-    1729,
-    "I08"
-   ]
+   "owners": []
   },
   "measure.digging-time-1-hour": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "shovel/variant/standard"
    ],
-   "owners": [
-    "I12"
-   ]
+   "owners": []
   },
   "measure.dry-goods-capacity-4-cubic-feet": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "barrel/variant/standard"
    ],
-   "owners": [
-    "I13"
-   ]
+   "owners": []
   },
   "measure.drying-time-1-minute": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "oil/variant/standard"
    ],
-   "owners": [
-    1727,
-    1728,
-    1729,
-    "I08"
-   ]
+   "owners": []
   },
   "measure.escape-helper-range-5-feet": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "net/variant/standard"
    ],
-   "owners": [
-    "I08"
-   ]
+   "owners": []
   },
   "measure.failed-save-speed-0-speed": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "caltrops/variant/standard",
     "hunting-trap/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "measure.fire-ignition-time-5-minutes": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "magnifying-glass/variant/standard"
    ],
-   "owners": [
-    "I12"
-   ]
+   "owners": []
   },
   "measure.fuel-burn-duration-6-hours": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "oil/variant/standard"
    ],
-   "owners": [
-    1727,
-    1728,
-    1729,
-    "I08"
-   ]
+   "owners": []
   },
   "measure.handwritten-words-per-sheet-250-words": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "paper/variant/standard",
     "parchment/variant/standard"
    ],
-   "owners": [
-    "I13",
-    1726
-   ]
+   "owners": []
   },
   "measure.height-10-feet": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "ladder/variant/standard"
    ],
-   "owners": [
-    "I12"
-   ]
+   "owners": []
   },
   "measure.helpers-1-character": {
    "status": "supported",
@@ -26314,40 +26561,32 @@
    "owners": []
   },
   "measure.hit-points-5-hit-points": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "net/variant/standard"
    ],
-   "owners": [
-    "I08"
-   ]
+   "owners": []
   },
   "measure.hoist-multiplier-4-times-normal-lift": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "block-and-tackle/variant/standard"
    ],
-   "owners": [
-    "I12"
-   ]
+   "owners": []
   },
   "measure.hole-side-5-feet": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "shovel/variant/standard"
    ],
-   "owners": [
-    "I12"
-   ]
+   "owners": []
   },
   "measure.influence-range-5-feet": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "perfume/variant/standard"
    ],
-   "owners": [
-    "I11"
-   ]
+   "owners": []
   },
   "measure.knowledge-check-bonus-5-bonus": {
    "status": "supported",
@@ -26357,164 +26596,125 @@
    "owners": []
   },
   "measure.length-10-feet": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "pole/variant/standard",
     "string/variant/standard"
    ],
-   "owners": [
-    "I12",
-    "I09"
-   ]
+   "owners": []
   },
   "measure.liquid-capacity-40-gallons": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "barrel/variant/standard"
    ],
-   "owners": [
-    "I13"
-   ]
+   "owners": []
   },
   "measure.lowered-hood-dim-light-radius-5-feet": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "lantern-hooded/variant/standard"
    ],
-   "owners": [
-    "I10"
-   ]
+   "owners": []
   },
   "measure.magnification-2-times-size": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "spyglass/variant/standard"
    ],
-   "owners": [
-    "I12"
-   ]
+   "owners": []
   },
   "measure.maximum-fall-from-anchor-25-feet": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "climbers-kit/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "measure.maximum-movement-from-anchor-25-feet": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "climbers-kit/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "measure.occupants-1-creature": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "bedroll/variant/standard"
    ],
-   "owners": [
-    "I11"
-   ]
+   "owners": []
   },
   "measure.occupants-2-creatures": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "tent/variant/standard"
    ],
-   "owners": [
-    "I11"
-   ]
+   "owners": []
   },
   "measure.other-fire-lighting-time-1-minute": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "tinderbox/variant/standard"
    ],
-   "owners": [
-    1730,
-    "I10"
-   ]
+   "owners": []
   },
   "measure.paper-capacity-10-sheets": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "case-map-or-scroll/variant/standard"
    ],
-   "owners": [
-    "I13"
-   ]
+   "owners": []
   },
   "measure.parchment-capacity-5-sheets": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "case-map-or-scroll/variant/standard"
    ],
-   "owners": [
-    "I13"
-   ]
+   "owners": []
   },
   "measure.placement-range-10-feet": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "ball-bearings/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "measure.placement-range-5-feet": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "caltrops/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "measure.potency-duration-1-minute": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "poison-basic/variant/standard"
    ],
-   "owners": [
-    "I08"
-   ]
+   "owners": []
   },
   "measure.pour-range-5-feet": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "oil/variant/standard"
    ],
-   "owners": [
-    1727,
-    1728,
-    1729,
-    "I08"
-   ]
+   "owners": []
   },
   "measure.recovery-time-10-minutes": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "ball-bearings/variant/standard",
     "caltrops/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "measure.stabilize-target-hit-points-0-hit-points": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "healers-kit/variant/standard"
    ],
-   "owners": [
-    "I11"
-   ]
+   "owners": []
   },
   "measure.strength-check-bonus-4-bonus": {
    "status": "supported",
@@ -26524,73 +26724,56 @@
    "owners": []
   },
   "measure.throw-range-15-feet": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "net/variant/standard"
    ],
-   "owners": [
-    "I08"
-   ]
+   "owners": []
   },
   "measure.throw-range-20-feet": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "acid/variant/standard",
     "alchemists-fire/variant/standard",
     "holy-water/variant/standard",
     "oil/variant/standard"
    ],
-   "owners": [
-    "I08",
-    1727,
-    1728,
-    1729
-   ]
+   "owners": []
   },
   "measure.throw-range-50-feet": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "grappling-hook/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "measure.touch-range-10-feet": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "pole/variant/standard"
    ],
-   "owners": [
-    "I12"
-   ]
+   "owners": []
   },
   "measure.typical-chain-length-3-feet": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "hunting-trap/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "measure.uses-10-uses": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "healers-kit/variant/standard"
    ],
-   "owners": [
-    "I11"
-   ]
+   "owners": []
   },
   "measure.vial-volume-4-ounces": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "perfume/variant/standard"
    ],
-   "owners": [
-    "I11"
-   ]
+   "owners": []
   },
   "measure.wayfinding-check-bonus-5-bonus": {
    "status": "supported",
@@ -26600,23 +26783,18 @@
    "owners": []
   },
   "measure.wrap-range-5-feet": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "chain/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "measure.writable-pages-500-pages": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "ink/variant/standard"
    ],
-   "owners": [
-    1726,
-    "I13"
-   ]
+   "owners": []
   },
   "movement.10-feet-plus-10-times-intelligence-modifier": {
    "status": "unavailable",
@@ -26996,8 +27174,7 @@
     "whip/variant/standard"
    ],
    "owners": [
-    "I20",
-    1719
+    "I20"
    ]
   },
   "property.giants-bane": {
@@ -27025,7 +27202,7 @@
    "owners": []
   },
   "property.light": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "club/variant/standard",
     "dagger/variant/standard",
@@ -27036,9 +27213,7 @@
     "shortsword/variant/standard",
     "sickle/variant/standard"
    ],
-   "owners": [
-    1719
-   ]
+   "owners": []
   },
   "property.lightning-bolt": {
    "status": "unavailable",
@@ -27082,7 +27257,7 @@
    "owners": []
   },
   "property.thrown": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "dagger/variant/standard",
     "dart/variant/standard",
@@ -27092,9 +27267,7 @@
     "spear/variant/standard",
     "trident/variant/standard"
    ],
-   "owners": [
-    1719
-   ]
+   "owners": []
   },
   "property.thrown-20-60": {
    "status": "unavailable",
@@ -27205,7 +27378,7 @@
    "owners": []
   },
   "range.20-60": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "dagger/variant/standard",
     "dart/variant/standard",
@@ -27214,9 +27387,7 @@
     "spear/variant/standard",
     "trident/variant/standard"
    ],
-   "owners": [
-    1719
-   ]
+   "owners": []
   },
   "range.25-100": {
    "status": "supported",
@@ -27663,71 +27834,54 @@
    ]
   },
   "saving-throw.avoid-being-covered-in-oil-dexterity-dc-8-plus-dexterity-modifier-and-proficiency-bonus": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "oil/variant/standard"
    ],
-   "owners": [
-    1727,
-    1728,
-    1729,
-    "I08"
-   ]
+   "owners": []
   },
   "saving-throw.avoid-damage-and-burning-dexterity-dc-8-plus-dexterity-modifier-and-proficiency-bonus": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "alchemists-fire/variant/standard"
    ],
-   "owners": [
-    "I08"
-   ]
+   "owners": []
   },
   "saving-throw.avoid-damage-and-halt-dexterity-dc-13": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "hunting-trap/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "saving-throw.avoid-damage-and-halt-dexterity-dc-15": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "caltrops/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "saving-throw.avoid-damage-dexterity-dc-8-plus-dexterity-modifier-and-proficiency-bonus": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "acid/variant/standard",
     "holy-water/variant/standard"
    ],
-   "owners": [
-    "I08"
-   ]
+   "owners": []
   },
   "saving-throw.avoid-prone-dexterity-dc-10": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "ball-bearings/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "saving-throw.avoid-restrained-dexterity-dc-8-plus-dexterity-modifier-and-proficiency-bonus": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "net/variant/standard"
    ],
-   "owners": [
-    "I08"
-   ]
+   "owners": []
   },
   "sense.closest-same-type-dragon-30-miles": {
    "status": "unavailable",
@@ -28828,53 +28982,43 @@
    ]
   },
   "spellcasting-focus.cleric": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "holy-symbol/variant/amulet",
     "holy-symbol/variant/emblem",
     "holy-symbol/variant/reliquary"
    ],
-   "owners": [
-    "I15"
-   ]
+   "owners": []
   },
   "spellcasting-focus.druid": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "druidic-focus/variant/sprig-of-mistletoe",
     "druidic-focus/variant/wooden-staff",
     "druidic-focus/variant/yew-wand"
    ],
-   "owners": [
-    984,
-    "I15"
-   ]
+   "owners": []
   },
   "spellcasting-focus.paladin": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "holy-symbol/variant/amulet",
     "holy-symbol/variant/emblem",
     "holy-symbol/variant/reliquary"
    ],
-   "owners": [
-    "I15"
-   ]
+   "owners": []
   },
   "spellcasting-focus.ranger": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "druidic-focus/variant/sprig-of-mistletoe",
     "druidic-focus/variant/wooden-staff",
     "druidic-focus/variant/yew-wand"
    ],
-   "owners": [
-    984,
-    "I15"
-   ]
+   "owners": []
   },
   "spellcasting-focus.sorcerer": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "arcane-focus/variant/crystal",
     "arcane-focus/variant/orb",
@@ -28882,13 +29026,10 @@
     "arcane-focus/variant/staff",
     "arcane-focus/variant/wand"
    ],
-   "owners": [
-    "I15",
-    1722
-   ]
+   "owners": []
   },
   "spellcasting-focus.warlock": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "arcane-focus/variant/crystal",
     "arcane-focus/variant/orb",
@@ -28896,13 +29037,10 @@
     "arcane-focus/variant/staff",
     "arcane-focus/variant/wand"
    ],
-   "owners": [
-    "I15",
-    1722
-   ]
+   "owners": []
   },
   "spellcasting-focus.wizard": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "arcane-focus/variant/crystal",
     "arcane-focus/variant/orb",
@@ -28910,10 +29048,7 @@
     "arcane-focus/variant/staff",
     "arcane-focus/variant/wand"
    ],
-   "owners": [
-    "I15",
-    1722
-   ]
+   "owners": []
   },
   "stealth.disadvantage": {
    "status": "supported",
@@ -29366,22 +29501,18 @@
    "owners": []
   },
   "trait.advantage-on-charisma-persuasion-to-influence-indifferent-humanoid": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "perfume/variant/standard"
    ],
-   "owners": [
-    "I11"
-   ]
+   "owners": []
   },
   "trait.advantage-on-checks-to-appraise-or-inspect-highly-detailed-item": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "magnifying-glass/variant/standard"
    ],
-   "owners": [
-    "I12"
-   ]
+   "owners": []
   },
   "trait.advantage-on-checks-to-impersonate-represented-person-or-type-while-wearing": {
    "status": "supported",
@@ -29398,13 +29529,11 @@
    "owners": []
   },
   "trait.advantage-on-saves-to-avoid-or-end-poisoned": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "antitoxin/variant/standard"
    ],
-   "owners": [
-    "I11"
-   ]
+   "owners": []
   },
   "trait.advantage-on-strength-checks-where-leverage-applies": {
    "status": "supported",
@@ -29414,75 +29543,57 @@
    "owners": []
   },
   "trait.advantage-when-vaulting-in-high-or-long-jump-athletics-check": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "pole/variant/standard"
    ],
-   "owners": [
-    "I12"
-   ]
+   "owners": []
   },
   "trait.also-quarterstaff": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "arcane-focus/variant/staff",
     "druidic-focus/variant/wooden-staff"
    ],
-   "owners": [
-    "I15",
-    984
-   ]
+   "owners": []
   },
   "trait.anchor-yourself": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "climbers-kit/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "trait.applies-on-piercing-or-slashing-damage": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "poison-basic/variant/standard"
    ],
-   "owners": [
-    "I08"
-   ]
+   "owners": []
   },
   "trait.area-damages-on-entry-or-turn-end-once-per-turn": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "oil/variant/standard"
    ],
-   "owners": [
-    1727,
-    1728,
-    1729,
-    "I08"
-   ]
+   "owners": []
   },
   "trait.attack-with-torch-as-simple-melee-weapon": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "torch/variant/standard"
    ],
-   "owners": [
-    "I10"
-   ]
+   "owners": []
   },
   "trait.automatic-success-on-saves-against-extreme-cold-while-inside": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "bedroll/variant/standard"
    ],
-   "owners": [
-    "I11"
-   ]
+   "owners": []
   },
   "trait.bejeweled-or-carved-to-channel-arcane-magic": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "arcane-focus/variant/crystal",
     "arcane-focus/variant/orb",
@@ -29490,39 +29601,30 @@
     "arcane-focus/variant/staff",
     "arcane-focus/variant/wand"
    ],
-   "owners": [
-    "I15",
-    1722
-   ]
+   "owners": []
   },
   "trait.bejeweled-or-painted-to-channel-divine-magic": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "holy-symbol/variant/amulet",
     "holy-symbol/variant/emblem",
     "holy-symbol/variant/reliquary"
    ],
-   "owners": [
-    "I15"
-   ]
+   "owners": []
   },
   "trait.bind-only-unwilling-grappled-incapacitated-or-restrained-creature": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "rope/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "trait.blown-to-produce-sound": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "signal-whistle/variant/standard"
    ],
-   "owners": [
-    "I12"
-   ]
+   "owners": []
   },
   "trait.bonus-requires-consulting-accurate-map": {
    "status": "supported",
@@ -29553,13 +29655,11 @@
    "owners": []
   },
   "trait.borne-on-fabric-or-shield": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "holy-symbol/variant/emblem"
    ],
-   "owners": [
-    "I15"
-   ]
+   "owners": []
   },
   "trait.bought-in-listed-amounts": {
    "status": "supported",
@@ -29573,113 +29673,87 @@
    "owners": []
   },
   "trait.bound-creature-has-disadvantage-on-attack-rolls": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "manacles/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "trait.bound-legs-restrain-until-escape": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "chain/variant/standard",
     "rope/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "trait.burns-oil-as-fuel": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "lamp/variant/standard",
     "lantern-bullseye/variant/standard",
     "lantern-hooded/variant/standard"
    ],
-   "owners": [
-    1727,
-    "I10"
-   ]
+   "owners": []
   },
   "trait.can-be-knotted": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "string/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "trait.can-serve-as-saddlebag": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "backpack/variant/standard"
    ],
-   "owners": [
-    1725,
-    "I13"
-   ]
+   "owners": []
   },
   "trait.carved-ribboned-or-painted-to-channel-primal-magic": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "druidic-focus/variant/sprig-of-mistletoe",
     "druidic-focus/variant/wooden-staff",
     "druidic-focus/variant/yew-wand"
    ],
-   "owners": [
-    984,
-    "I15"
-   ]
+   "owners": []
   },
   "trait.chain-affixed-to-immobile-object": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "hunting-trap/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "trait.check-frees-self-or-creature-within-reach": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "hunting-trap/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "trait.coat-one-weapon-or-ammunition-from-vial": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "poison-basic/variant/standard"
    ],
-   "owners": [
-    "I08"
-   ]
+   "owners": []
   },
   "trait.comes-with-key": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "lock/variant/standard",
     "manacles/variant/standard"
    ],
-   "owners": [
-    "I12",
-    "I09"
-   ]
+   "owners": []
   },
   "trait.compartments-hold-all-free-material-components-of-your-spells": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "component-pouch/variant/standard"
    ],
-   "owners": [
-    "I15"
-   ]
+   "owners": []
   },
   "trait.contains-fiction-or-nonfiction": {
    "status": "supported",
@@ -29689,61 +29763,46 @@
    "owners": []
   },
   "trait.damages-only-fiend-or-undead": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "holy-water/variant/standard"
    ],
-   "owners": [
-    "I08"
-   ]
+   "owners": []
   },
   "trait.destroying-net-frees-target-and-ends-effect": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "net/variant/standard"
    ],
-   "owners": [
-    "I08"
-   ]
+   "owners": []
   },
   "trait.digs-hole-in-soil-or-similar-material": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "shovel/variant/standard"
    ],
-   "owners": [
-    "I12"
-   ]
+   "owners": []
   },
   "trait.douse-creature-object-or-space-or-use-as-fuel": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "oil/variant/standard"
    ],
-   "owners": [
-    1727,
-    1728,
-    1729,
-    "I08"
-   ]
+   "owners": []
   },
   "trait.drink-one-vial": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "antitoxin/variant/standard"
    ],
-   "owners": [
-    "I11"
-   ]
+   "owners": []
   },
   "trait.expend-one-use-to-stabilize-unconscious-creature": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "healers-kit/variant/standard"
    ],
-   "owners": [
-    "I11"
-   ]
+   "owners": []
   },
   "trait.expensive-fabrics-with-expertly-crafted-details": {
    "status": "supported",
@@ -29753,106 +29812,74 @@
    "owners": []
   },
   "trait.extinguish-and-rekindle-until-total-duration-burned": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "oil/variant/standard"
    ],
-   "owners": [
-    1727,
-    1728,
-    1729,
-    "I08"
-   ]
+   "owners": []
   },
   "trait.extra-damage-if-fire-damage-taken-before-oil-dries": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "oil/variant/standard"
    ],
-   "owners": [
-    1727,
-    1728,
-    1729,
-    "I08"
-   ]
+   "owners": []
   },
   "trait.failed-save-causes-prone": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "ball-bearings/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "trait.failed-save-restrains-until-escape": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "net/variant/standard"
    ],
-   "owners": [
-    "I08"
-   ]
+   "owners": []
   },
   "trait.failed-save-starts-burning": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "alchemists-fire/variant/standard"
    ],
-   "owners": [
-    "I08"
-   ]
+   "owners": []
   },
   "trait.fuel-duration-need-not-be-consecutive": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "oil/variant/standard"
    ],
-   "owners": [
-    1727,
-    1728,
-    1729,
-    "I08"
-   ]
+   "owners": []
   },
   "trait.fuel-for-lamps-and-lanterns": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "oil/variant/standard"
    ],
-   "owners": [
-    1727,
-    1728,
-    1729,
-    "I08"
-   ]
+   "owners": []
   },
   "trait.hammer-with-blunt-object-into-wood-earth-or-similar-material": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "spikes-iron/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "trait.handheld-steel": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "mirror/variant/standard"
    ],
-   "owners": [
-    "I12"
-   ]
+   "owners": []
   },
   "trait.held": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "holy-symbol/variant/reliquary"
    ],
-   "owners": [
-    "I15"
-   ]
+   "owners": []
   },
   "trait.helper-grants-advantage-on-check": {
    "status": "supported",
@@ -29862,179 +29889,137 @@
    "owners": []
   },
   "trait.holds-liquid-or-dry-goods": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "barrel/variant/standard"
    ],
-   "owners": [
-    "I13"
-   ]
+   "owners": []
   },
   "trait.holds-paper-or-parchment": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "case-map-or-scroll/variant/standard"
    ],
-   "owners": [
-    "I13"
-   ]
+   "owners": []
   },
   "trait.hood-can-be-lowered-or-raised": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "lantern-hooded/variant/standard"
    ],
-   "owners": [
-    "I10"
-   ]
+   "owners": []
   },
   "trait.huge-or-larger-target-succeeds-automatically": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "net/variant/standard"
    ],
-   "owners": [
-    "I08"
-   ]
+   "owners": []
   },
   "trait.immune-to-bludgeoning-poison-and-psychic-damage": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "net/variant/standard"
    ],
-   "owners": [
-    "I08"
-   ]
+   "owners": []
   },
   "trait.includes-boot-tips-gloves-pitons-and-harness": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "climbers-kit/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "trait.insufficient-water-risks-dehydration": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "waterskin/variant/standard"
    ],
-   "owners": [
-    "I11"
-   ]
+   "owners": []
   },
   "trait.jam-door-shut-or-anchor-rope-or-chain": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "spikes-iron/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "trait.lighting-fire-requires-sunlight-bright-light-and-tinder": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "magnifying-glass/variant/standard"
    ],
-   "owners": [
-    "I12"
-   ]
+   "owners": []
   },
   "trait.lights-candle-lamp-lantern-torch-or-exposed-fuel": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "tinderbox/variant/standard"
    ],
-   "owners": [
-    1730,
-    "I10"
-   ]
+   "owners": []
   },
   "trait.movement-limited-by-chain-until-free": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "hunting-trap/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "trait.moving-farther-requires-undoing-anchor": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "climbers-kit/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "trait.must-climb-to-move-up-or-down": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "ladder/variant/standard"
    ],
-   "owners": [
-    "I12"
-   ]
+   "owners": []
   },
   "trait.no-wisdom-medicine-check-needed": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "healers-kit/variant/standard"
    ],
-   "owners": [
-    "I11"
-   ]
+   "owners": []
   },
   "trait.not-eating-risks-malnutrition": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "rations/variant/standard"
    ],
-   "owners": [
-    "I11"
-   ]
+   "owners": []
   },
   "trait.occupant-is-small-or-medium": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "bedroll/variant/standard"
    ],
-   "owners": [
-    "I11"
-   ]
+   "owners": []
   },
   "trait.occupants-are-small-or-medium": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "tent/variant/standard"
    ],
-   "owners": [
-    "I11"
-   ]
+   "owners": []
   },
   "trait.potency-ends-early-when-damage-is-dealt": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "poison-basic/variant/standard"
    ],
-   "owners": [
-    "I08"
-   ]
+   "owners": []
   },
   "trait.pour-flask-on-level-ground": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "oil/variant/standard"
    ],
-   "owners": [
-    1727,
-    1728,
-    1729,
-    "I08"
-   ]
+   "owners": []
   },
   "trait.required-by-weapon-with-ammunition-property": {
    "status": "supported",
@@ -30069,78 +30054,61 @@
    "owners": []
   },
   "trait.restrained-if-attached-to-fixed-chain-or-hook": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "manacles/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "trait.rung-to-produce-sound": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "bell/variant/standard"
    ],
-   "owners": [
-    "I12"
-   ]
+   "owners": []
   },
   "trait.sawtooth-steel-ring-snaps-shut-on-pressure-plate": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "hunting-trap/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "trait.sheds-light-while-lit": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "candle/variant/standard"
    ],
-   "owners": [
-    "I10"
-   ]
+   "owners": []
   },
   "trait.small-container-of-flint-fire-steel-and-tinder": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "tinderbox/variant/standard"
    ],
-   "owners": [
-    1730,
-    "I10"
-   ]
+   "owners": []
   },
   "trait.speed-penalty-lasts-until-start-of-next-turn": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "caltrops/variant/standard",
     "hunting-trap/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "trait.spill-from-pouch-over-level-area": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "ball-bearings/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "trait.spread-from-bag": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "caltrops/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "trait.storage-bought-separately": {
    "status": "supported",
@@ -30177,154 +30145,117 @@
    "owners": []
   },
   "trait.successful-check-frees-restrained-creature": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "net/variant/standard"
    ],
-   "owners": [
-    "I08"
-   ]
+   "owners": []
   },
   "trait.table-states-how-each-symbol-is-carried": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "holy-symbol/variant/amulet",
     "holy-symbol/variant/emblem",
     "holy-symbol/variant/reliquary"
    ],
-   "owners": [
-    "I15"
-   ]
+   "owners": []
   },
   "trait.target-one-creature-or-object": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "oil/variant/standard"
    ],
-   "owners": [
-    1727,
-    1728,
-    1729,
-    "I08"
-   ]
+   "owners": []
   },
   "trait.target-one-creature-or-object-you-can-see": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "acid/variant/standard",
     "alchemists-fire/variant/standard"
    ],
-   "owners": [
-    "I08"
-   ]
+   "owners": []
   },
   "trait.target-one-creature-you-can-see": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "holy-water/variant/standard",
     "net/variant/standard"
    ],
-   "owners": [
-    "I08"
-   ]
+   "owners": []
   },
   "trait.target-unwilling-grappled-incapacitated-or-restrained-creature": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "chain/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "trait.target-unwilling-small-or-medium-grappled-incapacitated-or-restrained-creature": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "manacles/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "trait.thieves-tools-can-pick-without-key": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "lock/variant/standard",
     "manacles/variant/standard"
    ],
-   "owners": [
-    "I12",
-    "I09"
-   ]
+   "owners": []
   },
   "trait.throw-at-railing-ledge-or-other-catch": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "grappling-hook/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "trait.throw-flask-in-place-of-one-attack": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "alchemists-fire/variant/standard",
     "holy-water/variant/standard",
     "oil/variant/standard"
    ],
-   "owners": [
-    "I08",
-    1727,
-    1728,
-    1729
-   ]
+   "owners": []
   },
   "trait.throw-net-in-place-of-one-attack": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "net/variant/standard"
    ],
-   "owners": [
-    "I08"
-   ]
+   "owners": []
   },
   "trait.throw-vial-in-place-of-one-attack": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "acid/variant/standard"
    ],
-   "owners": [
-    "I08"
-   ]
+   "owners": []
   },
   "trait.tied-rope-can-then-be-climbed": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "grappling-hook/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "trait.travel-ready-food-including-jerky-dried-fruit-hardtack-and-nuts": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "rations/variant/standard"
    ],
-   "owners": [
-    "I11"
-   ]
+   "owners": []
   },
   "trait.triggers-on-first-entry-on-a-turn": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "ball-bearings/variant/standard",
     "caltrops/variant/standard"
    ],
-   "owners": [
-    "I09"
-   ]
+   "owners": []
   },
   "trait.used-to-break-down-doors": {
    "status": "supported",
@@ -30334,13 +30265,11 @@
    "owners": []
   },
   "trait.useful-for-cosmetics-peeking-around-corners-and-signals": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "mirror/variant/standard"
    ],
-   "owners": [
-    "I12"
-   ]
+   "owners": []
   },
   "trait.vocational-or-ceremonial-significance": {
    "status": "supported",
@@ -30350,13 +30279,11 @@
    "owners": []
   },
   "trait.watertight": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "component-pouch/variant/standard"
    ],
-   "owners": [
-    "I15"
-   ]
+   "owners": []
   },
   "trait.weapon-description-specifies-ammunition-type": {
    "status": "supported",
@@ -30370,23 +30297,18 @@
    "owners": []
   },
   "trait.worn-or-held": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "holy-symbol/variant/amulet"
    ],
-   "owners": [
-    "I15"
-   ]
+   "owners": []
   },
   "trait.writes-or-draws-with-ink": {
-   "status": "unavailable",
+   "status": "supported",
    "records": [
     "ink-pen/variant/standard"
    ],
-   "owners": [
-    1726,
-    "I13"
-   ]
+   "owners": []
   },
   "transport.random-astral-plane-location": {
    "status": "unavailable",
@@ -30836,7 +30758,7 @@
    ]
   },
   "weapon.attack": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "battleaxe/variant/standard",
     "blowgun/variant/standard",
@@ -30877,9 +30799,7 @@
     "whip/variant/standard",
     "heavy-crossbow/variant/standard"
    ],
-   "owners": [
-    1719
-   ]
+   "owners": []
   },
   "weapon.energy-arrow-force-damage": {
    "status": "unavailable",
@@ -30921,7 +30841,7 @@
    "owners": []
   },
   "weapon.melee": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "battleaxe/variant/standard",
     "club/variant/standard",
@@ -30952,9 +30872,7 @@
     "warhammer/variant/standard",
     "whip/variant/standard"
    ],
-   "owners": [
-    1719
-   ]
+   "owners": []
   },
   "weapon.no-string": {
    "status": "unavailable",
@@ -30982,7 +30900,7 @@
    "owners": []
   },
   "weapon.simple": {
-   "status": "partial",
+   "status": "supported",
    "records": [
     "club/variant/standard",
     "dagger/variant/standard",
@@ -30999,9 +30917,7 @@
     "sling/variant/standard",
     "spear/variant/standard"
    ],
-   "owners": [
-    1719
-   ]
+   "owners": []
   },
   "window.10-minutes-after-drinking": {
    "status": "unavailable",

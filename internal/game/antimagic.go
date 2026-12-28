@@ -139,7 +139,7 @@ func quelledBy(pc domain.PlayerCharacter, enc *combat.Encounter, now int) ([]str
 		return nil, err
 	}
 	for _, e := range potions {
-		if now < e.ExpiresAt {
+		if now < e.ExpiresAt && !e.Plain() {
 			add(e.Name())
 		}
 	}

@@ -264,7 +264,7 @@ func TestIntegrationOilSquareRefusesPackedFlask(t *testing.T) {
 	f.must(e.DeclareOilSquare(t.Context(), f.campaign, testUserID, game.OilSquareRuling{Actor: f.actor, Location: *scene.Location, Revision: scene.OilSquareRevision, Square: scene.OilSquareID, Distance: &feet, Size: 5, Level: &level, Members: []uuid.UUID{}}))
 	before := campaignSnapshot(t, f.campaign)
 	packedIntent := game.ActionIntent{Kind: srd521.ItemUse, EntryID: packed.String() + srd521.OilSquarePour}
-	f.refused(packedIntent, "Backpack")
+	f.refused(packedIntent, "container")
 	p = f.previewIntent(packedIntent)
 	if _, err := e.ConfirmAction(t.Context(), f.campaign, engine.PreparedAction{ActionID: uuid.New(), ExpectedRevision: p.ExpectedRevision, Intent: p.Intent}); err == nil {
 		t.Fatal("packed flask confirmed")

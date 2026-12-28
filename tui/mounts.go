@@ -303,7 +303,7 @@ func (a *App) submitMounts(fields []string) tea.Cmd {
 			// only on an available preview. Its unavailable details may
 			// describe state before all selected rows were checked.
 			if named && (err != nil || !matchesNamedBackpack(preview, intent)) {
-				return loadPreparedMsg{notice: "The exact Backpack selection is unavailable."}
+				return loadPreparedMsg{notice: "The exact selection for that container is unavailable."}
 			}
 			return loadPreparedMsg{preview: preview, err: err}
 		}

@@ -73,6 +73,10 @@ func escapeNarrative(held string, escaped bool) string {
 		}
 	}
 	switch {
+	case srd521.IsGearHold(held) && escaped:
+		return "Escape attempt: you get free."
+	case srd521.IsGearHold(held):
+		return "Escape attempt: you are still held."
 	case strings.HasPrefix(held, srd521.EscapableInstancePrefix(srd521.RubbleSource)):
 		if escaped {
 			return "Escape attempt: you dig yourself out of the rubble."
@@ -96,6 +100,10 @@ func escapeDifficulty(encounter *combat.Encounter, skill string) (grapple *srd52
 	grapple = encounter.Escapable()
 	if _, known := escapeSkills[skill]; grapple == nil || !known {
 		return nil, 0, "", false
+	}
+	if srd521.HeldGear(*grapple) != "" {
+		way, ok := srd521.EscapeWith(*grapple, skill)
+		return grapple, way.DC, "restrained", ok
 	}
 	dc, glossary = grapple.EscapeDC, "grappled"
 	if dc := srd521.TrappedDC(*grapple); dc > 0 {

@@ -252,7 +252,7 @@ func TestIntegrationTinderboxExposedCandleAndTorch(t *testing.T) {
 
 func TestIntegrationHoodedLanternFuel(t *testing.T) {
 	c := newClassTable(t, "fighter1.json", 1, 12, 0, nil)
-	lamp := c.item("Hooded Lantern", "misc", `{"srd521_id":"hooded-lantern"}`, false)
+	lamp := c.item("Hooded Lantern", "misc", `{"srd521_id":"lantern-hooded"}`, false)
 	q := lampIntent(lamp, true)
 	if p := c.prepare(q); p.Available || !strings.Contains(p.Reason, "Tinderbox") {
 		t.Fatalf("missing tinderbox %+v", p)

@@ -7,7 +7,7 @@ for(const width of [390,1440]){
  void game;
  await page.setViewportSize({width,height:844});
  const root='**/api/v1/campaigns/alpha';const cur={...campaign(),rules_version:'srd-5.2.1'};
- const slug='bullseye-lantern',name='Bullseye Lantern',intent={actor_id:'hero',kind:'item-use',entry_id:'item:lamp-ignite'};
+ const slug='lantern-bullseye',name='Bullseye Lantern',intent={actor_id:'hero',kind:'item-use',entry_id:'item:lamp-ignite'};
  let writes=0,posts=0,saved:unknown=null;
  await page.route(root,r=>r.fulfill({json:cur}));
  await page.route(root+'/character',r=>r.fulfill({json:{...character(),rules_version:cur.rules_version,sheet:{...fixture.sheet,prone:false}}}));

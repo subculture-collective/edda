@@ -469,6 +469,11 @@ func serializeState(state *game.GameState) string {
 		for _, line := range srd521.StoryLines(state.Player.Stats, state.Player.Level, state.Player.HP, state.Player.MaxHP, state.Player.Experience) {
 			fmt.Fprintf(&sb, "- %s\n", line)
 		}
+		if here := state.Player.CurrentLocationID; here != nil {
+			for _, line := range srd521.LeftGearLines(state.Player.Stats, here.String()) {
+				fmt.Fprintf(&sb, "- Gear out of hand: %s\n", line)
+			}
+		}
 		for _, effect := range state.SceneEffects {
 			fmt.Fprintf(&sb, "- Magic: the character %s\n", effect)
 		}

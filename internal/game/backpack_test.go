@@ -30,7 +30,7 @@ func TestBackpackMalformedOwnershipFailsClosed(t *testing.T) {
 func TestBackpackSelectionScopesCargoToOwnedItems(t *testing.T) {
 	bag, ownLoaded, ownFree, unowned, missing := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	gear := []gearRecord{
-		{ID: bag, Quantity: 1, Properties: []byte(fmt.Sprintf(`{"srd521_item":%q}`, srd521.BackpackIdentity))},
+		{ID: bag, Name: "Backpack", Quantity: 1, Properties: []byte(fmt.Sprintf(`{"srd521_item":%q}`, srd521.BackpackIdentity))},
 		{ID: ownLoaded},
 		{ID: ownFree},
 	}
@@ -49,8 +49,8 @@ func TestBackpackSelectionScopesCargoToOwnedItems(t *testing.T) {
 		}
 	}
 	cargo := set(ownLoaded, unowned)
-	expect(cargo, unowned, nil, "Choose one actually owned Backpack, not a stack.")
-	expect(cargo, missing, nil, "Choose one actually owned Backpack, not a stack.")
+	expect(cargo, unowned, nil, "Choose one container of your own, not a stack.")
+	expect(cargo, missing, nil, "Choose one container of your own, not a stack.")
 	expect(cargo, bag, []uuid.UUID{ownLoaded, unowned}, "Only currently owned items can be packed.")
 	expect(cargo, bag, []uuid.UUID{ownLoaded, missing}, "Only currently owned items can be packed.")
 	expect(cargo, bag, []uuid.UUID{ownLoaded}, "Unload the item from its animal or vehicle before packing.")
