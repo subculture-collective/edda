@@ -441,6 +441,11 @@ func finishWeaponAttack(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc
 			hp, markNote = mark.HP, mark.Note()
 		}
 	}
+	poisonNote := ""
+	if hp, poisonNote, err = weaponPoison(hitCtx, tx, campaignID, pc.ID, entry, weapon, prepared, attack, target.ID, hp, encounter, dice); err != nil {
+		return nil, "", err
+	}
+	markNote += poisonNote
 	if knockOut.landed() {
 		if hp, attack.KnockOut, err = applyKnockOut(ctx, tx, campaignID, request.ActionID, target, encounter, dice); err != nil {
 			return nil, "", err

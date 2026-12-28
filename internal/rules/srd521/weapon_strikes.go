@@ -36,6 +36,9 @@ func MartialArtsReason(sheet *CharacterSheet, w Weapon, onlyMonkWeapons bool) st
 // Strength and Dexterity unless the attack chose one. Both are the Monk's
 // choice, and neither choice is ever worse.
 func MonkAttack(sheet *CharacterSheet, w Weapon) Weapon {
+	if w.ID == Torch {
+		return w
+	}
 	sides, err := MartialArtsWeaponDie(sheet.MonkLevel, w.ItemWeapon, w.BothHands, true, true)
 	if err != nil {
 		return w

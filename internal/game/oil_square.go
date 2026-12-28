@@ -212,7 +212,7 @@ func prepareOilSquare(ctx context.Context, db statedb.DBTX, c domain.Campaign, p
 			return nil, err
 		}
 		if packed != uuid.Nil {
-			p.Reason = "Take the Oil out of its Backpack before pouring it."
+			p.Reason = "Take the Oil out of its container before pouring it."
 			return result, nil
 		}
 	}

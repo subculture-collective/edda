@@ -150,6 +150,11 @@ func prepareFall(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 		p.Reason = err.Error()
 		return result, nil
 	}
+	// The rope of an anchored character stops the fall, and nothing is landed on.
+	anchored := false
+	if feet := AnchoredFall(pc.Stats, pc.CurrentLocationID, *fall.HeightFeet); feet < *fall.HeightFeet {
+		anchored, fall.HeightFeet, fall.Landing = true, &feet, srd521.FallSolid
+	}
 	// A worn Ring of Feather Falling or a live Feather Fall lands the faller
 	// softly, so no Reaction is needed. The ring comes first and keeps the spell.
 	soft, softSource, err := softLanding(ctx, database, campaign, pc, fall)
@@ -204,6 +209,10 @@ func prepareFall(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 	if soft != "" {
 		p.SourceIDs = append(p.SourceIDs, softSource)
 	}
+	if anchored {
+		p.Options = append([]string{fmt.Sprintf("The anchor of your Climber's Kit stops the fall after %d feet.", height)}, p.Options...)
+		p.SourceIDs = append(p.SourceIDs, climbersKitSource)
+	}
 	if reduction > 0 {
 		p.Options = append(p.Options, fmt.Sprintf("Reaction: Slow Fall reduces the falling damage by %d (5 × Monk level), before any Resistance; with no damage you don't fall Prone.", reduction))
 		p.Costs = []ActionCost{{ResourceID: "reaction", Amount: 1}}
@@ -222,6 +231,8 @@ func prepareFall(ctx context.Context, database statedb.DBTX, campaign domain.Cam
 	result.Fall = fall
 	return result, nil
 }
+
+const climbersKitSource = "srd-5.2.1:content/items/climbers-kit"
 
 // fallLandingPreview distinguishes retaining Prone from acquiring it on landing.
 func fallLandingPreview(height int, landing string, hp int, prone bool, soft string) string {

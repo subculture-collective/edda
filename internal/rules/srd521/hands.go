@@ -146,6 +146,29 @@ func ClassFoci(class string) []string {
 	return nil
 }
 
+const componentPouchIdentity = itemIdentityPrefix + "component-pouch/variant/standard"
+
+// IsComponentPouch reports a Component Pouch, which holds every Material component that has no
+// price (PDF p. 95).
+func IsComponentPouch(identity string) bool { return identity == componentPouchIdentity }
+
+// CarriedFocus reports a Spellcasting Focus that serves the class while it is only carried. A
+// Druid, a Warlock and a Wizard have to hold theirs.
+func CarriedFocus(class, identity string) bool {
+	switch class {
+	case "bard":
+		slug := GearSlug(identity)
+		return strings.HasPrefix(identity, itemIdentityPrefix+"musical-instrument/variant/") || slices.Contains(bardInstruments, slug)
+	case "cleric", "paladin":
+		return strings.HasPrefix(identity, HolySymbolForms) || GearSlug(identity) == HolySymbolID
+	case "ranger":
+		return strings.HasPrefix(identity, druidicFocusIdentity) || strings.HasPrefix(GearSlug(identity), druidicFocusPrefix)
+	case "sorcerer":
+		return strings.HasPrefix(identity, arcaneFocusIdentity) || strings.HasPrefix(GearSlug(identity), arcaneFocusPrefix)
+	}
+	return false
+}
+
 // CastsThrough reports that a held focus serves the class's spells.
 func CastsThrough(class, focus string) bool { return slices.Contains(ClassFoci(class), focus) }
 

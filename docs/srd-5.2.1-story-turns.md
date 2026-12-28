@@ -60,8 +60,11 @@ TUI show it, and the roll you prepare already counts it
 
 Items that count when you use them, each only for the checks its SRD rule names:
 
-- Advantage: Crowbar, Costume, Magnifying Glass, Pole, Perfume, a knotted Rope of
-  Climbing, and a Blanket on a saving throw against extreme cold.
+- Advantage: Crowbar, Costume, Magnifying Glass, Pole, a knotted Rope of
+  Climbing, a Blanket on a saving throw against extreme cold, and Perfume for the
+  hour after you applied it on the sheet.
+- No roll at all: in a Bedroll you succeed automatically on a saving throw against
+  extreme cold.
 - A bonus: Book +5, Map +5, Portable Ram +4.
 - Any tool: your Proficiency Bonus when you are proficient with it, and Advantage
   when you are also proficient in the skill the check uses.

@@ -351,7 +351,7 @@ func prepareTransport(ctx context.Context, database statedb.DBTX, campaign domai
 			return nil, err
 		}
 		if packed != uuid.Nil {
-			return refuse(gear[i].Name + " is inside a Backpack; load that Backpack rather than its contents.")
+			return refuse(gear[i].Name + " is packed; load its container rather than the contents.")
 		}
 		weight, contents, reason, err := loadedGearWeight(gear, gear[i])
 		if err != nil {
@@ -520,7 +520,7 @@ func ReadSheetTransports(ctx context.Context, database statedb.DBTX, campaignID,
 			return nil, packErr
 		}
 		if packed != uuid.Nil {
-			reason = "Inside a Backpack; load the Backpack instead."
+			reason = "Packed; load its container instead."
 		}
 		if err != nil {
 			return nil, err

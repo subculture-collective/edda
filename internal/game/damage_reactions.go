@@ -96,6 +96,7 @@ func RetaliationWeapons(ctx context.Context, database statedb.DBTX, campaignID, 
 	}
 	defer rows.Close()
 	var out []uuid.UUID
+	torches := map[uuid.UUID][]byte{}
 	for rows.Next() {
 		var id uuid.UUID
 		var properties []byte
@@ -104,9 +105,17 @@ func RetaliationWeapons(ctx context.Context, database statedb.DBTX, campaignID, 
 		}
 		if w, ok := srd521.HandWeapon(properties); ok && !w.Ranged() {
 			out = append(out, id)
+			if w.ID == srd521.Torch {
+				torches[id] = properties
+			}
 		}
 	}
-	return out, rows.Err()
+	rows.Close()
+	if rows.Err() != nil || len(torches) == 0 {
+		return out, rows.Err()
+	}
+	now, err := ReadSpellClock(ctx, database, campaignID)
+	return slices.DeleteFunc(out, func(id uuid.UUID) bool { return torches[id] != nil && !torchBurns(torches[id], now) }), err
 }
 
 // OpportunityWeapon is the weapon the character makes an Opportunity Attack with
@@ -115,6 +124,10 @@ func RetaliationWeapons(ctx context.Context, database statedb.DBTX, campaignID, 
 // property still reaches that creature after its step.
 func OpportunityWeapon(ctx context.Context, database statedb.DBTX, campaignID, actor uuid.UUID) (uuid.UUID, error) {
 	held, err := ReadHeldObjects(ctx, database, campaignID, actor, true)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	now, err := ReadSpellClock(ctx, database, campaignID)
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -130,7 +143,7 @@ func OpportunityWeapon(ctx context.Context, database statedb.DBTX, campaignID, a
 			}
 		}
 		w, ok := srd521.HandWeapon(item.properties)
-		if !ok || w.Ranged() || w.Has("reach") || srd521.WeaponPlayableReason(w) != "" || srd521.WeaponHandsReason(w, others, shield) != "" {
+		if !ok || w.Ranged() || w.Has("reach") || srd521.WeaponPlayableReason(w) != "" || srd521.WeaponHandsReason(w, others, shield) != "" || w.ID == srd521.Torch && !torchBurns(item.properties, now) {
 			continue
 		}
 		// Twice the average damage, so that it stays a whole number.

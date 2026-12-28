@@ -190,13 +190,22 @@ func (e *Encounter) step(mover, foe uuid.UUID, from int, space *Space, forced bo
 	if to < from && e.windBars(mover, e.player().ID, foe) {
 		return fmt.Errorf("The %s stands in the way.", windWallLabel)
 	}
+	if err := e.chained(mover); err != nil {
+		return err
+	}
 	after, err := e.pass(e.Barriers, mover, foe, from, to, forced)
+	if err != nil {
+		return err
+	}
+	anchor, err := e.tethered(mover, from, to)
 	if err != nil {
 		return err
 	}
 	if err := e.passLayers(mover, foe, from, to, forced); err != nil {
 		return err
 	}
+	e.Anchor = anchor
+	e.treads(mover, foe, from, to, forced)
 	if mover == e.player().ID {
 		e.followHand(foe, to-from)
 	}
@@ -242,6 +251,7 @@ func (e *Encounter) jump(feet map[uuid.UUID]int) {
 		e.Barriers = slices.Concat(e.Barriers[:i:i], b, e.Barriers[i+1:])
 	}
 	e.shiftLayers(way)
+	e.shiftGear(way)
 	e.settleQuelled()
 }
 

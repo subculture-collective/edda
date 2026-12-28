@@ -18,9 +18,30 @@ const featureUsage = "Use /feature to list what your class features can do, then
 	"When it asks for creatures, add their numbers: /feature NUMBER 1 2. Preserve Life takes shares: /feature NUMBER 1=10 2=5. " +
 	"For another option of an action, add option=NUMBER. Then /confirm-feature or /cancel-feature."
 
+const gearUsage = "Use /gear to list what you can do with your gear, then /gear NUMBER to prepare one. " +
+	"When it asks for a target, add its number: /gear NUMBER 1. Then /confirm-gear or /cancel-gear."
+
 type featureEngine interface {
 	fightEngine
 	ClassActions(context.Context, uuid.UUID) ([]srd521.ClassAction, error)
+	GearActions(context.Context, uuid.UUID) ([]srd521.ClassAction, error)
+}
+
+// sheetList is one numbered list of actions on the sheet, and the command that runs them.
+type sheetList struct {
+	command, usage string
+	// title heads the list; empty and unread say that there is none.
+	title, empty, unread string
+	read                 func(featureEngine, context.Context, uuid.UUID) ([]srd521.ClassAction, error)
+}
+
+var sheetLists = map[string]sheetList{
+	"/feature": {command: "feature", usage: featureUsage, title: "What your class features can do:",
+		empty:  "Your class features have no actions of their own. Spells are under /spell, rests under /rest and attacks under /weapon-attack and /fight.",
+		unread: "Could not read your class features.", read: featureEngine.ClassActions},
+	"/gear": {command: "gear", usage: gearUsage, title: "What you can do with your gear:",
+		empty:  "Nothing you carry has an action of its own here. Weapons are under /weapon-attack, lamps and torches under /utilize and magic items under /item.",
+		unread: "Could not read your gear.", read: featureEngine.GearActions},
 }
 
 // featureAsk is what the player typed after /feature: a number of the list, 0
@@ -82,6 +103,7 @@ func (ask featureAsk) entry(p *game.ActionPreview) (entry string, ok bool) {
 
 type featurePreparedMsg struct {
 	campaign uuid.UUID
+	list     sheetList
 	actions  []srd521.ClassAction
 	ask      featureAsk
 	// p is the preview of the action asked for; nil for the list. refused says
@@ -91,19 +113,20 @@ type featurePreparedMsg struct {
 	err     error
 }
 
-// previewFeature reads "/feature ..." and lists the class actions or previews
-// the one it names.
-func (a *App) previewFeature(ctx context.Context, campaign uuid.UUID, words []string) tea.Cmd {
+// previewListed reads "/feature ..." or "/gear ..." and lists the actions or previews the one
+// it names.
+func (a *App) previewListed(ctx context.Context, campaign uuid.UUID, words []string) tea.Cmd {
+	list := sheetLists[words[0]]
 	se, supported := a.engine.(featureEngine)
-	ask, ok := parseFeature(words)
+	ask, ok := parseFeature(words[1:])
 	if !supported || !ok {
-		a.systemSay(featureUsage)
+		a.systemSay(list.usage)
 		return nil
 	}
 	a.turnBusy = true
 	return func() tea.Msg {
-		m := featurePreparedMsg{campaign: campaign, ask: ask}
-		if m.actions, m.err = se.ClassActions(ctx, campaign); m.err != nil || ask.action == 0 || ask.action > len(m.actions) {
+		m := featurePreparedMsg{campaign: campaign, list: list, ask: ask}
+		if m.actions, m.err = list.read(se, ctx, campaign); m.err != nil || ask.action == 0 || ask.action > len(m.actions) {
 			return m
 		}
 		action := m.actions[ask.action-1]
@@ -149,21 +172,21 @@ func (a *App) featurePrepared(m featurePreparedMsg) {
 	}
 	switch {
 	case m.err != nil || m.p == nil && m.ask.action > 0 && m.ask.action <= len(m.actions):
-		a.systemSay("Could not read your class features.")
+		a.systemSay(m.list.unread)
 		return
 	case len(m.actions) == 0:
-		a.systemSay("Your class features have no actions of their own. Spells are under /spell, rests under /rest and attacks under /weapon-attack and /fight.")
+		a.systemSay(m.list.empty)
 		return
 	case m.p == nil:
 		lines := make([]string, len(m.actions))
 		for i, action := range m.actions {
 			lines[i] = fmt.Sprintf("%d. %s", i+1, action.Label)
 		}
-		a.systemSay("What your class features can do:\n" + strings.Join(lines, "\n") + "\nRun /feature NUMBER to prepare one.")
+		a.systemSay(fmt.Sprintf("%s\n%s\nRun /%s NUMBER to prepare one.", m.list.title, strings.Join(lines, "\n"), m.list.command))
 		return
 	}
 	p, name := m.p, m.actions[m.ask.action-1].Label
-	command := fmt.Sprintf("/feature %d", m.ask.action)
+	command := fmt.Sprintf("/%s %d", m.list.command, m.ask.action)
 	if m.ask.option > 0 {
 		command += fmt.Sprintf(" option=%d", m.ask.option)
 	}
@@ -176,10 +199,10 @@ func (a *App) featurePrepared(m featurePreparedMsg) {
 		a.systemSay(p.Reason)
 		return
 	case m.refused:
-		a.systemSay("That number isn't offered. " + featureUsage)
+		a.systemSay("That number isn't offered. " + m.list.usage)
 		return
 	}
-	request := &packRequest{engine.PreparedAction{ActionID: uuid.New(), ExpectedRevision: p.ExpectedRevision, Intent: p.Intent}, m.campaign, "feature"}
+	request := &packRequest{engine.PreparedAction{ActionID: uuid.New(), ExpectedRevision: p.ExpectedRevision, Intent: p.Intent}, m.campaign, m.list.command}
 	var note string
 	if p.TargetChoice != "" {
 		most := max(p.MaxTargets, 1)
@@ -220,5 +243,5 @@ func (a *App) featurePrepared(m featurePreparedMsg) {
 		}
 	}
 	a.records.pack = request
-	a.systemSay(name + ": " + strings.TrimSpace(strings.Join(p.Options, " ")+note) + " /confirm-feature or /cancel-feature")
+	a.systemSay(name + ": " + strings.TrimSpace(strings.Join(p.Options, " ")+note) + fmt.Sprintf(" /confirm-%[1]s or /cancel-%[1]s", m.list.command))
 }

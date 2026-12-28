@@ -84,7 +84,7 @@ func stowedReason(ctx context.Context, database statedb.DBTX, campaignID, actorI
 		return "", err
 	}
 	if packed != uuid.Nil {
-		return fmt.Sprintf("Take the %s out of its Backpack first.", name), nil
+		return fmt.Sprintf("Take the %s out of its container first.", name), nil
 	}
 	carriers, err := ReadTransports(ctx, database, campaignID, lock)
 	if err != nil {
@@ -308,7 +308,7 @@ func castHands(ctx context.Context, database statedb.DBTX, campaignID uuid.UUID,
 			printed, _ := srd521.CohortSpellByID(c.Spell.ID)
 			material = printed.MaterialText != ""
 		}
-		if c.Focus.ID != uuid.Nil {
+		if c.Focus.ID != uuid.Nil && !c.Focus.Carried {
 			return "", nil
 		}
 	case intent.Kind == combat.EncounterShield, intent.Kind == combat.EncounterHellishRebuke:

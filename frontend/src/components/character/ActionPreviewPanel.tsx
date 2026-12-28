@@ -30,13 +30,13 @@ import { craftOptionLabel, isCraftWork, projectProgress } from '../../lib/crafti
 import type { TurnResponse } from '../../api/types';
 import { getCampaignCharacterInventory, getWishSpells, previewCharacterAction } from '../../api/characters';
 import type { ActionIntent, ActionPreview, BookSpell, BookWorkKind, CharacterSheetProjection, ClassAction, Encounter, ItemResponse } from '../../api/types';
-import { equipmentChange, isHandItem, weaponSlug } from './handItems';
+import { equipmentChange, isHandItem, itemSlug, weaponSlug } from './handItems';
 
 // Matches srd521.LightColors; the server refuses any other color.
 const lightColors = ['white', 'yellow', 'orange', 'red', 'green', 'blue', 'violet'];
 const paceLabels = { slow: 'Slow pace', normal: 'Normal pace', fast: 'Fast pace' };
 // These choose one of the preview's offered targets before confirming.
-const isWhistle = (item: ItemResponse) => item.properties.srd521_id === 'signal-whistle';
+const isWhistle = (item: ItemResponse) => itemSlug(item.properties) === 'signal-whistle';
 // Items an item action uses or attunes to.
 const isMagicChoice = (item: ItemResponse) => Boolean(item.magic_item?.usable || item.magic_item?.needs_attunement) || isWhistle(item) || item.properties.srd521_id === 'spell-scroll';
 const isScroll = (preview: ActionPreview) => preview.intent.kind === 'item-use' && preview.source_ids.includes('srd-5.2.1:content/items/spell-scroll');
@@ -139,7 +139,7 @@ const isBless = (intent: ActionPreview['intent']) => intent.kind === 'spell-cast
 const isGuardians = (intent: ActionPreview['intent']) => intent.kind === 'spell-cast' && intent.entry_id === 'spirit-guardians';
 // These actions choose several creatures with checkboxes instead of one target.
 const choosesSeveral = (preview: ActionPreview) => isBless(preview.intent) || isGuardians(preview.intent) || !!preview.max_targets;
-const targetLabels: Record<string, string> = { 'warlock-book': 'Who writes its name', 'trade-sell': 'Item to sell', 'ally-aid': 'Helping ally', 'travel-hour': 'Destination', 'consumable-use': 'Potion target', 'jump-dismiss': 'Jump cast', 'spell-cast': 'Spell target', 'combat-lay-on-hands': 'Creature to touch', 'first-aid': 'Creature to wake', 'bardic-inspiration': 'Creature to inspire', 'combat-channel-divinity': 'Creature to channel at', 'combat-dash': 'Willing creature to take along (optional)', 'combat-approach': 'Foe to step toward (optional)', 'combat-retreat': 'Foe to step away from (optional)', 'item-use': 'Creature to give it to', 'combat-help': 'Enemy to distract', 'combat-gaze': 'Companion to touch', 'combat-order-familiar': 'Foe it goes to (optional)' };
+const targetLabels: Record<string, string> = { 'use-gear': 'Target', 'warlock-book': 'Who writes its name', 'trade-sell': 'Item to sell', 'ally-aid': 'Helping ally', 'travel-hour': 'Destination', 'consumable-use': 'Potion target', 'jump-dismiss': 'Jump cast', 'spell-cast': 'Spell target', 'combat-lay-on-hands': 'Creature to touch', 'first-aid': 'Creature to wake', 'bardic-inspiration': 'Creature to inspire', 'combat-channel-divinity': 'Creature to channel at', 'combat-dash': 'Willing creature to take along (optional)', 'combat-approach': 'Foe to step toward (optional)', 'combat-retreat': 'Foe to step away from (optional)', 'item-use': 'Creature to give it to', 'combat-help': 'Enemy to distract', 'combat-gaze': 'Companion to touch', 'combat-order-familiar': 'Foe it goes to (optional)' };
 const targetLabel = (preview: ActionPreview) => isCoating(preview) ? 'Weapon to coat' : isLight(preview.intent) ? 'Lit object' : targetLabels[preview.intent.kind] ?? 'Attack target';
 // The caster's own space among a preview's origins.
 const ownSpace = '00000000-0000-0000-0000-000000000000';
@@ -375,7 +375,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
     const value = duplicate && chosen === selection ? `spell-cast:${duplicate}` : withOtherDice(chosen);
     const [kind, name] = value.split(':');
     const spared = (strikesFor(value).some(([id]) => id === strike) ? strike : '') + (knockOut && mayKnockOut(value.split('@')[0], chosenOption(name)?.id) ? knockOutOption : '');
-    const classAction = sheet.class_actions?.find(action => classActionValue(action) === value);
+    const classAction = [...(sheet.class_actions ?? []), ...(sheet.gear_actions ?? [])].find(action => classActionValue(action) === value);
     if (classAction) {
       const { entry_id, slot_level } = classAction;
       return previewCharacterAction(campaignId, { actor_id: actorId, kind, ...(entry_id ? { entry_id: entry_id + spared } : {}), ...(slot_level ? { slot_level } : {}) });
@@ -566,6 +566,7 @@ export function ActionPreviewPanel({ campaignId, actorId, sheet, initialSelectio
         {classOptions.length > 0 && <optgroup label={sheet.classes?.length ? 'Advancement' : 'Multiclassing'}>{[['fixed', 'fixed HP'], ['roll', 'roll HP']].map(([method, label]) => <option key={method} value={`advance-class:${method}`}>{sheet.classes?.length ? 'Next level' : 'Next level in another class'} · {label}</option>)}</optgroup>}
         {sheet.scope === 'barbarian-4-fast-movement-isolated-fixture' && <optgroup label="Advancement"><option value="advance-level:fixed">Barbarian level 5 · fixed HP (7 + Constitution)</option><option value="advance-level:roll">Barbarian level 5 · roll d12 HP</option></optgroup>}
         <optgroup label="Equipment">{inventory.data?.filter(item => isHandItem(item) || item.magic_item?.worn || item.quantity === 1 && item.item_type === 'armor' && Boolean(item.properties.srd521_id ?? item.properties.srd521_item)).map(item => <option key={item.id} value={`equipment-${item.equipped ? 'remove' : 'equip'}:${item.id}`}>{equipmentChange(item)}</option>)}</optgroup>
+        {!!sheet.gear_actions?.length && <optgroup label="Gear">{sheet.gear_actions.map(action => <option key={classActionValue(action)} value={classActionValue(action)}>{action.label}</option>)}</optgroup>}
         <optgroup label="Magic items">{inventory.data?.filter(item => item.quantity > 0 && isMagicChoice(item)).flatMap(item => [
           ...(isWhistle(item) || item.magic_item?.usable ? [<option key={`use-${item.id}`} value={`item-use:${item.id}`}>Use {item.name}</option>] : []),
           ...(item.properties.srd521_id === 'spell-scroll' && !item.spells?.length ? [<option key={`use-${item.id}`} value={`item-use:${item.id}`}>Use {item.name}</option>] : []),

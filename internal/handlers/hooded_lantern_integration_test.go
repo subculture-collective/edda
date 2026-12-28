@@ -23,7 +23,7 @@ func TestIntegrationHoodedLanternControl(t *testing.T) {
 		f.exec(`UPDATE items SET rarity='common',quantity=1 WHERE id=$1`, id)
 		return id
 	}
-	hood := row("Hooded Lantern", "hooded-lantern")
+	hood := row("Hooded Lantern", "lantern-hooded")
 	torch := row("Torch", "torch")
 	row("Tinderbox", "tinderbox")
 	row("Oil", "oil")
@@ -41,7 +41,7 @@ func TestIntegrationHoodedLanternControl(t *testing.T) {
 	bag := row("Backpack", "backpack")
 	f.exec(`UPDATE items SET properties=jsonb_build_object('srd521_item',$2::text) WHERE id=$1`, bag, srd521.BackpackIdentity)
 	f.exec(`UPDATE items SET properties=jsonb_set(properties, '{srd521_backpack_contents}', jsonb_build_array($2::uuid)) WHERE id=$1`, bag, hood)
-	f.refused(intent(hood, "lower"), "Backpack")
+	f.refused(intent(hood, "lower"), "container")
 	f.exec(`UPDATE items SET properties=properties-'srd521_backpack_contents' WHERE id=$1`, bag)
 	f.refused(intent(uuid.New(), "lower"), "carried")
 	once(hood, "ignite")

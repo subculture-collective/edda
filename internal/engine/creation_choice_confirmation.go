@@ -504,6 +504,23 @@ func (e *Engine) CreationChoices(ctx context.Context, campaignID uuid.UUID) ([]s
 // ClassActions lists what the acting character's class features give, for the
 // terminal's /feature.
 func (e *Engine) ClassActions(ctx context.Context, campaignID uuid.UUID) ([]srd521.ClassAction, error) {
+	sheet, err := e.actingSheet(ctx, campaignID)
+	if err != nil {
+		return nil, err
+	}
+	return sheet.ClassActions, nil
+}
+
+// GearActions lists what the acting character can do with its gear, for the terminal's /gear.
+func (e *Engine) GearActions(ctx context.Context, campaignID uuid.UUID) ([]srd521.ClassAction, error) {
+	sheet, err := e.actingSheet(ctx, campaignID)
+	if err != nil {
+		return nil, err
+	}
+	return sheet.GearActions, nil
+}
+
+func (e *Engine) actingSheet(ctx context.Context, campaignID uuid.UUID) (*srd521.CharacterSheet, error) {
 	if e.baseDB == nil {
 		return nil, ErrActionRefresh
 	}
@@ -515,11 +532,7 @@ func (e *Engine) ClassActions(ctx context.Context, campaignID uuid.UUID) ([]srd5
 	if err != nil {
 		return nil, err
 	}
-	sheet, err := game.ProjectCharacterSheet(ctx, e.baseDB, row)
-	if err != nil {
-		return nil, err
-	}
-	return sheet.ClassActions, nil
+	return game.ProjectCharacterSheet(ctx, e.baseDB, row)
 }
 
 // PreviewCreationChoice previews the open option an entry ID names. It returns

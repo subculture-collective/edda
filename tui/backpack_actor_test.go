@@ -100,7 +100,7 @@ func TestTUINamedBackpackPreservesExactOwnerAndPendingRetry(t *testing.T) {
 	}
 	send(cmd(m.actor))
 	view := a.narrativeView().View()
-	if a.loadRequest != nil || !strings.Contains(view, "The exact Backpack selection is unavailable.") ||
+	if a.loadRequest != nil || !strings.Contains(view, "The exact selection for that container is unavailable.") ||
 		strings.Contains(view, m.refusal) || strings.Contains(view, "private native option") {
 		t.Fatal("named route exposed an unavailable preview before proving ownership")
 	}

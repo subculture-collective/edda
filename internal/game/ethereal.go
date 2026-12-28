@@ -210,7 +210,7 @@ func apartCreatures(ctx context.Context, database statedb.DBTX, campaign uuid.UU
 // etherealRefuses is why nobody on the Ethereal Plane can take intent, or "".
 func etherealRefuses(intent ActionIntent, result *StoredAction) string {
 	switch intent.Kind {
-	case combat.EncounterStart, combat.EncounterMount, srd521.OilDouse, srd521.OpenDoor, srd521.AmmoRecoverAction,
+	case combat.EncounterStart, combat.EncounterMount, srd521.OilDouse, srd521.GearUse, srd521.OpenDoor, srd521.AmmoRecoverAction,
 		srd521.MinorIllusionTouch, srd521.DisguiseTouch, srd521.TerrainTouch,
 		srd521.CoinPayment, srd521.TradeBuy, srd521.TradeSell, srd521.ProvisionBuy, srd521.ShipRepair, srd521.VehicleHitch, srd521.DeepWaterSwimHour:
 		return etherealReason

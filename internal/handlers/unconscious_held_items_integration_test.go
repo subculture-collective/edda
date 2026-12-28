@@ -51,12 +51,12 @@ func TestIntegrationUnconsciousKeepsUnclassifiedItems(t *testing.T) {
 	for _, repair := range []bool{false, true} {
 		t.Run(map[bool]string{false: "damage", true: "repair"}[repair], func(t *testing.T) {
 			f := newZeroFixture(t)
-			torch := equipItem(t, f.campaign, f.actor, "Torch", "misc", `{"srd521_id":"torch"}`)
+			idol := equipItem(t, f.campaign, f.actor, "Old Idol", "misc", `{}`)
 			charm := equipItem(t, f.campaign, f.actor, "Lucky Charm", "quest", `{}`)
-			want := []string{torch.String(), charm.String()}
+			want := []string{idol.String(), charm.String()}
 			slices.Sort(want)
 			zero := becomeUnconscious(t, f, repair, func(options string) {
-				if !strings.Contains(options, "Lucky Charm and Torch stay equipped") {
+				if !strings.Contains(options, "Lucky Charm and Old Idol stay equipped") {
 					t.Fatalf("repair preview: %s", options)
 				}
 			})
@@ -66,10 +66,10 @@ func TestIntegrationUnconsciousKeepsUnclassifiedItems(t *testing.T) {
 			if got := slices.Sorted(slices.Values(zero.Condition.Unclassified)); !slices.Equal(got, want) {
 				t.Fatalf("unclassified %v, want %v", got, want)
 			}
-			if !slices.Equal(zero.Condition.Dropped, []string{f.weapon.String()}) || !strings.Contains(zero.Reason, "Lucky Charm and Torch stay equipped") {
+			if !slices.Equal(zero.Condition.Dropped, []string{f.weapon.String()}) || !strings.Contains(zero.Reason, "Lucky Charm and Old Idol stay equipped") {
 				t.Fatalf("receipt: %+v", zero)
 			}
-			if itemEquipped(t, f.weapon) || !itemEquipped(t, torch) || !itemEquipped(t, charm) {
+			if itemEquipped(t, f.weapon) || !itemEquipped(t, idol) || !itemEquipped(t, charm) {
 				t.Fatal("the weapon stayed equipped, or an unclassified item was unequipped")
 			}
 		})

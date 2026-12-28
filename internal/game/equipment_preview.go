@@ -171,7 +171,7 @@ func prepareEquipment(ctx context.Context, database statedb.DBTX, campaign domai
 			return nil, err
 		}
 		if packed != uuid.Nil {
-			p.Reason = "Remove the item from its Backpack before equipping it."
+			p.Reason = "Take the item out of its container before equipping it."
 			return r, nil
 		}
 	}

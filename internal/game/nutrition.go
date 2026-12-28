@@ -228,7 +228,7 @@ func readNutritionItems(ctx context.Context, db statedb.DBTX, campaign, actor uu
 	if lock {
 		suffix = " FOR UPDATE"
 	}
-	rows, err := db.Query(ctx, `SELECT id,name,quantity,properties FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND item_type='misc' AND rarity='common' AND NOT equipped AND quantity>0 AND properties->>'srd521_id'=$3 ORDER BY id`+suffix, campaign, actor, slug)
+	rows, err := db.Query(ctx, `SELECT id,name,quantity,properties-'`+srd521.ContainerLiquidKey+`' FROM items WHERE campaign_id=$1 AND player_character_id=$2 AND item_type='misc' AND rarity='common' AND NOT equipped AND quantity>0 AND properties->>'srd521_id'=$3 ORDER BY id`+suffix, campaign, actor, slug)
 	if err != nil {
 		return nil, err
 	}

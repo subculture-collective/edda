@@ -288,7 +288,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 			return nil, false
 		}
 		switch f[0] {
-		case "/fight", "/confirm-fight", "/cancel-fight", "/feature", "/confirm-feature", "/cancel-feature", "/answer", "/confirm-answer", "/cancel-answer", "/pact-blade", "/confirm-pact-blade", "/cancel-pact-blade", "/ally-aid", "/confirm-ally-aid", "/cancel-ally-aid", "/first-aid", "/confirm-first-aid", "/cancel-first-aid", "/purchased-healers-kit", "/confirm-purchased-healers-kit", "/cancel-purchased-healers-kit", "/drink-greater-potion", "/confirm-drink-greater-potion", "/cancel-drink-greater-potion", "/healers-kit", "/confirm-healers-kit", "/cancel-healers-kit", "/ammo-store", "/recover-ammo", "/confirm-ammo", "/cancel-ammo", "/tinderbox-fire", "/confirm-tinderbox-fire", "/cancel-tinderbox-fire", "/oil-douse", "/confirm-oil-douse", "/cancel-oil-douse", "/berry-eat", "/berry-give", "/confirm-berry", "/cancel-berry", "/crush-summons", "/confirm-crush-summons", "/cancel-crush-summons", "/oil-space", "/confirm-oil-space", "/cancel-oil-space", "/lamp", "/confirm-lamp", "/cancel-lamp", "/don", "/doff", "/hold", "/stow", "/confirm-equipment", "/cancel-equipment", "/attune", "/unattune", "/confirm-attune", "/cancel-attune", "/drink", "/confirm-drink", "/cancel-drink", "/consult", "/confirm-consult", "/cancel-consult", "/write-pages", "/confirm-write-pages", "/cancel-write-pages", "/unpack", "/confirm-unpack", "/cancel-unpack", "/item", "/confirm-item", "/cancel-item", "/utilize", "/confirm-utilize", "/cancel-utilize", "/advance", "/confirm-advance", "/cancel-advance", "/weapon-attack", "/confirm-weapon-attack", "/cancel-weapon-attack", "/champion-initiative", "/confirm-champion-initiative", "/cancel-champion-initiative", "/unarmed", "/confirm-unarmed", "/cancel-unarmed", "/champion-unarmed", "/champion-critical-move", "/confirm-champion-critical-move", "/cancel-champion-critical-move", "/champion-end-turn", "/confirm-champion-end-turn", "/cancel-champion-end-turn", "/heroic-warrior", "/confirm-heroic-warrior", "/cancel-heroic-warrior":
+		case "/fight", "/confirm-fight", "/cancel-fight", "/feature", "/confirm-feature", "/cancel-feature", "/gear", "/confirm-gear", "/cancel-gear", "/answer", "/confirm-answer", "/cancel-answer", "/pact-blade", "/confirm-pact-blade", "/cancel-pact-blade", "/ally-aid", "/confirm-ally-aid", "/cancel-ally-aid", "/first-aid", "/confirm-first-aid", "/cancel-first-aid", "/purchased-healers-kit", "/confirm-purchased-healers-kit", "/cancel-purchased-healers-kit", "/drink-greater-potion", "/confirm-drink-greater-potion", "/cancel-drink-greater-potion", "/healers-kit", "/confirm-healers-kit", "/cancel-healers-kit", "/ammo-store", "/recover-ammo", "/confirm-ammo", "/cancel-ammo", "/tinderbox-fire", "/confirm-tinderbox-fire", "/cancel-tinderbox-fire", "/oil-douse", "/confirm-oil-douse", "/cancel-oil-douse", "/berry-eat", "/berry-give", "/confirm-berry", "/cancel-berry", "/crush-summons", "/confirm-crush-summons", "/cancel-crush-summons", "/oil-space", "/confirm-oil-space", "/cancel-oil-space", "/lamp", "/confirm-lamp", "/cancel-lamp", "/don", "/doff", "/hold", "/stow", "/confirm-equipment", "/cancel-equipment", "/attune", "/unattune", "/confirm-attune", "/cancel-attune", "/drink", "/confirm-drink", "/cancel-drink", "/consult", "/confirm-consult", "/cancel-consult", "/write-pages", "/confirm-write-pages", "/cancel-write-pages", "/unpack", "/confirm-unpack", "/cancel-unpack", "/item", "/confirm-item", "/cancel-item", "/utilize", "/confirm-utilize", "/cancel-utilize", "/advance", "/confirm-advance", "/cancel-advance", "/weapon-attack", "/confirm-weapon-attack", "/cancel-weapon-attack", "/champion-initiative", "/confirm-champion-initiative", "/cancel-champion-initiative", "/unarmed", "/confirm-unarmed", "/cancel-unarmed", "/champion-unarmed", "/champion-critical-move", "/confirm-champion-critical-move", "/cancel-champion-critical-move", "/champion-end-turn", "/confirm-champion-end-turn", "/cancel-champion-end-turn", "/heroic-warrior", "/confirm-heroic-warrior", "/cancel-heroic-warrior":
 		default:
 			return nil, false
 		}
@@ -317,8 +317,8 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 		if f[0] == "/fight" {
 			return a.previewFight(ctx, campaign, f), true
 		}
-		if f[0] == "/feature" {
-			return a.previewFeature(ctx, campaign, f[1:]), true
+		if f[0] == "/feature" || f[0] == "/gear" {
+			return a.previewListed(ctx, campaign, f), true
 		}
 		if f[0] == "/answer" {
 			return a.previewAnswer(ctx, campaign, f[1:]), true
@@ -499,7 +499,7 @@ func (a *App) updatePack(msg tea.Msg) (tea.Cmd, bool) {
 				}
 			}
 
-			a.systemSay("Use /lamp ITEM-ID ignite (Lamp, Hooded Lantern, Candle or Torch), or /lamp LAMP-OR-LANTERN-ID extinguish; /lamp HOODED-LANTERN-ID lower|raise.")
+			a.systemSay("Use /lamp ITEM-ID ignite|extinguish (Lamp, Lantern, Candle or Torch), or /lamp HOODED-LANTERN-ID lower|raise.")
 			return nil, true
 		}
 		if f[0] == "/berry-eat" || f[0] == "/berry-give" {

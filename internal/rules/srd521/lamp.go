@@ -9,6 +9,15 @@ const LampBrightFeet = 15
 const LampDimFeet = 30
 const LampFuelKey = "srd521_lamp_fuel"
 
+// FlameSeconds is how long a Candle or a Torch burns.
+const FlameSeconds = 3600
+
+// The Lanterns' slugs in the equipment catalogue.
+const (
+	HoodedLantern   = "lantern-hooded"
+	BullseyeLantern = "lantern-bullseye"
+)
+
 type LampFuel struct {
 	Remaining   int  `json:"remaining_seconds"`
 	LitAt       *int `json:"lit_at"`
@@ -35,13 +44,13 @@ func ChangeLampFuel(f LampFuel, now int, ignite, newFlask bool) (LampFuel, error
 	}
 	if ignite {
 		if burning {
-			return f, fmt.Errorf("The lamp is already burning.")
+			return f, fmt.Errorf("It is already burning.")
 		}
 		if remaining == 0 && !newFlask {
-			return f, fmt.Errorf("The lamp needs one flask of Oil.")
+			return f, fmt.Errorf("It needs one flask of Oil.")
 		}
 		if remaining > 0 && newFlask {
-			return f, fmt.Errorf("The lamp already has unused fuel.")
+			return f, fmt.Errorf("It already has unused fuel.")
 		}
 		if newFlask {
 			remaining = LampFuelSeconds
@@ -49,9 +58,34 @@ func ChangeLampFuel(f LampFuel, now int, ignite, newFlask bool) (LampFuel, error
 		return LampFuel{Remaining: remaining, LitAt: &now, HoodLowered: f.HoodLowered}, nil
 	}
 	if !burning {
-		return f, fmt.Errorf("The lamp is not burning.")
+		return f, fmt.Errorf("It isn't burning.")
 	}
 	return LampFuel{Remaining: remaining, HoodLowered: f.HoodLowered}, nil
+}
+
+// ChangeFlame lights a Candle or a Torch, or puts it out with the time it has
+// left. One that has burnt out can't be lit again.
+func ChangeFlame(f LampFuel, now int, ignite bool) (LampFuel, error) {
+	remaining, burning, err := f.At(now)
+	switch {
+	case err != nil:
+		return f, err
+	case f == (LampFuel{}):
+		remaining = FlameSeconds
+	case f.Remaining > FlameSeconds || f.HoodLowered:
+		return f, fmt.Errorf("invalid saved lamp fuel")
+	case remaining == 0:
+		return f, fmt.Errorf("It has burnt out.")
+	}
+	switch {
+	case ignite && burning:
+		return f, fmt.Errorf("It is already burning.")
+	case ignite:
+		return LampFuel{Remaining: remaining, LitAt: &now}, nil
+	case !burning:
+		return f, fmt.Errorf("It isn't burning.")
+	}
+	return LampFuel{Remaining: remaining}, nil
 }
 
 type LampReceipt struct {

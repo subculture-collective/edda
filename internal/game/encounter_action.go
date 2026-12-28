@@ -505,6 +505,9 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 	if intent.Kind == srd521.OilDouse {
 		return prepareOilDouse(ctx, database, campaign, pc, intent, lock)
 	}
+	if intent.Kind == srd521.GearUse {
+		return prepareGear(ctx, database, campaign, pc, intent, lock)
+	}
 	if srd521.IsTransport(intent.Kind) {
 		return prepareTransport(ctx, database, campaign, pc, intent, lock)
 	}
@@ -1716,6 +1719,14 @@ func prepareStoredAction(ctx context.Context, database statedb.DBTX, campaign do
 		p.Targets = []ActionTarget{}
 		p.Costs = []ActionCost{{ResourceID: "action", Amount: 1}}
 		p.Options = []string{"Escape: the server rolls this check against the grappler's escape DC. On a success the grapple ends; either way the action is spent."}
+		if held != nil && srd521.HeldGear(*held) != "" {
+			hold, _ := srd521.GearHoldFrom(held.Source)
+			way, ok := srd521.EscapeWith(*held, intent.Skill)
+			if !ok {
+				return unavailable(fmt.Sprintf("Getting out of the %s takes a %s check.", hold.Name, hold.Escapes[0].Check()))
+			}
+			p.Options = []string{fmt.Sprintf("Escape: a %s check gets you out of the %s. Either way the action is spent, and a failed check deals you %d Piercing damage.", way.Check(), hold.Name, hold.Harm)}
+		}
 		if held != nil && held.Source == srd521.RubbleSource {
 			p.Options = []string{fmt.Sprintf("Escape: a DC %d Strength (Athletics) check digs you out of the rubble. Either way the action is spent.", srd521.RubbleDC)}
 		}

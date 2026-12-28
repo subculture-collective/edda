@@ -275,7 +275,7 @@ func prepareItemActivation(ctx context.Context, database statedb.DBTX, campaign 
 			return nil, err
 		}
 		if packed != uuid.Nil {
-			preview.Reason = "Take the tools out of their Backpack before using them."
+			preview.Reason = "Take the tools out of their container before using them."
 			return result, nil
 		}
 		previewTool(preview, plan.Tool, sheet)
@@ -550,6 +550,9 @@ func (s *StoredAction) SpendKind(intent ActionIntent) string {
 	}
 	if s.Hands != nil {
 		return s.Hands.spendKind()
+	}
+	if s.Gear != nil {
+		return s.Gear.spendKind()
 	}
 	return SpendKind(intent)
 }

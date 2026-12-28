@@ -611,6 +611,12 @@ type Encounter struct {
 	Chilled []uuid.UUID `json:"chilled,omitempty"`
 	// crossings are who went through a broken wall. They are never saved.
 	crossings []Crossing
+	// Laid is the player's gear on the ground (gear_ground.go), and trodden who came into
+	// it. The latter is never saved.
+	Laid    []LaidGear `json:"laid_gear,omitempty"`
+	trodden []Tread
+	// Anchor is the player's Climber's Kit.
+	Anchor *Anchor `json:"anchor,omitempty"`
 	// Barriers are the spells of the player that stop some creatures or some spells.
 	Barriers []Barrier `json:"barriers,omitempty"`
 	// Hand is the player's Arcane Hand.
@@ -1991,7 +1997,7 @@ func (e *Encounter) Escapable() *srd521.ConditionInstance { return e.escapable()
 
 func (e *Encounter) escapable() *srd521.ConditionInstance {
 	for _, i := range e.Active().Instances {
-		if i.Condition == srd521.ConditionGrappled || (i.Condition == srd521.ConditionRestrained && srd521.EscapableSpellSource(i.Source)) {
+		if i.Condition == srd521.ConditionGrappled || (i.Condition == srd521.ConditionRestrained && srd521.EscapableSpellSource(i.Source)) || srd521.HeldGear(i) != "" {
 			return &i
 		}
 	}

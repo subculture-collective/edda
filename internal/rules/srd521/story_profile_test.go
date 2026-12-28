@@ -44,3 +44,11 @@ func TestLevelReady(t *testing.T) {
 		}
 	}
 }
+
+func TestLeftGearLines(t *testing.T) {
+	stats := []byte(`{"srd521_left_gear":[{"id":"a","slug":"hunting-trap","name":"Hunting Trap","location_id":"here","laid":true},{"id":"b","slug":"manacles","name":"Manacles","location_id":"here","holds":"x","holder":"Grik","fixed":true},{"id":"c","slug":"net","name":"Net","location_id":"here"},{"id":"d","slug":"caltrops","name":"Caltrops","location_id":"far","laid":true}]}`)
+	want := []string{"the character's Hunting Trap: set out on the ground", "Grik is held by the character's Manacles, fastened to an Iron Spike", "the character's Net: left here"}
+	if got := LeftGearLines(stats, "here"); !slices.Equal(got, want) {
+		t.Errorf("%q", got)
+	}
+}

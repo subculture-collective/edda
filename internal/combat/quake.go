@@ -94,7 +94,7 @@ func (e *Encounter) free(a *EncounterActor) int {
 // Trapped is the rubble or the ice that holds the active creature, or nil.
 func (e *Encounter) Trapped() *srd521.ConditionInstance {
 	for _, i := range e.Active().Instances {
-		if i.Condition == srd521.ConditionRestrained && srd521.TrappedDC(i) > 0 {
+		if i.Condition == srd521.ConditionRestrained && srd521.TrappedDC(i) > 0 || srd521.HeldGear(i) != "" && i.Condition != srd521.ConditionManacled {
 			return &i
 		}
 	}

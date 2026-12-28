@@ -73,6 +73,7 @@ type StoredAction struct {
 	// Breath is who stands in the area of a Dragonborn's Breath Weapon.
 	Breath           *CohortArea           `json:"-"`
 	HealersKit       *HealersKitPlan       `json:"-"`
+	Gear             *GearPlan             `json:"-"`
 	TerrainDiscovery *TerrainDiscoveryPlan `json:"-"`
 	MajorObservation *MajorObservationPlan `json:"-"`
 	IllusionStudy    *IllusionStudyPlan    `json:"-"`
@@ -401,6 +402,10 @@ func prepareStoredActionBase(ctx context.Context, database statedb.DBTX, campaig
 	}
 	if reason := srd521.WeaponPlayableReason(weapon); reason != "" {
 		preview.Reason = reason
+		return result, nil
+	}
+	if weapon.ID == srd521.Torch && !torchBurns(properties, now) {
+		preview.Reason = "The Torch isn't burning, so it is no weapon."
 		return result, nil
 	}
 	if reason := srd521.WeaponChoiceReason(table, options); reason != "" {

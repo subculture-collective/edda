@@ -65,9 +65,30 @@ var (
 	weaponsErr   error
 )
 
+// Torch is a burning Torch's slug: "you can attack with the Torch, using it as
+// a Simple Melee weapon. On a hit, the target takes 1 Fire damage" (p. 100). It
+// is no row of the Weapons table, so nobody masters or conjures one.
+const Torch = "torch"
+
+var litTorch = Weapon{ID: Torch, Name: "Torch", SourceID: "srd-5.2.1:content/items/torch/variant/standard", ItemWeapon: ItemWeapon{
+	ProficiencyCategory: "simple", AttackKind: "melee", Damage: ItemWeaponDamage{Flat: 1, Type: "fire"}, Properties: []string{}, Ammunition: "none", TwoHandedException: "none",
+}}
+
+// abilityDamage is the ability modifier a weapon hit adds to its damage: none
+// for a Torch, which deals exactly 1 Fire damage.
+func abilityDamage(sheet *CharacterSheet, w Weapon, facts IncomingAttack) int {
+	if w.ID == Torch {
+		return 0
+	}
+	return sheet.Abilities[attackAbility(sheet, w, facts)].Modifier.Value
+}
+
 // LookupWeapon returns the pinned Weapons table row of an srd521_id. The
 // table is the reviewed source batches #247-#250.
 func LookupWeapon(id string) (Weapon, bool) {
+	if id == Torch {
+		return litTorch, true
+	}
 	weaponsOnce.Do(func() {
 		weaponsTable = map[string]Weapon{}
 		add := func(families []ItemSourceFamily[ItemWeapon]) {
@@ -474,7 +495,7 @@ func ResolveWeaponAttack(sheet *CharacterSheet, w Weapon, armorClass int, facts 
 	if sheet == nil {
 		return nil, fmt.Errorf("supported sheet, target and dice required")
 	}
-	return resolveWeaponAttack(sheet, w, armorClass, facts, dice, sheet.Abilities[attackAbility(sheet, w, facts)].Modifier.Value)
+	return resolveWeaponAttack(sheet, w, armorClass, facts, dice, abilityDamage(sheet, w, facts))
 }
 
 // resolveWeaponAttack rolls an attack with w whose damage adds damage before

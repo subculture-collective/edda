@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -649,7 +650,9 @@ func setAsideWornItems(sheet *CharacterSheet) {
 		sheet.Abilities[name] = Ability{Score: sheet.ownScore(name), Modifier: without(a.Modifier)}
 	}
 	sheet.ownScores, sheet.spellAttack, sheet.pastHalfCover = nil, nil, false
-	sheet.checkBonus, sheet.itemAdvantage, sheet.itemBonus, sheet.itemSave = nil, nil, nil, nil
+	sheet.checkBonus, sheet.itemAdvantage, sheet.itemBonus = nil, nil, nil
+	sheet.itemSave = maps.Clone(sheet.itemSave)
+	maps.DeleteFunc(sheet.itemSave, func(_ string, t Term) bool { return fromWorn(t.SourceID) })
 	sheet.noCritical, sheet.lightArmor, sheet.trainedArmor = "", false, false
 	sheet.striding, sheet.mending, sheet.bows = false, "", Term{}
 	sheet.Capabilities = slices.DeleteFunc(slices.Clone(sheet.Capabilities), func(c Capability) bool { return fromWorn(c.SourceID) })

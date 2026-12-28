@@ -44,13 +44,22 @@ func TestIntegrationWriting(t *testing.T) {
 	if _, err := f.engine().ConfirmAction(t.Context(), f.campaign, stale); err == nil {
 		t.Fatal("stale ink")
 	}
+	f.exec("UPDATE items SET quantity=2 WHERE id=$1", ink)
 	r := f.itemOnce(srd521.ItemUse, entry, nil, [2]string{"items", "UPDATE"}, [2]string{"session_logs", "INSERT"})
-	if r.Action != "write" || !strings.Contains(r.Reason, "about 2500") || f.itemProperty(ink, game.InkUsageKey) != "509" || preview(entry).Available {
+	if r.Action != "write" || !strings.Contains(r.Reason, "about 2500") || !strings.Contains(r.Reason, "That bottle of ink is empty.") || f.itemProperty(ink, game.InkUsageKey) != "0" || preview(entry).Available {
 		t.Fatal(r)
 	}
 	f.itemOnce(srd521.ItemUse, paper.String()+":write-1", nil, [2]string{"items", "DELETE"}, [2]string{"session_logs", "INSERT"})
-	if preview(paper.String()+":write-1").Available || f.itemProperty(ink, game.InkUsageKey) != "510" {
+	if preview(paper.String()+":write-1").Available || f.itemProperty(ink, game.InkUsageKey) != "1" || f.quantity(ink) != 1 {
 		t.Fatal("usage")
+	}
+	// Paper too, and the last bottle is gone when it is empty.
+	sheets := add("paper")
+	f.exec("UPDATE items SET quantity=20 WHERE id=$1", sheets)
+	f.exec(`UPDATE items SET properties=properties||'{"srd521_ink_pages":490}' WHERE id=$1`, ink)
+	r = f.itemOnce(srd521.ItemUse, sheets.String()+":write-10", nil, [2]string{"items", "DELETE"}, [2]string{"session_logs", "INSERT"})
+	if r.Item != "Paper" || !strings.Contains(r.Reason, "Used 10 paper sheets") || f.quantity(sheets) != 10 || f.number("SELECT count(*)::int FROM items WHERE id=$1", ink) != 0 {
+		t.Fatal(r)
 	}
 }
 

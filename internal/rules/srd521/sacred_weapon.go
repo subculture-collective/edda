@@ -85,7 +85,7 @@ func SacredWeaponTerm(bonus int) Term {
 // the table knows.
 func SacredWeaponImbuable(id string) bool {
 	w, ok := LookupWeapon(id)
-	return ok && !w.Ranged()
+	return ok && id != Torch && !w.Ranged()
 }
 
 // SacredWeaponLightText names the light an imbued weapon sheds.

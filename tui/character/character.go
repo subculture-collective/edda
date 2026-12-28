@@ -415,6 +415,13 @@ func rulesLines(sheet *srd521.CharacterSheet) []string {
 		}
 	}
 
+	if len(sheet.GearActions) > 0 {
+		lines = section(lines, "What you can do with your gear (/gear NUMBER)")
+		for i, action := range sheet.GearActions {
+			add("%d. %s", i+1, action.Label)
+		}
+	}
+
 	if groups := sheet.LevelChoices(); len(groups) > 0 && sheet.Progression.CurrentXP >= sheet.Progression.NextLevelXP {
 		lines = section(lines, "Next level (/advance fixed or /advance roll, then each choice)")
 		for _, g := range groups {

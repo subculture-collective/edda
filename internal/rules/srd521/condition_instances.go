@@ -48,7 +48,7 @@ var instanceConditions = map[string]bool{
 	ConditionIncapacitated: true, ConditionUnconscious: true,
 	ConditionBlinded: true, ConditionCharmed: true, ConditionDeafened: true, ConditionFrightened: true,
 	ConditionGrappled: true, ConditionInvisible: true, ConditionParalyzed: true, ConditionPetrified: true, ConditionPoisoned: true, ConditionRestrained: true, ConditionStunned: true,
-	ConditionDiscord: true,
+	ConditionDiscord: true, ConditionManacled: true, ConditionTrapped: true,
 }
 
 // ConditionInstance is one source-bound condition. ID is unique on its holder.
@@ -344,6 +344,10 @@ func ConditionAttack(attacker, target Combatant, within bool, sees func(observer
 	if a.Has(ConditionDiscord) {
 		f.Disadvantage = append(f.Disadvantage, DiscordDisadvantage)
 		f.SourceIDs = append(f.SourceIDs, SourceID(SymbolSpell))
+	}
+	if a.Has(ConditionManacled) {
+		f.Disadvantage = append(f.Disadvantage, AttackerManacled)
+		f.SourceIDs = append(f.SourceIDs, EquipmentIdentityForSlug("manacles"))
 	}
 	if a.Has(ConditionGrappled) && !a.HasFrom(ConditionGrappled, target.ID) {
 		add(false, AttackerGrappled, ConditionGrappled)

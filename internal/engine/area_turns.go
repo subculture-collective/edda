@@ -735,6 +735,9 @@ func (r *emanationRun) areaTurnEnd(ctx context.Context, encounter *combat.Encoun
 	if err := r.oilTurnEnd(ctx, encounter); err != nil || !activeEncounter(encounter) {
 		return err
 	}
+	if err := r.gearTurnEnd(ctx, encounter); err != nil || !activeEncounter(encounter) {
+		return err
+	}
 	creature := encounter.Active().ID
 	// The bead gains a die each time its caster's turn ends with the spell live.
 	if z := encounter.Zone; z != nil && z.Spell == srd521.DelayedBlastSpell && z.CasterID == creature {

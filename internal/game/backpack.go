@@ -11,6 +11,7 @@ import (
 	statedb "git.subcult.tv/subculture-collective/edda/internal/state/sqlc"
 	"github.com/google/uuid"
 	"slices"
+	"strings"
 )
 
 type BackpackPlan struct {
@@ -20,9 +21,19 @@ type BackpackPlan struct {
 	Receipt    srd521.BackpackReceipt
 }
 
-func (g gearRecord) backpack() bool {
+// container is the kind of container the record is, whether or not things go in it.
+func (g gearRecord) container() (srd521.Container, bool) {
 	facts := readItemIdentity(g.Properties)
-	return !facts.Unreadable && !facts.CoinRecord && facts.Base == "" && facts.Barding == "" && facts.Identity == srd521.BackpackIdentity && g.Quantity == 1
+	if facts.Unreadable || facts.CoinRecord || facts.Base != "" || facts.Barding != "" {
+		return srd521.Container{}, false
+	}
+	return srd521.ContainerOf(facts.Identity)
+}
+
+// backpack reports one container that things can be put into.
+func (g gearRecord) backpack() bool {
+	c, ok := g.container()
+	return ok && c.Packs() && g.Quantity == 1
 }
 func (g gearRecord) packContents() ([]uuid.UUID, error) {
 	var p map[string]json.RawMessage
@@ -35,7 +46,7 @@ func (g gearRecord) packContents() ([]uuid.UUID, error) {
 	}
 	var ids []uuid.UUID
 	if !g.backpack() || bytes.Equal(bytes.TrimSpace(raw), []byte("null")) || json.Unmarshal(raw, &ids) != nil || hasRepeat(ids) || len(ids) > srd521.MaxLoadEntries {
-		return nil, fmt.Errorf("Invalid saved Backpack contents.")
+		return nil, fmt.Errorf("Invalid saved contents.")
 	}
 	return ids, nil
 }
@@ -58,48 +69,87 @@ func packedOwner(gear []gearRecord, item uuid.UUID) (uuid.UUID, error) {
 	}
 	return owner, nil
 }
-func (g gearRecord) backpackVolume() (int64, string) {
-	each := g.VolumeMilliCuFt
-	if each <= 0 || each > 1000000 || g.Quantity <= 0 || g.Quantity > 1000000 {
-		return 0, "Its occupied volume is unknown: the GM must declare the actual unit volume."
+
+// packs measures a record that goes into a container: what it weighs, with nothing for gear
+// whose row prints a dash, and the room it takes, which is a rough figure until the GM
+// measures it.
+func (g gearRecord) packs() (srd521.BackpackContentMeasure, string, error) {
+	var m srd521.BackpackContentMeasure
+	identity := readItemIdentity(g.Properties)
+	weight, reason, err := g.weigh()
+	if err != nil {
+		return m, "", err
 	}
-	return each * int64(g.Quantity), ""
+	if reason != "" {
+		if g.Equipped || identity.Unreadable || identity.CoinRecord || identity.Barding != "" || !srd521.NoListedWeight(identity.Identity) {
+			return m, reason, nil
+		}
+		weight = srd521.WholePounds(0)
+	}
+	if srd521.TooLong(identity.Identity) {
+		return m, "It is too long to pack.", nil
+	}
+	if g.Quantity > 1000000 || g.VolumeMilliCuFt < 0 || g.VolumeMilliCuFt > 1000000 {
+		return m, "It takes too much room.", nil
+	}
+	m = srd521.BackpackContentMeasure{Weight: weight, VolumeMilliCuFt: g.VolumeMilliCuFt * int64(g.Quantity), Sheets: srd521.CaseSheets(identity.Identity, g.Quantity)}
+	if g.VolumeMilliCuFt == 0 {
+		m.VolumeMilliCuFt = srd521.RoughVolume(identity.Identity, weight, g.Quantity)
+	}
+	return m, "", nil
+}
+
+// filled reports a container with something in it.
+func (g gearRecord) filled() bool {
+	ids, err := g.packContents()
+	return err != nil || len(ids) > 0 || readWater(g.Properties) > 0
+}
+
+// readWater is how many ounces of water a vessel holds.
+func readWater(properties []byte) int {
+	var held struct {
+		Ounces int `json:"srd521_water_ounces"`
+	}
+	if json.Unmarshal(properties, &held) != nil {
+		return 0
+	}
+	return held.Ounces
 }
 func backpackMeasures(gear []gearRecord, bag uuid.UUID, ids []uuid.UUID) (srd521.Pounds, int64, string, error) {
+	var kind srd521.Container
+	if i := slices.IndexFunc(gear, func(g gearRecord) bool { return g.ID == bag }); i >= 0 {
+		kind, _ = gear[i].container()
+	}
 	measures := []srd521.BackpackContentMeasure{}
 	for _, id := range ids {
 		if id == bag {
-			return srd521.Pounds{}, 0, "A Backpack cannot hold itself.", nil
+			return srd521.Pounds{}, 0, "A container cannot hold itself.", nil
 		}
 		i := slices.IndexFunc(gear, func(g gearRecord) bool { return g.ID == id })
 		if i < 0 {
 			return srd521.Pounds{}, 0, "Only currently owned items can be packed.", nil
 		}
 		g := gear[i]
-		if readItemIdentity(g.Properties).Identity == srd521.BackpackIdentity {
-			return srd521.Pounds{}, 0, "Nested Backpacks are unavailable.", nil
+		if g.backpack() && g.filled() {
+			return srd521.Pounds{}, 0, fmt.Sprintf("Empty the %s before you pack it.", g.Name), nil
 		}
 		owner, err := packedOwner(gear, id)
 		if err != nil {
 			return srd521.Pounds{}, 0, "", err
 		}
 		if owner != uuid.Nil && owner != bag {
-			return srd521.Pounds{}, 0, "Unload the other Backpack first.", nil
+			return srd521.Pounds{}, 0, g.Name + " is in another container. Take it out first.", nil
 		}
-		weight, reason, err := g.weigh()
+		measure, reason, err := g.packs()
 		if err != nil {
 			return srd521.Pounds{}, 0, "", err
 		}
 		if reason != "" {
 			return srd521.Pounds{}, 0, g.Name + ": " + reason, nil
 		}
-		volume, reason := g.backpackVolume()
-		if reason != "" {
-			return srd521.Pounds{}, 0, g.Name + ": " + reason, nil
-		}
-		measures = append(measures, srd521.BackpackContentMeasure{Weight: weight, VolumeMilliCuFt: volume})
+		measures = append(measures, measure)
 	}
-	weight, volume, err := srd521.BackpackCapacity(measures)
+	weight, volume, err := kind.Holds(measures)
 	if err != nil {
 		return weight, volume, err.Error(), nil
 	}
@@ -115,7 +165,7 @@ func loadedGearWeight(gear []gearRecord, g gearRecord) (srd521.Pounds, []uuid.UU
 	}
 	if !g.backpack() {
 		if bytes.Contains(g.Properties, []byte(srd521.BackpackContentsKey)) {
-			return weight, nil, "Invalid saved Backpack contents.", nil
+			return weight, nil, "Invalid saved contents.", nil
 		}
 		return weight, nil, "", nil
 	}
@@ -136,7 +186,7 @@ func backpackSelection(gear []gearRecord, all []Transport, bagID uuid.UUID, ids 
 	var invalid gearRecord
 	i := slices.IndexFunc(gear, func(g gearRecord) bool { return g.ID == bagID })
 	if i < 0 || !gear[i].backpack() {
-		return invalid, "Choose one actually owned Backpack, not a stack."
+		return invalid, "Choose one container of your own, not a stack."
 	}
 	for _, id := range ids {
 		if !slices.ContainsFunc(gear, func(g gearRecord) bool { return g.ID == id }) {
@@ -144,12 +194,18 @@ func backpackSelection(gear []gearRecord, all []Transport, bagID uuid.UUID, ids 
 		}
 	}
 	if carrierOf(all, bagID) != nil {
-		return invalid, "Unload the Backpack before changing its contents."
+		return invalid, fmt.Sprintf("Unload the %s before changing its contents.", gear[i].Name)
 	}
 	for _, id := range ids {
 		if carrierOf(all, id) != nil {
 			return invalid, "Unload the item from its animal or vehicle before packing."
 		}
+	}
+	if owner, err := packedOwner(gear, bagID); err != nil || owner != uuid.Nil {
+		return invalid, fmt.Sprintf("Take the %s out of the container it is in first.", gear[i].Name)
+	}
+	if readWater(gear[i].Properties) > 0 {
+		return invalid, fmt.Sprintf("Pour the water out of the %s first.", gear[i].Name)
 	}
 	return gear[i], ""
 }
@@ -159,14 +215,14 @@ func prepareBackpack(ctx context.Context, db statedb.DBTX, campaign domain.Campa
 	a := &StoredAction{Preview: p}
 	refuse := func(reason string) (*StoredAction, error) { p.Reason = reason; return a, nil }
 	if pc.ID == uuid.Nil || pc.ID != intent.ActorID || pc.CampaignID != campaign.ID || campaign.RulesVersion != domain.RulesVersionSRD521 || campaign.Status != domain.CampaignStatusActive || pc.Status != "active" || pc.HP <= 0 {
-		return refuse("This character cannot pack a Backpack.")
+		return refuse("This character cannot pack now.")
 	}
 	if intent.Ability != "" || intent.Skill != "" || intent.SlotLevel != 0 || intent.Quantity != 0 || intent.Coins != nil || intent.Craft != nil || intent.Load == nil || len(intent.Load.Animals) != 0 || len(intent.Load.Items) > srd521.MaxLoadEntries || hasRepeat(intent.Load.Items) {
-		return refuse("Choose the whole set of owned items once; empty selection unpacks the Backpack.")
+		return refuse("Choose the whole set of owned items once; an empty selection unpacks the container.")
 	}
 	bagID, err := uuid.Parse(intent.EntryID)
 	if err != nil || bagID == uuid.Nil {
-		return refuse("Choose one owned Backpack.")
+		return refuse("Choose one container of your own.")
 	}
 	enc, err := ReadEncounter(ctx, db, campaign.ID)
 	if err != nil {
@@ -215,10 +271,12 @@ func prepareBackpack(ctx context.Context, db statedb.DBTX, campaign domain.Campa
 		return refuse(reason)
 	}
 	p.Available, p.Reason = true, ""
-	p.Options = append(p.Options, fmt.Sprintf("Backpack contents: %d records, %s of 30 lb., %d of 1000 thousandths cubic feet. Empty Backpack weighs 5 lb.", len(ids), weight, volume))
-	r := srd521.BackpackReceipt{RulesVersion: "srd-5.2.1", Kind: srd521.BackpackStore, Reason: "Backpack contents updated within the actual weight and volume limits.", Count: len(ids), SourceIDs: p.SourceIDs}
+	kind, _ := bag.container()
+	p.SourceIDs = []string{srd521.EquipmentIdentityForSlug(kind.Slug)}
+	p.Options = append(p.Options, fmt.Sprintf("%s contents: %d records, %s, %d thousandths of a cubic foot. It holds %s.", kind.Name, len(ids), weight, volume, kind.Limits()))
+	r := srd521.BackpackReceipt{RulesVersion: "srd-5.2.1", Kind: srd521.BackpackStore, Reason: fmt.Sprintf("You pack the %s: %s.", kind.Name, strings.Join(packedNames(gear, ids), ", ")), Count: len(ids), SourceIDs: p.SourceIDs}
 	if len(ids) == 0 {
-		r.Reason = "Backpack emptied."
+		r.Reason = fmt.Sprintf("You empty the %s.", kind.Name)
 	}
 	a.Backpack = &BackpackPlan{BagID: bagID, Properties: bag.Properties, Contents: ids, Receipt: r}
 	raw, err := json.Marshal([]any{pc.UpdatedAt, intent, gear, all, weight, volume})
@@ -227,6 +285,22 @@ func prepareBackpack(ctx context.Context, db statedb.DBTX, campaign domain.Campa
 	}
 	p.ExpectedRevision = fmt.Sprintf("backpack-v1:%x", sha256.Sum256(raw))
 	return a, nil
+}
+
+// packedNames names what goes into a container.
+func packedNames(gear []gearRecord, ids []uuid.UUID) []string {
+	var names []string
+	for _, g := range gear {
+		if !slices.Contains(ids, g.ID) {
+			continue
+		}
+		name := g.Name
+		if g.Quantity > 1 {
+			name = fmt.Sprintf("%d x %s", g.Quantity, name)
+		}
+		names = append(names, name)
+	}
+	return names
 }
 
 // BackpackMeasureReason validates an actual known-weight owned item before
@@ -247,15 +321,15 @@ func BackpackMeasureReason(ctx context.Context, db statedb.DBTX, campaign, actor
 	if i < 0 {
 		return "Only an item you own that fits can be measured.", nil
 	}
-	if readItemIdentity(gear[i].Properties).Identity == srd521.BackpackIdentity {
-		return "Nested Backpacks are not supported.", nil
+	if gear[i].backpack() {
+		return "A container is as large as what it holds.", nil
 	}
 	packed, err := packedOwner(gear, item)
 	if err != nil {
 		return "", err
 	}
 	if packed != uuid.Nil {
-		return "Remove the item from its Backpack before measuring it.", nil
+		return "Take the item out of its container before measuring it.", nil
 	}
 	// A typed ammo piece can use the normal GM measurement owner without
 	// treating its bought bundle weight as the weight of one piece.
@@ -278,6 +352,8 @@ type BackpackSummary struct {
 	Weight      string      `json:"weight,omitempty"`
 	Volume      int64       `json:"volume_milli_cuft"`
 	Unavailable string      `json:"unavailable,omitempty"`
+	// Limits is what the container holds.
+	Limits string `json:"limits"`
 }
 type BackpackCandidate struct {
 	ID          uuid.UUID  `json:"id"`
@@ -318,29 +394,27 @@ func ReadBackpackState(ctx context.Context, db statedb.DBTX, campaign, actor uui
 			if err != nil {
 				return nil, err
 			}
-			bag := BackpackSummary{ID: g.ID, Name: g.Name, Contents: ids, Volume: vol, Unavailable: reason}
+			kind, _ := g.container()
+			bag := BackpackSummary{ID: g.ID, Name: g.Name, Contents: ids, Volume: vol, Unavailable: reason, Limits: kind.Limits()}
 			if reason == "" {
 				bag.Weight = weight.String()
 			}
 			if carrierOf(all, g.ID) != nil {
-				bag.Unavailable = "Unload the Backpack from its animal or vehicle before changing contents."
+				bag.Unavailable = fmt.Sprintf("Unload the %s from its animal or vehicle before changing contents.", g.Name)
 			}
 			out.Bags = append(out.Bags, bag)
-			continue
 		}
 		candidate := BackpackCandidate{ID: g.ID, Name: g.Name, Quantity: g.Quantity}
-		if readItemIdentity(g.Properties).Identity == srd521.BackpackIdentity {
-			candidate.Unavailable = "Nested Backpacks are unavailable."
+		if g.backpack() && g.filled() {
+			candidate.Unavailable = "Empty it before you pack it."
 		} else {
-			weight, reason, err := g.weigh()
+			measure, reason, err := g.packs()
 			if err != nil {
 				return nil, err
 			}
-			if reason == "" {
-				candidate.Weight = weight.String()
-				candidate.Volume, reason = g.backpackVolume()
+			if candidate.Unavailable = reason; reason == "" {
+				candidate.Weight, candidate.Volume = measure.Weight.String(), measure.VolumeMilliCuFt
 			}
-			candidate.Unavailable = reason
 		}
 		if carrierOf(all, g.ID) != nil {
 			candidate.Unavailable = "Unload from its animal or vehicle first."
@@ -365,7 +439,7 @@ func BackpackItemReason(gear []gearRecord, item uuid.UUID) (string, error) {
 		return "", err
 	}
 	if owner != uuid.Nil {
-		return "Remove it from its Backpack first.", nil
+		return "Take it out of its container first.", nil
 	}
 	for _, g := range gear {
 		if g.ID == item && g.backpack() {
@@ -374,7 +448,7 @@ func BackpackItemReason(gear []gearRecord, item uuid.UUID) (string, error) {
 				return "", err
 			}
 			if len(ids) > 0 {
-				return "Empty the Backpack first.", nil
+				return fmt.Sprintf("Empty the %s first.", g.Name), nil
 			}
 		}
 	}

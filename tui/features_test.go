@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"strings"
 	"testing"
@@ -21,6 +22,7 @@ type featureMock struct {
 	packMock
 	wolf, bram, far uuid.UUID
 	alone           bool
+	gearErr         error
 }
 
 var featureActions = []srd521.ClassAction{
@@ -34,6 +36,10 @@ var featureActions = []srd521.ClassAction{
 
 func (m *featureMock) ClassActions(context.Context, uuid.UUID) ([]srd521.ClassAction, error) {
 	return featureActions, nil
+}
+
+func (m *featureMock) GearActions(context.Context, uuid.UUID) ([]srd521.ClassAction, error) {
+	return featureActions[2:3], m.gearErr
 }
 
 func (m *featureMock) PreviewFight(_ context.Context, _ uuid.UUID, intent game.ActionIntent) (*game.ActionPreview, error) {
@@ -151,4 +157,35 @@ func TestTUIFeatures(t *testing.T) {
 	if len(m.requests) != 2 || !reflect.DeepEqual(m.requests[0], m.requests[1]) || m.requests[0].TargetID != m.wolf || a.records.pack != nil {
 		t.Fatalf("retry: %+v", m.requests)
 	}
+}
+
+// /gear is the same list of what a character can do with its gear.
+func TestTUIGear(t *testing.T) {
+	m := &featureMock{wolf: uuid.New(), bram: uuid.New(), far: uuid.New()}
+	a := NewAppWithEngine(testCfg, testCampaign, context.Background(), m, nil)
+	model, _ := a.Update(tea.WindowSizeMsg{Width: 170, Height: 60})
+	a = model.(App)
+	send := func(input, want string) {
+		t.Helper()
+		model, cmd := a.Update(narrative.SubmitMsg{Input: input})
+		a = model.(App)
+		if cmd != nil {
+			model, _ = a.Update(cmd())
+			a = model.(App)
+		}
+		if view := strings.Join(strings.Fields(a.narrativeView().View()), " "); !strings.Contains(view, want) {
+			t.Fatalf("%s: no %q in %s", input, want, view)
+		}
+	}
+	send("/gear", "What you can do with your gear:")
+	send("/gear", "1. Lay On Hands")
+	send("/gear all", "Use /gear to list what you can do with your gear")
+	send("/gear 1", "Run /gear 1 1")
+	send("/gear 1 2", "/confirm-gear or /cancel-gear")
+	if p := a.records.pack; p == nil || p.TargetID != m.bram || p.Intent.EntryID != "5" {
+		t.Fatalf("prepared: %+v", p)
+	}
+	send("/cancel-gear", "Action prompt dismissed.")
+	m.gearErr = errors.New("away")
+	send("/gear", "Could not read your gear.")
 }

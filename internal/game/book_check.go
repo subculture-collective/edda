@@ -91,7 +91,7 @@ func prepareBook(ctx context.Context, db statedb.DBTX, c domain.Campaign, pc dom
 		return nil, err
 	}
 	if packed != uuid.Nil {
-		p.Reason = "Take the Book out of its Backpack before consulting it."
+		p.Reason = "Take the Book out of its container before consulting it."
 		return a, nil
 	}
 	conditions, err := srd521.DecodeConditions(pc.Stats)

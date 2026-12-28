@@ -19,7 +19,10 @@ and 176; see [attribution](srd-5.2.1-conformance.md)).
 - The Wizard's own spellbook, which is that Wizard's focus.
 - A grappled creature, for each grapple.
 
-A Holy Symbol can be worn or shown on a Shield, so it takes no hand.
+A Holy Symbol can be worn or shown on a Shield, so it takes no hand. Bards, Rangers and
+Sorcerers only have to carry their focus. A Component Pouch, which is carried too, stands
+in for any of them; see
+[Spellcasting Focus and Component Pouch](adventuring-gear.md#spellcasting-focus-and-component-pouch).
 
 An item inside a Backpack or loaded as cargo has to come out first. A character
 in Wild Shape has no hands for any of this.

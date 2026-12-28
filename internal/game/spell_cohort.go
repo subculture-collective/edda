@@ -2058,8 +2058,11 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 		}
 	}
 	plan := &CohortPlan{EvokerPotentSave: srd521.EvokerPotentSaveEligible(sheet, spell), Spell: spell, Choice: choice, Level: level, MaxTargets: spell.MaxTargets, Metamagic: metamagic, Item: item}
-	if !casting.Focus && focusCanSupply(&envelope.Build, spell, choice) {
-		if plan.Focus, err = heldFocus(ctx, database, campaign.ID, pc, envelope.Build.Class, lock); err != nil {
+	if item == nil && ownsGear(pc.Stats) && materialReplaced(&envelope.Build, spell, choice) {
+		casting.Focus = false
+	}
+	if !casting.Focus && materialReplaced(&envelope.Build, spell, choice) {
+		if plan.Focus, err = materialOnHand(ctx, database, campaign.ID, pc, &envelope.Build, spell, choice, lock); err != nil {
 			return nil, err
 		}
 		casting.Focus = plan.Focus.ID != uuid.Nil
@@ -3371,7 +3374,7 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 		preview.Options = append(preview.Options, "Extended Spell doubles this cast's Concentration duration and gives Advantage on every save to maintain it.")
 	}
 	if plan.Focus.ID != uuid.Nil {
-		preview.Options = append(preview.Options, fmt.Sprintf("The %s you hold is your Spellcasting Focus and replaces the unpriced Material component.", plan.Focus.Name))
+		preview.Options = append(preview.Options, plan.Focus.option())
 		preview.SourceIDs = append(preview.SourceIDs, plan.Focus.Source)
 	}
 
@@ -3705,11 +3708,11 @@ func prepareCohortCast(ctx context.Context, database statedb.DBTX, campaign doma
 	switch {
 	case spell.NeedsComponents(choice) && srd521.MetamagicComponentsFor(&envelope.Build, spell, choice, picks) != "":
 		preview.Reason = srd521.MetamagicComponentsFor(&envelope.Build, spell, choice, picks)
-		// Name the focus to hold when it is all that is missing.
-		if !casting.Focus && focusCanSupply(&envelope.Build, spell, choice) {
+		// Name the focus to have when it is all that is missing.
+		if !casting.Focus && materialReplaced(&envelope.Build, spell, choice) {
 			casting.Focus = true
 			if srd521.MetamagicComponentsFor(&envelope.Build, spell, choice, picks) == "" {
-				preview.Reason = focusReason(envelope.Build.Class)
+				preview.Reason = materialReason(&envelope.Build, spell, choice)
 			}
 			casting.Focus = false
 		}

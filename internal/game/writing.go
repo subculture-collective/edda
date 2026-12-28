@@ -17,20 +17,26 @@ import (
 type WritingPlan struct {
 	Ink, Pen    uuid.UUID
 	Pages, Used int
-	paper       bool
+	// Bottles is how many bottles of ink the row holds, the open one among them.
+	Bottles int
+	// Paper is the slug of what is written on.
+	Paper string
 }
+
+// InkPages is how many pages a 1-ounce bottle of ink is good for.
+const InkPages = 500
 
 // SheetCount describes one of the two supported batches (SRD 5.2.1,
 // pp. 95, 98–99). Word and ink yields are estimates.
 func (w WritingPlan) SheetCount() string {
 	if w.Pages == 1 {
-		return "1 parchment sheet"
+		return "1 " + w.Paper + " sheet"
 	}
-	return "10 parchment sheets"
+	return "10 " + w.Paper + " sheets"
 }
 
 func (w WritingPlan) Sources() []string {
-	return []string{srd521.EquipmentIdentityForSlug("parchment"), srd521.EquipmentIdentityForSlug("ink-pen"), srd521.EquipmentIdentityForSlug("ink")}
+	return []string{srd521.EquipmentIdentityForSlug(w.Paper), srd521.EquipmentIdentityForSlug("ink-pen"), srd521.EquipmentIdentityForSlug("ink")}
 }
 
 const InkUsageKey = "srd521_ink_pages"
@@ -74,28 +80,31 @@ func (w *WritingPlan) consider(i writingItem, selected uuid.UUID, carriers []Tra
 	}
 	switch i.identity {
 	case srd521.EquipmentIdentityForSlug("ink"):
-		if w.Ink == uuid.Nil && i.quantity == 1 {
-			w.Ink, w.Used = i.id, i.used
+		if w.Ink == uuid.Nil {
+			w.Ink, w.Used, w.Bottles = i.id, i.used, i.quantity
 		}
 	case srd521.EquipmentIdentityForSlug("ink-pen"):
 		if w.Pen == uuid.Nil {
 			w.Pen = i.id
 		}
-	case srd521.EquipmentIdentityForSlug("parchment"):
+	case srd521.EquipmentIdentityForSlug("parchment"), srd521.EquipmentIdentityForSlug("paper"):
 		if i.id == selected && i.quantity >= w.Pages {
-			w.paper = true
+			w.Paper = srd521.GearSlug(i.identity)
 		}
 	}
 }
 
 func (w *WritingPlan) preview(p *ActionPreview) {
-	p.Reason = "Writing needs carried parchment, an Ink Pen and a separate bottle of Ink outside combat."
-	if !w.paper || w.Ink == uuid.Nil || w.Pen == uuid.Nil {
+	p.Reason = "Writing needs carried paper or parchment, an Ink Pen and a separate bottle of Ink outside combat."
+	if w.Paper == "" || w.Ink == uuid.Nil || w.Pen == uuid.Nil {
 		return
 	}
 	p.Available, p.Reason, p.Targets, p.CostStatus = true, "", nil, "fixture-only"
-	p.Options = []string{fmt.Sprintf("Use %s for about %d handwritten words. This bottle has supplied %d pages. An ounce of ink typically covers about 500 pages.", w.SheetCount(), 250*w.Pages, w.Used)}
-	p.Costs = []ActionCost{{ResourceID: "parchment", Amount: w.Pages}}
+	p.Options = []string{fmt.Sprintf("Use %s for about %d handwritten words. This bottle has supplied %d of about %d pages.", w.SheetCount(), 250*w.Pages, w.Used, InkPages)}
+	if w.Used+w.Pages >= InkPages {
+		p.Options[0] += " That uses it up."
+	}
+	p.Costs = []ActionCost{{ResourceID: w.Paper, Amount: w.Pages}}
 	p.SourceIDs = w.Sources()
 }
 
@@ -104,7 +113,7 @@ func WritingHint(ctx context.Context, db statedb.DBTX, c statedb.Campaign, pc st
 		return false
 	}
 	identity, _ := writingSupply(item.Properties, item.ItemType, item.Rarity, item.Equipped)
-	if identity != srd521.EquipmentIdentityForSlug("parchment") {
+	if identity != srd521.EquipmentIdentityForSlug("parchment") && identity != srd521.EquipmentIdentityForSlug("paper") {
 		return false
 	}
 	a, err := PrepareStoredAction(ctx, db, campaignToDomain(c), playerCharacterToDomain(pc), ActionIntent{ActorID: dbutil.FromPgtype(pc.ID), Kind: srd521.ItemUse, EntryID: dbutil.FromPgtype(item.ID).String() + ":write-1"}, false)

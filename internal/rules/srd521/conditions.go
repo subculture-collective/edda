@@ -137,7 +137,7 @@ func (c Conditions) Effects() ConditionEffects {
 	}
 	paralyzed, stunned, restrained, unconscious := c.Has(ConditionParalyzed), c.Has(ConditionStunned), c.Has(ConditionRestrained), c.IsUnconscious()
 	petrified := c.Has(ConditionPetrified)
-	if unconscious || paralyzed || restrained || petrified || c.Has(ConditionGrappled) || hypnoticSpeedZero(c) {
+	if unconscious || paralyzed || restrained || petrified || c.Has(ConditionGrappled) || c.Has(ConditionTrapped) || hypnoticSpeedZero(c) {
 		e.SpeedZero = true
 	}
 	if unconscious || paralyzed || stunned || restrained || petrified {

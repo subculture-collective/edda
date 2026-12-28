@@ -56,12 +56,7 @@ func PlayerLight(ctx context.Context, database statedb.DBTX, campaignID, actorID
 	if err != nil {
 		return "", false, err
 	}
-	if emitter != nil {
-		distance := 0
-		if lit, raised := (combat.Space{DistanceFeet: &distance, Light: level}).Illuminated(emitter.BrightFeet, emitter.DimFeet); raised {
-			level = lit.Light
-		}
-	}
+	level = emitter.OnBearer(level)
 	// Whoever cast a Prismatic Wall was within 60 feet of it.
 	if slices.ContainsFunc(StoryMagicOn(stats, location, now), func(m StoryMagic) bool { return m.Wall != nil && m.WallFacts().Layered }) {
 		level = combat.LightBright

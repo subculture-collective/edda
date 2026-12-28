@@ -42,6 +42,9 @@ func (r *emanationRun) syncWalls(ctx context.Context, encounter *combat.Encounte
 // turn. The layers of a Prismatic Wall harm a creature each time it goes through, and
 // its light can blind one that comes near.
 func (r *emanationRun) crossWalls(ctx context.Context, encounter *combat.Encounter) error {
+	if err := r.treadGear(ctx, encounter); err != nil {
+		return err
+	}
 	for _, x := range encounter.TakeCrossings() {
 		w, err := r.wallSpring(ctx, encounter, x.Wall)
 		if err != nil {

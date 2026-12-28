@@ -53,7 +53,7 @@ func TestIntegrationI03MeasuredAmmunitionPouch(t *testing.T) {
 	measure(f.stranger, firearm, 3, 404)
 	measure(f.router, firearm, 3, 204)
 	bag := f.item("Backpack", "misc", bought(srd521.BackpackIdentity), false, 1)
-	measure(f.router, pouch, 200, 204)
+	measure(f.router, pouch, 200, 409) // A container is as large as what it holds.
 	pack := func(ids ...uuid.UUID) {
 		p := f.ready(backpackQuery(bag, ids...))
 		f.confirm(f.request(p, uuid.Nil))

@@ -38,7 +38,7 @@ func TestIntegrationBullseyeLantern(t *testing.T) {
 		}
 	}
 	stillDark()
-	lantern := f.item("Bullseye Lantern", `{"srd521_id":"bullseye-lantern"}`, false)
+	lantern := f.item("Bullseye Lantern", `{"srd521_id":"lantern-bullseye"}`, false)
 	f.exec(`UPDATE items SET rarity='common',quantity=1 WHERE id=$1`, lantern)
 	q := lampIntent(lantern, true)
 	if p := f.previewIntent(q); p.Available || !strings.Contains(p.Reason, "Tinderbox") {

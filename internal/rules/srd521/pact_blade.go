@@ -35,7 +35,7 @@ const (
 // Melee weapon of the pinned Weapons table that Edda plays.
 func PactWeaponOption(id string) bool {
 	w, ok := LookupWeapon(id)
-	return ok && !w.Ranged() && (w.ProficiencyCategory == "simple" || w.ProficiencyCategory == "martial") && WeaponPlayableReason(w) == ""
+	return ok && id != Torch && !w.Ranged() && (w.ProficiencyCategory == "simple" || w.ProficiencyCategory == "martial") && WeaponPlayableReason(w) == ""
 }
 
 // PactTouched is the carried item that a bond action's entry names, if it names one.

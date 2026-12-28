@@ -173,7 +173,11 @@ func resolveRollChoice(ctx context.Context, tx pgx.Tx, campaignID uuid.UUID, pc 
 	if r.Success {
 		encounter.Escape(grapple.ID)
 	}
-	return receipt, "srd_encounter", "Escape grapple", note + " " + text, nil
+	gear, err := settleGearEscape(ctx, tx, campaignID, pc.ID, grapple.ID, r.Success, encounter, dice)
+	if err != nil {
+		return nil, "", "", "", err
+	}
+	return receipt, "srd_encounter", "Escape grapple", note + " " + text + gear, nil
 }
 
 // spendFate and regainFate write Improve Fate's use (Boon of Fate) on the

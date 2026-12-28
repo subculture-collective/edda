@@ -1,7 +1,6 @@
 package game
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -135,15 +134,15 @@ func prepareHeldComponents(ctx context.Context, database statedb.DBTX, campaign 
 	build := &envelope.Build
 	srd521.BindClassCasting(build, sheet, spell.ID)
 	missing := srd521.CohortBuildComponentsFor(build, spell, held.Choice)
-	if missing == "" || !focusCanSupply(build, spell, held.Choice) {
+	if missing == "" || !materialReplaced(build, spell, held.Choice) {
 		return missing, nil
 	}
-	focus, err := heldFocus(ctx, database, campaign.ID, pc, build.Class, lock)
+	focus, err := materialOnHand(ctx, database, campaign.ID, pc, build, spell, held.Choice, lock)
 	if err != nil {
 		return "", err
 	}
 	if focus.ID == uuid.Nil {
-		return cmp.Or(focusReason(build.Class), missing), nil
+		return materialReason(build, spell, held.Choice), nil
 	}
 	build.Casting.Focus = true
 	return srd521.CohortBuildComponentsFor(build, spell, held.Choice), nil

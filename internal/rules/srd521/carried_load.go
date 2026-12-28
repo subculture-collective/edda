@@ -207,6 +207,12 @@ type CargoRecord struct {
 // ErrUnknownWeight is the reason a record cannot be loaded.
 var ErrUnknownWeight = errors.New("no catalogue row gives this record an exact weight")
 
+// NoListedWeight reports catalogue gear whose row prints a dash for its weight.
+func NoListedWeight(identity string) bool {
+	listing, err := EquipmentListingFor(identity)
+	return err == nil && !listing.weight.listed
+}
+
 // CargoWeight is the record's exact weight: unit weight times quantity, from
 // the item catalogues, the barding derivation or a carried Rowboat's p. 100
 // weight. A name or description never supplies a weight.

@@ -86,9 +86,11 @@ function InventoryAction({ campaignId, actorId, dying, mode }: InventoryProps & 
     }
     if (mode === 'lamp') {
       const props = item.properties;
-      const fuel = ['lamp', 'hooded-lantern', 'bullseye-lantern', 'candle', 'torch'].find(id => props.srd521_id === id || props.srd521_item === 'srd-5.2.1:content/items/' + id + '/variant/standard');
-      if (!fuel || item.quantity !== 1) return [];
-      const ops = fuel === 'hooded-lantern' ? ['ignite', 'extinguish', 'lower', 'raise'] : (fuel === 'lamp' || fuel === 'bullseye-lantern') ? ['ignite', 'extinguish'] : ['ignite'];
+      const fuel = ['lamp', 'lantern-hooded', 'lantern-bullseye', 'candle', 'torch'].find(id => props.srd521_id === id || props.srd521_item === 'srd-5.2.1:content/items/' + id + '/variant/standard');
+      if (!fuel || item.quantity < 1) return [];
+      // One Candle or Torch comes off its stack when it is lit.
+      if (item.quantity > 1) return fuel === 'candle' || fuel === 'torch' ? [{ entry: item.id + ':lamp-ignite', label: 'ignite ' + item.name }] : [];
+      const ops = fuel === 'lantern-hooded' ? ['ignite', 'extinguish', 'lower', 'raise'] : ['ignite', 'extinguish'];
       return ops.map(op => ({ entry: item.id + ':lamp-' + op, label: op + ' ' + item.name }));
     }
     if(mode==='berry eat'||mode==='berry give')return String(item.properties.srd521_id)==='goodberry'&&item.quantity===1?[{entry:item.id+(mode==='berry eat'?':eat':':give'),label:item.name+' ('+item.id.slice(0,8)+')'}]:[];

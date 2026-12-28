@@ -43,9 +43,15 @@ func (s *StoryService) JudgeCheck(ctx context.Context, campaign, actor uuid.UUID
 func ruleCheck(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, pc domain.PlayerCharacter, now int, check srd521.Check, said srd521.Circumstances) (ruled srd521.Check, missed []string, err error) {
 	var gear *srd521.CheckGear
 	if said.Gear != "" {
-		found, reason, err := checkGear(ctx, database, campaign, pc, now, said.Gear)
+		found, reason, err := wornPerfume(ctx, database, campaign, pc, now, said.Gear)
+		if err == nil && found.Identity == "" {
+			found, reason, err = checkGear(ctx, database, campaign, pc, now, said.Gear)
+		}
 		if err != nil {
 			return check, nil, err
+		}
+		if reason == "" && found.IsPerfume() && !found.Applied {
+			reason = "the character isn't wearing its Perfume; the player applies it on the sheet first, and it lasts an hour"
 		}
 		if reason == "" {
 			reason = found.Refusal(check)
@@ -69,6 +75,20 @@ func ruleCheck(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, p
 		missed = append(missed, reason)
 	}
 	return said.Rule(check, gear, helps), missed, nil
+}
+
+// wornPerfume is the Perfume that the storyteller names, when the character put it on less than
+// an hour ago. The vial itself is empty then.
+func wornPerfume(ctx context.Context, database statedb.DBTX, campaign uuid.UUID, pc domain.PlayerCharacter, now int, name string) (srd521.CheckGear, string, error) {
+	perfume := srd521.CheckGear{Identity: srd521.EquipmentIdentityForSlug(srd521.PerfumeID), Name: "Perfume", Applied: true}
+	if listed, err := srd521.EquipmentNamed(name); err != nil || listed.Identity != perfume.Identity {
+		return srd521.CheckGear{}, "", nil
+	}
+	effects, err := ReadPotions(ctx, database, campaign, pc.ID, now)
+	if err != nil || !slices.ContainsFunc(effects, func(p srd521.PotionEffect) bool { return p.Potion == srd521.PerfumeID }) {
+		return srd521.CheckGear{}, "", err
+	}
+	return perfume, "", nil
 }
 
 // checkHelps are the live effects on a character that give a check Advantage for

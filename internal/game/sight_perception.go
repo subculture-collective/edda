@@ -199,7 +199,7 @@ func prepareSightPerception(ctx context.Context, database statedb.DBTX, campaign
 	}
 	if bullseyeLit {
 		darkvision += ", lit inside your actual Bullseye Lantern cone"
-		sight.SourceIDs = append(sight.SourceIDs, srd521.EquipmentIdentityForSlug("bullseye-lantern"))
+		sight.SourceIDs = append(sight.SourceIDs, srd521.EquipmentIdentityForSlug(srd521.BullseyeLantern))
 	}
 	result.Sight = &sight
 	p.Available = true

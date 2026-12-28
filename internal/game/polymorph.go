@@ -273,7 +273,7 @@ var shapeKinds = []string{
 // cast its spells, direct what they made and use its gear.
 var shapechangeKinds = []string{
 	srd521.SpellCast, combat.EncounterShield, combat.EncounterCounterspell, srd521.CounterspellReact, combat.EncounterHellishRebuke,
-	srd521.ConsumableUse, srd521.ItemUse, combat.EncounterSleight, srd521.DetectMagicStudy, srd521.SeemingDismiss,
+	srd521.ConsumableUse, srd521.ItemUse, srd521.GearUse, combat.EncounterSleight, srd521.DetectMagicStudy, srd521.SeemingDismiss,
 	combat.EncounterCommandFamiliar, combat.EncounterOrderFamiliar, combat.EncounterFamiliarAttack, combat.EncounterCommandUndead, combat.EncounterMount,
 }
 
